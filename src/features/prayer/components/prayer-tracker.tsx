@@ -128,8 +128,8 @@ export function PrayerTracker({ timeZone }: { timeZone?: string }) {
                 aria-pressed={active}
                 className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm transition ${
                   active
-                    ? "border-brand-emerald/50 bg-brand-emerald/10 text-brand-emeraldDeep"
-                    : "border-line-strong bg-paper text-ink-muted hover:border-brand-gold/40"
+                    ? "border-brand-emerald/60 bg-brand-emerald/15 font-semibold text-brand-emeraldDeep"
+                    : "border-line-strong bg-paper text-ink-soft hover:border-brand-gold/40"
                 }`}
               >
                 <span className="font-medium">{isEnglish ? LABELS[prayer].en : LABELS[prayer].ar}</span>
