@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CURATED_AUDIO_LIBRARY } from "@/lib/audio/curated-library";
+import { FAJR_ADHAN } from "@/lib/audio/bundled-library";
 import { AudioLines, ExternalLink, Headphones, Mic2, Sparkles } from "lucide-react";
 import {
   getAudioSettingsFromStorage,
@@ -36,8 +37,28 @@ const DEFAULT_CURATED_KEYS = new Set([
   "dhikr:subhanallah-1",
 ]);
 
+/**
+ * Recordings that ship with the app. They are not rows in the site catalogue,
+ * so they are added to whatever the API returns instead of replacing it.
+ */
+function getBundledLibraryAssets(): AudioAsset[] {
+  return [{
+    id: "curated:" + FAJR_ADHAN.key,
+    kind: "adhan",
+    title: FAJR_ADHAN.title,
+    url: FAJR_ADHAN.webUrl,
+    isPrimary: false,
+    isHuman: true,
+    sourceUrl: FAJR_ADHAN.sourceUrl,
+    sourceName: FAJR_ADHAN.sourceName,
+    license: FAJR_ADHAN.license,
+    attribution: FAJR_ADHAN.attribution,
+  }];
+}
+
 function getCuratedFallbackLibrary(): AudioAsset[] {
-  return CURATED_AUDIO_LIBRARY.map(audio => ({
+  return [
+    ...CURATED_AUDIO_LIBRARY.map(audio => ({
     id: "curated:" + audio.key,
     kind: audio.kind,
     title: audio.title,
@@ -48,7 +69,9 @@ function getCuratedFallbackLibrary(): AudioAsset[] {
     sourceName: audio.sourceName,
     license: audio.license,
     attribution: audio.attribution ?? null,
-  }));
+  })),
+    ...getBundledLibraryAssets(),
+  ];
 }
 
 const slotFor = (kind: AudioKind): AudioSlot => kind === "adhan" ? "prayer" : kind;
@@ -87,7 +110,7 @@ export function AudioLibrary() {
       .then(payload => {
         if (!active) return;
         const nextLibrary = payload.library?.length
-          ? payload.library
+          ? [...payload.library, ...getBundledLibraryAssets()]
           : getCuratedFallbackLibrary();
         registerAudioChoices(nextLibrary.map(toChoice));
         setLibrary(nextLibrary);

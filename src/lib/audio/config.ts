@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { saveOfflinePreference } from "@/lib/offline-settings";
 import { CURATED_AUDIO_CHOICES } from "@/lib/audio/curated-library";
+import { FAJR_ADHAN } from "@/lib/audio/bundled-library";
 
 export type AudioSlot = "prayer" | "dhikr" | "salawat";
 
@@ -23,6 +24,9 @@ const BUNDLED_AUDIO_CHOICES: readonly AudioChoice[] = [
   { key: "adhan-05", label: "الأذان المحلي 5 — احتياط", webUrl: "/audio/adhan-05-alnilam.m4a", nativeFile: "adhan_05_alnilam.wav", slot: "prayer" },
   { key: "salawat-wav", label: "الصلاة على النبي — احتياط محلي", webUrl: "/audio/salawat.m4a", nativeFile: "salawat.wav", slot: "salawat" },
   { key: "adhan-mp3", label: "الأذان البديل — MP3 احتياط", webUrl: "/audio/adhan.mp3", nativeFile: "adhan_alt.mp3", slot: "prayer" },
+  // The Fajr call carries the tathwib, so it is its own recording rather than a
+  // level tweak on the general adhan. It is played for Fajr automatically.
+  { key: "site:" + FAJR_ADHAN.key, label: FAJR_ADHAN.title, webUrl: FAJR_ADHAN.webUrl, nativeFile: null, slot: "prayer", human: true, sourceUrl: FAJR_ADHAN.sourceUrl, license: FAJR_ADHAN.license },
 ] as const;
 
 export const AUDIO_CHOICES: readonly AudioChoice[] = [

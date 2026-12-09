@@ -7,6 +7,7 @@ import {
   isAudioUnlocked,
   refreshSiteAudio,
   playAzanClip,
+  playFajrAdhanClip,
 } from "@/lib/audio/spiritual-tones";
 import {
   showPrayerNotification,
@@ -425,6 +426,12 @@ export function usePrayerAlert(
 
         if (diff <= 1 && !alreadyFired(prayer, timeZone)) {
           markFired(prayer, timeZone);
+          // Sound only after the user has enabled it: "تفعيل صوت الأذان" sets this
+          // flag, and the alert used to stay silent even once it was set.
+          if (settings.audioUnlocked && isAudioUnlocked()) {
+            if (prayer === "Fajr") playFajrAdhanClip();
+            else playAzanClip();
+          }
           void showPrayerNotification(PRAYER_NAMES_AR[prayer]);
           alertCallbackRef.current?.(prayer);
           if (

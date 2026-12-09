@@ -625,9 +625,14 @@ self.addEventListener("message", event => {
 
   if (event.data && event.data.type === "SHOW_PRAYER_NOTIFICATION") {
     const { prayerName } = event.data;
+    // "الصلاة خير من النوم" belongs to the Fajr call alone; the other four
+    // prayers were being announced with the Fajr wording.
     event.waitUntil(
       self.registration.showNotification(`حان وقت صلاة ${prayerName}`, {
-        body: "الصلاة خير من النوم — حافظ على صلاتك",
+        body:
+          prayerName === "الفجر"
+            ? "الصلاة خير من النوم — حافظ على صلاتك"
+            : "حافظ على صلاتك في وقتها",
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
         tag: `prayer-${prayerName}`,

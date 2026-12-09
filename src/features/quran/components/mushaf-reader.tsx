@@ -8,6 +8,7 @@ import { MarkSurahRead } from "./mark-surah-read";
 import { useLanguage } from "@/components/layout/language-provider";
 import { MUSHAF_RECITER_NAME_EN } from "@/lib/content/mushaf-reciters-en";
 import { downloadQuranAudio, isQuranAudioDownloaded } from "@/features/quran/services/offline-audio";
+import { bundledRecitationUrl, BUNDLED_RECITATION } from "@/lib/audio/bundled-library";
 import pageLineLengths from "../../../../content/quran-page-lines.json";
 import { quranAyahAudioUrl, resolveQuranVideoReciter } from "@/features/videos/services/quran-reciter";
 import {
@@ -23,7 +24,7 @@ import {
   type ReaderPrefs,
 } from "@/features/quran/services/reading-position";
 
-type Reciter = { code: string; name: string; template: string };
+type Reciter = { code: string; name: string; template: string; bundledOnly?: boolean };
 type TafsirRow = { s: number; a: number; t: string };
 
 type SurahMeta = { id: number; name: string; ayahs: number; slug?: string };
@@ -125,7 +126,20 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   const pageSurahMeta = surahsIndex.find((row) => row.id === pageSurah);
   const surahForAudio = selected?.s ?? pageSurah;
 
-  const currentReciter = useMemo(() => reciters.find((row) => row.code === reciter) ?? reciters[0], [reciter, reciters]);
+  // The bundled reciter is listed after the CDN reciters so the default stays
+  // the same. Choosing it plays files shipped with the app: Al-Fatiha and the
+  // short surahs of Juz 30 need no network at all.
+  const reciterOptions = useMemo<Reciter[]>(() => [
+    ...reciters,
+    {
+      code: BUNDLED_RECITATION.code,
+      name: BUNDLED_RECITATION.nameAr,
+      template: BUNDLED_RECITATION.template,
+      bundledOnly: true,
+    },
+  ], [reciters]);
+
+  const currentReciter = useMemo(() => reciterOptions.find((row) => row.code === reciter) ?? reciterOptions[0], [reciter, reciterOptions]);
 
   useEffect(() => {
     cache.current.set(initialPage.page, initialPage);
@@ -282,6 +296,12 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   useEffect(() => {
     let active = true;
     setOffline("unknown");
+    if (currentReciter?.bundledOnly) {
+      setOffline(bundledRecitationUrl(surahForAudio) ? "saved" : "not-saved");
+      return () => {
+        active = false;
+      };
+    }
     void isQuranAudioDownloaded(surahForAudio, currentReciter?.code ?? "")
       .then((value) => {
         if (active) setOffline(value ? "saved" : "not-saved");
@@ -292,9 +312,11 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
     return () => {
       active = false;
     };
-  }, [surahForAudio, currentReciter?.code]);
+  }, [surahForAudio, currentReciter?.code, currentReciter?.bundledOnly]);
 
   const saveOffline = async () => {
+    // A bundled surah is already inside the app; there is nothing to download.
+    if (currentReciter?.bundledOnly) return;
     if (!audioUrl || !currentReciter) return;
     setSaving(null);
     try {
@@ -339,9 +361,11 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
     }
   };
 
-  const audioUrl = currentReciter
-    ? `${currentReciter.template}/${String(surahForAudio).padStart(3, "0")}.mp3`
-    : null;
+  const audioUrl = currentReciter?.bundledOnly
+    ? bundledRecitationUrl(surahForAudio)
+    : currentReciter
+      ? `${currentReciter.template}/${String(surahForAudio).padStart(3, "0")}.mp3`
+      : null;
 
   // The metadata of a preloaded file can arrive before hydration attaches the
   // React handlers, so the clock stayed at 0:00 on a page nobody had played yet.
@@ -543,7 +567,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             }}
             className="min-w-0 flex-1 rounded-full border border-[#0e4b45]/20 bg-transparent px-3 py-2 text-brand-cream/80"
           >
-            {reciters.map((row) => (
+            {reciterOptions.map((row) => (
               <option key={row.code} value={row.code} className="bg-white">
                 {isEnglish ? MUSHAF_RECITER_NAME_EN[row.code] ?? row.name : row.name}
               </option>
