@@ -64,6 +64,19 @@ export default function AndroidReleaseCard() {
           : "يتم توجيه التنزيل تلقائيًا إلى أحدث إصدار مستقر بعد التحقق من التوقيع وCommit المصدر وبصمات SHA-256. ملف APK للتثبيت المباشر، وAAB للنشر عبر المتاجر."}
       </p>
 
+      {/* The app identity changed on 2026-12-10: the original keystore is gone and the owner
+          declared a new signing certificate, so Android refuses to install this build over an
+          older one. That is a one-time cost, and it has to be said before the download rather
+          than after a failed install. */}
+      <p
+        className="rounded-xl border border-brand-gold/30 bg-black/20 p-4 text-sm leading-7 text-brand-cream/85 text-right"
+        dir="rtl"
+      >
+        {isEnglish
+          ? "This release carries a new app signing identity. If ZIKR is already installed on your phone, uninstall it once and then install this version; after that, updates install over it normally."
+          : "هذا الإصدار بهوية توقيع جديدة للتطبيق. إن كان تطبيق ذِكرٌ مثبتًا على جهازك بالفعل، فأزله مرة واحدة ثم ثبّت هذا الإصدار، وبعدها تُثبَّت التحديثات فوقه بشكل طبيعي."}
+      </p>
+
       {mounted && release ? (
         <div className="grid gap-3 sm:grid-cols-3 text-right" dir="rtl">
           <div className="rounded-xl border border-brand-gold/10 bg-black/15 p-4">
