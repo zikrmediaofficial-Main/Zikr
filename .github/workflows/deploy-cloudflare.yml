@@ -166,6 +166,16 @@ jobs:
           pnpm cf:build
           node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # The build copies 76 MB of ffmpeg and a second copy of public/ into the server
+      # function. Neither is reachable from the public Worker: ffmpeg runs in CI, and the
+      # ASSETS binding serves public/. Together they were 128.7 MB of a 236 MB upload, and
+      # the deploy was refused with `10021 Script startup exceeded CPU time limit`.
+      - name: Trim the public build
+        run: node scripts/trim-public-build.mjs .open-next
+
+      - name: Assert the public bundle
+        run: node scripts/verify-public-bundle.mjs .open-next
+
       # Let wrangler delegate to `opennextjs-cloudflare deploy`: its populate step
       # is what installs the prerendered pages into the cache the Worker reads.
       # The incremental cache is the static assets one, so populate writes into

@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+/**
+ * Fail the release before the upload if the public Worker's bundle still carries
+ * the admin surface or has grown past its startup budget.
+ *
+ * Why this exists: on 2026-12-10 the public Worker was rejected by Cloudflare with
+ * `10021 Script startup exceeded CPU time limit` at 37,227 KiB raw / 5,084 KiB
+ * gzip, on source that had deployed hours earlier. Startup CPU is spent on what
+ * the bundle evaluates at import time, so the check has to run before wrangler
+ * uploads rather than after Cloudflare answers.
+ *
+ * Two assertions:
+ *   1. no admin route in the server bundle, because the zone sends /admin* and
+ *      /api/admin* to zikr-admin;
+ *   2. handler.mjs stays under the public startup budget.
+ *
+ * Usage: node scripts/verify-public-bundle.mjs [.open-next]
+ * Env: PUBLIC_HANDLER_BUDGET_MB (default 12)
+ */
+import { existsSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+const root = process.argv[2] ?? ".open-next";
+const budgetMb = Number(process.env.PUBLIC_HANDLER_BUDGET_MB ?? 12);
+
+const serverDefault = join(root, "server-functions", "default");
+const serverApp = join(serverDefault, ".next", "server", "app");
+const handler = join(serverDefault, "handler.mjs");
+
+const problems = [];
+
+// The build emits app routes under .next/server/app/ar (the route group in
+// parentheses is dropped), so all three shapes are checked.
+for (const base of [join(serverApp, "ar"), join(serverApp, "(ar)"), serverApp]) {
+  for (const route of ["admin"]) {
+    const path = join(base, route);
+    if (existsSync(path)) problems.push(`admin route still in the public bundle: ${path}`);
+  }
+}
+for (const base of [join(serverApp, "api"), serverApp]) {
+  const path = join(base, "admin");
+  if (existsSync(path)) problems.push(`admin API still in the public bundle: ${path}`);
+}
+
+if (!existsSync(handler)) {
+  problems.push(`no handler at ${handler}; the public build did not produce a server bundle`);
+} else {
+  const mb = statSync(handler).size / 1048576;
+  console.log(`public handler: ${mb.toFixed(2)} MB (budget ${budgetMb} MB)`);
+  if (mb > budgetMb) problems.push(`public handler is ${mb.toFixed(2)} MB, over the ${budgetMb} MB startup budget`);
+}
+
+if (problems.length) {
+  console.error("verify-public-bundle: the public bundle is not shippable:");
+  for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}
+console.log("verify-public-bundle: the public bundle carries no admin surface and is inside its budget");
