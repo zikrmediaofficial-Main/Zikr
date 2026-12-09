@@ -136,7 +136,7 @@ jobs:
           rm -f android/zikr-release.jks android/keystore.properties
 
       - name: Upload the release artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zikr-android-release
           if-no-files-found: error
