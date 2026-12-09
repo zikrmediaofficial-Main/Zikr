@@ -45,4 +45,26 @@ assert.doesNotMatch(watchdog, /contents: write/);
 assert.match(watchdog, /node scripts\/check-workflow-heartbeats\.mjs/);
 assert.match(watchdog, /cron: "4,9,14,19,24,29,34,39,44,49,54,59 \* \* \* \*"/);
 
+// A watched workflow whose manual dispatch requires an input rejects a dispatch that omits it.
+// That is what happened on 2026-12-09: audit-video-media answered HTTP 422 and the whole
+// watchdog run went red, so the safety net was down exactly when it was needed. Every required
+// dispatch input must therefore be supplied by the target that watches that workflow.
+for (const target of WATCHDOG_TARGETS) {
+  const workflow = readFileSync(".github/workflows/" + target.workflow, "utf8");
+  const dispatchBlock = workflow.split(/^  workflow_dispatch:/m)[1]?.split(/^  [a-z]/m)[0] ?? "";
+  const inputsBlock = dispatchBlock.split(/^    inputs:/m)[1] ?? "";
+  const requiredInputs = [...inputsBlock.split(/\n      (?=[a-z0-9_]+:\s*$)/m)]
+    // A required input that declares a default is fine: GitHub applies the default when a
+    // dispatch omits it. Only a required input with no default makes the dispatch fail.
+    .filter((chunk) => /required:\s*true/.test(chunk) && !/^\s+default:/m.test(chunk))
+    .map((chunk) => chunk.match(/^\s*([a-z0-9_]+):\s*$/m)?.[1])
+    .filter(Boolean);
+  for (const input of requiredInputs) {
+    assert.ok(
+      target.inputs && typeof target.inputs[input] === "string" && target.inputs[input].length > 0,
+      `${target.workflow} requires the dispatch input "${input}"; the watchdog must supply it`,
+    );
+  }
+}
+
 console.log("scheduler-watchdog: ok");
