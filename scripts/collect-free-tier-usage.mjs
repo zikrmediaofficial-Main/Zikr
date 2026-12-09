@@ -10,7 +10,7 @@
  *   node scripts/collect-free-tier-usage.mjs --out /tmp/free-tier-usage.json
  *
  * Credentials it reads, all optional and independent:
- *   CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID  -> Worker requests and CPU (UTC day)
+ *   CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID  -> Worker requests, exceededResources and CPU p99 (UTC day)
  *   SUPABASE_DB_URL                               -> database size and stored bytes
  */
 
@@ -29,9 +29,13 @@ export function previousUtcDay(now = new Date()) {
 
 async function cloudflareWorkerUsage({ token, accountId, day }) {
   const query = `query { viewer { accounts(filter:{accountTag:"${accountId}"}) {
-    workersInvocationsAdaptive(limit:100, filter:{datetime_geq:"${day.start}", datetime_leq:"${day.end}"}) {
-      dimensions { scriptName } sum { requests } quantiles { cpuTimeP50 }
-    } } } }`;
+    invocations: workersInvocationsAdaptive(limit:100, filter:{datetime_geq:"${day.start}", datetime_leq:"${day.end}"}) {
+      dimensions { scriptName } sum { requests } quantiles { cpuTimeP50 cpuTimeP99 }
+    }
+    byStatus: workersInvocationsAdaptive(limit:100, filter:{datetime_geq:"${day.start}", datetime_leq:"${day.end}"}) {
+      dimensions { scriptName status } sum { requests }
+    }
+  } } }`;
   const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -42,13 +46,29 @@ async function cloudflareWorkerUsage({ token, accountId, day }) {
   if (!response.ok || body.errors) {
     throw new Error(`Cloudflare GraphQL ${response.status}: ${JSON.stringify(body.errors ?? body).slice(0, 200)}`);
   }
-  const groups = body.data?.viewer?.accounts?.[0]?.workersInvocationsAdaptive ?? [];
+  const account = body.data?.viewer?.accounts?.[0] ?? {};
+  const groups = account.invocations ?? [];
   const requests = groups.reduce((sum, group) => sum + (group.sum?.requests ?? 0), 0);
   // CPU is the p50 of the busiest script, not the highest p50 in the account: a
   // low-traffic Worker with a heavy cold start would otherwise set the number.
   const busiest = groups.reduce((top, group) => ((group.sum?.requests ?? 0) > (top?.sum?.requests ?? -1) ? group : top), null);
   const cpuP50Ms = (busiest?.quantiles?.cpuTimeP50 ?? 0) / 1000;
-  return { requests, cpuP50Ms, cpuScript: busiest?.dimensions?.scriptName ?? null, scripts: groups.map((g) => g.dimensions?.scriptName).filter(Boolean) };
+  const cpuP99Ms = (busiest?.quantiles?.cpuTimeP99 ?? 0) / 1000;
+  // The count that matters: invocations Cloudflare terminated for exceeding
+  // their resource limits. A median CPU time cannot tell a healthy stack from a
+  // failing one, because the floor for a rendered page already sits near the
+  // free-plan limit.
+  const exceededResources = (account.byStatus ?? [])
+    .filter((group) => group.dimensions?.status === "exceededResources")
+    .reduce((sum, group) => sum + (group.sum?.requests ?? 0), 0);
+  return {
+    requests,
+    exceededResources,
+    cpuP50Ms,
+    cpuP99Ms,
+    cpuScript: busiest?.dimensions?.scriptName ?? null,
+    scripts: groups.map((g) => g.dimensions?.scriptName).filter(Boolean),
+  };
 }
 
 function supabaseUsage(databaseUrl) {
@@ -72,7 +92,16 @@ async function main() {
     try {
       const usage = await cloudflareWorkerUsage({ token, accountId, day });
       services["cloudflare-workers-requests"] = { used: usage.requests, note: `UTC day ${day.label}` };
-      if (usage.cpuP50Ms > 0) services["cloudflare-workers-cpu"] = { used: usage.cpuP50Ms, note: `p50 ms on ${usage.cpuScript ?? "the busiest Worker"}, UTC day ${day.label}` };
+      services["cloudflare-workers-exceeded-resources"] = {
+        used: usage.exceededResources,
+        note: `invocations terminated for exceeding their limits, UTC day ${day.label}`,
+      };
+      if (usage.cpuP99Ms > 0) {
+        services["cloudflare-workers-cpu-p99"] = {
+          used: usage.cpuP99Ms,
+          note: `p99 ms on ${usage.cpuScript ?? "the busiest Worker"}, UTC day ${day.label} (trend only)`,
+        };
+      }
     } catch (error) {
       skipped.push(`cloudflare: ${error.message}`);
     }

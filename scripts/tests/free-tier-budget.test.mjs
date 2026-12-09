@@ -103,3 +103,56 @@ test("markdown and table renders carry the state and the limit for every row", (
   assert.match(table, /supabase-database/);
   assert.equal(markdown.split("\n").length >= report.rows.length, true);
 });
+
+// The CPU guard measures the thing that breaks a request, not the median.
+// A rendered page on this stack costs 8-10 ms before it does anything, so a
+// p50 row around the 10 ms free-plan ceiling can never fail honestly. What
+// actually fails is an invocation that exceeds its resource limits, which
+// Cloudflare reports as exceededResources.
+test("the CPU guard is the exceededResources count, not a p50 CPU row", () => {
+  const registry = loadRegistry();
+  const ids = registry.services.map((service) => service.id);
+  assert.ok(!ids.includes("cloudflare-workers-cpu"), "the p50 CPU row sits on the stack floor and must be gone");
+
+  const exceeded = registry.services.find((service) => service.id === "cloudflare-workers-exceeded-resources");
+  assert.ok(exceeded, "the registry must carry an exceededResources row");
+  assert.equal(exceeded.window, "day");
+  assert.equal(exceeded.limit, 50);
+  assert.equal(exceeded.warnAbove, 0);
+  assert.match(exceeded.source, /cloudflare\.com/);
+
+  const p99 = registry.services.find((service) => service.id === "cloudflare-workers-cpu-p99");
+  assert.ok(p99, "the registry must keep a p99 CPU trend row");
+  assert.equal(p99.warnOnly, true, "a trend row warns and never fails a release on its own");
+});
+
+test("an exceededResources day passes at zero, warns above zero, fails above fifty", () => {
+  const registry = loadRegistry();
+  const state = (used) =>
+    buildReport(registry, { services: { "cloudflare-workers-exceeded-resources": { used } } }).rows.find(
+      (row) => row.id === "cloudflare-workers-exceeded-resources",
+    ).state;
+  assert.equal(state(0), "ok");
+  assert.equal(state(1), "warn");
+  assert.equal(state(50), "warn");
+  assert.equal(state(51), "critical");
+  assert.equal(state(5509), "critical");
+});
+
+test("the p99 CPU trend warns at the line and never turns a release red", () => {
+  const registry = loadRegistry();
+  const report = buildReport(registry, {
+    services: { "cloudflare-workers-cpu-p99": { used: 537 }, "cloudflare-workers-exceeded-resources": { used: 0 } },
+  });
+  assert.equal(report.rows.find((row) => row.id === "cloudflare-workers-cpu-p99").state, "warn");
+  assert.equal(worstState(report), "warn");
+});
+
+test("the requests row stays strict while the CPU rows change", () => {
+  const registry = loadRegistry();
+  const requests = registry.services.find((service) => service.id === "cloudflare-workers-requests");
+  assert.equal(requests.limit, 100000);
+  assert.equal(requests.selfCap, 90000);
+  const report = buildReport(registry, { services: { "cloudflare-workers-requests": { used: 130979 } } });
+  assert.equal(report.rows.find((row) => row.id === "cloudflare-workers-requests").state, "critical");
+});
