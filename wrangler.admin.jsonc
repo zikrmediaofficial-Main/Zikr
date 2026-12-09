@@ -13,8 +13,12 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  // The runtime env needs the project URL under its own name. Code that resolves secrets
+  // dynamically reads process.env at run time, so a NEXT_PUBLIC_ build-time value is not
+  // visible to it and the Supabase REST helpers fail with a missing-URL error.
   "vars": {
-    "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org"
+    "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org",
+    "SUPABASE_URL": "https://zqtssvlvmkzeeyqghqfk.supabase.co"
   },
   "observability": {
     "enabled": true
