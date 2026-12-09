@@ -75,8 +75,11 @@ jobs:
       - name: Install dependencies for the Capacitor copy
         run: pnpm install --frozen-lockfile
 
-      - name: Copy the mobile shell into the Android project
-        run: npx cap copy android
+      - name: Sync the mobile shell and native plugins into the Android project
+        # copy is not enough: the Gradle build evaluates capacitor.build.gradle, which reads
+        # android/capacitor-cordova-android-plugins/cordova.variables.gradle, and only a sync
+        # generates that file.
+        run: npx cap sync android
 
       - name: Write the signing configuration
         shell: bash
