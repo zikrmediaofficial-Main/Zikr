@@ -1,0 +1,49 @@
+name: ZIKR Kids Content Empty Unpublish
+
+# Hides published kids_content rows that have no Arabic source text. They render
+# empty pages and can never be translated. Reversible: the script prints every id
+# and the change is a single published flag.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Write the change. Leave false for a dry run that only lists the rows."
+        required: false
+        default: "false"
+
+permissions:
+  contents: read
+
+jobs:
+  unpublish:
+    name: Unpublish empty kids_content rows
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+      - name: Unpublish empty kids_content rows
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "Missing production environment secret: SUPABASE_SERVICE_ROLE_KEY" >&2; exit 1; }
+          if [ "${{ github.event.inputs.apply || 'false' }}" = "true" ]; then
+            pnpm exec tsx scripts/unpublish-empty-kids-content.ts --apply
+          else
+            pnpm exec tsx scripts/unpublish-empty-kids-content.ts
+          fi

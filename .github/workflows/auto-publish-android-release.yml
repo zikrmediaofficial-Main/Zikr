@@ -1,0 +1,53 @@
+name: Auto Publish Android Release
+
+# Requested by the owner via main's relay (Telegram 32127849; I cannot see the original): publish a signed draft
+# release automatically once the CircleCI Android build and release dispatch
+# are green. Tag pushes made with the workflow token do not trigger the
+# publisher, so this poller dispatches it on the tag ref with retry=true,
+# which is the same path used manually for v1.1.18 and v1.1.19.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+  statuses: read
+
+concurrency:
+  group: auto-publish-android-release
+  cancel-in-progress: false
+
+jobs:
+  auto-publish:
+    name: Dispatch publisher for a build-ready draft release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Find a draft release whose build is green
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOW=$(date +%s)
+          gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=5" \
+            --jq '.[] | select(.draft == true) | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) | [.tag_name, .created_at] | @tsv' |
+          while IFS=$'\t' read -r TAG CREATED; do
+            AGE=$(( NOW - $(date -d "$CREATED" +%s) ))
+            if (( AGE > 86400 )); then echo "$TAG: draft older than 24h, leaving it for a manual publish"; continue; fi
+            TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG}" --jq .sha)
+            STATE=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG_SHA}/status" \
+              --jq '[.statuses[] | select(.context == "ci/circleci: android-release-dispatch")] | .[0].state // "missing"')
+            if [[ "$STATE" != "success" ]]; then echo "$TAG: android-release-dispatch is $STATE, waiting"; continue; fi
+            # At most 3 automatic attempts per tag so a real failure is not retried forever.
+            ATTEMPTS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-android-release-assets.yml/runs?branch=${TAG}&event=workflow_dispatch&per_page=20" --jq '.total_count')
+            if (( ATTEMPTS >= 3 )); then echo "$TAG: $ATTEMPTS publish attempts already, needs a manual look"; continue; fi
+            ACTIVE=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-android-release-assets.yml/runs?branch=${TAG}&per_page=20" \
+              --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+            if (( ACTIVE > 0 )); then echo "$TAG: publisher already running"; continue; fi
+            echo "$TAG: dispatching publisher on the tag ref"
+            gh workflow run publish-android-release-assets.yml --repo "${GITHUB_REPOSITORY}" --ref "$TAG" -f retry=true
+            break
+          done

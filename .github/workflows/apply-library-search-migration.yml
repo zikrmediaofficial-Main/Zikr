@@ -1,0 +1,102 @@
+name: apply-library-search-migration
+
+# Manual only. Applies one additive migration to the Zikr database through the Supabase
+# management query endpoint, because the direct database host resolves to IPv6 only and
+# the runner has no IPv6 route. No push trigger, no schedule, no deploy path runs it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apply-library-search-migration
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env:
+      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      # Name exactly the migration being applied, newest first. A list that still carries an
+      # older file which recreates the same function will overwrite the new body and exit 0:
+      # that is how a tf-idf body was applied and silently replaced by the ts_rank one in the
+      # same run. The assert step below exists because of it.
+      MIGRATIONS: >-
+        supabase/migrations/20261208130000_library_search_matched_lexemes.sql
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Report whether the management token is present
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "management token: absent"
+            exit 1
+          fi
+          echo "management token: present"
+
+      - name: Apply the library search migration
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          for file in $MIGRATIONS; do
+            echo "applying $file"
+            test -f "$file" || { echo "migration file missing: $file"; exit 1; }
+            jq -Rs '{query: ("begin;\n" + . + "\ncommit;")}' "$file" > /tmp/body.json
+            code=$(curl -s -o /tmp/result.json -w '%{http_code}' \
+              -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/body.json)
+            echo "management query http status: $code"
+            if [ "$code" != "200" ] && [ "$code" != "201" ]; then
+              echo "migration statement failed in $file; response follows"
+              cat /tmp/result.json
+              exit 1
+            fi
+          done
+          echo "migrations applied inside one transaction each"
+
+      - name: Assert the function the database actually holds
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          jq -n --arg q "select p.oid::regprocedure::text as signature, pg_get_function_result(p.oid) as returns, position('tsvector_to_array' in p.prosrc) as has_matched, length(p.prosrc) as src_len from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'search_library'" '{query:$q}' > /tmp/assert.json
+          out=$(curl -s -X POST \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            --data-binary @/tmp/assert.json)
+          echo "pg_proc says: $out"
+          echo "$out" | grep -q '"has_matched":[1-9]' || { echo "ASSERT FAILED: search_library does not carry the expected body"; exit 1; }
+
+      - name: Report what is in place
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            jq -n --arg q "$1" '{query:$q}' > /tmp/q.json
+            curl -s -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          ask "select table_name from information_schema.columns where table_schema='public' and column_name='searchable_normalized' order by 1"
+          ask "select count(*) as gin_indexes from pg_indexes where schemaname='public' and indexname like '%searchable_normalized_idx'"
+          ask "select proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and proname='search_library'"
+          ask "select q.question, (select string_agg(lexeme, ' | ') from (select distinct lexeme from unnest(tsvector_to_array(to_tsvector('simple', private.normalize_arabic_search_text(q.question)))) as lexeme) l) as tsquery_built from (values ('ما فضل صيام يوم عرفة؟'),('ما قصة غزوة بدر وما أهم دروسها؟'),('ما قصة غزوة أحد؟'),('ما آداب قراءة المصحف؟'),('ما حكم الغيبة والنميمة في الإسلام؟'),('ما قصة غزوة بدر الكبرى؟'),('ما قصة غزوة بدر؟')) as q(question)"
+

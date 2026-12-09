@@ -1,0 +1,35 @@
+/*
+ * «نور» — light-first palette.
+ *
+ * The product reads in daylight on a phone, so the base surface is warm paper,
+ * not black. Deep green carries the identity in the header, the footer and
+ * accent blocks; gold is reserved for emphasis and never for long text.
+ *
+ * Every text token here is measured, not chosen by eye: body text has to reach
+ * 4.5:1 against paper, the sunk card and the raised card. The muted grey and the
+ * deep gold were both raised on 2026-12-09, after a reader photographed
+ * unreadable helper text on the recitation screen. scripts/tests/contrast-tokens.test.ts
+ * fails the gate when a token drops below its threshold.
+ */
+:root {
+  --bg: #fbf7ef;
+  --surface: #ffffff;
+  --text: #12211c;
+  --muted: #55655d;
+  --accent: #a8813a;
+
+  /* نور tokens */
+  --paper: #fbf7ef;
+  --paper-raised: #ffffff;
+  --paper-sunk: #f3ecdd;
+  --ink: #12211c;
+  --ink-soft: #4c5b54;
+  --ink-faint: #5f6d65;
+  --green: #0e4b45;
+  --green-deep: #072e2a;
+  --gold: #a8813a;
+  --gold-strong: #74551a;
+  --gold-soft: #c7a86b;
+  --line: rgba(14, 75, 69, 0.14);
+  --line-strong: rgba(14, 75, 69, 0.24);
+}

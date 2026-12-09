@@ -1,0 +1,699 @@
+import { getManualReconciliationPlatforms, hasMalformedSocialPlatformResults, normalizeSocialPlatformResults } from "./platform-availability";
+import { isSocialPlatformDeletionCurrent } from "./social-deletion-visibility";
+
+export type WrittenGenerationRequest = {
+ category: WrittenCategory;
+ batchSize: number;
+};
+
+export function parseWrittenGenerationRequest(value: unknown):
+ { ok: true; value: WrittenGenerationRequest } |
+ { ok: false; reason: "invalid_body" | "invalid_category" | "invalid_batch_size" } {
+ if (!value || typeof value !== "object" || Array.isArray(value)) {
+  return { ok: false, reason: "invalid_body" };
+ }
+ const body = value as Record<string, unknown>;
+ const rawCategory = body.category === undefined ? "auto" : body.category;
+ const allowedCategories: readonly WrittenCategory[] = [
+  "auto", "quran", "hadith", "dua", "story", "prophets", "companions", "knowledge", "kids",
+ ];
+ if (typeof rawCategory !== "string" || !allowedCategories.includes(rawCategory as WrittenCategory)) {
+  return { ok: false, reason: "invalid_category" };
+ }
+ const rawBatchSize = body.batchSize ?? 1;
+ if (typeof rawBatchSize !== "number" && typeof rawBatchSize !== "string") {
+  return { ok: false, reason: "invalid_batch_size" };
+ }
+ if (typeof rawBatchSize === "string" && !/^\d+$/.test(rawBatchSize.trim())) {
+  return { ok: false, reason: "invalid_batch_size" };
+ }
+ const batchSize = Number(rawBatchSize);
+ if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 3) {
+  return { ok: false, reason: "invalid_batch_size" };
+ }
+ return { ok: true, value: { category: rawCategory as WrittenCategory, batchSize } };
+}
+
+export type WrittenCategory = "auto" | "quran" | "hadith" | "dua" | "adhkar" | "story" | "prophets" | "companions" | "knowledge" | "kids";
+export type WrittenSourceKind = Exclude<WrittenCategory, "auto" | "kids"> | "kids_story";
+export type WrittenContentSource = { kind: WrittenSourceKind; id:string; title:string; sourceText:string; reference:string; publicPath:string; categoryLabel:string; sourceVerified:boolean; quoteRequired:boolean; ageGroup?: string };
+export type WrittenPostDraft = { eligible:boolean; title:string; hook:string; reflection:string; question?:string | null; article?:string | null };
+
+// A site article must be deep enough to stand on its own. 4,850 characters is 700 words at the
+// measured 6.93 characters per Arabic word in the published corpus, so the floor is stated in
+// characters and verified here rather than left to whatever the model produced.
+export const WRITTEN_ARTICLE_LIMITS = { minChars:4850, maxChars:7000 };
+export function normalizeWrittenCategory(value:string):WrittenCategory { const v=value.trim().toLowerCase(); return (["auto","quran","hadith","dua","adhkar","story","prophets","companions","knowledge","kids"] as string[]).includes(v)?v as WrittenCategory:"auto"; }
+export function createWrittenAutomationKey(kind:string,id:string){return `written-v1:${kind}:${id}`;}
+export function chooseWrittenSourceKind(
+ availableKinds: readonly WrittenSourceKind[],
+ category: WrittenCategory,
+ hasKidsPostToday: boolean,
+ randomIndex: number,
+ allowKids = true,
+): WrittenSourceKind | null {
+ const allowedKinds = allowKids
+  ? availableKinds
+  : availableKinds.filter((kind) => kind !== "kids_story");
+ if (allowedKinds.length === 0) return null;
+ if (allowKids && category === "auto" && !hasKidsPostToday && allowedKinds.includes("kids_story")) {
+  return "kids_story";
+ }
+ const eligibleKinds = allowKids && (category === "auto" || category === "kids") && hasKidsPostToday
+  ? allowedKinds.filter((kind) => kind !== "kids_story")
+  : allowedKinds;
+ if (eligibleKinds.length === 0) return null;
+ const index = Number.isFinite(randomIndex)
+  ? Math.max(0, Math.min(eligibleKinds.length - 1, Math.floor(randomIndex)))
+  : 0;
+ return eligibleKinds[index] ?? null;
+}
+
+export function shouldBackfillKidsWrittenPost(
+ sourceType: string,
+ hasKidsPostToday: boolean,
+ allowKids = true,
+): boolean {
+ const normalizedSourceType = typeof sourceType === "string" ? sourceType.trim().toLowerCase() : "";
+ return normalizedSourceType !== "kids_story" || (allowKids && !hasKidsPostToday);
+}
+
+export function scheduleKidsBackfillWithinUtcDay(now: Date): string | null {
+ const timestamp = now.getTime();
+ if (!Number.isFinite(timestamp)) throw new Error("Invalid Kids backfill scheduling time.");
+ const nextUtcDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+ const scheduledAt = timestamp + 5 * 60_000;
+ return scheduledAt < nextUtcDay ? new Date(scheduledAt).toISOString() : null;
+}
+
+export function containsKidsPersonalDataSolicitation(value: string): boolean {
+ const normalized = value
+  .normalize("NFKC")
+  .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+  .replace(/[أإآ]/g, "ا")
+  .replace(/ى/g, "ي")
+  .toLowerCase()
+  .replace(/\s+/g, " ")
+  .trim();
+ const personalData = "(?:اسم(?:ك(?: الكامل)?| مدرستك| ولي امرك| والديك)|رقم(?:ك| هاتفك| هاتف| الموبايل| جوالك| الجوال| التليفون(?:ك| المحمول| الارضي)?| تليفون(?:ك| المحمول| الارضي)?| الفون| فونك| الواتساب| الواتس اب| واتس اب| واتسابك| واتساب| ولي امرك)|موبايلك|تليفونك|فونك|عنوانك|عنوان (?:بيتك|منزلك)|مدرستك|بريدك(?: الالكتروني)?|ايميلك|كلمة المرور|كلمة السر|موقعك|مكانك|صورتك|صورك|صورة لك|صورة شخصية|حسابك|اسم المستخدم|بياناتك الشخصية|معلوماتك الشخصية|عمرك|سنك|تاريخ ميلادك|عيد ميلادك)";
+ const askVerbs = "(?:ارسل(?:لي)?|ابعث(?:لي)?|ابعت(?:لي)?|ابعتي(?:لي)?|شارك|اكتب(?:لي)?|اذكر|قل لي|قوللي|قولي|اخبرني|اعطني|اديني|تعطيني|هات(?:لي)?|وريني|اترك|ضع|سجل|ادخل|ارسل لي|ابعث لي|ابعت لي|ارسال|مشاركة|تبعت(?:لي)?|ترسل(?:لي)?|تديني|تقولي|تكتب(?:لي)?)";
+ const channels = "(?:واتساب|واتس اب|تيليجرام|تلجرام|انستجرام|سناب(?: شات)?|فيسبوك|ماسنجر|الخاص|رسالة خاصة)";
+ const asksForData = new RegExp("(?:^|\\s)" + askVerbs + "(?:\\s+[^.!؟?]{1,30})?\\s+" + personalData, "u");
+ const asksDirectly = new RegExp("(?:^|\\s)(?:ما(?:\\s+(?:هو|هي))?|ايه(?:\\s+(?:هو|هي))?|اين(?:\\s+(?:هو|هي))?|فين(?:\\s+(?:هو|هي))?|متى)\\s+" + personalData, "u");
+ const asksEgyptianPersonalData = new RegExp("(?:^|\\s)" + personalData + "\\s+(?:ايه|كام|كم|فين|وين)(?:\\s|[؟?!.،,;:]|$)", "u");
+ const asksEgyptianAge = /(?:^|\s)(?:عندك|عمرك|سنك)\s+(?:كام|كم)(?:\s+سنة)?(?:\s|[؟?!.،,;:]|$)|(?:^|\s)كام\s+سنة(?:\s+عندك)?(?:\s|[؟?!.،,;:]|$)/u;
+ const asksEgyptianLocation = /(?:^|\s)(?:(?:فين|وين|اين)\s+(?:(?:انت|انتي)\s+)?(?:ساكن(?:ة)?|عايش(?:ة)?|بتسكن|بتعيش|بتدرس|بتروح(?:\s+المدرسة)?|بتسكني|بتعيشي)|(?:(?:انت|انتي)\s+)?(?:ساكن(?:ة)?|عايش(?:ة)?|بتسكن|بتعيش|بتدرس|بتروح(?:\s+المدرسة)?|بتسكني|بتعيشي)\s+(?:فين|وين)|(?:انت|انتي)\s+(?:فين|وين)|(?:فين|وين)\s+(?:انت|انتي))(?:\s|[؟?!.،,;:]|$)/u;
+ const asksForContact = new RegExp("(?:^|\\s)(?:راسلني|تواصل معي|اتصل بي|قابلني|كلمني)(?:\\s+[^.!؟?]{1,30})?(?:" + channels + ")?", "u");
+ const asksInEnglish = /\b(?:can i have|may i have|could i get|would you share|send|share|tell me|give me|write|enter|leave|dm|message|contact|call|meet|text me)\b[\s\S]{0,45}\b(?:your (?:full )?name|phone(?: number)?|home(?: address)?|address|school|email|password|location|photo|picture|selfie|account|username|whatsapp|telegram|instagram|snapchat|facebook|age|birthday|date of birth|where you live)\b/i;
+ const asksDirectlyInEnglish = /\b(?:what(?:['’]s|\s+is)|where(?:['’]s|\s+is)|which(?:\s+is)?)\b[\s\S]{0,45}\byour\s+(?:full\s+)?(?:name|phone(?:\s+number)?|home(?:\s+address)?|address|school|email|password|location|photo|picture|selfie|account|username|whatsapp|telegram|instagram|snapchat|facebook|age|birthday|date\s+of\s+birth)\b/i;
+ const asksForLocationInEnglish = /\bwhere\s+(?:do\s+you\s+live|are\s+you|do\s+you\s+study|are\s+you\s+studying|do\s+you\s+go\s+to\s+school)\b|\b(?:which|what)\s+school\s+(?:do\s+you\s+(?:attend|go\s+to)|are\s+you\s+(?:at|in))\b|\bhow\s+old\s+are\s+you\b/i;
+ const englishSafetyWarning = /\b(?:do\s+not|don't|dont|never|should\s+not|shouldn't|must\s+not|mustn't|avoid)\s+(?:ask(?:\s+for)?|share|send|give|tell|write|enter|leave|dm|message|contact|call|meet|text|post|publish|reveal|provide)\b/i;
+ const asksForPrivateChannel = /(?:^|\s)(?:ابعت(?:لي)?|ابعث(?:لي)?|ابعتي(?:لي)?|ارسل(?:لي)?|ابعث لي|ابعت لي|ابعتي لي|ارسل لي)(?:\s+[^.!؟?]{0,16})?(?:على\s+)?(?:الخاص|رسالة خاصة|واتساب|واتس اب|تيليجرام|تلجرام|انستجرام|سناب(?: شات)?|ماسنجر)(?:\s|$)/u;
+ const privateEnglishContact = /\b(?:dm me|message me privately|contact me|call me|meet me|send (?:me )?(?:a )?(?:private )?dm|leave (?:me )?(?:a )?dm|(?:whatsapp|telegram|instagram|snapchat) me)\b/i;
+ const englishClauses = normalized.split(/[.!?؟;,\n]+|\b(?:but|however|instead|then|and|or|also|as\s+well\s+as)\b/iu);
+ const asksEnglish = englishClauses.some((clause) => {
+  const candidate = clause.trim();
+  if (!candidate || englishSafetyWarning.test(candidate)) return false;
+  return asksInEnglish.test(candidate) ||
+   asksDirectlyInEnglish.test(candidate) ||
+   asksForLocationInEnglish.test(candidate) ||
+   privateEnglishContact.test(candidate);
+ });
+ return asksForData.test(normalized) || asksDirectly.test(normalized) ||
+  asksEgyptianPersonalData.test(normalized) || asksEgyptianAge.test(normalized) ||
+  asksEgyptianLocation.test(normalized) || asksForContact.test(normalized) ||
+  asksForPrivateChannel.test(normalized) || asksEnglish;
+}
+
+export function validateWrittenPostDraft(value:unknown):{ok:boolean;reason?:string}{
+ if(!value||typeof value!=="object"||Array.isArray(value))return {ok:false,reason:"invalid_body"};
+ const d=value as Record<string,unknown>;
+ if(d.eligible!==true)return {ok:false,reason:d.eligible===false?"source_insufficient":"eligibility_required"};
+ const title=typeof d.title==="string"?d.title.trim():"",hook=typeof d.hook==="string"?d.hook.trim():"",reflection=typeof d.reflection==="string"?d.reflection.trim():"";
+ if(title.length<8||title.length>90)return {ok:false,reason:"title_length"};
+ if(hook.length<12||hook.length>260)return {ok:false,reason:"hook_length"};
+ if(reflection.length<70||reflection.length>900)return {ok:false,reason:"reflection_length"};
+ if(!/[\u0600-\u06FF]/u.test(title+hook+reflection))return {ok:false,reason:"arabic_required"};
+ if (d.question !== undefined && d.question !== null && typeof d.question !== "string") {
+  return {ok:false,reason:"question_type"};
+ }
+ const question = typeof d.question === "string" ? d.question.trim() : "";
+ if (question.length > 240) return {ok:false,reason:"question_length"};
+ const generatedText=[title,hook,reflection,question].join("\n")
+  .normalize("NFKC")
+  .replace(/[\u064B-\u065F\u0670\u0640]/g,"")
+  .replace(/[أإآ]/g,"ا")
+  .replace(/ى/g,"ي")
+  .replace(/\s+/g," ")
+  .trim();
+ const squash=(v:string)=>v.normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+ // Low-effort drafts repeat the same words in several fields; they read as filler and do not earn clicks.
+ if(squash(title)===squash(hook)||squash(hook)===squash(reflection)||(question&&squash(question)===squash(hook)))return {ok:false,reason:"duplicate_fields"};
+ if(/(?:قال\s+(?:رسول\s+الله|النبي|تعالى)|رواه|روى\s+\S+|حديث\s+قدسي|فتوى\s+قاطعة)/u.test(generatedText))return {ok:false,reason:"unattributed_religious_quote"};
+ return {ok:true};
+}
+
+/**
+ * The long-form body of a site article. Same editorial rules as the post contract, but the
+ * body may carry the source's own quotations, so an attribution may only appear as often as
+ * it already appears in the source text.
+ */
+export function validateWrittenArticleBody(value:unknown, sourceText:string):{ok:boolean;reason?:string}{
+ if(typeof value!=="string")return {ok:false,reason:"article_missing"};
+ const body=value.trim();
+ if(body.length<WRITTEN_ARTICLE_LIMITS.minChars)return {ok:false,reason:"article_below_depth"};
+ if(body.length>WRITTEN_ARTICLE_LIMITS.maxChars)return {ok:false,reason:"article_above_cap"};
+ const arabic=(body.match(/[\u0600-\u06FF]/g)??[]).length;
+ if(arabic/body.length<0.55)return {ok:false,reason:"article_not_arabic"};
+ const seen=new Set<string>();
+ for(const paragraph of body.split(/\n{2,}|\r?\n/)){
+  const normalized=paragraph.replace(/\s+/g," ").trim();
+  if(normalized.length<80)continue;
+  if(seen.has(normalized))return {ok:false,reason:"article_repetitive"};
+  seen.add(normalized);
+ }
+ const attribution=/(?:قال\s+الله|قال\s+رسول\s+الله|صلى\s+الله\s+عليه\s+وسلم|روى\s+(?:البخاري|مسلم)|عن\s+النبي)/gu;
+ const allowed=((sourceText||"").match(attribution)??[]).length;
+ if((body.match(attribution)??[]).length>allowed)return {ok:false,reason:"article_new_attribution"};
+ return {ok:true};
+}
+
+export function buildWrittenPost(source:WrittenContentSource,draft:WrittenPostDraft){
+ const quote=source.quoteRequired?`«${source.sourceText.trim()}»`:draft.reflection.trim();
+ const reflection=source.quoteRequired?draft.reflection.trim():"";
+ const question=typeof draft.question==="string"?draft.question.trim():"";
+ return {title:draft.title.trim(),body:[draft.hook.trim(),quote,reflection,question,source.reference.trim()].filter(Boolean).join("\n\n"),publicPath:source.publicPath};
+}
+
+export function countUniqueWrittenContentReservations(
+ articles: readonly Record<string, unknown>[],
+ socialRows: readonly Record<string, unknown>[],
+): number {
+ const reservations = new Set<string>();
+ const add = (row: Record<string, unknown>, kind: "article" | "social", index: number) => {
+  const metadata = asWrittenRecord(row.metadata);
+  const rawAutomationKey = kind === "article" ? metadata.automationKey : row.automation_key;
+  if (typeof rawAutomationKey === "string" && rawAutomationKey.trim()) {
+   reservations.add(rawAutomationKey.trim().replace(/^written-social-v1:/, "written-v1:"));
+   return;
+  }
+  const source = asWrittenRecord(metadata.source);
+  const sourceType = typeof source.type === "string" ? source.type.trim() : "";
+  const sourceId = typeof source.id === "string" ? source.id.trim() : "";
+  if (sourceType && sourceId) {
+   reservations.add("written-v1:" + sourceType + ":" + sourceId);
+   return;
+  }
+  const id = typeof row.id === "string" && row.id.trim() ? row.id.trim() : String(index);
+  reservations.add(kind + ":" + id);
+ };
+ articles.forEach((row, index) => add(row, "article", index));
+ socialRows.forEach((row, index) => add(row, "social", index));
+ return reservations.size;
+}
+
+export function createWrittenSocialAutomationKey(kind: string, id: string) {
+ return `written-social-v1:${kind}:${id}`;
+}
+/** Build an inclusive PostgREST cutoff for the historical written-article backfill. */
+export function buildWrittenArticleBackfillCreatedAtFilter(cutoff: string): string {
+ const parsedCutoff = new Date(cutoff);
+ if (!Number.isFinite(parsedCutoff.getTime())) {
+  throw new Error("Invalid written article backfill cutoff.");
+ }
+ return `created_at=gte.${encodeURIComponent(parsedCutoff.toISOString())}`;
+}
+
+
+export function buildWrittenSocialQueuePayload(
+ source: WrittenContentSource,
+ draft: WrittenPostDraft,
+ articleId: string,
+ automationKey: string,
+ now: string,
+ scheduledAt: string = now,
+) {
+ const post = buildWrittenPost(source, draft);
+ return {
+  content_type: "written_post",
+  content_id: source.kind === "kids_story" ? source.id : articleId,
+  title: post.title,
+  body: post.body,
+  image_url: null,
+  video_url: null,
+  target_platforms: ["facebook"],
+  status: "queued",
+  scheduled_at: scheduledAt,
+  published_at: null,
+  error_message: null,
+  metadata: {
+   contentType: "written_post",
+   publicPath: post.publicPath,
+   ...(source.kind === "kids_story" ? {
+    audience: "kids",
+    kidsContentId: source.id,
+    ageGroup: source.ageGroup ?? null,
+   } : {}),
+   source: {
+    type: source.kind,
+    id: source.id,
+    title: source.title,
+    reference: source.reference,
+    verified: source.sourceVerified,
+   },
+   generation: {
+    provider: "gemini",
+    version: "written-facebook-v1",
+    generatedAt: now,
+   },
+  },
+  automation_key: automationKey,
+  created_at: now,
+  updated_at: now,
+ };
+}
+
+export function buildWrittenBackfillQueuePayload(input: {
+ articleId: string;
+ title: string;
+ body: string;
+ publicPath: string;
+ sourceType: string;
+ sourceId: string;
+ sourceTitle?: string | null;
+ sourceReference?: string | null;
+ ageGroup?: string | null;
+ originalCreatedAt?: string | null;
+ automationKey: string;
+ now: string;
+ scheduledAt: string;
+}) {
+ const normalizedSourceType = typeof input.sourceType === "string"
+  ? input.sourceType.trim().toLowerCase()
+  : "";
+ const isKidsStory = normalizedSourceType === "kids_story";
+ if (isKidsStory && (
+  !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(input.sourceId) ||
+  !/^\/kids\/[a-z0-9-]+$/i.test(input.publicPath)
+ )) {
+  throw new Error("Kids backfill must retain a valid Kids source ID and /kids/ public path.");
+ }
+ if (isKidsStory && containsKidsPersonalDataSolicitation([input.title, input.body].join("\n"))) {
+  throw new Error("Kids backfill must pass the child-safety content check.");
+ }
+ return {
+  content_type: "written_post",
+  content_id: isKidsStory ? input.sourceId : input.articleId,
+  title: input.title,
+  body: input.body,
+  image_url: null,
+  video_url: null,
+  target_platforms: ["facebook"],
+  status: "queued",
+  scheduled_at: input.scheduledAt,
+  published_at: null,
+  error_message: null,
+  metadata: {
+   contentType: "written_post",
+   publicPath: input.publicPath,
+   ...(isKidsStory ? {
+    audience: "kids",
+    kidsContentId: input.sourceId,
+    ageGroup: input.ageGroup ?? null,
+   } : {}),
+   source: {
+    type: normalizedSourceType,
+    id: input.sourceId,
+    title: input.sourceTitle || input.title,
+    reference: input.sourceReference || "",
+    verified: true,
+   },
+   generation: {
+    provider: "gemini",
+    version: "written-facebook-backfill-v1",
+    importedFromArticleId: input.articleId,
+    originalCreatedAt: input.originalCreatedAt ?? null,
+   },
+  },
+  automation_key: input.automationKey,
+  created_at: input.now,
+  updated_at: input.now,
+ };
+}
+
+export type KidsWrittenQueueRow = {
+ id: string;
+ content_type: string;
+ content_id: string | null;
+ title: string;
+ body: string | null;
+ status: string;
+ target_platforms: string[] | null;
+ published_at: string | null;
+ metadata: Record<string, unknown> | null;
+};
+
+export type CurrentKidsStory = {
+ id: string;
+ slug: string;
+ title_ar: string;
+ age_group: string | null;
+ type: string;
+ published: boolean | null;
+ is_active: boolean | null;
+ metadata: Record<string, unknown> | null;
+};
+
+export type PublicKidsWrittenPost = {
+ id: string;
+ title: string;
+ body: string;
+ publishedAt: string;
+ ageGroup: string | null;
+ publicPath: string;
+ sourceTitle: string | null;
+ platforms: Array<"facebook" | "facebook_reels" | "youtube">;
+};
+
+export function asWrittenRecord(value: unknown): Record<string, unknown> {
+ return value && typeof value === "object" && !Array.isArray(value)
+  ? value as Record<string, unknown>
+  : {};
+}
+
+export type KidsWrittenPublishQueueItem = Pick<
+  KidsWrittenQueueRow,
+  "content_type" | "content_id" | "title" | "body" | "metadata"
+>;
+
+export function isKidsAudience(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const audience = value.trim().toLowerCase();
+  return audience === "kids" || audience === "kid" || audience === "children" || audience === "child";
+}
+
+function isKidsPublicPath(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const candidate = value.trim();
+  if (!candidate) return false;
+
+  let pathname = candidate;
+  try {
+    pathname = new URL(candidate, "https://zikr.invalid").pathname;
+  } catch {
+    pathname = candidate.split(/[?#]/, 1)[0];
+  }
+
+  // Queue/backfill metadata can be legacy or malformed. Decode a bounded
+  // number of layers so double-encoded Kids routes cannot be relabeled as
+  // general content. Malformed or excessively nested paths fail closed.
+  for (let depth = 0; depth < 5; depth += 1) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(pathname);
+    } catch {
+      return true;
+    }
+    if (decoded === pathname) break;
+    pathname = decoded;
+  }
+  if (/%[0-9a-f]{2}/i.test(pathname)) return true;
+
+  const normalizedSeparators = pathname
+    .replace(/\\/g, "/")
+    .replace(/\/+/g, "/");
+  try {
+    // Resolve dot segments only after decoding so encoded traversal cannot
+    // hide a Kids route from the source-reservation check.
+    pathname = new URL(normalizedSeparators, "https://zikr.invalid").pathname;
+  } catch {
+    return true;
+  }
+
+  pathname = pathname.replace(/\/+$/, "").toLowerCase();
+  return pathname === "/kids" || pathname.startsWith("/kids/");
+}
+
+export function isKidsWrittenSourceReservation(value: unknown): boolean {
+  const metadata = asWrittenRecord(value);
+  const sourceMetadata = asWrittenRecord(metadata.source);
+  const sourceTypes = [
+    sourceMetadata.type,
+    sourceMetadata.contentType,
+    sourceMetadata.content_type,
+    metadata.sourceType,
+    metadata.source_type,
+  ].map((candidate) => typeof candidate === "string" ? candidate.trim().toLowerCase() : "");
+  const categories = [
+    metadata.category,
+    metadata.contentCategory,
+    metadata.content_category,
+    sourceMetadata.category,
+    sourceMetadata.contentCategory,
+    sourceMetadata.content_category,
+  ];
+  const automationKeys = [
+    metadata.automationKey,
+    metadata.sourceAutomationKey,
+  ].map((candidate) => typeof candidate === "string" ? candidate.trim().toLowerCase() : "");
+
+  return isKidsAudience(metadata.audience) ||
+    isKidsAudience(sourceMetadata.audience) ||
+    categories.some((category) => isKidsAudience(category) ||
+      (typeof category === "string" && category.trim().toLowerCase() === "kids_story")) ||
+    metadata.isKids === true ||
+    metadata.is_kids === true ||
+    sourceMetadata.isKids === true ||
+    sourceMetadata.is_kids === true ||
+    typeof metadata.kidsContentId === "string" ||
+    typeof metadata.kids_content_id === "string" ||
+    typeof sourceMetadata.kidsContentId === "string" ||
+    typeof sourceMetadata.kids_content_id === "string" ||
+    sourceTypes.includes("kids_story") ||
+    automationKeys.some((key) =>
+      key.startsWith("written-social-v1:kids_story:") ||
+      key.startsWith("written-v1:kids_story:")
+    ) ||
+    isKidsPublicPath(metadata.publicPath) ||
+    isKidsPublicPath(metadata.public_path) ||
+    isKidsPublicPath(sourceMetadata.publicPath) ||
+    isKidsPublicPath(sourceMetadata.public_path);
+}
+
+/** Reject a backfill row when any Kids marker conflicts with a non-Kids source type. */
+export function isSafeWrittenBackfillSource(sourceType: string, metadata: unknown): boolean {
+  const normalizedSourceType = typeof sourceType === "string" ? sourceType.trim().toLowerCase() : "";
+  return normalizedSourceType === "kids_story" || !isKidsWrittenSourceReservation(metadata);
+}
+
+export function isKidsWrittenPostCandidate(
+  row: { content_type?: unknown; metadata?: unknown; automation_key?: unknown },
+): boolean {
+  const contentType = typeof row.content_type === "string" ? row.content_type.trim().toLowerCase() : "";
+  if (contentType !== "written_post") return false;
+  const automationKey = typeof row.automation_key === "string" ? row.automation_key.trim().toLowerCase() : "";
+  return isKidsWrittenSourceReservation(row.metadata) ||
+    automationKey.startsWith("written-social-v1:kids_story:") ||
+    automationKey.startsWith("written-v1:kids_story:");
+}
+
+const GENERAL_WRITTEN_SOURCE_TYPES = new Set([
+  "quran",
+  "hadith",
+  "dua",
+  "adhkar",
+  "story",
+  "prophets",
+  "companions",
+  "knowledge",
+]);
+
+/**
+ * Return only positively classified general-audience written posts to social
+ * managers who do not have Kids-management permission. Unknown legacy rows
+ * fail closed; a Kids-source ID lookup supplements queue metadata markers.
+ */
+export function isWrittenPostVisibleToSocialManager(
+  row: {
+    content_type?: unknown;
+    content_id?: unknown;
+    metadata?: unknown;
+    automation_key?: unknown;
+  },
+  kidsSourceIds: ReadonlySet<string> = new Set<string>(),
+): boolean {
+  const contentType = typeof row.content_type === "string" ? row.content_type.trim().toLowerCase() : "";
+  if (contentType !== "written_post" || isKidsWrittenPostCandidate(row)) return false;
+
+  const metadata = asWrittenRecord(row.metadata);
+  const source = asWrittenRecord(metadata.source);
+  const sourceType = typeof source.type === "string" ? source.type.trim().toLowerCase() : "";
+  const sourceId = typeof source.id === "string" ? source.id.trim() : "";
+  const contentId = typeof row.content_id === "string" ? row.content_id.trim() : "";
+  const audience = metadata.audience;
+  const rawPublicPath = typeof metadata.publicPath === "string"
+    ? metadata.publicPath
+    : typeof metadata.public_path === "string"
+      ? metadata.public_path
+      : "";
+  const publicPath = rawPublicPath.trim();
+
+  if (
+    !GENERAL_WRITTEN_SOURCE_TYPES.has(sourceType) ||
+    !sourceId ||
+    !publicPath.startsWith("/") ||
+    publicPath.startsWith("//") ||
+    isKidsPublicPath(publicPath) ||
+    (audience !== undefined && audience !== null &&
+      (typeof audience !== "string" || !["general", "all", "public"].includes(audience.trim().toLowerCase()))) ||
+    (contentId && kidsSourceIds.has(contentId)) ||
+    kidsSourceIds.has(sourceId)
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * A Kids marker on an unsupported non-video queue type must not fall through
+ * the written-post approval gate as "not applicable". Video rows use their
+ * separate generation/catalog approval path; written_post rows use the live
+ * Kids source check below.
+ */
+export function isUnclassifiedKidsSocialQueueItem(
+  row: { content_type?: unknown; metadata?: unknown; automation_key?: unknown },
+): boolean {
+  const contentType = typeof row.content_type === "string" ? row.content_type.trim().toLowerCase() : "";
+  if (contentType === "written_post" || contentType.endsWith("_video")) return false;
+  const automationKey = typeof row.automation_key === "string" ? row.automation_key.trim().toLowerCase() : "";
+  return isKidsWrittenSourceReservation(row.metadata) ||
+    automationKey.startsWith("written-social-v1:kids_story:");
+}
+
+export function isEligibleKidsWrittenPostForPublishing(
+  row: KidsWrittenPublishQueueItem,
+  source: CurrentKidsStory,
+): boolean {
+  const metadata = asWrittenRecord(row.metadata);
+  const sourceMetadata = asWrittenRecord(metadata.source);
+  const liveMetadata = asWrittenRecord(source.metadata);
+  const kidsContentId = typeof metadata.kidsContentId === "string" ? metadata.kidsContentId : "";
+  const rawPublicPath = typeof metadata.publicPath === "string" ? metadata.publicPath : "";
+  const slug = typeof source.slug === "string" ? source.slug.trim() : "";
+  const title = typeof row.title === "string" ? row.title.trim() : "";
+  const body = typeof row.body === "string" ? row.body.trim() : "";
+  const sourceTitle = typeof source.title_ar === "string" ? source.title_ar.trim() : "";
+
+  return row.content_type === "written_post" &&
+    Boolean(row.content_id) &&
+    row.content_id === source.id &&
+    Boolean(source.id) &&
+    source.type === "story" &&
+    source.published === true &&
+    source.is_active === true &&
+    liveMetadata.age_appropriate === true &&
+    metadata.audience === "kids" &&
+    kidsContentId === source.id &&
+    sourceMetadata.type === "kids_story" &&
+    sourceMetadata.id === source.id &&
+    sourceMetadata.verified === true &&
+    /^[a-z0-9-]+$/i.test(slug) &&
+    rawPublicPath === "/kids/" + slug &&
+    Boolean(title) &&
+    Boolean(body) &&
+    !containsKidsPersonalDataSolicitation([title, body, sourceTitle].filter(Boolean).join("\n"));
+}
+
+/** Re-check the live Kids source before exposing a previously published social post. */
+function getConfirmedPublicWrittenPlatforms(
+ row: KidsWrittenQueueRow,
+): PublicKidsWrittenPost["platforms"] {
+ const allowed = new Set(["facebook", "facebook_reels", "youtube"]);
+ const metadata = asWrittenRecord(row.metadata);
+ const rawResults = metadata.platformResults;
+ if (hasMalformedSocialPlatformResults(rawResults)) return [];
+ const results = normalizeSocialPlatformResults(rawResults);
+ const manualReconciliationPlatforms = new Set(
+  getManualReconciliationPlatforms({ ...metadata, sourceMediaMissing: false }),
+ );
+ const deletions = asWrittenRecord(metadata.platformDeletions);
+ const targets = [...new Set((row.target_platforms ?? []).filter(
+  (platform): platform is "facebook" | "facebook_reels" | "youtube" =>
+   typeof platform === "string" && allowed.has(platform),
+ ))];
+ const isDeleted = (platform: string, deliveryRemoteId?: string) =>
+  isSocialPlatformDeletionCurrent(
+   deletions[platform],
+   deliveryRemoteId,
+   row.published_at,
+  );
+ // Only an absent/null field is legacy. A present but malformed ledger must
+ // fail closed rather than optimistically exposing every requested platform.
+ const hasResultLedger = rawResults !== undefined && rawResults !== null;
+ if (hasResultLedger) {
+  return targets.filter((platform) => {
+   const result = asWrittenRecord(results[platform]);
+   const remoteId = typeof result.remoteId === "string" ? result.remoteId.trim() : "";
+   return targets.includes(platform) &&
+    result.ok === true &&
+    remoteId.length > 0 &&
+    !manualReconciliationPlatforms.has(platform) &&
+    !isDeleted(platform, remoteId);
+  });
+ }
+ if (row.status !== "published") return [];
+ return targets.filter((platform) => !manualReconciliationPlatforms.has(platform) && !isDeleted(platform));
+}
+
+export function buildPublicKidsWrittenPost(
+ row: KidsWrittenQueueRow,
+ source: CurrentKidsStory,
+): PublicKidsWrittenPost | null {
+ const metadata = asWrittenRecord(row.metadata);
+ const sourceMetadata = asWrittenRecord(metadata.source);
+ const liveMetadata = asWrittenRecord(source.metadata);
+ const kidsContentId = typeof metadata.kidsContentId === "string" ? metadata.kidsContentId : "";
+ const rawPublicPath = typeof metadata.publicPath === "string" ? metadata.publicPath : "";
+ const slug = typeof source.slug === "string" ? source.slug.trim() : "";
+ const title = typeof row.title === "string" ? row.title.trim() : "";
+ const body = typeof row.body === "string" ? row.body.trim() : "";
+ const sourceTitle = typeof source.title_ar === "string" ? source.title_ar.trim() : "";
+ const publishedAt = typeof row.published_at === "string" ? row.published_at.trim() : "";
+ const publicPath = "/kids/" + slug;
+ const platforms = getConfirmedPublicWrittenPlatforms(row);
+ if (
+  row.content_type !== "written_post" ||
+  (row.status !== "published" && row.status !== "partial") ||
+  !row.id ||
+  !row.content_id ||
+  row.content_id !== source.id ||
+  !source.id ||
+  source.type !== "story" ||
+  source.published !== true ||
+  source.is_active !== true ||
+  liveMetadata.age_appropriate !== true ||
+  metadata.audience !== "kids" ||
+  kidsContentId !== source.id ||
+  sourceMetadata.type !== "kids_story" ||
+  sourceMetadata.id !== source.id ||
+  sourceMetadata.verified !== true ||
+  !/^[a-z0-9-]+$/i.test(slug) ||
+  rawPublicPath !== publicPath ||
+  !title ||
+  !body ||
+  containsKidsPersonalDataSolicitation([title, body, sourceTitle].filter(Boolean).join("\n")) ||
+  !publishedAt ||
+  platforms.length === 0
+ ) return null;
+ return {
+  id: row.id,
+  title,
+  body: body.slice(0, 4500),
+  publishedAt,
+  ageGroup: typeof source.age_group === "string" && source.age_group.trim() ? source.age_group.trim() : null,
+  publicPath,
+  sourceTitle: sourceTitle || null,
+  platforms,
+ };
+}

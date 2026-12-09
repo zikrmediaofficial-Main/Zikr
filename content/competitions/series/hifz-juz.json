@@ -1,0 +1,512 @@
+[
+  {
+    "id": "hifz-juz-01",
+    "slug": "hifz-juz-1",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١",
+    "target": {
+      "kind": "juz",
+      "juz": 1
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-02",
+    "slug": "hifz-juz-2",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢",
+    "target": {
+      "kind": "juz",
+      "juz": 2
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-03",
+    "slug": "hifz-juz-3",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٣",
+    "target": {
+      "kind": "juz",
+      "juz": 3
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-04",
+    "slug": "hifz-juz-4",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٤",
+    "target": {
+      "kind": "juz",
+      "juz": 4
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-05",
+    "slug": "hifz-juz-5",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٥",
+    "target": {
+      "kind": "juz",
+      "juz": 5
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-06",
+    "slug": "hifz-juz-6",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٦",
+    "target": {
+      "kind": "juz",
+      "juz": 6
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-07",
+    "slug": "hifz-juz-7",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٧",
+    "target": {
+      "kind": "juz",
+      "juz": 7
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-08",
+    "slug": "hifz-juz-8",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٨",
+    "target": {
+      "kind": "juz",
+      "juz": 8
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-09",
+    "slug": "hifz-juz-9",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٩",
+    "target": {
+      "kind": "juz",
+      "juz": 9
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-10",
+    "slug": "hifz-juz-10",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١٠",
+    "target": {
+      "kind": "juz",
+      "juz": 10
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-11",
+    "slug": "hifz-juz-11",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١١",
+    "target": {
+      "kind": "juz",
+      "juz": 11
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-12",
+    "slug": "hifz-juz-12",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١٢",
+    "target": {
+      "kind": "juz",
+      "juz": 12
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-13",
+    "slug": "hifz-juz-13",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١٣",
+    "target": {
+      "kind": "juz",
+      "juz": 13
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-14",
+    "slug": "hifz-juz-14",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١٤",
+    "target": {
+      "kind": "juz",
+      "juz": 14
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-15",
+    "slug": "hifz-juz-15",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١٥",
+    "target": {
+      "kind": "juz",
+      "juz": 15
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-16",
+    "slug": "hifz-juz-16",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١٦",
+    "target": {
+      "kind": "juz",
+      "juz": 16
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-17",
+    "slug": "hifz-juz-17",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١٧",
+    "target": {
+      "kind": "juz",
+      "juz": 17
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-18",
+    "slug": "hifz-juz-18",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١٨",
+    "target": {
+      "kind": "juz",
+      "juz": 18
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-19",
+    "slug": "hifz-juz-19",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ١٩",
+    "target": {
+      "kind": "juz",
+      "juz": 19
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-20",
+    "slug": "hifz-juz-20",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢٠",
+    "target": {
+      "kind": "juz",
+      "juz": 20
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-21",
+    "slug": "hifz-juz-21",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢١",
+    "target": {
+      "kind": "juz",
+      "juz": 21
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-22",
+    "slug": "hifz-juz-22",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢٢",
+    "target": {
+      "kind": "juz",
+      "juz": 22
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-23",
+    "slug": "hifz-juz-23",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢٣",
+    "target": {
+      "kind": "juz",
+      "juz": 23
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-24",
+    "slug": "hifz-juz-24",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢٤",
+    "target": {
+      "kind": "juz",
+      "juz": 24
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-25",
+    "slug": "hifz-juz-25",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢٥",
+    "target": {
+      "kind": "juz",
+      "juz": 25
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-26",
+    "slug": "hifz-juz-26",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢٦",
+    "target": {
+      "kind": "juz",
+      "juz": 26
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-27",
+    "slug": "hifz-juz-27",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢٧",
+    "target": {
+      "kind": "juz",
+      "juz": 27
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-28",
+    "slug": "hifz-juz-28",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢٨",
+    "target": {
+      "kind": "juz",
+      "juz": 28
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-29",
+    "slug": "hifz-juz-29",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٢٩",
+    "target": {
+      "kind": "juz",
+      "juz": 29
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-juz-30",
+    "slug": "hifz-juz-30",
+    "series": "hifz-juz",
+    "title": "مسابقة حفظ الجزء ٣٠",
+    "target": {
+      "kind": "juz",
+      "juz": 30
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  }
+]

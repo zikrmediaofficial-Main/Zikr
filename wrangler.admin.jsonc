@@ -1,0 +1,32 @@
+{
+  // The admin surface runs on its own Worker so the public Worker does not have
+  // to carry the admin bundle. Both Workers sit on the same hostname: the routes
+  // below take /admin and /api/admin, and the public Worker keeps everything
+  // else through its custom domain. Same hostname means the Supabase session
+  // cookie is host-only and works on both, with no second sign-in.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zikr-admin",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "routes": [
+    {
+      "pattern": "zikrmediaofficial.dpdns.org/admin*",
+      "zone_name": "zikrmediaofficial.dpdns.org"
+    },
+    {
+      "pattern": "zikrmediaofficial.dpdns.org/api/admin*",
+      "zone_name": "zikrmediaofficial.dpdns.org"
+    }
+  ]
+}

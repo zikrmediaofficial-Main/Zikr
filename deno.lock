@@ -1,0 +1,67 @@
+{
+  "version": "5",
+  "specifiers": {
+    "jsr:@deno/installer-shell-setup@*": "0.3.4"
+  },
+  "jsr": {
+    "@deno/installer-shell-setup@0.3.4": {
+      "integrity": "48665d1a737d487cce6874bc97bba70a5aeffa7053aca3f60df93c6fab8963b4"
+    }
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:@capacitor/android@7.6.11",
+        "npm:@capacitor/app@7.0.2",
+        "npm:@capacitor/browser@7.0.5",
+        "npm:@capacitor/camera@7.0.2",
+        "npm:@capacitor/cli@7.4.3",
+        "npm:@capacitor/core@7.6.9",
+        "npm:@capacitor/filesystem@7.1.8",
+        "npm:@capacitor/geolocation@^7.1.0",
+        "npm:@capacitor/haptics@7.0.5",
+        "npm:@capacitor/ios@7.6.11",
+        "npm:@capacitor/keyboard@7.0.6",
+        "npm:@capacitor/local-notifications@7.0.2",
+        "npm:@capacitor/network@7.0.4",
+        "npm:@capacitor/preferences@7.0.2",
+        "npm:@capacitor/push-notifications@7.0.7",
+        "npm:@capacitor/share@7.0.4",
+        "npm:@capacitor/splash-screen@7.0.5",
+        "npm:@capacitor/status-bar@7.0.6",
+        "npm:@capawesome/capacitor-background-task@7.0.1",
+        "npm:@capgo/capacitor-social-login@7",
+        "npm:@electric-sql/pglite@~0.5.16",
+        "npm:@google/generative-ai@~0.24.1",
+        "npm:@supabase/ssr@~0.12.4",
+        "npm:@supabase/supabase-js@^2.119.0",
+        "npm:@tailwindcss/postcss@^4.3.3",
+        "npm:@tailwindcss/typography@~0.5.15",
+        "npm:@types/node@^26.6.5",
+        "npm:@types/react-dom@^19.2.3",
+        "npm:@types/react@^19.3.0",
+        "npm:@vercel/analytics@^2.0.1",
+        "npm:@vercel/speed-insights@^2.1.1",
+        "npm:ai@^7.0.184",
+        "npm:autoprefixer@^10.6.1",
+        "npm:clsx@2.1.1",
+        "npm:eslint-config-next@16.4.6",
+        "npm:eslint@9.39.4",
+        "npm:lucide-react@^1.61.0",
+        "npm:next@16.4.5",
+        "npm:phaser@^4.2.1",
+        "npm:postcss@^8.5.34",
+        "npm:prettier@^3.10.1",
+        "npm:react-dom@^19.2.7",
+        "npm:react@^19.3.1",
+        "npm:server-only@^0.0.1",
+        "npm:sonner@2.0.8",
+        "npm:tailwind-merge@^3.3.1",
+        "npm:tailwindcss-animate@^1.0.7",
+        "npm:tailwindcss@^4.3.3",
+        "npm:tsx@^4.23.15",
+        "npm:typescript@^6.0.3"
+      ]
+    }
+  }
+}

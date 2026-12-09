@@ -1,0 +1,14 @@
+# The app identity certificate every ZIKR APK and AAB must be signed with.
+#
+# Android refuses to install an update over an app whose signing certificate changed, so
+# a new or regenerated keystore does not produce a broken build: it produces a build that
+# installs on a fresh phone and silently fails to update on his. The publish workflow
+# pins this digest and fails the release when it does not match.
+#
+# Measured from the published artifacts on 2026-12-09: v1.1.14, v1.1.18 and v1.1.21 all
+# carry this exact certificate (CN=ZIKR, O=ZIKR, L=Alexandria, C=EG, serial d6c498ab1f1d911e,
+# valid 2026-08-28 to 2054-01-13).
+#
+# Changing this file is a deliberate act: it declares a new app identity, and every
+# existing install will stop receiving updates.
+0c4bda4375dbc5ce2c7f4054ae0b70fdcad04b5e99acf9794cb527f295ef25e0

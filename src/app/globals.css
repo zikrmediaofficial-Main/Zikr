@@ -1,0 +1,1192 @@
+@import "../styles/tokens.css";
+@import "tailwindcss";
+@config "../../tailwind.config.ts";
+
+:root {
+  /* Keep the stack valid even when the optional web font is not available. */
+  --font-noto-arabic: var(--font-noto-arabic-loaded), var(--font-noto-sans-arabic-loaded), "Noto Naskh Arabic", "Noto Sans Arabic", Arial, sans-serif;
+  --font-amiri: "Amiri", var(--font-noto-arabic-loaded), "Noto Naskh Arabic", Arial, serif;
+  --font-arabic: var(--font-noto-arabic-loaded), var(--font-noto-sans-arabic-loaded), "Noto Naskh Arabic", "Noto Sans Arabic", Arial, Tahoma, sans-serif;
+  color-scheme: light;
+}
+
+html {
+  min-height: 100%;
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body {
+  min-width: 0;
+  min-height: 100%;
+  background: var(--paper, #fbf7ef);
+  color: var(--ink, #12211c);
+  font-family: var(--font-noto-arabic-loaded), var(--font-noto-sans-arabic-loaded), "Noto Naskh Arabic", "Noto Sans Arabic", Arial, Tahoma, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  overflow-y: visible;
+}
+
+/* Custom background pattern overlay */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("/branding/pattern.svg");
+  background-size: 400px;
+  opacity: 0.05;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Premium gradient overlay */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(
+    circle at top,
+    rgba(14, 75, 69, 0.07) 0%,
+    rgba(251, 247, 239, 0) 62%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Typography */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-noto-arabic-loaded), var(--font-noto-sans-arabic-loaded), "Noto Naskh Arabic", "Noto Sans Arabic", Arial, Tahoma, sans-serif;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+p {
+  line-height: 1.8;
+}
+
+/* Phone typography: a 36px page title eats a third of a 390px screen and
+   pushes the first card below the fold. Titles scale with the viewport
+   instead, and headings keep a tighter leading so Arabic ascenders and
+   descenders do not collide. */
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+@media (max-width: 480px) {
+  h1.text-4xl,
+  h1.text-5xl,
+  h1.text-3xl {
+    font-size: clamp(1.6rem, 7.4vw, 2rem);
+    line-height: 1.3;
+  }
+
+  h2.text-3xl,
+  h2.text-4xl {
+    font-size: clamp(1.35rem, 6vw, 1.75rem);
+  }
+
+  p,
+  .arabic-muted {
+    line-height: 1.85;
+  }
+}
+
+/* Colors and utilities */
+.arabic-muted {
+  /* Follows the surface instead of assuming the old dark one. As a hard-coded
+     near-white it measured 1.01:1 on the paper background, which is the
+     explanatory paragraph a reader photographed as unreadable. Ink at this alpha
+     measures 6.4:1 on paper, and the cream stays for the header, the footer and
+     any .on-dark panel. */
+  color: rgba(var(--surface-ink, 246, 240, 229), 0.72);
+  transition: color 0.2s ease;
+}
+
+/* Keep low-opacity brand text readable on the dark ZIKR surface. */
+[class~="text-brand-cream/35"] {
+  color: rgba(246, 240, 229, 0.72) !important;
+}
+
+[class~="text-brand-cream/40"] {
+  color: rgba(246, 240, 229, 0.74) !important;
+}
+
+[class~="text-brand-cream/45"] {
+  color: #c8c0af !important;
+}
+
+[class~="text-brand-cream/50"] {
+  color: rgba(246, 240, 229, 0.78) !important;
+}
+
+[class~="text-brand-cream/55"],
+[class~="text-brand-cream/60"],
+[class~="text-brand-cream/65"],
+[class~="text-brand-cream/70"] {
+  color: #c8c0af !important;
+}
+
+[class~="text-brand-gold/40"] {
+  color: rgba(230, 215, 179, 0.78) !important;
+}
+
+[class~="text-brand-gold/50"] {
+  color: rgba(230, 215, 179, 0.80) !important;
+}
+
+[class~="text-brand-gold/60"],
+[class~="text-brand-gold/65"],
+[class~="text-brand-gold/70"],
+[class~="text-brand-gold/75"],
+[class~="text-brand-gold/80"] {
+  color: #e6d7b3 !important;
+}
+
+/* Slightly stronger pill background for the language/locale chip. */
+[class~="bg-brand-gold/15"] {
+  background-color: rgba(199, 168, 107, 0.25) !important;
+}
+
+.font-arabic {
+  font-family: var(--font-noto-arabic-loaded), var(--font-noto-sans-arabic-loaded), "Noto Naskh Arabic", "Noto Sans Arabic", Arial, Tahoma, sans-serif !important;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.5s ease-out forwards;
+}
+
+.animate-slideUp {
+  animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(199, 168, 107, 0.2);
+  border-radius: 10px;
+  border: 2px solid #000000;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(199, 168, 107, 0.4);
+}
+
+/* Selection styling */
+::selection {
+  background-color: rgba(199, 168, 107, 0.3);
+  color: #ffffff;
+}
+
+/* Premium Glassmorphism */
+.glass {
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(199, 168, 107, 0.1);
+}
+
+/* Text Shadow for Arabic */
+.text-shadow-gold {
+  text-shadow: 0 0 20px rgba(199, 168, 107, 0.3);
+}
+
+/* RTL Utilities */
+[dir="rtl"] .pr-6 {
+  padding-right: 1.5rem;
+  padding-left: 0;
+}
+
+[dir="rtl"] .border-r-4 {
+  border-right-width: 4px;
+  border-left-width: 0;
+}
+
+/* Capacitor native shell refinements: preserve the premium dark RTL web design
+   while respecting native safe areas and bottom system navigation. */
+.capacitor-native {
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.capacitor-native body {
+  min-height: 100%;
+  background: #000;
+  overflow-x: hidden;
+  overflow-y: visible;
+  overscroll-behavior-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.capacitor-native main,
+.capacitor-native [data-scroll-container] {
+  touch-action: pan-y;
+}
+
+@media (max-width: 639px) {
+  /* Keep long Arabic labels and buttons inside the viewport on narrow phones. */
+  button,
+  a {
+    max-width: 100%;
+  }
+
+  /* Reserve a little breathing room for fixed mobile prompts and system bars. */
+  [data-mobile-nav],
+  nav[aria-label="التنقل السفلي"] {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+}
+
+.capacitor-native [data-mobile-nav],
+.capacitor-native nav[aria-label="التنقل السفلي"] {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+
+.capacitor-native[data-network="offline"] body::before {
+  content: "أنت الآن في وضع عدم الاتصال";
+  position: fixed;
+  inset-inline: 1rem;
+  top: max(env(safe-area-inset-top), 0.75rem);
+  z-index: 9999;
+  border: 1px solid rgba(216, 183, 91, 0.35);
+  border-radius: 999px;
+  background: rgba(7, 16, 13, 0.88);
+  color: #f8e7b0;
+  padding: 0.45rem 0.9rem;
+  text-align: center;
+  font-size: 0.8rem;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 0 28px rgba(216, 183, 91, 0.18);
+}
+
+/* Android WebView touch/performance tuning: keep scrolling native and avoid
+   compositing-heavy effects that delay input on lower-memory devices. */
+html.capacitor-native {
+  scroll-behavior: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.capacitor-native body::before,
+html.capacitor-native body::after {
+  display: none;
+}
+
+html.capacitor-native .glass,
+html.capacitor-native [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: rgba(0, 0, 0, 0.68);
+}
+
+html.capacitor-native [class*="transition-all"] {
+  transition-property: opacity, transform !important;
+}
+
+html.capacitor-native .settings-section {
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+html.capacitor-native button,
+html.capacitor-native a,
+html.capacitor-native [role="button"],
+html.capacitor-native input,
+html.capacitor-native select,
+html.capacitor-native textarea {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Native WebView controls should acknowledge taps immediately. The web
+   experience keeps its transitions; Android avoids delayed compositing on
+   lower-memory devices. */
+html.capacitor-native button,
+html.capacitor-native a,
+html.capacitor-native [role="button"] {
+  transition-duration: 0ms !important;
+}
+
+html.capacitor-native .animate-pulse,
+html.capacitor-native .animate-fadeIn,
+html.capacitor-native .animate-slideUp {
+  animation: none;
+}
+
+/* Kids games: gentle ambient motion. Everything below is disabled for users
+   who prefer reduced motion and on the native shell. */
+@keyframes zkTwinkle {
+  0%, 100% { opacity: 0.3; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+@keyframes zkFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes zkBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes zkBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+@keyframes zkGlow {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+.zk-twinkle { animation: zkTwinkle var(--zk-dur, 3.2s) ease-in-out infinite; animation-delay: var(--zk-delay, 0s); }
+.zk-float { animation: zkFloat var(--zk-dur, 5s) ease-in-out infinite; animation-delay: var(--zk-delay, 0s); }
+.zk-blink { transform-box: fill-box; transform-origin: center; animation: zkBlink 4.4s ease-in-out infinite; }
+.zk-breathe { transform-origin: 50% 100%; animation: zkBreathe 3.6s ease-in-out infinite; }
+.zk-glow { animation: zkGlow var(--zk-dur, 3.8s) ease-in-out infinite; animation-delay: var(--zk-delay, 0s); }
+@media (prefers-reduced-motion: reduce) {
+  .zk-twinkle, .zk-float, .zk-blink, .zk-breathe, .zk-glow { animation: none; }
+}
+html.capacitor-native .zk-float,
+html.capacitor-native .zk-breathe { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Lighthouse contrast hardening: readable brand text must stay opaque on the
+   dark ZIKR surface; translucent text colors were still failing contrast. */
+[class~="text-brand-gold/20"],
+[class~="text-brand-gold/25"],
+[class~="text-brand-gold/30"],
+[class~="text-brand-gold/35"],
+[class~="text-brand-gold/40"],
+[class~="text-brand-gold/45"],
+[class~="text-brand-gold/50"],
+[class~="text-brand-gold/55"],
+[class~="text-brand-gold/60"],
+[class~="text-brand-gold/65"],
+[class~="text-brand-gold/70"],
+[class~="text-brand-gold/75"],
+[class~="text-brand-gold/80"] {
+  color: #e6d7b3 !important;
+}
+
+[class~="text-brand-cream/20"],
+[class~="text-brand-cream/25"],
+[class~="text-brand-cream/30"],
+[class~="text-brand-cream/35"],
+[class~="text-brand-cream/40"],
+[class~="text-brand-cream/45"],
+[class~="text-brand-cream/50"],
+[class~="text-brand-cream/55"],
+[class~="text-brand-cream/60"],
+[class~="text-brand-cream/65"],
+[class~="text-brand-cream/70"] {
+  color: #d8d2c4 !important;
+}
+
+/*
+ * Footer visibility + layout-shift reservations. Previously inlined as a raw
+ * <style> tag in the document <head>, which reordered against the Next.js dev
+ * overlay's injected style node and produced a hydration mismatch. Keeping the
+ * rules in the stylesheet is functionally identical and hydration-safe.
+ */
+html:not([data-locale]) footer {
+  visibility: hidden;
+}
+
+footer {
+  min-height: 460px;
+}
+
+@media (max-width: 639px) {
+  footer {
+    min-height: 680px;
+  }
+
+  main > div:first-child > section:first-of-type
+    div:has(> a[href="/auth/register"], > a[href="/profile"]) {
+    min-height: 168px;
+  }
+
+  main > div:first-child > section:first-of-type
+    div.text-center:has(> h1) {
+    min-height: 210px;
+  }
+}
+
+
+/* Kids games: safe fullscreen viewport and phone-friendly touch controls. */
+#kids-world-game-frame:fullscreen {
+  display: block; width: 100%; height: 100dvh; min-height: 100dvh;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+  background: #061820;
+}
+#kids-world-game-frame:fullscreen > div:first-child {
+  width: 100%; max-width: min(100%, 1280px); min-height: calc(100dvh - 1rem); margin-inline: auto;
+}
+#kids-world-game-frame button { max-width: 100%; overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent; }
+#kids-world-game-frame button:focus-visible { outline: 2px solid #c7a86b; outline-offset: 2px; }
+
+/* Skip rendering work for below-the-fold sections until they approach the viewport. */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 700px;
+}
+
+/* ── Mushaf page view (604 pages) ───────────────────────────────────────── */
+.mushaf-stage {
+  position: relative;
+  perspective: 1800px;
+  /* The stage used to reserve 70vh, which left a dead black band under short
+     pages (Al-Fatiha). The leaf in flow defines the height; the flipping
+     overlay is absolute and stretches to it. */
+  min-height: 0;
+}
+
+.mushaf-leaf {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+
+.mushaf-leaf-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.mushaf-leaf-out-next {
+  animation: mushaf-out-next 460ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  transform-origin: right center;
+}
+
+.mushaf-leaf-in-next {
+  animation: mushaf-in-next 460ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  transform-origin: right center;
+}
+
+.mushaf-leaf-out-prev {
+  animation: mushaf-out-prev 460ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  transform-origin: left center;
+}
+
+.mushaf-leaf-in-prev {
+  animation: mushaf-in-prev 460ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  transform-origin: left center;
+}
+
+@keyframes mushaf-out-next {
+  to { transform: rotateY(-92deg); opacity: 0.2; }
+}
+
+@keyframes mushaf-in-next {
+  from { transform: rotateY(92deg); opacity: 0.2; }
+  to { transform: rotateY(0deg); opacity: 1; }
+}
+
+@keyframes mushaf-out-prev {
+  to { transform: rotateY(92deg); opacity: 0.2; }
+}
+
+@keyframes mushaf-in-prev {
+  from { transform: rotateY(-92deg); opacity: 0.2; }
+  to { transform: rotateY(0deg); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mushaf-leaf-out-next,
+  .mushaf-leaf-in-next,
+  .mushaf-leaf-out-prev,
+  .mushaf-leaf-in-prev {
+    animation-duration: 1ms;
+  }
+}
+
+.mushaf-paper {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(199, 168, 107, 0.12), transparent 45%),
+    linear-gradient(#f8efd9, #f2e4c6);
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(120, 92, 40, 0.25);
+  padding: 10px;
+}
+
+.mushaf-frame {
+  border: 2px solid #c7a86b;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 4px #f8efd9, inset 0 0 0 5px rgba(199, 168, 107, 0.55);
+  padding: 22px 20px 12px;
+  display: flex;
+  flex-direction: column;
+  /* Short pages (Al-Fatiha) used to leave a big empty block under the text;
+     hugging the content keeps the leaf looking like a page, not a panel. */
+  min-height: 46vh;
+}
+
+.mushaf-text {
+  flex: 1;
+  font-family: var(--font-noto-arabic-loaded), "Noto Naskh Arabic", serif;
+  font-size: clamp(19px, 4.6vw, 27px);
+  line-height: 2.15;
+  color: #2b2013;
+  text-align: justify;
+  text-align-last: center;
+  word-spacing: 0.06em;
+}
+
+.mushaf-ayah-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.55em;
+  height: 1.55em;
+  margin: 0 0.18em;
+  padding: 0 0.12em;
+  border: 1px solid #c7a86b;
+  border-radius: 999px;
+  background: rgba(199, 168, 107, 0.16);
+  color: #7a5f22;
+  font-size: 0.62em;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.mushaf-sajda {
+  color: #7a5f22;
+  margin-inline-start: 0.2em;
+  font-size: 0.95em;
+}
+
+.mushaf-surah-band {
+  display: block;
+  margin: 0.6em 0 0.35em;
+  padding: 0.28em 0;
+  text-align: center;
+  border-top: 1px solid #c7a86b;
+  border-bottom: 1px solid #c7a86b;
+  background: linear-gradient(90deg, transparent, rgba(199, 168, 107, 0.22), transparent);
+}
+
+.mushaf-surah-name {
+  font-size: 0.82em;
+  letter-spacing: 0.05em;
+  color: #6d5320;
+}
+
+.mushaf-basmala {
+  display: block;
+  text-align: center;
+  color: #5c4620;
+  font-size: 0.92em;
+  margin-bottom: 0.2em;
+}
+
+.mushaf-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(199, 168, 107, 0.5);
+  font-size: 12px;
+  color: #7a5f22;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   «نور» — light surfaces for page content.
+   The header and footer stay deep green with cream type, so every override
+   below is scoped to #main-content. Components keep their existing classes;
+   only the meaning of those classes changes inside the reading area.
+   ───────────────────────────────────────────────────────────────────────── */
+
+#main-content {
+  color: var(--ink, #12211c);
+  /* Ink used by every cream-on-dark utility once it lands on paper. A dark
+     panel inside the page (an image card, a green band) sets it back. */
+  --surface-ink: 18, 33, 28;
+  /* Gold as type, not as a fill: 5.1:1 on the card surface a link sits on
+     (rgb 218,223,215), 5.9:1 on paper. */
+  --surface-gold: 116, 85, 26;
+}
+
+#main-content .on-dark {
+  --surface-ink: 246, 240, 229;
+  --surface-gold: 199, 168, 107;
+  color: rgba(var(--surface-ink), 0.95);
+}
+
+/* Body copy: cream-on-dark becomes ink-on-paper, keeping the same hierarchy. */
+#main-content [class~="text-brand-cream"],
+#main-content [class~="text-brand-cream/90"],
+#main-content [class~="text-brand-cream/85"] {
+  color: rgba(var(--surface-ink), 0.94) !important;
+}
+
+#main-content [class~="text-brand-cream/80"],
+#main-content [class~="text-brand-cream/75"] {
+  color: rgba(var(--surface-ink), 0.88) !important;
+}
+
+#main-content [class~="text-brand-cream/70"],
+#main-content [class~="text-brand-cream/65"] {
+  color: rgba(var(--surface-ink), 0.82) !important;
+}
+
+#main-content [class~="text-brand-cream/60"],
+#main-content [class~="text-brand-cream/55"] {
+  color: rgba(var(--surface-ink), 0.76) !important;
+}
+
+#main-content [class~="text-brand-cream/50"],
+#main-content [class~="text-brand-cream/45"] {
+  color: rgba(var(--surface-ink), 0.7) !important;
+}
+
+#main-content [class~="text-brand-cream/40"],
+#main-content [class~="text-brand-cream/35"],
+#main-content [class~="text-brand-cream/30"],
+#main-content [class~="text-brand-cream/25"] {
+  color: rgba(var(--surface-ink), 0.62) !important;
+}
+
+/* Gold: the decorative gold is too light for paper, so text uses deep gold. */
+#main-content [class~="text-brand-gold"] {
+  color: rgb(var(--surface-gold));
+}
+
+/* The soft gold is the decorative highlight, and as type on a light chip it
+   measured 1.03:1 (the hadith source chips «صحيح البخاري»). Inside the reading
+   area it follows the deep gold like every other gold label. */
+#main-content [class~="text-brand-goldSoft"],
+#main-content [class~="text-brand-goldSoft/90"],
+#main-content [class~="text-brand-goldSoft/80"],
+#main-content [class~="text-brand-goldSoft/70"] {
+  color: rgb(var(--surface-gold));
+}
+
+#main-content [class~="text-brand-gold/90"],
+#main-content [class~="text-brand-gold/80"],
+#main-content [class~="text-brand-gold/75"],
+#main-content [class~="text-brand-gold/70"],
+#main-content [class~="text-brand-gold/65"],
+#main-content [class~="text-brand-gold/60"],
+#main-content [class~="text-brand-gold/55"],
+#main-content [class~="text-brand-gold/50"],
+#main-content [class~="text-brand-gold/45"],
+#main-content [class~="text-brand-gold/40"] {
+  /* The lowest alpha that still measures 4.7:1 on the sunk card and 5.4:1 on
+     white. At 0.86 the sunk card came to 4.22:1, and the home page link
+     «كيف تعمل ذِكر» measured 3.88:1 before this. */
+  color: rgba(var(--surface-gold), 0.9) !important;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Reading surfaces and the type scale that sits on them.
+   A card is an opaque sheet on the paper, with one border and one soft shadow,
+   so it has an edge on a phone in daylight. A hand-rolled card can use
+   .surface-card and get the same treatment as the shared Card component.
+   ───────────────────────────────────────────────────────────────────────── */
+.surface-card {
+  background-color: var(--paper-raised, #ffffff);
+  border: 1px solid var(--line-strong, rgba(14, 75, 69, 0.24));
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(18, 33, 28, 0.05), 0 12px 28px -18px rgba(18, 33, 28, 0.28);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.surface-card:hover {
+  border-color: rgba(14, 75, 69, 0.4);
+  box-shadow: 0 1px 2px rgba(18, 33, 28, 0.06), 0 18px 34px -18px rgba(18, 33, 28, 0.34);
+}
+
+/* Type hierarchy: one place, so a title is a title on every page. */
+.card-title {
+  color: var(--ink, #12211c);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.card-subtitle {
+  color: var(--ink-soft, #4c5b54);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.card-body {
+  color: var(--ink-soft, #4c5b54);
+  font-size: 0.9375rem;
+  line-height: 1.9;
+}
+
+/* An action is an action: deep green, bold, and underlined on hover, never a
+   pale tint that disappears into the card. */
+.card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--green, #0e4b45);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.card-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Card and chip fills: black washes become soft green washes on paper. */
+#main-content [class~="bg-black/5"],
+#main-content [class~="bg-black/10"] {
+  background-color: rgba(14, 75, 69, 0.04) !important;
+}
+
+#main-content [class~="bg-black/15"],
+#main-content [class~="bg-black/20"] {
+  background-color: rgba(14, 75, 69, 0.06) !important;
+}
+
+#main-content [class~="bg-black/25"],
+#main-content [class~="bg-black/30"] {
+  background-color: rgba(14, 75, 69, 0.09) !important;
+}
+
+/* A bordered panel is a card, whatever its wash. The library, prayer times and
+   adhkar lists build cards as `bg-black/10 border border-brand-gold/15`, which on
+   paper is a 6% tint: an edge with no surface. A bordered wash becomes the same
+   opaque card as .surface-card; an unbordered wash stays a tint, because that is
+   a chip or an inline fill. */
+#main-content [class~="bg-black/5"][class~="border"],
+#main-content [class~="bg-black/10"][class~="border"],
+#main-content [class~="bg-black/15"][class~="border"],
+#main-content [class~="bg-black/20"][class~="border"],
+#main-content [class~="bg-black/25"][class~="border"],
+#main-content [class~="bg-black/30"][class~="border"] {
+  background-color: var(--paper-raised, #ffffff) !important;
+  box-shadow: inset 0 0 0 1px var(--line, rgba(14, 75, 69, 0.14)),
+    0 10px 24px -20px rgba(18, 33, 28, 0.3);
+}
+
+/* A card-sized wash is not a tint. In the old dark theme bg-black/40 was a panel;
+   on paper it read as a translucent sheet with no edge, which is what a reader
+   photographed on the battles list. A card-sized wash becomes the same opaque
+   raised surface as .surface-card: one border, one soft shadow. The small washes
+   above stay tints, because they are chips and inline fills. */
+#main-content [class~="bg-black/40"],
+#main-content [class~="bg-black/50"],
+#main-content [class~="bg-black/60"] {
+  background-color: var(--paper-raised, #ffffff) !important;
+  box-shadow: inset 0 0 0 1px var(--line-strong, rgba(14, 75, 69, 0.24)),
+    0 12px 28px -18px rgba(18, 33, 28, 0.28);
+}
+
+#main-content [class~="bg-brand-emerald/10"],
+#main-content [class~="bg-brand-emerald/15"],
+#main-content [class~="bg-brand-emerald/18"],
+#main-content [class~="bg-brand-emerald/20"] {
+  background-color: rgba(14, 75, 69, 0.06) !important;
+}
+
+#main-content [class~="bg-brand-gold/5"],
+#main-content [class~="bg-brand-gold/8"],
+#main-content [class~="bg-brand-gold/10"] {
+  background-color: rgba(168, 129, 58, 0.09) !important;
+}
+
+#main-content [class~="bg-brand-gold/15"],
+#main-content [class~="bg-brand-gold/20"] {
+  background-color: rgba(168, 129, 58, 0.16) !important;
+}
+
+/* Hairlines: white-on-dark becomes green-on-paper. */
+#main-content [class~="border-white/5"],
+#main-content [class~="border-white/10"],
+#main-content [class~="border-white/15"],
+#main-content [class~="border-white/20"] {
+  border-color: rgba(14, 75, 69, 0.16) !important;
+}
+
+#main-content [class~="border-brand-cream/5"],
+#main-content [class~="border-brand-cream/8"],
+#main-content [class~="border-brand-cream/10"],
+#main-content [class~="border-brand-cream/15"],
+#main-content [class~="border-brand-cream/20"] {
+  border-color: rgba(14, 75, 69, 0.16) !important;
+}
+
+/* Elevated cards read as paper on paper: white with a soft green shadow. */
+#main-content [class~="bg-brand-emeraldDeep"],
+#main-content [class~="bg-brand-emeraldDeep/95"] {
+  background-color: var(--paper-raised, #ffffff) !important;
+}
+
+/* Quran and hadith text: Amiri is the face «نور» chose for scripture. */
+.quran-text,
+.mushaf-text {
+  font-family: var(--font-amiri-loaded), "Amiri", var(--font-noto-arabic-loaded), "Noto Naskh Arabic", serif !important;
+  line-height: 2.05;
+  letter-spacing: 0;
+}
+
+/* The mushaf itself is cream paper, whatever the page surface is. */
+.mushaf-paper {
+  background-color: #fdf8ec !important;
+  color: #1a2a24 !important;
+  border: 1px solid rgba(168, 129, 58, 0.28);
+  box-shadow: 0 24px 60px rgba(18, 33, 28, 0.12);
+}
+
+.mushaf-paper [class~="text-brand-cream"],
+.mushaf-paper [class~="text-brand-gold"] {
+  color: #1a2a24 !important;
+}
+
+/* Reader controls: type size on the leaf, and a night paper for reading in the
+   dark. Both are the person's choice and persist on the device. */
+.mushaf-text {
+  font-size: calc(clamp(19px, 4.6vw, 27px) * var(--mushaf-scale, 1));
+}
+
+.mushaf-night .mushaf-paper {
+  background:
+    radial-gradient(circle at 20% 10%, rgba(199, 168, 107, 0.1), transparent 45%),
+    linear-gradient(#0d302b, #092320) !important;
+  color: #f2e8d3 !important;
+  border-color: rgba(199, 168, 107, 0.4);
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(199, 168, 107, 0.24);
+}
+
+.mushaf-night .mushaf-frame {
+  border-color: rgba(199, 168, 107, 0.6);
+  box-shadow: inset 0 0 0 4px #0b2723, inset 0 0 0 5px rgba(199, 168, 107, 0.42);
+}
+
+.mushaf-night .mushaf-text {
+  color: #f2e8d3;
+}
+
+.mushaf-night .mushaf-ayah-number {
+  border-color: rgba(199, 168, 107, 0.65);
+  background: rgba(199, 168, 107, 0.16);
+  color: #dcc08a;
+}
+
+.mushaf-night .mushaf-surah-band {
+  border-color: rgba(199, 168, 107, 0.55);
+  background: linear-gradient(90deg, transparent, rgba(199, 168, 107, 0.16), transparent);
+}
+
+.mushaf-night .mushaf-surah-name,
+.mushaf-night .mushaf-basmala,
+.mushaf-night .mushaf-sajda,
+.mushaf-night .mushaf-footer {
+  color: #dcc08a;
+}
+
+.mushaf-night .mushaf-footer {
+  border-top-color: rgba(199, 168, 107, 0.45);
+}
+
+/* Form fields sit on paper now, so their own text and placeholder must follow. */
+#main-content input,
+#main-content textarea,
+#main-content select {
+  color: var(--ink, #12211c);
+}
+
+#main-content input::placeholder,
+#main-content textarea::placeholder {
+  color: rgba(18, 33, 28, 0.45);
+}
+
+#main-content input[type="search"]::-webkit-search-cancel-button {
+  filter: none;
+}
+
+/* Today in both calendars, on the hero. */
+/* Today's date on the home hero: a printed calendar plate, not a sentence. */
+.dual-date-plate {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  margin-inline: auto;
+  max-width: 100%;
+  padding: 1.05rem 1.7rem 1rem;
+  border: 1px solid rgba(168, 129, 58, 0.4);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(199, 168, 107, 0.16), transparent 62%),
+    linear-gradient(180deg, #fdfaf2 0%, #f5eddc 100%);
+  box-shadow: 0 14px 34px rgba(14, 75, 69, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  letter-spacing: 0;
+}
+
+.dual-date-plate::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(168, 129, 58, 0.24);
+  border-radius: 15px;
+  pointer-events: none;
+}
+
+.dual-date-plate.is-loading {
+  opacity: 0.62;
+}
+
+.dual-date-hijri {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  font-family: var(--font-amiri), var(--font-noto-arabic), serif;
+  color: #8a6828;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.dual-date-month {
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  opacity: 0.92;
+}
+
+.dual-date-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.dual-date-day {
+  display: block;
+  min-height: 3.1rem;
+  font-size: 3.1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dual-date-year {
+  font-size: 0.86rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.dual-date-rule {
+  display: block;
+  width: 92px;
+  height: 1px;
+  margin-block: 0.15rem;
+  background: linear-gradient(90deg, transparent, rgba(168, 129, 58, 0.85), transparent);
+}
+
+.dual-date-gregorian {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #5d6b62;
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .dual-date-plate {
+    padding: 1.15rem 1.95rem 1.1rem;
+  }
+  .dual-date-month {
+    font-size: 1.14rem;
+  }
+  .dual-date-day {
+    min-height: 3.6rem;
+    font-size: 3.6rem;
+  }
+  .dual-date-year {
+    font-size: 0.95rem;
+  }
+  .dual-date-gregorian {
+    font-size: 0.85rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .dual-date-plate {
+    padding-inline: 1.15rem;
+  }
+  .dual-date-day {
+    font-size: 2.7rem;
+  }
+  .dual-date-gregorian {
+    font-size: 0.72rem;
+  }
+}
+
+
+/* ─────────────────────────────────────────────────────────────────────────
+   «نور» في قسم الأطفال — a brighter room in the same house.
+   The kids area keeps its own layout, icons and playful shapes, but it reads
+   on the same cream paper as the rest of the site, with deeper green type and
+   gold and teal used as the bright accents. Scoped to .kids-room (set on the
+   kids layout) so adult pages are untouched.
+   ───────────────────────────────────────────────────────────────────────── */
+
+#main-content .kids-room {
+  --surface-ink: 18, 33, 28;
+  --surface-gold: 138, 104, 40;
+  --kids-teal: #1f7a63;
+  --kids-coral: #c9553f;
+  --kids-sun: #b07c1e;
+}
+
+/* Page shells: the dark page background becomes warm paper. */
+#main-content .kids-room main[class*="bg-[#0"],
+#main-content .kids-room main[class*="bg-[#1"],
+#main-content .kids-room [class~="bg-[#061b24]"]:not(main) {
+  background-color: var(--paper, #fbf7ef) !important;
+}
+
+/* Panels and cards: every remaining dark fill becomes a raised paper card. */
+#main-content .kids-room [class*="bg-[#0"]:not(main),
+#main-content .kids-room [class*="bg-[#1"]:not(main),
+#main-content .kids-room [class*="bg-black/"] {
+  background-color: var(--paper-raised, #ffffff) !important;
+}
+
+/* Hero gradients: keep the shape, swap the night sky for morning light. */
+#main-content .kids-room [class*="linear-gradient(135deg,#092631"],
+#main-content .kids-room [class*="linear-gradient(135deg,#071b24"],
+#main-content .kids-room [class*="from-[#102631"] {
+  background-image:
+    radial-gradient(circle at 14% 6%, rgba(199, 168, 107, 0.28), transparent 46%),
+    radial-gradient(circle at 86% 0%, rgba(31, 122, 99, 0.16), transparent 44%),
+    linear-gradient(135deg, #fffdf8, #f5eddd) !important;
+  background-color: #fffdf8 !important;
+  border-color: rgba(14, 75, 69, 0.12) !important;
+}
+
+/* Thin white washes become white cards with a soft edge. */
+#main-content .kids-room [class*="bg-white/["] {
+  background-color: #ffffff !important;
+}
+
+#main-content .kids-room [class*="border-brand-cream/"],
+#main-content .kids-room [class*="border-white/"] {
+  border-color: rgba(14, 75, 69, 0.14) !important;
+}
+
+/* Accents: bright teal instead of the dark-theme mint, warm coral for play. */
+#main-content .kids-room [class~="text-brand-emerald"],
+#main-content .kids-room [class*="text-brand-emerald/"],
+#main-content .kids-room [class*="text-emerald-3"],
+#main-content .kids-room [class*="text-emerald-2"] {
+  color: var(--kids-teal) !important;
+}
+
+#main-content .kids-room [class*="text-fuchsia-3"],
+#main-content .kids-room [class*="text-violet-3"] {
+  color: var(--kids-coral) !important;
+}
+
+/* Shadows: the deep-theme black glow is too heavy on paper. */
+#main-content .kids-room [class*="shadow-black/"] {
+  box-shadow: 0 12px 32px rgba(14, 75, 69, 0.10) !important;
+}
+
+/* Keep gold type on buttons readable where it sits on a gold fill. */
+#main-content .kids-room [class~="bg-brand-gold"] {
+  background-color: #d9a53f !important;
+  color: #1b1405 !important;
+}
+
+/* Fixed mushaf rows: the page draws as the mushaf's own lines instead of one
+   flowing block. The type is smaller than the flowing view on purpose, since
+   fifteen rows only fit a phone at this size, and the reader's type control
+   still scales the whole grid. */
+.mushaf-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1em;
+  font-family: var(--font-amiri-loaded), "Amiri", var(--font-noto-arabic-loaded), "Noto Naskh Arabic", serif;
+  font-size: calc(clamp(13px, 3.5vw, 18px) * var(--mushaf-scale, 1));
+  line-height: 1.95;
+  color: #2b2013;
+}
+
+.mushaf-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  white-space: nowrap;
+  gap: 0.18em;
+}
+
+.mushaf-line-band,
+.mushaf-line-basmala {
+  justify-content: center;
+}
+
+.mushaf-line .mushaf-word {
+  cursor: pointer;
+}
+
+.mushaf-night .mushaf-lines {
+  color: #f2e8d3;
+}
+
+/* The detail hero header is a dark surface that happens to sit inside #main-content.
+   The paper retheme above turns its chips into opaque raised cards, which put cream
+   text on white: the hadith book page showed two blank pills where «٥٬٢٧٢ حديث» and
+   the page count should be. Restore the original tint inside that header only. */
+#main-content header.hero-dark [class~="bg-black/5"],
+#main-content header.hero-dark [class~="bg-black/10"],
+#main-content header.hero-dark [class~="bg-black/15"],
+#main-content header.hero-dark [class~="bg-black/20"],
+#main-content header.hero-dark [class~="bg-black/25"],
+#main-content header.hero-dark [class~="bg-black/30"] {
+  background-color: rgba(0, 0, 0, 0.2) !important;
+  box-shadow: none !important;
+}

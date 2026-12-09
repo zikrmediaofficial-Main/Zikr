@@ -1,0 +1,123 @@
+# The edge guard, Bot Fight Mode, and what they do to the deploy checks
+
+Written 2026-12-09 after release 13, where the post-deploy load check failed on every
+route with `403 x 50` while the site itself was healthy.
+
+## What the zone runs
+
+Three custom rules in the `http_request_firewall_custom` ruleset
+(`scripts/apply-edge-traffic-guards.mjs` owns them):
+
+1. `skip` — the CI deploy smoke bypass. Fires on the header
+   `x-zikr-ci-smoke` carrying the shared secret, with `action_parameters`
+   `{"ruleset": "current"}`.
+2. `managed_challenge` — anything sending the scraped `Chrome/158.0.0.0` string.
+3. `managed_challenge` — scripted clients (`HeadlessChrome`, `node`, `python`,
+   `Go-http-client`, `curl`, or no user agent) on GET, off `/api/`.
+
+Underneath those, the zone runs **Bot Fight Mode** (`bot_management`:
+`fight_mode: true`, `enable_js: true`). It is on deliberately: it is what stood
+between the Worker and the bot farm behind the 1027 outages on 2026-12-08.
+
+## Why the bypass header does not get a scripted fetch through
+
+The skip rule's `{"ruleset": "current"}` skips the rest of the custom ruleset, so
+rule 3 stops challenging a runner that presents the header. It does **not** skip Bot
+Fight Mode, which is a managed phase and is evaluated separately. The phase that
+would let a skip rule reach it, `http_request_sbfm`, is not available on this plan:
+the API answers `unknown phase "http_request_sbfm"`.
+
+So from a CI runner:
+
+- a scripted `fetch` (Node, curl, python) is challenged and gets a 403 challenge page
+  before the Worker is ever invoked, header or no header;
+- a real browser executing JavaScript passes.
+
+This is the honest state of the edge, not a bug to work around. Turning Bot Fight
+Mode off to make a check green would trade the outage protection for a green tick.
+
+## What the checks do instead
+
+- `scripts/load-check.mjs` is a **real browser burst**: six headless Chrome tabs, one
+  page load each per round, on the public routes in both locales. It records the
+  document status the edge answered with and the time to the load event, and it fails
+  when a route never reached the app. Its failure messages name the wall: the edge
+  challenge, the Worker (5xx), an unreachable document, or the edge answering
+  something else.
+- The browser tabs present the same header, and only because rule 3 challenges a
+  headless user agent by construction (`HeadlessChrome` is in its expression). The
+  header skips that ruleset and nothing else: Bot Fight Mode is evaluated separately,
+  cannot be skipped on this plan, and still answers with a challenge when it does not
+  like the runner's IP. Every page load is therefore classified, and a challenge is
+  reported as the edge's decision, never as the Worker's failure. A page counts as
+  loaded only when the app answered 2xx, the document is complete, and the title and
+  body are not a challenge page.
+- The `/api/health` probe inside the load check stays a plain `fetch` with the same
+  header: `/api/` is not a page load, and the header keeps that measurement on the
+  Worker.
+- `scripts/postdeploy-smoke.mjs` keeps presenting the header for the same reason: it
+  drives a real browser for the pages, and the header keeps the non-page requests off
+  the scripted-client rule.
+
+Measured on release 14 (run 48247721628, 2026-12-09): the GitHub runner was answered
+with a challenge page on **every** route of the public domain, six tabs per route, with
+the CI bypass header and a real headless Chrome. The check named the wall correctly and
+failed the deploy gate, which is what it is for. Since then both post-deploy checks run
+against the Worker's own hostname, and the public domain gets one informational probe
+whose result is printed and never decides the run.
+
+Measured on release 15 (run 48252512776): 54 of 60 page loads reached the Worker, and the
+route that failed was not load. `/profile` is auth-gated, so the Worker answers `307` to
+the public domain's login page, and the browser follows that redirect into the domain
+where the challenge lives. The burst therefore measures the page a signed-out visitor
+lands on (`/auth/login?next=%2Fprofile`, served by the same Worker) and asserts the `307`
+itself with a non-following `fetch` against the Worker host, so the auth-gated route keeps
+an assertion instead of becoming a route the burst cannot see.
+
+Measured from a datacenter IP on 2026-12-09: `https://zikr.mediaofficial.workers.dev`
+answers every route 200 with no challenge, while `https://zikrmediaofficial.dpdns.org`
+answers a challenge page to a scripted client, to a headless Chrome, and to a headless
+Chrome presenting the header once the IP has been scored. So a runner that fails the
+burst on a challenge is telling the truth about the edge, and the same app is
+reachable at the Worker's own hostname.
+
+## What the edge does not cache
+
+A Cache Rule (`http_request_cache_settings`, `set_cache_settings`) matches requests
+but stores nothing for this app, because Cloudflare does not put Worker-generated
+responses through the edge cache. Measured on 2026-12-09 between 06:15Z and 06:27Z:
+
+| cache status | requests | what they were |
+| --- | --- | --- |
+| `none` | 7,773 | every page route (`/`, `/hadith`, `/quran`, `/mushaf/2`, `/kids`, `/articles/*`, `/battles/*`, `/admin`, `/api/*`) |
+| `hit` | 534 | `/_next/static/*`, `/sw.js`, `/branding/*` only |
+| `miss` | 5 | `/_next/static/*` |
+| `dynamic` | 2 | an external timings proxy |
+
+The Worker already sends `s-maxage=2, stale-while-revalidate` on `/hadith` and gets no
+edge hits from it. Caching for this app therefore belongs inside the Worker, through
+the Cache API, with the bypass decided in code. Note also that the regex operator in
+rules expressions is Business-only (`not entitled: the use of operator Matches`); path
+matching on this plan is `starts_with`.
+
+## Revoking the CI bypass
+
+Delete the first rule from the custom ruleset and remove the `SMOKE_BYPASS_TOKEN`
+repository secret. The load check and the smoke keep working for their browser
+requests; only the non-page probes would then be challenged.
+
+## Record: a temporary IP allow on the zone (2026-12-09)
+
+To find out whether an IP Access rule can bypass Bot Fight Mode at all, one
+`whitelist` (allow) rule was added to the zone for the address this work was running
+from, `35.95.122.233`, at 08:31:26 EET. It was deleted at 08:31:42 EET, sixteen
+seconds later. Nothing else was opened.
+
+What it established: with the allow rule in place, `/api/health` and `/hadith` answered
+200 to a scripted client that had been getting the 403 challenge page seconds earlier.
+So an IP Access allow rule does bypass Bot Fight Mode, and a challenged runner means
+the runner's IP reputation, not something structural in the rules.
+
+Why it was not kept: allowlisting the GitHub Actions ranges would need roughly fifty
+CIDRs, and the free plan allows a handful of access rules. The rule was removed and the
+zone is back to the state it was in before the test.

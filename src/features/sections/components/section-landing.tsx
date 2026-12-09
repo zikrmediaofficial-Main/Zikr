@@ -1,0 +1,139 @@
+import { createElement } from "react";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+import { Container } from "@/components/ui/container";
+import { resolveIcon } from "@/components/ui/icon-registry";
+import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
+import { getSectionDisplayOrder, getSectionVisibility } from "@/features/site-content/services/site-content";
+
+/**
+ * One section, on the same system as every other section.
+ *
+ * The plan's rule for the pages phase: «كل قسم له صفحة أرضية واحدة شكلها واحد:
+ * عنوان، وصف سطرين، وكروت موحدة». This component is that shape, so the seven
+ * section pages cannot drift apart: a breadcrumb, a deep green identity band with
+ * the section's icon and two lines about it, then the section's paths as one kind
+ * of card on the cream paper of the نور direction.
+ */
+export async function SectionLanding({
+  groupId,
+  isEnglish,
+}: {
+  groupId: string;
+  isEnglish: boolean;
+}) {
+  const [visibility, order] = await Promise.all([getSectionVisibility(), getSectionDisplayOrder()]);
+  const orderIndex = new Map(order.map((key, index) => [key, index]));
+
+  const group = SITE_CATALOG.find((candidate) => candidate.id === groupId);
+  if (!group) return null;
+
+  const items = group.items
+    .filter((item) => visibility[getCatalogItemKey(item.href)] !== false)
+    .sort(
+      (a, b) =>
+        (orderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) -
+        (orderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER),
+    );
+
+  const name = isEnglish ? group.en : group.ar;
+  const description = isEnglish ? group.descriptionEn : group.descriptionAr;
+  const homeHref = isEnglish ? "/en" : "/";
+  const sectionsHref = isEnglish ? "/en/sections" : "/sections";
+
+  return (
+    <div className="min-h-screen bg-[#fbf7ef] text-brand-emeraldDeep">
+      <nav aria-label={isEnglish ? "Breadcrumb" : "مسار التنقل"} className="border-b border-brand-gold/15">
+        <Container>
+          <ol className="flex flex-wrap items-center gap-2 py-3 text-xs text-brand-emeraldDeep/55">
+            <li>
+              <Link href={homeHref} className="hover:text-[#8a6828]">
+                {isEnglish ? "Home" : "الرئيسية"}
+              </Link>
+            </li>
+            <li aria-hidden="true">›</li>
+            <li>
+              <Link href={sectionsHref} className="hover:text-[#8a6828]">
+                {isEnglish ? "Sections" : "الأقسام"}
+              </Link>
+            </li>
+            <li aria-hidden="true">›</li>
+            <li aria-current="page" className="font-semibold text-brand-emeraldDeep">
+              {name}
+            </li>
+          </ol>
+        </Container>
+      </nav>
+
+      <header className="border-b border-brand-gold/20 bg-[#0E4B45] text-[#f7f1e3]">
+        <Container>
+          <div className="py-8 sm:py-10">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-brand-gold/40 bg-black/15 text-brand-gold">
+                {createElement(resolveIcon(group.icon), { className: "h-5 w-5", "aria-hidden": true })}
+              </span>
+              <h1
+                className="text-3xl font-bold leading-tight text-brand-gold sm:text-4xl"
+                style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
+              >
+                {name}
+              </h1>
+            </div>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-[#f7f1e3]/75">{description}</p>
+            <p className="mt-2 text-[11px] font-semibold tracking-[0.16em] text-brand-gold/70">
+              {items.length} {isEnglish ? "paths" : "مسارات"}
+            </p>
+          </div>
+        </Container>
+      </header>
+
+      <main className="py-8 sm:py-10">
+        <Container>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((item) => {
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="group flex flex-col rounded-2xl border border-brand-gold/25 bg-white/70 p-4 shadow-[0_10px_28px_rgba(14,75,69,0.07)] transition hover:-translate-y-0.5 hover:border-brand-gold/55 hover:bg-white/90"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-brand-gold/30 bg-brand-gold/10 text-[#8a6828]">
+                        {createElement(resolveIcon(item.icon), { className: "h-5 w-5", "aria-hidden": true })}
+                      </span>
+                      <ChevronLeft
+                        className="mt-1 h-4 w-4 text-brand-emeraldDeep/30 transition-transform group-hover:-translate-x-1 group-hover:text-[#8a6828]"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <h2 className="mt-3 font-bold text-brand-emeraldDeep group-hover:text-[#8a6828]">
+                      {isEnglish ? item.en : item.ar}
+                    </h2>
+                    <p className="mt-1 text-[12px] leading-6 text-brand-emeraldDeep/65">
+                      {isEnglish ? item.descriptionEn : item.descriptionAr}
+                    </p>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              href={sectionsHref}
+              className="inline-flex min-h-11 items-center rounded-xl border border-brand-gold/35 px-5 text-sm font-semibold text-[#8a6828] transition hover:bg-brand-gold/10"
+            >
+              {isEnglish ? "All sections" : "كل الأقسام"}
+            </Link>
+            <Link
+              href={homeHref}
+              className="inline-flex min-h-11 items-center rounded-xl bg-[#0E4B45] px-5 text-sm font-semibold text-[#f7f1e3] transition hover:bg-[#0b3b36]"
+            >
+              {isEnglish ? "Back to the home page" : "رجوع للرئيسية"}
+            </Link>
+          </div>
+        </Container>
+      </main>
+    </div>
+  );
+}

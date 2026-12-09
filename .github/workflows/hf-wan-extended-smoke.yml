@@ -1,0 +1,140 @@
+name: ZIKR Wan 2.2 Extended Free Smoke Test
+
+on:
+  # A change to this isolated workflow is the one-shot trigger for the initial smoke test.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/hf-wan-extended-smoke.yml"
+      - "scripts/jobs/hf-space-video.py"
+      - "scripts/tests/hf-space-video-adapter.test.py"
+  workflow_dispatch:
+    inputs:
+      confirm_zero_gpu_usage:
+        description: "Confirm one short generation using the public Space's free GPU allowance"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-wan-extended-smoke
+  cancel-in-progress: false
+
+jobs:
+  wan-extended-smoke:
+    name: Generate one isolated private-test MP4 (no Supabase or social publishing)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WAN_EXTENDED_SPACE: r3gm/wan2-2-fp8da-aoti-preview2
+      PROMPT_FILE: /tmp/zikr-wan-extended-smoke-prompt.txt
+      CONDITIONING_IMAGE: /tmp/zikr-wan-extended-smoke-conditioning.png
+      VIDEO_OUTPUT: smoke-output/zikr-wan-extended-smoke.mp4
+    steps:
+      - name: Require explicit free-quota confirmation for manual runs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CONFIRMED: ${{ inputs.confirm_zero_gpu_usage }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$CONFIRMED" != "true" ]]; then
+            echo "Stopped: confirm_zero_gpu_usage must be true before using the free GPU allowance." >&2
+            exit 1
+          fi
+
+      - name: Checkout tested main commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install isolated Gradio dependency
+        run: python -m pip install --disable-pip-version-check --no-cache-dir "gradio_client==2.7.1" "Pillow==11.3.0"
+
+      - name: Prepare neutral image and model-safe prompt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p smoke-output
+          cat > "$PROMPT_FILE" <<'PROMPT'
+          A calm cinematic aerial movement over an empty moonlit sea, distant coastal mountains, gentle silver reflections on dark blue water, subtle drifting clouds, natural fluid motion, atmospheric and realistic. No people, no faces, no hands, no text, no letters, no logos, no watermarks.
+          PROMPT
+          python - <<'PY'
+          import os
+          from PIL import Image, ImageDraw
+
+          width, height = 704, 512
+          image = Image.new("RGB", (width, height))
+          pixels = image.load()
+          for y in range(height):
+              t = y / (height - 1)
+              for x in range(width):
+                  pixels[x, y] = (
+                      int(8 + 13 * t),
+                      int(18 + 24 * t),
+                      int(44 + 46 * t),
+                  )
+          draw = ImageDraw.Draw(image)
+          draw.ellipse((520, 64, 584, 128), fill=(224, 224, 196))
+          draw.polygon(
+              [(0, 300), (110, 250), (230, 294), (350, 236), (470, 294), (590, 252), (704, 290), (704, 330), (0, 330)],
+              fill=(18, 34, 57),
+          )
+          for y in range(350, 480, 20):
+              span = max(25, 135 - (y - 350) // 2)
+              draw.line((352 - span, y, 352 + span, y), fill=(78, 107, 126), width=2)
+          image.save(os.environ["CONDITIONING_IMAGE"], format="PNG")
+          print("Neutral conditioning image generated.")
+          PY
+
+      - name: Test the Wan 2.2 Extended public Space (4-second clip)
+        id: wan_extended
+        shell: bash
+        run: |
+          set -euo pipefail
+          # r3gm is a public Space and is intentionally called without HF_TOKEN.
+          python scripts/jobs/hf-space-video.py \
+            --provider wan2_2_fast_extended \
+            --space "$WAN_EXTENDED_SPACE" \
+            --public-space \
+            --prompt-file "$PROMPT_FILE" \
+            --output "$VIDEO_OUTPUT" \
+            --duration 4 \
+            --seed 28122026 \
+            --image "$CONDITIONING_IMAGE"
+          test -s "$VIDEO_OUTPUT"
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          path = Path(os.environ["VIDEO_OUTPUT"])
+          data = path.read_bytes()
+          if len(data) < 1024 or data[4:8] != b"ftyp":
+              raise SystemExit("Smoke result is not a valid MP4 file.")
+          print(f"MP4 verification passed: {len(data)} bytes")
+          PY
+
+      - name: Save the private test result as a short-lived GitHub artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: zikr-wan-extended-smoke-${{ github.run_id }}
+          path: smoke-output/*.mp4
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Report smoke-test outcome
+        if: always()
+        env:
+          RESULT: ${{ steps.wan_extended.outcome }}
+        run: |
+          echo "Wan 2.2 Extended generation result: $RESULT"
+          echo "This workflow does not write to Supabase, Cloudinary, Facebook, YouTube, or the production queue."

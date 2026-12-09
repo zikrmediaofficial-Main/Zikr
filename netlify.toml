@@ -1,0 +1,13 @@
+# Fallback host for the Next.js app. The primary target is Cloudflare; this is
+# here so a switch costs minutes, not a rebuild from zero.
+[build]
+  command = "pnpm build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NODE_OPTIONS = "--max-old-space-size=7168"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

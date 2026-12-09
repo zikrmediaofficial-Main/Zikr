@@ -1,0 +1,27 @@
+{
+  "note": "مراحل السيرة النبوية بالترتيب. تُستخدم لتوليد مسابقات السيرة، وأي مرحلة جديدة تتضاف هنا من غير كود.",
+  "stages": [
+    { "id": "makkah-before", "title": "مكة قبل البعثة" },
+    { "id": "birth-childhood", "title": "المولد والنشأة" },
+    { "id": "youth-trade", "title": "الشباب والتجارة وزواجه بخديجة" },
+    { "id": "revelation", "title": "نزول الوحي وأول ما نزل" },
+    { "id": "secret-dawah", "title": "الدعوة السرية" },
+    { "id": "public-dawah", "title": "الجهر بالدعوة" },
+    { "id": "persecution", "title": "الأذى والاضطهاد في مكة" },
+    { "id": "abyssinia", "title": "الهجرة إلى الحبشة" },
+    { "id": "boycott", "title": "حصار بني هاشم" },
+    { "id": "taif", "title": "عام الحزن ورحلة الطائف" },
+    { "id": "isra-miraj", "title": "الإسراء والمعراج" },
+    { "id": "aqabah", "title": "بيعتا العقبة" },
+    { "id": "hijrah", "title": "الهجرة إلى المدينة" },
+    { "id": "madinah-start", "title": "بناء المسجد والدولة في المدينة" },
+    { "id": "badr", "title": "غزوة بدر" },
+    { "id": "uhud", "title": "غزوة أحد" },
+    { "id": "khandaq", "title": "غزوة الخندق" },
+    { "id": "hudaybiyah", "title": "صلح الحديبية" },
+    { "id": "khaybar-mutah", "title": "خيبر ومؤتة" },
+    { "id": "fath-makkah", "title": "فتح مكة" },
+    { "id": "tabuk", "title": "غزوة تبوك وعام الوفود" },
+    { "id": "farewell", "title": "حجة الوداع والوفاة" }
+  ]
+}

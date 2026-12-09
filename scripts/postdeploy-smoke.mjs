@@ -1,0 +1,418 @@
+#!/usr/bin/env node
+/**
+ * Post-deploy smoke: signed-out and signed-in checks on a phone viewport.
+ *
+ * Runs after `wrangler deploy` and fails the run when the site answers any route
+ * with a 5xx, when a page overflows the phone viewport horizontally, or when the
+ * mobile drawer shows the wrong auth state (signed in but offering "sign in").
+ *
+ * Those three are the failures visitors actually hit on 2026-12-05: a Worker
+ * exception that returned 500 on every route, and a drawer that disagreed with
+ * the header about the session.
+ *
+ * Usage: node scripts/postdeploy-smoke.mjs [baseUrl]
+ * Env:
+ *   SMOKE_BASE_URL           base url (default: PRODUCTION_URL, then the worker url)
+ *   SMOKE_TEST_EMAIL         signed-in checks run only when this and the password are set
+ *   SMOKE_TEST_PASSWORD
+ *   SMOKE_SUPABASE_URL       defaults to NEXT_PUBLIC_SUPABASE_URL
+ *   SMOKE_SUPABASE_ANON_KEY  defaults to NEXT_PUBLIC_SUPABASE_ANON_KEY
+ *   CHROME_BIN               defaults to google-chrome
+ *   SMOKE_BYPASS_TOKEN       CI-only edge bypass shared secret. The edge guard
+ *                            (scripts/apply-edge-traffic-guards.mjs) challenges
+ *                            scripted user agents, and this smoke drives a headless
+ *                            Chrome from a datacenter IP, so without the header the
+ *                            runner is judged on a challenge page instead of the site.
+ *                            The value is never printed.
+ */
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const args = process.argv.slice(2);
+const BASE = (
+  args.find((arg) => arg.startsWith("http")) ??
+  process.env.SMOKE_BASE_URL ??
+  process.env.PRODUCTION_URL ??
+  "https://zikr.mediaofficial.workers.dev"
+).replace(/\/$/, "");
+
+// The edge guard challenges scripted user agents; this smoke is a headless Chrome
+// on a datacenter IP. CI presents a shared secret header that makes the edge skip
+// its own challenge ruleset for that request only. A real visitor never sends it.
+const BYPASS_HEADER = "x-zikr-ci-smoke";
+const bypassToken = process.env.SMOKE_BYPASS_TOKEN?.trim() ?? "";
+const bypassHeaders = bypassToken ? { [BYPASS_HEADER]: bypassToken } : {};
+
+const PUBLIC_ROUTES = [
+  "/",
+  "/settings",
+  "/mushaf/2",
+  "/lessons",
+  "/quran/2",
+  "/hadith",
+  "/about",
+  "/en",
+  "/en/mushaf/2",
+];
+
+const SIGNED_IN_ROUTES = [
+  "/",
+  "/profile",
+  "/settings",
+  "/favorites",
+  "/wird",
+  "/memorization",
+];
+
+const VIEWPORT = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
+const failures = [];
+const notes = [];
+
+function fail(message) {
+  failures.push(message);
+  console.error(`smoke: ${message}`);
+}
+
+function ok(message) {
+  console.log(`smoke: ${message}`);
+}
+
+// ---------------------------------------------------------------- signed out
+
+// A fresh deployment warms its cache on the first requests, and a 5xx that
+// clears on retry is a rollout blip rather than a broken route. Only a route
+// that keeps failing is a failure.
+//
+// Any answer other than 200 is a failure. A 403 here is the edge challenge page,
+// not the site: checking only for 5xx let a challenge page pass as a healthy
+// deploy, which is exactly what happened on 2026-12-09 while the release looked
+// green.
+// /quran/{surah} is a deliberate permanent redirect to the Mushaf page that starts the
+// surah: next.config.ts builds it from SURAH_START_PAGE, because the retired surah reader
+// paid a full SSR pass on the Worker for every hit and the heavier ones failed with 1102.
+// A sweep that demands 200 on every public route fails on a route the app redirects on
+// purpose, so the redirect is asserted for what it is: the exact permanent redirect, and
+// then a 200 on the page the visitor actually lands on.
+const EXPECTED_REDIRECTS = { "/quran/2": "/mushaf/2" };
+
+for (const route of PUBLIC_ROUTES) {
+  const expectedRedirect = EXPECTED_REDIRECTS[route];
+  let lastStatus = 0;
+  let lastLocation = "";
+  let lastMitigation = "";
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const res = await fetch(BASE + route, { redirect: "manual", headers: bypassHeaders });
+      await res.arrayBuffer();
+      lastStatus = res.status;
+      lastLocation = res.headers.get("location") ?? "";
+      lastMitigation = res.headers.get("cf-mitigated") ?? "";
+    } catch (error) {
+      lastStatus = 0;
+      if (attempt === 3) fail(`${route} did not answer: ${String(error).slice(0, 120)}`);
+    }
+    if (expectedRedirect ? lastStatus === 308 : lastStatus === 200) break;
+    if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 4000));
+  }
+  if (expectedRedirect) {
+    if (lastStatus !== 308) {
+      fail(
+        `${route} answered ${lastStatus || "nothing"} instead of the permanent redirect to ${expectedRedirect} it must send a signed-out visitor`,
+      );
+      continue;
+    }
+    const landing = new URL(lastLocation || "/", BASE);
+    if (landing.origin !== new URL(BASE).origin || landing.pathname !== expectedRedirect) {
+      fail(`${route} redirected to ${lastLocation || "nothing"} instead of ${expectedRedirect}`);
+      continue;
+    }
+    const landingRes = await fetch(landing.href, { redirect: "manual", headers: bypassHeaders });
+    await landingRes.arrayBuffer();
+    if (landingRes.status !== 200) {
+      fail(`${route} redirects to ${expectedRedirect}, which answered ${landingRes.status} to a signed-out visitor`);
+    } else {
+      ok(`${route} redirects to ${expectedRedirect} and that page answers 200`);
+    }
+    continue;
+  }
+  if (lastStatus !== 200) {
+    const hint =
+      lastStatus === 403 || lastStatus === 429
+        ? " (403/429 is the edge guard challenging this runner, not a broken route: check that SMOKE_BYPASS_TOKEN is set and the edge bypass rule is live)"
+        : "";
+    const mitigation = lastMitigation ? ` (cf-mitigated: ${lastMitigation})` : "";
+    fail(`${route} answered ${lastStatus || "nothing"}${mitigation} to a signed-out visitor on every retry${hint}`);
+  }
+}
+ok(`signed-out sweep done over ${PUBLIC_ROUTES.length} routes`);
+
+// ---------------------------------------------------------------- session
+
+const email = process.env.SMOKE_TEST_EMAIL;
+const password = process.env.SMOKE_TEST_PASSWORD;
+const supabaseUrl = process.env.SMOKE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+const anonKey = process.env.SMOKE_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+let cookie = null;
+if (!email || !password || !supabaseUrl || !anonKey) {
+  notes.push(
+    "signed-in checks skipped: SMOKE_TEST_EMAIL / SMOKE_TEST_PASSWORD (and the Supabase url + anon key) are not set for this run",
+  );
+} else {
+  const tokenRes = await fetch(`${supabaseUrl.replace(/\/$/, "")}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey: anonKey, "content-type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!tokenRes.ok) {
+    fail(`test-user sign-in failed with ${tokenRes.status}`);
+  } else {
+    const session = await tokenRes.json();
+    const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
+    const name = `sb-${projectRef}-auth-token`;
+    const value = `base64-${Buffer.from(JSON.stringify(session)).toString("base64")}`;
+    // Supabase chunks a cookie over 3180 characters into name.0, name.1, ...
+    const chunks = value.match(/.{1,3180}/g) ?? [value];
+    cookie = chunks.map((chunk, index) => ({
+      name: chunks.length === 1 ? name : `${name}.${index}`,
+      value: chunk,
+    }));
+    ok(`test-user session minted (${chunks.length} cookie part(s))`);
+  }
+}
+
+// ---------------------------------------------------------------- browser
+
+const chromeBin = process.env.CHROME_BIN ?? "google-chrome";
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A runner occasionally fails to bring Chrome up at all ("devtools endpoint never
+// appeared"), which says nothing about the deploy. Launch is retried on a fresh
+// port before the smoke is allowed to fail the workflow.
+let chrome = null;
+let port = 0;
+
+async function devtools() {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/json/version`);
+      if (res.ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await sleep(250);
+  }
+  throw new Error("headless Chrome never exposed its devtools endpoint");
+}
+
+async function launchChrome() {
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    port = 9400 + Math.floor(Math.random() * 400);
+    chrome = spawn(
+      chromeBin,
+      [
+        "--headless=new",
+        `--remote-debugging-port=${port}`,
+        "--no-sandbox",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        `--window-size=${VIEWPORT.width},${VIEWPORT.height}`,
+        "about:blank",
+      ],
+      { stdio: "ignore" },
+    );
+    try {
+      await devtools();
+      return;
+    } catch (error) {
+      lastError = error;
+      chrome.kill("SIGKILL");
+      await sleep(2000);
+    }
+  }
+  throw lastError ?? new Error("headless Chrome never started");
+}
+
+function connect(url) {
+  const ws = new WebSocket(url);
+  let id = 0;
+  const pending = new Map();
+  const listeners = new Set();
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const messageId = ++id;
+      pending.set(messageId, { resolve, reject });
+      ws.send(JSON.stringify({ id: messageId, method, params }));
+    });
+  ws.onmessage = (event) => {
+    const message = JSON.parse(event.data);
+    for (const listener of listeners) listener(message);
+    if (message.id && pending.has(message.id)) {
+      const { resolve, reject } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) reject(new Error(JSON.stringify(message.error)));
+      else resolve(message.result);
+    }
+  };
+  return new Promise((resolve) => {
+    ws.onopen = () =>
+      resolve({
+        send,
+        close: () => ws.close(),
+        onEvent: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      });
+  });
+}
+
+try {
+  await launchChrome();
+  const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then((res) => res.json());
+  const page = targets.find((target) => target.type === "page");
+  const cdp = await connect(page.webSocketDebuggerUrl);
+  await cdp.send("Page.enable");
+  await cdp.send("Network.enable");
+  if (bypassToken) {
+    await cdp.send("Network.setExtraHTTPHeaders", { headers: { [BYPASS_HEADER]: bypassToken } });
+  }
+  await cdp.send("Emulation.setDeviceMetricsOverride", VIEWPORT);
+
+  if (cookie) {
+    const host = new URL(BASE).hostname;
+    for (const part of cookie) {
+      await cdp.send("Network.setCookie", {
+        name: part.name,
+        value: part.value,
+        domain: host,
+        path: "/",
+        secure: true,
+        httpOnly: false,
+        sameSite: "Lax",
+      });
+    }
+  }
+
+  const routes = cookie ? SIGNED_IN_ROUTES : ["/", "/settings"];
+  const shots = mkdtempSync(join(tmpdir(), "zikr-smoke-"));
+
+  for (const route of routes) {
+    let documentStatus = 0;
+    const stopListening = cdp.onEvent((message) => {
+      if (
+        message.method === "Network.responseReceived" &&
+        message.params?.type === "Document" &&
+        message.params?.response?.url?.startsWith(BASE + route)
+      ) {
+        documentStatus = message.params.response.status;
+      }
+    });
+    await cdp.send("Page.navigate", { url: BASE + route });
+    for (let waited = 0; waited < 30000 && documentStatus === 0; waited += 250) await sleep(250);
+    stopListening();
+    await sleep(route === "/" ? 9000 : 5000);
+
+    if (documentStatus !== 200) {
+      fail(`${route} answered ${documentStatus === 0 ? "no document response within 30s" : documentStatus} in the browser`);
+    }
+
+    const measured = await cdp.send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(function(){
+        var wide = [];
+        var all = document.querySelectorAll('body *');
+        for (var i = 0; i < all.length; i += 1) {
+          var r = all[i].getBoundingClientRect();
+          if (r.width > 0 && (r.right > ${VIEWPORT.width + 2} || r.left < -2)) {
+            wide.push(all[i].tagName + '.' + String(all[i].className).slice(0, 40));
+            if (wide.length >= 3) break;
+          }
+        }
+        return {
+          sw: document.documentElement.scrollWidth,
+          cw: document.documentElement.clientWidth,
+          path: location.pathname,
+          headerPresent: Boolean(document.querySelector('header')),
+          buttonCount: document.querySelectorAll('button').length,
+          wide: wide,
+          header: (function(){
+            var h = document.querySelector('header');
+            var t = h ? h.innerText : '';
+            return { signIn: /تسجيل الدخول|Sign in/.test(t), signOut: /تسجيل الخروج|Sign out/.test(t) };
+          })(),
+        };
+      })()`,
+    });
+    const value = measured.result.value;
+    if (value.sw > value.cw + 1) {
+      fail(`${route} overflows horizontally at ${VIEWPORT.width}px (scrollWidth ${value.sw} > clientWidth ${value.cw})${value.wide.length ? `, widest: ${value.wide.join(" | ")}` : ""}`);
+    }
+    if (cookie && route === "/" && value.header.signIn) {
+      fail(`the header offers "sign in" while the test user is signed in (${route})`);
+    }
+    // A session that did not hold lands on an auth page, whose header has no drawer trigger.
+    // Without this the next assertion blames the header for a smoke-session problem.
+    if (cookie && route === "/" && value.path.startsWith("/auth")) {
+      fail(`the smoke's own session did not hold: the browser landed on ${value.path} instead of ${route}`);
+    }
+    if (cookie && route === "/") {
+      const opened = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `(function(){
+          var button = Array.from(document.querySelectorAll('button')).find(function(b){
+            return b.getAttribute('aria-haspopup') === 'dialog';
+          });
+          if (!button) return { opened: false };
+          button.click();
+          return { opened: true };
+        })()`,
+      });
+      await sleep(1800);
+      const drawer = await cdp.send("Runtime.evaluate", {
+        returnByValue: true,
+        expression: `(function(){
+          var dialog = document.querySelector('[role="dialog"]');
+          var text = dialog ? dialog.innerText : '';
+          return {
+            found: !!dialog,
+            signIn: /تسجيل الدخول|Sign in/.test(text),
+            signOut: /تسجيل الخروج|Sign out/.test(text),
+          };
+        })()`,
+      });
+      const drawerValue = drawer.result.value;
+      if (!opened.result.value.opened) {
+        fail(
+          `the mobile drawer trigger (aria-haspopup=dialog) was not found in the header (path ${value.path}, header ${value.headerPresent ? "present" : "absent"}, ${value.buttonCount} buttons)`,
+        );
+      } else if (!drawerValue.found) {
+        fail("the mobile drawer did not open");
+      } else {
+        if (drawerValue.signIn) fail('the mobile drawer shows "تسجيل الدخول" for a signed-in visitor');
+        if (!drawerValue.signOut) fail('the mobile drawer does not show "تسجيل الخروج" for a signed-in visitor');
+      }
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      const shotPath = join(shots, "drawer-390.png");
+      writeFileSync(shotPath, Buffer.from(shot.data, "base64"));
+      ok(`drawer screenshot: ${shotPath}`);
+    }
+  }
+  ok(`browser sweep done over ${routes.length} routes at ${VIEWPORT.width}px`);
+  cdp.close();
+} catch (error) {
+  fail(`browser sweep crashed: ${String(error).slice(0, 200)}`);
+} finally {
+  if (chrome) chrome.kill("SIGKILL");
+}
+
+for (const note of notes) console.log(`smoke note: ${note}`);
+
+if (failures.length > 0) {
+  console.error(`\npost-deploy smoke failed with ${failures.length} problem(s).`);
+  process.exit(1);
+}
+console.log("\npost-deploy smoke passed: no 5xx, no horizontal overflow, drawer matches the session.");

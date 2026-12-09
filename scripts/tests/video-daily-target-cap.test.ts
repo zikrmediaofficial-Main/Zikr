@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DEFAULT_VIDEO_DAILY_TARGET, MAX_VIDEO_DAILY_TARGET, MAX_VIDEO_DAILY_TARGET_OVERRIDE, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay, resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
+import { getIntegerAdminSettingDefinition } from "../../src/features/admin/config/settings-registry";
+
+assert.equal(MAX_VIDEO_DAILY_TARGET, 4);
+assert.equal(DEFAULT_VIDEO_DAILY_TARGET, 4);
+assert.equal(effectiveVideoDailyTarget(24), 4, "a larger stored target is clamped to the worker cap");
+assert.equal(effectiveVideoDailyTarget(0), 1);
+assert.equal(effectiveVideoDailyTarget("nope"), 4);
+const def = getIntegerAdminSettingDefinition("video_automation_daily_target");
+assert.equal(def?.maximum, MAX_VIDEO_DAILY_TARGET, "Admin maximum equals the worker cap");
+assert.equal(def?.formFallback, MAX_VIDEO_DAILY_TARGET);
+assert.equal(MAX_VIDEO_DAILY_TARGET_OVERRIDE, 8, "a dated override may lift one day to eight");
+assert.equal(
+  effectiveVideoDailyTargetForDay(4, { date: "2026-12-04", value: 8, today: "2026-12-04" }),
+  8,
+  "a dated override applies on its own Cairo day",
+);
+assert.equal(
+  effectiveVideoDailyTargetForDay(4, { date: "2026-12-04", value: 8, today: "2026-12-05" }),
+  4,
+  "the same override is inert on any other day",
+);
+assert.equal(effectiveVideoDailyTargetForDay(4, { date: "", value: 8, today: "2026-12-04" }), 4);
+assert.equal(
+  effectiveVideoDailyTargetForDay(4, { date: "2026-12-04", value: 99, today: "2026-12-04" }),
+  MAX_VIDEO_DAILY_TARGET_OVERRIDE,
+  "an override cannot exceed its own ceiling",
+);
+assert.equal(effectiveVideoDailyTargetForDay(4, { date: "2026-12-04", value: "nope", today: "2026-12-04" }), 4);
+assert.equal(resolveWorkerDailyTarget(8), 8, "the worker accepts a validated override target");
+assert.equal(resolveWorkerDailyTarget(99), MAX_VIDEO_DAILY_TARGET_OVERRIDE, "the worker bounds an absurd target");
+assert.equal(resolveWorkerDailyTarget("nope"), DEFAULT_VIDEO_DAILY_TARGET);
+const worker = readFileSync(new URL("../jobs/template-video-automation.ts", import.meta.url), "utf8");
+assert.ok(worker.includes("resolveWorkerDailyTarget(process.env.DAILY_VIDEO_TARGET)"), "worker uses the shared cap resolver");
+const runner = readFileSync(new URL("../run-background-jobs.ts", import.meta.url), "utf8");
+assert.ok(runner.includes("MAX_VIDEO_DAILY_TARGET,"), "runner bounds the setting by the shared cap");
+assert.ok(runner.includes("effectiveVideoDailyTargetForDay("), "runner applies a dated override only on its own day");
+assert.ok(runner.includes("video_automation_daily_target_override_date"), "runner reads the override date setting");
+console.log("Video daily target cap contract passed: Admin, runner and worker agree on 4/day, with a dated one-day override up to 8.");

@@ -1,0 +1,606 @@
+name: ZIKR Finalization Controlled Release
+
+on:
+  # Production deployment is manual-only; ordinary source pushes never enqueue a skipped release job.
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type RELEASE to authorize a production deployment from main"
+        required: true
+        type: string
+      release_reason:
+        description: "Release reason"
+        required: true
+        type: string
+      edge_functions_skip_reason:
+        description: "Only when production already runs main's Edge Functions: why this release may skip the deploy. Leave empty to deploy. The verifier still has to prove it."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  checks: read
+  statuses: read
+  pull-requests: read
+
+concurrency:
+  group: zikr-finalization-production-release
+  # Never cancel an active production release between migration and deployment.
+  # A queued release revalidates the exact main SHA before it can make changes.
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Controlled production release
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.confirmation == 'RELEASE'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment:
+      name: production
+    env:
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      EXPECTED_WORKER_NAME: zikr
+      EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      PGSSLMODE: require
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Verify the approved main commit and required CI gates
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch origin main --no-tags
+          current_main="$(git rev-parse origin/main)"
+          if [[ "${current_main}" != "${GITHUB_SHA}" ]]; then
+            echo "::error::Refusing stale production release. Approved SHA ${GITHUB_SHA} is not current main ${current_main}."
+            exit 1
+          fi
+          api="${GITHUB_API_URL:-https://api.github.com}"
+          status_json="$(curl -fsS -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "${api}/repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/status")"
+          checks_json="$(curl -fsS -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "${api}/repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100")"
+          export STATUS_JSON="${status_json}" CHECKS_JSON="${checks_json}"
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          status = json.loads(os.environ["STATUS_JSON"])
+          checks = json.loads(os.environ["CHECKS_JSON"])
+          # Every required context is published by CircleCI and by the GitHub
+          # Actions CI mirror with the same commands. A context passes when
+          # either source reports success on this exact commit; neither source
+          # may post under the other's name.
+          required = {
+              "ci/circleci: config-guard": "ci/github: config-guard",
+              "ci/circleci: source-verify": "ci/github: source-verify",
+              "ci/circleci: application-build-docs": "ci/github: application-build-docs",
+              "ci/circleci: android-release-draft": "ci/github: android-release-draft",
+          }
+          statuses = {item.get("context"): item.get("state") for item in status.get("statuses", [])}
+          missing = sorted(name for name, twin in required.items() if name not in statuses and twin not in statuses)
+          failing = sorted(
+              name for name, twin in required.items()
+              if (name in statuses or twin in statuses)
+              and statuses.get(name) != "success"
+              and statuses.get(twin) != "success"
+          )
+          # Judge only the required contexts on this exact commit. The combined
+          # commit state also reflects unrelated contexts, such as the daily
+          # scheduled english-content-sync job, which posts onto whatever main
+          # points at when it runs and must not gate a production release.
+          if missing or failing:
+              print("Required commit statuses are not all successful.", file=sys.stderr)
+              print("Missing: " + ", ".join(missing), file=sys.stderr)
+              print("Not successful: " + ", ".join(failing), file=sys.stderr)
+              sys.exit(1)
+
+          quality_runs = [
+              run for run in checks.get("check_runs", [])
+              if run.get("name") == "ZIKR / Quality Gate" and run.get("head_sha") == os.environ["GITHUB_SHA"]
+          ]
+          if not quality_runs:
+              print("The exact release commit has no ZIKR / Quality Gate check run.", file=sys.stderr)
+              sys.exit(1)
+          latest = max(quality_runs, key=lambda run: run.get("started_at") or "")
+          if latest.get("status") != "completed" or latest.get("conclusion") != "success":
+              print("The latest ZIKR / Quality Gate run is not successful.", file=sys.stderr)
+              sys.exit(1)
+          print("PASS: current main SHA, required CI contexts, and ZIKR Quality Gate are successful.")
+          PY
+
+      - name: Verify Cloudflare deployment credential is available
+        shell: bash
+        # Secrets stay scoped to the steps that read them, never the job env.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+            echo "::error title=Missing Cloudflare deployment credential::Add CLOUDFLARE_API_TOKEN as a GitHub Actions SECRET for the production environment. Cloudflare Worker environment variables are not available to this workflow."
+            exit 1
+          fi
+          if [[ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+            echo "::error title=Missing Cloudflare account id::Add CLOUDFLARE_ACCOUNT_ID as a GitHub Actions SECRET for the production environment."
+            exit 1
+          fi
+          echo "Cloudflare deployment credential is present."
+
+      # The stored connection URL does not carry a TLS parameter, and the release
+      # gate rightly refuses a URL that does not require TLS. Enforce TLS here
+      # instead of asking the secret to spell it out: every later step reads the
+      # normalized value from GITHUB_ENV, so nothing downstream can use the
+      # unqualified URL. The value is never printed.
+      - name: Require TLS on the Supabase admin connection
+        shell: bash
+        env:
+          RAW_SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${RAW_SUPABASE_DB_URL:-}" ]]; then
+            echo "::error title=Missing Supabase admin connection::Add SUPABASE_DB_URL using POSTGRES_URL_NON_POOLING or a direct administrative connection for the canonical Supabase project."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          import sys
+          from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+          raw = os.environ.get("RAW_SUPABASE_DB_URL", "").strip()
+          parts = urlsplit(raw)
+          query = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True) if key.lower() != "sslmode"]
+          query.append(("sslmode", "require"))
+          normalized = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+          if not parts.scheme or not parts.netloc:
+              print("::error title=Invalid Supabase admin connection::SUPABASE_DB_URL is not a complete PostgreSQL connection URL.", file=sys.stderr)
+              raise SystemExit(1)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as handle:
+              handle.write("SUPABASE_DB_URL=" + normalized + "\n")
+          print("Supabase admin connection normalized to require TLS.")
+          PY
+
+      - name: Verify Supabase admin connection
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+        run: |
+          set -euo pipefail
+          if [[ -z "${SUPABASE_DB_URL:-}" ]]; then
+            echo "::error title=Missing Supabase admin connection::Add SUPABASE_DB_URL using POSTGRES_URL_NON_POOLING or a direct administrative connection for the canonical Supabase project."
+            exit 1
+          fi
+          python3 scripts/verify-supabase-db-url.py
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+        timeout-minutes: 15
+
+      - name: Verify exact release flag
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(tr -d '\r\n' < docs/finalization/PRODUCTION_RELEASE.flag)" = "RELEASE"
+          test "${{ github.ref }}" = "refs/heads/main"
+
+      - name: Verify canonical GitHub owner identity before production changes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REQUIRE_VERCEL_STATUS: "false"
+        run: node scripts/verify-release-gates.mjs
+
+      - name: Verify release contract
+        run: pnpm release:contract:check
+
+      - name: Re-run release integrity gate
+        run: pnpm verify:pr
+        timeout-minutes: 15
+
+      - name: Verify Cloudflare account access before production changes
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          if ! out="$(curl -sS -m 20 -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" https://api.cloudflare.com/client/v4/user/tokens/verify)"; then
+            echo "::error title=Cloudflare token check failed::The token could not be verified against the Cloudflare API."
+            exit 1
+          fi
+          if ! printf '%s' "$out" | grep -q '"success":true'; then
+            echo "::error title=Cloudflare token rejected::$(printf '%s' "$out" | head -c 300)"
+            exit 1
+          fi
+          echo "Cloudflare token verified before production changes."
+
+      - name: Install PostgreSQL client for production schema verification
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y postgresql-client
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v3.2.0
+
+      - name: Verify Supabase Edge Function deployment credential before production changes
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+        run: |
+          set -euo pipefail
+          if [[ -z "${SUPABASE_ACCESS_TOKEN:-}" ]]; then
+            echo "::error title=Missing Supabase Edge Function deployment credential::Add SUPABASE_ACCESS_TOKEN to the GitHub Actions production environment before running this release."
+            exit 1
+          fi
+          projects="$(supabase projects list 2>&1)"
+          if ! grep -Fq "${EXPECTED_PROJECT_REF}" <<< "${projects}"; then
+            echo "::error title=Supabase token cannot access the canonical project::The supplied SUPABASE_ACCESS_TOKEN did not list project ${EXPECTED_PROJECT_REF}."
+            exit 1
+          fi
+          echo "Supabase CLI access to the canonical project is verified."
+
+      - name: Verify production data and baseline schema against parent commit
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          # The direct endpoint is IPv6-only and this runner has no IPv6 route, so
+          # the same assertions run over IPv4 through the Management API instead.
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+        run: |
+          set -euo pipefail
+          baseline="/tmp/zikr-schema-baseline"
+          rm -rf "${baseline}"
+          git worktree add --detach "${baseline}" "${GITHUB_SHA}^"
+          cp scripts/reconcile-supabase-migration-history.sh "${baseline}/scripts/reconcile-supabase-migration-history.sh"
+          cp scripts/supabase-management-sql.py "${baseline}/scripts/supabase-management-sql.py"
+
+          # The parent-commit check is the normal path: production must not be ahead
+          # of the commit the release builds on. One case is legitimate and this step
+          # used to fail on it: a migration that merged between the parent and this
+          # release SHA is already recorded in production (the Supabase GitHub
+          # integration applies migrations when they land on main). The parent
+          # worktree then cannot contain that version, so the subset check refuses
+          # even though the release commit carries the file and production already
+          # records it.
+          #
+          # So: run the parent check first. If, and only if, it fails solely because
+          # production records versions that the parent does not have, re-run the same
+          # assertions from the release commit itself, which must contain those
+          # versions. Every other failure still stops the release.
+          set +e
+          parent_output="$(
+            cd "${baseline}" && TAFSIR_EXPECTED_COUNT=0,6236 bash scripts/reconcile-supabase-migration-history.sh 2>&1
+          )"
+          parent_status=$?
+          set -e
+          printf '%s\n' "${parent_output}"
+
+          if [[ ${parent_status} -eq 0 ]]; then
+            echo "Baseline check passed against the parent commit."
+            exit 0
+          fi
+
+          missing_versions="$(printf '%s\n' "${parent_output}" | sed -nE 's/^Remote migration version ([0-9]{14}) has no matching local SQL file.*/\1/p')"
+          if [[ -z "${missing_versions}" ]]; then
+            echo "::error::Baseline verification failed for a reason other than release-carried migrations."
+            exit ${parent_status}
+          fi
+
+          release_tree="/tmp/zikr-schema-release"
+          rm -rf "${release_tree}"
+          git worktree add --detach "${release_tree}" "${GITHUB_SHA}"
+          cp scripts/reconcile-supabase-migration-history.sh "${release_tree}/scripts/reconcile-supabase-migration-history.sh"
+          cp scripts/supabase-management-sql.py "${release_tree}/scripts/supabase-management-sql.py"
+          for version in ${missing_versions}; do
+            if ! ls "${release_tree}/supabase/migrations/${version}"_*.sql >/dev/null 2>&1; then
+              echo "::error::Production records migration ${version} and this release does not carry it either."
+              exit 1
+            fi
+            echo "Release carries production-recorded migration ${version}; re-verifying against the release commit."
+          done
+
+          (
+            cd "${release_tree}"
+            TAFSIR_EXPECTED_COUNT=0,6236 bash scripts/reconcile-supabase-migration-history.sh
+          )
+
+      - name: Verify Apple App Site Association configuration and the production Supabase URL
+        shell: bash
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          IOS_ASSOCIATED_DOMAIN_APP_ID: ${{ vars.IOS_ASSOCIATED_DOMAIN_APP_ID }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+
+          app_id = (os.environ.get("IOS_ASSOCIATED_DOMAIN_APP_ID") or "").strip()
+          supabase_url = (os.environ.get("NEXT_PUBLIC_SUPABASE_URL") or "").strip()
+
+          if app_id:
+              if not re.fullmatch(r"[A-Z0-9]{10}\.com\.zikr\.app", app_id):
+                  print("::error title=Invalid iOS Universal Links App ID::IOS_ASSOCIATED_DOMAIN_APP_ID must be the real 10-character Apple Team ID plus .com.zikr.app.", file=sys.stderr)
+                  sys.exit(1)
+              print("PASS: iOS Universal Links App ID is configured for the production build.")
+          else:
+              print("::warning title=Optional iOS Universal Links::IOS_ASSOCIATED_DOMAIN_APP_ID is not configured. The website release may continue, but the Apple App Site Association endpoint remains unavailable until the real Apple Team ID and bundle ID are provisioned.")
+
+          if not supabase_url:
+              supabase_url = "https://" + os.environ["EXPECTED_PROJECT_REF"] + ".supabase.co"
+              print("::warning title=Production Supabase URL is not set as a repository variable::Falling back to the approved project URL derived from EXPECTED_PROJECT_REF.", file=sys.stderr)
+
+          if not re.fullmatch(r"https://zqtssvlvmkzeeyqghqfk\.supabase\.co/?", supabase_url):
+              print("::error title=Missing production Supabase URL::NEXT_PUBLIC_SUPABASE_URL must point to the approved ZIKR production project.", file=sys.stderr)
+              sys.exit(1)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as github_env:
+              github_env.write(f"SUPABASE_URL={supabase_url.rstrip('/')}\n")
+              github_env.write(f"IOS_ASSOCIATED_DOMAIN_APP_ID={app_id}\n")
+          print("PASS: production Supabase URL matches the approved project.")
+          PY
+
+      - name: Recheck approved main SHA immediately before production database changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --no-tags
+          current_main="$(git rev-parse origin/main)"
+          if [[ "${current_main}" != "${GITHUB_SHA}" ]]; then
+            echo "::error::Refusing production database changes because main advanced during the build. Approved SHA ${GITHUB_SHA}; current main ${current_main}."
+            exit 1
+          fi
+
+      - name: Verify production already carries every migration this release ships
+        shell: bash
+        env:
+          # The Supabase GitHub integration applies migrations when they land on main;
+          # this step is the gate that proves it did. It reads over the IPv4 session
+          # pooler when SUPABASE_DB_URL is set, and only falls back to the Management
+          # API when it is not, so a token that loses its database permission cannot
+          # block a release that the database itself can answer.
+          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-production-migration-coverage.py
+
+      - name: Verify the source-verified Quran tafsir corpus is intact
+        shell: bash
+        env:
+          # Same transport rule as the migration check: the pooler when it is configured,
+          # the Management API only as the fallback.
+          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          TAFSIR_EXPECTED_COUNT: "6236"
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-quran-tafsir-corpus.py
+
+      - name: Verify production schema after migration
+        env:
+          SUPABASE_DB_URL: ${{ env.SUPABASE_DB_URL }}
+          # The database password no longer authenticates, so the reconciliation
+          # script runs its same SQL over the IPv4 Management API.
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          TAFSIR_EXPECTED_COUNT: "6236"
+        run: bash scripts/reconcile-supabase-migration-history.sh
+
+      - name: Recheck approved main SHA immediately before Edge Function deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --no-tags
+          current_main="$(git rev-parse origin/main)"
+          if [[ "${current_main}" != "${GITHUB_SHA}" ]]; then
+            echo "::error::Refusing stale Supabase Edge Function deployment. Approved SHA ${GITHUB_SHA}; current main ${current_main}."
+            exit 1
+          fi
+
+      - name: Prove production already runs main's Edge Functions (skip path only)
+        if: inputs.edge_functions_skip_reason != ''
+        shell: bash
+        env:
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+          SKIP_REASON: ${{ inputs.edge_functions_skip_reason }}
+        run: |
+          set -euo pipefail
+          echo "skip requested: ${SKIP_REASON}"
+          # The reason is a claim. This step proves or refuses it: the diff against the
+          # recorded deployed commit must be only the shared CORS module or a declared
+          # inert change, and the live functions must answer main's own CORS contract.
+          node scripts/verify-deployed-edge-functions.mjs --project-ref "${EXPECTED_PROJECT_REF}"
+
+      - name: Deploy source-controlled Supabase Edge Functions
+        if: inputs.edge_functions_skip_reason == ''
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+        run: |
+          set -euo pipefail
+          # Deploy every changed function and every consumer of the changed shared auth/CORS modules.
+          supabase functions deploy prayer-notification-worker --project-ref "${EXPECTED_PROJECT_REF}" --yes
+
+      - name: Recheck approved main SHA immediately before source-agent deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --no-tags
+          current_main="$(git rev-parse origin/main)"
+          if [[ "${current_main}" != "${GITHUB_SHA}" ]]; then
+            echo "::error::Refusing stale source-agent deployment. Approved SHA ${GITHUB_SHA}; current main ${current_main}."
+            exit 1
+          fi
+
+      - name: Deploy source-verified content agent Edge Function
+        if: inputs.edge_functions_skip_reason == ''
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+        run: |
+          set -euo pipefail
+          supabase functions deploy source-verified-content-agent --project-ref "${EXPECTED_PROJECT_REF}" --yes
+
+
+      - name: Recheck approved main SHA immediately before spiritual AI deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --no-tags
+          current_main="$(git rev-parse origin/main)"
+          if [[ "${current_main}" != "${GITHUB_SHA}" ]]; then
+            echo "::error::Refusing stale spiritual-ai deployment. Approved SHA ${GITHUB_SHA}; current main ${current_main}."
+            exit 1
+          fi
+
+      - name: Deploy spiritual-ai Edge Function
+        if: inputs.edge_functions_skip_reason == ''
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+        run: |
+          set -euo pipefail
+          supabase functions deploy spiritual-ai --project-ref "${EXPECTED_PROJECT_REF}" --yes
+
+      - name: Recheck approved main SHA immediately before health function deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --no-tags
+          current_main="$(git rev-parse origin/main)"
+          if [[ "${current_main}" != "${GITHUB_SHA}" ]]; then
+            echo "::error::Refusing stale health function deployment. Approved SHA ${GITHUB_SHA}; current main ${current_main}."
+            exit 1
+          fi
+
+      - name: Deploy health Edge Function
+        if: inputs.edge_functions_skip_reason == ''
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+        run: |
+          set -euo pipefail
+          supabase functions deploy health --project-ref "${EXPECTED_PROJECT_REF}" --yes
+
+      - name: Recheck approved main SHA immediately before production deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --no-tags
+          current_main="$(git rev-parse origin/main)"
+          if [[ "${current_main}" != "${GITHUB_SHA}" ]]; then
+            echo "::error::Refusing production deployment because main advanced during the build. Approved SHA ${GITHUB_SHA}; current main ${current_main}."
+            exit 1
+          fi
+
+  deploy:
+    name: Deploy the approved commit to Cloudflare
+    needs: release
+    # One pipeline builds and deploys both Workers (admin from the full build, then the
+    # public Worker from the pruned build). Calling it keeps that split in one place.
+    uses: ./.github/workflows/deploy-cloudflare.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  verify:
+    name: Verify the deployed release
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+    steps:
+      - name: Checkout exact release commit
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify the Worker serves the approved commit
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EXPECTED_COMMIT_SHA: ${{ github.sha }}
+          EXPECTED_SITE_URL: ${{ env.NEXT_PUBLIC_SITE_URL }}
+          EXPECTED_SCRIPT_NAME: zikr
+        run: node scripts/verify-cloudflare-deployment-ready.mjs
+
+      - name: Verify deployed Supabase health Edge Function
+        env:
+          SITE_URL: ${{ env.NEXT_PUBLIC_SITE_URL }}
+        run: node scripts/verify-supabase-edge-health.mjs
+
+      - name: Production smoke test after schema migration and deployment
+        env:
+          SITE_URL: ${{ env.NEXT_PUBLIC_SITE_URL }}
+        run: pnpm production:smoke
+
+      - name: Free-tier budget guard
+        # Always prints the real numbers, so the trend is in the release log even on a
+        # green run. It fails the release when a metric crosses the guard set in
+        # config/free-tier-budget.json (selfCap), which sits below the provider limit.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          node scripts/collect-free-tier-usage.mjs --out /tmp/free-tier-usage.json
+          node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format md --fail-on critical
+
+      - name: Release evidence
+        env:
+          RELEASE_REASON: ${{ inputs.release_reason || 'Finalization release' }}
+        run: |
+          {
+            echo "## ZIKR Finalization Production Release"
+            echo ""
+            echo "- Commit: ${{ github.sha }}"
+            echo "- Reason: ${RELEASE_REASON}"
+            echo "- Deployed by: deploy-cloudflare.yml (reusable workflow)"
+            echo "- Readiness: the Worker deployment is tagged with this commit"
+            echo "- Vercel: retired, no deploy path remains"
+            echo "- Controlled release trigger: ${{ github.event_name }}"
+          } >> "$GITHUB_STEP_SUMMARY"

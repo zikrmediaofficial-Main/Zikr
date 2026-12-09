@@ -1,0 +1,178 @@
+name: Android tag signing preflight
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        description: "Exact main commit whose signing readiness must be checked"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-signing-preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Verify protected Android Git-tag signing configuration
+    runs-on: ubuntu-24.04
+    environment:
+      name: android-release-signing
+    steps:
+      - name: Checkout exact main snapshot
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.target_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Tag signing is optional for this project: the owner-managed values below are not
+      # configured, so release tags are unsigned. A preflight that fails every
+      # day for a configuration nobody intends to provide becomes wallpaper, and then the
+      # day it fails for a real reason nobody reads it. So: absent values produce a
+      # notice and a skipped validation, and the validation still runs and still fails
+      # when the values are present and wrong.
+      - name: Decide whether tag signing is configured
+        id: config
+        shell: bash
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.ANDROID_RELEASE_TAG_GPG_PRIVATE_KEY }}
+          EXPECTED_FINGERPRINT: ${{ vars.ANDROID_RELEASE_TAG_GPG_FINGERPRINT }}
+          SIGNING_EMAIL: ${{ vars.ANDROID_RELEASE_SIGNING_EMAIL }}
+          SIGNING_NAME: ${{ vars.ANDROID_RELEASE_SIGNING_NAME }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ -n "${GPG_PRIVATE_KEY}" ]] || missing+=("secret ANDROID_RELEASE_TAG_GPG_PRIVATE_KEY")
+          [[ -n "${EXPECTED_FINGERPRINT}" ]] || missing+=("variable ANDROID_RELEASE_TAG_GPG_FINGERPRINT")
+          [[ -n "${SIGNING_EMAIL}" ]] || missing+=("variable ANDROID_RELEASE_SIGNING_EMAIL")
+          [[ -n "${SIGNING_NAME}" ]] || missing+=("variable ANDROID_RELEASE_SIGNING_NAME")
+          if (( ${#missing[@]} == 0 )); then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Tag signing is configured; validating it below."
+            exit 0
+          fi
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+          echo "Tag signing is not configured. Missing: ${missing[*]}. Release tags stay unsigned; this job does not fail for that."
+          echo "::notice title=Android tag signing is not configured::Release tags are unsigned. Missing: ${missing[*]}. Add these five to turn this job back into a gate."
+          {
+            echo "### Android tag signing: not configured"
+            echo
+            echo "Release tags are unsigned. Missing: ${missing[*]}."
+            echo
+            echo "This is a deliberate choice, recorded in docs/DEPLOYMENT_GUIDE.md. The validation below runs and fails only when these values are present and wrong."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validate owner-managed GPG key and GitHub registration
+        if: steps.config.outputs.configured == 'true'
+        shell: bash
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.ANDROID_RELEASE_TAG_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.ANDROID_RELEASE_TAG_GPG_PASSPHRASE }}
+          EXPECTED_FINGERPRINT: ${{ vars.ANDROID_RELEASE_TAG_GPG_FINGERPRINT }}
+          SIGNING_EMAIL: ${{ vars.ANDROID_RELEASE_SIGNING_EMAIL }}
+          SIGNING_NAME: ${{ vars.ANDROID_RELEASE_SIGNING_NAME }}
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ inputs.target_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          : "${GPG_PRIVATE_KEY:?Missing GitHub Environment secret ANDROID_RELEASE_TAG_GPG_PRIVATE_KEY}"
+          : "${EXPECTED_FINGERPRINT:?Missing GitHub Environment variable ANDROID_RELEASE_TAG_GPG_FINGERPRINT}"
+          : "${SIGNING_EMAIL:?Missing GitHub Environment variable ANDROID_RELEASE_SIGNING_EMAIL}"
+          : "${SIGNING_NAME:?Missing GitHub Environment variable ANDROID_RELEASE_SIGNING_NAME}"
+          [[ "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid target SHA"; exit 1; }
+          EXPECTED_FINGERPRINT="$(printf '%s' "$EXPECTED_FINGERPRINT" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
+          [[ "$EXPECTED_FINGERPRINT" =~ ^[A-F0-9]{40}$ ]] || { echo "::error::Expected a 40-character OpenPGP primary-key fingerprint"; exit 1; }
+          MAIN_SHA="$(git ls-remote https://github.com/${GITHUB_REPOSITORY}.git refs/heads/main | awk '{print $1}')"
+          test "$MAIN_SHA" = "$TARGET_SHA" || { echo "::error::Preflight target is no longer the latest main commit"; exit 1; }
+          TMP_DIR="$(mktemp -d)"
+          export GNUPGHOME="$TMP_DIR/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          TEST_TAG=""
+          cleanup() {
+            if [[ -n "$TEST_TAG" ]]; then
+              git tag -d "$TEST_TAG" >/dev/null 2>&1 || true
+            fi
+            rm -rf "$TMP_DIR"
+          }
+          trap cleanup EXIT
+          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          ACTUAL_FINGERPRINT="$(gpg --batch --with-colons --fingerprint "$EXPECTED_FINGERPRINT" | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
+          test "$ACTUAL_FINGERPRINT" = "$EXPECTED_FINGERPRINT" || { echo "::error::Private key does not match the configured fingerprint"; exit 1; }
+          printf '%s\n' "ZIKR Android release signing preflight $TARGET_SHA" > "$TMP_DIR/payload.txt"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+            --local-user "$EXPECTED_FINGERPRINT" --clearsign --output "$TMP_DIR/payload.asc" "$TMP_DIR/payload.txt"
+          gpg --batch --verify "$TMP_DIR/payload.asc" >/dev/null
+          # GitHub's registration answer, read from the artifact instead of a username
+          # listing. A username lookup answered 404 for the configured account while GitHub
+          # still verified every production tag, so it named the wrong thing and failed the
+          # job for it. The newest signed release tag is the real question: GitHub must
+          # report it verified, and its signature must be the pinned key.
+          NEWEST_TAG="$(git ls-remote --tags --refs "https://github.com/${GITHUB_REPOSITORY}.git" 'v*' | awk -F/ '{print $NF}' | sort -V | tail -1)"
+          [[ -n "$NEWEST_TAG" ]] || { echo "::error::No vX.Y.Z release tag exists to check GitHub's signature verification against"; exit 1; }
+          git fetch --quiet --no-tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${NEWEST_TAG}"
+          git verify-tag --raw "$NEWEST_TAG" > "$TMP_DIR/verify-release-tag.txt" 2>&1 || {
+            echo "::error::The newest release tag ${NEWEST_TAG} does not verify against the imported signing key"
+            cat "$TMP_DIR/verify-release-tag.txt"
+            exit 1
+          }
+          RELEASE_TAG_FINGERPRINT="$(awk '$1 == "[GNUPG:]" && $2 == "VALIDSIG" { print toupper(NF >= 12 ? $NF : $3); exit }' "$TMP_DIR/verify-release-tag.txt")"
+          test "$RELEASE_TAG_FINGERPRINT" = "$EXPECTED_FINGERPRINT" || {
+            echo "::error::Release tag ${NEWEST_TAG} is signed by ${RELEASE_TAG_FINGERPRINT:-an unknown key}, not the pinned ${EXPECTED_FINGERPRINT}"
+            exit 1
+          }
+          TAG_REF_JSON="$(curl --fail --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/ref/tags/${NEWEST_TAG}")"
+          TAG_OBJECT_SHA="$(jq -r '.object.sha // ""' <<< "$TAG_REF_JSON")"
+          TAG_OBJECT_TYPE="$(jq -r '.object.type // ""' <<< "$TAG_REF_JSON")"
+          test "$TAG_OBJECT_TYPE" = "tag" || { echo "::error::Release tag ${NEWEST_TAG} is not an annotated tag"; exit 1; }
+          TAG_JSON="$(curl --fail --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/tags/${TAG_OBJECT_SHA}")"
+          GITHUB_VERIFIED="$(jq -r '.verification.verified // false' <<< "$TAG_JSON")"
+          GITHUB_REASON="$(jq -r '.verification.reason // ""' <<< "$TAG_JSON")"
+          if [[ "$GITHUB_VERIFIED" != "true" || "$GITHUB_REASON" != "valid" ]]; then
+            echo "::error::GitHub does not verify ${NEWEST_TAG} (verified=${GITHUB_VERIFIED}, reason=${GITHUB_REASON}). The signing key is not registered with a verified signer email on the account that signs, so a new tag would show as unverified."
+            exit 1
+          fi
+          echo "GitHub verifies ${NEWEST_TAG} with the pinned key."
+          # Exercise the exact signed-annotated-tag path used by the release signer.
+          git config user.name "$SIGNING_NAME"
+          git config user.email "$SIGNING_EMAIL"
+          GPG_WRAPPER="$TMP_DIR/gpg-with-passphrase"
+          cat > "$GPG_WRAPPER" <<'GPG'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          exec gpg --batch --pinentry-mode loopback --passphrase "${GPG_PASSPHRASE:-}" "$@"
+          GPG
+          chmod 700 "$GPG_WRAPPER"
+          git config gpg.program "$GPG_WRAPPER"
+          git config user.signingkey "$EXPECTED_FINGERPRINT"
+
+          TEST_TAG="gpg-preflight-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          git tag -s -u "$EXPECTED_FINGERPRINT" "$TEST_TAG" "$TARGET_SHA" -m "ZIKR Android GPG signing preflight"
+          git verify-tag --raw "$TEST_TAG" > "$TMP_DIR/verify-tag.txt" 2>&1
+          VERIFIED_PRIMARY_FINGERPRINT="$(awk '$1 == "[GNUPG:]" && $2 == "VALIDSIG" { print toupper(NF >= 12 ? $NF : $3); exit }' "$TMP_DIR/verify-tag.txt")"
+          test "$VERIFIED_PRIMARY_FINGERPRINT" = "$EXPECTED_FINGERPRINT" || {
+            echo "::error::Temporary Git tag signature does not match the trusted primary fingerprint"
+            cat "$TMP_DIR/verify-tag.txt"
+            exit 1
+          }
+          git cat-file tag "$TEST_TAG" | grep -Fq "tagger ${SIGNING_NAME} <${SIGNING_EMAIL}>" || {
+            echo "::error::Temporary signed tag does not contain the configured signer identity"; exit 1;
+          }
+          echo "Verified GPG fingerprint: $EXPECTED_FINGERPRINT"
+          echo "Verified signer email: $SIGNING_EMAIL"
+          echo "Verified exact main SHA: $TARGET_SHA"
+          echo "::notice::Android Git-tag signing preflight passed."

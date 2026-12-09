@@ -1,0 +1,180 @@
+import type { Metadata } from 'next';
+import { cache } from 'react';
+import Link from 'next/link';
+import { Container } from '@/components/ui/container';
+import { getVideoBySlug } from '@/features/videos/services/videos';
+import { VideoLikeButton } from '@/features/videos/components/video-like-button';
+import { pageMetadata } from '@/lib/site';
+import { RelatedContent } from "@/components/content/related-content";
+import { VideoRightsDisclosure } from "@/components/video/video-rights-disclosure";
+import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
+
+export const dynamic = 'force-dynamic';
+
+const loadVideo = cache((slug: string) => getVideoBySlug(slug));
+
+type VideoDetailPageProps = {
+  params: Promise<{ slug: string }>;
+};
+
+export async function generateMetadata({ params }: VideoDetailPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const video = await loadVideo(slug);
+  if (!video) {
+    return pageMetadata({
+      title: 'الفيديو غير موجود',
+      description: 'الفيديو المطلوب غير موجود.',
+      path: `/videos/${slug}`,
+      noindex: true,
+    });
+  }
+
+  return pageMetadata({
+    title: video.title,
+    description: video.description ?? 'فيديو إسلامي من منصة ذِكر.',
+    path: `/videos/${video.slug}`,
+    // Embedded/republished video detail screens are not used as primary SEO
+    // landing pages unless they contain substantial original editorial text.
+    // The videos hub remains public while these detail URLs stay out of the
+    // monetized search inventory.
+    noindex: true,
+    images: video.thumbnailUrl ? [video.thumbnailUrl] : undefined,
+  });
+}
+
+function formatDuration(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const rest = (seconds % 60).toString().padStart(2, '0');
+  return `${minutes}:${rest}`;
+}
+
+export default async function VideoDetailPage({ params }: VideoDetailPageProps) {
+  const { slug } = await params;
+  const video = await loadVideo(slug);
+  if (!video) {
+    return (
+      <div className="min-h-screen bg-[#fbf7ef] text-brand-emeraldDeep">
+        <Container className="max-w-3xl py-20">
+          <DetailCard className="space-y-4 text-center">
+            <h1
+              className="text-2xl font-bold text-[#8a6828]"
+              style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
+            >
+              الفيديو غير موجود
+            </h1>
+            <p className="leading-7 text-brand-emeraldDeep/70">
+              ربما حُذف الفيديو أو لم يعد متاحًا للعامة. يمكنك العودة إلى مكتبة الفيديوهات.
+            </p>
+            <p>
+              <Link
+                href="/videos"
+                className="inline-flex rounded-full border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-[#8a6828] hover:bg-brand-gold/10"
+              >
+                العودة إلى الفيديوهات
+              </Link>
+            </p>
+          </DetailCard>
+        </Container>
+      </div>
+    );
+  }
+
+  const directVideoCandidate =
+    typeof video.metadata?.generatedVideoUrl === "string"
+      ? video.metadata.generatedVideoUrl
+      : typeof video.metadata?.videoUrl === "string"
+        ? video.metadata.videoUrl
+        : typeof video.metadata?.video_url === "string"
+          ? video.metadata.video_url
+          : typeof video.metadata?.sourceVideoUrl === "string"
+            ? video.metadata.sourceVideoUrl
+            : null;
+  let directVideoUrl: string | null = null;
+  if (directVideoCandidate) {
+    try {
+      const parsed = new URL(directVideoCandidate);
+      const internalGenerated = video.metadata?.generator === "zikr_internal_video_factory";
+      if (
+        parsed.protocol === "https:" &&
+        (!internalGenerated || parsed.hostname === "res.cloudinary.com")
+      ) {
+        directVideoUrl = parsed.toString();
+      }
+    } catch {
+      directVideoUrl = null;
+    }
+  }
+  const publicCaption = typeof video.metadata?.caption === 'string' ? video.metadata.caption : null;
+
+  const facts = [
+    "مقطع مرئي",
+    `${video.views.toLocaleString("ar-EG")} مشاهدة`,
+    ...(video.duration ? [formatDuration(video.duration)] : []),
+  ];
+
+  return (
+    <DetailShell
+      groupId="listen"
+      sectionHref="/videos"
+      sectionLabel="الفيديوهات"
+      title={video.title}
+      facts={facts}
+    >
+      <div className="space-y-8">
+        {video.youtubeId ? (
+          <div className="aspect-video w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-black">
+            <iframe
+              width="100%"
+              height="100%"
+              src={`https://www.youtube.com/embed/${video.youtubeId}`}
+              title={video.title}
+              frameBorder="0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        ) : directVideoUrl ? (
+          <div className="aspect-video w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-black">
+            <video
+              className="h-full w-full object-contain"
+              controls
+              playsInline
+              preload="metadata"
+              poster={video.thumbnailUrl || undefined}
+              src={directVideoUrl}
+            >
+              متصفحك لا يدعم تشغيل الفيديو.
+            </video>
+          </div>
+        ) : null}
+
+        <div className="flex justify-center">
+          <VideoLikeButton videoId={video.id} />
+        </div>
+
+        <DetailCard className="space-y-4">
+          {video.description ? (
+            <div className="space-y-2">
+              <h2 className="text-lg font-bold text-[#8a6828]">الوصف</h2>
+              <p className="leading-8 text-brand-emeraldDeep/85">{video.description}</p>
+            </div>
+          ) : null}
+          {publicCaption && publicCaption !== video.description ? (
+            <div className="space-y-2">
+              <h2 className="text-lg font-bold text-[#8a6828]">الكابشن</h2>
+              <p className="leading-8 text-brand-emeraldDeep/85">{publicCaption}</p>
+            </div>
+          ) : null}
+          {!video.description && !publicCaption ? (
+            <p className="text-sm leading-7 text-brand-emeraldDeep/60">
+              لا يوجد وصف منشور لهذا المقطع بعد.
+            </p>
+          ) : null}
+        </DetailCard>
+
+        <VideoRightsDisclosure tone="light" />
+        <RelatedContent type="video" slug={video.slug} isEnglish={false} tone="light" />
+      </div>
+    </DetailShell>
+  );
+}

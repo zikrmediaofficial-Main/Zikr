@@ -1,0 +1,163 @@
+/**
+ * Quran videos use a verified human recitation, never TTS. Each reciter below was
+ * checked against the live per-ayah CDN on 2026-12-02: every entry answers 206 for
+ * a spread of ayahs (1:1, 2:255, 4:10, 18:1, 55:1, 78:1, 114:6), so the file for a
+ * displayed verse always exists. Reciters whose per-ayah audio could not be found
+ * are not listed at all rather than left to fail at render time.
+ *
+ * Two CDNs are in use, both free and attribution-friendly:
+ * - verses.quran.com (Quran.com per-ayah audio)
+ * - mirrors.quranicaudio.com/everyayah (QuranicAudio per-ayah mirror)
+ * Both name files SSSAAA.mp3 (zero-padded surah then ayah).
+ */
+
+export type QuranVideoReciter = {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  baseUrl: string;
+  source: "verses.quran.com" | "mirrors.quranicaudio.com";
+};
+
+export const QURAN_VIDEO_RECITERS: readonly QuranVideoReciter[] = [
+  {
+    code: "Alafasy",
+    nameAr: "مشاري راشد العفاسي",
+    nameEn: "Mishary Rashid Alafasy",
+    baseUrl: "https://verses.quran.com/Alafasy/mp3",
+    source: "verses.quran.com",
+  },
+  {
+    code: "AbdulBasetMurattal",
+    nameAr: "عبد الباسط عبد الصمد (مرتل)",
+    nameEn: "Abdul Basit Abdus Samad (Murattal)",
+    baseUrl: "https://verses.quran.com/AbdulBaset/Murattal/mp3",
+    source: "verses.quran.com",
+  },
+  {
+    code: "MinshawiMurattal",
+    nameAr: "محمد صديق المنشاوي (مرتل)",
+    nameEn: "Mohamed Siddiq El-Minshawi (Murattal)",
+    baseUrl: "https://verses.quran.com/Minshawi/Murattal/mp3",
+    source: "verses.quran.com",
+  },
+  {
+    code: "Sudais",
+    nameAr: "عبد الرحمن السديس",
+    nameEn: "Abdurrahman As-Sudais",
+    baseUrl: "https://verses.quran.com/Sudais/mp3",
+    source: "verses.quran.com",
+  },
+  {
+    code: "Shuraym",
+    nameAr: "سعود الشريم",
+    nameEn: "Saud Al-Shuraim",
+    baseUrl: "https://verses.quran.com/Shuraym/mp3",
+    source: "verses.quran.com",
+  },
+  {
+    code: "Husary",
+    nameAr: "محمود خليل الحصري",
+    nameEn: "Mahmoud Khalil Al-Husary",
+    baseUrl: "https://mirrors.quranicaudio.com/everyayah/Husary_64kbps",
+    source: "mirrors.quranicaudio.com",
+  },
+  {
+    code: "Shatri",
+    nameAr: "أبو بكر الشاطري",
+    nameEn: "Abu Bakr Al-Shatri",
+    baseUrl: "https://verses.quran.com/Shatri/mp3",
+    source: "verses.quran.com",
+  },
+  {
+    code: "Ghamdi",
+    nameAr: "سعد الغامدي",
+    nameEn: "Saad Al-Ghamdi",
+    baseUrl: "https://mirrors.quranicaudio.com/everyayah/Ghamadi_40kbps",
+    source: "mirrors.quranicaudio.com",
+  },
+  {
+    code: "Ayyoub",
+    nameAr: "محمد أيوب",
+    nameEn: "Muhammad Ayyoub",
+    baseUrl: "https://mirrors.quranicaudio.com/everyayah/Muhammad_Ayyoub_128kbps",
+    source: "mirrors.quranicaudio.com",
+  },
+  {
+    code: "Hudhaify",
+    nameAr: "علي الحذيفي",
+    nameEn: "Ali Al-Hudhaify",
+    baseUrl: "https://mirrors.quranicaudio.com/everyayah/Hudhaify_128kbps",
+    source: "mirrors.quranicaudio.com",
+  },
+  {
+    code: "Rifai",
+    nameAr: "هاني الرفاعي",
+    nameEn: "Hani Ar-Rifai",
+    baseUrl: "https://verses.quran.com/Rifai/mp3",
+    source: "verses.quran.com",
+  },
+  {
+    code: "Tablawi",
+    nameAr: "محمد الطبلاوي",
+    nameEn: "Mohamed Al-Tablawi",
+    baseUrl: "https://mirrors.quranicaudio.com/everyayah/Mohammad_al_Tablaway_128kbps",
+    source: "mirrors.quranicaudio.com",
+  },
+  {
+    code: "AbdulBasetMujawwad",
+    nameAr: "عبد الباسط عبد الصمد (مجود)",
+    nameEn: "Abdul Basit Abdus Samad (Mujawwad)",
+    baseUrl: "https://verses.quran.com/AbdulBaset/Mujawwad/mp3",
+    source: "verses.quran.com",
+  },
+  {
+    code: "MinshawiMujawwad",
+    nameAr: "محمد صديق المنشاوي (مجود)",
+    nameEn: "Mohamed Siddiq El-Minshawi (Mujawwad)",
+    baseUrl: "https://verses.quran.com/Minshawi/Mujawwad/mp3",
+    source: "verses.quran.com",
+  },
+];
+
+export const DEFAULT_QURAN_VIDEO_RECITER = "Alafasy";
+
+export function resolveQuranVideoReciter(code: unknown): QuranVideoReciter {
+  const wanted = typeof code === "string" ? code.trim() : "";
+  return (
+    QURAN_VIDEO_RECITERS.find((reciter) => reciter.code === wanted) ??
+    QURAN_VIDEO_RECITERS.find((reciter) => reciter.code === DEFAULT_QURAN_VIDEO_RECITER)!
+  );
+}
+
+/**
+ * Consecutive Quran videos must not repeat a voice: the next reciter is the one
+ * after the last reciter actually used, so a batch walks the whole verified list
+ * and a single video never changes voice on its own.
+ */
+export function pickNextQuranReciter(lastReciterCode: unknown): QuranVideoReciter {
+  const last = typeof lastReciterCode === "string" ? lastReciterCode.trim() : "";
+  const index = QURAN_VIDEO_RECITERS.findIndex((reciter) => reciter.code === last);
+  if (index === -1) return QURAN_VIDEO_RECITERS[0];
+  return QURAN_VIDEO_RECITERS[(index + 1) % QURAN_VIDEO_RECITERS.length];
+}
+
+/** The ayah file name is the zero-padded surah then ayah, e.g. 001001.mp3. */
+export function quranAyahAudioUrl(reciter: QuranVideoReciter, surahId: number, ayahNumber: number): string {
+  if (!Number.isSafeInteger(surahId) || surahId < 1 || surahId > 114) {
+    throw new RangeError("Quran surah id must be between 1 and 114.");
+  }
+  if (!Number.isSafeInteger(ayahNumber) || ayahNumber < 1 || ayahNumber > 286) {
+    throw new RangeError("Quran ayah number must be between 1 and 286.");
+  }
+  const file = String(surahId).padStart(3, "0") + String(ayahNumber).padStart(3, "0") + ".mp3";
+  return reciter.baseUrl.replace(/\/$/, "") + "/" + file;
+}
+
+export function quranReciterAttribution(reciter: QuranVideoReciter): string {
+  return "تلاوة: " + reciter.nameAr;
+}
+
+export function quranReciterAuditTrail(reciter: QuranVideoReciter): string {
+  return `${reciter.code} (${reciter.nameEn}) — ${reciter.source}`;
+}

@@ -1,0 +1,284 @@
+import "server-only";
+
+import { partialSources } from "./analytics-completeness";
+import { unstable_cache } from "next/cache";
+import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
+
+export interface TopArticle {
+  id: string;
+  title: string;
+  views: number;
+  slug: string;
+}
+
+export type AdminAnalytics = {
+  stats: Record<string, number | null>;
+  topArticles: TopArticle[];
+  topArticlesAvailable: boolean;
+  userCount: number | null;
+  activeUsers: number | null;
+  dashboardVisits: number | null;
+  activityByDay: Array<{ label: string; count: number }>;
+  routeViews: Array<{ route: string; views: number }>;
+  templatePerformance: TemplatePerformance[];
+  templatePerformanceAvailable: boolean;
+  unavailable: string[];
+  /** Sources whose query hit its row limit, so their numbers are lower bounds. */
+  partial: string[];
+  /** Exact totals for the sampled sources, when the count query succeeds. */
+  sampleTotals: {
+    pageViews: number | null;
+    auditEvents: number | null;
+    videoRequests: number | null;
+  };
+  generatedAt: string;
+  periodStart: string;
+};
+
+export type TemplatePerformance = {
+  scene: string;
+  totalRequests: number;
+  completedRequests: number;
+  failedRequests: number;
+  activeRequests: number;
+  measuredRenders: number;
+  averageRenderDurationMs: number | null;
+  fastestRenderDurationMs: number | null;
+  slowestRenderDurationMs: number | null;
+};
+
+const CONTENT_TABLES = [
+  "articles",
+  "stories",
+  "duas",
+  "prophets",
+  "companions",
+  "scholars",
+  "videos",
+  "quran_surahs",
+] as const;
+
+const CONTENT_LABELS: Record<(typeof CONTENT_TABLES)[number], string> = {
+  articles: "المقالات",
+  stories: "القصص",
+  duas: "الأدعية",
+  prophets: "الأنبياء",
+  companions: "الصحابة",
+  scholars: "العلماء",
+  videos: "الفيديوهات",
+  quran_surahs: "السور القرآنية",
+};
+
+const DAY_MS = 86_400_000;
+
+async function safeCount(table: string): Promise<number | null> {
+  try {
+    return await supabaseServerAdminCount(table);
+  } catch {
+    return null;
+  }
+}
+
+async function safeFilteredCount(
+  table: string,
+  filter: { column: string; value?: string; op?: "eq" | "gte" | "notNull" },
+): Promise<number | null> {
+  try {
+    return await supabaseServerAdminCount(table, filter);
+  } catch {
+    return null;
+  }
+}
+
+export async function getAdminAnalytics(): Promise<AdminAnalytics> {
+  return getCachedAdminAnalytics();
+}
+
+// Authorization remains outside this cache in the page. Only aggregate counts,
+// operational activity summaries, and editorial rankings are cached for 30s.
+const getCachedAdminAnalytics = unstable_cache(
+  loadAdminAnalytics,
+  ["admin-analytics-v2"],
+  { revalidate: 30, tags: ["admin-analytics"] },
+);
+
+async function loadAdminAnalytics(): Promise<AdminAnalytics> {
+  const now = new Date();
+  const todayUtcStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const periodStartMs = todayUtcStart - 6 * DAY_MS;
+  const periodStart = new Date(periodStartMs).toISOString();
+
+  const [counts, topArticlesResult, userCount, viewsRes, auditRes, templateRes] = await Promise.all([
+    Promise.all(CONTENT_TABLES.map((table) => safeCount(table))),
+    getTopArticles(),
+    safeCount("profiles"),
+    supabaseServerAdminRequest<Array<{ route: string; viewed_at: string }>>(
+      "/rest/v1/admin_page_views?select=route,viewed_at&viewed_at=gte." +
+        encodeURIComponent(periodStart) +
+        "&order=viewed_at.desc&limit=500",
+    )
+      .then((rows) => ({ ok: true, rows }))
+      .catch(() => ({ ok: false, rows: [] as Array<{ route: string; viewed_at: string }> })),
+    supabaseServerAdminRequest<Array<{ actor_user_id: string | null; created_at: string; action: string }>>(
+      "/rest/v1/admin_audit_events?select=actor_user_id,created_at,action&created_at=gte." +
+        encodeURIComponent(periodStart) +
+        "&order=created_at.desc&limit=500",
+    )
+      .then((rows) => ({ ok: true, rows }))
+      .catch(() => ({
+        ok: false,
+        rows: [] as Array<{ actor_user_id: string | null; created_at: string; action: string }>,
+      })),
+    supabaseServerAdminRequest<Array<{ scene: string; status: string; render_duration_ms: number | null }>>(
+      "/rest/v1/video_generation_requests?scene=not.is.null&select=scene,status,render_duration_ms&order=created_at.desc&limit=1000",
+    )
+      .then((rows) => ({ ok: true, rows }))
+      .catch(() => ({
+        ok: false,
+        rows: [] as Array<{ scene: string; status: string; render_duration_ms: number | null }>,
+      })),
+  ]);
+
+  // Review finding P3: exact totals alongside the sampled indicator reads, so a
+  // partial source can be read as "latest N of M" instead of only a lower bound.
+  const [pageViewsTotal, auditEventsTotal, videoRequestsTotal] = await Promise.all([
+    viewsRes.ok ? safeFilteredCount("admin_page_views", { column: "viewed_at", value: periodStart, op: "gte" }) : null,
+    auditRes.ok ? safeFilteredCount("admin_audit_events", { column: "created_at", value: periodStart, op: "gte" }) : null,
+    templateRes.ok ? safeFilteredCount("video_generation_requests", { column: "scene", op: "notNull" }) : null,
+  ]);
+
+  const unavailable: string[] = [];
+  if (userCount === null) unavailable.push("المستخدمون");
+  if (!viewsRes.ok) unavailable.push("زيارات لوحة التحكم");
+  if (!auditRes.ok) unavailable.push("نشاط الإدارة");
+  if (!topArticlesResult.available) unavailable.push("أداء المقالات");
+  if (!templateRes.ok) unavailable.push("أداء القوالب البصرية");
+
+  const unavailableContent = CONTENT_TABLES.filter((table, index) => counts[index] === null).map(
+    (table) => CONTENT_LABELS[table],
+  );
+  if (unavailableContent.length) {
+    unavailable.push("إحصاءات المحتوى: " + unavailableContent.join("، "));
+  }
+
+  const recentViews = viewsRes.ok
+    ? viewsRes.rows.filter((row) => {
+        const timestamp = Date.parse(row.viewed_at);
+        return Number.isFinite(timestamp) && timestamp >= periodStartMs && timestamp <= now.getTime();
+      })
+    : [];
+  const recentAuditEvents = auditRes.ok
+    ? auditRes.rows.filter((row) => {
+        const timestamp = Date.parse(row.created_at);
+        return Number.isFinite(timestamp) && timestamp >= periodStartMs && timestamp <= now.getTime();
+      })
+    : [];
+
+  const activeUsers = auditRes.ok
+    ? new Set(recentAuditEvents.filter((row) => row.actor_user_id).map((row) => row.actor_user_id)).size
+    : null;
+
+  const routeMap = new Map<string, number>();
+  for (const row of recentViews) {
+    routeMap.set(row.route, (routeMap.get(row.route) ?? 0) + 1);
+  }
+
+  const dayMap = new Map<string, number>();
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const date = new Date(todayUtcStart - offset * DAY_MS);
+    dayMap.set(date.toISOString().slice(0, 10), 0);
+  }
+  for (const row of recentViews) {
+    const day = new Date(row.viewed_at).toISOString().slice(0, 10);
+    if (dayMap.has(day)) dayMap.set(day, (dayMap.get(day) ?? 0) + 1);
+  }
+
+  const templateMap = new Map<string, { total: number; completed: number; failed: number; active: number; durations: number[] }>();
+  for (const row of templateRes.rows) {
+    const scene = row.scene.trim();
+    if (!scene) continue;
+    const current = templateMap.get(scene) ?? { total: 0, completed: 0, failed: 0, active: 0, durations: [] };
+    current.total += 1;
+    if (row.status === "completed") current.completed += 1;
+    else if (row.status === "failed") current.failed += 1;
+    else current.active += 1;
+    if (Number.isFinite(row.render_duration_ms) && (row.render_duration_ms ?? 0) >= 0) {
+      current.durations.push(row.render_duration_ms as number);
+    }
+    templateMap.set(scene, current);
+  }
+  const templatePerformance = [...templateMap.entries()]
+    .map(([scene, value]) => ({
+      scene,
+      totalRequests: value.total,
+      completedRequests: value.completed,
+      failedRequests: value.failed,
+      activeRequests: value.active,
+      measuredRenders: value.durations.length,
+      averageRenderDurationMs: value.durations.length
+        ? Math.round(value.durations.reduce((sum, duration) => sum + duration, 0) / value.durations.length)
+        : null,
+      fastestRenderDurationMs: value.durations.length ? Math.min(...value.durations) : null,
+      slowestRenderDurationMs: value.durations.length ? Math.max(...value.durations) : null,
+    }))
+    .sort((a, b) => (b.measuredRenders - a.measuredRenders) || (a.averageRenderDurationMs ?? Number.POSITIVE_INFINITY) - (b.averageRenderDurationMs ?? Number.POSITIVE_INFINITY));
+
+  return {
+    stats: Object.fromEntries(
+      CONTENT_TABLES.map((table, index) => [table, counts[index]]),
+    ) as Record<string, number | null>,
+    topArticles: topArticlesResult.rows,
+    topArticlesAvailable: topArticlesResult.available,
+    userCount,
+    activeUsers,
+    dashboardVisits: viewsRes.ok ? recentViews.length : null,
+    activityByDay: [...dayMap.entries()].map(([key, count]) => ({
+      label: new Date(key + "T12:00:00Z").toLocaleDateString("ar-EG-u-nu-latn", { weekday: "short" }),
+      count,
+    })),
+    routeViews: [...routeMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([route, views]) => ({ route, views })),
+    templatePerformance,
+    templatePerformanceAvailable: templateRes.ok,
+    unavailable,
+    partial: partialSources({
+      pageViews: { ok: viewsRes.ok, count: viewsRes.rows.length },
+      auditEvents: { ok: auditRes.ok, count: auditRes.rows.length },
+      videoRequests: { ok: templateRes.ok, count: templateRes.rows.length },
+    }),
+    sampleTotals: {
+      pageViews: pageViewsTotal,
+      auditEvents: auditEventsTotal,
+      videoRequests: videoRequestsTotal,
+    },
+    generatedAt: now.toISOString(),
+    periodStart,
+  };
+}
+
+async function getTopArticles(): Promise<{ rows: TopArticle[]; available: boolean }> {
+  try {
+    const data = await supabaseServerAdminRequest<
+      Array<{ id: string; title: string; views: number | null; slug: string }>
+    >("/rest/v1/articles?select=id,title,views,slug&published=eq.true&order=views.desc.nullslast&limit=10");
+    return {
+      rows: data.map((row) => ({ id: row.id, title: row.title, views: row.views ?? 0, slug: row.slug })),
+      available: true,
+    };
+  } catch (error) {
+    console.error("[admin/analytics] failed to load top articles:", error);
+    return { rows: [], available: false };
+  }
+}
+
+export async function recordAdminPageView(route: string, actorUserId: string | null) {
+  const pathname = route.trim().split(/[?#]/, 1)[0] ?? "";
+  if (pathname !== "/admin" && !pathname.startsWith("/admin/")) return;
+  await supabaseServerAdminRequest("/rest/v1/admin_page_views", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ route: pathname.slice(0, 180), actor_user_id: actorUserId }),
+  }).catch((error) => console.warn("[admin/analytics] page view not recorded", error));
+}

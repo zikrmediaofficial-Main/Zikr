@@ -1,0 +1,72 @@
+'use client';
+
+import { LogOut, User as UserIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { logoutAction } from '@/app/(ar)/auth/actions';
+import { useAuthState } from './auth-state-provider';
+import { useLanguage } from './language-provider';
+
+/**
+ * Header account controls.
+ *
+ * They read the shared AuthStateProvider value instead of resolving the session
+ * themselves: the provider owns the single session read for the header and the
+ * mobile drawer, so the two can never disagree about whether the visitor is
+ * signed in.
+ */
+export function AuthNavActions() {
+  const { isEnglish } = useLanguage();
+  const { user, isAdmin } = useAuthState();
+
+  if (user === undefined) {
+    // Unknown state: hold the slot instead of showing a "sign in" label that
+    // would be wrong for a signed-in visitor.
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block h-9 w-20 animate-pulse rounded-md bg-brand-gold/10"
+      />
+    );
+  }
+
+  if (!user) {
+    return (
+      <Button href="/auth/login" className="text-sm">
+        {isEnglish ? 'Sign in' : 'تسجيل الدخول'}
+      </Button>
+    );
+  }
+
+  // Signed-in actions must stay inside a 390px header. Below sm the account
+  // links collapse to icon-only buttons (labels return from sm up) and the
+  // admin link moves into the mobile drawer's reach by hiding on phones.
+  return (
+    <>
+      <Button
+        variant="ghost"
+        href="/profile"
+        aria-label={isEnglish ? 'My profile' : 'الملف الشخصي'}
+        className="h-9 gap-1 px-2 text-sm sm:h-auto sm:px-3 sm:py-1.5"
+      >
+        <UserIcon className="h-5 w-5 sm:hidden" aria-hidden="true" />
+        <span className="hidden sm:inline">{isEnglish ? 'My profile' : 'الملف الشخصي'}</span>
+      </Button>
+      {isAdmin && (
+        <Button variant="ghost" href="/admin" className="hidden text-sm md:inline-flex">
+          {isEnglish ? 'Admin' : 'الأدمن'}
+        </Button>
+      )}
+      <form action={logoutAction} className="flex">
+        <Button
+          variant="secondary"
+          type="submit"
+          aria-label={isEnglish ? 'Sign out' : 'تسجيل الخروج'}
+          className="h-9 gap-1 px-2 text-sm sm:h-auto sm:px-3 sm:py-1.5"
+        >
+          <LogOut className="h-5 w-5 sm:hidden" aria-hidden="true" />
+          <span className="hidden sm:inline">{isEnglish ? 'Sign out' : 'تسجيل الخروج'}</span>
+        </Button>
+      </form>
+    </>
+  );
+}

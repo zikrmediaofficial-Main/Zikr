@@ -1,0 +1,321 @@
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration } from "../../src/features/videos/services/render-duration";
+import { resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
+import { isVideoAiPlanningEnabled } from "../../src/features/videos/providers/types";
+import { CURRENT_VIDEO_RENDERER_VERSION } from "../../src/features/videos/services/video-template-version";
+import { filterGeneralStorySources, resolveKidsVideoPublicDisclosure, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
+import {
+  canViewVideoRequestContent,
+  canViewVideoRequestRow,
+  canViewVideoTemplateAudience,
+  isKidsVideoSource,
+  resolveVideoRequestAudience,
+} from "../../src/features/videos/services/video-audience-visibility";
+
+assert.deepEqual(resolveVideoRequestAudience({ audience: "general", type: "quran" }), { ok: true, audience: "general" });
+assert.deepEqual(resolveVideoRequestAudience({ audience: "kids", type: "kids_story" }), { ok: true, audience: "kids" });
+assert.deepEqual(resolveVideoRequestAudience({ audience: "children", type: "kids_story" }), { ok: true, audience: "kids" });
+assert.deepEqual(resolveVideoRequestAudience({ sourceType: "story", type: "story" }), { ok: true, audience: "kids" },
+  "legacy story-shaped requests without an audience must remain Kids-restricted");
+assert.deepEqual(resolveVideoRequestAudience({ audience: null, sourceType: "story", type: "story" }), { ok: true, audience: "kids" },
+  "legacy story-shaped requests with a null audience must remain Kids-restricted");
+assert.deepEqual(resolveVideoRequestAudience({ audience: "general", sourceType: "original_kids_fiction" }), { ok: false, reason: "audience_marker_conflict" });
+assert.deepEqual(resolveVideoRequestAudience({ audience: "general", contentFormat: "series_episode" }), { ok: false, reason: "audience_marker_conflict" });
+assert.deepEqual(resolveVideoRequestAudience({ audience: "general", ageGroup: "children" }), { ok: false, reason: "audience_marker_conflict" });
+assert.deepEqual(resolveVideoRequestAudience({ audience: "general", ageGroup: "6-8" }), { ok: false, reason: "audience_marker_conflict" });
+assert.equal(canViewVideoRequestRow({ category: "story", content: { audience: "general", ageGroup: "6-8" } }, false), false);
+assert.equal(canViewVideoRequestRow({ category: "story", content: { audience: "general", contentFormat: "series_episode" } }, false), false);
+assert.deepEqual(resolveVideoRequestAudience({ audience: "unknown" }), { ok: false, reason: "unknown_audience" });
+assert.deepEqual(resolveVideoRequestAudience(null), { ok: false, reason: "invalid_content" });
+
+assert.equal(canViewVideoRequestContent({ audience: "general" }, false), true);
+assert.equal(canViewVideoRequestContent({ audience: "kids" }, false), false);
+assert.equal(canViewVideoRequestContent({ sourceType: "story", type: "story" }, false), false);
+assert.equal(canViewVideoRequestContent({ audience: "unknown" }, false), false);
+assert.equal(canViewVideoRequestContent({ audience: "kids" }, true), true);
+assert.equal(canViewVideoRequestRow({ category: "kids", content: { type: "story" } }, false), false);
+assert.equal(canViewVideoRequestRow({ category: "story", content: { audience: "kids" } }, false), false);
+assert.equal(canViewVideoRequestRow({ category: "story", content: { audience: "general" } }, false), true);
+assert.equal(canViewVideoRequestRow({ category: "kids", content: { audience: "general" } }, false), false);
+assert.equal(canViewVideoRequestRow({ category: "story", content: null }, false), false);
+assert.equal(canViewVideoRequestRow({ category: "story", content: "invalid" }, false), false);
+assert.equal(canViewVideoRequestRow({ category: "kids", content: { audience: "kids" } }, true), true);
+assert.equal(canViewVideoRequestRow({ category: "general", content: { category: "kids", type: "story" } }, false), false);
+assert.equal(canViewVideoRequestRow({ category: "general", audience: "kids", content: { audience: "general" } }, false), false);
+assert.equal(canViewVideoTemplateAudience("general", false), true);
+assert.equal(canViewVideoTemplateAudience("kids", false), false);
+assert.equal(canViewVideoTemplateAudience("unknown", false), false);
+assert.equal(canViewVideoTemplateAudience("kids", true), true);
+assert.equal(isKidsVideoSource({ audience: "kids" }), true);
+assert.equal(isKidsVideoSource({ seriesId: "kids-prophets" }), true);
+assert.equal(isKidsVideoSource({ id: "kids-series:prophets" }), true);
+assert.equal(isKidsVideoSource({ id: "general-story", category: "story" }), false);
+
+// Contract: TypeScript video status/category unions must match the latest DB check constraints.
+const migrations = readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql")).sort();
+const sql = migrations.map((f) => readFileSync("supabase/migrations/" + f, "utf8")).join("\n");
+
+function latestConstraintValues(name: string): string[] {
+  // Anchor tightly: constraint name, CHECK ( column IN (...) | = ANY (ARRAY[...]) ) with no other statement in between.
+  const re = new RegExp(name + "\\s+CHECK\\s*\\(\\s*\\(?\\s*\\w+\\s*(?:IN\\s*\\(([^)]+)\\)|=\\s*ANY\\s*\\(\\s*(?:\\()?ARRAY\\[([^\\]]+)\\])", "gi");
+  let last: string | undefined;
+  for (const m of sql.matchAll(re)) last = m[1] ?? m[2];
+  assert.ok(last, "no migration defines " + name);
+  return [...last.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+}
+
+const types = readFileSync("src/lib/types/video.ts", "utf8");
+const statusUnion = /status:\s*([^;]+);/.exec(types)?.[1] ?? "";
+const tsStatuses = [...statusUnion.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+assert.deepEqual(tsStatuses, latestConstraintValues("video_generation_requests_status_check"), "VideoGenerationRequest.status must equal the DB status constraint");
+
+const categories = latestConstraintValues("video_generation_requests_category_check");
+assert.ok(categories.includes("other"), "category 'other' must be allowed by the DB constraint");
+
+const voice = readFileSync("scripts/generate-arabic-voice.py", "utf8");
+assert.match(voice, /DEFAULT_PROFILE = "msa"/, "the default Arabic TTS profile must remain MSA");
+assert.ok(voice.includes('"msa": {"voice": "ar-SA-HamedNeural"'), "default Arabic TTS must use the male MSA neural voice");
+assert.ok(voice.includes('"documentary_female_msa": {"voice": "ar-SA-ZariyahNeural"'), "female narration must be available only through its explicit profile");
+assert.ok(voice.includes("ar-SA-HamedNeural"), "male MSA profile required");
+
+const videoAutomation = readFileSync("src/features/videos/services/video-automation.ts", "utf8");
+const socialPublishing = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+for (const [sourceName, source] of [
+  ["video metadata generator", videoAutomation],
+  ["social publishing worker", socialPublishing],
+]) {
+  assert.doesNotMatch(
+    source,
+    /appendSmartLinkDisclosure|MONETAG_SMARTLINK_YOUTUBE_TAGS|MONETAG_SMARTLINK_URL|uplcm\.com\/4\/12171895/,
+    `${sourceName} must never inject website advertising into external platform metadata`,
+  );
+}
+const footer = readFileSync("src/components/layout/footer.tsx", "utf8");
+assert.ok(!footer.includes("MONETAG_SMARTLINK_URL"), "SmartLink was removed from the footer");
+
+const videoOpsGuide = readFileSync("docs/GITHUB_AI_VIDEO.md", "utf8");
+const envExample = readFileSync(".env.example", "utf8");
+const productionVideoWorkflow = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
+assert.ok(videoOpsGuide.includes("VIDEO_PROVIDER_ORDER=hf_ltx_fast,hf_wan,clip_library,template"),
+  "the video operations guide must match the checked-in provider order");
+assert.ok(videoOpsGuide.includes("Cloudinary") && videoOpsGuide.includes("fails closed rather than falling back to Supabase Storage"),
+  "the video operations guide must describe the actual Cloudinary-only MP4 upload path");
+assert.ok(videoOpsGuide.includes(CURRENT_VIDEO_RENDERER_VERSION),
+  "the video operations guide must identify the current renderer contract version");
+assert.doesNotMatch(videoOpsGuide, /existing `videos` bucket|v4 renderer/,
+  "the video operations guide must not retain the retired Supabase bucket or renderer instructions");
+assert.ok(envExample.includes("VIDEO_PROVIDER_ORDER=hf_ltx_fast,hf_wan,clip_library,template") &&
+  productionVideoWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"'),
+  "local environment template and production workflow must keep the same reviewed provider order");
+const cloudinaryUploadSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.ok(cloudinaryUploadSource.includes("uploadGeneratedVideoToCloudinary") &&
+  cloudinaryUploadSource.includes("refusing to use Supabase Storage as a fallback"),
+  "the worker must continue to fail closed when Cloudinary is not configured");
+const videoCatalog = readFileSync("src/features/videos/services/videos.ts", "utf8");
+const videoDetailPage = readFileSync("src/app/(ar)/videos/[slug]/page.tsx", "utf8");
+assert.ok(videoCatalog.includes('metadata.generator === "zikr_internal_video_factory"'), "internal generated video catalog must use a distinct generator marker");
+const videoMediaContract = readFileSync("src/features/videos/services/video-media-contract.ts", "utf8");
+assert.ok(videoCatalog.includes("resolveVideoMediaUrl(row)"), "video catalog must delegate media URL validation to the shared media contract");
+assert.ok(videoMediaContract.includes('parsed.protocol !== "https:" || parsed.hostname !== "res.cloudinary.com"'), "internal generated media must be served only from HTTPS Cloudinary URLs");
+assert.ok(videoDetailPage.includes('parsed.hostname === "res.cloudinary.com"'), "public internal video player must enforce the Cloudinary host allowlist");
+
+const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.ok(
+  worker.includes('`--rate=${ttsRate}`'),
+  "Arabic TTS rate must use --rate=<value> because negative rates are parsed as CLI options by argparse",
+);
+assert.ok(
+  worker.includes('`--pitch=${ttsPitch}`'),
+  "Arabic TTS pitch must use --pitch=<value> because negative pitches are parsed as CLI options by argparse",
+);
+
+assert.equal(MAX_AUTO_VIDEO_SECONDS, 60, "automated video render ceiling must allow natural narration up to 60 seconds");
+assert.ok(
+  Math.abs(resolveRenderDuration(52.3, 20) - 53.1) < 0.001,
+  "a 52.3-second narration must render with its full duration and audio tail",
+);
+assert.ok(
+  Math.abs(resolveRenderDuration(53.6, 20) - 54.4) < 0.001,
+  "a 53.6-second narration must render with its full duration and audio tail",
+);
+assert.equal(
+  isVideoAiPlanningEnabled({ NODE_ENV: "test", VIDEO_FREE_ONLY: "true", VIDEO_AI_ENABLED: "true", GEMINI_API_KEY: "test-key" }),
+  false,
+  "free-only mode must never call Gemini even when the AI feature flag is enabled",
+);
+assert.equal(
+  isVideoAiPlanningEnabled({ NODE_ENV: "test", VIDEO_FREE_ONLY: "false", VIDEO_AI_ENABLED: "false", GEMINI_API_KEY: "test-key" }),
+  false,
+  "VIDEO_AI_ENABLED=false must prevent Gemini calls even when free-only mode is disabled",
+);
+assert.equal(
+  isVideoAiPlanningEnabled({ NODE_ENV: "test", VIDEO_FREE_ONLY: "false", VIDEO_AI_ENABLED: "true", GEMINI_API_KEY: "test-key" }),
+  true,
+  "Gemini planning requires both explicit opt-in flags and a server key",
+);
+assert.equal(
+  isVideoAiPlanningEnabled({ NODE_ENV: "test", VIDEO_FREE_ONLY: "false", VIDEO_AI_ENABLED: "true", GEMINI_API_KEY: "  " }),
+  false,
+  "a blank Gemini key must not enable AI planning",
+);
+const videoWorker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.ok(videoWorker.includes("return isVideoAiPlanningEnabled();"), "the video worker must use the shared Gemini opt-in policy");
+
+assert.equal(resolveRenderDuration(0, 20), 20, "invalid audio duration must fall back to the requested target duration");
+assert.throws(
+  () => resolveRenderDuration(59.3, 20),
+  /59.3s > 60.0s max/,
+  "content that cannot fit within the supported 60-second format must fail explicitly rather than be truncated",
+);
+
+assert.ok(Math.abs(resolveRenderDuration(119, 120, 135) - 119.8) < 0.001,
+  "the server-authorized Hady programme may preserve a reviewed two-minute narration");
+assert.throws(
+  () => resolveRenderDuration(135, 120, 135),
+  /135.0s > 135.0s max/,
+  "Hady narration beyond the approved ceiling must fail rather than be truncated",
+);
+assert.throws(
+  () => resolveRenderDuration(119, 120, 134),
+  /119.0s > 60.0s max/,
+  "only the exact server-authorized programme ceiling may exceed the standard short limit",
+);
+
+
+const originalKidsDisclosure = resolveKidsVideoPublicDisclosure(
+  {
+    audience: "kids",
+    aiMode: "original_kids_story",
+    sourceLabel: "Source: Quran.com",
+  },
+  "Source: Quran.com",
+  "Based on a hadith from Sahih al-Bukhari",
+);
+assert.equal(
+  originalKidsDisclosure.sourceType,
+  "original_kids_fiction",
+  "original Kids fiction must retain its explicit fiction classification",
+);
+assert.equal(
+  originalKidsDisclosure.sourceLabel,
+  "قصة تربوية خيالية أصلية من ذِكر — ليست آية أو حديثًا أو واقعة تاريخية.",
+  "English source labels must not override the original-fiction disclosure",
+);
+assert.equal(originalKidsDisclosure.description, null, "English source labels must be removed from original Kids descriptions");
+assert.equal(originalKidsDisclosure.socialCaption, null, "English religious-source claims must be removed from original Kids social copy");
+
+const originalKidsCleanCopy = resolveKidsVideoPublicDisclosure(
+  { audience: "kids", sourceType: "original_kids_fiction" },
+  "A fictional story about kindness and patience.",
+  "A gentle lesson for today.",
+);
+assert.equal(originalKidsCleanCopy.description, "A fictional story about kindness and patience.");
+assert.equal(originalKidsCleanCopy.socialCaption, "A gentle lesson for today.");
+
+const editorialDisclosure = resolveKidsVideoPublicDisclosure(
+  { audience: "kids", sourceType: "editorial", sourceLabel: "Reference: Sahih al-Bukhari" },
+  "According to the Qur'an, this story is documented.",
+  "See https://quran.com for the source.",
+);
+assert.equal(
+  editorialDisclosure.sourceLabel,
+  "محتوى تحريري أصلي من منصة ذِكر — غير منسوب إلى آية أو حديث.",
+  "editorial copy must not present an external religious citation as its own source label",
+);
+assert.equal(editorialDisclosure.description, null, "editorial descriptions must reject religious-source attribution");
+assert.equal(editorialDisclosure.socialCaption, null, "editorial social copy must reject external source URLs");
+
+assert.equal(
+  resolveVideoSourceDisclosureLine({ sourceType: "editorial", sourceLabel: "Source: Quran.com" }, "https://quran.com"),
+  "محتوى تحريري أصلي من منصة ذِكر — غير منسوب إلى آية أو حديث.",
+  "the video worker must replace misleading editorial source labels with the canonical disclosure",
+);
+assert.equal(
+  resolveVideoSourceDisclosureLine({ sourceType: "editorial", sourceLabel: "محتوى أصلي من فريق ذِكر" }, ""),
+  "محتوى أصلي من فريق ذِكر",
+  "a safe editorial source label must remain visible",
+);
+
+const generalStorySources = filterGeneralStorySources([
+  { id: "kids-series:prophets", audience: "kids", generationMode: "manual", sourceType: "story" },
+  { id: "kids-series:fiction", audience: "general", generationMode: "manual", sourceType: "story" },
+  { id: "adult-original-fiction", audience: "general", generationMode: "manual", sourceType: "original_kids_fiction" },
+  { id: "general-story", audience: "general", generationMode: "manual", sourceType: "story" },
+]);
+assert.deepEqual(
+  generalStorySources.map((source) => source.id),
+  ["general-story"],
+  "the unattended general-story worker must exclude every Kids-only source marker",
+);
+
+const normalizedKidsSources = filterGeneralStorySources([
+  { id: "general-story", audience: "general", generationMode: "manual", sourceType: "story" },
+  { id: "legacy-general-story", generationMode: "manual", sourceType: "story" },
+  { id: "kids-uppercase", audience: " KIDS ", generationMode: "manual", sourceType: "story" },
+  { id: "kids-children", audience: "Children", generationMode: "manual", sourceType: "story" },
+  { id: "kids-child", audience: "child", generationMode: "manual", sourceType: "story" },
+  { id: "kids-generation-mode", audience: "general", generationMode: " FREE_DETERMINISTIC_STORY_FACTORY ", sourceType: "story" },
+  { id: "kids-source-type", audience: "general", generationMode: "manual", sourceType: " ORIGINAL_KIDS_FICTION " },
+  { id: " KIDS-SERIES:fiction", audience: "general", generationMode: "manual", sourceType: "story" },
+]);
+assert.deepEqual(
+  normalizedKidsSources.map((source) => source.id),
+  ["general-story", "legacy-general-story"],
+  "general story automation must exclude normalized Kids markers and preserve legacy rows without an audience marker",
+);
+
+const normalizedKidsDisclosure = resolveKidsVideoPublicDisclosure(
+  { audience: " KIDS ", aiMode: " ORIGINAL_KIDS_STORY ", sourceLabel: "Source: Quran.com" },
+  "Source: Quran.com",
+  "Based on a hadith from Sahih al-Bukhari",
+);
+assert.equal(normalizedKidsDisclosure.sourceType, "original_kids_fiction");
+assert.equal(normalizedKidsDisclosure.sourceLabel, "قصة تربوية خيالية أصلية من ذِكر — ليست آية أو حديثًا أو واقعة تاريخية.");
+assert.equal(normalizedKidsDisclosure.description, null);
+assert.equal(normalizedKidsDisclosure.socialCaption, null,
+  "case and whitespace variants of Kids markers must retain the original-fiction disclosure");
+
+assert.equal(
+  resolveVideoSourceDisclosureLine({ sourceType: " EDITORIAL ", sourceLabel: "Source: Quran.com" }, "https://quran.com"),
+  "محتوى تحريري أصلي من منصة ذِكر — غير منسوب إلى آية أو حديث.",
+  "case and whitespace variants of editorial source types must not bypass the source disclosure",
+);
+
+assert.equal(resolveVideoResolution(undefined, "vertical"), "1080x1920");
+assert.equal(resolveVideoResolution(undefined, "horizontal"), "1920x1080");
+assert.equal(resolveVideoResolution("1080x1920", "vertical"), "1080x1920");
+assert.equal(resolveVideoResolution("1920x1080", "horizontal"), "1920x1080");
+assert.equal(resolveVideoResolution(" 1080x1920 ", undefined), "1080x1920");
+assert.throws(() => resolveVideoResolution("999999x999999", "vertical"), /Unsupported video resolution/);
+assert.throws(() => resolveVideoResolution("1080x1080", "vertical"), /Unsupported video resolution/);
+assert.throws(() => resolveVideoResolution("1080x1920", "horizontal"), /does not match/);
+assert.throws(() => resolveVideoResolution(undefined, "panoramic"), /vertical or horizontal/);
+assert.equal(resolveVideoCatalogDuration(53.1), 53);
+assert.equal(resolveVideoCatalogDuration(10.4), 10);
+assert.equal(resolveVideoCatalogDuration(60), 60);
+assert.throws(() => resolveVideoCatalogDuration(0), /positive number/);
+assert.throws(() => resolveVideoCatalogDuration(61), /no greater than 60/);
+assert.throws(() => resolveVideoCatalogDuration(Number.NaN), /positive number/);
+
+
+assert.ok(videoWorker.includes("resolveVideoResolution(request.content?.resolution, request.content?.videoFormat)"));
+assert.ok(videoWorker.includes("const renderedDurationSeconds = await assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal)"));
+assert.ok(videoWorker.includes("durationSeconds: renderedDurationSeconds"));
+assert.ok(videoWorker.includes("duration > maxDurationSeconds"));
+assert.ok(videoWorker.includes("return duration;"));
+assert.ok(videoWorker.includes("renderDurationSeconds: rendered.durationSeconds"));
+assert.ok(videoWorker.includes("duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === \"hady-program\" ? 135 : request.content?.workflow === \"layl-program\" && request.content?.programId === \"dakitayn-ma3-layl\" ? 120 : MAX_AUTO_VIDEO_SECONDS)"));
+const videoCreateRoute = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
+assert.ok(videoCreateRoute.includes("resolveVideoResolution(content.resolution, content.videoFormat)"));
+
+console.log("video contract tests passed");
+
+
+const videoCatalogService = readFileSync("src/features/videos/services/videos.ts", "utf8");
+assert.match(videoCatalogService, /getKidsGeneratedVideos\(safeLimit\)/,
+  "strictly approved Kids-suitable stories must also be cross-listed in the public video library");
+assert.match(videoCatalogService, /getKidsGeneratedVideoBySlug\(slug\)/,
+  "a cross-listed Kids-suitable story must open from the public /videos detail route");
+assert.match(videoCatalogService, /strict request-fingerprint \+ automated-QA validation/,
+  "cross-listing must reuse the Kids safety approval path instead of bypassing it");

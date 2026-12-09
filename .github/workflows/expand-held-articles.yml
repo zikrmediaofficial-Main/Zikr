@@ -1,0 +1,78 @@
+name: ZIKR Held Article Expander
+
+# The Nov 6 seed articles were held for being thin (200-670 characters against 4,069
+# average). This job rewrites a small batch a day to publication depth using only each
+# article's own references, applies the same quality rules as the generator, and queues
+# the passing ones in content_publish_queue with staggered times so publication stays
+# paced. It never publishes anything itself.
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "held (Nov 6 drafts), published_short (below the word floor) or published_band (inside a word band)"
+        required: true
+        default: "held"
+        type: choice
+        options:
+          - held
+          - published_short
+          - published_band
+      batch_size:
+        description: "How many articles this run rewrites (1-10)"
+        required: true
+        default: "4"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-held-article-expander
+  cancel-in-progress: false
+
+jobs:
+  expand:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      GEMINI_MODEL: gemini-3.1-flash-lite
+      EXPAND_SCOPE: ${{ inputs.scope || 'held' }}
+      EXPAND_BATCH_SIZE: ${{ inputs.batch_size || '4' }}
+      EXPAND_MIN_CHARS: "4850"
+      EXPAND_SPACING_HOURS: "6"
+      EXPAND_PUBLISHED_MIN_WORDS: "500"
+      EXPAND_PUBLISHED_MAX_WORDS: "700"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Validate runtime secrets
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
+          test -n "${GEMINI_API_KEY:-}" || { echo "::error::Missing GEMINI_API_KEY Actions secret in the production environment." >&2; exit 1; }
+      - run: pnpm install --frozen-lockfile --prod=false
+      - name: Verify expansion rules
+        run: pnpm content:expand:check
+      - name: Expand and queue one batch
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: pnpm content:expand

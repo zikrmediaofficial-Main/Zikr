@@ -1,0 +1,311 @@
+import "server-only";
+
+import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
+import { isSupabaseConfigured, supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { resolveCanonicalPublished } from "@/lib/data/content-merge";
+import { getDatabasePublicationState, getDatabasePublicationStates } from "@/lib/data/publication-visibility";
+import { shouldSuppressOfflineFallback } from "@/lib/data/publication-visibility-contract";
+import { COMPANIONS } from "@/features/companions/data/fallback";
+import { uniqueCompanionSummaries } from "@/features/companions/utils/companions";
+import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
+
+export type CompanionSummary = {
+  id: string;
+  name_ar: string;
+  name_en: string | null;
+  title_ar: string | null;
+  bio_ar: string | null;
+  slug: string;
+  category: string | null;
+  birth_place_ar?: string | null;
+  death_place_ar?: string | null;
+  death_year?: string | null;
+};
+
+export type CompanionDetail = CompanionSummary & {
+  birth_place_ar: string | null;
+  death_place_ar: string | null;
+  death_year: string | null;
+  metadata: Record<string, unknown> | null;
+  stories: CompanionStory[];
+};
+
+export type CompanionStory = {
+  id: string;
+  companion_id: string;
+  title_ar: string;
+  title_en: string | null;
+  content_ar: string;
+  content_en: string | null;
+  story_type: string | null;
+  order_num: number | null;
+};
+
+const STATIC_COMPANION_SLUGS: Record<string, string> = {
+  "أبو بكر الصديق": "abu-bakr",
+  "عمر بن الخطاب": "umar-ibn-al-khattab",
+  "علي بن أبي طالب": "ali-ibn-abi-talib",
+  "عثمان بن عفان": "uthman-ibn-affan",
+  "خالد بن الوليد": "khalid-ibn-al-walid",
+  "بلال بن رباح": "bilal-ibn-rabah",
+  "سلمان الفارسي": "salman-al-farisi",
+  "عبد الله بن عباس": "abdullah-ibn-abbas",
+  "أبو هريرة": "abu-hurayrah",
+  "سعد بن أبي وقاص": "saad-ibn-abi-waqqas",
+};
+
+const STATIC_COMPANION_CATEGORIES: Record<string, string> = {
+  "أبو بكر الصديق": "الخلفاء الراشدون",
+  "عمر بن الخطاب": "الخلفاء الراشدون",
+  "علي بن أبي طالب": "الخلفاء الراشدون",
+  "عثمان بن عفان": "الخلفاء الراشدون",
+  "خالد بن الوليد": "القادة",
+  "سعد بن أبي وقاص": "القادة",
+  "بلال بن رباح": "السابقون إلى الإسلام",
+  "سلمان الفارسي": "السابقون إلى الإسلام",
+  "عبد الله بن عباس": "السابقون إلى الإسلام",
+  "أبو هريرة": "السابقون إلى الإسلام",
+};
+
+const FALLBACK_COMPANIONS: CompanionSummary[] = COMPANIONS.map((companion) => ({
+  id: "static-" + companion.id,
+  name_ar: companion.name_ar,
+  name_en: companion.name_en,
+  title_ar: companion.title_ar,
+  bio_ar: companion.biography_ar,
+  slug:
+    STATIC_COMPANION_SLUGS[companion.name_ar] ??
+    "static-" + companion.id,
+  category: STATIC_COMPANION_CATEGORIES[companion.name_ar] ?? null,
+}));
+
+// Resolved rows only: a cached promise does not survive a reused isolate.
+let offlineCompanions: CompanionSummary[] | null = null;
+let offlineStories: CompanionStory[] | null = null;
+
+async function loadOfflineJson<T>(fileName: string): Promise<T> {
+  return readPublicJson<T>(`offline-content/v1/${fileName}`);
+}
+
+function mapCompanionRow(row: Record<string, unknown>): CompanionSummary {
+  return {
+    id: String(row.id ?? ""),
+    name_ar: String(row.name_ar ?? ""),
+    name_en: typeof row.name_en === "string" ? row.name_en : null,
+    title_ar: typeof row.title_ar === "string" ? row.title_ar : null,
+    bio_ar: typeof row.bio_ar === "string" ? row.bio_ar : null,
+    slug: String(row.slug ?? ""),
+    category: typeof row.category === "string" ? row.category : null,
+    birth_place_ar: typeof row.birth_place_ar === "string" ? row.birth_place_ar : null,
+    death_place_ar: typeof row.death_place_ar === "string" ? row.death_place_ar : null,
+    death_year: typeof row.death_year === "string" ? row.death_year : null,
+  };
+}
+
+function mapStoryRow(row: Record<string, unknown>): CompanionStory {
+  return {
+    id: String(row.id ?? ""),
+    companion_id: String(row.companion_id ?? ""),
+    title_ar: String(row.title_ar ?? ""),
+    title_en: typeof row.title_en === "string" ? row.title_en : null,
+    content_ar: String(row.content_ar ?? ""),
+    content_en: typeof row.content_en === "string" ? row.content_en : null,
+    story_type:
+      typeof row.story_type === "string" ? row.story_type : null,
+    order_num:
+      typeof row.order_num === "number" ? row.order_num : null,
+  };
+}
+
+async function loadOfflineCompanions(): Promise<CompanionSummary[]> {
+  if (offlineCompanions) return offlineCompanions;
+  const rows = await loadOfflineJson<Record<string, unknown>[]>("companions.json");
+  offlineCompanions = uniqueCompanionSummaries(
+    rows
+      .filter((row) => row.published === true)
+      .map(mapCompanionRow)
+      .filter((row) => row.slug && row.name_ar),
+  );
+  return offlineCompanions;
+}
+
+async function loadOfflineStories(): Promise<CompanionStory[]> {
+  if (offlineStories) return offlineStories;
+  const rows = await loadOfflineJson<Record<string, unknown>[]>("companion_stories.json");
+  offlineStories = rows
+    .map(mapStoryRow)
+    .filter((row) => row.companion_id && row.content_ar)
+    .sort(
+      (a, b) =>
+        (a.order_num ?? Number.MAX_SAFE_INTEGER) -
+        (b.order_num ?? Number.MAX_SAFE_INTEGER),
+    );
+  return offlineStories;
+}
+
+function fallbackBySlug(slug: string): CompanionSummary | null {
+  return (
+    FALLBACK_COMPANIONS.find((companion) => companion.slug === slug) ?? null
+  );
+}
+
+async function getDatabaseCompanions(): Promise<CompanionSummary[] | null> {
+  try {
+    const rows = await supabaseServerAnonRequest<CompanionSummary[]>(
+      "/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category,birth_place_ar,death_place_ar,death_year&published=eq.true&order=name_ar.asc",
+      { cache: "no-store", timeoutMs: 8000, retries: 1 },
+    );
+    return Array.isArray(rows)
+      ? uniqueCompanionSummaries(rows.filter((row) => row.slug && row.name_ar))
+      : null;
+  } catch (error) {
+    console.error("[companions] Failed to load published content:", error);
+    return null;
+  }
+}
+
+async function filterOfflineCompanionsByPublicationState(
+  candidates: CompanionSummary[],
+): Promise<CompanionSummary[]> {
+  if (!isSupabaseConfigured() || candidates.length === 0) return candidates;
+
+  const publicationStates = await getDatabasePublicationStates(
+    "companions",
+    candidates.map((candidate) => candidate.slug),
+  );
+
+  return candidates.filter((candidate) =>
+    !shouldSuppressOfflineFallback(publicationStates.get(candidate.slug) ?? "unknown"),
+  );
+}
+
+export async function getPublishedCompanions(): Promise<CompanionSummary[]> {
+  let offline: CompanionSummary[] = [];
+  try {
+    offline = await loadOfflineCompanions();
+  } catch (error) {
+    console.error("[companions] Offline catalogue unavailable:", error);
+  }
+
+  const database = isSupabaseConfigured() ? await getDatabaseCompanions() : null;
+  const fallback = offline.length ? offline : FALLBACK_COMPANIONS;
+  if (database?.length) return resolveCanonicalPublished(database, fallback);
+
+  return filterOfflineCompanionsByPublicationState(fallback);
+}
+
+export async function searchPublishedCompanions(query: string): Promise<CompanionSummary[]> {
+  const normalizedQuery = normalizeArabicSearchText(query).slice(0, 100);
+  if (!normalizedQuery) return [];
+
+  if (isSupabaseConfigured()) {
+    try {
+      const rows = await supabaseServerAnonRequest<Record<string, unknown>[]>(
+        `/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category&published=eq.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
+        { timeoutMs: 8000, retries: 1, cache: "no-store" },
+      );
+      if (rows.length) return uniqueCompanionSummaries(rows.map(mapCompanionRow).filter((row) => row.slug && row.name_ar));
+    } catch (error) {
+      console.error("[companions] Indexed search failed; using offline fallback:", error);
+    }
+  }
+
+  return (await getPublishedCompanions()).filter((item) =>
+    [item.name_ar, item.name_en ?? "", item.title_ar ?? "", item.bio_ar ?? "", item.birth_place_ar ?? "", item.death_place_ar ?? "", item.death_year ?? "", item.slug]
+      .some((value) => normalizeArabicSearchText(value).includes(normalizedQuery)),
+  ).slice(0, 6);
+}
+
+export async function getCompanionBySlug(
+  slug: string,
+): Promise<CompanionDetail | null> {
+  const cleanSlug = slug.trim();
+  if (!cleanSlug) return null;
+
+  let local: CompanionSummary | null = null;
+  let localStories: CompanionStory[] = [];
+
+  try {
+    const localCompanions = await loadOfflineCompanions();
+    local = localCompanions.find((item) => item.slug === cleanSlug) ?? null;
+    if (local) {
+      localStories = (await loadOfflineStories()).filter(
+        (story) => story.companion_id === local?.id,
+      );
+    }
+  } catch (error) {
+    console.error("[companions] Offline detail unavailable:", error);
+  }
+
+  if (isSupabaseConfigured()) {
+    try {
+      const rows = await supabaseServerAnonRequest<Record<string, unknown>[]>(
+      `/rest/v1/companions?select=id,name_ar,name_en,title_ar,bio_ar,slug,category,birth_place_ar,death_place_ar,death_year,metadata&slug=eq.${encodeURIComponent(cleanSlug)}&published=eq.true&limit=1`,
+        { cache: "no-store", timeoutMs: 8000, retries: 1 },
+    );
+
+    const row = rows[0];
+    if (row) {
+      const companion = {
+        ...mapCompanionRow(row),
+        birth_place_ar:
+          typeof row.birth_place_ar === "string" ? row.birth_place_ar : null,
+        death_place_ar:
+          typeof row.death_place_ar === "string" ? row.death_place_ar : null,
+        death_year: row.death_year == null ? null : String(row.death_year),
+        metadata:
+          row.metadata && typeof row.metadata === "object"
+            ? (row.metadata as Record<string, unknown>)
+            : null,
+      };
+
+      let dbStories: CompanionStory[] = [];
+      try {
+        const storyRows = await supabaseServerAnonRequest<Record<string, unknown>[]>(
+          `/rest/v1/companion_stories?select=id,companion_id,title_ar,title_en,content_ar,content_en,story_type,order_num&companion_id=eq.${encodeURIComponent(String(row.id))}&order=order_num.asc&limit=100`,
+          { cache: "no-store", timeoutMs: 8000, retries: 1 },
+        );
+        dbStories = storyRows.map(mapStoryRow);
+      } catch (error) {
+        console.error("[companions] Failed to load companion stories:", error);
+      }
+
+      return {
+        ...companion,
+        stories: dbStories,
+      };
+      }
+    } catch (error) {
+      console.error("[companions] Failed to load companion detail:", error);
+    }
+  }
+
+  const hasLocalFallback = Boolean(local || fallbackBySlug(cleanSlug));
+  if (isSupabaseConfigured() && hasLocalFallback) {
+    const publicationState = await getDatabasePublicationState("companions", cleanSlug);
+    if (shouldSuppressOfflineFallback(publicationState)) return null;
+  }
+
+  if (local) {
+    return {
+      ...local,
+      birth_place_ar: null,
+      death_place_ar: null,
+      death_year: null,
+      metadata: null,
+      stories: isSupabaseConfigured() ? [] : localStories,
+    };
+  }
+
+  const fallback = fallbackBySlug(cleanSlug);
+  return fallback
+    ? {
+        ...fallback,
+        birth_place_ar: null,
+        death_place_ar: null,
+        death_year: null,
+        metadata: null,
+        stories: [],
+      }
+    : null;
+}

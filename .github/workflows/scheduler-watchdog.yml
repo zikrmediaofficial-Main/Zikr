@@ -1,0 +1,43 @@
+name: ZIKR Scheduler Watchdog
+
+# GitHub drops scheduled events while CI is busy. This watchdog compares each
+# critical scheduled workflow against its expected window and dispatches the
+# ones the scheduler missed. It never changes what a workflow does; it only
+# starts the run the schedule already owed.
+#
+# It runs every five minutes, offset a few minutes after the publisher's own ticks,
+# so a slot the scheduler dropped is picked up inside the same window rather than
+# half an hour later.
+on:
+  schedule:
+    - cron: "4,9,14,19,24,29,34,39,44,49,54,59 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: zikr-scheduler-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Dispatch any missed scheduled run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          WATCHDOG_REF: main
+        run: node scripts/check-workflow-heartbeats.mjs

@@ -1,0 +1,990 @@
+{
+  "generated_at": "2026-12-05T03:41:41.274Z",
+  "count": 123,
+  "articles": [
+    {
+      "slug": "zikr-guide-21",
+      "id": "00e1e05d-8b86-414e-a2aa-24103dad27c1",
+      "title_ar": "التفكر في النعم وصناعة الشكر: منهج عملي لحياة ممتلئة بالامتنان",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-21.json"
+    },
+    {
+      "slug": "zikr-article-expansion-09",
+      "id": "05332466-10de-58f5-b902-97f106e15da9",
+      "title_ar": "الصدقة وأثرها الاجتماعي في بناء التكافل والتضامن: رؤية شاملة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-09.json"
+    },
+    {
+      "slug": "zikr-auto-f4777b50deb65b55b28bf6bb",
+      "id": "057ec8a2-842e-4d76-81c0-ed094dcc1bfe",
+      "title_ar": "يعقوب عليه السلام: نموذج في الصبر واليقين عند الشدائد",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-f4777b50deb65b55b28bf6bb.json"
+    },
+    {
+      "slug": "zikr-guide-14",
+      "id": "05e7653b-a280-4298-81c2-8f401c8e2cfb",
+      "title_ar": "طلب العلم: كيف تتعلم وتفهم وتطبق دون أن تجمع معلومات فقط",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-14.json"
+    },
+    {
+      "slug": "zikr-longform-fiqh-study-method-20261121",
+      "id": "0a13ce80-0fbc-4040-8746-ad27c724a81e",
+      "title_ar": "كيف تتعلم الفقه بطريقة منظمة؟ من السؤال إلى المرجع",
+      "category_id": "b1811a2a-8ecd-4631-ac59-e7c4653a8d67",
+      "published": true,
+      "file": "content/articles/zikr-longform-fiqh-study-method-20261121.json"
+    },
+    {
+      "slug": "zikr-auto-dee9b64a2d30077b4af1b6e0",
+      "id": "0f6b8fac-3c30-4297-9584-bfc54ebc5782",
+      "title_ar": "تأملات في سورة قريش: استشعار النعم وتجديد الامتنان",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-dee9b64a2d30077b4af1b6e0.json"
+    },
+    {
+      "slug": "islamic-history-reading",
+      "id": "11fccb2e-cdfb-44f6-ab71-1bc65f13ac21",
+      "title_ar": "قراءة التاريخ الإسلامي بعيدًا عن المبالغة والاختزال: منهجية واعية",
+      "category_id": "85a70cc2-d366-4eba-9fa4-a6abebdde838",
+      "published": true,
+      "file": "content/articles/islamic-history-reading.json"
+    },
+    {
+      "slug": "zikr-longform-quran-context-20261121",
+      "id": "128bb3a4-c470-4359-a112-d0c3e12650a8",
+      "title_ar": "منهج تدبر القرآن: قراءة السياق وتدوين الأسئلة",
+      "category_id": "1a551c16-fa1a-44e5-81c7-bee2d10e56e1",
+      "published": true,
+      "file": "content/articles/zikr-longform-quran-context-20261121.json"
+    },
+    {
+      "slug": "zikr-article-expansion-15",
+      "id": "130329fb-9782-54a6-8eb4-aa770148dc85",
+      "title_ar": "الذكر والصحة النفسية: توازن السكينة والأخذ بالأسباب",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-15.json"
+    },
+    {
+      "slug": "zikr-auto-620a5bae21b4704689fb0b19",
+      "id": "15f6262d-09c3-41a0-a6fb-881fdd3f9930",
+      "title_ar": "الدكان الذي لا يخفي العيب: فلسفة الأمانة في التجارة والتعامل",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-620a5bae21b4704689fb0b19.json"
+    },
+    {
+      "slug": "zikr-auto-25e1740df9535869c59c83df",
+      "id": "166a6363-0636-4731-ae3d-fd78d958f303",
+      "title_ar": "من هدي النبي في الصلاة والسكينة: بساطة العبادة في بيوت النبوة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-25e1740df9535869c59c83df.json"
+    },
+    {
+      "slug": "zikr-auto-22f0caa27fc168cda193fdc3",
+      "id": "17c9aff1-e5e1-4a56-86eb-41526bb728f1",
+      "title_ar": "منهجية البحث في قصص الأنبياء: أسس التعامل مع الروايات التاريخية",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-22f0caa27fc168cda193fdc3.json"
+    },
+    {
+      "slug": "zikr-longform-good-habits-20261121",
+      "id": "189acb87-cb58-4be8-833d-2dc6980a264f",
+      "title_ar": "كيف تثبت العادة الصالحة؟ خطة صغيرة للاستمرار والمراجعة",
+      "category_id": "a28d9b3b-f9bd-4801-aa14-01a564cc1b54",
+      "published": true,
+      "file": "content/articles/zikr-longform-good-habits-20261121.json"
+    },
+    {
+      "slug": "zikr-auto-48cb8391b2e17f4b3dda7402",
+      "id": "1dedf290-f93d-438c-bee1-687929d2069c",
+      "title_ar": "سليمان عليه السلام: محطات من الحكمة والابتلاء والتوحيد",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-48cb8391b2e17f4b3dda7402.json"
+    },
+    {
+      "slug": "zikr-auto-9f38e5357937f7d87637eeff",
+      "id": "236323ed-3aad-495f-8f1c-3e2da588f34a",
+      "title_ar": "إسحاق عليه السلام: منهج القراءة والتحقق من الروايات التاريخية والقصصية",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-9f38e5357937f7d87637eeff.json"
+    },
+    {
+      "slug": "zikr-auto-103e0bf8eb1f5ff36dc7866e",
+      "id": "24b30ebf-cb81-46c8-8b63-3db00ef6af27",
+      "title_ar": "عائشة بنت أبي بكر.. مدرسة العلم والتدقيق ومنهج التلقي",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-103e0bf8eb1f5ff36dc7866e.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-02",
+      "id": "251c4307-711c-4cf8-95ef-5ae0c76c4764",
+      "title_ar": "التثبت من الأخبار الدينية في عصر المقاطع القصيرة: دليل عملي لمنصة ZIKR",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-02.json"
+    },
+    {
+      "slug": "zikr-article-expansion-05",
+      "id": "27dca70a-f3c1-56ee-af0f-6de5bb473ec6",
+      "title_ar": "التوبة وإعادة البداية: خطوات عملية نحو التغيير الإيجابي وبناء الذات",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-05.json"
+    },
+    {
+      "slug": "zikr-auto-1dab9833208336cbb4211132",
+      "id": "2e77977d-4145-4a60-9e3f-acf594539b06",
+      "title_ar": "توقيت صلاة المغرب في عهد النبي ﷺ: دقة المنهج وجمال الاتباع",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-1dab9833208336cbb4211132.json"
+    },
+    {
+      "slug": "zikr-auto-c3702e860b29759f8040ef55",
+      "id": "2ee274ff-4458-49a9-8a20-7287156d8a95",
+      "title_ar": "تعلم صفة الغسل في السنة النبوية: منهجية الطهارة والترتيب",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-c3702e860b29759f8040ef55.json"
+    },
+    {
+      "slug": "zikr-auto-a0181984ef219d0012b3bd69",
+      "id": "2f546bd3-f34c-4c8a-9304-282494d2c2e5",
+      "title_ar": "دعاء قبل النوم: لحظات السكينة والراحة والتوكل",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-a0181984ef219d0012b3bd69.json"
+    },
+    {
+      "slug": "zikr-guide-07",
+      "id": "2fab4653-55a8-4aad-91c5-753687ddf7db",
+      "title_ar": "حقوق الجار وأثرها في بناء مجتمع آمن ومترابط",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-07.json"
+    },
+    {
+      "slug": "zikr-guide-10",
+      "id": "2ffc5a63-8270-4d1a-8d7f-2463abb18fbc",
+      "title_ar": "إدارة الغضب قبل أن يتحول إلى قرار: استراتيجيات عملية للتحكم في الانفعالات",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-10.json"
+    },
+    {
+      "slug": "zikr-auto-13ad54dc7c7136a6cb2beb9e",
+      "id": "304fa8fd-ba52-42e9-b3de-d279851309d0",
+      "title_ar": "الدعاء في يومك: كيف تجعله عادة مريحة ومستمرة؟",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-13ad54dc7c7136a6cb2beb9e.json"
+    },
+    {
+      "slug": "zikr-auto-d4ac7210896df73d4fc04847",
+      "id": "30aab08f-47a7-47e6-ad65-8672e0406948",
+      "title_ar": "عائشة بنت أبي بكر ودروس من حادثة الإفك: منهج أخلاقي في مواجهة الشائعات",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-d4ac7210896df73d4fc04847.json"
+    },
+    {
+      "slug": "zikr-auto-3ab3576d5ffd24ffee6694c9",
+      "id": "32f5d16c-a385-46eb-a340-a192781e03b5",
+      "title_ar": "أدب النبوي في مراعاة الخصوصية: دروس في احترام المساحات العامة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-3ab3576d5ffd24ffee6694c9.json"
+    },
+    {
+      "slug": "zikr-auto-2c2d1f8ea11b7f58e26ae15c",
+      "id": "3411be26-2fb8-4a2f-8e1f-dde0147e0ecc",
+      "title_ar": "الصلاة كمرساة لتنظيم يومك المزدحم: استراتيجية التوازن والسكينة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-2c2d1f8ea11b7f58e26ae15c.json"
+    },
+    {
+      "slug": "quran-reading-in-context",
+      "id": "381bcd92-5c97-426a-9e08-ec070af6f5e0",
+      "title_ar": "من الآية إلى السياق: منهجية عملية لقراءة القرآن بوعي وتدبر",
+      "category_id": "a28d9b3b-f9bd-4801-aa14-01a564cc1b54",
+      "published": true,
+      "file": "content/articles/quran-reading-in-context.json"
+    },
+    {
+      "slug": "zikr-longform-verify-religious-claims-20261121",
+      "id": "38fc5cf4-f9b0-4942-9949-be2eece81ff5",
+      "title_ar": "التثبت من الأخبار والمقولات الدينية قبل إعادة النشر",
+      "category_id": "5fe07063-0ad8-49b1-9dfb-0ede5497b4bb",
+      "published": true,
+      "file": "content/articles/zikr-longform-verify-religious-claims-20261121.json"
+    },
+    {
+      "slug": "zikr-auto-da7b89a7ad787f0c8b79a7eb",
+      "id": "39769e1b-59dd-4cc5-bb11-f107b561c705",
+      "title_ar": "تأملات في آيات الجنة: آفاق السكينة والرجاء في القرآن الكريم",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-da7b89a7ad787f0c8b79a7eb.json"
+    },
+    {
+      "slug": "zikr-auto-26c059e97a3c47d5475707e2",
+      "id": "3bd35c3a-dc00-4dd2-b32a-7ad9409aeeb2",
+      "title_ar": "علي بن أبي طالب: نموذج الشجاعة والحكمة في الميزان الإنساني",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-26c059e97a3c47d5475707e2.json"
+    },
+    {
+      "slug": "zikr-article-expansion-14",
+      "id": "3dab8758-5742-5b56-bdf6-6316d03f4fab",
+      "title_ar": "منهجية طالب العلم في عصر السرعة والتحقق: أدوات البناء والضبط",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-14.json"
+    },
+    {
+      "slug": "zikr-article-expansion-03",
+      "id": "416bfe79-8c33-542f-a49d-67adb83743b7",
+      "title_ar": "الصلاة وبناء اليوم: تنظيم الوقت وتحقيق التوازن النفسي والروحي",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-03.json"
+    },
+    {
+      "slug": "zikr-auto-0646328d817a042f15993fbf",
+      "id": "477fbd6b-a51f-434a-878b-e8f20b6a2eb1",
+      "title_ar": "الذكر والصحة النفسية: توازن بين السكينة الروحية والواقع",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-0646328d817a042f15993fbf.json"
+    },
+    {
+      "slug": "zikr-guide-19",
+      "id": "48ea5e8a-f239-42ae-a04a-962d94e3cf17",
+      "title_ar": "الصحبة التي تزيدك وضوحًا: كيف تختار رفيق دربك؟",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-19.json"
+    },
+    {
+      "slug": "zikr-auto-759a2ed16d1f6dd32d5ca1cd",
+      "id": "4ab6ff71-29c9-4ac2-89a6-ce303b55df64",
+      "title_ar": "رسالة قبل الفجر: لماذا الاستمرار يتفوق على الحماس؟",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-759a2ed16d1f6dd32d5ca1cd.json"
+    },
+    {
+      "slug": "zikr-auto-eb6047d600f6eb26a86c4abd",
+      "id": "4d238763-80eb-47b9-90b9-f6a955e6b881",
+      "title_ar": "آية من سورة آل عمران: منهج متكامل في التعامل والقرار",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-eb6047d600f6eb26a86c4abd.json"
+    },
+    {
+      "slug": "zikr-guide-05",
+      "id": "4d43f0b8-cfd1-44a6-8c9f-2e05fe2e6f14",
+      "title_ar": "الذكر والعمل: عبادة مسؤولة في اليوم العادي",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-05.json"
+    },
+    {
+      "slug": "zikr-guide-08",
+      "id": "514c5af4-853e-4cc3-a3a8-a54ac868b71b",
+      "title_ar": "الأمانة المهنية: الدين داخل مكان العمل ومفهوم النزاهة الوظيفية",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-08.json"
+    },
+    {
+      "slug": "zikr-article-expansion-18",
+      "id": "53ea2259-1853-54d0-9485-b57841989876",
+      "title_ar": "إدارة الوقت بالعبادة: منهجية عملية لتنظيم يومك",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-18.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-13",
+      "id": "56b8cef3-8e03-4446-b8ba-567fae1792aa",
+      "title_ar": "الرحمة بالحيوان والبيئة: ممارسات يومية لبناء مجتمع واعٍ",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-13.json"
+    },
+    {
+      "slug": "zikr-longform-dhikr-work-balance-20261121",
+      "id": "58fce071-2ad0-40c6-8391-52eed22ebc12",
+      "title_ar": "الذكر والعمل: بناء يوم يجمع العبادة والأمانة",
+      "category_id": "a28d9b3b-f9bd-4801-aa14-01a564cc1b54",
+      "published": true,
+      "file": "content/articles/zikr-longform-dhikr-work-balance-20261121.json"
+    },
+    {
+      "slug": "zikr-auto-0b06d06e79c6e0276fed73fa",
+      "id": "60705932-c0ae-468c-b782-faf724987d11",
+      "title_ar": "من دروس الرحمة والإنصاف في السيرة النبوية: التثبت في الحكم على الآخرين",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-0b06d06e79c6e0276fed73fa.json"
+    },
+    {
+      "slug": "zikr-guide-15",
+      "id": "62b66892-95f4-4be8-b3d8-d8587f7ff9b4",
+      "title_ar": "التواضع مع الحفاظ على الثقة بالنفس: موازنة بين الأدب والاعتزاز",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-15.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-03",
+      "id": "62f850e4-d292-4178-9922-cb0db7738f22",
+      "title_ar": "الصلاة كمرساة لتنظيم اليوم: كيف تحول العبادة إلى إيقاع لحياتك",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-03.json"
+    },
+    {
+      "slug": "zikr-guide-03",
+      "id": "63487571-9388-4031-9ac5-6088b2650174",
+      "title_ar": "التوبة العملية من الندم إلى الإصلاح: منهجية التغيير المستدام",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-03.json"
+    },
+    {
+      "slug": "zikr-auto-c06821384f194d4966ea0d43",
+      "id": "65116842-b618-4915-9e6a-4c13b8bd736b",
+      "title_ar": "امتنان القلب: دعاء الشكر والذكر ومنهج الامتنان",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-c06821384f194d4966ea0d43.json"
+    },
+    {
+      "slug": "zikr-article-expansion-20",
+      "id": "69e0ddc1-44aa-5f65-bbce-df235a2699a6",
+      "title_ar": "مواجهة الشائعات: دليل المسؤولية الرقمية والتحقق من الأخبار",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-20.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-10",
+      "id": "6be6ad19-31d1-4a9d-b4ba-71c16624523c",
+      "title_ar": "كيف تقرأ الحديث النبوي وتتعامل مع المصادر دون أن تضيع في المصطلحات",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-10.json"
+    },
+    {
+      "slug": "zikr-auto-3b59fcb62c92f0c83c404b89",
+      "id": "721dd11c-91b5-4bc8-ad09-9cedf2db98ac",
+      "title_ar": "دروس من قصة نوح عليه السلام: الصبر والثبات في مواجهة التحديات",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-3b59fcb62c92f0c83c404b89.json"
+    },
+    {
+      "slug": "zikr-guide-12",
+      "id": "79271f1b-aa0f-45d6-9aed-3753070b0030",
+      "title_ar": "إدارة الوقت: من قائمة المهام إلى ترتيب الأولويات",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-12.json"
+    },
+    {
+      "slug": "zikr-auto-874afff49706c32343f13dc1",
+      "id": "7a3fb618-0725-4e02-8a3d-ec0f9b77acd1",
+      "title_ar": "الصلاة وذكر الله: كيف تحافظ على حضور قلبك وتستعيد سكينة يومك؟",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-874afff49706c32343f13dc1.json"
+    },
+    {
+      "slug": "zikr-auto-8de32a34608a3c2fc161aa80",
+      "id": "7b7f5461-1f1a-4d7c-9804-40b3f97f63a5",
+      "title_ar": "كيف نتدبر آيات الذكر في القرآن الكريم؟ منهجية عملية للتأمل",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-8de32a34608a3c2fc161aa80.json"
+    },
+    {
+      "slug": "zikr-auto-f3d05628d5e7054e174fca44",
+      "id": "7bb286d3-4399-4416-9aed-f3c7a0cd0bee",
+      "title_ar": "زيد بن ثابت ومهمة جمع القرآن الكريم: توثيق تاريخي ومنهج علمي",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-f3d05628d5e7054e174fca44.json"
+    },
+    {
+      "slug": "zikr-auto-93c91ba0b4857beada3aebc3",
+      "id": "7c3c3373-b27a-4054-95a5-8677bd76fe31",
+      "title_ar": "الاستعاذة بالله: حصن المسلم في مواجهة وساوس النفس والضغوط",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-93c91ba0b4857beada3aebc3.json"
+    },
+    {
+      "slug": "zikr-auto-857602efa2cec944808ab4f4",
+      "id": "7d996235-bc01-4ddf-ae6e-942f9d3822ca",
+      "title_ar": "ذكر الله وطمأنينة القلب: قراءة مسؤولة للآية وأثرها في السكينة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-857602efa2cec944808ab4f4.json"
+    },
+    {
+      "slug": "zikr-guide-11",
+      "id": "7e1c67dd-e189-4148-8345-7919f7bb2930",
+      "title_ar": "حفظ اللسان في زمن السرعة: المسؤولية الأخلاقية في الفضاء الرقمي",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-11.json"
+    },
+    {
+      "slug": "zikr-article-expansion-01",
+      "id": "7eca1ac1-fe96-51ca-9814-ef773cc715be",
+      "title_ar": "التوحيد في حياة المسلم: معانيه العملية وأثره في السلوك والوجدان",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-01.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-07",
+      "id": "7f195815-336a-4be4-ac7e-6b7961e4abd9",
+      "title_ar": "الصيام مدرسة ضبط النفس: رحلة في تهذيب السلوك وتزكية الإرادة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-07.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-11",
+      "id": "7f22e2d6-dcef-4212-9f65-0059e1b144c3",
+      "title_ar": "إدارة الهاتف لحماية وقت العبادة: استعادة السيطرة على البيئة الرقمية",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-11.json"
+    },
+    {
+      "slug": "zikr-auto-c0df6e1e05201f1a5eb8ef0e",
+      "id": "8bde7658-4b1e-4f8a-8033-e0b5f45171fc",
+      "title_ar": "أبو بكر الصديق: نموذج في الصحبة والتوكل والأخذ بالأسباب",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-c0df6e1e05201f1a5eb8ef0e.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-06",
+      "id": "8c12944c-8647-487d-af83-5e2bad05e7d0",
+      "title_ar": "الرحمة بالأهل وصلة الرحم: موازنة بين البر والحدود الصحية",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-06.json"
+    },
+    {
+      "slug": "zikr-guide-25",
+      "id": "8cf1b62c-1d3b-4664-9cea-c727b2a349ff",
+      "title_ar": "العفو مع حفظ الحدود: موازنة بين التسامح والحزم",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-25.json"
+    },
+    {
+      "slug": "zikr-auto-f994c43ec2957e0914aaa6a6",
+      "id": "9e7ed4d3-b4db-4c81-85c3-ce75dd106143",
+      "title_ar": "دعاء السفر: استودع الله رحلتك وكن في معيته",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-f994c43ec2957e0914aaa6a6.json"
+    },
+    {
+      "slug": "zikr-auto-fb7ee50486b818aed928bdb8",
+      "id": "a0f71719-0204-4409-83af-58d775193b05",
+      "title_ar": "دعاء إتمام النور: رحلة العودة إلى الله ومسار الثبات",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-fb7ee50486b818aed928bdb8.json"
+    },
+    {
+      "slug": "zikr-auto-6794a4fdcd6ec3f3c902ab99",
+      "id": "a105b408-8737-4dc1-abe3-8b990d0d82f3",
+      "title_ar": "دعاء مبارك لصلاح بيوتنا: ركائز السكينة والترابط الأسري",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-6794a4fdcd6ec3f3c902ab99.json"
+    },
+    {
+      "slug": "tajweed-beginners-priority",
+      "id": "a127bb39-0cff-4434-b608-74d3901acfbe",
+      "title_ar": "دليل المبتدئ في التجويد: خطوات عملية لإتقان التلاوة",
+      "category_id": "a28d9b3b-f9bd-4801-aa14-01a564cc1b54",
+      "published": true,
+      "file": "content/articles/tajweed-beginners-priority.json"
+    },
+    {
+      "slug": "family-spiritual-routine",
+      "id": "a269d827-b476-4331-8d19-0615428af56d",
+      "title_ar": "بناء بيت يرتبط بالعبادة: منهجية العادات الصغيرة والقدوة الحسنة",
+      "category_id": "a28d9b3b-f9bd-4801-aa14-01a564cc1b54",
+      "published": true,
+      "file": "content/articles/family-spiritual-routine.json"
+    },
+    {
+      "slug": "zikr-auto-39eee58a5e2b6edf41fb0a0e",
+      "id": "a60d5a88-1dc0-4373-a94e-6620473bd264",
+      "title_ar": "حمزة بن عبد المطلب: قوة الحق ونصرة المظلوم في ميزان القيم",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-39eee58a5e2b6edf41fb0a0e.json"
+    },
+    {
+      "slug": "zikr-article-expansion-02",
+      "id": "a8f6135c-a132-5f28-8b36-bbbca377c4be",
+      "title_ar": "كيف نتدبر القرآن الكريم: رحلة في أعماق المعاني والارتباط بالواقع",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-02.json"
+    },
+    {
+      "slug": "zikr-auto-494fd58eb03b882e3cd8fdbc",
+      "id": "ad1be987-3954-4963-99d8-8f50ee8e6161",
+      "title_ar": "الصيام مدرسة لضبط النفس وتغيير السلوك: رؤية تربوية وعملية",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-494fd58eb03b882e3cd8fdbc.json"
+    },
+    {
+      "slug": "zikr-guide-01",
+      "id": "adebfa3d-0222-4639-bc11-4600dec012b4",
+      "title_ar": "التثبت من الأخبار وبناء عادة التحقق",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-01.json"
+    },
+    {
+      "slug": "understanding-digital-qibla",
+      "id": "afc0a83e-81f4-4eaa-b3a3-db8ac6536013",
+      "title_ar": "القبلة من الهاتف: فهم دقة الاتجاه قبل الاعتماد على البوصلة الرقمية",
+      "category_id": "b1811a2a-8ecd-4631-ac59-e7c4653a8d67",
+      "published": true,
+      "file": "content/articles/understanding-digital-qibla.json"
+    },
+    {
+      "slug": "zikr-article-expansion-19",
+      "id": "b181b8dd-d853-59c8-b15c-da34e9b37576",
+      "title_ar": "التواضع والعفو: ركائز العلاقات الإنسانية المستقرة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-19.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-01",
+      "id": "b3720914-d81b-462c-a53d-58b296c05c80",
+      "title_ar": "كيف تبدأ وردًا قرآنيًا ثابتًا دون أن تنقطع",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-01.json"
+    },
+    {
+      "slug": "zikr-auto-ff354721e3147646c47fd326",
+      "id": "b708503d-0f7f-48fb-9eea-82ea52d7cd1b",
+      "title_ar": "منهجية قراءة قصص الأنبياء: كيف نستفيد منها في حياتنا اليومية؟",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-ff354721e3147646c47fd326.json"
+    },
+    {
+      "slug": "zikr-guide-04",
+      "id": "bb06b233-2c59-4479-b1b3-83b23394c3dd",
+      "title_ar": "الصبر كمهارة لإدارة الأزمات",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-04.json"
+    },
+    {
+      "slug": "zikr-article-expansion-12",
+      "id": "be992093-4cdc-5d4b-84ca-5a070f13b197",
+      "title_ar": "الزكاة والعدل المالي: نحو ممارسات واعية ومسؤولة في إدارة الأموال",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-12.json"
+    },
+    {
+      "slug": "zikr-auto-83c7e33076bf7e216c965218",
+      "id": "c0aa745c-0ff4-480f-81f7-ea6f05990a32",
+      "title_ar": "خطوات عملية لتبدأ رحلتك في تعلم التجويد بمهارة وإتقان",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-83c7e33076bf7e216c965218.json"
+    },
+    {
+      "slug": "zikr-auto-197a6bfc926acf551294114f",
+      "id": "c1fc4d79-676f-4a68-b413-94d66150eb89",
+      "title_ar": "دعاء سلامة الصدر ونقاء القلب: طريقك إلى الطمأنينة والسكينة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-197a6bfc926acf551294114f.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-09",
+      "id": "c2383fb3-e518-4c17-9c21-8368f03b2e0e",
+      "title_ar": "الذكاء الاصطناعي وخدمة المحتوى الديني: ضوابط الاستخدام والتحقق",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-09.json"
+    },
+    {
+      "slug": "building-a-daily-dua-practice",
+      "id": "c26421ea-3388-439a-92dc-42391536d159",
+      "title_ar": "الدعاء في الحياة اليومية: بناء عادة صادقة لا قائمة طويلة",
+      "category_id": "a28d9b3b-f9bd-4801-aa14-01a564cc1b54",
+      "published": true,
+      "file": "content/articles/building-a-daily-dua-practice.json"
+    },
+    {
+      "slug": "zikr-auto-ea03d713229ee95ffe5573ce",
+      "id": "c286ddeb-1b7b-4932-86a8-4d252d676dd9",
+      "title_ar": "طالوت وجالوت: دروس في اختيار القادة ومعايير النجاح",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-ea03d713229ee95ffe5573ce.json"
+    },
+    {
+      "slug": "zikr-auto-eb3b31cee29b8aab7c92f2a8",
+      "id": "c3026d34-5e44-4ce3-8735-34ea586a8472",
+      "title_ar": "عمر بن الخطاب: منهجية العدل ومسؤولية الرقابة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-eb3b31cee29b8aab7c92f2a8.json"
+    },
+    {
+      "slug": "zikr-auto-b80591e4d128cec09a3e9929",
+      "id": "c48561ee-199b-4f0b-87de-18204fcda36e",
+      "title_ar": "ذو الكفل عليه السلام: استعراض الآيات القرآنية الكريمة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-b80591e4d128cec09a3e9929.json"
+    },
+    {
+      "slug": "zikr-longform-seerah-source-method-20261121",
+      "id": "c7854331-6c9f-4f13-9bbd-418fc3543b9a",
+      "title_ar": "قراءة السيرة النبوية: كيف نميز النص من الرواية التاريخية؟",
+      "category_id": "85a70cc2-d366-4eba-9fa4-a6abebdde838",
+      "published": true,
+      "file": "content/articles/zikr-longform-seerah-source-method-20261121.json"
+    },
+    {
+      "slug": "zikr-article-expansion-16",
+      "id": "caa18dc3-710a-596d-a40f-73def47aea93",
+      "title_ar": "الحج والعمرة: معاني الرحلة الإيمانية والسلوك القويم",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-article-expansion-16.json"
+    },
+    {
+      "slug": "zikr-auto-bc2a6c13e0231eaf1cdd8cac",
+      "id": "cc059095-27b9-4cb2-9305-dffaa24577b4",
+      "title_ar": "لحظة الحقيقة والمحاسبة: وقفات مع النفس في ضوء القرآن الكريم",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-bc2a6c13e0231eaf1cdd8cac.json"
+    },
+    {
+      "slug": "zikr-guide-18",
+      "id": "cfc2946f-eb1f-4943-b57e-002be56f82de",
+      "title_ar": "الدعاء مع الأخذ بالأسباب: التوازن بين التوكل والعمل",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-18.json"
+    },
+    {
+      "slug": "zikr-guide-16",
+      "id": "d4f1e435-f296-4ab3-b889-f7715a17399e",
+      "title_ar": "الوفاء بالعهد في الحياة الرقمية: ميثاق الكلمة في عصر السرعة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-16.json"
+    },
+    {
+      "slug": "plan-day-around-prayer",
+      "id": "d56aa6c5-db4c-41c1-beaa-905c12175483",
+      "title_ar": "تنظيم اليوم حول الصلاة: نظام بسيط للمهام والراحة والإنتاجية",
+      "category_id": "b1811a2a-8ecd-4631-ac59-e7c4653a8d67",
+      "published": true,
+      "file": "content/articles/plan-day-around-prayer.json"
+    },
+    {
+      "slug": "zikr-auto-34db294f974a9aaf7ff51636",
+      "id": "d59aaaf9-d70f-4da9-be46-9ca6130e21e4",
+      "title_ar": "فضل الذكر في القرآن: معنى التذكر والشكر وأثره في حياة المسلم",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-34db294f974a9aaf7ff51636.json"
+    },
+    {
+      "slug": "seerah-study-method",
+      "id": "d6879485-462e-48b9-8252-9b2dd3eb006a",
+      "title_ar": "كيف تدرس السيرة النبوية دون أن تضيع بين الروايات؟",
+      "category_id": "85a70cc2-d366-4eba-9fa4-a6abebdde838",
+      "published": true,
+      "file": "content/articles/seerah-study-method.json"
+    },
+    {
+      "slug": "zikr-auto-6146570bac2bc454fbffb5a7",
+      "id": "dda7e319-9150-4fdf-964f-d75f1bcee58a",
+      "title_ar": "الذكاء الاصطناعي والمحتوى الديني: أمانة النقل والتحقق",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-6146570bac2bc454fbffb5a7.json"
+    },
+    {
+      "slug": "zikr-auto-9c84fce3668705920193b343",
+      "id": "dee0b4f1-e96a-4ad0-b12b-83e172c3d4e5",
+      "title_ar": "أبو ذر الغفاري.. رحلة البحث عن الحقيقة ومنهج التثبت",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-9c84fce3668705920193b343.json"
+    },
+    {
+      "slug": "digital-discipline-and-worship",
+      "id": "e3c1abcc-f50d-4735-915f-278bee8c69ed",
+      "title_ar": "العبادة في عصر الهاتف: كيف تقلل التشتيت بدل أن تزيده؟",
+      "category_id": "a28d9b3b-f9bd-4801-aa14-01a564cc1b54",
+      "published": true,
+      "file": "content/articles/digital-discipline-and-worship.json"
+    },
+    {
+      "slug": "zikr-auto-bae1588a6ea95ab7ec743ecd",
+      "id": "e4f6b9a3-cd62-45a5-86ed-547d45cb7f76",
+      "title_ar": "ذو الكفل عليه السلام: دروس في التدبر والعمل وتزكية النفس",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-bae1588a6ea95ab7ec743ecd.json"
+    },
+    {
+      "slug": "zikr-guide-22",
+      "id": "e5709043-1bcf-410e-a641-caa81985ddb0",
+      "title_ar": "الصدق مع النفس عند اتخاذ القرارات: ميزان البصيرة والتقوى",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-22.json"
+    },
+    {
+      "slug": "zikr-auto-522303436f1b37ff2cc740af",
+      "id": "e63ae96b-059d-46de-a1fc-4eb50c75bdf9",
+      "title_ar": "أدب الدعاء: بين المأثور وما نصوغه بقلوبنا",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-522303436f1b37ff2cc740af.json"
+    },
+    {
+      "slug": "zikr-guide-20",
+      "id": "e88795f2-1e73-4f61-82d4-9451380b9986",
+      "title_ar": "التربية القرآنية: بناء العادة بدل كثرة الأوامر",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-20.json"
+    },
+    {
+      "slug": "zikr-guide-02",
+      "id": "ea2de98b-1a83-4695-a006-a4c0c7b43ba1",
+      "title_ar": "ورد القرآن: كيف تحافظ على الاستمرار",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-02.json"
+    },
+    {
+      "slug": "zikr-auto-39579f6ac0d54aeff74b17de",
+      "id": "eba10ac4-a851-4bf9-a716-1216c341a9d8",
+      "title_ar": "منهجية القراءة الواعية لقصص الأنبياء في التراث الإسلامي",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-39579f6ac0d54aeff74b17de.json"
+    },
+    {
+      "slug": "zikr-guide-13",
+      "id": "ec0c3228-00ad-467e-bebf-60fa4b71fbe7",
+      "title_ar": "الرحمة بالحيوان والبيئة كخلق يومي: منهج حياة ومسؤولية إنسانية",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-13.json"
+    },
+    {
+      "slug": "zikr-auto-d71eb346cc646aeb23b04562",
+      "id": "ed6fd64d-c407-4080-a229-9fdbe1aecd80",
+      "title_ar": "كيف تبني وردًا قرآنيًا مستمرًا دون انقطاع؟",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-d71eb346cc646aeb23b04562.json"
+    },
+    {
+      "slug": "adhkar-number-and-meaning",
+      "id": "eeabe02e-89f7-484c-a274-2b0c9510200d",
+      "title_ar": "الأذكار بين العدد والمعنى: كيف تستفيد من الاثنين معًا؟",
+      "category_id": "a28d9b3b-f9bd-4801-aa14-01a564cc1b54",
+      "published": true,
+      "file": "content/articles/adhkar-number-and-meaning.json"
+    },
+    {
+      "slug": "zikr-auto-8e387c44cedffa22a42fce1a",
+      "id": "efe9b76a-089b-49c7-a2dc-e7781865f14e",
+      "title_ar": "تأملات في آيات القرآن الكريم: سورة الزخرف ودلالات الساعة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-8e387c44cedffa22a42fce1a.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-12",
+      "id": "f1ee4997-d610-4528-99c4-9c7e3c6d69f3",
+      "title_ar": "العمل الخيري الذي يحفظ كرامة المحتاج",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-12.json"
+    },
+    {
+      "slug": "zakat-digital-guidance",
+      "id": "f2bb56a1-3713-4fca-b432-e2c2772888a7",
+      "title_ar": "الزكاة رقميًا: كيف تجعل الأرقام أوضح دون تبسيط المسألة أكثر من اللازم؟",
+      "category_id": "b1811a2a-8ecd-4631-ac59-e7c4653a8d67",
+      "published": true,
+      "file": "content/articles/zakat-digital-guidance.json"
+    },
+    {
+      "slug": "zikr-auto-ef79776d5857a29e64408b3c",
+      "id": "f486e1fc-94c5-4004-a774-a29d035d4183",
+      "title_ar": "قارون: حين تصبح الثروة اختبارًا",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-ef79776d5857a29e64408b3c.json"
+    },
+    {
+      "slug": "zikr-guide-24",
+      "id": "f78b1ce7-a614-4795-af10-107cb8717ab0",
+      "title_ar": "الرفق في التعليم والنصيحة: منهجية الإصلاح وبناء القلوب",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-24.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-05",
+      "id": "f7c05fc1-ae1e-4ff0-a1e0-2202d2459192",
+      "title_ar": "التوبة كخطة تغيير لا ككلمة عابرة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-05.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-08",
+      "id": "f7c96c1f-0679-490a-a8b1-2517aa35473d",
+      "title_ar": "أخلاق التجارة في المتجر والمنصة الرقمية: ميزان الصدق والأمانة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-08.json"
+    },
+    {
+      "slug": "zikr-guide-09",
+      "id": "f8b98cbc-989f-4ede-b592-9d5e95082a17",
+      "title_ar": "الصدق في التجارة والبيع الإلكتروني: ميزان التعامل في العصر الرقمي",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-09.json"
+    },
+    {
+      "slug": "zikr-guide-06",
+      "id": "f8c550ca-3b57-421f-b7bc-6457bba45ab1",
+      "title_ar": "بر الوالدين في التفاصيل الصغيرة: منهج حياة يومي",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-06.json"
+    },
+    {
+      "slug": "zikr-deep-editorial-04",
+      "id": "f9e4126c-cfb1-45d1-bbe2-efd4e3d10797",
+      "title_ar": "نية العمل الصالح وإتقان المسؤولية: ميزان الإخلاص والجودة",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-deep-editorial-04.json"
+    },
+    {
+      "slug": "verify-religious-information-before-sharing",
+      "id": "fa46336d-6c44-454c-8f97-cd656a35cfff",
+      "title_ar": "كيف تتحقق من معلومة دينية قبل مشاركتها؟ دليل عملي للمستخدم الرقمي",
+      "category_id": "85a70cc2-d366-4eba-9fa4-a6abebdde838",
+      "published": true,
+      "file": "content/articles/verify-religious-information-before-sharing.json"
+    },
+    {
+      "slug": "zikr-auto-a80b8da97500e643b39c4c22",
+      "id": "fad55211-2e79-44d4-883e-5e97c0be3767",
+      "title_ar": "الذكر والشكر: تحويل المعنى إلى سلوك يومي مستدام",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-a80b8da97500e643b39c4c22.json"
+    },
+    {
+      "slug": "zikr-guide-17",
+      "id": "fc733e4b-d2f7-4eea-9ef8-b97fc354b9bd",
+      "title_ar": "الرحمة داخل الأسرة وقت الخلاف: دليل عملي لإدارة الحوار الزوجي",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-17.json"
+    },
+    {
+      "slug": "zikr-auto-beb42df7c56adc0459f76163",
+      "id": "fc814846-ee3d-45e1-b379-59e69a249d0a",
+      "title_ar": "دعاء الحماية من الظلم وأهله: مفاهيم قرآنية وتوجيهات عملية",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-beb42df7c56adc0459f76163.json"
+    },
+    {
+      "slug": "zikr-auto-73fe6c274d6c5f7a56fc9353",
+      "id": "fe5fb6e7-90a9-49e1-903f-17fb9fffd54e",
+      "title_ar": "كيف تبني عادة صالحة وتستمر عليها بذكاء؟",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-73fe6c274d6c5f7a56fc9353.json"
+    },
+    {
+      "slug": "zikr-guide-23",
+      "id": "fe93e27e-50d6-4486-9628-df1556db69b1",
+      "title_ar": "معايير المحتوى الديني المسؤول في الفضاء الرقمي",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-guide-23.json"
+    },
+    {
+      "slug": "how-to-read-hadith-carefully",
+      "id": "ff13e304-c764-440e-b7b8-5a3713b470d8",
+      "title_ar": "دليل الممارسات الرقمية في عرض الحديث الشريف: الفصل بين المتن والشرح",
+      "category_id": "85a70cc2-d366-4eba-9fa4-a6abebdde838",
+      "published": true,
+      "file": "content/articles/how-to-read-hadith-carefully.json"
+    },
+    {
+      "slug": "zikr-auto-a6ea3cac8a6c647582c4aeb5",
+      "id": "ffa129b8-080a-459c-9306-4cb7c71c47c7",
+      "title_ar": "الثقة في وعد الله وقدرته",
+      "category_id": null,
+      "published": true,
+      "file": "content/articles/zikr-auto-a6ea3cac8a6c647582c4aeb5.json"
+    }
+  ]
+}

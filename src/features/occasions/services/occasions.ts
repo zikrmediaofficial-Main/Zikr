@@ -1,0 +1,195 @@
+import { createAdminClient } from "@/lib/supabase/server";
+import { occasionDateFromRow, resolveOccasionDate } from "@/lib/occasions/dates";
+
+export type RelatedLink = {
+  type: string;
+  slug: string;
+  kind: string;
+  weight: number;
+};
+
+export type UpcomingOccasion = {
+  id: string;
+  slug: string;
+  titleAr: string;
+  titleEn: string | null;
+  descriptionAr: string | null;
+  date: string;
+  daysAway: number;
+  reminders: Array<{ daysBefore: number; titleAr: string; remindOn: string | null }>;
+  related: RelatedLink[];
+};
+
+type OccasionRow = {
+  id: string;
+  slug: string;
+  title_ar: string;
+  title_en: string | null;
+  description_ar: string | null;
+  hijri_month: number | null;
+  hijri_day: number | null;
+  gregorian_date: string | null;
+  recurrence: string | null;
+  gregorian_month: number | null;
+  gregorian_day: number | null;
+  weekday: number | null;
+  hijri_day_start: number | null;
+  hijri_day_end: number | null;
+  sort_order: number;
+  occasion_reminders: Array<{ days_before: number; title_ar: string; is_enabled: boolean }>;
+};
+
+type RelationRow = {
+  source_slug: string;
+  target_type: string;
+  target_slug: string;
+  relation_kind: string;
+  weight: number;
+};
+
+function shiftDays(isoDate: string, days: number): string {
+  return new Date(new Date(`${isoDate}T00:00:00Z`).getTime() - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Published occasions happening within `windowDays`, nearest first, each with the published
+ * relations that point at other content. Every recurrence kind resolves through the shared
+ * date resolver, so a weekly or Hijri occasion is as correct here as in the API route.
+ *
+ * Returns an empty list when the catalogue is empty or unreadable; the hub renders a calm
+ * empty state rather than an error page.
+ */
+async function loadUpcomingOccasions(
+  windowDays = 400,
+  limit = 60,
+  now: Date = new Date(),
+): Promise<UpcomingOccasion[]> {
+  {
+    const supabase = createAdminClient();
+    const { data, error } = await supabase
+      .from("occasions")
+      .select(
+        "id,slug,title_ar,title_en,description_ar,hijri_month,hijri_day,gregorian_date,recurrence,gregorian_month,gregorian_day,weekday,hijri_day_start,hijri_day_end,sort_order,occasion_reminders(days_before,title_ar,is_enabled)",
+      )
+      .eq("is_published", true)
+      .order("sort_order", { ascending: true });
+
+    if (error) throw error;
+
+    const rows = (data ?? []) as unknown as OccasionRow[];
+    if (rows.length === 0) return [];
+
+    const resolved = rows
+      .map((row) => {
+        const date = resolveOccasionDate(occasionDateFromRow(row), now);
+        return { row, date };
+      })
+      .filter(
+        (entry) =>
+          entry.date.date !== null &&
+          entry.date.daysAway !== null &&
+          entry.date.daysAway >= 0 &&
+          entry.date.daysAway <= windowDays,
+      )
+      .sort((left, right) => (left.date.daysAway ?? 0) - (right.date.daysAway ?? 0))
+      .slice(0, limit);
+
+    if (resolved.length === 0) return [];
+
+    const slugs = resolved.map((entry) => entry.row.slug);
+    let relations: RelationRow[] = [];
+    try {
+      const { data: relationRows, error: relationError } = await supabase
+        .from("content_relations")
+        .select("source_slug,target_type,target_slug,relation_kind,weight")
+        .eq("source_type", "occasion")
+        .eq("is_published", true)
+        .in("source_slug", slugs)
+        .order("weight", { ascending: false });
+      if (relationError) throw relationError;
+      relations = (relationRows ?? []) as RelationRow[];
+    } catch (relationError) {
+      // Relations are an enhancement; an unreadable relations table must not hide the occasion.
+      console.error("[occasions] published relations unavailable:", relationError);
+    }
+
+    const byOccasion = new Map<string, RelatedLink[]>();
+    for (const relation of relations) {
+      const bucket = byOccasion.get(relation.source_slug) ?? [];
+      bucket.push({
+        type: relation.target_type,
+        slug: relation.target_slug,
+        kind: relation.relation_kind,
+        weight: relation.weight,
+      });
+      byOccasion.set(relation.source_slug, bucket);
+    }
+
+    return resolved.map(({ row, date }) => ({
+      id: row.id,
+      slug: row.slug,
+      titleAr: row.title_ar,
+      titleEn: row.title_en,
+      descriptionAr: row.description_ar,
+      date: date.date as string,
+      daysAway: date.daysAway as number,
+      reminders: (row.occasion_reminders ?? [])
+        .filter((reminder) => reminder.is_enabled)
+        .map((reminder) => ({
+          daysBefore: reminder.days_before,
+          titleAr: reminder.title_ar,
+          remindOn: date.date ? shiftDays(date.date, reminder.days_before) : null,
+        }))
+        .sort((left, right) => left.daysBefore - right.daysBefore),
+      related: (byOccasion.get(row.slug) ?? []).slice(0, 6),
+    }));
+  }
+}
+
+/** The catalogue, or a plain statement that it could not be read. */
+export type OccasionsCatalogue =
+  | { ok: true; occasions: UpcomingOccasion[] }
+  | { ok: false };
+
+/**
+ * Same list, but a failed read is reported as a failure instead of an empty list.
+ * A page must never tell a visitor "there is nothing" when what happened is
+ * "the catalogue could not be read" — the build has no service-role key, so a
+ * prerendered page would otherwise bake that false claim into the HTML.
+ */
+export async function getUpcomingOccasionsState(
+  windowDays = 400,
+  limit = 60,
+  now: Date = new Date(),
+): Promise<OccasionsCatalogue> {
+  try {
+    return { ok: true, occasions: await loadUpcomingOccasions(windowDays, limit, now) };
+  } catch (error) {
+    console.error("[occasions] upcoming catalogue unavailable:", error);
+    return { ok: false };
+  }
+}
+
+/** Back-compat wrapper: callers that only need the list. */
+export async function getUpcomingOccasions(
+  windowDays = 400,
+  limit = 60,
+  now: Date = new Date(),
+): Promise<UpcomingOccasion[]> {
+  const catalogue = await getUpcomingOccasionsState(windowDays, limit, now);
+  return catalogue.ok ? catalogue.occasions : [];
+}
+
+/** Detail route for a related content row, or null when the type has no public page. */
+export function relatedHref(type: string, slug: string): string | null {
+  switch (type) {
+    case "article":
+      return `/articles/${slug}`;
+    case "dua":
+      return `/dua/${slug}`;
+    case "video":
+      return `/videos/${slug}`;
+    default:
+      return null;
+  }
+}

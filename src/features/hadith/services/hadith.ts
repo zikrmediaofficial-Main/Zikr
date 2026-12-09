@@ -1,0 +1,458 @@
+import "server-only";
+
+import { cache } from "react";
+
+import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
+import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
+
+import { getServerEnv } from "@/lib/env";
+import { safeApiFetch } from "@/lib/services/http";
+import { supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { resolveHadithBookName, type Hadith, type HadithBook, type HadithResponse } from "@/features/hadith/types/hadith";
+import {
+  createOfflineHadithSnapshotLoader,
+  getOfflineHadithRowsForBook,
+  normalizeOfflineHadithSnapshot,
+  type OfflineHadithBookRecord,
+} from "@/features/hadith/services/offline-hadith-loader";
+import { shouldFallbackToExternalHadith } from "@/features/hadith/services/database-fallback-policy";
+import type { Locale } from "@/lib/i18n";
+import type { PaginationMeta } from "@/lib/types/common";
+
+const HADITH_API_BASE =
+  getServerEnv().HADITH_API_BASE_URL || "https://ummahapi.com/api/hadith";
+
+const loadOfflineHadithSnapshot = createOfflineHadithSnapshotLoader(async () => {
+  const [books, hadiths] = await Promise.all([
+    readPublicJson<unknown>("offline-content/v1/hadith_books.json"),
+    readPublicJson<unknown>("offline-content/v1/hadith.json"),
+  ]);
+  return normalizeOfflineHadithSnapshot(books, hadiths);
+});
+
+type DbHadithBook = {
+  id: string;
+  slug: string;
+  name_ar: string;
+  name_en: string;
+  hadith_count: number | null;
+  coverage_note?: string | null;
+};
+
+type DbHadith = {
+  hadith_number: string;
+  text_ar: string;
+  text_en: string | null;
+  ref: string | null;
+};
+
+type UmmahCollection = {
+  key?: string;
+  name?: string;
+  arabic_name?: string;
+  total_hadiths?: number;
+};
+
+type UmmahHadith = {
+  id?: string;
+  hadithnumber?: number | string;
+  arabic?: string;
+  text_ar?: string;
+  hadith_english?: string;
+  english?: string;
+  text_en?: string;
+};
+
+type UmmahBooksResponse = {
+  success?: boolean;
+  data?: { collections?: UmmahCollection[] };
+};
+
+type UmmahCollectionResponse = {
+  success?: boolean;
+  data?: {
+    collection?: string;
+    collection_name?: string;
+    page?: number;
+    limit?: number;
+    total?: number;
+    hadiths?: UmmahHadith[];
+  };
+};
+
+type UmmahSingleResponse = {
+  success?: boolean;
+  data?: UmmahHadith;
+};
+
+async function readSupabase<T>(path: string): Promise<T | null> {
+  try {
+    return await supabaseServerAnonRequest<T>(path);
+  } catch (error) {
+    console.error(
+      "[hadith-service] Supabase content read failed; falling back to external API:",
+      error,
+    );
+    return null;
+  }
+}
+
+function mapDbHadithBook(book: DbHadithBook, locale: Locale = "ar"): HadithBook {
+  return {
+    id: book.slug,
+    slug: book.slug,
+    name: locale === "en" && book.name_en ? book.name_en : book.name_ar,
+    nameAr: book.name_ar,
+    nameEn: book.name_en,
+    available: book.hadith_count ?? 0,
+  };
+}
+
+function mapDbHadith(hadith: DbHadith): Hadith {
+  const english = hadith.text_en?.trim() || undefined;
+  return {
+    number: Number.parseInt(hadith.hadith_number, 10),
+    arab: hadith.text_ar,
+    english,
+    contentLocale: english ? "en" : "ar",
+    id: hadith.ref ?? hadith.hadith_number,
+  };
+}
+
+async function getOfflineHadithBooks(locale: Locale): Promise<HadithBook[]> {
+  const snapshot = await loadOfflineHadithSnapshot();
+  return snapshot.books
+    .map((book: OfflineHadithBookRecord) => {
+      const available = snapshot.hadiths.filter(row => row.book_id === book.id).length;
+      return {
+        id: book.slug,
+        slug: book.slug,
+        name: resolveHadithBookName(book.name_ar, book.name_en, locale),
+        nameAr: book.name_ar,
+        nameEn: book.name_en ?? undefined,
+        available,
+      };
+    })
+    .filter(book => book.available > 0);
+}
+
+function makePagination(page: number, limit: number, total: number): PaginationMeta {
+  return {
+    currentPage: page,
+    pageSize: limit,
+    totalItems: total,
+    totalPages: Math.max(1, Math.ceil(total / limit)),
+  };
+}
+
+/** Read the last published, repository-backed snapshot only after a DB transport failure. */
+async function getOfflineHadithBookPage(
+  slug: string,
+  page: number,
+  limit: number,
+  locale: Locale,
+): Promise<HadithResponse<Hadith[]> | null> {
+  try {
+    const safePage = Math.max(1, Math.trunc(page) || 1);
+    const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit) || 20));
+    const snapshot = await loadOfflineHadithSnapshot();
+    const result = getOfflineHadithRowsForBook(snapshot, slug);
+    if (!result) return null;
+    const from = (safePage - 1) * safeLimit;
+    const data = result.rows.slice(from, from + safeLimit).map(row => mapDbHadith(row));
+    if (!data.length) return null;
+    return {
+      name: resolveHadithBookName(result.book.name_ar, result.book.name_en, locale),
+      slug,
+      total: result.rows.length,
+      pagination: makePagination(safePage, safeLimit, result.rows.length),
+      data,
+    };
+  } catch (error) {
+    console.error("[hadith-service] Offline hadith page unavailable:", error);
+    return null;
+  }
+}
+
+async function getOfflineHadithByNumber(
+  slug: string,
+  number: number,
+): Promise<Hadith | null> {
+  try {
+    const snapshot = await loadOfflineHadithSnapshot();
+    const result = getOfflineHadithRowsForBook(snapshot, slug);
+    const row = result?.rows.find(item => Number(item.hadith_number) === number);
+    return row ? mapDbHadith(row) : null;
+  } catch (error) {
+    console.error("[hadith-service] Offline single hadith unavailable:", error);
+    return null;
+  }
+}
+
+async function searchOfflineHadith(query: string): Promise<Hadith[]> {
+  try {
+    const normalizedQuery = normalizeArabicSearchText(query);
+    if (!normalizedQuery) return [];
+    const snapshot = await loadOfflineHadithSnapshot();
+    return snapshot.hadiths
+      .filter(row =>
+        normalizeArabicSearchText(row.text_ar).includes(normalizedQuery) ||
+        Boolean(row.text_en && normalizeArabicSearchText(row.text_en).includes(normalizedQuery)),
+      )
+      .slice(0, 50)
+      .map(row => mapDbHadith(row));
+  } catch (error) {
+    console.error("[hadith-service] Offline hadith search unavailable:", error);
+    return [];
+  }
+}
+
+function mapUmmahBook(book: UmmahCollection, locale: Locale = "ar"): HadithBook | null {
+  const slug = book.key?.trim();
+  if (!slug) return null;
+
+  return {
+    id: slug,
+    slug,
+    name: locale === "en" ? (book.name || book.arabic_name || slug) : (book.arabic_name || book.name || slug),
+    available: Number(book.total_hadiths) || 0,
+  };
+}
+
+function mapUmmahHadith(hadith: UmmahHadith): Hadith | null {
+  const rawNumber = Number(hadith.hadithnumber);
+  const arab = hadith.arabic || hadith.text_ar;
+  const english = hadith.hadith_english || hadith.english || hadith.text_en;
+  if (!Number.isFinite(rawNumber) || !arab) return null;
+
+  const translated = english?.trim() || undefined;
+  return {
+    number: rawNumber,
+    arab,
+    english: translated,
+    contentLocale: translated ? "en" : "ar",
+    id: hadith.id || String(rawNumber),
+  };
+}
+
+async function getUmmahBooks(locale: Locale = "ar"): Promise<HadithBook[]> {
+  const { data, error } = await safeApiFetch<UmmahBooksResponse>(
+    `${HADITH_API_BASE.replace(/\/$/, "")}/collections`,
+  );
+  if (error || !data?.success) return [];
+
+  return (data.data?.collections ?? [])
+    .map((book) => mapUmmahBook(book, locale))
+    .filter((book): book is HadithBook => Boolean(book));
+}
+
+async function getUmmahBook(
+  slug: string,
+  page: number,
+  limit: number,
+  _locale: Locale = "ar",
+): Promise<HadithResponse<Hadith[]> | null> {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    page: String(page),
+  });
+  const { data, error } = await safeApiFetch<UmmahCollectionResponse>(
+    `${HADITH_API_BASE.replace(/\/$/, "")}/${encodeURIComponent(slug)}?${params.toString()}`,
+  );
+  const collection = data?.data;
+  if (error || !data?.success || !collection) return null;
+
+  const mapped = (collection.hadiths ?? [])
+    .map(mapUmmahHadith)
+    .filter((hadith): hadith is Hadith => Boolean(hadith));
+  const total = Number(collection.total) || mapped.length;
+  const pagination: PaginationMeta = {
+    currentPage: Number(collection.page) || page,
+    pageSize: Number(collection.limit) || limit,
+    totalItems: total,
+    totalPages: Math.max(
+      1,
+      Math.ceil(total / (Number(collection.limit) || limit)),
+    ),
+  };
+
+  return {
+    name: collection.collection_name || slug,
+    slug: collection.collection || slug,
+    total,
+    pagination,
+    data: mapped,
+  };
+}
+
+async function getUmmahHadithByNumber(
+  book: string,
+  number: number,
+  _locale: Locale = "ar",
+): Promise<Hadith | null> {
+  const { data, error } = await safeApiFetch<UmmahSingleResponse>(
+    `${HADITH_API_BASE.replace(/\/$/, "")}/${encodeURIComponent(book)}/${number}`,
+  );
+  if (error || !data?.success) return null;
+  return data.data ? mapUmmahHadith(data.data) : null;
+}
+
+export async function getHadithBooks(locale: Locale = "ar"): Promise<HadithBook[]> {
+  const dbBooks = await readSupabase<DbHadithBook[]>(
+    "/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count&order=slug.asc",
+  );
+  if (dbBooks?.length) return dbBooks.map((book) => mapDbHadithBook(book, locale));
+
+  // A null result is a transport/configuration failure, unlike a successful
+  // empty array. In the failure case, prefer the last published local snapshot.
+  if (dbBooks === null) {
+    try {
+      const local = await getOfflineHadithBooks(locale);
+      if (local.length > 0) return local;
+    } catch (error) {
+      console.error("[hadith-service] Offline book catalogue unavailable:", error);
+    }
+  }
+
+  const remote = await getUmmahBooks(locale);
+  return remote.length > 0 ? remote : [];
+}
+
+async function getHadithBookImpl(
+  slug: string,
+  page = 1,
+  limit = 20,
+  locale: Locale = "ar",
+): Promise<HadithResponse<Hadith[]> | null> {
+  const clean = slug.trim();
+  if (!clean) return null;
+
+  const dbBooks = await readSupabase<DbHadithBook[]>(
+    `/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count,coverage_note&slug=eq.${encodeURIComponent(clean)}&limit=1`,
+  );
+  if (dbBooks === null) {
+    const offline = await getOfflineHadithBookPage(clean, page, limit, locale);
+    if (offline) return offline;
+  }
+  if (dbBooks?.[0]) {
+    const from = Math.max(0, (page - 1) * limit);
+    const dbHadiths = await readSupabase<DbHadith[]>(
+      `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref&book_id=eq.${dbBooks[0].id}&published=eq.true&order=hadith_sort.asc,hadith_number.asc&offset=${from}&limit=${limit}`,
+    );
+    const total = dbBooks[0].hadith_count ?? dbHadiths?.length ?? 0;
+    const pagination: PaginationMeta = {
+      currentPage: page,
+      pageSize: limit,
+      totalItems: total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
+
+    if (!shouldFallbackToExternalHadith(dbHadiths)) {
+      const mappedData = dbHadiths.map(mapDbHadith);
+      let remoteByNumber = new Map<number, Hadith>();
+      if (locale === "en" && mappedData.some((hadith) => !hadith.english?.trim())) {
+        const remoteLocalized = await getUmmahBook(clean, page, limit, "en");
+        remoteByNumber = new Map((remoteLocalized?.data ?? []).map((hadith) => [hadith.number, hadith]));
+      }
+      const localizedData = mappedData.map((hadith) => {
+        const remote = remoteByNumber.get(hadith.number);
+        if (locale === "en" && !hadith.english?.trim() && remote?.english?.trim()) {
+          return { ...hadith, english: remote.english, contentLocale: "en" as const };
+        }
+        return hadith;
+      });
+      return {
+        name: locale === "en" && dbBooks[0].name_en ? dbBooks[0].name_en : dbBooks[0].name_ar,
+        slug: dbBooks[0].slug,
+        total,
+        pagination,
+        coverageNote: dbBooks[0].coverage_note?.trim() || undefined,
+        data: localizedData,
+      };
+    }
+
+    const offline = await getOfflineHadithBookPage(clean, page, limit, locale);
+    if (offline) return offline;
+
+    const remoteLocalized = await getUmmahBook(clean, page, limit, locale);
+    if (remoteLocalized) return remoteLocalized;
+  }
+
+  return getUmmahBook(clean, page, limit, locale);
+}
+
+async function getHadithByNumberImpl(
+  book: string,
+  number: number,
+  locale: Locale = "ar",
+): Promise<Hadith | null> {
+  if (!book.trim() || number < 1) return null;
+
+  const dbBooks = await readSupabase<Pick<DbHadithBook, "id">[]>(
+    `/rest/v1/hadith_books?select=id&slug=eq.${encodeURIComponent(book)}&limit=1`,
+  );
+  if (dbBooks === null) {
+    const offline = await getOfflineHadithByNumber(book, number);
+    if (offline) return offline;
+  }
+  if (dbBooks?.[0]) {
+    const dbHadiths = await readSupabase<DbHadith[]>(
+      `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref&book_id=eq.${dbBooks[0].id}&hadith_number=eq.${number}&published=eq.true&limit=1`,
+    );
+    if (!shouldFallbackToExternalHadith(dbHadiths)) {
+      if (!dbHadiths[0]) return null;
+      const mapped = mapDbHadith(dbHadiths[0]);
+      if (locale === "en" && !mapped.english?.trim()) {
+        const remote = await getUmmahHadithByNumber(book, number, "en");
+        if (remote?.english?.trim()) {
+          return { ...mapped, english: remote.english, contentLocale: "en" };
+        }
+      }
+      return mapped;
+    }
+    const offline = await getOfflineHadithByNumber(book, number);
+    if (offline) return offline;
+  }
+
+  return getUmmahHadithByNumber(book, number, locale);
+}
+
+export async function searchHadith(query: string, locale: Locale = "ar"): Promise<Hadith[]> {
+  const q = query.trim();
+  if (!q) return [];
+
+  const safeQuery = normalizeArabicSearchText(q).slice(0, 100);
+  if (!safeQuery) return [];
+  const dbHadiths = await readSupabase<DbHadith[]>(
+    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref&published=eq.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
+  );
+  if (!shouldFallbackToExternalHadith(dbHadiths)) {
+    // A successful empty DB result is authoritative: do not query the external
+    // catalogue or stale offline snapshot, which could re-expose hidden content.
+    return dbHadiths.map(mapDbHadith);
+  }
+
+  const offlineMatches = await searchOfflineHadith(q);
+  if (offlineMatches.length > 0) return offlineMatches;
+
+  const books = await getHadithBooks(locale);
+  const seedBooks = books.slice(0, 3);
+  const normalizedQuery = normalizeArabicSearchText(q);
+  const collections = await Promise.all(
+    seedBooks.map(book => getHadithBook(book.id, 1, 50, locale)),
+  );
+  return collections
+    .flatMap(collection => collection?.data ?? [])
+    .filter((item) => {
+      const haystack = locale === "en" ? item.english : item.arab;
+      return Boolean(
+        haystack && normalizeArabicSearchText(haystack).includes(normalizedQuery),
+      ) || item.id?.toLowerCase().includes(q.toLowerCase());
+    });
+}
+
+// generateMetadata and the page body ask for the same book and hadith, so without
+// per-request memoization one hadith view makes four Supabase round trips where two
+// will do. cache() scopes the memoization to a single request and never across them.
+export const getHadithBook = cache(getHadithBookImpl);
+export const getHadithByNumber = cache(getHadithByNumberImpl);

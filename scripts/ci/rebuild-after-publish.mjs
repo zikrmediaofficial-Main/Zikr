@@ -1,0 +1,211 @@
+#!/usr/bin/env node
+/**
+ * Rebuild the site after the content publisher actually publishes something.
+ *
+ * The site is served from prerendered assets, and nothing in the content pipeline
+ * deploys: publish-site-content writes rows and stops. Without this step a page
+ * published at 03:00 stays frozen at whatever the last build saw.
+ *
+ * Three guards, because a rebuild loop is how this goes wrong:
+ *   1. Never stack deploys. If a deploy is queued or running, skip.
+ *   2. Never retry a failed deploy from here.
+ *   3. Never alarm on every tick. A failed deploy is reported once, and again only
+ *      when a new publish is waiting on it. An alarm that fires every fifteen
+ *      minutes is noise people learn to ignore.
+ */
+
+import { appendFileSync, readFileSync } from "node:fs";
+
+export const ACTIVE_STATUSES = ["queued", "in_progress", "requested", "waiting", "pending"];
+
+/**
+ * The publisher prints one line: [publish-site-content] {"batchSize":20,"claimed":0,"published":0}
+ * Returns the last published count it reported, or 0 when there is none.
+ */
+export function publishedCountFromLog(text) {
+  if (typeof text !== "string") return 0;
+  const lines = text.split(/\r?\n/);
+  let published = 0;
+  for (const line of lines) {
+    const at = line.indexOf("[publish-site-content]");
+    if (at === -1) continue;
+    const json = line.slice(at + "[publish-site-content]".length).trim();
+    try {
+      const parsed = JSON.parse(json);
+      if (typeof parsed.published === "number" && Number.isFinite(parsed.published)) {
+        published = parsed.published;
+      }
+    } catch {
+      // A malformed line is not a publish count; keep looking.
+    }
+  }
+  return published;
+}
+
+function finishedAt(run) {
+  return new Date(run.updated_at ?? run.created_at ?? 0).getTime();
+}
+
+/**
+ * Decide what this publisher run should do about the deploy.
+ * `deploys` is the deploy workflow's run list, newest first, as GitHub returns it.
+ * `previousRun` is the publisher's own previous run, so a failure that was already
+ * reported is not reported again.
+ */
+export function decideDeploy({ published, deploys = [], previousRun = null }) {
+  const active = deploys.find(run => ACTIVE_STATUSES.includes(run.status));
+  if (active) {
+    return {
+      action: "skip",
+      reason: `a deploy is already ${active.status} (run ${active.id}); not queueing another`,
+      run: active,
+    };
+  }
+
+  const finished = deploys.filter(run => run.status === "completed" && run.conclusion);
+  const last = finished[0];
+  if (last && last.conclusion !== "success") {
+    const previousReported =
+      previousRun &&
+      previousRun.status === "completed" &&
+      previousRun.conclusion === "failure" &&
+      new Date(previousRun.created_at ?? 0).getTime() >= finishedAt(last);
+
+    if (published > 0 || !previousReported) {
+      return {
+        action: "alarm",
+        reason: `the last deploy finished ${last.conclusion} (run ${last.id}); not retrying it from a publisher tick`,
+        run: last,
+        alreadyReported: Boolean(previousReported),
+      };
+    }
+
+    return {
+      action: "skip",
+      reason: `the failed deploy (run ${last.id}) was already reported; waiting for a fix, a successful deploy or new content`,
+      run: last,
+    };
+  }
+
+  if (!(published > 0)) {
+    return { action: "skip", reason: "nothing published in this run, so the site is still current" };
+  }
+
+  return {
+    action: "dispatch",
+    reason: `published ${published} item${published === 1 ? "" : "s"}; rebuilding so the pages show them`,
+  };
+}
+
+function appendSummary(text) {
+  const path = process.env.GITHUB_STEP_SUMMARY;
+  if (!path) return;
+  try {
+    appendFileSync(path, text + "\n");
+  } catch {
+    // A missing summary file must never fail the run.
+  }
+}
+
+async function github(path, init = {}) {
+  const token = process.env.GH_TOKEN;
+  if (!token) throw new Error("GH_TOKEN is not set");
+  const response = await fetch(`https://api.github.com${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(init.headers ?? {}),
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`${init.method ?? "GET"} ${path} -> ${response.status} ${await response.text()}`);
+  }
+  return response;
+}
+
+async function main() {
+  const repo = process.env.GITHUB_REPOSITORY;
+  const branch = process.env.PRODUCTION_BRANCH || "feat/mushaf-604";
+  const deployWorkflow = process.env.DEPLOY_WORKFLOW || "deploy-cloudflare.yml";
+  const publisherWorkflow = process.env.PUBLISHER_WORKFLOW || "publish-site-content.yml";
+  const logPath = process.env.PUBLISH_LOG || "/tmp/publish.log";
+  const currentRunId = process.env.GITHUB_RUN_ID;
+  if (!repo) throw new Error("GITHUB_REPOSITORY is not set");
+
+  let log = "";
+  try {
+    log = readFileSync(logPath, "utf8");
+  } catch {
+    // No log means no publish count; treat it as nothing published.
+  }
+  const published = publishedCountFromLog(log);
+
+  const deployRuns = await github(
+    `/repos/${repo}/actions/workflows/${deployWorkflow}/runs?branch=${encodeURIComponent(branch)}&per_page=10`,
+  ).then(response => response.json());
+
+  let previousRun = null;
+  try {
+    const own = await github(`/repos/${repo}/actions/workflows/${publisherWorkflow}/runs?per_page=10`).then(response =>
+      response.json(),
+    );
+    previousRun = (own.workflow_runs ?? []).find(run => String(run.id) !== String(currentRunId)) ?? null;
+  } catch {
+    // Without the previous run we cannot tell a repeat alarm; report it.
+    previousRun = null;
+  }
+
+  const decision = decideDeploy({ published, deploys: deployRuns.workflow_runs ?? [], previousRun });
+  console.log(`[rebuild-after-publish] published=${published} action=${decision.action}: ${decision.reason}`);
+
+  if (decision.action === "alarm") {
+    const heading = decision.alreadyReported ? "Deploy still needs a human" : "Deploy needs a human";
+    appendSummary(
+      `### ${heading}\n\nThe last deploy on ${branch} finished ${decision.run.conclusion}: ${decision.run.html_url}\nThe publisher will not retry it. Published content is not live until that deploy succeeds.`,
+    );
+    console.error(
+      `::error::Last deploy on ${branch} finished ${decision.run.conclusion} (${decision.run.html_url}). Not retrying from a publisher tick; fix the deploy and push.`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  if (decision.action === "skip") {
+    appendSummary(`### No rebuild\n\n${decision.reason}`);
+    return;
+  }
+
+  if (process.env.DRY_RUN === "1") {
+    console.log(`[rebuild-after-publish] DRY_RUN=1, would dispatch ${deployWorkflow} on ${branch}`);
+    return;
+  }
+
+  await github(`/repos/${repo}/actions/workflows/${deployWorkflow}/dispatches`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ref: branch }),
+  });
+
+  // Best effort: name the run we just started so the summary is clickable.
+  let url = "";
+  try {
+    const after = await github(
+      `/repos/${repo}/actions/workflows/${deployWorkflow}/runs?branch=${encodeURIComponent(branch)}&per_page=1`,
+    ).then(response => response.json());
+    url = after.workflow_runs?.[0]?.html_url ?? "";
+  } catch {
+    // The dispatch already succeeded; a missing link is not a failure.
+  }
+  console.log(`[rebuild-after-publish] dispatched ${deployWorkflow} on ${branch}${url ? ` (${url})` : ""}`);
+  appendSummary(`### Rebuild dispatched\n\n${decision.reason}\n${url ? `Deploy run: ${url}` : ""}`);
+}
+
+const invokedDirectly = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+if (invokedDirectly) {
+  main().catch(error => {
+    console.error(`::error::${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  });
+}

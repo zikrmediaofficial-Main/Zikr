@@ -1,0 +1,736 @@
+{
+  "routes": [
+    {
+      "path": "/"
+    },
+    {
+      "path": "/about"
+    },
+    {
+      "path": "/adhkar"
+    },
+    {
+      "path": "/admin"
+    },
+    {
+      "path": "/admin/analytics"
+    },
+    {
+      "path": "/admin/android"
+    },
+    {
+      "path": "/admin/audio"
+    },
+    {
+      "path": "/admin/audio/adhan"
+    },
+    {
+      "path": "/admin/audio/quran"
+    },
+    {
+      "path": "/admin/audio/tts"
+    },
+    {
+      "path": "/admin/audit"
+    },
+    {
+      "path": "/admin/automation"
+    },
+    {
+      "path": "/admin/battles"
+    },
+    {
+      "path": "/admin/categories"
+    },
+    {
+      "path": "/admin/content"
+    },
+    {
+      "path": "/admin/editorial"
+    },
+    {
+      "path": "/admin/free-tier"
+    },
+    {
+      "path": "/admin/health"
+    },
+    {
+      "path": "/admin/kids"
+    },
+    {
+      "path": "/admin/kids/analytics"
+    },
+    {
+      "path": "/admin/kids/assets"
+    },
+    {
+      "path": "/admin/kids/content"
+    },
+    {
+      "path": "/admin/kids/games"
+    },
+    {
+      "path": "/admin/kids/levels"
+    },
+    {
+      "path": "/admin/knowledge"
+    },
+    {
+      "path": "/admin/library"
+    },
+    {
+      "path": "/admin/memory"
+    },
+    {
+      "path": "/admin/notifications"
+    },
+    {
+      "path": "/admin/occasions"
+    },
+    {
+      "path": "/admin/omnis"
+    },
+    {
+      "path": "/admin/omnis/agents"
+    },
+    {
+      "path": "/admin/omnis/cloud"
+    },
+    {
+      "path": "/admin/omnis/code"
+    },
+    {
+      "path": "/admin/omnis/database"
+    },
+    {
+      "path": "/admin/omnis/experience"
+    },
+    {
+      "path": "/admin/omnis/growth"
+    },
+    {
+      "path": "/admin/omnis/pages"
+    },
+    {
+      "path": "/admin/omnis/project"
+    },
+    {
+      "path": "/admin/omnis/push"
+    },
+    {
+      "path": "/admin/omnis/studio"
+    },
+    {
+      "path": "/admin/omnis/video-pipeline"
+    },
+    {
+      "path": "/admin/omnis/workflows"
+    },
+    {
+      "path": "/admin/prophets"
+    },
+    {
+      "path": "/admin/queues"
+    },
+    {
+      "path": "/admin/relations"
+    },
+    {
+      "path": "/admin/release"
+    },
+    {
+      "path": "/admin/reminders"
+    },
+    {
+      "path": "/admin/search"
+    },
+    {
+      "path": "/admin/sections"
+    },
+    {
+      "path": "/admin/secrets"
+    },
+    {
+      "path": "/admin/security"
+    },
+    {
+      "path": "/admin/security/step-up"
+    },
+    {
+      "path": "/admin/seo"
+    },
+    {
+      "path": "/admin/settings"
+    },
+    {
+      "path": "/admin/site-audio"
+    },
+    {
+      "path": "/admin/social"
+    },
+    {
+      "path": "/admin/social/written-studio"
+    },
+    {
+      "path": "/admin/sources"
+    },
+    {
+      "path": "/admin/users"
+    },
+    {
+      "path": "/admin/video"
+    },
+    {
+      "path": "/admin/video/assets"
+    },
+    {
+      "path": "/admin/video/clips"
+    },
+    {
+      "path": "/admin/video/performance"
+    },
+    {
+      "path": "/admin/video/qa"
+    },
+    {
+      "path": "/admin/video/requests"
+    },
+    {
+      "path": "/admin/video/review"
+    },
+    {
+      "path": "/admin/video/scripts"
+    },
+    {
+      "path": "/admin/video/sources"
+    },
+    {
+      "path": "/admin/video/studio"
+    },
+    {
+      "path": "/admin/video/studio/curated"
+    },
+    {
+      "path": "/admin/video/templates"
+    },
+    {
+      "path": "/admin/video/visuals"
+    },
+    {
+      "path": "/admin/video/voices"
+    },
+    {
+      "path": "/articles"
+    },
+    {
+      "path": "/articles/:slug"
+    },
+    {
+      "path": "/audio"
+    },
+    {
+      "path": "/auth/forgot"
+    },
+    {
+      "path": "/auth/login"
+    },
+    {
+      "path": "/auth/register"
+    },
+    {
+      "path": "/auth/reset"
+    },
+    {
+      "path": "/battles"
+    },
+    {
+      "path": "/battles/:slug"
+    },
+    {
+      "path": "/companions"
+    },
+    {
+      "path": "/companions/:slug"
+    },
+    {
+      "path": "/competitions"
+    },
+    {
+      "path": "/conquests"
+    },
+    {
+      "path": "/conquests/:slug"
+    },
+    {
+      "path": "/contact"
+    },
+    {
+      "path": "/content/:slug"
+    },
+    {
+      "path": "/data-deletion"
+    },
+    {
+      "path": "/dua"
+    },
+    {
+      "path": "/dua/:slug"
+    },
+    {
+      "path": "/duas"
+    },
+    {
+      "path": "/editorial-policy"
+    },
+    {
+      "path": "/en"
+    },
+    {
+      "path": "/en/about"
+    },
+    {
+      "path": "/en/adhkar"
+    },
+    {
+      "path": "/en/articles"
+    },
+    {
+      "path": "/en/articles/:slug"
+    },
+    {
+      "path": "/en/audio"
+    },
+    {
+      "path": "/en/battles"
+    },
+    {
+      "path": "/en/battles/:slug"
+    },
+    {
+      "path": "/en/companions"
+    },
+    {
+      "path": "/en/companions/:slug"
+    },
+    {
+      "path": "/en/competitions"
+    },
+    {
+      "path": "/en/conquests"
+    },
+    {
+      "path": "/en/conquests/:slug"
+    },
+    {
+      "path": "/en/contact"
+    },
+    {
+      "path": "/en/content/:slug"
+    },
+    {
+      "path": "/en/data-deletion"
+    },
+    {
+      "path": "/en/dua"
+    },
+    {
+      "path": "/en/dua/:slug"
+    },
+    {
+      "path": "/en/duas"
+    },
+    {
+      "path": "/en/editorial-policy"
+    },
+    {
+      "path": "/en/faq"
+    },
+    {
+      "path": "/en/favorites"
+    },
+    {
+      "path": "/en/hadith"
+    },
+    {
+      "path": "/en/hadith/:book"
+    },
+    {
+      "path": "/en/hadith/:book/:id"
+    },
+    {
+      "path": "/en/kids"
+    },
+    {
+      "path": "/en/kids/:slug"
+    },
+    {
+      "path": "/en/kids/achievements"
+    },
+    {
+      "path": "/en/kids/adventures"
+    },
+    {
+      "path": "/en/kids/audio"
+    },
+    {
+      "path": "/en/kids/games"
+    },
+    {
+      "path": "/en/kids/parent-dashboard"
+    },
+    {
+      "path": "/en/kids/progress"
+    },
+    {
+      "path": "/en/kids/puzzle"
+    },
+    {
+      "path": "/en/kids/videos"
+    },
+    {
+      "path": "/en/kids/videos/:slug"
+    },
+    {
+      "path": "/en/knowledge"
+    },
+    {
+      "path": "/en/lessons"
+    },
+    {
+      "path": "/en/lessons/:track"
+    },
+    {
+      "path": "/en/lessons/:track/:slug"
+    },
+    {
+      "path": "/en/library"
+    },
+    {
+      "path": "/en/memorization"
+    },
+    {
+      "path": "/en/mushaf"
+    },
+    {
+      "path": "/en/mushaf/:page"
+    },
+    {
+      "path": "/en/occasions"
+    },
+    {
+      "path": "/en/offline-library"
+    },
+    {
+      "path": "/en/p/:slug"
+    },
+    {
+      "path": "/en/plans"
+    },
+    {
+      "path": "/en/platform"
+    },
+    {
+      "path": "/en/poetry"
+    },
+    {
+      "path": "/en/prayer-times"
+    },
+    {
+      "path": "/en/privacy"
+    },
+    {
+      "path": "/en/profile"
+    },
+    {
+      "path": "/en/prophets"
+    },
+    {
+      "path": "/en/prophets/:slug"
+    },
+    {
+      "path": "/en/qibla"
+    },
+    {
+      "path": "/en/quran"
+    },
+    {
+      "path": "/en/quran/:surah"
+    },
+    {
+      "path": "/en/quran/:surah/:ayah"
+    },
+    {
+      "path": "/en/radio"
+    },
+    {
+      "path": "/en/ramadan"
+    },
+    {
+      "path": "/en/reciters"
+    },
+    {
+      "path": "/en/reciters/:slug"
+    },
+    {
+      "path": "/en/scholars"
+    },
+    {
+      "path": "/en/scholars/:slug"
+    },
+    {
+      "path": "/en/search"
+    },
+    {
+      "path": "/en/sections"
+    },
+    {
+      "path": "/en/sections/:group"
+    },
+    {
+      "path": "/en/seerah"
+    },
+    {
+      "path": "/en/seerah/:slug"
+    },
+    {
+      "path": "/en/settings"
+    },
+    {
+      "path": "/en/spiritual-ai"
+    },
+    {
+      "path": "/en/stories"
+    },
+    {
+      "path": "/en/stories/:slug"
+    },
+    {
+      "path": "/en/tafsir"
+    },
+    {
+      "path": "/en/tafsir/:juz"
+    },
+    {
+      "path": "/en/tasbeeh"
+    },
+    {
+      "path": "/en/tawasheeh"
+    },
+    {
+      "path": "/en/terms"
+    },
+    {
+      "path": "/en/topics"
+    },
+    {
+      "path": "/en/videos"
+    },
+    {
+      "path": "/en/videos/:slug"
+    },
+    {
+      "path": "/en/wird"
+    },
+    {
+      "path": "/en/youtube"
+    },
+    {
+      "path": "/en/zakat"
+    },
+    {
+      "path": "/faq"
+    },
+    {
+      "path": "/favorites"
+    },
+    {
+      "path": "/hadith"
+    },
+    {
+      "path": "/hadith/:book"
+    },
+    {
+      "path": "/hadith/:book/:id"
+    },
+    {
+      "path": "/kids"
+    },
+    {
+      "path": "/kids/:slug"
+    },
+    {
+      "path": "/kids/achievements"
+    },
+    {
+      "path": "/kids/adventures"
+    },
+    {
+      "path": "/kids/audio"
+    },
+    {
+      "path": "/kids/games"
+    },
+    {
+      "path": "/kids/parent-dashboard"
+    },
+    {
+      "path": "/kids/progress"
+    },
+    {
+      "path": "/kids/puzzle"
+    },
+    {
+      "path": "/kids/videos"
+    },
+    {
+      "path": "/kids/videos/:slug"
+    },
+    {
+      "path": "/knowledge"
+    },
+    {
+      "path": "/lessons"
+    },
+    {
+      "path": "/lessons/:track"
+    },
+    {
+      "path": "/lessons/:track/:slug"
+    },
+    {
+      "path": "/library"
+    },
+    {
+      "path": "/memorization"
+    },
+    {
+      "path": "/mushaf"
+    },
+    {
+      "path": "/mushaf/:page"
+    },
+    {
+      "path": "/occasions"
+    },
+    {
+      "path": "/offline-library"
+    },
+    {
+      "path": "/p/:slug"
+    },
+    {
+      "path": "/plans"
+    },
+    {
+      "path": "/platform"
+    },
+    {
+      "path": "/poetry"
+    },
+    {
+      "path": "/prayer-times"
+    },
+    {
+      "path": "/privacy"
+    },
+    {
+      "path": "/profile"
+    },
+    {
+      "path": "/prophets"
+    },
+    {
+      "path": "/prophets/:slug"
+    },
+    {
+      "path": "/qibla"
+    },
+    {
+      "path": "/quran"
+    },
+    {
+      "path": "/quran/:surah"
+    },
+    {
+      "path": "/quran/:surah/:ayah"
+    },
+    {
+      "path": "/radio"
+    },
+    {
+      "path": "/ramadan"
+    },
+    {
+      "path": "/reciters"
+    },
+    {
+      "path": "/reciters/:slug"
+    },
+    {
+      "path": "/scholars"
+    },
+    {
+      "path": "/scholars/:slug"
+    },
+    {
+      "path": "/search"
+    },
+    {
+      "path": "/sections"
+    },
+    {
+      "path": "/sections/:group"
+    },
+    {
+      "path": "/seerah"
+    },
+    {
+      "path": "/seerah/:slug"
+    },
+    {
+      "path": "/settings"
+    },
+    {
+      "path": "/spiritual-ai"
+    },
+    {
+      "path": "/stories"
+    },
+    {
+      "path": "/stories/:slug"
+    },
+    {
+      "path": "/tafsir"
+    },
+    {
+      "path": "/tafsir/:juz"
+    },
+    {
+      "path": "/tasbeeh"
+    },
+    {
+      "path": "/tawasheeh"
+    },
+    {
+      "path": "/terms"
+    },
+    {
+      "path": "/topics"
+    },
+    {
+      "path": "/videos"
+    },
+    {
+      "path": "/videos/:slug"
+    },
+    {
+      "path": "/wird"
+    },
+    {
+      "path": "/youtube"
+    },
+    {
+      "path": "/zakat"
+    }
+  ]
+}
