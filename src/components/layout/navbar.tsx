@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Download, Settings } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { MobileNav } from "./mobile-nav";
@@ -49,19 +50,23 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
           instead of the viewport (the menu then opened behind the header strip). */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-brand-emeraldDeep/95 backdrop-blur-md" />
       <Container className="flex min-h-16 items-center justify-between gap-3 py-2">
+        {/* The header mark is the Shamsa lockup itself, not a word set in the site font: the
+            star and the Kufi wordmark are the brand, and setting the name as text left the mark
+            out of the one place it is seen most. Sized by width inside the same min-h-16 row, so
+            the header keeps its height and nothing below it moves. */}
         <Link
           href="/"
           className="group flex shrink-0 items-center gap-2"
           aria-label={isEnglish ? "ZIKR - Home" : "ذِكرٌ - الرئيسية"}
         >
-          <span className="text-2xl font-bold tracking-tight text-brand-gold transition-opacity group-hover:opacity-80">
-            {isEnglish ? "ZIKR" : "ذِكرٌ"}
-          </span>
-          {isEnglish ? null : (
-            <span className="hidden pt-1 font-mono text-xs tracking-widest text-brand-gold/55 sm:block">
-              ZIKR
-            </span>
-          )}
+          <Image
+            src="/branding/zikr-logo-lockup-reversed.png"
+            alt={isEnglish ? "ZIKR" : "ذِكرٌ"}
+            width={150}
+            height={40}
+            priority
+            className="h-9 w-auto max-w-[150px] object-contain transition-opacity group-hover:opacity-80 sm:h-10"
+          />
         </Link>
 
         <LanguageAwareNav links={visibleLinks} />
