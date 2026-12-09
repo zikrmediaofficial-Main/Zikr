@@ -23,7 +23,7 @@ assert.ok(releaseManager.includes("sign-android-release-tag.yml"), "Admin releas
 assert.ok(!releaseManager.includes('"/git/tags"'), "Admin release manager must never create an unsigned tag through the REST API");
 assert.ok(!releaseManager.includes('"/git/refs"'), "Admin release manager must never publish a tag ref directly");
 assert.ok(!releaseManager.includes('"/releases"'), "Admin release manager must not create a draft before signature verification");
-assert.ok(releaseManager.includes('const REPO = process.env.GITHUB_REPOSITORY?.trim() || "zikrmediaofficiall/Zikr";'), "Admin release manager must use the canonical repository");
+assert.ok(releaseManager.includes('const REPO = process.env.GITHUB_REPOSITORY?.trim() || "zikrmediaofficial-Main/Zikr";'), "Admin release manager must use the canonical repository");
 assert.equal(releaseAction.includes("SIGNED_RELEASE_BLOCKER"), false, "Admin release action must no longer contain the permanent hard-coded blocker");
 assert.ok(releaseAction.includes("prepareAndroidRelease"), "Android release action must invoke the canonical release manager");
 assert.ok(releaseAction.includes("getAndroidReleaseSigningPreflightStatus"), "Android release action must enforce the signing preflight");
@@ -60,7 +60,7 @@ assert.ok(androidTagSigningWorkflow.includes('GITHUB_REF_NAME#android-release-si
 assert.ok(androidTagSigningWorkflow.includes("Release commit is not the current main HEAD"), "Branch-triggered signing must bind the signed tag to the exact current main commit");
 assert.ok(androidTagSigningWorkflow.includes("Verify protected Android Git-tag signing configuration"), "Tag signing must require a successful preflight for the exact release commit");
 assert.ok(androidTagSigningWorkflow.includes("checks: read"), "Tag signing must have read-only permission to verify the exact-commit preflight result");
-assert.ok(androidTagSigningWorkflow.includes("github.actor == 'zikrmediaofficiall'"), "Push-triggered signing must be restricted to the repository owner identity");
+assert.ok(androidTagSigningWorkflow.includes("github.actor == 'zikrmediaofficial-Main'"), "Push-triggered signing must be restricted to the repository owner identity");
 
 
 const androidCircle = read(".circleci/config.yml");
@@ -107,7 +107,7 @@ assert.ok(recoveryDispatch.includes("getCombinedStatusForRef"), "Dispatched reco
 assert.ok(recoveryDispatch.includes("  statuses: read"), "Android recovery must have read permission for CircleCI commit statuses");
 assert.ok(recoveryDispatch.includes("  actions: write"), "Android recovery must have permission to dispatch the guarded publisher");
 assert.ok(recoveryDispatch.includes("  contents: write"), "owner-only Android recovery must have push visibility to inspect the private draft release");
-assert.ok(recoveryDispatch.includes("github.actor == 'zikrmediaofficiall'"), "Android recovery write visibility must be restricted to the canonical repository owner");
+assert.ok(recoveryDispatch.includes("github.actor == 'zikrmediaofficial-Main'"), "Android recovery write visibility must be restricted to the canonical repository owner");
 assert.ok(recoveryDispatch.includes("isPushRecoveryTrigger") && recoveryDispatch.includes("source_commit: sourceSha"), "only the owner-restricted dispatcher may invoke main publisher with the exact signed tag SHA");
 assert.ok(recoveryDispatch.includes("android-release-dispatch-v*"), "Android recovery must retain an owner-only push fallback for an already-built exact release");
 assert.ok(recoveryDispatch.includes("sourceSha !== eventSha") && recoveryDispatch.includes("isPushRecoveryTrigger"), "manual and push recovery paths must bind publication to the immutable tag target rather than the trigger commit");
@@ -248,7 +248,7 @@ assert.ok(recoveryDispatch.includes('const isTagDispatch = context.ref === "refs
 assert.ok(recoveryDispatch.includes('ref: isPushRecoveryTrigger ? "main" : (isTagDispatch ? tag : recoveryBranch)') && recoveryDispatch.includes("source_commit: sourceSha"), "owner-only recovery must run the latest publisher from main while passing the exact immutable tag source SHA");
 
 
-assert.ok(circle.includes('REPOSITORY="zikrmediaofficiall/Zikr"') && circle.includes('https://github.com/${REPOSITORY}/releases/download/'), "CircleCI Android release metadata must use GitHub Releases in the canonical repository");
+assert.ok(circle.includes('REPOSITORY="zikrmediaofficial-Main/Zikr"') && circle.includes('https://github.com/${REPOSITORY}/releases/download/'), "CircleCI Android release metadata must use GitHub Releases in the canonical repository");
 const androidJob =
   circle.match(/^  android-rebuild:\n([\s\S]*?)(?=^  [a-z0-9_-]+:\n|^workflows:\n)/m)?.[1] ?? "";
 assert.match(

@@ -8,7 +8,8 @@
 
 ## Current project control — 2026-11-21
 
-- Canonical source repository: `zikrofficial-X/Zikr`; the authenticated GitHub identity is `zikrofficial-X` and has repository Admin permission.
+- Canonical source repository: `zikrmediaofficial-Main/Zikr` (private); the authenticated GitHub identity is `zikrmediaofficial-Main` and has repository Admin permission.
+- Repository move, 2026-12-09: the previous GitHub account was suspended and its repository is unreachable. Dated run, PR and commit links below are records of where the work happened at the time; they are kept as history and are not live links.
 - Vercel is authenticated as `zikrofficial-x` under the same verified account email, and the `zikr` project in team `zikr3` is linked to this exact GitHub repository. Production domain: `zikrmediaofficial.vercel.app`.
 - CODEOWNERS-based review enforcement has been removed from the active release gate. Release workflows instead verify that the originating merged PR was created by the canonical repository-owner account from a branch in the canonical repository, then verify exact-commit CI and deployment status.
 - Historical audit records below may retain references to the former CODEOWNERS setup as historical evidence; they do not define current project access or release policy.

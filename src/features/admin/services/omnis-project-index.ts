@@ -4,7 +4,7 @@ import { getServerEnv } from "@/lib/env";
 import { isOmnisImportGraph, type OmnisImportGraph } from "@/features/admin/omnis/import-graph";
 import { classifyOmnisResource, type OmnisResource, type OmnisResourceCategory } from "@/features/admin/omnis/resource-index";
 
-const REPOSITORY = "zikrmediaofficiall/Zikr";
+const REPOSITORY = "zikrmediaofficial-Main/Zikr";
 const BRANCH = "main";
 const MAX_RESOURCES = 500;
 

@@ -217,8 +217,8 @@ async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
   }
 
   const [statusResult, runsResult] = await Promise.allSettled([
-    fetchPublicGitHub("https://api.github.com/repos/zikrmediaofficiall/Zikr/commits/main/status"),
-    fetchPublicGitHub("https://api.github.com/repos/zikrmediaofficiall/Zikr/actions/runs?branch=main&per_page=100"),
+    fetchPublicGitHub("https://api.github.com/repos/zikrmediaofficial-Main/Zikr/commits/main/status"),
+    fetchPublicGitHub("https://api.github.com/repos/zikrmediaofficial-Main/Zikr/actions/runs?branch=main&per_page=100"),
   ]);
 
   let statusesAvailable = false;

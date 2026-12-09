@@ -24,7 +24,7 @@ If the archive is stored in another folder, change only the path passed to `unzi
 ## After push
 
 Open PR #149:
-https://github.com/zikrofficial-X/Zikr/pull/149
+https://github.com/zikrmediaofficial-Main/Zikr/pull/149
 
 Run the image/mobile/type/lint/build checks. Merge only after they pass.
 The native Android and iOS packages must then be rebuilt and reinstalled.

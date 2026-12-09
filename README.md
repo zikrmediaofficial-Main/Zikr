@@ -87,6 +87,7 @@ The project uses Supabase RLS, server-side service-role boundaries, protected OA
 ## Release process
 
 Current published Android release: [`v1.1.17`](https://github.com/zikrmediaofficiall/Zikr/releases/tag/v1.1.17).
+Those v1.1.17 artifacts were published on the previous repository; the links below still name it because that is where the files are. Releases cut from this repository will point here.
 
 - Application version: `1.1.17`
 - Android versionCode: `71`
@@ -111,7 +112,7 @@ The immutable `v1.1.17` release was published on 2026-11-21. GitHub verifies its
 ## Support
 
 - Website: https://zikrmediaofficial.dpdns.org
-- Repository: `zikrmediaofficiall/Zikr`
+- Repository: `zikrmediaofficial-Main/Zikr`
 - Issues: use GitHub Issues for reproducible bugs and feature requests
 
 ## License

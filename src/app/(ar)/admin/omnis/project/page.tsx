@@ -74,7 +74,7 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
                 <tr key={item.path} className="border-b border-brand-gold/5 last:border-0">
                   <td className="max-w-[38rem] break-all px-2 py-3 font-mono text-brand-cream/70" dir="ltr">{item.path}</td>
                   <td className="px-2 py-3 text-brand-cream/45">{OMNIS_RESOURCE_CATEGORY_LABELS[item.category]}</td>
-                  <td className="px-2 py-3"><a href={"https://github.com/zikrmediaofficiall/Zikr/blob/" + index.commitSha + "/" + item.path} target="_blank" rel="noreferrer" className="text-brand-gold underline">GitHub</a></td>
+                  <td className="px-2 py-3"><a href={"https://github.com/zikrmediaofficial-Main/Zikr/blob/" + index.commitSha + "/" + item.path} target="_blank" rel="noreferrer" className="text-brand-gold underline">GitHub</a></td>
                 </tr>
               ))}</tbody>
             </table>
