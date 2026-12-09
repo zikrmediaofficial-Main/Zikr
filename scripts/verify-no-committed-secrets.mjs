@@ -13,12 +13,25 @@ const RULES = [
   ["Slack token", /\bxox[abprs]-[A-Za-z0-9-]{20,}\b/],
   ["Supabase secret key", /\bsb_secret_[A-Za-z0-9_-]{20,}\b/],
   ["JWT with service_role claim", /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]*c2VydmljZV9yb2xl[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{20,}/],
+  ["Anthropic key", /\bsk-ant-[A-Za-z0-9_-]{20,}\b/],
+  ["OpenAI key", /\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}\b/],
+  ["Supabase personal access token", /\bsbp_[A-Za-z0-9]{40,}\b/],
 ];
 const SKIP = /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|.*\.(?:png|jpe?g|webp|gif|ico|mp3|mp4|woff2?|apk|aab|jar|keystore|jks|zip|pdf))$/i;
 const SELF = "scripts/verify-no-committed-secrets.mjs";
 
 const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean);
 const findings = [];
+
+// The repository is public, so the tree is readable by anyone: a tracked env file is a
+// disclosure even when its values are blank today, because the next person to fill it in
+// commits the values with it. .env.example is the documented exception.
+for (const file of files) {
+  const name = file.split("/").pop() ?? "";
+  if (/^\.env(\.|$)/.test(name) && name !== ".env.example") {
+    findings.push(`${file}:1 tracked env file`);
+  }
+}
 for (const file of files) {
   if (file === SELF || SKIP.test(file)) continue;
   let size = 0;
