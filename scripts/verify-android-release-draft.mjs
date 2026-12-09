@@ -11,7 +11,7 @@
  */
 import { readFileSync } from "node:fs";
 
-const repository = process.env.RELEASE_REPOSITORY?.trim() || "zikrmediaofficiall/Zikr";
+const repository = process.env.RELEASE_REPOSITORY?.trim() || "zikrmediaofficial-Main/Zikr";
 const sourceSha =
   process.env.RELEASE_COMMIT_SHA?.trim() ||
   process.env.GITHUB_SHA?.trim() ||

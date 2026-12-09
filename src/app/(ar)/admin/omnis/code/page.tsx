@@ -9,7 +9,7 @@ import { reviewState, summarizeBranches, summarizePulls, type BranchSummary, typ
 
 export const metadata: Metadata = { title: "مركز تطوير الكود | ZIKR OMNIS" };
 
-const REPO = "https://api.github.com/repos/zikrmediaofficiall/Zikr";
+const REPO = "https://api.github.com/repos/zikrmediaofficial-Main/Zikr";
 const STATE_LABEL = { draft: "مسودة", needs_reviewer: "بلا مراجع", in_review: "قيد المراجعة" } as const;
 
 async function github(path: string): Promise<unknown | null> {
