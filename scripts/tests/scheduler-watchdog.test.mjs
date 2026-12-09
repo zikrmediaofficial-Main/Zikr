@@ -67,4 +67,17 @@ for (const target of WATCHDOG_TARGETS) {
   }
 }
 
+// The external trigger must stay wired to the workflows the watchdog covers.
+const cronWorker = readFileSync("workers/cron-trigger/index.mjs", "utf8");
+const cronConfig = readFileSync("workers/cron-trigger/wrangler.jsonc", "utf8");
+assert.match(cronConfig, /"crons":\s*\["\*\/5 \* \* \* \*"\]/, "the external trigger must run every five minutes");
+assert.ok(
+  cronWorker.includes('"scheduler-watchdog.yml"'),
+  "the external trigger must dispatch the watchdog, which decides what is stale",
+);
+assert.ok(
+  cronWorker.includes("env.GH_TOKEN") && cronWorker.includes("x-trigger-secret"),
+  "the external trigger reads its token from a secret and guards its manual path",
+);
+
 console.log("scheduler-watchdog: ok");
