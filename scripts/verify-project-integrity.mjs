@@ -299,7 +299,14 @@ for (const token of [
 }
 
 if (capacitorConfig.appId !== 'com.zikr.app') failures.push('Capacitor appId drift detected');
-if (capacitorConfig.server?.url !== 'https://zikrmediaofficial.vercel.app') failures.push('Capacitor server URL drift detected');
+// The canonical origin is declared once, in src/lib/site.ts, so this check cannot go stale the
+// way the literal did: it read zikrmediaofficial.vercel.app long after the site had moved.
+const canonicalOrigin = (() => {
+  const match = read('src/lib/site.ts').match(/CUSTOM_DOMAIN_URL\s*=\s*"([^"]+)"/);
+  return match ? match[1] : null;
+})();
+if (!canonicalOrigin) failures.push('src/lib/site.ts must declare CUSTOM_DOMAIN_URL');
+else if (capacitorConfig.server?.url !== canonicalOrigin) failures.push(`Capacitor server URL drift detected: expected ${canonicalOrigin}`);
 
 const androidManifest = read('android/app/src/main/AndroidManifest.xml');
 for (const token of [

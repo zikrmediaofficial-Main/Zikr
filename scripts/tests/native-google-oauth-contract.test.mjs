@@ -178,13 +178,16 @@ assert.ok(httpsBridgeSource.includes('url.username === ""') && httpsBridgeSource
 assert.match(authCallback, /Cache-Control.*private, no-store, max-age=0/, "all OAuth callback redirects must be private and non-cacheable");
 assert.equal((authCallback.match(/NextResponse\.redirect\(/g) ?? []).length, 1, "only the no-store redirect helper may create callback redirects");
 assert.match(androidManifest, /android:scheme="com\.zikr\.app"/);
-assert.match(androidManifest, /<intent-filter android:autoVerify="true">[\s\S]*?android:host="zikrmediaofficial\.vercel\.app"/);
+// Inverted, not dropped: the site moved to the Cloudflare custom domain and the native shell
+// loads it, so the App Links filter must verify that host. The old assertion would have kept
+// certifying a filter for a domain that no longer resolves.
+assert.match(androidManifest, /<intent-filter android:autoVerify="true">[\s\S]*?android:host="zikrmediaofficial\.dpdns\.org"/);
 for (const routePrefix of ["/quran", "/hadith", "/articles", "/dua", "/stories", "/kids"]) {
   assert.ok(androidManifest.includes('android:pathPrefix="' + routePrefix + '"'), "Android App Links must include " + routePrefix);
 }
 assert.doesNotMatch(
   androidManifest,
-  /android:scheme="https"[\s\S]*?android:host="zikrmediaofficial\.vercel\.app"[\s\S]*?android:pathPrefix="\/auth\/callback"/,
+  /android:scheme="https"[\s\S]*?android:host="zikrmediaofficial\.dpdns\.org"[\s\S]*?android:pathPrefix="\/auth\/callback"/,
   "Android App Links must not intercept the HTTPS OAuth callback",
 );
 const androidWorkflow = read(".github/workflows/android-native-login-test.yml");
