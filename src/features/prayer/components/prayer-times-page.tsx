@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { PrayerTracker } from "@/features/prayer/components/prayer-tracker";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -337,6 +338,7 @@ export function PrayerTimesPage() {
         </div>
         {showCitySearch && <form className="flex gap-2 justify-center max-w-md mx-auto" onSubmit={e => { e.preventDefault(); if (cityQuery.trim()) fetchByCity(cityQuery.trim()); }}><input type="text" value={cityQuery} onChange={e => setCityQuery(e.target.value)} placeholder={t("أدخل اسم المدينة، مثال: القاهرة", "Enter a city name, e.g. Cairo")} aria-label={t("اسم المدينة", "City name")} className="flex-1 rounded-lg border border-brand-gold/30 bg-black/30 px-4 py-2 text-brand-cream placeholder:text-brand-cream/40 focus:border-brand-gold focus:outline-none" /><Button type="submit" disabled={isFetching || !cityQuery.trim()}>{t("بحث", "Search")}</Button></form>}
       </section>
+      <PrayerTracker timeZone={meta?.timezone} />
       {error && <Card className="border-red-500/30 bg-red-900/10 p-4 text-center space-y-2"><p className="text-red-300 text-sm">{error}</p><Button variant="secondary" onClick={requestLocation}>{t("إعادة المحاولة", "Try again")}</Button></Card>}
       {loading && !prayerData && <Card className="text-center p-8"><p className="text-brand-cream/60">{t("جاري تحميل مواقيت الصلاة...", "Loading prayer times...")}</p></Card>}
       {isFetching && prayerData && <p className="text-center text-xs text-brand-cream/40 animate-pulse">{t("جاري تحديث المواقيت...", "Updating prayer times...")}</p>}
