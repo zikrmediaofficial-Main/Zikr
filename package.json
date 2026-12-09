@@ -163,7 +163,7 @@
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
     "sonner": "2.0.8",
-    "tailwind-merge": "^3.3.1",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss-animate": "^1.0.7",
     "@capgo/capacitor-social-login": "^7"
   },
