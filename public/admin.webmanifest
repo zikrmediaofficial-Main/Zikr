@@ -1,0 +1,41 @@
+{
+  "id": "/admin",
+  "name": "إدارة ذِكرٌ",
+  "short_name": "إدارة ذِكرٌ",
+  "description": "لوحة إدارة منصة ذِكرٌ — تُفتح مستقلة على الجوال",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0E4B45",
+  "theme_color": "#0E4B45",
+  "lang": "ar",
+  "dir": "rtl",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "المحتوى", "short_name": "المحتوى", "url": "/admin/content" },
+    { "name": "الفيديوهات", "short_name": "الفيديو", "url": "/admin/videos" },
+    { "name": "المستخدمون", "short_name": "المستخدمون", "url": "/admin/users" }
+  ]
+}

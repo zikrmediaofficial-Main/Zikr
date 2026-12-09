@@ -13,6 +13,19 @@ export const metadata: Metadata = {
   title: "لوحة الإدارة | ذِكرٌ",
   description: "مركز إدارة وتشغيل منصة ذِكرٌ",
   robots: { index: false, follow: false },
+  // Installable panel: the browser reads this manifest only on admin pages, so the
+  // public site keeps its own manifest and the two installs stay separate.
+  manifest: "/admin.webmanifest",
+  applicationName: "إدارة ذِكرٌ",
+  appleWebApp: {
+    capable: true,
+    title: "إدارة ذِكرٌ",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/icon-192.png",
+  },
 };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
