@@ -6,10 +6,13 @@
   "start_url": "/admin",
   "scope": "/admin",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait-primary",
-  "background_color": "#0E4B45",
-  "theme_color": "#0E4B45",
+  "background_color": "#06201E",
+  "theme_color": "#10393A",
   "lang": "ar",
   "dir": "rtl",
   "prefer_related_applications": false,
@@ -34,8 +37,20 @@
     }
   ],
   "shortcuts": [
-    { "name": "المحتوى", "short_name": "المحتوى", "url": "/admin/content" },
-    { "name": "الفيديوهات", "short_name": "الفيديو", "url": "/admin/videos" },
-    { "name": "المستخدمون", "short_name": "المستخدمون", "url": "/admin/users" }
+    {
+      "name": "المحتوى",
+      "short_name": "المحتوى",
+      "url": "/admin/content"
+    },
+    {
+      "name": "الفيديوهات",
+      "short_name": "الفيديو",
+      "url": "/admin/videos"
+    },
+    {
+      "name": "المستخدمون",
+      "short_name": "المستخدمون",
+      "url": "/admin/users"
+    }
   ]
 }
