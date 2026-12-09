@@ -1,6 +1,6 @@
 # ZIKR mobile runtime
 
-This repository keeps one Next.js codebase and runs the production web app inside Capacitor for Android and iOS. The canonical web deployment remains `https://zikrmediaofficial.vercel.app`; native shells use that origin so SSR, API routes, Supabase auth callbacks, SEO, sitemap, robots, PWA and Vercel deployment behavior stay intact.
+This repository keeps one Next.js codebase and runs the production web app inside Capacitor for Android and iOS. The canonical web deployment is `https://zikrmediaofficial.dpdns.org` (Cloudflare Workers; the Vercel project was deleted on 2026-12-09); native shells use that origin so SSR, API routes, Supabase auth callbacks, SEO, sitemap, robots, PWA and Vercel deployment behavior stay intact.
 
 ## Advertising policy
 
@@ -16,15 +16,15 @@ and other native capabilities.
 - Minimum iOS version: `15.0` (aligned with Capacitor 7 support)
 - App name: `ZIKR | ذِكرٌ`
 - Custom scheme redirect: `com.zikr.app://auth/callback`
-- HTTPS redirect: `https://zikrmediaofficial.vercel.app/auth/callback`
-- Associated domain / app link host: `zikrmediaofficial.vercel.app`
+- HTTPS redirect: `https://zikrmediaofficial.dpdns.org/auth/callback`
+- Associated domain / app link host: `zikrmediaofficial.dpdns.org`
 
 ## Supabase / Google OAuth redirect URLs
 
 Add all URLs below in Supabase Auth URL configuration and Google OAuth clients:
 
 ```text
-https://zikrmediaofficial.vercel.app/auth/callback
+https://zikrmediaofficial.dpdns.org/auth/callback
 com.zikr.app://auth/callback
 ```
 

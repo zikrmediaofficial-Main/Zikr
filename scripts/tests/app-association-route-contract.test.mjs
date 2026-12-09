@@ -92,7 +92,11 @@ assert.deepEqual(
 assert.match(debugEntitlements, /<key>aps-environment<\/key>\s*<string>development<\/string>/);
 assert.match(releaseEntitlements, /<key>aps-environment<\/key>\s*<string>production<\/string>/);
 for (const source of [debugEntitlements, releaseEntitlements]) {
-  assert.ok(source.includes("applinks:zikrmediaofficial.vercel.app"), "both build configurations must retain the Universal Links entitlement");
+  // Inverted, not dropped: the site moved to the Cloudflare custom domain and the app loads it,
+  // so the entitlement must name that host. Keeping the old assertion would have certified a
+  // Universal Links registration for a domain that no longer resolves.
+  assert.ok(source.includes("applinks:zikrmediaofficial.dpdns.org"), "both build configurations must retain the Universal Links entitlement for the live host");
+  assert.ok(!source.includes("applinks:zikrmediaofficial.vercel.app"), "the retired vercel.app host must not remain in the entitlement");
 }
 
 

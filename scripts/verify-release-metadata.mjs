@@ -70,7 +70,18 @@ const capacitor = (() => {
   }
 })();
 if (capacitor.appId !== "com.zikr.app") fail("capacitor.config.json appId must be com.zikr.app");
-if (capacitor.server?.url !== "https://zikrmediaofficial.vercel.app") fail("capacitor.config.json server.url must match the canonical production origin");
+// The canonical origin lives in src/lib/site.ts and nowhere else. Pinning a literal copy here
+// is how the native shell was left loading the retired vercel.app host after the Cloudflare
+// move: the app opened a domain that no longer resolves while the site itself was fine.
+const canonicalOrigin = (() => {
+  const source = read("src/lib/site.ts");
+  const match = source.match(/CUSTOM_DOMAIN_URL\s*=\s*"([^"]+)"/);
+  return match ? match[1] : null;
+})();
+if (!canonicalOrigin) fail("src/lib/site.ts must declare CUSTOM_DOMAIN_URL");
+else if (capacitor.server?.url !== canonicalOrigin) {
+  fail(`capacitor.config.json server.url must match the canonical production origin ${canonicalOrigin}`);
+}
 
 if (failures.length) {
   console.error("RELEASE_METADATA_VALIDATION_FAILED");
