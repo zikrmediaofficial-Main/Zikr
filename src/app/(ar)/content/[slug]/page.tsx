@@ -9,6 +9,30 @@ import { pageMetadata } from "@/lib/site";
 import type { Metadata } from "next";
 import { getRequestLocale } from "@/lib/i18n/server";
 
+/** Stored categories and types are English slugs; an Arabic reader should not meet them raw. */
+const ARABIC_LABELS: Record<string, string> = {
+  article: "مقال",
+  articles: "مقالات",
+  kids_story: "قصة أطفال",
+  kids: "أطفال",
+  story: "قصة",
+  stories: "قصص",
+  dua: "دعاء",
+  duas: "أدعية",
+  hadith: "حديث",
+  quran: "قرآن",
+  adhkar: "أذكار",
+  knowledge: "معرفة",
+  seerah: "سيرة",
+};
+
+function arabicLabel(value?: string | null): string | null {
+  if (!value || !value.trim()) return null;
+  const key = value.trim().toLowerCase();
+  if (ARABIC_LABELS[key]) return ARABIC_LABELS[key];
+  return /[A-Za-z]/.test(value) ? null : value;
+}
+
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
@@ -53,11 +77,17 @@ export default async function ContentDetails({
           year: "numeric",
           month: "long",
           day: "numeric",
+          timeZone: "Africa/Cairo",
         },
       )
     : null;
 
-  const facts = [item.category, item.content_type, item.author ? (isEnglish ? `Author: ${item.author}` : `المؤلف: ${item.author}`) : null, publishedDate ? (isEnglish ? `Published ${publishedDate}` : `نُشر ${publishedDate}`) : null].filter((v): v is string => Boolean(v && String(v).trim()));
+  const facts = [
+    isEnglish ? item.category : arabicLabel(item.category),
+    isEnglish ? item.content_type : arabicLabel(item.content_type),
+    item.author ? (isEnglish ? `Author: ${item.author}` : `المؤلف: ${item.author}`) : null,
+    publishedDate ? (isEnglish ? `Published ${publishedDate}` : `نُشر ${publishedDate}`) : null,
+  ].filter((v): v is string => Boolean(v && String(v).trim()));
 
   return (
     <DetailShell
