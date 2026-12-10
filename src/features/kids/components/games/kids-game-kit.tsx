@@ -164,7 +164,7 @@ export function KidsGameHud({
       {items.map(item => (
         <div
           key={item.label}
-          className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-2 backdrop-blur-sm sm:rounded-2xl sm:p-3"
+          className="flex min-w-0 flex-col justify-center rounded-xl border border-white/10 bg-black/20 p-2 backdrop-blur-sm sm:rounded-2xl sm:p-3"
         >
           <span className="kids-hud-label block truncate text-[11px] text-brand-cream/45">{item.label}</span>
           <strong
@@ -193,7 +193,7 @@ export function KidsProgress({
         <span>{label}</span>
         <strong className="text-brand-gold">{formatGameNumber(percent)}٪</strong>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/8">
+      <div className="kids-progress-track mt-2 h-2 overflow-hidden rounded-full bg-white/8">
         <div
           className="h-full rounded-full bg-gradient-to-r from-brand-gold via-brand-emerald to-sky-300 transition-[width] duration-200"
           style={{ width: percent + "%" }}

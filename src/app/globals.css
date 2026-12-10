@@ -1213,6 +1213,16 @@ footer {
    out at 1.1:1 and a pastel value at 1.2:1 against the white tile. Every colour
    below is measured against #ffffff: label 9.4:1, gold 5.1:1, emerald 5.2:1,
    violet 7.7:1, sky 6.9:1, rose 7.2:1, amber 5.9:1, plain ink 16.7:1. */
+/* At 0% the fill has no width, and a white track on a white card is invisible,
+   so the card read as a bare percentage with nothing measuring anything. */
+#main-content .kids-progress .kids-progress-track {
+  background: #d7e0dc !important;
+}
+
+#main-content .kids-progress {
+  box-shadow: 0 1px 2px rgba(14, 75, 69, 0.12) !important;
+}
+
 #main-content .kids-progress .kids-hud-label {
   color: #1c2f28 !important;
   font-size: 12px !important;
