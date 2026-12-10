@@ -79,9 +79,7 @@ function withEnglishAlternates(routes: MetadataRoute.Sitemap): MetadataRoute.Sit
 }
 
 export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
   const staticRoutes: MetadataRoute.Sitemap = siteConfigRoutes().map(appRoute => route(appRoute.path === "/" ? "" : appRoute.path, {
-    lastModified: now,
     changeFrequency: appRoute.sitemap.changeFrequency,
     priority: appRoute.sitemap.priority,
   }));
@@ -114,33 +112,33 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
 
     const dynamicRoutes: MetadataRoute.Sitemap = [
-      ...surahs.map((surah: Surah) => route(surahHref(surah.number), { lastModified: now, changeFrequency: "monthly", priority: 0.8 })),
-      ...scholars.map((scholar: Scholar) => route(`/scholars/${scholar.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...hadithBooks.map((book: HadithBook) => route(`/hadith/${book.slug ?? book.id}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
+      ...surahs.map((surah: Surah) => route(surahHref(surah.number), { changeFrequency: "monthly", priority: 0.8 })),
+      ...scholars.map((scholar: Scholar) => route(`/scholars/${scholar.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...hadithBooks.map((book: HadithBook) => route(`/hadith/${book.slug ?? book.id}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...hadithDetailRows
         .filter((row) => row.hadith_books?.slug && row.hadith_number)
-        .map((row) => route(`/hadith/${row.hadith_books!.slug}/${row.hadith_number}`, { lastModified: now, changeFrequency: "yearly", priority: 0.6 })),
-      ...stories.filter((story: Story) => (story.content?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS).map((story: Story) => route(`/stories/${story.slug}`, { lastModified: now, changeFrequency: "weekly", priority: 0.7 })),
+        .map((row) => route(`/hadith/${row.hadith_books!.slug}/${row.hadith_number}`, { changeFrequency: "yearly", priority: 0.6 })),
+      ...stories.filter((story: Story) => (story.content?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS).map((story: Story) => route(`/stories/${story.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...articles
         .filter(article => (article.content?.trim().length ?? 0) >= MIN_INDEXABLE_EDITORIAL_CHARS)
-        .map(article => route(`/articles/${article.slug}`, { lastModified: now, changeFrequency: "weekly", priority: 0.7 })),
-      ...prophets.map((prophet: Prophet) => route(`/prophets/${prophet.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...duas.filter((dua: Dua) => (dua.textAr?.trim().length ?? 0) >= 80 && !DUA_CANONICAL_SLUG[dua.slug]).map((dua: Dua) => route(`/dua/${dua.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...battles.map((battle: SlugRow) => route(`/battles/${battle.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...companions.map((companion: SlugRow) => route(`/companions/${companion.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...conquests.map((conquest: SlugRow) => route(`/conquests/${conquest.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...(competitions.length > 0 ? [route("/competitions", { lastModified: now, changeFrequency: "weekly", priority: 0.6 })] : []),
+        .map(article => route(`/articles/${article.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
+      ...prophets.map((prophet: Prophet) => route(`/prophets/${prophet.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...duas.filter((dua: Dua) => (dua.textAr?.trim().length ?? 0) >= 80 && !DUA_CANONICAL_SLUG[dua.slug]).map((dua: Dua) => route(`/dua/${dua.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...battles.map((battle: SlugRow) => route(`/battles/${battle.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...companions.map((companion: SlugRow) => route(`/companions/${companion.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...conquests.map((conquest: SlugRow) => route(`/conquests/${conquest.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...(competitions.length > 0 ? [route("/competitions", { changeFrequency: "weekly", priority: 0.6 })] : []),
       ...publicContent
         .filter((item) => (item.body_ar?.trim().length ?? 0) >= 600)
         .map((item) => route(`/content/${item.slug}`, {
-          lastModified: item.published_at ? new Date(item.published_at) : now,
+          ...(item.published_at ? { lastModified: new Date(item.published_at) } : {}),
           changeFrequency: "monthly",
           priority: 0.6,
         })),
       ...kidsContentItems
         .filter((item) => item.type === "story" && item.metadata?.age_appropriate === true &&
           (item.content_ar?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS)
-        .map((item) => route(`/kids/${item.slug}`, { lastModified: now, changeFrequency: "weekly", priority: 0.65 })),
+        .map((item) => route(`/kids/${item.slug}`, { changeFrequency: "weekly", priority: 0.65 })),
     ];
 
     const safeEntries = filterIndexableSitemapRoutes(
