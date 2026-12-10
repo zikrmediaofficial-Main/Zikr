@@ -144,6 +144,11 @@ const GRADE_PHRASES = [
   ["hasan sahih", "حسن صحيح"],
   ["very daif", "ضعيف جدًا"],
   ["very da'if", "ضعيف جدًا"],
+  ["sahih mutawatir", "صحيح متواتر"],
+  ["sahih hadith", "حديث صحيح"],
+  ["sanad daif", "إسناده ضعيف"],
+  ["sanad da'if", "إسناده ضعيف"],
+  ["sanad sahih", "إسناده صحيح"],
   ["sahih maqtu", "صحيح مقطوع"],
   ["daif maqtu", "ضعيف مقطوع"],
   ["sahih mauquf", "صحيح موقوف"],
@@ -160,7 +165,63 @@ const GRADE_PHRASES = [
   ["munkar", "منكر"],
   ["shadh", "شاذ"],
   ["mawdu", "موضوع"],
+  ["mursal", "مرسل"],
 ];
+
+/**
+ * Some of the graders name where a hadith sits instead of grading it: "Sahih Bukhari (2230)",
+ * "Isnaad Sahih Sahih Muslim (715 After 1928)". Those are citations, so they are rendered as
+ * citations, in Arabic, without inventing a degree word the grader did not write.
+ */
+const COLLECTION_NAMES = [
+  ["sahih bukhari", "صحيح البخاري"],
+  ["sahih muslim", "صحيح مسلم"],
+];
+const REFERENCE_VERDICTS = [
+  ["isnaad sahih", "إسناده صحيح"],
+  ["isnaad hasan", "إسناده حسن"],
+  ["isnaad daif", "إسناده ضعيف"],
+  ["isnaad da'if", "إسناده ضعيف"],
+  ["sanad sahih", "إسناده صحيح"],
+  ["sanad daif", "إسناده ضعيف"],
+  ["sanad da'if", "إسناده ضعيف"],
+];
+const LOCATOR_WORDS = [
+  ["through last", "إلى الأخير"],
+  ["with a different wording", "بلفظ آخر"],
+  ["after", "بعد"],
+  ["mukhtasar", "مختصر"],
+];
+
+function translateReference(original) {
+  let rest = original.toLowerCase().trim();
+  if (!/\([^)]*\)/.test(rest)) return null;
+  let verdict = "";
+  for (const [phrase, arabic] of REFERENCE_VERDICTS) {
+    if (rest.startsWith(phrase + " ")) {
+      verdict = arabic;
+      rest = rest.slice(phrase.length).trim();
+      break;
+    }
+  }
+  const parts = [];
+  while (rest.length) {
+    const collection = COLLECTION_NAMES.find(([name]) => rest.startsWith(name + " ("));
+    if (!collection) return null;
+    const [name, arabicName] = collection;
+    const close = rest.indexOf(")");
+    if (close === -1) return null;
+    let locator = rest.slice(name.length + 1, close).trim().replace(/^\s*\(|\)\s*$/g, "");
+    for (const [english, arabic] of LOCATOR_WORDS) locator = locator.split(english).join(arabic);
+    locator = locator.replace(/,/g, "،");
+    if (/[A-Za-z]/.test(locator)) return null;
+    parts.push(`${arabicName} ${toArabicDigits(locator)}`);
+    rest = rest.slice(close + 1).trim();
+  }
+  if (!parts.length) return null;
+  const body = parts.join(" · ");
+  return verdict ? `${verdict} — ${body}` : body;
+}
 
 function translateGrade(term, untranslated) {
   const original = term.trim();
@@ -168,6 +229,8 @@ function translateGrade(term, untranslated) {
   if (collections) {
     return `صحيح، متفق عليه (البخاري ${toArabicDigits(collections[1])}، مسلم ${toArabicDigits(collections[2])})`;
   }
+  const reference = translateReference(original);
+  if (reference) return reference;
   const direct = GRADE_AR.get(original.toLowerCase());
   if (direct) return direct;
   let arabic = original.toLowerCase();
@@ -234,7 +297,19 @@ async function supabaseGetAll(path) {
   const pageSize = 200; // a 1000-row page with wide text columns hits the statement timeout on this table
   const rows = [];
   for (let from = 0; ; from += pageSize) {
-    const page = await supabaseGet(path, [from, from + pageSize - 1]);
+    let page;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        page = await supabaseGet(path, [from, from + pageSize - 1]);
+        break;
+      } catch (error) {
+        // 57014 is the statement timeout, and it is contention rather than a bad query: another
+        // writer was loading the table. Wait it out instead of losing the whole pass.
+        const contention = /57014|statement timeout/.test(String(error?.message ?? error));
+        if (!contention || attempt >= 6) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 3000 * attempt));
+      }
+    }
     rows.push(...page);
     if (page.length < pageSize) break;
   }
@@ -444,6 +519,9 @@ for (const book of books) {
   // A collection-status book needs no per-row report, and reading all of its rows only to
   // throw the answer away is what the statement timeout punishes. Apply goes straight to work.
   if (flag("apply") && COLLECTION_STATUS[book]) continue;
+  // --rerender reads the whole book only to print a report the pass does not use; skipping it
+  // keeps the pass to the rows it actually touches.
+  if (flag("apply") && flag("rerender")) continue;
   reports.push(await report(book));
 }
 for (const item of reports) {
