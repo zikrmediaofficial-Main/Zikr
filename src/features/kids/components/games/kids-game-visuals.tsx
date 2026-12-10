@@ -105,8 +105,14 @@ function SceneShell({
 }
 
 function WorldLabel({ children }: { children: ReactNode }) {
+  // This label sits on the game art, so it keeps its own dark wash. The global
+  // theme turns every `bg-black/20 border` into a white card, which made this
+  // label read as a second card peeking out from behind the progress card.
   return (
-    <div className="absolute left-4 top-4 rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-black tracking-[.18em] text-brand-cream/55 backdrop-blur-sm">
+    <div
+      className="absolute left-4 top-4 rounded-full px-3 py-1.5 text-[10px] font-black tracking-[.18em] text-brand-cream/70 backdrop-blur-sm"
+      style={{ background: "rgba(6, 32, 36, 0.55)", border: "1px solid rgba(255, 255, 255, 0.12)" }}
+    >
       {children}
     </div>
   );
