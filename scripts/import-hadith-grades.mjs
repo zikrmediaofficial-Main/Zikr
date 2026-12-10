@@ -120,14 +120,64 @@ export function degreeClass(grade) {
   return "other";
 }
 
+/** Arabic-Indic digits, because every number in the Arabic copy uses them. */
+export function toArabicDigits(value) {
+  return String(value).replace(/[0-9]/g, (digit) => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]);
+}
+
+/**
+ * Phrase table for the verdicts that are references rather than plain degrees, longest first so
+ * "sahih bukhari (847)" is not eaten by "sahih". Anything left with Latin letters after the
+ * substitution is reported as untranslated instead of being guessed at.
+ */
+const GRADE_PHRASES = [
+  ["sahih bukhari", "صحيح، أخرجه البخاري"],
+  ["sahih muslim", "صحيح، أخرجه مسلم"],
+  ["isnaad sahih", "إسناده صحيح"],
+  ["isnaad hasan", "إسناده حسن"],
+  ["isnaad daif", "إسناده ضعيف"],
+  ["isnaad da'if", "إسناده ضعيف"],
+  ["daif isnaad", "إسناده ضعيف"],
+  ["da'if isnaad", "إسناده ضعيف"],
+  ["sahih isnaad", "إسناده صحيح"],
+  ["hasan isnaad", "إسناده حسن"],
+  ["hasan sahih", "حسن صحيح"],
+  ["very daif", "ضعيف جدًا"],
+  ["very da'if", "ضعيف جدًا"],
+  ["sahih maqtu", "صحيح مقطوع"],
+  ["daif maqtu", "ضعيف مقطوع"],
+  ["sahih mauquf", "صحيح موقوف"],
+  ["sahih muquf", "صحيح موقوف"],
+  ["daif jiddan", "ضعيف جدًا"],
+  ["da'if jiddan", "ضعيف جدًا"],
+  ["maqtu", "مقطوع"],
+  ["mauquf", "موقوف"],
+  ["muquf", "موقوف"],
+  ["sahih", "صحيح"],
+  ["hasan", "حسن"],
+  ["daif", "ضعيف"],
+  ["da'if", "ضعيف"],
+  ["munkar", "منكر"],
+  ["shadh", "شاذ"],
+  ["mawdu", "موضوع"],
+];
+
 function translateGrade(term, untranslated) {
-  const key = term.trim().toLowerCase();
-  const collections = key.match(/sahih bukhari \((\d+)\) sahih muslim \((\d+)\)/);
-  if (collections) return `صحيح، متفق عليه (البخاري ${collections[1]}، مسلم ${collections[2]})`;
-  const arabic = GRADE_AR.get(key);
-  if (arabic) return arabic;
-  untranslated.add(term.trim());
-  return term.trim();
+  const original = term.trim();
+  const collections = original.toLowerCase().match(/sahih bukhari \((\d+)\) sahih muslim \((\d+)\)/);
+  if (collections) {
+    return `صحيح، متفق عليه (البخاري ${toArabicDigits(collections[1])}، مسلم ${toArabicDigits(collections[2])})`;
+  }
+  const direct = GRADE_AR.get(original.toLowerCase());
+  if (direct) return direct;
+  let arabic = original.toLowerCase();
+  for (const [english, replacement] of GRADE_PHRASES) {
+    if (arabic.includes(english)) arabic = arabic.split(english).join(replacement);
+  }
+  arabic = arabic.replace(/\s+/g, " ").trim();
+  if (!/[A-Za-z]/.test(arabic)) return toArabicDigits(arabic);
+  untranslated.add(original);
+  return original;
 }
 
 function translateGrader(name, untranslated) {
@@ -181,7 +231,7 @@ async function supabaseGet(path, range) {
 
 /** PostgREST answers at most 1000 rows by default; a book is several thousand. */
 async function supabaseGetAll(path) {
-  const pageSize = 1000;
+  const pageSize = 200; // a 1000-row page with wide text columns hits the statement timeout on this table
   const rows = [];
   for (let from = 0; ; from += pageSize) {
     const page = await supabaseGet(path, [from, from + pageSize - 1]);
@@ -198,7 +248,7 @@ async function report(book) {
     if (typeof hadith.hadithnumber === "number") byNumber.set(String(hadith.hadithnumber), hadith);
   }
   const rows = await supabaseGetAll(
-    `/hadiths?select=id,hadith_number,text_ar,grade_ar&book_id=eq.${BOOK_IDS[book]}&published=eq.true&order=hadith_sort.asc`,
+    `/hadiths?select=id,hadith_number,text_ar,grade_ar&book_id=eq.${BOOK_IDS[book]}&published=eq.true&order=id.asc`,
   );
   const untranslated = new Set();
   const result = {
@@ -329,10 +379,11 @@ async function apply(book) {
     if (typeof hadith.hadithnumber === "number") byNumber.set(String(hadith.hadithnumber), hadith);
   }
   const rows = await supabaseGetAll(
-    `/hadiths?select=id,hadith_number,text_ar,grade_ar&book_id=eq.${BOOK_IDS[book]}&published=eq.true&order=hadith_sort.asc`,
+    `/hadiths?select=id,hadith_number,text_ar,grade_ar&book_id=eq.${BOOK_IDS[book]}&published=eq.true&order=id.asc`,
   );
   const untranslated = new Set();
-  let written = 0;
+  const updates = [];
+  const rerender = flag("rerender");
   let skipped = 0;
   for (const row of rows) {
     const source = byNumber.get(String(row.hadith_number));
@@ -345,18 +396,46 @@ async function apply(book) {
       continue;
     }
     if (row.grade_ar && row.grade_ar !== PLACEHOLDER_AR) {
-      skipped += 1;
-      continue;
+      // A row written before the dictionary knew a phrase keeps that phrase in English. In
+      // --rerender mode those rows are the target; everything already Arabic is left alone.
+      if (!rerender || !/[A-Za-z]/.test(row.grade_ar)) {
+        skipped += 1;
+        continue;
+      }
     }
-    const gradeAr = formatGrades(source.grades, untranslated);
-    const gradeEn = (source.grades ?? [])
-      .filter((entry) => entry?.grade?.trim())
-      .map((entry) => (entry.name?.trim() ? `${entry.grade} (${entry.name})` : entry.grade))
-      .join(" · ");
-    await supabasePatch(`/hadiths?id=eq.${row.id}`, { grade_ar: gradeAr, grade_en: gradeEn });
-    written += 1;
-    if (written % 250 === 0) console.error(`[${book}] written ${written}`);
+    updates.push({
+      id: row.id,
+      grade_ar: formatGrades(source.grades, untranslated),
+      grade_en: (source.grades ?? [])
+        .filter((entry) => entry?.grade?.trim())
+        .map((entry) => (entry.name?.trim() ? `${entry.grade} (${entry.name})` : entry.grade))
+        .join(" · "),
+    });
   }
+  // One small statement per row, eight in flight. A batched statement over hundreds of rows runs
+  // past the database's statement timeout on this table; a single row never does.
+  let written = 0;
+  let cursor = 0;
+  const workers = Array.from({ length: 8 }, async () => {
+    for (;;) {
+      const index = cursor;
+      cursor += 1;
+      if (index >= updates.length) return;
+      const update = updates[index];
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          await supabasePatch(`/hadiths?id=eq.${update.id}`, { grade_ar: update.grade_ar, grade_en: update.grade_en });
+          break;
+        } catch (error) {
+          if (attempt >= 4) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+        }
+      }
+      written += 1;
+      if (written % 500 === 0) console.error(`[${book}] written ${written}/${updates.length}`);
+    }
+  });
+  await Promise.all(workers);
   return { book, mode: "per-hadith", written, skipped, untranslated: [...untranslated] };
 }
 
