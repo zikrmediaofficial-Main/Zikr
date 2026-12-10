@@ -8,7 +8,7 @@ import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 import { getServerEnv } from "@/lib/env";
 import { safeApiFetch } from "@/lib/services/http";
 import { supabaseServerAnonRequest } from "@/lib/supabase/server";
-import { resolveHadithBookName, type Hadith, type HadithBook, type HadithResponse } from "@/features/hadith/types/hadith";
+import { cleanHadithGrade, resolveHadithBookName, type Hadith, type HadithBook, type HadithResponse } from "@/features/hadith/types/hadith";
 import {
   createOfflineHadithSnapshotLoader,
   getOfflineHadithRowsForBook,
@@ -44,7 +44,10 @@ type DbHadith = {
   text_ar: string;
   text_en: string | null;
   ref: string | null;
+  grade_ar?: string | null;
+  grade_en?: string | null;
 };
+
 
 type UmmahCollection = {
   key?: string;
@@ -116,6 +119,8 @@ function mapDbHadith(hadith: DbHadith): Hadith {
     english,
     contentLocale: english ? "en" : "ar",
     id: hadith.ref ?? hadith.hadith_number,
+    gradeAr: cleanHadithGrade(hadith.grade_ar),
+    gradeEn: cleanHadithGrade(hadith.grade_en),
   };
 }
 
@@ -337,7 +342,7 @@ async function getHadithBookImpl(
   if (dbBooks?.[0]) {
     const from = Math.max(0, (page - 1) * limit);
     const dbHadiths = await readSupabase<DbHadith[]>(
-      `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref&book_id=eq.${dbBooks[0].id}&published=eq.true&order=hadith_sort.asc,hadith_number.asc&offset=${from}&limit=${limit}`,
+      `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&book_id=eq.${dbBooks[0].id}&published=eq.true&order=hadith_sort.asc,hadith_number.asc&offset=${from}&limit=${limit}`,
     );
     const total = dbBooks[0].hadith_count ?? dbHadiths?.length ?? 0;
     const pagination: PaginationMeta = {
@@ -397,7 +402,7 @@ async function getHadithByNumberImpl(
   }
   if (dbBooks?.[0]) {
     const dbHadiths = await readSupabase<DbHadith[]>(
-      `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref&book_id=eq.${dbBooks[0].id}&hadith_number=eq.${number}&published=eq.true&limit=1`,
+      `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&book_id=eq.${dbBooks[0].id}&hadith_number=eq.${number}&published=eq.true&limit=1`,
     );
     if (!shouldFallbackToExternalHadith(dbHadiths)) {
       if (!dbHadiths[0]) return null;
@@ -424,7 +429,7 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
   const safeQuery = normalizeArabicSearchText(q).slice(0, 100);
   if (!safeQuery) return [];
   const dbHadiths = await readSupabase<DbHadith[]>(
-    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref&published=eq.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
+    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&published=eq.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
   );
   if (!shouldFallbackToExternalHadith(dbHadiths)) {
     // A successful empty DB result is authoritative: do not query the external

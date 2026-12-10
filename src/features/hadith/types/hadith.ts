@@ -15,6 +15,9 @@ export interface Hadith {
   english?: string;
   id?: string;
   contentLocale?: "ar" | "en";
+  /** Degree and grader exactly as the source records them, e.g. «صحيح — صحيح مسلم 1162». */
+  gradeAr?: string;
+  gradeEn?: string;
 }
 
 export function resolveHadithBookName(
@@ -59,4 +62,18 @@ export interface HadithResponse<T> {
   /** Set when the collection is only partly available in the open source. */
   coverageNote?: string;
   data: T;
+}
+
+/**
+ * Most rows in the corpus carry a placeholder where a degree should be. Rendering that
+ * placeholder would look like an authority while telling a reader nothing, so it counts as
+ * "no degree recorded" and is never shown as a grade.
+ */
+const GRADE_PLACEHOLDERS = new Set(["غير مذكور في سجل المصدر", "not provided in source dataset"]);
+
+export function cleanHadithGrade(value: string | null | undefined): string | undefined {
+  const grade = value?.trim();
+  if (!grade) return undefined;
+  if (GRADE_PLACEHOLDERS.has(grade) || GRADE_PLACEHOLDERS.has(grade.toLowerCase())) return undefined;
+  return grade;
 }

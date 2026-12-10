@@ -49,6 +49,9 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
 
   if (!h) return notFound();
   const display = resolveHadithDisplay(h, locale);
+  // The degree and its grader travel together in the source string. A row whose degree was
+  // never recorded shows that plainly instead of leaving the reader to assume authenticity.
+  const grade = isEnglish ? (h.gradeEn ?? h.gradeAr) : h.gradeAr;
   const bookName = book?.name ?? bookSlug;
   const total = book?.total ?? 0;
 
@@ -72,6 +75,17 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
           >
             {display.text}
           </p>
+          {grade ? (
+            <p role="note" className="text-sm leading-6 text-[#8a6828]">
+              {isEnglish ? `Degree and grader: ${grade}` : `الدرجة والمخرّج: ${grade}`}
+            </p>
+          ) : (
+            <p role="note" className="text-sm leading-6 text-[#8a6828]">
+              {isEnglish
+                ? "The degree of this hadith is not recorded in the source this page reads from, so none is shown."
+                : "درجة هذا الحديث غير مسجّلة في المصدر الذي تقرأ منه هذه الصفحة، فلا نعرض درجة."}
+            </p>
+          )}
           {display.usedArabicFallback && (
             <p role="note" className="text-sm leading-6 text-[#8a6828]">
               English translation unavailable. Showing the original Arabic text.
