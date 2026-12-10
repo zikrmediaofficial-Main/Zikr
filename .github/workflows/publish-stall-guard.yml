@@ -10,6 +10,20 @@ on:
   schedule:
     - cron: "23 * * * *"
   workflow_dispatch:
+    inputs:
+      grace_minutes:
+        description: "How long a due row may sit unpublished before it counts as a stall. Blank uses 90."
+        required: false
+        default: ""
+        type: string
+      alert_dry_run:
+        description: "Report which alert channels are configured without sending anything."
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
 
 permissions:
   contents: read
@@ -27,8 +41,9 @@ jobs:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      STALL_GRACE_MINUTES: "90"
+      STALL_GRACE_MINUTES: ${{ inputs.grace_minutes || '90' }}
       STALL_SILENCE_HOURS: "14"
+      STALL_ALERT_DRY_RUN: ${{ inputs.alert_dry_run || 'false' }}
 
     steps:
       - name: Checkout main
