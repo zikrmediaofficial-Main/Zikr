@@ -23,8 +23,10 @@ if (!worker.includes("source text")) failures.push("AI planner must operate from
 if (!worker.includes("sourceLocked")) failures.push("AI planner must preserve source-lock semantics");
 
 const policy = read("src/features/videos/providers/ai-visual-policy.ts");
-if (!policy.includes('AI_VISUAL_POLICY_VERSION = "2026-12-10-source-locked-v2"')) failures.push("AI visual policy version is missing");
+if (!policy.includes('AI_VISUAL_POLICY_VERSION = "2026-12-11-source-locked-v3"')) failures.push("AI visual policy version is missing");
 if (!policy.includes("AI_DIVINE_ATTRIBUTION_RULE")) failures.push("AI visual policy must keep the divine-attribution rule (v2)");
+if (!policy.includes("AI_TAFSIR_WORDING_RULE")) failures.push("AI visual policy must keep the tafsir-wording rule (v3)");
+if (!policy.includes("AI_NO_HEDGING_RULE")) failures.push("AI visual policy must keep the no-hedging rule (v3)");
 for (const token of ["prophets or sacred figures", "invented Arabic scripture", "invented religious quotations"]) {
   if (!policy.includes(token)) failures.push(`shared AI visual policy missing: ${token}`);
 }

@@ -41,3 +41,21 @@ future generations, not a rework of that one.
 
 Applying these needs a policy v3 and a fresh dry-run review, so the prompt is
 unchanged until the owner approves the wording.
+
+## v3 (2026-12-11): the tafsir's own wording, and no softening
+
+Version `2026-12-11-source-locked-v3`. Two lines join the grounding block, beside
+the v2 attribution rule, both in `src/features/videos/providers/ai-visual-policy.ts`:
+`AI_TAFSIR_WORDING_RULE` and `AI_NO_HEDGING_RULE`.
+
+- Wording: use the tafsir's own wording where it offers one. Where the tafsir says
+  `فلم يوفّقهم للهدى`, say `الهدى` and do not swap in `البصيرة`. The example
+  illustrates, it does not restrict.
+- Certainty: do not soften a definite statement into a form of probability. `قد`
+  with the present verb can read as "sometimes", so it is not used where the tafsir
+  affirms; `قد` with the past verb affirms and is fine. Caution belongs in staying
+  inside the source, not in weakening its wording.
+
+The owner corrected the second rule's first draft, which banned `قد` outright and
+would have removed a correct construction. `scripts/verify-ai-visual-factory.mjs`
+now pins v3 and fails if either rule disappears.

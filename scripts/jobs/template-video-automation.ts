@@ -68,7 +68,13 @@ import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryb
 import { bindRenderAssetsToContent, renderAssetKeyFromTemplatePath, resolveRenderAssetBinding } from "../../src/features/videos/services/video-render-asset-binding";
 import { generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
-import { AI_VISUAL_POLICY_VERSION, aiDivineAttributionPromptLine, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
+import {
+  AI_VISUAL_POLICY_VERSION,
+  aiDivineAttributionPromptLine,
+  aiNoHedgingPromptLine,
+  aiTafsirWordingPromptLine,
+  aiVisualPolicyPromptLine,
+} from "../../src/features/videos/providers/ai-visual-policy";
 import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
@@ -2132,6 +2138,8 @@ export async function generateAiVideoPlan(
       ? "grounding: التأمل يجب أن يبقى داخل معنى نص التفسير المرفق حرفًا بمعنى؛ لا تُضف حكمًا ولا نسبة ولا معلومة من خارج التفسير، وإن لم يكفِ التفسير لصياغة تأمل فاترك reflection فارغًا."
       : "",
     groundingText ? aiDivineAttributionPromptLine() : "",
+    groundingText ? aiTafsirWordingPromptLine() : "",
+    groundingText ? aiNoHedgingPromptLine() : "",
   ].filter((line) => line.length > 0).join("\n\n");
   const userPayload = JSON.stringify({
     task: "Create a short source-locked vertical video plan.",
