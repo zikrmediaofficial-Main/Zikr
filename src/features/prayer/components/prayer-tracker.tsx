@@ -1,15 +1,19 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, BellRing } from "lucide-react";
+import { Check, BellRing, Download, Upload } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/layout/language-provider";
 import { usePrayerMarks } from "@/features/prayer/hooks/use-prayer-marks";
 import {
   PRAYER_KEYS,
+  PRAYER_MARKS_FILE_MAX_BYTES,
+  buildMarksExport,
   markedCountForDay,
+  marksExportFileName,
+  parseMarksExport,
   recentDayKeys,
   type PrayerKey,
 } from "@/features/prayer/services/prayer-marks";
@@ -46,8 +50,56 @@ type ReminderState =
 export function PrayerTracker({ timeZone }: { timeZone?: string }) {
   const { isEnglish } = useLanguage();
   const t = (arabic: string, english: string) => (isEnglish ? english : arabic);
-  const { ready, state, today, todayMarks, streak, marked, toggle } = usePrayerMarks(timeZone);
+  const { ready, state, today, todayMarks, streak, marked, toggle, importMarks, daysMarked } = usePrayerMarks(timeZone);
   const [reminder, setReminder] = useState<ReminderState>({ status: "idle" });
+
+  // The marks never touch a server, so the only copy that survives an uninstall is a file the
+  // user keeps. Export writes that file; import merges it back, so restoring an old copy after
+  // marking today cannot lose today.
+  const [backup, setBackup] = useState<
+    { status: "idle" } | { status: "exported" } | { status: "imported"; days: number } | { status: "error"; message: string }
+  >({ status: "idle" });
+  const fileInput = useRef<HTMLInputElement | null>(null);
+
+  const exportMarks = useCallback(() => {
+    const payload = JSON.stringify(buildMarksExport(state), null, 2);
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = marksExportFileName(today);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setBackup({ status: "exported" });
+  }, [state, today]);
+
+  const importFromFile = useCallback(
+    async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+      if (file.size > PRAYER_MARKS_FILE_MAX_BYTES) {
+        setBackup({
+          status: "error",
+          message: isEnglish ? "That file is not a prayer marks backup." : "هذا الملف ليس نسخة من سجل الصلوات.",
+        });
+        return;
+      }
+      const parsed = parseMarksExport(await file.text());
+      if (!parsed.ok) {
+        setBackup({
+          status: "error",
+          message: isEnglish ? "That file is not a prayer marks backup." : "هذا الملف ليس نسخة من سجل الصلوات.",
+        });
+        return;
+      }
+      importMarks(parsed.state);
+      setBackup({ status: "imported", days: parsed.days });
+    },
+    [importMarks, isEnglish],
+  );
 
   const enableReminder = useCallback(async () => {
     setReminder({ status: "working" });
@@ -163,6 +215,56 @@ export function PrayerTracker({ timeZone }: { timeZone?: string }) {
             );
           })}
         </div>
+      </div>
+
+      <div className="mt-5 rounded-xl border border-line-strong bg-paper p-4">
+        <p className="text-sm font-semibold text-brand-emeraldDeep">
+          {t("نسخة من سجل الصلوات", "A copy of your prayer record")}
+        </p>
+        <p className="mt-1 text-sm text-ink-muted">
+          {t(
+            "سجلّك محفوظ على جهازك وحده. احفظ نسخة في ملف قبل إزالة التطبيق أو تغيير الهاتف، ويمكنك استعادتها بعد التثبيت.",
+            "Your record is kept on this device only. Save a copy to a file before uninstalling or changing phones, and you can restore it after installing again.",
+          )}
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={exportMarks}
+            disabled={!ready || daysMarked === 0}
+          >
+            <Download className="me-1 h-4 w-4" aria-hidden="true" />
+            {t("احفظ نسخة", "Save a copy")}
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => fileInput.current?.click()}>
+            <Upload className="me-1 h-4 w-4" aria-hidden="true" />
+            {t("استعد من ملف", "Restore from a file")}
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            className="sr-only"
+            onChange={importFromFile}
+            aria-label={t("ملف نسخة سجل الصلوات", "Prayer record backup file")}
+          />
+        </div>
+        {backup.status === "exported" ? (
+          <p className="mt-2 text-xs text-brand-emerald">
+            {t("تم حفظ الملف على جهازك.", "The file was saved to your device.")}
+          </p>
+        ) : null}
+        {backup.status === "imported" ? (
+          <p className="mt-2 text-xs text-brand-emerald">
+            {t(
+              `تم استيراد ${ar(backup.days)} يومًا من سجلّك.`,
+              `Restored ${backup.days} days from your record.`,
+            )}
+          </p>
+        ) : null}
+        {backup.status === "error" ? <p className="mt-2 text-xs text-ink-muted">{backup.message}</p> : null}
       </div>
 
       <div className="mt-5 rounded-xl border border-brand-gold/25 bg-brand-gold/5 p-4">

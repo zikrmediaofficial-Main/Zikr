@@ -127,3 +127,63 @@ export function mergeMarksStates(left: PrayerMarksState, right: PrayerMarksState
 export function markedCountForDay(state: PrayerMarksState, day: string): number {
   return marksForDay(state, day).length;
 }
+
+// ── the file a user can save before an uninstall, and bring back after ─────────────────────
+//
+// The marks stay off every server, so the only way to survive an uninstall is a file the user
+// keeps themselves. The export carries the marks and nothing else: no account id, no device id,
+// no name. Importing it merges, so importing the same file twice cannot double-count a day.
+
+export const PRAYER_MARKS_FILE_FORMAT = "zikr.prayer-marks";
+export const PRAYER_MARKS_FILE_VERSION = 1;
+/** A decade of five-a-day marks is well under this; anything larger is not one of our files. */
+export const PRAYER_MARKS_FILE_MAX_BYTES = 512 * 1024;
+
+export type PrayerMarksFile = {
+  format: typeof PRAYER_MARKS_FILE_FORMAT;
+  version: number;
+  exportedAt: string;
+  marks: PrayerMarksState;
+};
+
+export type PrayerMarksFileError = "unreadable" | "format" | "version" | "empty" | "too-large";
+
+export function buildMarksExport(
+  state: PrayerMarksState,
+  exportedAt: string = new Date().toISOString(),
+): PrayerMarksFile {
+  return {
+    format: PRAYER_MARKS_FILE_FORMAT,
+    version: PRAYER_MARKS_FILE_VERSION,
+    exportedAt,
+    marks: normalizeMarksState(state),
+  };
+}
+
+export function marksExportFileName(day: string): string {
+  return `zikr-prayer-marks-${day}.json`;
+}
+
+export function parseMarksExport(
+  text: string,
+): { ok: true; state: PrayerMarksState; days: number } | { ok: false; error: PrayerMarksFileError } {
+  if (typeof text !== "string" || text.length === 0) return { ok: false, error: "unreadable" };
+  if (text.length > PRAYER_MARKS_FILE_MAX_BYTES) return { ok: false, error: "too-large" };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "unreadable" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { ok: false, error: "format" };
+  const file = parsed as Partial<PrayerMarksFile>;
+  if (file.format !== PRAYER_MARKS_FILE_FORMAT) return { ok: false, error: "format" };
+  const version = Number(file.version);
+  if (!Number.isInteger(version) || version < 1 || version > PRAYER_MARKS_FILE_VERSION) {
+    return { ok: false, error: "version" };
+  }
+  const state = normalizeMarksState(file.marks);
+  const days = Object.keys(state).length;
+  if (!days) return { ok: false, error: "empty" };
+  return { ok: true, state, days };
+}

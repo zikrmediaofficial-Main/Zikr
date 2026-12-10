@@ -76,5 +76,19 @@ export function usePrayerMarks(timeZone?: string) {
 
   const marked = useCallback((prayer: PrayerKey) => isMarked(state, today, prayer), [state, today]);
 
-  return { state, ready, today, todayMarks, streak, marked, toggle };
+  /**
+   * Merge marks that came back from a saved file. Union rather than replace: a user who restores
+   * an old copy after marking today must not lose today.
+   */
+  const importMarks = useCallback((incoming: PrayerMarksState) => {
+    setState((current) => {
+      const next = mergeMarksStates(current, normalizeMarksState(incoming));
+      writeStoredState(next);
+      return next;
+    });
+  }, []);
+
+  const daysMarked = useMemo(() => Object.keys(state).length, [state]);
+
+  return { state, ready, today, todayMarks, streak, marked, toggle, importMarks, daysMarked };
 }

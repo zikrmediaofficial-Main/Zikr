@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   PRAYER_KEYS,
+  PRAYER_MARKS_FILE_FORMAT,
+  PRAYER_MARKS_FILE_MAX_BYTES,
+  buildMarksExport,
+  marksExportFileName,
+  parseMarksExport,
   computeStreak,
   dayKey,
   mergeMarksStates,
@@ -91,5 +96,37 @@ assert.ok(
   !component.includes("arabicDigits(0)") && PRAYER_KEYS.length === 5,
   "the tracker marks the five daily prayers",
 );
+
+// ── the saved file: round trip, no identity, and nothing a stranger can smuggle in ─────────
+const sample: PrayerMarksState = { "2026-12-08": ["fajr", "isha"], "2026-12-09": ["asr"] };
+const file = buildMarksExport(sample, "2026-12-10T00:00:00.000Z");
+assert.deepEqual(Object.keys(file).sort(), ["exportedAt", "format", "marks", "version"]);
+assert.equal(file.format, PRAYER_MARKS_FILE_FORMAT);
+const serialized = JSON.stringify(file);
+for (const forbidden of ["user_id", "userId", "device", "email", "phone", "token"]) {
+  assert.ok(!serialized.includes(forbidden), `the export must not carry ${forbidden}`);
+}
+
+const roundTrip = parseMarksExport(serialized);
+assert.equal(roundTrip.ok, true);
+if (roundTrip.ok) {
+  assert.deepEqual(roundTrip.state, sample, "a saved file comes back exactly as it went out");
+  assert.equal(roundTrip.days, 2);
+  // Importing the same file twice merges to the same record, so a restore cannot double-count.
+  const twice = mergeMarksStates(roundTrip.state, roundTrip.state);
+  assert.deepEqual(twice, sample);
+}
+
+for (const bad of ["", "not json", "[]", "null", '{"format":"other"}', '{"format":"zikr.prayer-marks","version":99,"marks":{}}']) {
+  const result = parseMarksExport(bad);
+  assert.equal(result.ok, false, `must reject ${bad.slice(0, 24)}`);
+}
+const emptyFile = parseMarksExport(JSON.stringify({ format: PRAYER_MARKS_FILE_FORMAT, version: 1, marks: {} }));
+assert.equal(emptyFile.ok, false, "a file with no days is not a usable backup");
+const oversize = parseMarksExport("x".repeat(PRAYER_MARKS_FILE_MAX_BYTES + 1));
+assert.equal(oversize.ok, false);
+assert.equal(oversize.ok === false && oversize.error, "too-large");
+
+assert.equal(marksExportFileName("2026-12-10"), "zikr-prayer-marks-2026-12-10.json");
 
 console.log("Prayer marks and tracker contracts passed.");

@@ -85,8 +85,8 @@ export default function AndroidReleaseCard() {
         </p>
         <p className="text-brand-cream/70">
           {isEnglish
-            ? "Uninstalling erases what is stored on the phone: the prayers you marked in the tracker, the adhan and alert settings on this device, and your tasbih counts. The prayer marks are not kept on your account, so they cannot be recovered after uninstalling."
-            : "الإزالة تمسح ما هو محفوظ على الهاتف: سجل الصلوات الذي تسجّله في التطبيق، وإعدادات الأذان والتنبيه على هذا الجهاز، وعدّادات التسبيح. سجل الصلوات لا تُحفظ منه نسخة على حسابك، فلا يمكن استرجاعه بعد الإزالة."}
+            ? "Uninstalling erases what is stored on the phone: the prayers you marked in the tracker, the adhan and alert settings on this device, and your tasbih counts. The prayer marks are not kept on your account, so they cannot be recovered after uninstalling. If you want to keep them, save a copy from the prayer times page before you uninstall."
+            : "الإزالة تمسح ما هو محفوظ على الهاتف: سجل الصلوات الذي تسجّله في التطبيق، وإعدادات الأذان والتنبيه على هذا الجهاز، وعدّادات التسبيح. سجل الصلوات لا تُحفظ منه نسخة على حسابك، فلا يمكن استرجاعه بعد الإزالة. إن أردت الاحتفاظ به، احفظ نسخة من صفحة مواقيت الصلاة قبل الإزالة."}
         </p>
       </div>
 
