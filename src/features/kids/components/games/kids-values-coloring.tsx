@@ -21,7 +21,7 @@ import { KidsGameWorld } from "@/features/kids/components/games/kids-game-visual
 
 type Props = { difficulty: GameDifficulty; restartToken: number; paused: boolean; onHud: (hud: WorldHud) => void; onResult: (result: WorldHud) => void; onSound: (event: GameSoundEvent) => void };
 
-const levelLabel = (n: number, en = false) => en ? "Level " + (n + 1) + "/" + KIDS_LEVEL_COUNT : "المستوى " + (n + 1) + "/" + KIDS_LEVEL_COUNT;
+const levelLabel = (n: number, en = false) => en ? "Level " + (n + 1) + "/" + KIDS_LEVEL_COUNT : "المستوى " + formatGameNumber(n + 1) + "/" + formatGameNumber(KIDS_LEVEL_COUNT);
 const difficultyLabel = (d: GameDifficulty, en: boolean) => en ? (d === "easy" ? "Easy" : d === "normal" ? "Normal" : "Advanced") : (d === "easy" ? "سهل" : d === "normal" ? "متوسط" : "متقدم");
 
 type Deed = { id: string; title: string; titleEn: string; description: string; descriptionEn: string; icon: string; color: string };
