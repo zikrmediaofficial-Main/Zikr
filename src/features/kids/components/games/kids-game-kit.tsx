@@ -166,7 +166,7 @@ export function KidsGameHud({
           key={item.label}
           className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-2 backdrop-blur-sm sm:rounded-2xl sm:p-3"
         >
-          <span className="block truncate text-[11px] text-brand-cream/45">{item.label}</span>
+          <span className="kids-hud-label block truncate text-[11px] text-brand-cream/45">{item.label}</span>
           <strong
             className={"mt-1 block truncate text-lg font-black tabular-nums " + (item.tone ?? "text-brand-cream")}
             title={typeof item.value === "number" ? String(safeGameNumber(item.value)) : undefined}
@@ -189,7 +189,7 @@ export function KidsProgress({
   const percent = Number.isFinite(value) ? clamp(Math.round(value), 0, 100) : 0;
   return (
     <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
-      <div className="flex items-center justify-between text-[11px] text-brand-cream/50">
+      <div className="kids-hud-label flex items-center justify-between text-[11px] text-brand-cream/50">
         <span>{label}</span>
         <strong className="text-brand-gold">{percent}%</strong>
       </div>

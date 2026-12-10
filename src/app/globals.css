@@ -1206,3 +1206,9 @@ footer {
 #main-content .kids-game-stage .kids-stage-eyebrow {
   color: #e6d7b3 !important;
 }
+
+/* The HUD tiles become white cards inside the kids theme, so their labels need
+   ink rather than the light cream the dark surfaces use. */
+#main-content .kids-game-stage .kids-hud-label {
+  color: rgba(18, 33, 28, 0.72) !important;
+}
