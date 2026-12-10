@@ -20,6 +20,14 @@ on:
         required: false
         default: "5"
         type: string
+      force:
+        description: "Re-draft verses that already carry a reflection (with dry run, tests the model)."
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
 
 permissions:
   contents: read
@@ -43,6 +51,7 @@ jobs:
       GEMINI_MODEL: gemini-3.8-flash
       REFLECTION_DRY_RUN: ${{ inputs.dry_run }}
       REFLECTION_LIMIT: ${{ inputs.limit }}
+      REFLECTION_FORCE: ${{ inputs.force }}
 
     steps:
       - name: Checkout main
