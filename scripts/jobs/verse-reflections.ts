@@ -78,9 +78,11 @@ async function main() {
     throw new Error("AI editorial planning is disabled for this run; set VIDEO_AI_ENABLED=true and VIDEO_FREE_ONLY=false, with GEMINI_API_KEY present.");
   }
 
+  const forceDraft = (process.env.REFLECTION_FORCE ?? "").trim().toLowerCase() === "true";
   const rows = await supabaseServerAdminRequest<QueueRow[]>(
     "/rest/v1/social_publish_queue?status=eq.queued&content_type=eq.quran_video"
-    + "&metadata->ai->>reflection=is.null&select=id,title,body,content_type,metadata&order=scheduled_at.asc&limit=" + limit,
+    + (forceDraft ? "" : "&metadata->ai->>reflection=is.null")
+    + "&select=id,title,body,content_type,metadata&order=scheduled_at.asc&limit=" + limit,
   );
   const prepared: Prepared[] = [];
   const failures: Array<{ id: string; reason: string }> = [];
@@ -92,7 +94,7 @@ async function main() {
       failures.push({ id: row.id, reason: "title or public path does not carry the verse" });
       continue;
     }
-    const force = (process.env.REFLECTION_FORCE ?? "").trim().toLowerCase() === "true";
+    const force = forceDraft;
     let reflection = force ? "" : reflectionOf(row);
     if (!reflection) {
       const surah = publicPath.split("/")[2] ?? "";
