@@ -127,7 +127,8 @@ async function github(path, init = {}) {
 
 async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
-  const branch = process.env.PRODUCTION_BRANCH || "feat/mushaf-604";
+  // Production deploys from main since the trigger moved off the feature branch.
+  const branch = process.env.PRODUCTION_BRANCH || "main";
   const deployWorkflow = process.env.DEPLOY_WORKFLOW || "deploy-cloudflare.yml";
   const publisherWorkflow = process.env.PUBLISHER_WORKFLOW || "publish-site-content.yml";
   const logPath = process.env.PUBLISH_LOG || "/tmp/publish.log";

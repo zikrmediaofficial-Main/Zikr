@@ -4,11 +4,12 @@
 
 - Production is served by Cloudflare Workers (`zikr`, `zikr-admin`) on `zikrmediaofficial.dpdns.org`. The Vercel project was deleted on 2026-12-09 and `zikrmediaofficial.vercel.app` no longer resolves.
 - Release deployments run through `.github/workflows/release-finalization.yml`, which calls `.github/workflows/deploy-cloudflare.yml` and then verifies the deployed Worker carries the approved commit.
-- The 2026-11-21 control block and the audit entries below predate both the move to `mohamedalaa7785-afk/Zikr` and the Vercel retirement. They are kept as history; where they name Vercel as the production deployer, that was true of the Vercel era only.
+- The 2026-11-21 control block and the audit entries below predate both the repository move and the Vercel retirement. They are kept as history; where they name Vercel as the production deployer, that was true of the Vercel era only.
+- The GitHub namespace `mohamedalaa7785-afk` was suspended on 2026-12-10: its repository, releases, run links and user page return 404 for everyone. The canonical repository is `zikrmediaofficial-Main/Zikr` (public), and any dated link below that names the old namespace is a record of where the work happened, not a live link.
 
 ## Current project control — 2026-11-21
 
-- Canonical source repository: `zikrmediaofficial-Main/Zikr` (private); the authenticated GitHub identity is `zikrmediaofficial-Main` and has repository Admin permission.
+- Canonical source repository: `zikrmediaofficial-Main/Zikr` (public); the authenticated GitHub identity is `zikrmediaofficial-Main` and has repository Admin permission.
 - Repository move, 2026-12-09: the previous GitHub account was suspended and its repository is unreachable. Dated run, PR and commit links below are records of where the work happened at the time; they are kept as history and are not live links.
 - Vercel is authenticated as `zikrofficial-x` under the same verified account email, and the `zikr` project in team `zikr3` is linked to this exact GitHub repository. Production domain: `zikrmediaofficial.vercel.app`.
 - CODEOWNERS-based review enforcement has been removed from the active release gate. Release workflows instead verify that the originating merged PR was created by the canonical repository-owner account from a branch in the canonical repository, then verify exact-commit CI and deployment status.

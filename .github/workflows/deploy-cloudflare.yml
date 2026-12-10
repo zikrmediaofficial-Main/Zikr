@@ -11,8 +11,12 @@ on:
   # Called by the controlled release workflow, so there is exactly one pipeline
   # that builds and deploys both Workers. Two copies would drift.
   workflow_call:
+  # Production deploys from main only. Feature branches never deploy: they reach
+  # main through a pull request, and main is the one ref that both deploys and is
+  # gated by the Quality Gate and the CI mirror, so the deployed tree and the
+  # reviewed tree cannot drift apart. main is protected and requires both gates.
   push:
-    branches: [feat/mushaf-604]
+    branches: [main]
 
 permissions:
   contents: read
