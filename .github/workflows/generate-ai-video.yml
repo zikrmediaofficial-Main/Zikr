@@ -35,7 +35,7 @@ jobs:
       # The canonical Supabase URL is public configuration; only the service-role key remains secret.
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.vercel.app
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       # Free-only production path: no Gemini/custom endpoint billing; public free Spaces may fall back to FFmpeg.
       VIDEO_FREE_ONLY: "true"
       # Optional JSON GitHub environment variable: up to five public Gradio Spaces compatible with Wan 2.2 or LTX Fast.

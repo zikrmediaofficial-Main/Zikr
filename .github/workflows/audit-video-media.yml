@@ -26,7 +26,7 @@ jobs:
     env:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.vercel.app
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
     steps:
       - name: Checkout main
         uses: actions/checkout@v7

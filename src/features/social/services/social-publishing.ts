@@ -3,6 +3,7 @@ import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media
 import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
 import { publishFacebookReelWithIds, publishToFacebook, publishToYoutube } from "@/features/videos/services/video-automation";
 import { getServerEnv } from "@/lib/env";
+import { canonicalPublicOrigin } from "@/lib/site";
 import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
 import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtube-video-disclosure";
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
@@ -74,8 +75,8 @@ type PlatformResult = {
 };
 
 function siteUrl() {
-  const env = getServerEnv();
-  return (env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+  // Reader-visible origin for published posts: the canonical public host.
+  return canonicalPublicOrigin();
 }
 
 function assertPublishableVideoUrl(videoUrl: string, target: "facebook" | "youtube") {

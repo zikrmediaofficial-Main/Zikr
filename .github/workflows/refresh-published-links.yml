@@ -1,0 +1,78 @@
+name: ZIKR Refresh Published Video Links
+
+# One-off repair for descriptions that were published with the retired Vercel
+# host and, on some rows, the same link printed twice. YouTube charges 50 quota
+# units per videos.update, so the run is bounded and can be repeated until the
+# queue reports nothing left to repair.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report what would change without writing to YouTube."
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      limit:
+        description: "Maximum published rows to repair in this run."
+        required: false
+        default: "190"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-background-worker
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 25
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      REFRESH_LINK_DRY_RUN: ${{ inputs.dry_run }}
+      REFRESH_LINK_LIMIT: ${{ inputs.limit }}
+      REFRESH_LINK_QUOTA_UNITS: "9500"
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Repair published descriptions
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
+          test -n "${YOUTUBE_CLIENT_ID:-}" || { echo "::error::Missing YOUTUBE_CLIENT_ID secret." >&2; exit 1; }
+          test -n "${YOUTUBE_CLIENT_SECRET:-}" || { echo "::error::Missing YOUTUBE_CLIENT_SECRET secret." >&2; exit 1; }
+          pnpm exec tsx scripts/jobs/refresh-published-links.ts

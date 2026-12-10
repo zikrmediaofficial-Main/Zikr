@@ -30,6 +30,16 @@ export function enforceCanonicalProductionUrl(_value?: string): string {
 }
 
 /**
+ * Canonical public origin for anything a reader will see: captions, social
+ * posts, overlays, sitemaps. Unlike PRODUCTION_URL it does not follow
+ * NEXT_PUBLIC_SITE_URL, because a stale env value in CI silently published
+ * links to a host that no longer serves the app (owner report 88081601).
+ */
+export function canonicalPublicOrigin(): string {
+  return PUBLIC_SEO_URL.replace(/\/$/, "");
+}
+
+/**
  * True when the request comes from the v0 sandbox preview. Auth there must stay
  * on the preview origin and go through the v0 Supabase redirect proxy, because
  * the production origin has no access to the preview's PKCE verifier cookie.

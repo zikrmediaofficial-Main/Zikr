@@ -14,6 +14,7 @@ import {
   supabaseServerAdminCount,
   supabaseServerAdminRequest,
 } from "../../src/lib/supabase/admin-rest";
+import { canonicalPublicOrigin } from "../../src/lib/site";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import { hasSuspiciousReligiousAttribution } from "../../src/features/videos/services/religious-attribution-guard";
 import { containsKidsPersonalDataSolicitation } from "../../src/features/social/services/written-content";
@@ -462,7 +463,9 @@ const DEFAULT_AI_VIDEO_PLAN: AiVideoPlan = {
 };
 
 function siteUrl() {
-  return getServerEnv().NEXT_PUBLIC_SITE_URL;
+  // Reader-visible origin: the canonical public host, never the raw env value,
+  // so a stale NEXT_PUBLIC_SITE_URL in CI cannot publish dead links again.
+  return canonicalPublicOrigin();
 }
 
 function resolveScheduledPromotionalConcept(content: Record<string, unknown>) {
@@ -3483,6 +3486,10 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
   const visualDisclosure = content.aiProvider && ["hf_ltx_fast", "hf_wan"].includes(String(content.aiProvider))
     ? "المشاهد البصرية مولّدة بأدوات الذكاء الاصطناعي، والنص الديني مرتبط بمصدره الموضح."
     : "";
+  const sourceDisclosureLine = resolveVideoSourceDisclosureLine(content, contentSourceUrl(request));
+  // Source-backed videos already name the public URL on the source line, so
+  // appending the bare link again printed the same URL twice in every caption.
+  const linkLine = sourceDisclosureLine.includes(publicUrl) ? "" : publicUrl;
   return [
     hook,
     request.title.trim(),
@@ -3492,8 +3499,8 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
     visualDisclosure,
     tags[request.category] ?? tags.other,
     request.category === "quran" ? QURAN_FOUNDATION_CREDIT_LINE : "",
-    resolveVideoSourceDisclosureLine(content, contentSourceUrl(request)),
-    publicUrl,
+    sourceDisclosureLine,
+    linkLine,
   ].filter((value, index, values): value is string =>
     typeof value === "string" && value.trim().length > 0 && values.indexOf(value) === index
   ).join("\n\n").slice(0, 4500);
