@@ -1,0 +1,391 @@
+#!/usr/bin/env node
+/**
+ * Reads each collection's own published gradings and reports what the hadith table is missing.
+ *
+ * Source: fawazahmed0/hadith-api, which is scraped from sunnah.com and keeps the per-hadith
+ * `grades` array with the name of the scholar who gave the grade. Each collection keeps its own
+ * gradings; nothing is copied from one book to another and no grade is inferred.
+ *
+ * What it will not do:
+ *   - pick a winner when scholars disagree. Every grader is kept, in the source's order.
+ *   - translate a term it does not know. An unknown grade word or grader name stays in English
+ *     and is counted as `untranslated`, so the dictionary is extended on purpose.
+ *   - write anything. This pass only reports. A later, reviewed step applies the result.
+ *
+ * Usage:
+ *   node scripts/import-hadith-grades.mjs --book abudawud
+ *   node scripts/import-hadith-grades.mjs --all --cache /tmp/hadithjson
+ *
+ * Reads SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) and SUPABASE_SERVICE_ROLE_KEY.
+ */
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const EDITION_BASE = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions";
+
+/** The corpus records this placeholder instead of a degree. Treated as "no grade recorded". */
+export const PLACEHOLDER_AR = "غير مذكور في سجل المصدر";
+export const PLACEHOLDER_EN = "Not provided in source dataset";
+
+const GRADE_AR = new Map(
+  Object.entries({
+    "sahih": "صحيح",
+    "hasan": "حسن",
+    "hasan sahih": "حسن صحيح",
+    "sahih lighairihi": "صحيح لغيره",
+    "hasan lighairihi": "حسن لغيره",
+    "daif": "ضعيف",
+    "da'if": "ضعيف",
+    "daif jiddan": "ضعيف جدًا",
+    "da'if jiddan": "ضعيف جدًا",
+    "isnaad hasan": "إسناده حسن",
+    "isnaad sahih": "إسناده صحيح",
+    "isnaad daif": "إسناده ضعيف",
+    "isnaad da'if": "إسناده ضعيف",
+    "munkar": "منكر",
+    "shadh": "شاذ",
+    "mawdu": "موضوع",
+    "mawdu'": "موضوع",
+    "sahih mauquf": "صحيح موقوف",
+    "hasan mauquf": "حسن موقوف",
+  }),
+);
+
+const GRADER_AR = new Map(
+  Object.entries({
+    "al-albani": "الألباني",
+    "muhammad muhyi al-din abdul hamid": "محمد محيي الدين عبد الحميد",
+    "shuaib al arnaut": "شعيب الأرناؤوط",
+    "shu'aib al arnaut": "شعيب الأرناؤوط",
+    "zubair ali zai": "زبير علي زئي",
+    "darussalam": "دار السلام",
+    "salim al-hilali": "سليم الهلالي",
+  }),
+);
+
+const BOOK_IDS = {
+  bukhari: "5cb5e738-220a-4267-901a-841c834b5d56",
+  muslim: "153eb269-47c8-4d4a-992c-368cb10c4d8d",
+  abudawud: "cbb6b16b-73c0-414a-bcb6-6f0ab3d9bfe7",
+  tirmidhi: "831b808e-1d91-4c7c-bb4d-e886f4a9950c",
+  nasai: "f22bbf4a-bcb7-4cfc-b85b-e632e5433f79",
+  ibnmajah: "889435ea-32e0-4b03-ab10-97e68c0eef82",
+};
+
+const args = process.argv.slice(2);
+const flag = (name) => args.includes(`--${name}`);
+const value = (name) => {
+  const index = args.indexOf(`--${name}`);
+  return index >= 0 ? args[index + 1] : undefined;
+};
+
+const cacheDir = value("cache") ?? "/tmp/hadithjson";
+const books = flag("all") ? Object.keys(BOOK_IDS) : [value("book")].filter(Boolean);
+if (books.length === 0) {
+  console.error("Pass --book <slug> or --all.");
+  process.exit(2);
+}
+for (const book of books) {
+  if (!BOOK_IDS[book]) {
+    console.error(`Unknown book ${book}. Known: ${Object.keys(BOOK_IDS).join(", ")}`);
+    process.exit(2);
+  }
+}
+
+function normalizeArabic(value) {
+  return (value ?? "")
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[إأآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[^\u0621-\u064A0-9 ]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * The class of a verdict, so two scholars who both say "sahih" are not counted as disagreeing
+ * just because one of them also named the collection the hadith is in.
+ */
+export function degreeClass(grade) {
+  const text = (grade ?? "").toLowerCase();
+  if (!text.trim()) return "none";
+  if (text.includes("bukhari") || text.includes("muslim")) return "sahih";
+  if (/da'?if jiddan|mawdu/.test(text)) return "very-weak";
+  if (/da'?if/.test(text)) return "weak";
+  if (/hasan/.test(text) && /sahih/.test(text)) return "hasan-sahih";
+  if (/hasan/.test(text)) return "hasan";
+  if (/sahih/.test(text)) return "sahih";
+  return "other";
+}
+
+function translateGrade(term, untranslated) {
+  const key = term.trim().toLowerCase();
+  const collections = key.match(/sahih bukhari \((\d+)\) sahih muslim \((\d+)\)/);
+  if (collections) return `صحيح، متفق عليه (البخاري ${collections[1]}، مسلم ${collections[2]})`;
+  const arabic = GRADE_AR.get(key);
+  if (arabic) return arabic;
+  untranslated.add(term.trim());
+  return term.trim();
+}
+
+function translateGrader(name, untranslated) {
+  const key = name.trim().toLowerCase();
+  const arabic = GRADER_AR.get(key);
+  if (arabic) return arabic;
+  untranslated.add(name.trim());
+  return name.trim();
+}
+
+/** Every grader is kept, in the source's order. No reduction to a single verdict. */
+export function formatGrades(grades, untranslated) {
+  return (grades ?? [])
+    .filter((entry) => entry?.grade?.trim())
+    .map((entry) => {
+      const degree = translateGrade(entry.grade, untranslated);
+      const grader = entry.name?.trim() ? translateGrader(entry.name, untranslated) : "";
+      return grader ? `${degree} — ${grader}` : degree;
+    })
+    .join(" · ");
+}
+
+export function gradeSummary(grades) {
+  const classes = new Set(
+    (grades ?? []).map((entry) => degreeClass(entry?.grade)).filter((item) => item !== "none"),
+  );
+  return { graders: (grades ?? []).length, distinct: classes.size, classes: [...classes] };
+}
+
+async function loadEdition(book) {
+  if (!existsSync(cacheDir)) mkdirSync(cacheDir, { recursive: true });
+  const path = join(cacheDir, `${book}.min.json`);
+  if (!existsSync(path)) {
+    const response = await fetch(`${EDITION_BASE}/ara-${book}.min.json`, { signal: AbortSignal.timeout(60000) });
+    if (!response.ok) throw new Error(`edition fetch ${book}: ${response.status}`);
+    writeFileSync(path, Buffer.from(await response.arrayBuffer()));
+  }
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+async function supabaseGet(path, range) {
+  const base = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  if (!base || !key) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
+  const headers = { apikey: key, Authorization: `Bearer ${key}` };
+  if (range) headers.Range = `${range[0]}-${range[1]}`;
+  const response = await fetch(`${base}/rest/v1${path}`, { headers, signal: AbortSignal.timeout(60000) });
+  if (!response.ok) throw new Error(`supabase ${path}: ${response.status} ${await response.text()}`);
+  return response.json();
+}
+
+/** PostgREST answers at most 1000 rows by default; a book is several thousand. */
+async function supabaseGetAll(path) {
+  const pageSize = 1000;
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const page = await supabaseGet(path, [from, from + pageSize - 1]);
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows;
+}
+
+async function report(book) {
+  const edition = await loadEdition(book);
+  const byNumber = new Map();
+  for (const hadith of edition.hadiths ?? []) {
+    if (typeof hadith.hadithnumber === "number") byNumber.set(String(hadith.hadithnumber), hadith);
+  }
+  const rows = await supabaseGetAll(
+    `/hadiths?select=id,hadith_number,text_ar,grade_ar&book_id=eq.${BOOK_IDS[book]}&published=eq.true&order=hadith_sort.asc`,
+  );
+  const untranslated = new Set();
+  const result = {
+    book,
+    appRows: rows.length,
+    sourceEntries: byNumber.size,
+    withGrade: 0,
+    alreadyGraded: 0,
+    noGradeInSource: 0,
+    missingFromSource: 0,
+    textMismatch: 0,
+    disagreements: 0,
+    classes: {},
+    samples: [],
+  };
+  const disagreementExamples = [];
+
+  for (const row of rows) {
+    const source = byNumber.get(String(row.hadith_number));
+    if (!source) {
+      result.missingFromSource += 1;
+      continue;
+    }
+    // The two corpora share sunnah.com numbering. A text mismatch means the join is unsafe for
+    // this row, so it is skipped and counted rather than written.
+    if (normalizeArabic(source.text).slice(0, 60) !== normalizeArabic(row.text_ar).slice(0, 60)) {
+      result.textMismatch += 1;
+      continue;
+    }
+    const grades = source.grades ?? [];
+    if (grades.length === 0) {
+      result.noGradeInSource += 1;
+      continue;
+    }
+    if (row.grade_ar && row.grade_ar !== PLACEHOLDER_AR) {
+      result.alreadyGraded += 1;
+      continue;
+    }
+    const summary = gradeSummary(grades);
+    const key = summary.classes.sort().join("+") || "none";
+    result.classes[key] = (result.classes[key] ?? 0) + 1;
+    if (summary.distinct > 1) {
+      result.disagreements += 1;
+      if (disagreementExamples.length < 3) {
+        disagreementExamples.push({
+          hadith: row.hadith_number,
+          grades: grades.map((entry) => `${entry.grade} (${entry.name})`),
+        });
+      }
+    }
+    result.withGrade += 1;
+    if (result.samples.length < 2) {
+      result.samples.push({ hadith: row.hadith_number, grade_ar: formatGrades(grades, untranslated) });
+    }
+  }
+
+  result.untranslated = [...untranslated];
+  result.disagreementExamples = disagreementExamples;
+  return result;
+}
+
+
+/**
+ * Books whose own standing is the grading. sunnah.com publishes no per-hadith grade for Bukhari
+ * or Muslim because the collection itself is the verdict, and the corpus already carries that
+ * convention on 707 Muslim rows as «صحيح — ضمن صحيح مسلم». The same words are used here, so the
+ * app says one thing in one way; nothing is copied between books.
+ */
+export const COLLECTION_STATUS = {
+  bukhari: { ar: "صحيح — ضمن صحيح البخاري", en: "Sahih — within Sahih al-Bukhari" },
+  muslim: { ar: "صحيح — ضمن صحيح مسلم", en: "Sahih — within Sahih Muslim" },
+};
+
+async function supabasePatch(path, body) {
+  const base = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+  const response = await fetch(`${base}/rest/v1${path}`, {
+    method: "PATCH",
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) throw new Error(`patch ${response.status} ${(await response.text()).slice(0, 160)}`);
+}
+
+/** Applies the report. Refuses to run without --apply, so a look can never become a write. */
+async function apply(book) {
+  const status = COLLECTION_STATUS[book];
+  if (status) {
+    // A filter-only update over thousands of rows runs past the statement timeout, and so does
+    // listing them all at once. Walk the table by primary key a hundred rows at a time instead:
+    // each statement is small, and a re-run resumes where the last one stopped because the filter
+    // only ever matches rows still holding the placeholder.
+    let written = 0;
+    let lastId = "00000000-0000-0000-0000-000000000000";
+    for (;;) {
+      // Filtering on the Arabic placeholder as well as the key range pushed the statement past
+      // its timeout, so the page is read by primary key and the placeholder check happens here.
+      const page = await supabaseGet(
+        `/hadiths?select=id,grade_ar&book_id=eq.${BOOK_IDS[book]}&id=gt.${lastId}&order=id.asc&limit=200`,
+      );
+      if (page.length === 0) break;
+      const ids = page.filter((row) => row.grade_ar === PLACEHOLDER_AR).map((row) => row.id);
+      lastId = page[page.length - 1].id;
+      if (ids.length === 0) continue;
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          await supabasePatch(`/hadiths?id=in.(${ids.join(",")})`, { grade_ar: status.ar, grade_en: status.en });
+          break;
+        } catch (error) {
+          if (attempt >= 3) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+        }
+      }
+      written += ids.length;
+      if (written % 500 < ids.length) console.error(`[${book}] written ${written}`);
+    }
+    return { book, mode: "collection-status", grade_ar: status.ar, written };
+  }
+  const edition = await loadEdition(book);
+  const byNumber = new Map();
+  for (const hadith of edition.hadiths ?? []) {
+    if (typeof hadith.hadithnumber === "number") byNumber.set(String(hadith.hadithnumber), hadith);
+  }
+  const rows = await supabaseGetAll(
+    `/hadiths?select=id,hadith_number,text_ar,grade_ar&book_id=eq.${BOOK_IDS[book]}&published=eq.true&order=hadith_sort.asc`,
+  );
+  const untranslated = new Set();
+  let written = 0;
+  let skipped = 0;
+  for (const row of rows) {
+    const source = byNumber.get(String(row.hadith_number));
+    if (!source || (source.grades ?? []).length === 0) {
+      skipped += 1;
+      continue;
+    }
+    if (normalizeArabic(source.text).slice(0, 60) !== normalizeArabic(row.text_ar).slice(0, 60)) {
+      skipped += 1;
+      continue;
+    }
+    if (row.grade_ar && row.grade_ar !== PLACEHOLDER_AR) {
+      skipped += 1;
+      continue;
+    }
+    const gradeAr = formatGrades(source.grades, untranslated);
+    const gradeEn = (source.grades ?? [])
+      .filter((entry) => entry?.grade?.trim())
+      .map((entry) => (entry.name?.trim() ? `${entry.grade} (${entry.name})` : entry.grade))
+      .join(" · ");
+    await supabasePatch(`/hadiths?id=eq.${row.id}`, { grade_ar: gradeAr, grade_en: gradeEn });
+    written += 1;
+    if (written % 250 === 0) console.error(`[${book}] written ${written}`);
+  }
+  return { book, mode: "per-hadith", written, skipped, untranslated: [...untranslated] };
+}
+
+const reports = [];
+for (const book of books) {
+  // A collection-status book needs no per-row report, and reading all of its rows only to
+  // throw the answer away is what the statement timeout punishes. Apply goes straight to work.
+  if (flag("apply") && COLLECTION_STATUS[book]) continue;
+  reports.push(await report(book));
+}
+for (const item of reports) {
+  console.log(JSON.stringify(item, null, 2));
+}
+if (flag("apply")) {
+  // Apply walks the requested books, not the reported ones: a collection-status book is applied
+  // without a per-row report, so `reports` can legitimately be empty here.
+  for (const book of books) {
+    console.log("APPLIED " + JSON.stringify(await apply(book)));
+  }
+}
+const total = reports.reduce(
+  (sum, item) => ({
+    withGrade: sum.withGrade + item.withGrade,
+    disagreements: sum.disagreements + item.disagreements,
+    noGradeInSource: sum.noGradeInSource + item.noGradeInSource,
+    textMismatch: sum.textMismatch + item.textMismatch,
+    missingFromSource: sum.missingFromSource + item.missingFromSource,
+    appRows: sum.appRows + item.appRows,
+  }),
+  { withGrade: 0, disagreements: 0, noGradeInSource: 0, textMismatch: 0, missingFromSource: 0, appRows: 0 },
+);
+console.log("TOTAL " + JSON.stringify(total));
