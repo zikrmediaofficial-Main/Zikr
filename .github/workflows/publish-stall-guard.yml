@@ -27,6 +27,9 @@ on:
 
 permissions:
   contents: read
+  # The alert is a GitHub issue opened by this workflow's own token, so a stall
+  # reaches a person without any extra secret being set.
+  issues: write
 
 concurrency:
   group: zikr-publish-stall-guard

@@ -98,6 +98,72 @@ async function sendEmail(subject: string, text: string) {
   }
 }
 
+const STALL_TITLE_PREFIX = "STALL: publishing stopped";
+
+function githubEnv() {
+  const token = configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_TOKEN);
+  const repo = configured(process.env.GITHUB_REPOSITORY);
+  return token && repo ? { token, repo } : null;
+}
+
+async function githubFetch(path: string, init: RequestInit = {}) {
+  const env = githubEnv();
+  if (!env) return null;
+  const response = await fetch("https://api.github.com/repos/" + env.repo + path, {
+    ...init,
+    headers: {
+      Authorization: "Bearer " + env.token,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error(path + " returned HTTP " + response.status);
+  return response;
+}
+
+/**
+ * One issue, not one per hour: reuse the open STALL issue and comment on it.
+ * The workflow's own GITHUB_TOKEN opens it, so no extra secret is needed.
+ */
+export async function openOrUpdateStallIssue(title: string, body: string) {
+  const env = githubEnv();
+  if (!env) return "issue: no GitHub token or repository in the environment";
+  try {
+    const listing = await githubFetch("/issues?state=open&per_page=100&sort=created&direction=desc");
+    const open = listing ? ((await listing.json()) as Array<{ number: number; title: string }>) : [];
+    const existing = open.find((issue) => issue.title.startsWith(STALL_TITLE_PREFIX));
+    if (existing) {
+      await githubFetch("/issues/" + existing.number + "/comments", { method: "POST", body: JSON.stringify({ body }) });
+      return "issue: commented on #" + existing.number;
+    }
+    const created = await githubFetch("/issues", { method: "POST", body: JSON.stringify({ title, body }) });
+    const issue = created ? ((await created.json()) as { number?: number }) : {};
+    return "issue: opened #" + (issue.number ?? "?");
+  } catch (error) {
+    return "issue: failed (" + (error instanceof Error ? error.message : String(error)) + ")";
+  }
+}
+
+/** A green check closes the STALL issue, so the next stall opens a fresh one. */
+export async function closeStallIssues(comment: string) {
+  const env = githubEnv();
+  if (!env) return "issue: no GitHub token or repository in the environment";
+  try {
+    const listing = await githubFetch("/issues?state=open&per_page=100&sort=created&direction=desc");
+    const open = listing ? ((await listing.json()) as Array<{ number: number; title: string }>) : [];
+    const stalls = open.filter((issue) => issue.title.startsWith(STALL_TITLE_PREFIX));
+    for (const issue of stalls) {
+      await githubFetch("/issues/" + issue.number + "/comments", { method: "POST", body: JSON.stringify({ body: comment }) });
+      await githubFetch("/issues/" + issue.number, { method: "PATCH", body: JSON.stringify({ state: "closed" }) });
+    }
+    return stalls.length ? "issue: closed #" + stalls.map((issue) => issue.number).join(", #") : "issue: none open";
+  } catch (error) {
+    return "issue: failed (" + (error instanceof Error ? error.message : String(error)) + ")";
+  }
+}
+
 async function requestPublisherRun() {
   const token = configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_DISPATCH_TOKEN);
   if (!token) return "self-heal: no token configured";
@@ -150,7 +216,14 @@ async function main() {
     stalled,
   };
   console.log("[publish-stall-guard] " + JSON.stringify(report));
-  if (!stalled) return;
+  if (!stalled) {
+    const closed = await closeStallIssues(
+      "No stall at " + report.checkedAt + ": " + queued.length + " row(s) queued, none overdue, last publish "
+      + (report.lastPublishedAt ?? "never recorded") + ". Closing.",
+    );
+    console.log("[publish-stall-guard] " + closed);
+    return;
+  }
 
   const reason = lateRows.length > 0
     ? lateRows.length + " queue row(s) overdue by more than " + graceMinutes + " minutes"
@@ -165,6 +238,22 @@ async function main() {
     "A publisher run has been requested. If the queue is still stalled at the next hourly check, publishing is down and needs a look.",
   ];
   const dryRun = (process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() === "true";
+  const issueTitle = STALL_TITLE_PREFIX + " (" + (lateRows[0]?.id ?? "no overdue row") + ")";
+  const issueBody = [
+    "The publish stall guard found publishing stopped at " + report.checkedAt + ".",
+    "",
+    "```json",
+    JSON.stringify(report, null, 2),
+    "```",
+    "",
+    "- Reason: " + reason,
+    "- Last publish: " + (report.lastPublishedAt ?? "never recorded"),
+    "- Queued rows: " + queued.length,
+    ...lateRows.map((row) => "- Overdue row `" + row.id + "` was due at " + row.scheduled_at + (row.title ? " (" + row.title + ")" : "")),
+    "",
+    "One publisher run has been requested. This issue closes itself on the next green guard run.",
+  ].join("\n");
+
   const [webhookResult, emailResult, dispatchResult] = dryRun
     ? [
         "webhook: " + (configured(process.env.ADMIN_QUEUE_ALERT_WEBHOOK_URL) ?? configured(process.env.ADMIN_ALERT_WEBHOOK_URL) ? "configured (dry run, not sent)" : "not configured"),
@@ -176,7 +265,8 @@ async function main() {
         sendEmail("[ZIKR] Publishing stalled: " + reason, lines.join("\n")),
         requestPublisherRun(),
       ]);
-  console.log("[publish-stall-guard] " + [webhookResult, emailResult, dispatchResult].join(" | "));
+  const issueResult = dryRun ? "issue: dry run, not opened" : await openOrUpdateStallIssue(issueTitle, issueBody);
+  console.log("[publish-stall-guard] " + [webhookResult, emailResult, dispatchResult, issueResult].join(" | "));
   console.error("[publish-stall-guard] STALL: " + reason + ".");
   process.exitCode = 1;
 }
