@@ -108,7 +108,7 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     // own canonical metadata.
     const HADITH_DETAIL_LIMIT = 5000;
     const hadithDetailRows = await supabaseServerAnonRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
-      `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&limit=${HADITH_DETAIL_LIMIT}`,
+      `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&order=hadith_number.asc&limit=${HADITH_DETAIL_LIMIT}`,
     ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
 
     const dynamicRoutes: MetadataRoute.Sitemap = [
