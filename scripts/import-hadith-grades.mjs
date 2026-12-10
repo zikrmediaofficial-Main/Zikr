@@ -56,6 +56,7 @@ const GRADER_AR = new Map(
   Object.entries({
     "al-albani": "الألباني",
     "muhammad muhyi al-din abdul hamid": "محمد محيي الدين عبد الحميد",
+    "abu ghuddah": "أبو غدة",
     "ahmad muhammad shakir": "أحمد محمد شاكر",
     "bashar awad maarouf": "بشار عواد معروف",
     "shuaib al arnaut": "شعيب الأرناؤوط",
@@ -133,6 +134,8 @@ export function toArabicDigits(value) {
  * substitution is reported as untranslated instead of being guessed at.
  */
 const GRADE_PHRASES = [
+  // Nasa'i's own gradings cite witnesses: "Sahih  Witness Sahih Muslim (843/ 312)".
+  ["witness", "شاهد"],
   // Longest forms first: "very daif isnaad" must not be eaten by "very daif".
   ["isnaad sahih bukhari and muslim", "إسناده صحيح، متفق عليه (البخاري ومسلم)"],
   ["isnaad sahih agreed upon", "إسناده صحيح، متفق عليه"],
@@ -235,7 +238,7 @@ function translateReference(original) {
 }
 
 function translateGrade(term, untranslated) {
-  const original = term.trim();
+  const original = term.trim().replace(/\s+/g, " ");
   const collections = original.toLowerCase().match(/sahih bukhari \((\d+)\) sahih muslim \((\d+)\)/);
   if (collections) {
     return `صحيح، متفق عليه (البخاري ${toArabicDigits(collections[1])}، مسلم ${toArabicDigits(collections[2])})`;
