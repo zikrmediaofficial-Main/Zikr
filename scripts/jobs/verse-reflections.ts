@@ -92,7 +92,8 @@ async function main() {
       failures.push({ id: row.id, reason: "title or public path does not carry the verse" });
       continue;
     }
-    let reflection = reflectionOf(row);
+    const force = (process.env.REFLECTION_FORCE ?? "").trim().toLowerCase() === "true";
+    let reflection = force ? "" : reflectionOf(row);
     if (!reflection) {
       const surah = publicPath.split("/")[2] ?? "";
       let grounding = "";
@@ -133,7 +134,7 @@ async function main() {
       canonicalOrigin: origin,
     });
     prepared.push({ id: row.id, title: row.title, verseText: verse.verseText, reflection, body });
-    if (dryRun) continue;
+    if (dryRun || force) continue;
     const metadata = { ...(row.metadata ?? {}) } as Record<string, unknown>;
     const ai = { ...((metadata.ai as Record<string, unknown>) ?? {}), reflection };
     metadata.ai = ai;
