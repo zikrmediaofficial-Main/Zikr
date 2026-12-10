@@ -106,9 +106,16 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     // left out of the sitemap for now so a first crawl does not read the site as a mass
     // of near-duplicate detail URLs; they stay reachable from the surah pages and their
     // own canonical metadata.
-    const HADITH_DETAIL_LIMIT = 5000;
+    // The REST layer caps every response at 1,000 rows, so this window is 1,000
+    // regardless of the number asked for; the constant records what actually
+    // arrives. Ordering by id is what makes the window stable: it is the primary
+    // key, so the same thousand rows come back on every fetch and the query stays
+    // on the index. Ordering by hadith_number instead is both slow (a sort over
+    // 36,370 published rows) and unstable, because that number repeats across
+    // books and the ties break differently on each request.
+    const HADITH_DETAIL_LIMIT = 1000;
     const hadithDetailRows = await supabaseServerAnonRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
-      `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&limit=${HADITH_DETAIL_LIMIT}`,
+      `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&order=id.asc&limit=${HADITH_DETAIL_LIMIT}`,
     ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
 
     const dynamicRoutes: MetadataRoute.Sitemap = [
