@@ -324,7 +324,7 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
 
         <div className="absolute left-5 top-5 rounded-full border border-brand-emerald/20 bg-brand-emerald/10 px-4 py-2 text-xs text-brand-emerald">
           {isEnglish ? "Lane " : "المسار "}
-          {num(state.lane + 1)} / {num(TAXI_LANE_COUNT)}
+          <span dir="ltr" className="inline-block">{num(state.lane + 1)}/{num(TAXI_LANE_COUNT)}</span>
         </div>
 
         {visible.map(object => {
