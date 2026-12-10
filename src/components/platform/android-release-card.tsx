@@ -75,7 +75,7 @@ export default function AndroidReleaseCard() {
           them for good. It promises nothing about signing in: only what the account holds comes
           back, and the marks are not on the account. */}
       <div
-        className="rounded-xl border border-brand-gold/30 bg-black/20 p-4 text-sm leading-7 text-brand-cream/85 text-right space-y-2"
+        className="rounded-xl border border-brand-gold/30 bg-black/20 p-4 text-sm leading-7 text-brand-cream/85 text-start space-y-2"
         dir={isEnglish ? "ltr" : "rtl"}
       >
         <p>
