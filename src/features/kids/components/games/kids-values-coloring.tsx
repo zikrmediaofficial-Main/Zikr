@@ -10,7 +10,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { GameDifficulty } from "@/lib/games/registry";
 import type { GameSoundEvent } from "@/lib/games/tone-feedback";
 import type { WorldHud } from "@/features/kids/components/games/world-game-stage";
-import { GameToast, GardenBackdrop, KidsGameHeader, KidsGameHud, KidsGameStage, KidsProgress, KidCharacter, MosqueBackdrop, StarToken } from "@/features/kids/components/games/kids-game-kit";
+import { GameToast, GardenBackdrop, KidsGameHeader, KidsGameHud, KidsGameStage, KidsProgress, KidCharacter, MosqueBackdrop, StarToken, formatGameNumber } from "@/features/kids/components/games/kids-game-kit";
 import { getGoodDeedsRules } from "@/lib/games/good-deeds";
 import { getMosqueCleanupRules } from "@/lib/games/mosque-cleanup";
 import { getZikrColoringRules, getZikrColoringSheetIndex } from "@/lib/games/zikr-coloring";
@@ -130,15 +130,15 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
             const doneAlready = done.includes(deed.id), isActive = active === deed.id;
             return <div key={deed.id} className={["rounded-[1.7rem] border p-4 transition", doneAlready ? "border-brand-emerald/30 bg-brand-emerald/10 opacity-65" : isActive ? "border-brand-gold/60 bg-brand-gold/10 -translate-y-1" : "border-white/10 bg-black/20 hover:border-brand-cream/20"].join(" ")}>
               <button type="button" disabled={paused || doneAlready} onClick={() => setActive(isActive ? null : deed.id)} className={"w-full " + (isEnglish ? "text-left" : "text-right")}>
-                <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-xs text-brand-cream/35">{isEnglish ? "Scene " + (index + 1) : "مشهد " + (index + 1)}</span></div>
+                <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-xs text-brand-cream/35">{isEnglish ? "Scene " + (index + 1) : "مشهد " + formatGameNumber(index + 1)}</span></div>
                 <h4 className="mt-4 text-lg font-black text-brand-cream">{isEnglish ? deed.titleEn : deed.title}</h4><p className="mt-2 text-sm leading-7 text-brand-cream/60">{isEnglish ? deed.descriptionEn : deed.description}</p>
               </button>
               {isActive && !doneAlready && <div className="mt-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/[0.05] p-3">
-  <div className="flex items-center gap-3"><KidCharacter variant="helper" state="help" size={58} /><p className="text-xs leading-6 text-brand-cream/55">{isEnglish ? "Complete three small steps to build the habit, then finish the scene." : "نفّذ 3 خطوات صغيرة لبناء العادة ثم أغلق المشهد."}</p></div>
+  <div className="flex items-center gap-3"><KidCharacter variant="helper" state="help" size={58} /><p className="text-xs leading-6 text-brand-cream/55">{isEnglish ? "Complete three small steps to build the habit, then finish the scene." : "نفّذ ٣ خطوات صغيرة لبناء العادة ثم أغلق المشهد."}</p></div>
   <div className="mt-3 grid grid-cols-3 gap-2">
     {[1,2,3].map(step => <div key={step} className={"h-2 rounded-full " + (step <= (actionSteps[deed.id] ?? 0) ? "bg-brand-emerald" : "bg-white/10")} />)}
   </div>
-  <button type="button" onClick={() => finish(deed.id)} disabled={paused} className="mt-3 w-full rounded-xl bg-brand-gold px-4 py-3 text-sm font-black text-[#241c08] disabled:opacity-40">{(actionSteps[deed.id] ?? 0) < 2 ? (isEnglish ? "Complete step " + ((actionSteps[deed.id] ?? 0) + 1) : "تنفيذ الخطوة " + ((actionSteps[deed.id] ?? 0) + 1)) : (isEnglish ? "Complete scene" : "إتمام المشهد")}</button>
+  <button type="button" onClick={() => finish(deed.id)} disabled={paused} className="mt-3 w-full rounded-xl bg-brand-gold px-4 py-3 text-sm font-black text-[#241c08] disabled:opacity-40">{(actionSteps[deed.id] ?? 0) < 2 ? (isEnglish ? "Complete step " + ((actionSteps[deed.id] ?? 0) + 1) : "تنفيذ الخطوة " + formatGameNumber((actionSteps[deed.id] ?? 0) + 1)) : (isEnglish ? "Complete scene" : "إتمام المشهد")}</button>
 </div>}
             </div>;
           })}

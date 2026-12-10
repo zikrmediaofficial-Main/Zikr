@@ -18,6 +18,7 @@ import {
   KidCharacter,
   StarToken,
   TouchArrows,
+  formatGameNumber,
 } from "@/features/kids/components/games/kids-game-kit";
 import {
   getZikrRunnerLevels,
@@ -1144,7 +1145,7 @@ export function ZikrRoadGame({
 
         <div className="absolute left-5 top-5 rounded-full border border-brand-emerald/20 bg-brand-emerald/10 px-4 py-2 text-xs text-brand-emerald">
           {isEnglish ? "Lane " : "المسار "}
-          {state.lane + 1} / 3
+          {formatGameNumber(state.lane + 1)} / {formatGameNumber(3)}
         </div>
 
         {state.objects.map(item => (

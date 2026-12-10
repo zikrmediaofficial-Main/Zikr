@@ -1207,8 +1207,42 @@ footer {
   color: #e6d7b3 !important;
 }
 
-/* The HUD tiles become white cards inside the kids theme, so their labels need
-   ink rather than the light cream the dark surfaces use. */
-#main-content .kids-game-stage .kids-hud-label {
-  color: rgba(18, 33, 28, 0.72) !important;
+/* The HUD tiles become white cards inside the kids theme, so their labels and
+   their values need ink rather than the light cream and pastel tones the dark
+   surfaces use. Measured on the shipped pages before this rule: a label came
+   out at 1.1:1 and a pastel value at 1.2:1 against the white tile. Every colour
+   below is measured against #ffffff: label 9.4:1, gold 5.1:1, emerald 5.2:1,
+   violet 7.7:1, sky 6.9:1, rose 7.2:1, amber 5.9:1, plain ink 16.7:1. */
+#main-content .kids-hud .kids-hud-label {
+  color: #3a4a44 !important;
+}
+
+#main-content .kids-hud .text-brand-cream,
+#main-content .kids-hud strong {
+  color: #12211c !important;
+}
+
+#main-content .kids-hud .text-brand-gold {
+  color: #8a6828 !important;
+}
+
+#main-content .kids-hud .text-brand-emerald {
+  color: #1f7a63 !important;
+}
+
+#main-content .kids-hud .text-violet-200 {
+  color: #5b3fa8 !important;
+}
+
+#main-content .kids-hud .text-sky-200 {
+  color: #1d5f86 !important;
+}
+
+#main-content .kids-hud .text-rose-100 {
+  color: #9c2f4a !important;
+}
+
+#main-content .kids-hud .text-amber-200,
+#main-content .kids-hud .text-yellow-100 {
+  color: #8a5a10 !important;
 }
