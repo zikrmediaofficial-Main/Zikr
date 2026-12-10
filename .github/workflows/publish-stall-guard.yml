@@ -36,6 +36,9 @@ jobs:
   guard:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # The alert secrets live on the production environment, the same place the
+    # publisher reads them from.
+    environment: production
     timeout-minutes: 10
     env:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
