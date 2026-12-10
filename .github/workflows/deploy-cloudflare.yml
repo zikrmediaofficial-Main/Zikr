@@ -199,13 +199,33 @@ jobs:
           # public Worker kept serving its previous build. Both halves are fixed here:
           # the invocation is one the wrapper accepts, and pipefail means a failed deploy
           # fails the job.
-          npx opennextjs-cloudflare deploy -c wrangler.jsonc 2>&1 | tee /tmp/wrangler-deploy.log
-          # The log line is the proof the script reached Cloudflare, not just that the
-          # command exited zero.
-          if ! grep -q "Deployed zikr" /tmp/wrangler-deploy.log; then
+          # Cloudflare validates the uploaded script's startup CPU before it accepts a
+          # version, and that check is marginal on this Worker: the same bundle was
+          # rejected at 04:09 and deployed at 02:40 on 2026-12-10, and the startup report
+          # script already records the 2026-12-05 case that passed on a retry. Retry only
+          # that rejection, at most three attempts, and keep the deploy proof below
+          # unchanged: an upload that never lands still fails the job.
+          attempt=1
+          max_attempts=3
+          while :; do
+            set +e
+            npx opennextjs-cloudflare deploy -c wrangler.jsonc 2>&1 | tee /tmp/wrangler-deploy.log
+            deploy_status=${PIPESTATUS[0]}
+            set -e
+            # The log line is the proof the script reached Cloudflare, not just that the
+            # command exited zero.
+            if [ "$deploy_status" -eq 0 ] && grep -q "Deployed zikr" /tmp/wrangler-deploy.log; then
+              break
+            fi
+            if grep -qi "startup exceeded CPU time limit\|startup limits" /tmp/wrangler-deploy.log && [ "$attempt" -lt "$max_attempts" ]; then
+              echo "::warning::Cloudflare refused the upload on its startup CPU check (code 10021). Retrying in 30s, attempt ${attempt} of ${max_attempts}."
+              attempt=$((attempt + 1))
+              sleep 30
+              continue
+            fi
             echo "::error::wrangler did not report a deploy of the public worker; see the log above"
             exit 1
-          fi
+          done
 
       # The assistant answers only when the worker holds a Gemini key. Without it
       # getAvailableKeys() returns nothing, callDirectSdk returns null on its first line,
