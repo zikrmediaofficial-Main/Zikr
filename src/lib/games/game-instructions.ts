@@ -227,6 +227,39 @@ const GUIDES: Record<GameId, GuideRecord> = {
       "Stay alert to both road obstacles and learning checkpoints.",
     ],
   },
+  "alexandria-taxi": {
+    title: ["سُق والتقط الركاب", "Drive and pick up passengers"],
+    intro: [
+      "تاكسي في كورنيش الإسكندرية: كل راكب يسأل سؤالًا قصيرًا عن أدب الطريق.",
+      "A taxi on the Alexandria Corniche: every passenger asks one short road-manners question.",
+    ],
+    steps: [
+      [
+        "غيّر المسار عندما يظهر حاجز في طريقك.",
+        "Change lanes when a barrier appears in your lane.",
+      ],
+      [
+        "قف عند الراكب المنتظر لتفتح سؤال الطريق.",
+        "Reach the waiting passenger to open the road question.",
+      ],
+      [
+        "أجب إجابة صحيحة لتحصل على الأجرة.",
+        "Answer correctly to collect the fare.",
+      ],
+    ],
+    touch: [
+      "استخدم زري اليمين واليسار.",
+      "Use the left and right buttons.",
+    ],
+    keyboard: [
+      "استخدم السهمين أو A وD لتغيير المسار.",
+      "Use Left/Right arrows or A/D to change lanes.",
+    ],
+    success: [
+      "وصل الركاب بسلام مع إجابات صحيحة.",
+      "Carry the passengers safely with correct answers.",
+    ],
+  },
   "zikr-jump": {
     title: ["اقفز بين المنصات", "Jump between platforms"],
     intro: [

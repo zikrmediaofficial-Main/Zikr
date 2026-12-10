@@ -367,6 +367,37 @@ export const GAME_REGISTRY = {
     maxCollectibles: 500,
     maxDistance: 0,
   },
+  "alexandria-taxi": {
+    id: "alexandria-taxi",
+    titleAr: "تاكسي الإسكندرية",
+    titleEn: "Alexandria Taxi",
+    descriptionAr:
+      "سُق في كورنيش الإسكندرية، والتقط الركاب، وأجب عن سؤال طريق في كل مشوار.",
+    descriptionEn:
+      "Drive the Alexandria Corniche, pick up passengers, and answer one road question per ride.",
+    goalAr: "أوصل خمسة ركاب بسلام وأجب عن أسئلة الطريق.",
+    skillAr: "آداب الطريق والانتباه",
+    storyAr:
+      "تاكسي صغير في كورنيش الإسكندرية؛ كل راكب يسأل سؤالًا عن أدب الطريق قبل أن ينزل.",
+    durationMinutes: 5,
+    recommended: false,
+    theme: "amber",
+    icon: "🚕",
+    category: "حركة ومغامرة",
+    categoryEn: "Motion & Adventure",
+    goalEn: "Carry five passengers safely and answer the road questions.",
+    skillEn: "Road manners & attention",
+    storyEn:
+      "A small taxi on the Alexandria Corniche: every passenger asks one road-manners question before they step out.",
+    runtimeKind: "taxi",
+    version: 1,
+    defaultDifficulty: "easy",
+    supportedAgeGroups: ["6-8", "9-12"] as const,
+    difficulties: ["easy", "normal", "hard"] as const,
+    maxScore: 100_000,
+    maxCollectibles: 10_000,
+    maxDistance: 1_000_000,
+  },
 } as const;
 
 export type GameId = keyof typeof GAME_REGISTRY;

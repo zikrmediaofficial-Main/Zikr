@@ -58,8 +58,8 @@ assert.deepEqual(
 const gameIds = Object.keys(GAME_REGISTRY) as GameId[];
 assert.equal(
   gameIds.length,
-  13,
-  "canonical Kids registry must contain exactly 13 games"
+  14,
+  "canonical Kids registry must contain exactly 14 games"
 );
 
 const legacyMemoryActivity = kidsContent.find(
@@ -119,10 +119,18 @@ for (const gameId of gameIds) {
     "static metadata difficulty must match the registry: " + gameId
   );
 }
-const canonicalMetadataMigration = readFileSync(
-  "supabase/migrations/20261017110000_sync_kids_game_metadata_versions.sql",
-  "utf8"
-);
+// A game added after the canonical migration gets its own migration rather than
+// a rewrite of applied history, so coverage is checked across both files.
+const canonicalMetadataMigration = [
+  readFileSync(
+    "supabase/migrations/20261017110000_sync_kids_game_metadata_versions.sql",
+    "utf8"
+  ),
+  readFileSync(
+    "supabase/migrations/20261210120000_sync_alexandria_taxi_metadata.sql",
+    "utf8"
+  ),
+].join("\n");
 for (const gameId of gameIds) {
   const definition = GAME_REGISTRY[gameId];
   assert.ok(

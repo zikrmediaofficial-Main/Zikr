@@ -19,7 +19,7 @@ const manifest = getAllKidsGameContentManifests();
 const gameIds = Object.keys(GAME_REGISTRY) as GameId[];
 const contentBySlug = new Map(kidsContent.map(item => [item.slug, item]));
 
-assert.equal(manifest.length, 13, "the content manifest must cover all 13 registered games");
+assert.equal(manifest.length, 14, "the content manifest must cover all 14 registered games");
 assert.deepEqual(
   manifest.map(entry => entry.gameId).sort(),
   [...gameIds].sort(),
@@ -200,4 +200,4 @@ assert.ok(!valuesSource.includes("Listen to the character and choose a good mome
 assert.equal(manifest.find(entry => entry.gameId === "letter-lab")!.reviewStatus, "repository-copy-review-complete", "Letter Lab repository wording and base inventory review must be recorded");
 assert.ok(readFileSync("docs/kids-content-editorial-audit-2026-10-21.md", "utf8").includes("not a formal child-development evaluation"), "the content audit must state its review limitations");
 
-console.log("Kids content manifest passed: all 13 game sources, age groups, objectives, review records, structured content, and Quran fail-safe contracts are consistent.");
+console.log("Kids content manifest passed: all 14 game sources, age groups, objectives, review records, structured content, and Quran fail-safe contracts are consistent.");

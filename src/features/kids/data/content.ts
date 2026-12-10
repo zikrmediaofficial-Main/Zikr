@@ -1337,6 +1337,21 @@ export const kidsContent: KidsItem[] = [
     },
   },
   {
+    id: "game-alexandria-taxi",
+    title_ar: "تاكسي الإسكندرية",
+    title_en: "Alexandria Taxi",
+    slug: "alexandria-taxi",
+    type: "game",
+    age_group: "6-8",
+    content_ar: "سُق في الكورنيش والتقط الركاب وأجب عن أسئلة أدب الطريق.",
+    metadata: {
+      category: "حركة ومغامرة",
+      gameId: "alexandria-taxi",
+      version: 1,
+      difficulty: "easy",
+    },
+  },
+  {
     id: "game-zikr-jump",
     title_ar: "قفزة ذِكر",
     title_en: "ZIKR Jump",

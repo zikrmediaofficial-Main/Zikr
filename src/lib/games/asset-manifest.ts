@@ -92,6 +92,9 @@ export const KIDS_GAME_ASSET_MANIFEST: Record<GameId, KidsGameAssetDefinition> =
   "mosque-cleanup": assets("scene-mosque-courtyard.webp", [
     prop("sortable-item", "عنصر للترتيب", "Sortable item"), prop("target-area", "مكان العنصر", "Target area"), prop("cleanup-progress", "تقدم الترتيب", "Cleanup progress"),
   ]),
+  "alexandria-taxi": assets("scene-moon-sky.webp", [
+    prop("taxi-car", "سيارة التاكسي", "Taxi car"), prop("passenger-marker", "راكب ينتظر", "Waiting passenger"), prop("road-question", "سؤال الطريق", "Road question"),
+  ]),
   "zikr-coloring": assets("scene-night-garden.webp", [
     prop("coloring-scene", "لوحة تلوين", "Coloring scene"), prop("paint-region", "منطقة تلوين", "Paint region"), prop("color-palette", "لوحة الألوان", "Color palette"),
   ]),

@@ -1085,6 +1085,82 @@ export function KidsGameArt({ gameId }: { gameId: GameId }) {
           </text>
         </svg>
       );
+    case "alexandria-taxi":
+      return (
+        <svg {...common}>
+          <defs>
+            <linearGradient id={backgroundId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#f6b24a" />
+              <stop offset="55%" stopColor="#2e7f96" />
+              <stop offset="100%" stopColor="#0e2f3d" />
+            </linearGradient>
+          </defs>
+          <rect
+            width="640"
+            height="320"
+            rx="32"
+            fill={"url(#" + backgroundId + ")"}
+          />
+          <circle cx="512" cy="70" r="34" fill="#fff3c4" fillOpacity=".85" />
+          <path d="M0 196h640v124H0z" fill="#12414f" fillOpacity=".85" />
+          <path d="M250 320 320 196l70 124z" fill="#28414b" />
+          <path
+            d="M318 196 320 320"
+            stroke="#fff6d2"
+            strokeOpacity=".7"
+            strokeWidth="4"
+            strokeDasharray="14 16"
+          />
+          <g transform="translate(196 176)">
+            <rect
+              x="16"
+              y="42"
+              width="112"
+              height="60"
+              rx="16"
+              fill="#f2c14e"
+              stroke="#a8791f"
+              strokeWidth="4"
+            />
+            <rect x="30" y="54" width="84" height="24" rx="8" fill="#9fd8f2" />
+            <rect
+              x="56"
+              y="18"
+              width="34"
+              height="22"
+              rx="6"
+              fill="#f7f3e3"
+              stroke="#a8791f"
+              strokeWidth="3"
+            />
+            <circle cx="42" cy="106" r="12" fill="#20313a" />
+            <circle cx="102" cy="106" r="12" fill="#20313a" />
+          </g>
+          <g transform="translate(430 150)">
+            <circle
+              cx="22"
+              cy="18"
+              r="14"
+              fill="#f0c9a0"
+              stroke="#b98a5f"
+              strokeWidth="3"
+            />
+            <path
+              d="M4 74V40a18 18 0 0 1 36 0v34z"
+              fill="#2f8f7a"
+              stroke="#1f6355"
+              strokeWidth="3"
+            />
+          </g>
+          <path
+            d="M380 250h58M470 232h58"
+            stroke="#f3c969"
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeOpacity=".7"
+          />
+        </svg>
+      );
     case "mosque-cleanup":
       return (
         <svg {...common}>

@@ -200,8 +200,21 @@ const TITLES: Record<GameId, string[]> = {
     "شروق هادئ",
     "معرض الإبداع",
   ],
+  "alexandria-taxi": [
+    "بداية الكورنيش",
+    "محطة الرمل",
+    "المنشية",
+    "الأنفوشي",
+    "قلعة قايتباي",
+    "سيدي جابر",
+    "سبورتنج",
+    "سموحة",
+    "سيدي بشر",
+    "ستانلي",
+    "المعمورة",
+    "طريق العودة",
+  ],
 };
-
 function hashSeed(gameId: GameId, difficulty: GameDifficulty, index: number) {
   let value = 2166136261;
   const input = gameId + ":" + difficulty + ":" + index;

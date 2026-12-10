@@ -19,6 +19,7 @@ import {
   VersePuzzleGame,
   ZikrQuizGame,
 } from "@/features/kids/components/games/kids-learning-games";
+import { AlexandriaTaxiGame } from "@/features/kids/components/games/kids-taxi-drive";
 import { KidsLetterLabGame } from "@/features/kids/components/games/kids-letter-lab";
 import {
   GoodDeedsGame,
@@ -194,6 +195,8 @@ export function WorldGameStage(props: WorldGameStageProps) {
       return <ZikrColoringGame {...common} />;
     case "letter-lab":
       return <KidsLetterLabGame {...common} />;
+    case "alexandria-taxi":
+      return <AlexandriaTaxiGame {...common} />;
     default:
       return (
         <div className="rounded-2xl border border-rose-300/20 bg-rose-300/10 p-6 text-center text-rose-100">

@@ -795,6 +795,15 @@ export function KidsGameWorld({ gameId }: { gameId: GameId }) {
           <RoadWorld />
         </div>
       );
+    case "alexandria-taxi":
+      return (
+        <div
+          className="kids-game-world-layer pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          aria-hidden="true"
+        >
+          <RoadWorld />
+        </div>
+      );
     case "zikr-jump":
       return (
         <div
