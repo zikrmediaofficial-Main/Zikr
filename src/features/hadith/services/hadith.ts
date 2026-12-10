@@ -8,7 +8,7 @@ import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 import { getServerEnv } from "@/lib/env";
 import { safeApiFetch } from "@/lib/services/http";
 import { supabaseServerAnonRequest } from "@/lib/supabase/server";
-import { cleanHadithGrade, resolveHadithBookName, type Hadith, type HadithBook, type HadithResponse } from "@/features/hadith/types/hadith";
+import { cleanHadithGrade, degreeBadge, resolveHadithBookName, type Hadith, type HadithBook, type HadithResponse } from "@/features/hadith/types/hadith";
 import {
   createOfflineHadithSnapshotLoader,
   getOfflineHadithRowsForBook,
@@ -121,6 +121,7 @@ function mapDbHadith(hadith: DbHadith): Hadith {
     id: hadith.ref ?? hadith.hadith_number,
     gradeAr: cleanHadithGrade(hadith.grade_ar),
     gradeEn: cleanHadithGrade(hadith.grade_en),
+    degreeBadge: degreeBadge(cleanHadithGrade(hadith.grade_ar)),
   };
 }
 

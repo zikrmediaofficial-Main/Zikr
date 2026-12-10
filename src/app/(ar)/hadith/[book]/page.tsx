@@ -73,8 +73,23 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
             <Link key={h.number} href={`/hadith/${slug}/${h.number}`} className="block group">
               <DetailCard className="space-y-3 transition group-hover:border-brand-gold/50 group-hover:bg-white">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="rounded-full border border-brand-gold/30 bg-brand-gold/10 px-3 py-1 text-xs font-semibold text-[#8a6828]">
-                    {isEnglish ? `Hadith ${h.number}` : `حديث رقم ${h.number}`}
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full border border-brand-gold/30 bg-brand-gold/10 px-3 py-1 text-xs font-semibold text-[#8a6828]">
+                      {isEnglish ? `Hadith ${h.number}` : `حديث رقم ${h.number}`}
+                    </span>
+                    {h.degreeBadge ? (
+                      <span
+                        className={
+                          h.degreeBadge === "weak"
+                            ? "rounded-full border border-[#a8442a]/40 bg-[#a8442a]/10 px-2 py-1 text-[11px] font-semibold text-[#8f3a24]"
+                            : "rounded-full border border-[#8a6828]/40 bg-[#8a6828]/10 px-2 py-1 text-[11px] font-semibold text-[#7a5c22]"
+                        }
+                      >
+                        {h.degreeBadge === "weak"
+                          ? (isEnglish ? "Weak" : "ضعيف")
+                          : (isEnglish ? "Disputed degree" : "اختلاف في الدرجة")}
+                      </span>
+                    ) : null}
                   </span>
                   <span aria-hidden="true" className="text-brand-gold/60 transition group-hover:text-brand-gold">
                     ‹

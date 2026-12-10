@@ -18,6 +18,40 @@ export interface Hadith {
   /** Degree and grader exactly as the source records them, e.g. «صحيح — صحيح مسلم 1162». */
   gradeAr?: string;
   gradeEn?: string;
+  /** A short label for the listing row and the page header. Null when the row needs none. */
+  degreeBadge?: DegreeBadge | null;
+}
+
+/**
+ * What a reader needs before reading the text: is this weak, and do the scholars disagree.
+ * The badge never turns a disagreement into a verdict of its own.
+ */
+export type DegreeBadge = "weak" | "disputed";
+
+function classOf(degree: string): "acceptable" | "weak" | "other" {
+  if (/ضعيف جد|منكر|شاذ|موضوع|da'?if jiddan|mawdu|munkar|shadh/i.test(degree)) return "weak";
+  if (/ضعيف|da'?if/i.test(degree)) return "weak";
+  if (/صحيح|حسن|sahih|hasan/i.test(degree)) return "acceptable";
+  return "other";
+}
+
+/**
+ * «ضعيف» when every grader says weak, «اختلاف في الدرجة» when they split, nothing otherwise.
+ * A hasan-versus-sahih difference is not a dispute about authenticity, so it stays quiet;
+ * only weak against acceptable raises the label.
+ */
+export function degreeBadge(gradeAr?: string | null): DegreeBadge | null {
+  const segments = (gradeAr ?? "")
+    .split("·")
+    .map((segment) => segment.split("—")[0].trim())
+    .filter(Boolean);
+  if (segments.length === 0) return null;
+  const classes = segments.map(classOf).filter((value) => value !== "other");
+  if (classes.length === 0) return null;
+  const weak = classes.filter((value) => value === "weak").length;
+  if (weak === classes.length) return "weak";
+  if (weak > 0) return "disputed";
+  return null;
 }
 
 export function resolveHadithBookName(

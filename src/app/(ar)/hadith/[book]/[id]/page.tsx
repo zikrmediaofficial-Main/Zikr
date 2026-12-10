@@ -65,6 +65,11 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
       sectionLabel={isEnglish ? "Hadith" : "الحديث الشريف"}
       title={title}
       subtitle={bookName !== bookSlug ? bookName : null}
+      facts={
+        h.degreeBadge
+          ? [h.degreeBadge === "weak" ? (isEnglish ? "Weak" : "ضعيف") : (isEnglish ? "Disputed degree" : "اختلاف في الدرجة")]
+          : []
+      }
     >
       <div dir={isEnglish ? "ltr" : "rtl"} className="space-y-6">
         <DetailCard className="space-y-6 bg-[#fdfaf3]">

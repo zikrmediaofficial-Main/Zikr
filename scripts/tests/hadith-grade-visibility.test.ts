@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { cleanHadithGrade } from "../../src/features/hadith/types/hadith";
+import { cleanHadithGrade, degreeBadge } from "../../src/features/hadith/types/hadith";
 
 /**
  * The public hadith pages must show the degree and its grader, and must never dress the
@@ -37,5 +37,33 @@ assert.ok(
 const mapSource = service.slice(service.indexOf("function mapDbHadith"), service.indexOf("async function getOfflineHadithBooks"));
 assert.ok(mapSource.includes("cleanHadithGrade(hadith.grade_ar)"), "mapping must filter the Arabic grade");
 assert.ok(mapSource.includes("cleanHadithGrade(hadith.grade_en)"), "mapping must filter the English grade");
+
+/**
+ * 2026-12-10, the user's ruling: «اكتب ضعيفة جنب اسمه». A weak hadith stays published and is
+ * labelled beside its own name; where the graders split, the label says so and does not pick a
+ * winner; a row nobody disputes stays clean.
+ */
+assert.equal(degreeBadge("ضعيف — شعيب الأرناؤوط · ضعيف — الألباني"), "weak", "all graders weak");
+assert.equal(degreeBadge("ضعيف جدًا — الألباني · ضعيف — زبير علي زئي"), "weak", "very weak is still weak");
+assert.equal(
+  degreeBadge("حسن صحيح — الألباني · ضعيف — شعيب الأرناؤوط"),
+  "disputed",
+  "weak against acceptable is a dispute",
+);
+assert.equal(degreeBadge("صحيح — الألباني · صحيح لغيره — شعيب الأرناؤوط"), null, "all acceptable stays clean");
+assert.equal(degreeBadge("حسن صحيح — الترمذي · صحيح — الألباني"), null, "hasan versus sahih is not a dispute");
+assert.equal(degreeBadge("صحيح — ضمن صحيح البخاري"), null, "the Bukhari verdict stays clean");
+assert.equal(degreeBadge(undefined), null);
+assert.equal(degreeBadge("غير مذكور في سجل المصدر"), null, "the placeholder raises no label");
+
+const listingPage = readFileSync("src/app/(ar)/hadith/[book]/page.tsx", "utf8");
+assert.ok(listingPage.includes("h.degreeBadge"), "the listing row must render the degree badge");
+assert.ok(listingPage.includes("ضعيف"), "the listing badge must read ضعيف");
+assert.ok(listingPage.includes("اختلاف في الدرجة"), "a split must read اختلاف في الدرجة");
+assert.ok(detailPage.includes("h.degreeBadge"), "the detail header must render the degree badge");
+assert.ok(
+  mapSource.includes("degreeBadge(cleanHadithGrade(hadith.grade_ar))"),
+  "the badge must be derived from the recorded grade, not stored separately",
+);
 
 console.log("Hadith degree visibility contracts passed.");
