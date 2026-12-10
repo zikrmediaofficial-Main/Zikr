@@ -31,3 +31,20 @@ Two open items from the night of 2026-12-10, in priority order.
   content type. Only `content_type=quran_video` rows carry reflections.
 - An approved reflection is written with the `approved_row` and `approved_text`
   workflow inputs. It is never re-drafted on write.
+
+## Next-build candidate (do not act on it without the owner)
+
+The plan model returns a `socialCaption` field that is never written into a quran
+queue row: the published description is built by `buildVerseCaption` from the
+verse text, the approved reflection, the surah line, the reciter credit, the tags
+and one link. The field therefore costs output tokens on every call and invites a
+future reader to think it publishes. Removing it is a candidate change, not
+approved. The built caption stays as it is: the owner approved that template, and
+a template carrying the approved reflection is more predictable than a
+model-written caption per post.
+
+## What approval means, stated for the record
+
+The owner approves the reflection text. The caption follows from it through the
+builder, so any report of a verse should say that plainly rather than implying the
+owner has read the caption.
