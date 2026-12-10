@@ -14,6 +14,7 @@ import {
   KidsGameStage,
   KidsProgress,
   TouchArrows,
+  formatGameNumber,
 } from "@/features/kids/components/games/kids-game-kit";
 import { RoadScene, getRoadTheme, roadLaneLeft, roadScale } from "@/features/kids/components/games/road-scene";
 import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
@@ -93,6 +94,9 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
   useEffect(() => {
     isEnglishRef.current = isEnglish;
   }, [isEnglish]);
+
+  // Arabic copy carries Arabic-Indic digits; the English copy keeps Latin ones.
+  const num = (value: number) => (isEnglish ? String(value) : formatGameNumber(value));
 
   const rules = useMemo(() => getAlexandriaTaxiRules(difficulty), [difficulty]);
   const questions = useMemo(() => getApprovedRoadQuestions(), []);
@@ -309,7 +313,7 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
             { label: isEnglish ? "Passengers" : "الركاب", value: state.served, tone: "text-brand-emerald" },
             { label: isEnglish ? "Mistakes" : "الأخطاء", value: state.mistakes, tone: "text-rose-100" },
             { label: isEnglish ? "Distance" : "المسافة", value: Math.floor(state.distance), tone: "text-sky-200" },
-            { label: isEnglish ? "Level" : "المستوى", value: `${levelIndex + 1}/${rules.levelCount}`, tone: "text-violet-200" },
+            { label: isEnglish ? "Level" : "المستوى", value: `${num(levelIndex + 1)}/${num(rules.levelCount)}`, tone: "text-violet-200" },
           ]}
         />
       </div>
@@ -319,7 +323,7 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
 
         <div className="absolute left-5 top-5 rounded-full border border-brand-emerald/20 bg-brand-emerald/10 px-4 py-2 text-xs text-brand-emerald">
           {isEnglish ? "Lane " : "المسار "}
-          {state.lane + 1} / {TAXI_LANE_COUNT}
+          {num(state.lane + 1)} / {num(TAXI_LANE_COUNT)}
         </div>
 
         {visible.map(object => {
