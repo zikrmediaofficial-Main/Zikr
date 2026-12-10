@@ -61,6 +61,11 @@ jobs:
     needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # The purge step records a failure as an issue, the same way the stall guard
+    # does, so a deploy that could not clear the cache leaves a durable record.
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v7
 
@@ -336,6 +341,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || '0911e4e9448d31f2be1a206becf266c6' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/purge-edge-cache.mjs
 
       # Warm the cache and prove the deploy is healthy before anything else runs.

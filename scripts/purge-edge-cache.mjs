@@ -45,26 +45,94 @@ if (dryRun) {
   process.exit(0);
 }
 
-const startedAt = Date.now();
-const response = await fetch(endpoint, {
-  method: "POST",
-  headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
-  body: JSON.stringify(body),
-});
-const text = await response.text();
-let payload;
-try {
-  payload = JSON.parse(text);
-} catch {
-  payload = null;
+async function purgeOnce() {
+  const startedAt = Date.now();
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const text = await response.text();
+  let payload;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    payload = null;
+  }
+  return {
+    ok: response.ok && payload?.success === true,
+    status: response.status,
+    elapsed: Date.now() - startedAt,
+    errors: payload?.errors ? JSON.stringify(payload.errors) : text.slice(0, 500),
+  };
 }
 
-if (!response.ok || !payload?.success) {
-  const errors = payload?.errors ? JSON.stringify(payload.errors) : text.slice(0, 500);
-  console.error(`[purge] FAILED status=${response.status} after ${Date.now() - startedAt}ms: ${errors}`);
+/**
+ * A failed purge is the one failure that leaves the site serving the previous
+ * version while the Worker serves the new one. A red run is not enough of a
+ * record for that, so the same pattern the stall guard uses applies here: open
+ * an issue, or comment on the open one, through this workflow's own token.
+ */
+async function recordFailure(attempts) {
+  const repo = process.env.GITHUB_REPOSITORY;
+  const token = process.env.GITHUB_TOKEN;
+  if (!repo || !token) {
+    console.error("[purge] no GITHUB_TOKEN/GITHUB_REPOSITORY: the failure could not be recorded as an issue.");
+    return;
+  }
+  const api = (path, init = {}) =>
+    fetch(`https://api.github.com${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(init.headers ?? {}),
+      },
+    });
+  const title = "Edge cache purge failed after a deploy";
+  const body = [
+    "The deploy published a new Worker version but the edge cache purge did not succeed, so cached pages can keep serving the previous version until the TTL expires.",
+    "",
+    `- commit: ${process.env.GITHUB_SHA ?? "unknown"}`,
+    `- run: ${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${repo}/actions/runs/${process.env.GITHUB_RUN_ID ?? ""}`,
+    `- zone: ${ZONE_ID}`,
+    `- scope: ${urls.length ? `${urls.length} URL(s)` : "everything"}`,
+    `- attempts: ${attempts}`,
+    "",
+    "The deploy is live and was not rolled back on purpose: rolling the code back does not clear the cache either. Purge the zone by hand, then close this issue.",
+  ].join("\n");
+  try {
+    const listing = await api(`/repos/${repo}/issues?state=open&per_page=100&sort=created&direction=desc`).then(r => r.json());
+    const existing = (listing ?? []).find(issue => issue.title === title && !issue.pull_request);
+    if (existing) {
+      await api(`/repos/${repo}/issues/${existing.number}/comments`, { method: "POST", body: JSON.stringify({ body }) });
+      console.error(`[purge] recorded the failure on open issue #${existing.number}`);
+    } else {
+      const created = await api(`/repos/${repo}/issues`, { method: "POST", body: JSON.stringify({ title, body }) }).then(r => r.json());
+      console.error(`[purge] opened issue #${created.number ?? "?"} for the failed purge`);
+    }
+  } catch (error) {
+    console.error(`[purge] could not record the failure as an issue: ${error}`);
+  }
+}
+
+const attempts = [];
+let result = await purgeOnce();
+attempts.push(result);
+if (!result.ok) {
+  console.error(`[purge] attempt 1 failed status=${result.status} after ${result.elapsed}ms: ${result.errors}`);
+  await new Promise(resolve => setTimeout(resolve, 2000));
+  result = await purgeOnce();
+  attempts.push(result);
+}
+
+if (!result.ok) {
+  console.error(`[purge] FAILED after ${attempts.length} attempts, last status=${result.status} after ${result.elapsed}ms: ${result.errors}`);
+  await recordFailure(attempts.length);
   process.exit(1);
 }
 
 console.log(
-  `[purge] ${urls.length ? `${urls.length} URL(s)` : "everything"} purged in ${Date.now() - startedAt}ms (status ${response.status})`,
+  `[purge] ${urls.length ? `${urls.length} URL(s)` : "everything"} purged in ${result.elapsed}ms after ${attempts.length} attempt(s) (status ${result.status})`,
 );
