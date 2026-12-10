@@ -57,6 +57,9 @@ const GRADER_AR = new Map(
     "al-albani": "الألباني",
     "muhammad muhyi al-din abdul hamid": "محمد محيي الدين عبد الحميد",
     "abu ghuddah": "أبو غدة",
+    "salim al-hilali": "سليم الهلالي",
+    "muhammad fouad abd al-baqi": "محمد فؤاد عبد الباقي",
+    "muhammad fuad abd al-baqi": "محمد فؤاد عبد الباقي",
     "ahmad muhammad shakir": "أحمد محمد شاكر",
     "bashar awad maarouf": "بشار عواد معروف",
     "shuaib al arnaut": "شعيب الأرناؤوط",
@@ -74,7 +77,11 @@ const BOOK_IDS = {
   tirmidhi: "831b808e-1d91-4c7c-bb4d-e886f4a9950c",
   nasai: "f22bbf4a-bcb7-4cfc-b85b-e632e5433f79",
   ibnmajah: "889435ea-32e0-4b03-ab10-97e68c0eef82",
+  muwatta: "aaaaaaaa-0000-0000-0000-000000000007",
 };
+
+/** The app calls it muwatta; the source edition is Malik's, published as "malik". */
+const EDITION_SLUGS = { muwatta: "malik" };
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -134,6 +141,12 @@ export function toArabicDigits(value) {
  * substitution is reported as untranslated instead of being guessed at.
  */
 const GRADE_PHRASES = [
+  ["mauquf sahih lighairihi", "موقوف صحيح لغيره"],
+  ["mauquf hasan lighairihi", "موقوف حسن لغيره"],
+  ["maqtu sahih lighairihi", "مقطوع صحيح لغيره"],
+  ["sahih - isnaad hasan bukhari and muslim", "صحيح، إسناده حسن — متفق عليه (البخاري ومسلم)"],
+  ["isnaad malool", "إسناده معلول"],
+  ["isnaad ma'lool", "إسناده معلول"],
   // Nasa'i's own gradings cite witnesses: "Sahih  Witness Sahih Muslim (843/ 312)".
   ["witness", "شاهد"],
   // Longest forms first: "very daif isnaad" must not be eaten by "very daif".
@@ -286,9 +299,9 @@ export function gradeSummary(grades) {
 
 async function loadEdition(book) {
   if (!existsSync(cacheDir)) mkdirSync(cacheDir, { recursive: true });
-  const path = join(cacheDir, `${book}.min.json`);
+  const path = join(cacheDir, `${EDITION_SLUGS[book] ?? book}.min.json`);
   if (!existsSync(path)) {
-    const response = await fetch(`${EDITION_BASE}/ara-${book}.min.json`, { signal: AbortSignal.timeout(60000) });
+    const response = await fetch(`${EDITION_BASE}/ara-${EDITION_SLUGS[book] ?? book}.min.json`, { signal: AbortSignal.timeout(60000) });
     if (!response.ok) throw new Error(`edition fetch ${book}: ${response.status}`);
     writeFileSync(path, Buffer.from(await response.arrayBuffer()));
   }
