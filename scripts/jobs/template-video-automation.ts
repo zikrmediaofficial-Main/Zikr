@@ -2180,6 +2180,8 @@ export async function generateAiVideoPlan(
 
   const payload = await response.json();
   const raw = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim() || "";
+  console.log("[template-video] Gemini raw response (" + model + "): " + JSON.stringify(raw).slice(0, 2000));
+  console.log("[template-video] Gemini prompt sent: " + JSON.stringify({ systemInstruction, userPayload }).slice(0, 3000));
   console.log(`[template-video] Gemini plan generated with ${model}`);
   const plan = normalizeAiVideoPlan(parseGeminiJson(raw), request.content?.audience);
   try { return validateAiEditorialPlan(plan, request); } catch (error) {
