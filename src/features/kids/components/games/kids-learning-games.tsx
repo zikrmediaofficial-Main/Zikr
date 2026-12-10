@@ -37,7 +37,7 @@ export type LearningGameProps = {
   onSound: (event: GameSoundEvent) => void;
 };
 
-const levelLabel = (levelIndex: number, isEnglish = false) => isEnglish ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT : "المستوى " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT;
+const levelLabel = (levelIndex: number, isEnglish = false) => isEnglish ? "Level " + (levelIndex + 1) + "/" + KIDS_LEVEL_COUNT : "المستوى " + formatGameNumber(levelIndex + 1) + "/" + formatGameNumber(KIDS_LEVEL_COUNT);
 
 function learningHud(score: number, collectibles: number, combo: number, levelIndex: number, completed = false): WorldHud {
   return {

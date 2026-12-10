@@ -19,6 +19,7 @@ import {
   KidsProgress,
   KidCharacter,
   StarToken,
+  formatGameNumber,
 } from "@/features/kids/components/games/kids-game-kit";
 import {
   getZikrJumpLevels,
@@ -1042,14 +1043,14 @@ export function MosqueAdventureGame({
 
   return (
     <KidsGameStage theme="mosque" ariaLabel={isEnglish ? "Mosque Adventure" : "مغامرة المسجد"}><KidsGameWorld gameId="mosque-adventure" />
-      <KidsGameHeader eyebrow="MOSQUE ADVENTURE" title={isEnglish ? "Mosque Adventure" : "مغامرة المسجد"} description={isEnglish ? levelMeta.subtitleEn : levelMeta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={progress} label={(isEnglish ? "Level " : "المستوى ") + (levelIndex + 1) + "/" + rules.levelCount} /></div>} />
+      <KidsGameHeader eyebrow="MOSQUE ADVENTURE" title={isEnglish ? "Mosque Adventure" : "مغامرة المسجد"} description={isEnglish ? levelMeta.subtitleEn : levelMeta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={progress} label={isEnglish ? "Level " + (levelIndex + 1) + "/" + rules.levelCount : "المستوى " + formatGameNumber(levelIndex + 1) + "/" + formatGameNumber(rules.levelCount)} /></div>} />
       <div className="px-4 sm:px-6">
         <KidsGameHud items={[
           { label: isEnglish ? "Score" : "النقاط", value: score, tone: "text-brand-gold" },
           { label: isEnglish ? "Stations" : "المحطات", value: position + "/" + Math.max(1, nodes.length - 1), tone: "text-brand-emerald" },
           { label: isEnglish ? "Streak" : "السلسلة", value: combo, tone: "text-violet-200" },
           { label: isEnglish ? "Mistakes" : "الأخطاء", value: mistakes, tone: "text-rose-100" },
-          { label: isEnglish ? "Level" : "المستوى", value: (levelIndex + 1) + "/" + rules.levelCount, tone: "text-amber-200" },
+          { label: isEnglish ? "Level" : "المستوى", value: isEnglish ? (levelIndex + 1) + "/" + rules.levelCount : formatGameNumber(levelIndex + 1) + "/" + formatGameNumber(rules.levelCount), tone: "text-amber-200" },
         ]} />
       </div>
 
