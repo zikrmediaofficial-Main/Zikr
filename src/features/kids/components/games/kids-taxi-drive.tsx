@@ -185,7 +185,8 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
       const speed = taxiSpeedAt(rules, levelIndex) * levelMeta.pace;
       const previousDistance = current.distance;
       current.distance = Math.min(rules.goalDistance, current.distance + speed * dt);
-      current.score += speed * dt;
+      // The fare is earned only by answering a passenger's question. Distance is
+      // tracked separately, so the two tiles must never show the same number.
 
       // Walk the seeded track: anything the bumper just passed either waits in
       // another lane, becomes a passenger, or is a hazard in this one.

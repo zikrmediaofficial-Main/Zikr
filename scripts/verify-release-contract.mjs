@@ -320,7 +320,7 @@ assert.ok(!finalization.includes("Smoke test deployed app before schema migratio
 const gameRegistry = read("src/lib/games/registry.ts");
 const productionSmoke = read("scripts/verify-production-smoke.mjs");
 const canonicalGameIds = [...gameRegistry.matchAll(/^  "([^"]+)": \{\n    id:/gm)].map((match) => match[1]);
-assert.equal(canonicalGameIds.length, 13, "the current canonical kids game registry should expose thirteen games");
+assert.equal(canonicalGameIds.length, 14, "the current canonical kids game registry should expose fourteen games");
 for (const id of canonicalGameIds) {
   assert.ok(productionSmoke.includes(`"${id}"`), `production smoke must cover kids game slug ${id}`);
 }

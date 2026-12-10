@@ -69,6 +69,7 @@ const KIDS_GAME_SLUGS = [
   "mosque-cleanup",
   "letter-lab",
   "zikr-coloring",
+  "alexandria-taxi",
 ];
 
 const CORE_CHECKS = [
