@@ -24,14 +24,42 @@ export function normalizeArabicForMatch(value: string): string {
 
 export const MAX_QUOTES_PER_CONTENT = 8;
 export const MIN_QUOTE_WORDS = 2;
+/** How far back from a guillemet span the attribution may sit. */
+export const HADITH_ATTRIBUTION_WINDOW = 90;
+
+const PROPHET_MARKERS = ["النبي", "رسول الله", "صلى الله عليه وسلم", "\uFDFA"];
+const COLLECTIONS = ["البخاري", "مسلم", "أبو داود", "أبي داود", "الترمذي", "النسائي", "ابن ماجه", "مالك", "أحمد", "الدارمي"];
+
+function stripDiacritics(value: string): string {
+  return value.replace(/[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g, "");
+}
+
+/**
+ * A guillemet span is only a citation when the text presents it as one: either as the
+ * Prophet's own words, or as a hadith of a named collection. A degree line, a label or a
+ * book title in guillemets is not a citation, and blocking publication over it would be a
+ * gate that punishes honest writing.
+ */
+export function isHadithAttribution(context: string): boolean {
+  const plain = stripDiacritics(context);
+  if (PROPHET_MARKERS.some((marker) => plain.includes(stripDiacritics(marker)))) return true;
+  if (!plain.includes("حديث")) return false;
+  return COLLECTIONS.some((name) => plain.includes(stripDiacritics(name)));
+}
 
 export function extractQuotes(text: string): ExtractedQuote[] {
   const out: ExtractedQuote[] = [];
-  for (const [kind, re] of [["quran", /\uFD3F([^\uFD3E\uFD3F]+)\uFD3E/g], ["hadith", /\u00AB([^\u00AB\u00BB]+)\u00BB/g]] as const) {
-    for (const match of text.matchAll(re)) {
-      const normalized = normalizeArabicForMatch(match[1]);
-      if (normalized.split(" ").filter(Boolean).length >= MIN_QUOTE_WORDS) out.push({ kind, text: match[1].trim(), normalized });
-    }
+  for (const match of text.matchAll(/\uFD3F([^\uFD3E\uFD3F]+)\uFD3E/g)) {
+    const normalized = normalizeArabicForMatch(match[1]);
+    if (normalized.split(" ").filter(Boolean).length >= MIN_QUOTE_WORDS) out.push({ kind: "quran", text: match[1].trim(), normalized });
+  }
+  for (const match of text.matchAll(/\u00AB([^\u00AB\u00BB]+)\u00BB/g)) {
+    const normalized = normalizeArabicForMatch(match[1]);
+    if (normalized.split(" ").filter(Boolean).length < MIN_QUOTE_WORDS) continue;
+    const start = match.index ?? 0;
+    const context = text.slice(Math.max(0, start - HADITH_ATTRIBUTION_WINDOW), start);
+    if (!isHadithAttribution(context)) continue;
+    out.push({ kind: "hadith", text: match[1].trim(), normalized });
   }
   return out;
 }
