@@ -119,7 +119,9 @@ async function main() {
           },
         } as never,
         undefined,
-        { timeoutMs: 90_000, attempts: 2, groundingText: grounding },
+        // The plan model is slow under load: two 90s attempts timed out back to back on
+        // 2026-12-10 while the same request had answered in under a minute earlier.
+        { timeoutMs: 150_000, attempts: 2, groundingText: grounding },
       );
       reflection = (plan.reflection ?? "").trim();
     }
