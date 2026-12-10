@@ -78,6 +78,49 @@ async function main() {
     throw new Error("AI editorial planning is disabled for this run; set VIDEO_AI_ENABLED=true and VIDEO_FREE_ONLY=false, with GEMINI_API_KEY present.");
   }
 
+  // An approved reflection is written verbatim, never re-drafted: the owner reads
+  // every one and approves that exact text, so this path skips the model entirely
+  // and only rebuilds the caption around the approved words.
+  const approvedRow = (process.env.REFLECTION_APPROVED_ROW ?? "").trim();
+  const approvedText = (process.env.REFLECTION_APPROVED_TEXT ?? "").trim();
+  if (approvedRow && approvedText) {
+    type ApprovedRow = { id: string; title: string; body: string | null; metadata: Record<string, unknown> | null; status: string; scheduled_at: string };
+    const select = "select=id,title,body,metadata,status,scheduled_at&limit=1";
+    const [row] = await supabaseServerAdminRequest<ApprovedRow[]>(
+      "/rest/v1/social_publish_queue?status=eq.queued&content_type=eq.quran_video&id=eq." + encodeURIComponent(approvedRow) + "&" + select,
+    );
+    if (!row) throw new Error("approved row " + approvedRow + " is not a queued quran_video row");
+    const verse = parseVerseTitle(row.title);
+    const publicPath = publicPathOf(row as never);
+    if (!verse || !publicPath) throw new Error("approved row " + approvedRow + " does not carry a verse and a public path");
+    const body = buildVerseCaption({
+      verseText: verse.verseText,
+      reflection: approvedText,
+      surahName: verse.surahName,
+      ayahNumber: verse.ayahNumber,
+      publicPath,
+      canonicalOrigin: origin,
+    });
+    const metadata = { ...(row.metadata ?? {}) } as Record<string, unknown>;
+    metadata.ai = { ...((metadata.ai as Record<string, unknown>) ?? {}), reflection: approvedText };
+    await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
+      method: "PATCH",
+      body: JSON.stringify({ body, metadata }),
+    });
+    const [after] = await supabaseServerAdminRequest<ApprovedRow[]>(
+      "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id) + "&" + select,
+    );
+    console.log("[verse-reflections] approved reflection written " + JSON.stringify({
+      id: after?.id,
+      title: after?.title,
+      status: after?.status,
+      scheduledAt: after?.scheduled_at,
+      reflection: (((after?.metadata ?? {}) as { ai?: { reflection?: string } }).ai?.reflection ?? ""),
+      bodyLength: (after?.body ?? "").length,
+    }));
+    return;
+  }
+
   const forceDraft = (process.env.REFLECTION_FORCE ?? "").trim().toLowerCase() === "true";
   const rows = await supabaseServerAdminRequest<QueueRow[]>(
     "/rest/v1/social_publish_queue?status=eq.queued&content_type=eq.quran_video"

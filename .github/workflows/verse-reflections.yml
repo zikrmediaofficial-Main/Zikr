@@ -28,6 +28,16 @@ on:
         options:
           - "false"
           - "true"
+      approved_row:
+        description: "Queue row id whose reflection the owner approved. With approved_text, the model is not called."
+        required: false
+        default: ""
+        type: string
+      approved_text:
+        description: "The approved reflection, written verbatim into that row and its caption."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -52,6 +62,8 @@ jobs:
       REFLECTION_DRY_RUN: ${{ inputs.dry_run }}
       REFLECTION_LIMIT: ${{ inputs.limit }}
       REFLECTION_FORCE: ${{ inputs.force }}
+      REFLECTION_APPROVED_ROW: ${{ inputs.approved_row }}
+      REFLECTION_APPROVED_TEXT: ${{ inputs.approved_text }}
 
     steps:
       - name: Checkout main
