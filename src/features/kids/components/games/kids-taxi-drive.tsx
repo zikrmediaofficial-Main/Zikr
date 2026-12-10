@@ -43,7 +43,9 @@ export type TaxiGameProps = {
 
 /** How far ahead of the bumper the road is drawn, in the same units as `at`. */
 const TAXI_VIEW_AHEAD = 900;
-const TAXI_PLAYER_POSITION = 82;
+// The touch arrows sit in the stage's bottom band, so the taxi rides above them
+// instead of disappearing behind the controls at 82%.
+const TAXI_PLAYER_POSITION = 74;
 const TAXI_TRACK_LENGTH = 64;
 
 type TaxiModel = {
