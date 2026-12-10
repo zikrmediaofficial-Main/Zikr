@@ -564,7 +564,7 @@ export function ZikrRunnerGame({
             },
             {
               label: isEnglish ? "Level" : "المستوى",
-              value: model.levelIndex + 1 + "/" + levels.length,
+              value: isEnglish ? model.levelIndex + 1 + "/" + levels.length : formatGameNumber(model.levelIndex + 1) + "/" + formatGameNumber(levels.length),
               tone: "text-amber-200",
             },
           ]}
@@ -1133,7 +1133,7 @@ export function ZikrRoadGame({
             },
             {
               label: isEnglish ? "Level" : "المستوى",
-              value: state.levelIndex + 1 + "/" + rules.levelCount,
+              value: isEnglish ? state.levelIndex + 1 + "/" + rules.levelCount : formatGameNumber(state.levelIndex + 1) + "/" + formatGameNumber(rules.levelCount),
               tone: "text-violet-200",
             },
           ]}

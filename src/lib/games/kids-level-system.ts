@@ -247,7 +247,10 @@ export function getKidsLevelMeta(
     index,
     number: index + 1,
     id: gameId + "-" + difficulty + "-" + String(index + 1).padStart(2, "0"),
-    titleAr: TITLES[gameId][index % TITLES[gameId].length] + " " + (index + 1),
+    titleAr:
+      TITLES[gameId][index % TITLES[gameId].length] +
+      " " +
+      new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 0 }).format(index + 1),
     titleEn: "Level " + (index + 1),
     subtitleAr:
       index === 0
