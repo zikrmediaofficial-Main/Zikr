@@ -1,0 +1,88 @@
+name: ZIKR Publish Stall Guard
+
+# Publishing is drained by the publisher's own schedule and by the app's
+# five-minute external trigger. If both stop, nothing says so. This guard reads
+# the queue hourly and fails the run when a row sits overdue, so the failure
+# itself is the alert. It never publishes on its own: on a stall it dispatches
+# one publisher run and exits non-zero.
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      grace_minutes:
+        description: "How long a due row may sit unpublished before it counts as a stall. Blank uses 90."
+        required: false
+        default: ""
+        type: string
+      alert_dry_run:
+        description: "Report which alert channels are configured without sending anything."
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: read
+  # The alert is a GitHub issue opened by this workflow's own token, so a stall
+  # reaches a person without any extra secret being set.
+  issues: write
+
+concurrency:
+  group: zikr-publish-stall-guard
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # The alert secrets live on the production environment, the same place the
+    # publisher reads them from.
+    environment: production
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      STALL_GRACE_MINUTES: ${{ inputs.grace_minutes || '90' }}
+      STALL_SILENCE_HOURS: "14"
+      STALL_ALERT_DRY_RUN: ${{ inputs.alert_dry_run || 'false' }}
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Check the publish queue for a stall
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          ADMIN_QUEUE_ALERT_WEBHOOK_URL: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_URL }}
+          ADMIN_QUEUE_ALERT_WEBHOOK_SECRET: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_SECRET }}
+          ADMIN_QUEUE_ALERT_EMAIL_TO: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_TO || secrets.ADMIN_QUEUE_ALERT_EMAIL_TO }}
+          ADMIN_QUEUE_ALERT_EMAIL_FROM: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_FROM || secrets.ADMIN_QUEUE_ALERT_EMAIL_FROM }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
+          pnpm exec tsx scripts/jobs/publish-stall-guard.ts

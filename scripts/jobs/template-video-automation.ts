@@ -68,7 +68,7 @@ import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryb
 import { bindRenderAssetsToContent, renderAssetKeyFromTemplatePath, resolveRenderAssetBinding } from "../../src/features/videos/services/video-render-asset-binding";
 import { generatedVideoCatalogSlug, resolveSocialVideoMediaUrl } from "../../src/features/social/services/video-catalog-publication-policy";
 import { resolveVideoAssetTopic } from "../../src/features/videos/services/video-asset-topic";
-import { AI_VISUAL_POLICY_VERSION, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
+import { AI_VISUAL_POLICY_VERSION, aiDivineAttributionPromptLine, aiVisualPolicyPromptLine } from "../../src/features/videos/providers/ai-visual-policy";
 import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
@@ -2131,6 +2131,7 @@ export async function generateAiVideoPlan(
     groundingText
       ? "grounding: التأمل يجب أن يبقى داخل معنى نص التفسير المرفق حرفًا بمعنى؛ لا تُضف حكمًا ولا نسبة ولا معلومة من خارج التفسير، وإن لم يكفِ التفسير لصياغة تأمل فاترك reflection فارغًا."
       : "",
+    groundingText ? aiDivineAttributionPromptLine() : "",
   ].filter((line) => line.length > 0).join("\n\n");
   const userPayload = JSON.stringify({
     task: "Create a short source-locked vertical video plan.",
@@ -2148,7 +2149,11 @@ export async function generateAiVideoPlan(
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: systemInstruction }] },
     contents: [{ role: "user", parts: [{ text: userPayload }] }],
-    generationConfig: { temperature: 0.12, maxOutputTokens: 260, responseMimeType: "application/json" },
+    // 260 tokens was not enough for a thinking model: the whole budget went to
+    // reasoning and the answer came back cut mid-sentence, so every reflection
+    // parsed as empty. The JSON plan itself is short; the headroom is for the
+    // model's own reasoning before it.
+    generationConfig: { temperature: 0.12, maxOutputTokens: 1200, responseMimeType: "application/json" },
   });
   let response: Response | null = null;
   let lastFailure = "";
@@ -2180,6 +2185,12 @@ export async function generateAiVideoPlan(
 
   const payload = await response.json();
   const raw = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim() || "";
+  const finishReason = payload.candidates?.[0]?.finishReason ?? "unknown";
+  const usage = payload.usageMetadata ?? {};
+  console.log("[template-video] Gemini raw response (" + model + ", finishReason=" + finishReason
+    + ", tokens prompt=" + (usage.promptTokenCount ?? "?") + " output=" + (usage.candidatesTokenCount ?? "?")
+    + " thoughts=" + (usage.thoughtsTokenCount ?? "?") + "): " + JSON.stringify(raw).slice(0, 2000));
+  console.log("[template-video] Gemini prompt sent: " + JSON.stringify({ systemInstruction, userPayload }).slice(0, 3000));
   console.log(`[template-video] Gemini plan generated with ${model}`);
   const plan = normalizeAiVideoPlan(parseGeminiJson(raw), request.content?.audience);
   try { return validateAiEditorialPlan(plan, request); } catch (error) {
