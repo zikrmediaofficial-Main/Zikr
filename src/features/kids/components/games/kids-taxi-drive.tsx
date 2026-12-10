@@ -8,7 +8,6 @@ import type { GameSoundEvent } from "@/lib/games/tone-feedback";
 import type { WorldHud } from "@/features/kids/components/games/world-game-stage";
 import { KidsGameWorld } from "@/features/kids/components/games/kids-game-visuals";
 import {
-  GameToast,
   KidsGameHeader,
   KidsGameHud,
   KidsGameStage,
@@ -396,7 +395,16 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
           </div>
         )}
       </div>
-      <GameToast>{feedback}</GameToast>
+      {/* The shared toast inherits the page's dark-on-light text colour, which
+          disappears against the stage's dark band, so the taxi's own status line
+          carries its own colours. */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="relative z-30 mx-4 mt-4 rounded-2xl border border-brand-gold/30 bg-[#0b1f28] px-4 py-3 text-sm leading-7 text-brand-cream"
+      >
+        {feedback}
+      </div>
     </KidsGameStage>
   );
 }
