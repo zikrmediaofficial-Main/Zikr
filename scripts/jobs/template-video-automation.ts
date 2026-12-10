@@ -2148,7 +2148,11 @@ export async function generateAiVideoPlan(
   const requestBody = JSON.stringify({
     systemInstruction: { parts: [{ text: systemInstruction }] },
     contents: [{ role: "user", parts: [{ text: userPayload }] }],
-    generationConfig: { temperature: 0.12, maxOutputTokens: 260, responseMimeType: "application/json" },
+    // 260 tokens was not enough for a thinking model: the whole budget went to
+    // reasoning and the answer came back cut mid-sentence, so every reflection
+    // parsed as empty. The JSON plan itself is short; the headroom is for the
+    // model's own reasoning before it.
+    generationConfig: { temperature: 0.12, maxOutputTokens: 1200, responseMimeType: "application/json" },
   });
   let response: Response | null = null;
   let lastFailure = "";
@@ -2180,7 +2184,11 @@ export async function generateAiVideoPlan(
 
   const payload = await response.json();
   const raw = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim() || "";
-  console.log("[template-video] Gemini raw response (" + model + "): " + JSON.stringify(raw).slice(0, 2000));
+  const finishReason = payload.candidates?.[0]?.finishReason ?? "unknown";
+  const usage = payload.usageMetadata ?? {};
+  console.log("[template-video] Gemini raw response (" + model + ", finishReason=" + finishReason
+    + ", tokens prompt=" + (usage.promptTokenCount ?? "?") + " output=" + (usage.candidatesTokenCount ?? "?")
+    + " thoughts=" + (usage.thoughtsTokenCount ?? "?") + "): " + JSON.stringify(raw).slice(0, 2000));
   console.log("[template-video] Gemini prompt sent: " + JSON.stringify({ systemInstruction, userPayload }).slice(0, 3000));
   console.log(`[template-video] Gemini plan generated with ${model}`);
   const plan = normalizeAiVideoPlan(parseGeminiJson(raw), request.content?.audience);
