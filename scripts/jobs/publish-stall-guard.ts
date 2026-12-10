@@ -2,69 +2,135 @@
  * Fails loudly when publishing goes quiet.
  *
  * Publishing is drained by two triggers: the publisher's own GitHub schedule,
- * which drops ticks under load, and the app's five-minute external trigger. If
- * both go silent, nothing announces it and the channel simply stops posting.
- * This guard looks at the queue itself: a row that has been due for more than
- * STALL_GRACE_MINUTES and is still queued, or a queue with no publish in
- * STALL_SILENCE_HOURS, is a stall.
+ * which GitHub delivers far less often than its cron asks, and the app's
+ * five-minute external trigger. If both stop, nothing announces it and the
+ * channel simply stops posting. This guard reads the queue itself: a row that
+ * has been due for more than STALL_GRACE_MINUTES and is still queued, or a
+ * queue with no publish in STALL_SILENCE_HOURS, is a stall.
  *
- * On a stall it dispatches one publisher run (self-heal) and exits non-zero, so
- * the failed workflow run is the alert. It never publishes anything itself.
+ * On a stall it alerts on the same webhook and email the queue alerts already
+ * use, asks for one publisher run as a self-heal, and exits non-zero so the
+ * failed run is visible in Actions too. It never publishes anything itself.
  */
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 
-type QueueRow = { id: string; title: string | null; scheduled_at: string; status: string };
+type QueueRow = { id: string; title: string | null; scheduled_at: string };
 type PublishedRow = { published_at: string | null };
 
-function minutes(name: string, fallback: number) {
+function configured(value: string | undefined) {
+  return value?.trim() || null;
+}
+
+function positive(name: string, fallback: number) {
   const value = Number(process.env[name] ?? "");
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
 }
 
-async function main() {
-  const graceMinutes = minutes("STALL_GRACE_MINUTES", 90);
-  const silenceHours = minutes("STALL_SILENCE_HOURS", 14);
-  const now = Date.now();
+async function sendWebhook(payload: Record<string, unknown>) {
+  const url = configured(process.env.ADMIN_QUEUE_ALERT_WEBHOOK_URL) ?? configured(process.env.ADMIN_ALERT_WEBHOOK_URL);
+  if (!url) return "webhook: not configured";
+  const secret = configured(process.env.ADMIN_QUEUE_ALERT_WEBHOOK_SECRET) ?? configured(process.env.WEBHOOK_SECRET);
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": "Zikr-Stall-Guard/1.0",
+        ...(secret ? { "X-Zikr-Alert-Secret": secret } : {}),
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return "webhook: HTTP " + response.status;
+  } catch (error) {
+    return "webhook: failed (" + (error instanceof Error ? error.message : String(error)) + ")";
+  }
+}
 
-  const overdue = await supabaseServerAdminRequest<QueueRow[]>(
-    "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at,status&order=scheduled_at.asc&limit=20",
-  );
-  const lateRows = overdue.filter((row) => Date.parse(row.scheduled_at) < now - graceMinutes * 60_000);
+async function sendEmail(subject: string, text: string) {
+  const apiKey = configured(process.env.RESEND_API_KEY);
+  const to = configured(process.env.ADMIN_QUEUE_ALERT_EMAIL_TO) ?? configured(process.env.ADMIN_ALERT_EMAIL_TO);
+  const from = configured(process.env.ADMIN_QUEUE_ALERT_EMAIL_FROM) ?? configured(process.env.RESEND_FROM_EMAIL);
+  if (!apiKey || !to || !from) return "email: not configured";
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: to.split(",").map((item) => item.trim()).filter(Boolean), subject, text }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return "email: HTTP " + response.status;
+  } catch (error) {
+    return "email: failed (" + (error instanceof Error ? error.message : String(error)) + ")";
+  }
+}
 
-  const recent = await supabaseServerAdminRequest<PublishedRow[]>(
-    "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
-  );
-  const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
-  const silenceMs = lastPublishedAt ? now - lastPublishedAt : Number.POSITIVE_INFINITY;
-
-  const stalled = lateRows.length > 0 || silenceMs > silenceHours * 3_600_000;
-  console.log("[publish-stall-guard] " + JSON.stringify({
-    checkedAt: new Date(now).toISOString(),
-    graceMinutes,
-    silenceHours,
-    lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at })),
-    lastPublishedAt: lastPublishedAt ? new Date(lastPublishedAt).toISOString() : null,
-    hoursSincePublish: Number.isFinite(silenceMs) ? Math.round(silenceMs / 3_600_000 * 10) / 10 : null,
-    stalled,
-  }));
-
-  if (!stalled) return;
-
-  const token = process.env.GITHUB_DISPATCH_TOKEN?.trim();
-  if (token) {
+async function requestPublisherRun() {
+  const token = configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_DISPATCH_TOKEN);
+  if (!token) return "self-heal: no token configured";
+  try {
     const response = await fetch("https://api.github.com/repos/zikrmediaofficial-Main/Zikr/actions/workflows/447531017/dispatches", {
       method: "POST",
       headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
       body: JSON.stringify({ ref: "main", inputs: { operation: "publish_queue" } }),
       signal: AbortSignal.timeout(20_000),
     });
-    console.log("[publish-stall-guard] self-heal dispatch HTTP " + response.status);
-  } else {
-    console.log("[publish-stall-guard] no dispatch token configured; reporting the stall only.");
+    return "self-heal: HTTP " + response.status;
+  } catch (error) {
+    return "self-heal: failed (" + (error instanceof Error ? error.message : String(error)) + ")";
   }
+}
 
-  console.error("[publish-stall-guard] STALL: " + lateRows.length + " row(s) overdue by more than " + graceMinutes
-    + " minutes, and the last publish was " + (Number.isFinite(silenceMs) ? Math.round(silenceMs / 3_600_000 * 10) / 10 + " hours ago" : "never recorded") + ".");
+async function main() {
+  const graceMinutes = positive("STALL_GRACE_MINUTES", 90);
+  const silenceHours = positive("STALL_SILENCE_HOURS", 14);
+  const now = Date.now();
+
+  const queued = await supabaseServerAdminRequest<QueueRow[]>(
+    "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at&order=scheduled_at.asc&limit=20",
+  );
+  const lateRows = queued.filter((row) => Date.parse(row.scheduled_at) < now - graceMinutes * 60_000);
+
+  const recent = await supabaseServerAdminRequest<PublishedRow[]>(
+    "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
+  );
+  const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
+  const silenceMs = lastPublishedAt ? now - lastPublishedAt : Number.POSITIVE_INFINITY;
+  const hoursSincePublish = Number.isFinite(silenceMs) ? Math.round((silenceMs / 3_600_000) * 10) / 10 : null;
+
+  const stalled = lateRows.length > 0 || silenceMs > silenceHours * 3_600_000;
+  const report = {
+    checkedAt: new Date(now).toISOString(),
+    graceMinutes,
+    silenceHours,
+    queuedRows: queued.length,
+    lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at })),
+    lastPublishedAt: lastPublishedAt ? new Date(lastPublishedAt).toISOString() : null,
+    hoursSincePublish,
+    stalled,
+  };
+  console.log("[publish-stall-guard] " + JSON.stringify(report));
+  if (!stalled) return;
+
+  const reason = lateRows.length > 0
+    ? lateRows.length + " queue row(s) overdue by more than " + graceMinutes + " minutes"
+    : "no publish in " + (hoursSincePublish ?? "an unknown number of") + " hours";
+  const lines = [
+    "ZIKR publishing has stalled: " + reason + ".",
+    "",
+    "Last publish: " + (report.lastPublishedAt ?? "never recorded"),
+    "Queued rows: " + queued.length + (lateRows.length ? " (" + lateRows.length + " overdue)" : ""),
+    ...lateRows.map((row) => "  - " + row.scheduled_at + "  " + (row.title ?? row.id)),
+    "",
+    "A publisher run has been requested. If the queue is still stalled at the next hourly check, publishing is down and needs a look.",
+  ];
+  const [webhookResult, emailResult, dispatchResult] = await Promise.all([
+    sendWebhook({ event: "publish_stall", reason, ...report }),
+    sendEmail("[ZIKR] Publishing stalled: " + reason, lines.join("\n")),
+    requestPublisherRun(),
+  ]);
+  console.log("[publish-stall-guard] " + [webhookResult, emailResult, dispatchResult].join(" | "));
+  console.error("[publish-stall-guard] STALL: " + reason + ".");
   process.exitCode = 1;
 }
 
