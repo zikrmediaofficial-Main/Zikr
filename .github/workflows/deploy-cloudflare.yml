@@ -105,6 +105,16 @@ jobs:
           echo "### prerendered html in assets" | tee -a "$GITHUB_STEP_SUMMARY"
           find .open-next/assets -name '*.html' | head -20 | tee -a "$GITHUB_STEP_SUMMARY"
           echo "count: $(find .open-next/assets -name '*.html' | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The same question for the rest of the build: a prerendered page that
+          # only exists as an incremental-cache entry behind the Worker cannot be
+          # served by the asset layer, so its location is what decides the next
+          # step. Read only, publishes nothing.
+          echo "### prerendered html elsewhere in the build" | tee -a "$GITHUB_STEP_SUMMARY"
+          find .open-next -name '*.html' -not -path './.open-next/assets/*' 2>/dev/null | head -25 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "count: $(find .open-next -name '*.html' -not -path './.open-next/assets/*' 2>/dev/null | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "### incremental cache entries" | tee -a "$GITHUB_STEP_SUMMARY"
+          find .open-next -path '*_next_cache*' -name '*.cache' 2>/dev/null | head -10 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "count: $(find .open-next -path '*_next_cache*' -name '*.cache' 2>/dev/null | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The admin surface moves to its own Worker (wrangler.admin.jsonc). It is
       # deployed from this full build, before the public build is pruned, and its
