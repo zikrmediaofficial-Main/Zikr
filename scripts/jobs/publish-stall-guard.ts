@@ -19,7 +19,7 @@ type QueueRow = { id: string; title: string | null; scheduled_at: string };
 type PublishedRow = { published_at: string | null };
 
 export type StallInput = {
-  queued: Array<{ id: string; scheduled_at: string }>;
+  queued: Array<{ id: string; scheduled_at: string; title?: string | null }>;
   now: number;
   graceMinutes: number;
   silenceHours: number;

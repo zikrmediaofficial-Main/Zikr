@@ -45,8 +45,17 @@ for (const path of [
 ]) {
   const source = readFileSync(path, "utf8");
   assert.match(source, /getSelectedAndroidRelease/);
-  assert.match(source, /await getSelectedAndroidRelease\(\)/);
+  // The route resolves through the cached selector, which must itself resolve
+  // through the shared selection so an admin pin still decides the release.
+  assert.match(source, /await getSelectedAndroidReleaseWithFallback\(\)/);
   assert.doesNotMatch(source, /getLatestStableAndroidRelease/);
 }
+
+const releaseCache = readFileSync(
+  "src/features/releases/services/android-release-cache.ts",
+  "utf8",
+);
+assert.match(releaseCache, /load: getSelectedAndroidRelease\b/);
+assert.match(releaseCache, /serving the last selection/);
 
 console.log("Android release pin selection and metadata/download parity contracts passed.");

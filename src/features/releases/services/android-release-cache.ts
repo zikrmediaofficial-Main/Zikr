@@ -13,14 +13,25 @@ const RELEASE_CACHE_URL =
   "https://zikr.mediaofficial.dpdns.org/__internal/android-release-selection";
 
 /** How long a cached selection is trusted without asking upstream again. */
-const FRESH_TTL_SECONDS = 300;
+export const FRESH_TTL_SECONDS = 300;
 
 /** How long the last good selection is kept for upstream failures. */
-const KEEP_TTL_SECONDS = 86_400;
+export const KEEP_TTL_SECONDS = 86_400;
 
-type CachedSelection = {
+export type CachedSelection = {
   release: GitHubRelease | null;
   selectedAt: number;
+};
+
+/**
+ * The collaborators the fallback rule needs. They are injected so the rule can
+ * be tested without an edge cache, a network or a clock.
+ */
+export type ReleaseSelectionPorts = {
+  read: () => Promise<CachedSelection | null>;
+  write: (selection: CachedSelection) => Promise<void>;
+  load: () => Promise<GitHubRelease | null>;
+  now: () => number;
 };
 
 function getEdgeCache(): Cache | null {
@@ -63,32 +74,29 @@ async function writeCachedSelection(
 }
 
 /**
- * Resolves the Android release for the download and version endpoints, with a
- * cached selection behind it.
+ * The fallback rule itself.
  *
- * Resolving reads the admin pin from Supabase and the release list from the
- * unauthenticated GitHub API. Either leg failing used to answer 503 on the one
- * path that exists to hand someone the app, so a transient upstream failure now
- * serves the last selection that worked instead of an error. The cache only
- * ever holds a release this deployment already served, so a pin still decides
- * which release that is; the worst case is that a pin changed during an
- * upstream outage takes up to five minutes to be honoured.
+ * A fresh cached selection answers without touching upstream. Otherwise the
+ * upstream selection is loaded and cached. When that load fails, or reports no
+ * release, the last selection that worked is served instead of an error, and
+ * only when nothing has ever been cached does the failure reach the caller.
  */
-export async function getSelectedAndroidReleaseWithFallback(): Promise<GitHubRelease | null> {
-  const cache = getEdgeCache();
-  const cached = cache ? await readCachedSelection(cache) : null;
-  const ageSeconds = cached ? (Date.now() - cached.selectedAt) / 1000 : Infinity;
+export async function resolveReleaseSelectionWithFallback(
+  ports: ReleaseSelectionPorts,
+): Promise<GitHubRelease | null> {
+  const cached = await ports.read();
+  const ageSeconds = cached
+    ? (ports.now() - cached.selectedAt) / 1000
+    : Infinity;
 
   if (cached && ageSeconds < FRESH_TTL_SECONDS) {
     return cached.release;
   }
 
   try {
-    const release = await getSelectedAndroidRelease();
+    const release = await ports.load();
     if (release) {
-      if (cache) {
-        await writeCachedSelection(cache, { release, selectedAt: Date.now() });
-      }
+      await ports.write({ release, selectedAt: ports.now() });
       return release;
     }
 
@@ -110,4 +118,27 @@ export async function getSelectedAndroidReleaseWithFallback(): Promise<GitHubRel
     }
     throw error;
   }
+}
+
+/**
+ * Resolves the Android release for the download and version endpoints, with a
+ * cached selection behind it.
+ *
+ * Resolving reads the admin pin from Supabase and the release list from the
+ * unauthenticated GitHub API. Either leg failing used to answer 503 on the one
+ * path that exists to hand someone the app, so a transient upstream failure now
+ * serves the last selection that worked instead of an error. The cache only
+ * ever holds a release this deployment already served, so a pin still decides
+ * which release that is; the worst case is that a pin changed during an
+ * upstream outage takes up to five minutes to be honoured.
+ */
+export async function getSelectedAndroidReleaseWithFallback(): Promise<GitHubRelease | null> {
+  const cache = getEdgeCache();
+  return resolveReleaseSelectionWithFallback({
+    read: () => (cache ? readCachedSelection(cache) : Promise.resolve(null)),
+    write: selection =>
+      cache ? writeCachedSelection(cache, selection) : Promise.resolve(),
+    load: getSelectedAndroidRelease,
+    now: () => Date.now(),
+  });
 }
