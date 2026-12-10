@@ -14,6 +14,7 @@ import {
   KidsProgress,
   KidCharacter,
   StarToken,
+  formatGameNumber,
   formatSeconds,
 } from "@/features/kids/components/games/kids-game-kit";
 import {
@@ -258,8 +259,8 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
               ? (isEnglish ? "Situation: " + cardText : "موقف: " + cardText)
               : (isEnglish ? "Dhikr: " + cardText : "ذكر: " + cardText)
             : hintId === card.pairId
-              ? (isEnglish ? "Card " + (index + 1) + ", hint: matching pair" : "البطاقة " + (index + 1) + "، تلميح: ضمن الزوج")
-              : (isEnglish ? "Card " + (index + 1) + ", hidden" : "البطاقة " + (index + 1) + "، مخفية");
+              ? (isEnglish ? "Card " + (index + 1) + ", hint: matching pair" : "البطاقة " + formatGameNumber(index + 1) + "، تلميح: ضمن الزوج")
+              : (isEnglish ? "Card " + (index + 1) + ", hidden" : "البطاقة " + formatGameNumber(index + 1) + "، مخفية");
           const sceneArt = MEMORY_SCENE_ART[card.pairId] ?? MEMORY_SCENE_ART["before-sleep"];
           return (
             <button key={card.id} type="button" aria-label={cardAccessibleLabel} aria-pressed={visible} disabled={paused || locked || matched.includes(card.id)} onClick={() => choose(card.id)}
@@ -394,7 +395,7 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
       <div className="mx-4 mt-4 rounded-[2rem] border border-white/10 bg-[#072530]/70 p-5 sm:mx-6 sm:p-6">
         <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={isEnglish ? "Wudu step sequence" : "تسلسل خطوات الوضوء"}>
           {steps.map((step, index) => <div key={step.order} className={"min-h-[4.25rem] min-w-0 break-words rounded-xl border px-2 py-2 text-[11px] leading-5 transition sm:px-3 sm:text-xs " + (index < state.stepIndex ? "border-brand-emerald/30 bg-brand-emerald/10 text-brand-emerald" : index === state.stepIndex ? "border-sky-200/40 bg-sky-200/10 text-sky-100" : "border-white/10 bg-white/[0.02] text-brand-cream/35")}>
-            <span className="block font-black">{index + 1}</span><span className="mt-1 block break-words [overflow-wrap:anywhere]">{step.text}</span>
+            <span className="block text-sm font-black">{formatGameNumber(index + 1)}</span><span className="mt-1 block break-words [overflow-wrap:anywhere]">{step.text}</span>
           </div>)}
         </div>
         <div className="relative mx-auto max-w-3xl min-w-0 overflow-hidden rounded-[1.5rem] border border-sky-200/15 bg-[linear-gradient(160deg,#0b4356,#09212d)] p-3 sm:rounded-[1.8rem] sm:p-5">
@@ -710,7 +711,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
         <button type="button" onClick={useFiftyFifty} disabled={paused || selected !== null || hiddenOptions.length > 0} className="min-h-11 rounded-xl border border-brand-gold/30 bg-brand-gold/5 px-4 py-2 text-xs font-black text-brand-gold disabled:opacity-40">✂️ 50/50</button>
       </div></div>
       <div className="mx-3 mt-3 min-w-0 rounded-[1.5rem] border border-white/10 bg-[#06130e]/90 backdrop-blur-sm p-3 sm:mx-6 sm:mt-4 sm:rounded-[2rem] sm:p-7">
-        <div className="min-w-0 rounded-[1.3rem] border border-brand-gold/15 bg-brand-gold/[0.04] p-3 sm:rounded-[1.7rem] sm:p-5"><p className="text-xs font-black tracking-[0.18em] text-brand-emerald/80">{isEnglish ? "QUESTION " + (index + 1) : "السؤال " + (index + 1)}</p><h4 className="mt-3 break-words text-lg font-black leading-8 text-brand-cream [overflow-wrap:anywhere] sm:text-2xl sm:leading-10">{question.text}</h4></div>
+        <div className="min-w-0 rounded-[1.3rem] border border-brand-gold/15 bg-brand-gold/[0.04] p-3 sm:rounded-[1.7rem] sm:p-5"><p className="text-sm font-black tracking-[0.18em] text-brand-emerald/80">{isEnglish ? "QUESTION " + (index + 1) : "السؤال " + formatGameNumber(index + 1)}</p><h4 className="mt-3 break-words text-lg font-black leading-8 text-brand-cream [overflow-wrap:anywhere] sm:text-2xl sm:leading-10">{question.text}</h4></div>
         <div className="mt-4 grid min-w-0 grid-cols-1 gap-2 min-[440px]:grid-cols-2 sm:mt-5 sm:gap-3">
           {question.options.map((option, optionIndex) => {
             const isCorrect = optionIndex === question.correctAnswer;

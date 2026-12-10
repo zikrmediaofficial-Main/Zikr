@@ -515,7 +515,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
           </summary>
           <p className="mt-3 break-words text-sm leading-6 text-brand-cream/65">{isEnglish ? dailyMission.descriptionEn : dailyMission.descriptionAr}</p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/20"><div className="h-full rounded-full bg-gradient-to-r from-brand-gold via-brand-emerald to-sky-300 transition-[width] duration-200" style={{ width: missionProgress.percent + "%" }} /></div>
-          <p className="mt-2 text-xs text-brand-cream/50">{missionProgress.value.toLocaleString(isEnglish ? "en-US" : "ar-EG")} / {missionProgress.target.toLocaleString(isEnglish ? "en-US" : "ar-EG")} · {isEnglish ? dailyMission.rewardLabelEn : dailyMission.rewardLabel}</p>
+          <p className="mt-2 text-sm text-brand-cream/70">{missionProgress.value.toLocaleString(isEnglish ? "en-US" : "ar-EG")} / {missionProgress.target.toLocaleString(isEnglish ? "en-US" : "ar-EG")} · {isEnglish ? dailyMission.rewardLabelEn : dailyMission.rewardLabel}</p>
         </details>
       )}
 
