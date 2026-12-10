@@ -1,6 +1,6 @@
 {
- "migrationCount": 510,
- "latestMigration": "20261209150000_hadith_book_coverage_note",
+ "migrationCount": 511,
+ "latestMigration": "20261210120000_sync_alexandria_taxi_metadata",
  "tables": [
   {
    "table": "admin_audit_events",
