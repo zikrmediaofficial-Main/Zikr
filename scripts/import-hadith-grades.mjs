@@ -56,6 +56,8 @@ const GRADER_AR = new Map(
   Object.entries({
     "al-albani": "الألباني",
     "muhammad muhyi al-din abdul hamid": "محمد محيي الدين عبد الحميد",
+    "ahmad muhammad shakir": "أحمد محمد شاكر",
+    "bashar awad maarouf": "بشار عواد معروف",
     "shuaib al arnaut": "شعيب الأرناؤوط",
     "shu'aib al arnaut": "شعيب الأرناؤوط",
     "zubair ali zai": "زبير علي زئي",
@@ -131,6 +133,15 @@ export function toArabicDigits(value) {
  * substitution is reported as untranslated instead of being guessed at.
  */
 const GRADE_PHRASES = [
+  // Longest forms first: "very daif isnaad" must not be eaten by "very daif".
+  ["isnaad sahih bukhari and muslim", "إسناده صحيح، متفق عليه (البخاري ومسلم)"],
+  ["isnaad sahih agreed upon", "إسناده صحيح، متفق عليه"],
+  ["sahih - bukhari and muslim", "صحيح — متفق عليه (البخاري ومسلم)"],
+  ["sahih - agreed upon", "صحيح — متفق عليه"],
+  ["very daif isnaad", "إسناده ضعيف جدًا"],
+  ["very da'if isnaad", "إسناده ضعيف جدًا"],
+  ["sahih matn", "صحيح المتن"],
+  ["batil", "باطل"],
   ["sahih bukhari", "صحيح، أخرجه البخاري"],
   ["sahih muslim", "صحيح، أخرجه مسلم"],
   ["isnaad sahih", "إسناده صحيح"],
