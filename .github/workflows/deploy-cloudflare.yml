@@ -322,6 +322,22 @@ jobs:
         run: |
           node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log >> "$GITHUB_STEP_SUMMARY"
 
+      # The edge holds the public pages for a week under the option (a) rule and
+      # nothing on the Worker can shorten that, so a deploy that does not purge
+      # serves the previous version until the TTL runs out. This step is required
+      # and loud: a purge that errors fails the run. It runs before the warm pass
+      # so the cache is rebuilt from the version that is actually live. It does
+      # not trigger the rollback, which stays tied to the health check: rolling
+      # good code back would leave the running version and the cache disagreeing
+      # in the other direction.
+      - name: Purge the edge cache for this deploy
+        id: purge
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID || '0911e4e9448d31f2be1a206becf266c6' }}
+        run: node scripts/purge-edge-cache.mjs
+
       # Warm the cache and prove the deploy is healthy before anything else runs.
       # A cold Worker on the free plan (10ms CPU/request against a 16-19ms p50)
       # answers a burst with Error 1102, which is what visitors were seeing in the
