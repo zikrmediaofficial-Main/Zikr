@@ -18,6 +18,9 @@ const canonicalClientSiteUrl = PRODUCTION_URL;
 
 const nextConfig: NextConfig = {
   env: {
+    // Baked at build time, so every deploy carries a stamp a visitor can see in
+    // the footer and the cache proof can compare against the previous deploy.
+    NEXT_PUBLIC_BUILD_STAMP: (process.env.GITHUB_SHA || '').slice(0, 7) || 'local',
     NEXT_PUBLIC_SUPABASE_URL:
       process.env.NEXT_PUBLIC_SUPABASE_URL || '',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',

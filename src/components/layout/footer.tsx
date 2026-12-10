@@ -11,6 +11,8 @@ import { BookOpen, Scroll, Star } from "lucide-react";
 const FACEBOOK_PAGE_URL = "https://www.facebook.com/zikrmediaofficial1";
 const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@zikrmediaofficial";
 const APP_VERSION = "1.1.21";
+// Set by next.config.ts at build time from the commit being built.
+const BUILD_STAMP = process.env.NEXT_PUBLIC_BUILD_STAMP ?? "local";
 
 type FooterSocialLinks = {
   facebookPageUrl?: string | null;
@@ -205,6 +207,12 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
 
       <Container className="relative mt-10 border-t border-brand-gold/15 pt-6 text-center text-xs text-brand-cream/60 sm:mt-12 sm:pt-8">
         <p dir={isEnglish ? "ltr" : "rtl"}>{copy.copyright}</p>
+        <p
+          dir={isEnglish ? "ltr" : "rtl"}
+          className="mt-1 text-[11px] tracking-wide text-brand-cream/35"
+        >
+          {isEnglish ? "Site build" : "بناء الموقع"} {BUILD_STAMP}
+        </p>
       </Container>
     </footer>
   );
