@@ -24,9 +24,15 @@ keystore and is not checked here.
 
 ## Which repository is canonical
 
-`https://github.com/mohamedalaa7785-afk/Zikr` is the canonical repository. Its `main`
-is the history that deploys production: the release workflow, the deploy gate and the
-live commit all come from there.
+`https://github.com/zikrmediaofficial-Main/Zikr` is the canonical repository, and it is
+public. Its `main` is the history that deploys production: the release workflow, the
+deploy gate and the live commit all come from there. Deploys run from `main` only, and
+`main` is protected: a change reaches it through a pull request that passes the ZIKR
+Quality Gate and the four CI mirror checks.
+
+The previous namespace `mohamedalaa7785-afk` was suspended on 2026-12-10. Its repository,
+releases, run links and user page all return 404 for every visitor, including us, so any
+link naming it is history and cannot resolve.
 
 A retired mirror, `https://github.com/zikrmediaofficiall/Zikr`, still exists with a
 different and much older history. Its `main` is not the deployed history and must never
@@ -37,7 +43,7 @@ manages its own remotes. Do not read or diff against `origin/main` in that check
 Fetch the canonical repository explicitly and compare against that ref:
 
 ```sh
-git fetch https://github.com/mohamedalaa7785-afk/Zikr.git main:refs/remotes/zk/main
+git fetch https://github.com/zikrmediaofficial-Main/Zikr.git main:refs/remotes/zk/main
 git diff --stat refs/remotes/zk/main
 git rebase refs/remotes/zk/main
 ```
