@@ -26,6 +26,15 @@ function positive(name: string, fallback: number) {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
 }
 
+// Zero is a meaningful grace period (everything due counts as late), so this
+// parser accepts it where positive() would fall back to the default.
+function nonNegative(name: string, fallback: number) {
+  const raw = (process.env[name] ?? "").trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+}
+
 async function sendWebhook(payload: Record<string, unknown>) {
   const url = configured(process.env.ADMIN_QUEUE_ALERT_WEBHOOK_URL) ?? configured(process.env.ADMIN_ALERT_WEBHOOK_URL);
   if (!url) return "webhook: not configured";
@@ -82,7 +91,7 @@ async function requestPublisherRun() {
 }
 
 async function main() {
-  const graceMinutes = positive("STALL_GRACE_MINUTES", 90);
+  const graceMinutes = nonNegative("STALL_GRACE_MINUTES", 90);
   const silenceHours = positive("STALL_SILENCE_HOURS", 14);
   const now = Date.now();
 
