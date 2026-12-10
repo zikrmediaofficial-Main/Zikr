@@ -2099,10 +2099,28 @@ const VIDEO_PLAN_SYSTEM_INSTRUCTION = [
   "إذا كان audience=kids فاستخدم لغة مناسبة للأطفال، ولا تطلب بيانات شخصية أو تواصلًا خاصًا أو أسرارًا، واختر مشاهد الأطفال فقط."
 ].join("\n");
 
-export async function generateAiVideoPlan(request: GeneratedRequest, signal?: AbortSignal): Promise<AiVideoPlan> {
+export type AiVideoPlanOptions = {
+  /** Deadline for one Gemini request. */
+  timeoutMs?: number;
+  /** Total attempts, including the first. */
+  attempts?: number;
+  /**
+   * Source text the plan must stay inside, such as the verse's own tafsir.
+   * When present it replaces the request text as the source and the model is
+   * told not to go beyond it.
+   */
+  groundingText?: string;
+};
+
+export async function generateAiVideoPlan(
+  request: GeneratedRequest,
+  signal?: AbortSignal,
+  options: AiVideoPlanOptions = {},
+): Promise<AiVideoPlan> {
   if (request.category === "other" && request.content?.audience !== "kids") return { ...DEFAULT_AI_VIDEO_PLAN };
   if (!aiPlanEnabled()) return { ...DEFAULT_AI_VIDEO_PLAN };
-  const sourceText = contentText(request).slice(0, 5000);
+  const groundingText = (options.groundingText ?? "").replace(/\s+/g, " ").trim();
+  const sourceText = (groundingText || contentText(request)).slice(0, 5000);
   if (!sourceText) return { ...DEFAULT_AI_VIDEO_PLAN };
 
   const model = (process.env.GEMINI_MODEL || "gemini-3.8-flash").trim();
@@ -2110,7 +2128,10 @@ export async function generateAiVideoPlan(request: GeneratedRequest, signal?: Ab
   const systemInstruction = [
     VIDEO_PLAN_SYSTEM_INSTRUCTION.replace("scene: اختر مشهدًا واحدًا من القائمة التي يحددها النظام حسب الجمهور.", "scene: اختر قيمة واحدة فقط من " + sceneOptions + "."),
     aiVisualPolicyPromptLine(),
-  ].join("\n\n");
+    groundingText
+      ? "grounding: التأمل يجب أن يبقى داخل معنى نص التفسير المرفق حرفًا بمعنى؛ لا تُضف حكمًا ولا نسبة ولا معلومة من خارج التفسير، وإن لم يكفِ التفسير لصياغة تأمل فاترك reflection فارغًا."
+      : "",
+  ].filter((line) => line.length > 0).join("\n\n");
   const userPayload = JSON.stringify({
     task: "Create a short source-locked vertical video plan.",
     category: request.category,
@@ -2118,20 +2139,44 @@ export async function generateAiVideoPlan(request: GeneratedRequest, signal?: Ab
     title: request.title,
     sourceUrl: contentSourceUrl(request),
     sourceText,
+    ...(groundingText ? { tafsirMuyassar: groundingText } : {}),
   });
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY || "")}`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents: [{ role: "user", parts: [{ text: userPayload }] }],
-      generationConfig: { temperature: 0.12, maxOutputTokens: 260, responseMimeType: "application/json" },
-    }),
-    signal: videoOperationSignal(signal, 30_000),
+  const timeoutMs = Math.max(10_000, Math.min(180_000, options.timeoutMs ?? 30_000));
+  const attempts = Math.max(1, Math.min(3, options.attempts ?? 1));
+  const requestBody = JSON.stringify({
+    systemInstruction: { parts: [{ text: systemInstruction }] },
+    contents: [{ role: "user", parts: [{ text: userPayload }] }],
+    generationConfig: { temperature: 0.12, maxOutputTokens: 260, responseMimeType: "application/json" },
   });
-  if (!response.ok) throw new Error(`Gemini HTTP ${response.status} for ${model}`);
+  let response: Response | null = null;
+  let lastFailure = "";
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: requestBody,
+        signal: videoOperationSignal(signal, timeoutMs),
+      });
+    } catch (error) {
+      // A deadline or transport failure says nothing about the request itself,
+      // so report what actually happened and try again inside the budget.
+      lastFailure = (error instanceof Error ? error.name + ": " + error.message : String(error)) + " after " + timeoutMs + "ms";
+      console.warn(`[template-video] Gemini attempt ${attempt}/${attempts} failed: ${lastFailure}`);
+      response = null;
+      continue;
+    }
+    if (response.ok) break;
+    const errorBody = await response.text().catch(() => "");
+    lastFailure = `HTTP ${response.status} ${errorBody.replace(/\s+/g, " ").slice(0, 300)}`;
+    console.warn(`[template-video] Gemini attempt ${attempt}/${attempts} failed: ${lastFailure}`);
+    if (response.status < 500 && response.status !== 429) break;
+  }
+  if (!response || !response.ok) {
+    throw new Error(`Gemini ${model} did not answer: ${lastFailure || "no response"}`);
+  }
 
   const payload = await response.json();
   const raw = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim() || "";

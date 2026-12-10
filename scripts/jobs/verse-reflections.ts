@@ -55,6 +55,17 @@ function sourceUrlOf(row: QueueRow, publicPath: string): string {
   return "https://quran.com" + publicPath.replace("/quran", "");
 }
 
+/** التفسير الميسر لهذه الآية من quran.com، وهو المصدر الذي يُبنى عليه التأمل. */
+async function tafsirMuyassar(surah: string, ayah: string): Promise<string> {
+  const url = "https://api.quran.com/api/v4/tafsirs/16/by_ayah/" + encodeURIComponent(surah + ":" + ayah);
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+  if (!response.ok) throw new Error("tafsir lookup failed with HTTP " + response.status);
+  const payload = await response.json() as { tafsir?: { text?: string } };
+  const text = (payload.tafsir?.text ?? "").replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ").trim();
+  if (!text) throw new Error("tafsir lookup returned no text");
+  return text;
+}
+
 async function main() {
   const dryRun = (process.env.REFLECTION_DRY_RUN ?? "").trim().toLowerCase() === "true";
   const limit = boundedNumber("REFLECTION_LIMIT", 5, 1, 40);
@@ -83,18 +94,30 @@ async function main() {
     }
     let reflection = reflectionOf(row);
     if (!reflection) {
-      const plan = await generateAiVideoPlan({
-        id: row.id,
-        title: row.title,
-        category: "quran",
-        description: verse.verseText,
-        content: {
-          textAr: verse.verseText,
-          sourceUrl: sourceUrlOf(row, publicPath),
-          publicPath,
-          audience: "general",
-        },
-      } as never);
+      const surah = publicPath.split("/")[2] ?? "";
+      let grounding = "";
+      try {
+        grounding = await tafsirMuyassar(surah, verse.ayahNumber);
+      } catch (error) {
+        failures.push({ id: row.id, reason: "tafsir unavailable: " + (error instanceof Error ? error.message : String(error)) });
+        continue;
+      }
+      const plan = await generateAiVideoPlan(
+        {
+          id: row.id,
+          title: row.title,
+          category: "quran",
+          description: verse.verseText,
+          content: {
+            textAr: verse.verseText,
+            sourceUrl: sourceUrlOf(row, publicPath),
+            publicPath,
+            audience: "general",
+          },
+        } as never,
+        undefined,
+        { timeoutMs: 90_000, attempts: 2, groundingText: grounding },
+      );
       reflection = (plan.reflection ?? "").trim();
     }
     if (!reflection) {
