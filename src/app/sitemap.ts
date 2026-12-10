@@ -136,7 +136,9 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       ...conquests.map((conquest: SlugRow) => route(`/conquests/${conquest.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...(competitions.length > 0 ? [route("/competitions", { changeFrequency: "weekly", priority: 0.6 })] : []),
       ...publicContent
-        .filter((item) => (item.body_ar?.trim().length ?? 0) >= 600)
+        // Scheduled content is not published yet, and a lastmod in the future is
+        // invalid: a crawler that sees one discards lastmod for the whole document.
+        .filter((item) => (item.body_ar?.trim().length ?? 0) >= 600 && (!item.published_at || new Date(item.published_at) <= new Date()))
         .map((item) => route(`/content/${item.slug}`, {
           ...(item.published_at ? { lastModified: new Date(item.published_at) } : {}),
           changeFrequency: "monthly",
