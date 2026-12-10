@@ -188,10 +188,10 @@ export function KidsProgress({
 }) {
   const percent = Number.isFinite(value) ? clamp(Math.round(value), 0, 100) : 0;
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/20 p-3">
+    <div className="kids-progress rounded-2xl border border-white/10 bg-black/20 p-3">
       <div className="kids-hud-label flex items-center justify-between text-[11px] text-brand-cream/50">
         <span>{label}</span>
-        <strong className="text-brand-gold">{percent}%</strong>
+        <strong className="text-brand-gold">{formatGameNumber(percent)}٪</strong>
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/8">
         <div

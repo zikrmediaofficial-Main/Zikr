@@ -1213,6 +1213,15 @@ footer {
    out at 1.1:1 and a pastel value at 1.2:1 against the white tile. Every colour
    below is measured against #ffffff: label 9.4:1, gold 5.1:1, emerald 5.2:1,
    violet 7.7:1, sky 6.9:1, rose 7.2:1, amber 5.9:1, plain ink 16.7:1. */
+#main-content .kids-progress .kids-hud-label {
+  color: #1c2f28 !important;
+  font-size: 12px !important;
+}
+
+#main-content .kids-progress strong {
+  color: #8a6828 !important;
+}
+
 #main-content .kids-hud .kids-hud-label {
   color: #1c2f28 !important;
   font-size: 12px !important;

@@ -118,7 +118,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
       <KidsGameHeader eyebrow="GOOD DEEDS" title={isEnglish ? "Good Deeds Adventure" : "مغامرة أعمال الخير"} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(done.length / Math.max(1, deeds.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
         { label: isEnglish ? "Score" : "النقاط", value: complete ? score + rules.completionBonus : score, tone: "text-brand-gold" },
-        { label: isEnglish ? "Scenes" : "المشاهد", value: done.length + "/" + deeds.length, tone: "text-brand-emerald" },
+        { label: isEnglish ? "Scenes" : "المشاهد", value: isEnglish ? done.length + "/" + deeds.length : formatGameNumber(done.length) + "/" + formatGameNumber(deeds.length), tone: "text-brand-emerald" },
         { label: isEnglish ? "Streak" : "السلسلة", value: done.length, tone: "text-violet-200" },
         { label: isEnglish ? "Level" : "المستوى", value: levelIndex + 1, tone: "text-amber-200" },
         { label: isEnglish ? "Difficulty" : "الصعوبة", value: difficultyLabel(difficulty, isEnglish), tone: "text-sky-200" },
