@@ -15,6 +15,7 @@ import {
   supabaseServerAdminRequest,
 } from "../../src/lib/supabase/admin-rest";
 import { canonicalPublicOrigin } from "../../src/lib/site";
+import { buildVerseCaption, parseVerseTitle } from "../../src/features/social/services/verse-caption";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import { hasSuspiciousReligiousAttribution } from "../../src/features/videos/services/religious-attribution-guard";
 import { containsKidsPersonalDataSolicitation } from "../../src/features/social/services/written-content";
@@ -2098,7 +2099,7 @@ const VIDEO_PLAN_SYSTEM_INSTRUCTION = [
   "إذا كان audience=kids فاستخدم لغة مناسبة للأطفال، ولا تطلب بيانات شخصية أو تواصلًا خاصًا أو أسرارًا، واختر مشاهد الأطفال فقط."
 ].join("\n");
 
-async function generateAiVideoPlan(request: GeneratedRequest, signal?: AbortSignal): Promise<AiVideoPlan> {
+export async function generateAiVideoPlan(request: GeneratedRequest, signal?: AbortSignal): Promise<AiVideoPlan> {
   if (request.category === "other" && request.content?.audience !== "kids") return { ...DEFAULT_AI_VIDEO_PLAN };
   if (!aiPlanEnabled()) return { ...DEFAULT_AI_VIDEO_PLAN };
   const sourceText = contentText(request).slice(0, 5000);
@@ -3493,6 +3494,19 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
   const visualDisclosure = content.aiProvider && ["hf_ltx_fast", "hf_wan"].includes(String(content.aiProvider))
     ? "المشاهد البصرية مولّدة بأدوات الذكاء الاصطناعي، والنص الديني مرتبط بمصدره الموضح."
     : "";
+  if (request.category === "quran") {
+    const verse = parseVerseTitle(request.title);
+    if (verse) {
+      return buildVerseCaption({
+        verseText: verse.verseText,
+        reflection: typeof ai.reflection === "string" ? ai.reflection : null,
+        surahName: verse.surahName,
+        ayahNumber: verse.ayahNumber,
+        publicPath: new URL(publicUrl).pathname,
+        canonicalOrigin: canonicalPublicOrigin(),
+      });
+    }
+  }
   const sourceDisclosureLine = resolveVideoSourceDisclosureLine(content, contentSourceUrl(request));
   // Source-backed videos already name the public URL on the source line, so
   // appending the bare link again printed the same URL twice in every caption.

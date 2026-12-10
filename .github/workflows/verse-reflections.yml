@@ -1,15 +1,14 @@
-name: ZIKR Refresh Published Video Links
+name: ZIKR Verse Reflections
 
-# One-off repair for descriptions that were published with the retired Vercel
-# host and, on some rows, the same link printed twice. YouTube charges 50 quota
-# units per videos.update, so the run is bounded and can be repeated until the
-# queue reports nothing left to repair.
+# Writes one reflection per queued verse and rebuilds that verse's caption.
+# Nothing is published here: it prepares the queue rows so the caption says
+# something about the verse instead of one template for every video.
 
 on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Report what would change without writing to YouTube."
+        description: "Print the reflections without writing them to the queue."
         required: false
         default: "false"
         type: choice
@@ -17,9 +16,9 @@ on:
           - "false"
           - "true"
       limit:
-        description: "Maximum published rows to repair in this run."
+        description: "How many queued verses to prepare in this run."
         required: false
-        default: "190"
+        default: "5"
         type: string
 
 permissions:
@@ -30,18 +29,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  refresh:
+  reflect:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 25
+    timeout-minutes: 15
     env:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
-      REFRESH_LINK_DRY_RUN: ${{ inputs.dry_run }}
-      REFRESH_LINK_LIMIT: ${{ inputs.limit }}
-      REFRESH_LINK_QUOTA_UNITS: "9500"
+      VIDEO_AI_ENABLED: "true"
+      VIDEO_FREE_ONLY: "false"
+      GEMINI_MODEL: gemini-3.8-flash
+      REFLECTION_DRY_RUN: ${{ inputs.dry_run }}
+      REFLECTION_LIMIT: ${{ inputs.limit }}
 
     steps:
       - name: Checkout main
@@ -65,14 +66,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prod=false
 
-      - name: Repair published descriptions
+      - name: Write reflections for queued verses
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set -euo pipefail
           test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
-          test -n "${YOUTUBE_CLIENT_ID:-}" || { echo "::error::Missing YOUTUBE_CLIENT_ID secret." >&2; exit 1; }
-          test -n "${YOUTUBE_CLIENT_SECRET:-}" || { echo "::error::Missing YOUTUBE_CLIENT_SECRET secret." >&2; exit 1; }
-          pnpm exec tsx scripts/jobs/refresh-published-links.ts
+          test -n "${GEMINI_API_KEY:-}" || { echo "::error::Missing GEMINI_API_KEY secret; no reflection can be written." >&2; exit 1; }
+          pnpm exec tsx scripts/jobs/verse-reflections.ts

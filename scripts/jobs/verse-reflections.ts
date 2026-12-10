@@ -1,0 +1,143 @@
+/**
+ * Writes the per-verse reflection and the verse caption onto queued quran
+ * videos, before they publish.
+ *
+ * The owner's report (Telegram 88081601) was that every caption was the same
+ * generic template. A reflection has to be about the verse it sits under, so it
+ * comes from the editorial planner against that verse's own source text, and
+ * the caption is rebuilt from the result. Nothing here renders or publishes; it
+ * only prepares the row, and the run prints every verse with its reflection so
+ * a person can read them before they go out.
+ */
+import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { canonicalPublicOrigin } from "../../src/lib/site";
+import { buildVerseCaption, parseVerseTitle } from "../../src/features/social/services/verse-caption";
+import { generateAiVideoPlan } from "./template-video-automation";
+import { isVideoAiPlanningEnabled } from "../../src/features/videos/providers/types";
+
+type QueueRow = {
+  id: string;
+  title: string;
+  body: string | null;
+  content_type: string;
+  metadata: Record<string, unknown> | null;
+};
+
+type Prepared = {
+  id: string;
+  title: string;
+  verseText: string;
+  reflection: string;
+  body: string;
+};
+
+function boundedNumber(name: string, fallback: number, min: number, max: number) {
+  const value = Number(process.env[name] ?? "");
+  if (!Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(value)));
+}
+
+function reflectionOf(row: QueueRow): string {
+  const ai = row.metadata?.ai;
+  if (!ai || typeof ai !== "object") return "";
+  const reflection = (ai as Record<string, unknown>).reflection;
+  return typeof reflection === "string" ? reflection.trim() : "";
+}
+
+function publicPathOf(row: QueueRow): string {
+  const path = row.metadata?.publicPath;
+  return typeof path === "string" && path.startsWith("/") ? path : "";
+}
+
+function sourceUrlOf(row: QueueRow, publicPath: string): string {
+  const url = row.metadata?.sourceUrl;
+  if (typeof url === "string" && /^https?:\/\//iu.test(url)) return url;
+  return "https://quran.com" + publicPath.replace("/quran", "");
+}
+
+async function main() {
+  const dryRun = (process.env.REFLECTION_DRY_RUN ?? "").trim().toLowerCase() === "true";
+  const limit = boundedNumber("REFLECTION_LIMIT", 5, 1, 40);
+  const origin = canonicalPublicOrigin();
+
+  if (!process.env.GEMINI_API_KEY?.trim()) {
+    throw new Error("GEMINI_API_KEY is not set, so no reflection can be written.");
+  }
+  if (!isVideoAiPlanningEnabled()) {
+    throw new Error("AI editorial planning is disabled for this run; set VIDEO_AI_ENABLED=true and VIDEO_FREE_ONLY=false, with GEMINI_API_KEY present.");
+  }
+
+  const rows = await supabaseServerAdminRequest<QueueRow[]>(
+    "/rest/v1/social_publish_queue?status=eq.queued&content_type=eq.quran_video"
+    + "&metadata->ai->>reflection=is.null&select=id,title,body,content_type,metadata&order=scheduled_at.asc&limit=" + limit,
+  );
+  const prepared: Prepared[] = [];
+  const failures: Array<{ id: string; reason: string }> = [];
+
+  for (const row of rows) {
+    const verse = parseVerseTitle(row.title);
+    const publicPath = publicPathOf(row);
+    if (!verse || !publicPath) {
+      failures.push({ id: row.id, reason: "title or public path does not carry the verse" });
+      continue;
+    }
+    let reflection = reflectionOf(row);
+    if (!reflection) {
+      const plan = await generateAiVideoPlan({
+        id: row.id,
+        title: row.title,
+        category: "quran",
+        description: verse.verseText,
+        content: {
+          textAr: verse.verseText,
+          sourceUrl: sourceUrlOf(row, publicPath),
+          publicPath,
+          audience: "general",
+        },
+      } as never);
+      reflection = (plan.reflection ?? "").trim();
+    }
+    if (!reflection) {
+      failures.push({ id: row.id, reason: "the planner returned no reflection" });
+      continue;
+    }
+    const body = buildVerseCaption({
+      verseText: verse.verseText,
+      reflection,
+      surahName: verse.surahName,
+      ayahNumber: verse.ayahNumber,
+      publicPath,
+      canonicalOrigin: origin,
+    });
+    prepared.push({ id: row.id, title: row.title, verseText: verse.verseText, reflection, body });
+    if (dryRun) continue;
+    const metadata = { ...(row.metadata ?? {}) } as Record<string, unknown>;
+    const ai = { ...((metadata.ai as Record<string, unknown>) ?? {}), reflection };
+    metadata.ai = ai;
+    await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
+      method: "PATCH",
+      body: JSON.stringify({ body, metadata }),
+    });
+  }
+
+  console.log("[verse-reflections]", JSON.stringify({
+    dryRun,
+    canonicalOrigin: origin,
+    scanned: rows.length,
+    prepared: prepared.length,
+    failures,
+  }));
+  for (const item of prepared) {
+    console.log("[verse-reflections] " + item.title);
+    console.log("  verse: " + item.verseText);
+    console.log("  reflection: " + item.reflection);
+  }
+  if (prepared.length === 0) {
+    console.log("[verse-reflections] Nothing prepared; every queued verse already carries a reflection.");
+  }
+}
+
+main().catch((error) => {
+  console.error("[verse-reflections] Failed:", error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});
