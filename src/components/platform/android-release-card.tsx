@@ -67,15 +67,28 @@ export default function AndroidReleaseCard() {
       {/* The app identity changed on 2026-12-10: the original keystore is gone and the owner
           declared a new signing certificate, so Android refuses to install this build over an
           older one. That is a one-time cost, and it has to be said before the download rather
-          than after a failed install. */}
-      <p
-        className="rounded-xl border border-brand-gold/30 bg-black/20 p-4 text-sm leading-7 text-brand-cream/85 text-right"
-        dir="rtl"
+          than after a failed install.
+
+          The second paragraph says what the uninstall costs. The old copy read as if the only
+          price was two taps, while the prayer tracker keeps its marks in the device's local
+          storage only (no table, no account copy), so an uninstall that erases app data erases
+          them for good. It promises nothing about signing in: only what the account holds comes
+          back, and the marks are not on the account. */}
+      <div
+        className="rounded-xl border border-brand-gold/30 bg-black/20 p-4 text-sm leading-7 text-brand-cream/85 text-right space-y-2"
+        dir={isEnglish ? "ltr" : "rtl"}
       >
-        {isEnglish
-          ? "This release carries a new app signing identity. If ZIKR is already installed on your phone, uninstall it once and then install this version; after that, updates install over it normally."
-          : "هذا الإصدار بهوية توقيع جديدة للتطبيق. إن كان تطبيق ذِكرٌ مثبتًا على جهازك بالفعل، فأزله مرة واحدة ثم ثبّت هذا الإصدار، وبعدها تُثبَّت التحديثات فوقه بشكل طبيعي."}
-      </p>
+        <p>
+          {isEnglish
+            ? "This release carries a new app signing identity. If ZIKR is already installed on your phone, uninstall it once and then install this version; after that, updates install over it normally."
+            : "هذا الإصدار بهوية توقيع جديدة للتطبيق. إن كان تطبيق ذِكرٌ مثبتًا على جهازك بالفعل، فأزله مرة واحدة ثم ثبّت هذا الإصدار، وبعدها تُثبَّت التحديثات فوقه بشكل طبيعي."}
+        </p>
+        <p className="text-brand-cream/70">
+          {isEnglish
+            ? "Uninstalling erases what is stored on the phone: the prayers you marked in the tracker, the adhan and alert settings on this device, and your tasbih counts. The prayer marks are not kept on your account, so they cannot be recovered after uninstalling."
+            : "الإزالة تمسح ما هو محفوظ على الهاتف: سجل الصلوات الذي تسجّله في التطبيق، وإعدادات الأذان والتنبيه على هذا الجهاز، وعدّادات التسبيح. سجل الصلوات لا تُحفظ منه نسخة على حسابك، فلا يمكن استرجاعه بعد الإزالة."}
+        </p>
+      </div>
 
       {mounted && release ? (
         <div className="grid gap-3 sm:grid-cols-3 text-right" dir="rtl">
