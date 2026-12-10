@@ -139,13 +139,13 @@ export function KidsGameHeader({
   return (
     <header className="relative z-20 mb-4 flex flex-wrap items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
       <div className="min-w-0 max-w-3xl break-words">
-        <p className={"text-[11px] font-black tracking-[0.22em] uppercase " + themeColor}>
+        <p className={"kids-stage-eyebrow text-[11px] font-black tracking-[0.22em] uppercase " + themeColor}>
           {eyebrow}
         </p>
-        <h3 className="mt-2 break-words text-2xl font-black leading-tight text-brand-cream sm:text-3xl lg:text-4xl">
+        <h3 className="kids-stage-title mt-2 break-words text-2xl font-black leading-tight text-brand-cream sm:text-3xl lg:text-4xl">
           {title}
         </h3>
-        <p className="mt-2 break-words text-sm leading-6 text-brand-cream/65 sm:text-base sm:leading-7">
+        <p className="kids-stage-copy mt-2 break-words text-sm leading-6 text-brand-cream/65 sm:text-base sm:leading-7">
           {description}
         </p>
       </div>

@@ -1190,3 +1190,19 @@ footer {
   background-color: rgba(0, 0, 0, 0.2) !important;
   box-shadow: none !important;
 }
+
+/* The light kids theme remaps brand text to ink so it reads on paper, but the
+   game stage is a dark panel: the header title, its description and the eyebrow
+   came out dark-on-dark and measured rgb(18,33,28) on the stage. These restore
+   the stage's own colours and win on source order at equal specificity. */
+#main-content .kids-game-stage .kids-stage-title {
+  color: #f6f0e5 !important;
+}
+
+#main-content .kids-game-stage .kids-stage-copy {
+  color: rgba(246, 240, 229, 0.82) !important;
+}
+
+#main-content .kids-game-stage .kids-stage-eyebrow {
+  color: #e6d7b3 !important;
+}
