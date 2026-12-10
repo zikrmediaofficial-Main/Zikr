@@ -141,6 +141,14 @@ async function updateDescription(accessToken: string, video: YouTubeVideo, descr
   return { ok: response.ok, status: response.status, payload };
 }
 
+function describeUpdateFailure(status: number, payload: unknown): string {
+  const error = (payload as { error?: { message?: string; errors?: Array<{ reason?: string; message?: string }> } } | undefined)?.error;
+  const reason = error?.errors?.[0]?.reason ?? "";
+  const message = error?.errors?.[0]?.message ?? error?.message ?? "";
+  const detail = [reason, message].filter(Boolean).join(": ").slice(0, 200);
+  return "HTTP " + status + (detail ? " " + detail : "");
+}
+
 async function main(): Promise<Summary> {
   const canonicalOrigin = canonicalPublicOrigin();
   const dryRun = (process.env.REFRESH_LINK_DRY_RUN ?? "").trim().toLowerCase() === "true";
@@ -215,7 +223,7 @@ async function main(): Promise<Summary> {
           break;
         }
         summary.failed += 1;
-        summary.failures.push({ id: video.id, reason: "HTTP " + result.status });
+        summary.failures.push({ id: video.id, reason: describeUpdateFailure(result.status, result.payload) });
         continue;
       }
       summary.updated += 1;
