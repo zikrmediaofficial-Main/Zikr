@@ -463,9 +463,16 @@ const DEFAULT_AI_VIDEO_PLAN: AiVideoPlan = {
 };
 
 function siteUrl() {
-  // Reader-visible origin: the canonical public host, never the raw env value,
-  // so a stale NEXT_PUBLIC_SITE_URL in CI cannot publish dead links again.
-  return canonicalPublicOrigin();
+  // Reader-visible origin for captions, overlays and CTA links. The canonical
+  // public host wins: a stale NEXT_PUBLIC_SITE_URL in CI published links to the
+  // retired Vercel host on every video (owner report 88081601), so drift is
+  // reported instead of silently shipped.
+  const configured = (getServerEnv().NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+  const canonical = canonicalPublicOrigin();
+  if (configured && configured !== canonical) {
+    console.warn("[video-worker] NEXT_PUBLIC_SITE_URL names " + configured + "; publishing the canonical origin " + canonical + " instead.");
+  }
+  return canonical;
 }
 
 function resolveScheduledPromotionalConcept(content: Record<string, unknown>) {
