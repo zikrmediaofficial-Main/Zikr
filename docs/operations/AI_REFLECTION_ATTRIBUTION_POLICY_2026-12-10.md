@@ -26,3 +26,18 @@ may still name the human cause; it may not remove the divine actor.
 The source-locked rules, the caption limits, the token budget
 (`maxOutputTokens` 1200), and the review gate: every reflection is reviewed by the
 owner, verse by verse, before anything is written to the queue.
+
+## Owner notes for the next generations (recorded 2026-12-10, not yet applied to the prompt)
+
+Both notes came from reviewing the approved 2:7 reflection. They are guidance for
+future generations, not a rework of that one.
+
+1. Use the tafsir's own collocations where it has them. The tafsir says
+   `فلم يوفقهم للهدى`; the approved reflection paraphrased it as `التوفيق للبصيرة`,
+   where `التوفيق للهدى` would have been closer and more idiomatic.
+2. Do not hedge a definitive statement. `قد يسلبه` reads as "may sometimes
+   deprive", while the verse states it plainly. Caution belongs in staying inside
+   the source, not in softening what the source states.
+
+Applying these needs a policy v3 and a fresh dry-run review, so the prompt is
+unchanged until the owner approves the wording.
