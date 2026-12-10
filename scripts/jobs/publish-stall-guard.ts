@@ -12,10 +12,34 @@
  * use, asks for one publisher run as a self-heal, and exits non-zero so the
  * failed run is visible in Actions too. It never publishes anything itself.
  */
+import { pathToFileURL } from "node:url";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 
 type QueueRow = { id: string; title: string | null; scheduled_at: string };
 type PublishedRow = { published_at: string | null };
+
+export type StallInput = {
+  queued: Array<{ id: string; scheduled_at: string }>;
+  now: number;
+  graceMinutes: number;
+  silenceHours: number;
+  lastPublishedAt: number;
+};
+
+/**
+ * The rule, kept separate from the I/O so it can be tested: a row that has been
+ * due for longer than the grace period is a stall, and a queue that has not
+ * published anything for longer than the silence window is a stall too. An
+ * empty queue is never a stall: there is nothing to publish.
+ */
+export function evaluateStall(input: StallInput) {
+  const lateRows = input.queued.filter(
+    (row) => Date.parse(row.scheduled_at) < input.now - input.graceMinutes * 60_000,
+  );
+  const silenceMs = input.lastPublishedAt ? input.now - input.lastPublishedAt : Number.POSITIVE_INFINITY;
+  const silentQueue = input.queued.length > 0 && silenceMs > input.silenceHours * 3_600_000;
+  return { lateRows, silenceMs, stalled: lateRows.length > 0 || silentQueue };
+}
 
 function configured(value: string | undefined) {
   return value?.trim() || null;
@@ -98,16 +122,22 @@ async function main() {
   const queued = await supabaseServerAdminRequest<QueueRow[]>(
     "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at&order=scheduled_at.asc&limit=20",
   );
-  const lateRows = queued.filter((row) => Date.parse(row.scheduled_at) < now - graceMinutes * 60_000);
-
   const recent = await supabaseServerAdminRequest<PublishedRow[]>(
     "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
   );
   const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
-  const silenceMs = lastPublishedAt ? now - lastPublishedAt : Number.POSITIVE_INFINITY;
+  const { lateRows, silenceMs, stalled } = evaluateStall({ queued, now, graceMinutes, silenceHours, lastPublishedAt });
   const hoursSincePublish = Number.isFinite(silenceMs) ? Math.round((silenceMs / 3_600_000) * 10) / 10 : null;
 
-  const stalled = lateRows.length > 0 || silenceMs > silenceHours * 3_600_000;
+  const channels = {
+    webhook: Boolean(configured(process.env.ADMIN_QUEUE_ALERT_WEBHOOK_URL) ?? configured(process.env.ADMIN_ALERT_WEBHOOK_URL)),
+    email: Boolean(
+      configured(process.env.RESEND_API_KEY)
+      && (configured(process.env.ADMIN_QUEUE_ALERT_EMAIL_TO) ?? configured(process.env.ADMIN_ALERT_EMAIL_TO))
+      && (configured(process.env.ADMIN_QUEUE_ALERT_EMAIL_FROM) ?? configured(process.env.RESEND_FROM_EMAIL)),
+    ),
+    selfHealToken: Boolean(configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_DISPATCH_TOKEN)),
+  };
   const report = {
     checkedAt: new Date(now).toISOString(),
     graceMinutes,
@@ -116,6 +146,7 @@ async function main() {
     lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at })),
     lastPublishedAt: lastPublishedAt ? new Date(lastPublishedAt).toISOString() : null,
     hoursSincePublish,
+    channels,
     stalled,
   };
   console.log("[publish-stall-guard] " + JSON.stringify(report));
@@ -150,7 +181,12 @@ async function main() {
   process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error("[publish-stall-guard] Failed to run:", error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+// Only run when executed directly: the test imports evaluateStall and must not
+// touch the database or the network.
+const directRun = process.argv[1] ? import.meta.url === pathToFileURL(process.argv[1]).href : false;
+if (directRun) {
+  main().catch((error) => {
+    console.error("[publish-stall-guard] Failed to run:", error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}
