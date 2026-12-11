@@ -35,6 +35,7 @@ import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
+import { buildGeneratedSceneRecord } from "../../src/features/videos/services/scene-library-record";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -233,6 +234,61 @@ export async function concatAudioFiles(parts: string[], outPath: string, signal?
   );
   await rm(listPath, { force: true });
   return outPath;
+}
+
+/**
+ * Keeps a generated scene instead of dropping it with the render that paid for it.
+ *
+ * The clip is uploaded once, hashed, and written to the clip library with the register and
+ * topic it was made in, so the composer can prefer a scene that already exists. This is
+ * best-effort by design: a library write must never fail a render that has already succeeded,
+ * so every failure here is logged and swallowed.
+ */
+async function captureGeneratedScene(input: {
+  bytes: Uint8Array;
+  clipPath: string;
+  request: GeneratedRequest;
+  title: string;
+  planScene?: string;
+  signal?: AbortSignal;
+}) {
+  try {
+    const media = await probeMedia(input.clipPath, videoOperationSignal(input.signal, 30_000));
+    const stream = media.streams?.find((entry) => entry.codec_type === "video");
+    const width = Number(stream?.width ?? 0);
+    const height = Number(stream?.height ?? 0);
+    const durationSeconds = Number(media.format?.duration ?? 0);
+    const record = buildGeneratedSceneRecord({
+      category: input.request.category,
+      audience: input.request.content?.audience,
+      bytes: input.bytes,
+      width,
+      height,
+      durationSeconds,
+      requestId: input.request.id,
+      planScene: input.planScene,
+      title: input.title,
+    });
+    if (!record) {
+      console.warn("[video-worker] Scene capture skipped: the clip did not meet the library shape.");
+      return;
+    }
+    const uploaded = await uploadGeneratedVideoToCloudinary(input.bytes, "scene-" + record.topic + "-" + record.content_hash.slice(0, 12), input.signal);
+    // The hash is the identity: the same scene regenerated twice stays one row.
+    await supabaseServerAdminRequest("/rest/v1/video_clip_library?on_conflict=content_hash", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: JSON.stringify({
+        ...record,
+        video_url: uploaded.secureUrl,
+        cloudinary_public_id: uploaded.publicId,
+        rights_reviewed_at: new Date().toISOString(),
+      }),
+    });
+    console.log("[video-worker] Scene captured: " + record.topic + "/" + record.mood + " (" + record.duration_seconds + "s)");
+  } catch (error) {
+    console.warn("[video-worker] Scene capture failed and was ignored: " + (error instanceof Error ? error.message : String(error)));
+  }
 }
 
 function getArabicTtsPython() {
@@ -3002,6 +3058,16 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
             : temp + "/ai-source.mp4";
           await writeFile(clipPath, videoBytes);
           downloadedPaths.push(clipPath);
+          // Keep the scene. A clip that is cut into one render and dropped is paid for once and
+          // used once; the library is what makes the second video cheaper than the first.
+          await captureGeneratedScene({
+            bytes: videoBytes,
+            clipPath,
+            request,
+            title: request.title,
+            planScene: typeof (aiResult as { scene?: unknown }).scene === "string" ? String((aiResult as { scene?: string }).scene) : undefined,
+            signal,
+          });
         }
         const allowlistedUrls = remoteVideoUrls as string[];
         if (shouldBuildClipSequence(aiResult.provider, allowlistedUrls) && downloadedPaths.length > 1) {
