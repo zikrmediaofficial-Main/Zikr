@@ -1,0 +1,7 @@
+{
+  "measuredAt": null,
+  "source": "not yet measured: the admin sweep needs a session (SWEEP_SESSION_COOKIE). Until it runs, every admin page is reported as unmeasured rather than passed.",
+  "floor": 4.5,
+  "pages": {},
+  "elements": {}
+}

@@ -1,0 +1,13 @@
+{
+  "note": "Admin routes the contrast sweep measures, kept separate from the public page list so an admin-only change cannot fail a public page and a public regression cannot hide behind the panel. The panel is behind a Supabase session; the sweep reads it from SWEEP_SESSION_COOKIE and refuses to run these pages without one.",
+  "pages": [
+    "/admin",
+    "/admin/analytics",
+    "/admin/content",
+    "/admin/kids",
+    "/admin/audio",
+    "/admin/videos",
+    "/admin/sections",
+    "/admin/automation"
+  ]
+}

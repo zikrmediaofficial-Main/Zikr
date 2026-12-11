@@ -74,7 +74,28 @@ const COLLECT = () => {
 };
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: WIDTH, height: 900 }, deviceScaleFactor: 1 });
+// The admin surface is behind a session, and this is the one place a session enters the
+// sweep. Everything else about the run is identical, so an admin page is measured with the
+// same floor and the same pixel sampling as a public one. Without a session the panel
+// answers with its login page, which measures as a handful of clean elements, so a caller
+// that asks for admin pages without a cookie is refused rather than quietly measuring the
+// login screen and calling the panel clean.
+const SESSION_COOKIE = (process.env.SWEEP_SESSION_COOKIE ?? "").trim();
+const ADMIN_PAGES = (process.env.SWEEP_ADMIN_PAGES ?? "").trim().length > 0;
+if (ADMIN_PAGES && !SESSION_COOKIE) {
+  console.error("[contrast] admin pages were requested but SWEEP_SESSION_COOKIE is empty; refusing to measure a login page and call it the panel");
+  process.exit(2);
+}
+const context = await browser.newContext({ viewport: { width: WIDTH, height: 900 }, deviceScaleFactor: 1 });
+if (SESSION_COOKIE) {
+  const url = new URL(BASE);
+  const cookies = SESSION_COOKIE.split(";").map((pair) => {
+    const index = pair.indexOf("=");
+    return { name: pair.slice(0, index).trim(), value: pair.slice(index + 1).trim(), domain: url.hostname, path: "/" };
+  }).filter((cookie) => cookie.name);
+  await context.addCookies(cookies);
+}
+const page = await context.newPage();
 const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
 let measured = 0;

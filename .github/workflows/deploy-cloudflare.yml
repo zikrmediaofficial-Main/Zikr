@@ -573,6 +573,34 @@ jobs:
           SWEEP_REQUIRE_MEASURED=1 \
             SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
 
+      # The public sweep never walked the panel, so the surface that broke tonight had no
+      # automated colour check. Admin pages are measured with the same floor and the same
+      # sampling against their own baseline, so an admin-only regression fails here and cannot
+      # be read as a public one. The session is the one thing this step cannot invent.
+      - name: Contrast sweep on the admin surface
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_CONTRAST_COOKIE: ${{ secrets.ADMIN_CONTRAST_COOKIE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ADMIN_CONTRAST_COOKIE:-}" ]; then
+            echo "::notice::ADMIN_CONTRAST_COOKIE is not set, so the admin surface is unmeasured on this deploy. It is not a pass."
+            exit 0
+          fi
+          admin_pages=$(node -e 'process.stdout.write(require("./scripts/contrast-admin-pages.json").pages.join(","))')
+          SWEEP_BASE_URL=https://zikr.mediaofficial.workers.dev \
+            SWEEP_PAGES="$admin_pages" \
+            SWEEP_SESSION_COOKIE="$ADMIN_CONTRAST_COOKIE" \
+            SWEEP_JSON_OUT=/tmp/admin-contrast.json \
+            node scripts/contrast-sweep.mjs || true
+          if [ ! -f /tmp/admin-contrast.json ]; then
+            echo "::error::The admin sweep produced no measurements; the panel is unmeasured, not clean."
+            exit 1
+          fi
+          SWEEP_BASELINE=scripts/contrast-baseline-admin.json \
+            SWEEP_PREVIEW_JSON=/tmp/admin-contrast.json node scripts/contrast-gate.mjs
+
       # A deploy that cannot serve its own routes, or that regresses a page it touched, is
       # rolled back on the spot, without waiting for a human: the previous version is still in
       # Cloudflare. This step has to come after both checks: a step cannot read the outcome of
