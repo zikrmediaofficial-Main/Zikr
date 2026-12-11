@@ -35,7 +35,8 @@ assert.ok(provision < restore, "the step belongs to the admin half of the job, b
 
 const step = steps[provision].body;
 assert.match(step, /workers\/scripts\/zikr-admin\/secrets/, "the step must target the zikr-admin Worker");
-assert.match(step, /name:"SUPABASE_SERVICE_ROLE_KEY"/, "the step must set SUPABASE_SERVICE_ROLE_KEY");
+assert.match(step, /secret_name="SUPABASE_SERVICE_ROLE_KEY"/, "the step must name SUPABASE_SERVICE_ROLE_KEY as the secret it sets");
+assert.match(step, /\{name:\$name,text:\$v,type:"secret_text"\}/, "the step must send the secret as a secret_text binding");
 assert.match(step, /SUPABASE_SERVICE_ROLE_KEY: \$\{\{ secrets\.SUPABASE_SERVICE_ROLE_KEY \}\}/, "the value must come from the repository secret");
 assert.match(step, /\.success == true/, "the step must fail when Cloudflare rejects the key");
 assert.match(step, /rm -f \/tmp\/admin-service-role\.json/, "the temporary file holding the key must be removed");

@@ -208,7 +208,9 @@ jobs:
             echo "::error::SUPABASE_SERVICE_ROLE_KEY is not set, so every admin page would fail its reads."
             exit 1
           fi
-          jq -n --arg v "$SUPABASE_SERVICE_ROLE_KEY" '{name:"SUPABASE_SERVICE_ROLE_KEY",text:$v,type:"secret_text"}' > /tmp/admin-service-role.json
+          secret_name="SUPABASE_SERVICE_ROLE_KEY"
+          jq -n --arg name "$secret_name" --arg v "$SUPABASE_SERVICE_ROLE_KEY" \
+            '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-service-role.json
           curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             -H "Content-Type: application/json" \
