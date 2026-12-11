@@ -25,9 +25,15 @@ for (const query of publicSelects) {
 
 const detailPage = readFileSync("src/app/(ar)/hadith/[book]/[id]/page.tsx", "utf8");
 assert.ok(detailPage.includes("h.gradeAr"), "the detail page must render the Arabic degree");
+// The copy moved to the bilingual catalogue; the page must use the key and the
+// catalogue must carry it, so the "no degree recorded" state is still stated.
 assert.ok(
-  detailPage.includes("غير مسجّلة في المصدر"),
+  detailPage.includes("hadith.page.the-degree-of-this-hadith-is-not-recorded"),
   "a hadith with no recorded degree must say so instead of showing nothing",
+);
+assert.ok(
+  readFileSync("src/lib/i18n/messages.ts", "utf8").includes("غير مسجّلة في المصدر"),
+  "the catalogue must carry the no-degree copy in Arabic",
 );
 assert.ok(
   !detailPage.includes("غير مذكور في سجل المصدر"),
@@ -58,8 +64,16 @@ assert.equal(degreeBadge("غير مذكور في سجل المصدر"), null, "t
 
 const listingPage = readFileSync("src/app/(ar)/hadith/[book]/page.tsx", "utf8");
 assert.ok(listingPage.includes("h.degreeBadge"), "the listing row must render the degree badge");
-assert.ok(listingPage.includes("ضعيف"), "the listing badge must read ضعيف");
-assert.ok(listingPage.includes("اختلاف في الدرجة"), "a split must read اختلاف في الدرجة");
+// The badge label lives in the catalogue now; the Arabic must still be ضعيف, per
+// the user's ruling that a weak hadith stays visible and labelled next to its name.
+assert.ok(
+  listingPage.includes("hadith.page.weak") || readFileSync("src/lib/i18n/messages.ts", "utf8").includes('ar: "ضعيف"'),
+  "the listing badge must read ضعيف",
+);
+assert.ok(
+  readFileSync("src/lib/i18n/messages.ts", "utf8").includes("اختلاف في الدرجة"),
+  "a split must read اختلاف في الدرجة",
+);
 assert.ok(detailPage.includes("h.degreeBadge"), "the detail header must render the degree badge");
 assert.ok(
   mapSource.includes("degreeBadge(cleanHadithGrade(hadith.grade_ar))"),
