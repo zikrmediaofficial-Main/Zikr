@@ -5,6 +5,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { QuranFullDownload } from '@/features/quran/components/quran-full-download';
 import {
   fetchOfflineManifest,
   hydrateOfflineContent,
@@ -286,6 +287,17 @@ export default function OfflineLibraryClient() {
           هذه ليست حزمة لجزء من الموقع فقط. تقوم المكتبة باكتشاف المحتوى العام من manifest المحلي، والـ routes الإضافية، وملف sitemap الفعلي، ثم تحفظ قواعد البيانات والصفحات العامة في دفعات صغيرة حتى لا تسقط العملية بسبب حد عدد الصفحات في طلب واحد.
         </p>
       </section>
+
+      {/* The whole Quran for one reciter, on the device. Alafasy is the baseline the owner
+          chose; every other reciter stays per-surah and on demand from the reader. */}
+      <QuranFullDownload
+        reciterCode="alafasy"
+        reciterNameAr="مشاري راشد العفاسي"
+        reciterNameEn="Mishary Rashid Alafasy"
+        baseUrl="https://server8.mp3quran.net/afs"
+        isEnglish={false}
+        totalSizeLabel="١٫٦ جيجابايت"
+      />
 
       <Card className="space-y-5 border-brand-gold/20 bg-brand-gold/5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
