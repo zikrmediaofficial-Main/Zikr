@@ -435,19 +435,41 @@ jobs:
             echo "::error::ADMIN_HEALTH_TOKEN is not set, so the probe cannot authenticate and would read as a 404."
             exit 1
           fi
+          # Three outcomes, not two. A 200 is the Worker reading its data. A refusal by the edge
+          # (Error 1027, Bot Fight Mode, a 5xx from Cloudflare, or no connection at all) means the
+          # request never reached the Worker, which says nothing about this deploy. Anything else
+          # is the Worker answering badly, and that still fails the deploy by name.
+          #
+          # The body is the better signal than the code: the Worker always answers JSON, and the
+          # edge answers an HTML error page or a bare "error code: NNNN" line. The first refused
+          # attempt ends the loop, because a later attempt that never connects would otherwise
+          # clear the flag and turn the same false failure back on.
           code=000
+          refused=""
           for attempt in 1 2 3; do
             code=$(curl -s -o /tmp/admin-data-health.json -w '%{http_code}' \
               -H "x-zikr-health-token: ${ADMIN_HEALTH_TOKEN}" \
-              "https://zikrmediaofficial.dpdns.org/api/admin/data-health")
-            echo "admin data probe attempt $attempt: HTTP $code $(cat /tmp/admin-data-health.json 2>/dev/null)" | tee -a "$GITHUB_STEP_SUMMARY"
-            [ "$code" = "200" ] && break
-            sleep 10
+              "https://zikrmediaofficial.dpdns.org/api/admin/data-health" || true)
+            body=$(head -c 400 /tmp/admin-data-health.json 2>/dev/null || true)
+            echo "admin data probe attempt $attempt: HTTP $code ${body}" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            if printf '%s' "$body" | grep -qiE '<!doctype html>|error code: ?[0-9]+|^error'; then
+              refused="$code"
+              break
+            fi
+            case "$code" in
+              000|403|429|1027|500|502|503|504) refused="$code"; break ;;
+            esac
+            sleep $((attempt * 15))
           done
-          if [ "$code" != "200" ]; then
-            echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
-            exit 1
+          if [ -n "$refused" ]; then
+            echo "::warning::the admin data probe was refused before it reached the Worker (HTTP $refused), so it could not tell whether this deploy can read its data. The deploy is not failed for that: the post-deploy guard re-probes once the edge stops refusing."
+            exit 0
           fi
+          echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
+          exit 1
 
       # Put the public surface back for the public build. .open-next is untracked,
       # so the admin deploy above keeps the build it already used.

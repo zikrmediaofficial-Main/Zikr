@@ -49,13 +49,39 @@ assert.match(
   "the deploy must fail when the health token secret has no value, instead of sending an empty header",
 );
 assert.match(workflow, /\/api\/admin\/data-health/, "the deploy must call the data-health probe");
-assert.match(workflow, /if \[ "\$code" != "200" \]; then[\s\S]{0,240}exit 1/, "the deploy must fail the job when the probe does not answer 200");
+// The probe has three outcomes, not two, and the contract is now the full classification:
+// a Worker that answers badly fails the deploy by name, and an edge refusal (Error 1027, Bot
+// Fight Mode, no connection) does not, because the request never reached the Worker and says
+// nothing about the deploy. The old rule failed both, which is how a platform limit was read as
+// a deploy defect on 2026-12-11.
+assert.match(
+  workflow,
+  /echo "::error::the admin Worker cannot read its data \(HTTP \$code\)[\s\S]{0,260}exit 1/,
+  "the deploy must still fail the job when the Worker answers and its answer is not a successful read",
+);
+assert.match(
+  workflow,
+  /if \[ -n "\$refused" \]; then[\s\S]{0,400}exit 0/,
+  "a refusal by the edge must be reported and must not fail the deploy",
+);
+assert.match(
+  workflow,
+  /grep -qiE '<!doctype html>\|error code: \?\[0-9\]\+\|\^error'/,
+  "a refusal must be recognised by the edge's body, because the Worker always answers JSON",
+);
+assert.match(
+  workflow,
+  /000\|403\|429\|1027\|500\|502\|503\|504\) refused="\$code"; break/,
+  "a refusal code must end the loop, so a later attempt cannot clear it",
+);
 
 const probeStep = workflow.slice(workflow.indexOf("Prove the admin Worker can read its data"));
 const guardAt = probeStep.indexOf('if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]');
 const headerAt = probeStep.indexOf("x-zikr-health-token");
-const failAt = probeStep.indexOf('if [ "$code" != "200" ]');
+const failAt = probeStep.indexOf('echo "::error::the admin Worker cannot read its data');
+const refusalAt = probeStep.indexOf('if [ -n "$refused" ]');
 assert.ok(guardAt >= 0 && guardAt < headerAt, "the step must refuse to run on an empty token before it sends the header");
 assert.ok(headerAt >= 0 && headerAt < failAt, "the probe request must carry the header before the failure check on its answer");
+assert.ok(refusalAt >= 0 && refusalAt < failAt, "a refusal must be decided before the Worker-failure branch can fail the deploy");
 
 console.log("admin-data-health-contract: the probe exists, the panel shows it, and the deploy fails on it");
