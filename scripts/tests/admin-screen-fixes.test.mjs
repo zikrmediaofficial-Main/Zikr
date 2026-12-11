@@ -38,7 +38,8 @@ assert.ok(queues.includes('"generated", "approved", "published", "completed"'), 
 assert.ok(queues.includes('"published", "partial", "failed"'), "Social queue must expose successful publications");
 assert.ok(knowledge.includes("readAdminRows<KnowledgeBook>"), "Knowledge books must use the protected admin read path");
 assert.ok(knowledge.includes("chapter,grade_ar"), "Knowledge hadith query must match the migrated schema");
-assert.ok(videos.includes("getFacebookPublishedPosts(6)"), "Video hub must read confirmed Facebook posts");
+// The hub now passes a cache policy alongside the limit; the confirmed-posts read is the point.
+assert.match(videos, /getFacebookPublishedPosts\(6[,)]/, "Video hub must read confirmed Facebook posts");
 assert.ok(!videos.includes("facebook.com/plugins/page.php"), "Video hub must not depend on the broken Facebook Page Plugin iframe");
 assert.ok(facebookPosts.includes('delivery?.ok === true'), "Only successful Facebook delivery ledger rows may be shown");
 assert.ok(facebookPosts.includes("remoteId"), "Published Facebook cards must link to a confirmed remote post ID");
