@@ -488,20 +488,6 @@ jobs:
           GUARD_BASE_URL: https://zikrmediaofficial.dpdns.org
         run: node scripts/postdeploy-guard.mjs "$GUARD_BASE_URL"
 
-      # A deploy that cannot serve its own routes is rolled back on the spot,
-      # without waiting for a human: the previous version is still in Cloudflare.
-      - name: Roll back when the deploy fails its health check
-        if: failure() && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure')
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          echo "Post-deploy guard or contrast net failed; rolling back to the previous Worker version."
-          npx wrangler rollback --name zikr --yes --message "auto-rollback: post-deploy guard failed on ${GITHUB_SHA:0:8}"
-          sleep 15
-          node scripts/postdeploy-guard.mjs https://zikrmediaofficial.dpdns.org --warm-only
-          echo "::error::Deploy ${GITHUB_SHA:0:8} was rolled back after a failed health check."
-
       # The preview measures a branch; this measures what actually shipped, on the pages
       # this commit touched, and rolls the deploy back when one of them regressed. It is the
       # net for the case where preview and production disagree, which is the case that bit
@@ -520,7 +506,11 @@ jobs:
           fi
           echo "In scope: $pages"
           npx playwright install --with-deps chromium >/dev/null 2>&1 || true
-          SWEEP_BASE_URL=https://zikrmediaofficial.dpdns.org \
+          # The public domain answers a GitHub runner with a Bot Fight Mode challenge, which is
+          # four text elements. A sweep there measured the challenge on all sixteen pages and
+          # the gate reported every one as unmeasured, so the net could not fail. The Worker's
+          # own hostname is not behind the bot rule and is what the load check already measures.
+          SWEEP_BASE_URL=https://zikr.mediaofficial.workers.dev \
             SWEEP_PAGES="$pages" \
             SWEEP_JSON_OUT=/tmp/deployed-contrast.json \
             node scripts/contrast-sweep.mjs || true
@@ -528,7 +518,27 @@ jobs:
             echo "::warning::The deployed sweep produced no measurements; reporting as unmeasured rather than passing it."
             exit 0
           fi
-          SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
+          # Deploy mode: this measures the build that shipped, so a page the sweep could not
+          # read is a page the net cannot vouch for. Unmeasured is a failure here, not a pass.
+          SWEEP_REQUIRE_MEASURED=1 \
+            SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
+
+      # A deploy that cannot serve its own routes, or that regresses a page it touched, is
+      # rolled back on the spot, without waiting for a human: the previous version is still in
+      # Cloudflare. This step has to come after both checks: a step cannot read the outcome of
+      # one that has not run yet, and on 2026-12-11 it sat above the contrast sweep, so a
+      # contrast failure could never have triggered it.
+      - name: Roll back when the deploy fails its health check or its contrast net
+        if: failure() && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          echo "Post-deploy guard or contrast net failed; rolling back to the previous Worker version."
+          npx wrangler rollback --name zikr --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"
+          sleep 15
+          node scripts/postdeploy-guard.mjs https://zikrmediaofficial.dpdns.org --warm-only || true
+          echo "::error::Deploy ${GITHUB_SHA:0:8} was rolled back after a failed post-deploy check."
 
       # Burst check against the deployed Worker: six concurrent browser tabs loading the
       # public routes, and the run fails on any 5xx so a regression cannot ship quietly.

@@ -104,6 +104,20 @@ if (unmeasured.length) {
   console.log(`[contrast-gate] unmeasured on both builds (reported, not passed): ${unmeasured.join(", ")}`);
 }
 
+// Deploy mode. The pull-request gate measures a branch build that cannot render privileged
+// pages, so an unmeasured page there is an environment limit and it is reported without
+// blocking. The deploy-time net measures the build that actually shipped, on production,
+// where those reads exist: if a page it was asked to judge comes back unreadable, the net
+// has not vouched for anything and must not report success. On 2026-12-11 every page read
+// as four elements (a Bot Fight Mode challenge) and the gate passed all sixteen as
+// unmeasured, which is the "0 of 0 is not a pass" failure this flag closes.
+if (process.env.SWEEP_REQUIRE_MEASURED && unmeasured.length) {
+  console.error(
+    `[contrast-gate] FAILED: ${unmeasured.length} page(s) the deploy net could not measure: ${unmeasured.join(", ")}`,
+  );
+  process.exit(1);
+}
+
 if (regressions.length) {
   console.error(`[contrast-gate] FAILED: ${regressions.length} page(s) worse than production`);
   for (const item of regressions) {
