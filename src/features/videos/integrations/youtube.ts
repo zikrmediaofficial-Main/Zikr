@@ -1,6 +1,7 @@
 import { syncYoutubeAnalyticsSnapshot } from '@/features/videos/services/youtube-analytics-snapshot';
 import { getServerEnv } from '@/lib/env';
 import { after } from 'next/server';
+import { supabaseServerAdminRequest } from '@/lib/supabase/admin-rest';
 import { createAdminClient } from '@/lib/supabase/server';
 
 type YoutubeThumbnail = { url: string; width?: number; height?: number };
@@ -271,32 +272,37 @@ function toYoutubeChannel(row: Record<string, unknown> | null): YoutubeChannel |
   };
 }
 
-async function readCachedChannel(channelId: string): Promise<YoutubeChannel | null> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from('social_platform_profiles')
-    .select('*')
-    .eq('platform', 'youtube')
-    .eq('external_id', channelId)
-    .maybeSingle();
-  if (error) throw error;
-  return toYoutubeChannel((data ?? null) as Record<string, unknown> | null);
+/**
+ * Cache policy for the cached feed reads. The /videos hub opts in so the route can be
+ * revalidated; the sync paths keep the uncached default because they decide what to
+ * write back.
+ */
+const FEED_READ_CACHE = { cache: 'force-cache', next: { revalidate: 300 } } as const;
+
+async function readCachedChannel(channelId: string, cacheable = false): Promise<YoutubeChannel | null> {
+  const rows = await supabaseServerAdminRequest<Array<Record<string, unknown>>>(
+    `/rest/v1/social_platform_profiles?platform=eq.youtube&external_id=eq.${encodeURIComponent(channelId)}&select=*&limit=1`,
+    cacheable ? FEED_READ_CACHE : undefined,
+  );
+  return toYoutubeChannel((rows?.[0] ?? null) as Record<string, unknown> | null);
 }
 
-async function readCachedVideos(channelId: string): Promise<YoutubeVideo[]> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase.from('youtube_feed_cache').select('video_id,channel_id,title,description,thumbnail_url,published_at,video_url,synced_at').eq('channel_id', channelId).order('published_at', { ascending: false }).limit(CACHE_LIMIT);
-  if (error) throw error;
-  return ((data ?? []) as YoutubeCacheRow[]).map(toVideo);
+async function readCachedVideos(channelId: string, cacheable = false): Promise<YoutubeVideo[]> {
+  const rows = await supabaseServerAdminRequest<YoutubeCacheRow[]>(
+    `/rest/v1/youtube_feed_cache?channel_id=eq.${encodeURIComponent(channelId)}&select=video_id,channel_id,title,description,thumbnail_url,published_at,video_url,synced_at&order=published_at.desc&limit=${CACHE_LIMIT}`,
+    cacheable ? FEED_READ_CACHE : undefined,
+  );
+  return (rows ?? []).map(toVideo);
 }
 
 type YoutubeSyncSnapshot = YoutubeSyncHealth & { cachedPlaylists: YoutubePlaylist[]; updatedAt: string | null };
 
-async function readSyncHealth(channelId: string): Promise<YoutubeSyncSnapshot> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase.from('youtube_sync_state').select('id,channel_id,status,last_attempted_at,last_success_at,next_allowed_sync_at,last_error,updated_at,playlists').eq('id', 1).maybeSingle();
-  if (error) throw error;
-  const row = data as YoutubeSyncStateRow | null;
+async function readSyncHealth(channelId: string, cacheable = false): Promise<YoutubeSyncSnapshot> {
+  const rows = await supabaseServerAdminRequest<YoutubeSyncStateRow[]>(
+    '/rest/v1/youtube_sync_state?id=eq.1&select=id,channel_id,status,last_attempted_at,last_success_at,next_allowed_sync_at,last_error,updated_at,playlists&limit=1',
+    cacheable ? FEED_READ_CACHE : undefined,
+  );
+  const row = (rows?.[0] ?? null) as YoutubeSyncStateRow | null;
   const sameChannel = row?.channel_id === channelId;
   return {
     configured: true,
@@ -353,9 +359,9 @@ export async function getYoutubeChannelFeed(maxResults = 24): Promise<YoutubeCha
   if (!YOUTUBE_CHANNEL_ID) return { configured: false, channelId: null, channel: null, videos: [], playlists: [] };
   try {
     const [videos, health, channel] = await Promise.all([
-      readCachedVideos(YOUTUBE_CHANNEL_ID),
-      readSyncHealth(YOUTUBE_CHANNEL_ID),
-      readCachedChannel(YOUTUBE_CHANNEL_ID),
+      readCachedVideos(YOUTUBE_CHANNEL_ID, true),
+      readSyncHealth(YOUTUBE_CHANNEL_ID, true),
+      readCachedChannel(YOUTUBE_CHANNEL_ID, true),
     ]);
     const nextAllowed = health.nextAllowedSyncAt ? new Date(health.nextAllowedSyncAt).getTime() : 0;
     // Nothing cached yet: fill it now, because an empty block is worse than a slow one.
