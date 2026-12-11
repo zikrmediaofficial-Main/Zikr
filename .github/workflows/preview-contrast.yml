@@ -68,9 +68,22 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx wrangler versions upload -c wrangler.jsonc \
-            --tag "pr-${{ github.event.pull_request.number }}" \
-            --message "preview for PR ${{ github.event.pull_request.number }}" 2>&1 | tee /tmp/wrangler-preview.log
+          # The upload validates the bundle by booting it, and on the free plan that check
+          # sometimes reports "Script startup exceeded CPU time limit" for a bundle that
+          # boots fine moments later. Retry the upload before believing it.
+          attempt=1
+          until [ "$attempt" -gt 3 ]; do
+            if npx wrangler versions upload -c wrangler.jsonc \
+              --tag "pr-${{ github.event.pull_request.number }}" \
+              --message "preview for PR ${{ github.event.pull_request.number }}" 2>&1 | tee /tmp/wrangler-preview.log; then
+              if grep -qE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/wrangler-preview.log; then
+                break
+              fi
+            fi
+            echo "::warning::versions upload attempt $attempt did not produce a preview URL; retrying"
+            attempt=$((attempt + 1))
+            sleep 20
+          done
           url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev[^ "]*' /tmp/wrangler-preview.log | head -1 || true)
           if [ -z "$url" ]; then
             echo "::error::wrangler did not print a preview URL. Preview URLs may not be enabled on the zikr Worker; the log above has the exact answer."
