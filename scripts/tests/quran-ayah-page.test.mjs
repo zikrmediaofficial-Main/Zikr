@@ -45,7 +45,7 @@ assert.doesNotMatch(quranPage, /Share2|جاري تحميل التفسير/, "Qur
 // The copy moved to the bilingual catalogue: the page must use the key and the
 // catalogue must carry the Arabic, so the empty state is still guarded.
 assert.match(quranPage, /t\([^)]*, "quran\.page\.no-english-tafsir-is-recorded-for-this-ver"\)/, "a completed missing-tafsir read must render an empty state");
-assert.match(readFileSync("src/lib/i18n/messages.ts", "utf8"), /"quran\.page\.no-english-tafsir-is-recorded-for-this-ver": \{ ar: "لا يتوفر تفسير مسجل لهذه الآية حالياً\."/, "the missing-tafsir copy must stay in the catalogue");
+assert.match(readFileSync("src/lib/i18n/messages.ts", "utf8"), /"quran\.page\.no-english-tafsir-is-recorded-for-this-ver": \{ ar: "لا يتوفر تفسير مسجل لهذه الآية بالعربية حالياً\."/, "the missing-tafsir copy must stay in the catalogue");
 assert.match(quranPage, /getRequestLocale\(\)/, "individual ayah pages must respect the selected language");
 assert.match(quranPage, /textEn/, "English ayah pages must render their attributed English translation");
 assert.match(quranPage, /en\.pickthall/, "English Quran must identify its translation edition");

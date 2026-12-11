@@ -225,7 +225,7 @@ export const messages = {
   "quran.page.author": { ar: "المؤلف:", en: "Author:" },
   "quran.page.retrieved": { ar: "تاريخ الجلب:", en: "Retrieved:" },
   "quran.page.source": { ar: "رابط المصدر", en: "Source" },
-  "quran.page.no-english-tafsir-is-recorded-for-this-ver": { ar: "لا يتوفر تفسير مسجل لهذه الآية حالياً.", en: "No English tafsir is recorded for this verse yet." },
+  "quran.page.no-english-tafsir-is-recorded-for-this-ver": { ar: "لا يتوفر تفسير مسجل لهذه الآية بالعربية حالياً.", en: "No English tafsir is recorded for this verse yet." },
   "kids.page.loading-activity": { ar: "جاري تحميل النشاط...", en: "Loading activity..." },
   "kids.page.this-activity-is-unavailable-right-now-che": { ar: "النشاط غير متاح حاليًا. تحقق من الاتصال أو ارجع إلى أنشطة الأطفال.", en: "This activity is unavailable right now. Check your connection or return to Kids activities." },
   "kids.page.browse-activities": { ar: "تصفح الأنشطة", en: "Browse activities" },
