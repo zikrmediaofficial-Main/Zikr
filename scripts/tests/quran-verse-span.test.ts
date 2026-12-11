@@ -6,6 +6,7 @@ import {
   quranSpanAyahClause,
   quranSpanFitsFloor,
   quranSpanLabel,
+  quranSpanNeedsAcceptance,
   quranSpanSourceId,
 } from "../../src/features/videos/services/quran-verse-span";
 import { measureMp3DurationSeconds, readMp3Frame, sumMeasuredSeconds } from "../../src/features/videos/services/audio-duration-probe";
@@ -14,7 +15,15 @@ import { measureMp3DurationSeconds, readMp3Frame, sumMeasuredSeconds } from "../
 // and anything longer is refused rather than silently accepted.
 assert.deepEqual(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 5 }), { surahId: 94, fromAyah: 5, toAyah: 5 });
 assert.deepEqual(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 6 }), { surahId: 94, fromAyah: 5, toAyah: 6 });
-assert.equal(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 7 }), null, "three ayahs is past the ceiling");
+assert.equal(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 7 }), null, "three ayahs is never automatic");
+assert.deepEqual(
+  parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 7 }, { acceptedLongerSpan: true }),
+  { surahId: 94, fromAyah: 5, toAyah: 7 },
+  "a third ayah arrives only when the operator accepts the offer",
+);
+assert.equal(parseQuranVerseSpan({ surahId: 94, fromAyah: 5, toAyah: 8 }, { acceptedLongerSpan: true }), null);
+assert.equal(quranSpanNeedsAcceptance({ surahId: 94, fromAyah: 5, toAyah: 6 }), false);
+assert.equal(quranSpanNeedsAcceptance({ surahId: 94, fromAyah: 5, toAyah: 7 }), true);
 assert.equal(parseQuranVerseSpan({ surahId: 0, fromAyah: 1, toAyah: 1 }), null);
 assert.equal(parseQuranVerseSpan({ surahId: 115, fromAyah: 1, toAyah: 1 }), null);
 assert.equal(parseQuranVerseSpan({ surahId: 2, fromAyah: 6, toAyah: 5 }), null, "a backwards span is not a span");

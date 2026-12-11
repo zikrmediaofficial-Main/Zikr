@@ -11,7 +11,9 @@
 
 export const QURAN_MIN_NARRATION_SECONDS = 30;
 export const QURAN_MAX_NARRATION_SECONDS = 60;
-export const QURAN_MAX_SPAN_AYAHS = 2;
+/** The automatic extension stops at two ayahs. A third is only ever a choice the operator accepts. */
+export const QURAN_AUTO_MAX_SPAN_AYAHS = 2;
+export const QURAN_MAX_SPAN_AYAHS = 3;
 
 export type QuranVerseSpan = { surahId: number; fromAyah: number; toAyah: number };
 
@@ -40,8 +42,17 @@ export function parseQuranSpanSourceId(value: unknown): QuranVerseSpan | null {
   return parseQuranVerseSpan({ surahId, fromAyah, toAyah });
 }
 
-/** Validates a span. Anything the mushaf cannot express is refused rather than clamped. */
-export function parseQuranVerseSpan(value: unknown): QuranVerseSpan | null {
+/** A span longer than the automatic ceiling must carry the operator's acceptance. */
+export function quranSpanNeedsAcceptance(span: QuranVerseSpan): boolean {
+  return quranVerseSpanLength(span) > QURAN_AUTO_MAX_SPAN_AYAHS;
+}
+
+/**
+ * Validates a span. Anything the mushaf cannot express is refused rather than clamped, and a
+ * span past the automatic ceiling is refused unless it was accepted, so a third ayah only
+ * ever arrives because somebody chose it.
+ */
+export function parseQuranVerseSpan(value: unknown, options?: { acceptedLongerSpan?: boolean }): QuranVerseSpan | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   const surahId = Number(record.surahId);
@@ -50,7 +61,9 @@ export function parseQuranVerseSpan(value: unknown): QuranVerseSpan | null {
   if (!Number.isInteger(surahId) || surahId < 1 || surahId > 114) return null;
   if (!Number.isInteger(fromAyah) || fromAyah < 1) return null;
   if (!Number.isInteger(toAyah) || toAyah < fromAyah) return null;
-  if (toAyah - fromAyah + 1 > QURAN_MAX_SPAN_AYAHS) return null;
+  const length = toAyah - fromAyah + 1;
+  if (length > QURAN_MAX_SPAN_AYAHS) return null;
+  if (length > QURAN_AUTO_MAX_SPAN_AYAHS && options?.acceptedLongerSpan !== true) return null;
   return { surahId, fromAyah, toAyah };
 }
 
