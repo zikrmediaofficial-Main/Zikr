@@ -287,14 +287,13 @@ async function processVideos(settings: VideoAutomationSettings) {
   // drained anyway.
   let seeded = 0;
   let seedError: string | null = null;
-  if (!(await isVideoGenerationPaused())) {
-    try {
-      seeded = await seedAutomatedVideoRequests(settings.batchSize, { allTypes: true });
-      console.log(`[background-jobs] Seeded ${seeded} new video request(s) before queue processing.`);
-    } catch (error) {
-      seedError = error instanceof Error ? error.message : String(error);
-      console.log(`::warning::[background-jobs] Seeding failed (${seedError}); draining the existing queue.`);
-    }
+  try {
+    // The purge lock stays ahead of seeding, in the same shape the queue-priority contract checks.
+    seeded = await isVideoGenerationPaused() ? 0 : await seedAutomatedVideoRequests(settings.batchSize, { allTypes: true });
+    console.log(`[background-jobs] Seeded ${seeded} new video request(s) before queue processing.`);
+  } catch (error) {
+    seedError = error instanceof Error ? error.message : String(error);
+    console.log(`::warning::[background-jobs] Seeding failed (${seedError}); draining the existing queue.`);
   }
 
   const result = await drainQueue(settings.batchSize);
