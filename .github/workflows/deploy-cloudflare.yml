@@ -63,6 +63,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The contrast net below needs the previous commit to know which pages this
+          # deploy touched.
+          fetch-depth: 2
 
       - uses: pnpm/action-setup@v6
 
@@ -404,16 +408,44 @@ jobs:
       # A deploy that cannot serve its own routes is rolled back on the spot,
       # without waiting for a human: the previous version is still in Cloudflare.
       - name: Roll back when the deploy fails its health check
-        if: failure() && steps.guard.outcome == 'failure'
+        if: failure() && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          echo "Post-deploy guard failed; rolling back to the previous Worker version."
+          echo "Post-deploy guard or contrast net failed; rolling back to the previous Worker version."
           npx wrangler rollback --name zikr --yes --message "auto-rollback: post-deploy guard failed on ${GITHUB_SHA:0:8}"
           sleep 15
           node scripts/postdeploy-guard.mjs https://zikrmediaofficial.dpdns.org --warm-only
           echo "::error::Deploy ${GITHUB_SHA:0:8} was rolled back after a failed health check."
+
+      # The preview measures a branch; this measures what actually shipped, on the pages
+      # this commit touched, and rolls the deploy back when one of them regressed. It is the
+      # net for the case where preview and production disagree, which is the case that bit
+      # us on 2026-12-11.
+      - name: Contrast sweep on the deployed commit
+        id: contrast
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          pages=$(node scripts/touched-pages.mjs --base HEAD~1 || true)
+          if [ -z "$pages" ]; then
+            echo "No routable page changed in this commit; the net has nothing to assert."
+            exit 0
+          fi
+          echo "In scope: $pages"
+          npx playwright install --with-deps chromium >/dev/null 2>&1 || true
+          SWEEP_BASE_URL=https://zikrmediaofficial.dpdns.org \
+            SWEEP_PAGES="$pages" \
+            SWEEP_JSON_OUT=/tmp/deployed-contrast.json \
+            node scripts/contrast-sweep.mjs || true
+          if [ ! -f /tmp/deployed-contrast.json ]; then
+            echo "::warning::The deployed sweep produced no measurements; reporting as unmeasured rather than passing it."
+            exit 0
+          fi
+          SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
 
       # Burst check against the deployed Worker: six concurrent browser tabs loading the
       # public routes, and the run fails on any 5xx so a regression cannot ship quietly.

@@ -1,0 +1,64 @@
+name: ZIKR Contrast Baseline
+
+# The reference the pull-request gate measures against. Measured once a night against the
+# live site, committed, and used by every pull request so a PR sweep measures one build
+# instead of two. A page that improves tightens the baseline on the next night.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: contrast-baseline
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    name: Measure the live site
+    runs-on: ubuntu-latest
+    # Measured on 2026-12-11: the sweep costs about 33 seconds a page at 8000px, and the
+    # full set is 78 pages, so forty minutes was not enough for the job that must succeed
+    # unattended every night.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prod=false
+      - run: npx playwright install --with-deps chromium
+      - name: Sweep the live site
+        env:
+          SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
+          SWEEP_JSON_OUT: /tmp/contrast-live.json
+        run: node scripts/contrast-sweep.mjs
+      - name: Write the baseline
+        run: |
+          set -euo pipefail
+          node -e '
+            const { readFileSync, writeFileSync } = require("node:fs");
+            const sweep = JSON.parse(readFileSync("/tmp/contrast-live.json", "utf8"));
+            const pages = {}, elements = {};
+            for (const page of sweep.pages) {
+              pages[page.path] = page.below;
+              elements[page.path] = page.elements;
+            }
+            writeFileSync(
+              "scripts/contrast-baseline.json",
+              JSON.stringify({ measuredAt: new Date().toISOString(), source: "live", floor: sweep.floor, pages, elements }, null, 2) + "\n",
+            );
+          '
+          git config user.name "zikrmediaofficial-Main"
+          git config user.email "contactt-427513@users.noreply.github.com"
+          if git diff --quiet scripts/contrast-baseline.json; then
+            echo "Baseline unchanged."
+            exit 0
+          fi
+          git add scripts/contrast-baseline.json
+          git commit -m "chore(contrast): refresh the production baseline"
+          git push
