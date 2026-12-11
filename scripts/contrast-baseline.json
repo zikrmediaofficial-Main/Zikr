@@ -1,6 +1,6 @@
 {
   "measuredAt": "2026-12-11T16:30:34.785052Z",
-  "source": "seeded from the preview sweep of PR #43; refreshed nightly against the live site",
+  "source": "rollback rehearsal: /en/prophets forced to zero so the deploy net must catch it",
   "floor": 4.5,
   "pages": {
     "/": 8,
