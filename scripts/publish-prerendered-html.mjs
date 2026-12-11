@@ -29,13 +29,15 @@ function arg(name, fallback) {
   return index >= 0 ? process.argv[index + 1] : fallback;
 }
 
+const config = existsSync(CONFIG) ? JSON.parse(readFileSync(CONFIG, "utf8")) : {};
 const requested = (() => {
   const fromArg = arg("routes");
   if (fromArg) return fromArg.split(",").map((route) => route.trim()).filter(Boolean);
-  if (!existsSync(CONFIG)) return [];
-  const config = JSON.parse(readFileSync(CONFIG, "utf8"));
   return (config.pages ?? []).map((route) => String(route).trim()).filter(Boolean);
 })();
+// A prefix publishes every prerendered route under it, which is how a family of detail pages
+// moves at once without listing six hundred paths by hand.
+const prefixes = (config.prefixes ?? []).map((prefix) => String(prefix).trim()).filter(Boolean);
 
 if (requested.length === 0) {
   console.log("[static-pages] no routes listed; nothing published.");
@@ -66,9 +68,20 @@ for (const file of walk(CACHE_ROOT)) {
   entries.set(route, file);
 }
 
+const wanted = [...requested];
+for (const prefix of prefixes) {
+  const matches = [...entries.keys()].filter((route) => `/${route}`.startsWith(prefix));
+  if (matches.length === 0) {
+    console.error(`[static-pages] no prerendered route under ${prefix}`);
+    process.exit(1);
+  }
+  for (const route of matches) wanted.push(`/${route}`);
+}
+const unique = [...new Set(wanted)];
+
 let published = 0;
 const missing = [];
-for (const route of requested) {
+for (const route of unique) {
   const key = route === "/" ? "index" : route.replace(/^\//, "");
   const file = entries.get(key);
   if (!file) {
@@ -88,7 +101,7 @@ for (const route of requested) {
   console.log(`[static-pages] ${route} -> ${target} (${(html.length / 1024).toFixed(1)} KB)`);
 }
 
-console.log(`[static-pages] published ${published} of ${requested.length}`);
+console.log(`[static-pages] published ${published} of ${unique.length}`);
 if (missing.length) {
   console.error(`[static-pages] no prerendered html for: ${missing.join(", ")}`);
   process.exit(1);
