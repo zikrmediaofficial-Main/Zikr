@@ -152,6 +152,14 @@ export type YoutubeSyncHealth = {
 };
 
 const CACHE_TTL_MS = 15 * 60 * 1000;
+/** A cache older than this is shown as cached data, so an upstream outage is visible. */
+export const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
+
+/** True when the last successful sync is old enough that the block is showing cached data. */
+export function isYoutubeCacheStale(lastSuccessAt: string | null | undefined, now: number = Date.now()): boolean {
+  const lastSuccess = lastSuccessAt ? new Date(lastSuccessAt).getTime() : 0;
+  return !lastSuccess || Number.isNaN(lastSuccess) || now - lastSuccess > STALE_AFTER_MS;
+}
 const QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const ERROR_COOLDOWN_MS = 15 * 60 * 1000;
 const CACHE_LIMIT = 100;
@@ -354,7 +362,10 @@ export async function getYoutubeChannelFeed(maxResults = 24): Promise<YoutubeCha
     if (videos.length === 0) return await syncYoutubeFeed(maxResults);
     // Cached rows exist: serve them and let the refresh run after the response.
     if (nextAllowed <= Date.now()) scheduleYoutubeFeedSync(maxResults);
-    return { configured: true, channelId: YOUTUBE_CHANNEL_ID, channel, videos: videos.slice(0, maxResults), playlists: health.cachedPlaylists };
+    // A refresh that keeps failing behind the response would otherwise leave the block
+    // silently frozen, so an old cache is reported as cached data.
+    const stale = isYoutubeCacheStale(health.lastSuccessAt);
+    return { configured: true, channelId: YOUTUBE_CHANNEL_ID, channel, videos: videos.slice(0, maxResults), playlists: health.cachedPlaylists, ...(stale ? { stale: true } : {}) };
   } catch (error) {
     return { configured: true, channelId: YOUTUBE_CHANNEL_ID, channel: null, videos: [], playlists: [], error: safeYoutubeErrorMessage(error), errorCode: 'unknown' };
   }
