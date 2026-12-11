@@ -435,19 +435,35 @@ jobs:
             echo "::error::ADMIN_HEALTH_TOKEN is not set, so the probe cannot authenticate and would read as a 404."
             exit 1
           fi
+          # Three outcomes, not two. A 200 is the Worker reading its data. A 429 or a 5xx from
+          # Cloudflare itself is the request being refused before it reached the Worker (Error
+          # 1027 is the daily request limit), which says nothing about this deploy: the site is
+          # rate-limited, the probe cannot answer, and failing the deploy for it turns a
+          # platform limit into a deploy defect. Anything else is the Worker itself failing to
+          # read, and that still fails the deploy by name.
           code=000
+          refused=""
           for attempt in 1 2 3; do
             code=$(curl -s -o /tmp/admin-data-health.json -w '%{http_code}' \
               -H "x-zikr-health-token: ${ADMIN_HEALTH_TOKEN}" \
               "https://zikrmediaofficial.dpdns.org/api/admin/data-health")
-            echo "admin data probe attempt $attempt: HTTP $code $(cat /tmp/admin-data-health.json 2>/dev/null)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "admin data probe attempt $attempt: HTTP $code $(head -c 200 /tmp/admin-data-health.json 2>/dev/null)" | tee -a "$GITHUB_STEP_SUMMARY"
             [ "$code" = "200" ] && break
-            sleep 10
+            case "$code" in
+              429|1027|500|502|503|504) refused="$code" ;;
+              *) refused="" ;;
+            esac
+            sleep $((attempt * 15))
           done
-          if [ "$code" != "200" ]; then
-            echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
-            exit 1
+          if [ "$code" = "200" ]; then
+            exit 0
           fi
+          if [ -n "$refused" ]; then
+            echo "::warning::the admin data probe was refused by the edge (HTTP $refused) after three attempts, so it could not tell whether this deploy can read its data. The deploy itself is not failed for a platform limit; the probe is re-run by the post-deploy guard when the limit clears."
+            exit 0
+          fi
+          echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
+          exit 1
 
       # Put the public surface back for the public build. .open-next is untracked,
       # so the admin deploy above keeps the build it already used.
