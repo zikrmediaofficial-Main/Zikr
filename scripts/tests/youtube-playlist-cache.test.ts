@@ -203,7 +203,9 @@ assert.doesNotMatch(source, /\.upsert\(syncLockState\)/);
 assert.match(source, /updatedAt: row\?\.updated_at \?\? null/);
 assert.equal(
   [...source.matchAll(/\.eq\('last_attempted_at', attemptAt\)/g)].length,
-  2,
+  // Four finalizations: success and failure on the Data API path, and success and
+  // failure on the public-feed path. Every one of them is compare-and-set guarded.
+  4,
   "success and failure finalization must not overwrite a newer sync attempt",
 );
 
