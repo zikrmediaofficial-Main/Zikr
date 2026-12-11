@@ -112,6 +112,11 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/verify-no-secret-in-client.mjs .open-next
 
+      # The prerender now reads the database with the service-role key, so the same
+      # published-filter contract is asserted here, on the build that goes out.
+      - name: Verify public admin reads keep their published filters
+        run: node scripts/verify-public-admin-reads.mjs
+
       - name: Worker bundle composition
         run: |
           node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
