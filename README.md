@@ -86,17 +86,16 @@ The project uses Supabase RLS, server-side service-role boundaries, protected OA
 
 ## Release process
 
-Current published Android release: [`v1.1.17`](https://github.com/zikrmediaofficiall/Zikr/releases/tag/v1.1.17).
-Those v1.1.17 artifacts were published on the previous repository; the links below still name it because that is where the files are. Releases cut from this repository will point here.
+Current published Android release: [`v1.1.22`](https://github.com/zikrmediaofficial-Main/Zikr/releases/tag/v1.1.22).
 
-- Application version: `1.1.17`
-- Android versionCode: `71`
+- Application version: `1.1.22`
+- Android versionCode: `76`
 - Application ID: `com.zikr.app`
 - Compile / target SDK: `36`
-- Canonical tag: `v1.1.17`
-- Tag target commit: [`5b7eaed3a796afcab11aefdf978351f32a1b3dc1`](https://github.com/zikrmediaofficiall/Zikr/commit/5b7eaed3a796afcab11aefdf978351f32a1b3dc1)
-- Download: [Signed APK](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/app-release.apk) · [Signed AAB](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/app-release.aab) · [Checksums](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/SHA256SUMS) · [Release metadata](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/release-metadata.json)
-- Release evidence and provenance: [`docs/releases/1.1.17.md`](./docs/releases/1.1.17.md)
+- Canonical tag: `v1.1.22`
+- Tag target commit: [`c2626041ec86a55e1c730e6ae2b80c2f401ca68c`](https://github.com/zikrmediaofficial-Main/Zikr/commit/c2626041ec86a55e1c730e6ae2b80c2f401ca68c)
+- Download: [Signed APK](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.22/zikr-1.1.22.apk) · [Signed AAB](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.22/zikr-1.1.22.aab) · [Checksums](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.22/sha256sums)
+- Release evidence and provenance: [`docs/releases/1.1.22.md`](./docs/releases/1.1.22.md)
 
 Before preparing the next Android release:
 
@@ -107,7 +106,7 @@ pnpm mobile:check
 
 Production web deployment is controlled through `.github/workflows/release-finalization.yml`. Android release uses one semantic tag (`vX.Y.Z`), CircleCI for the signed build, and GitHub Actions for release-asset verification/publication.
 
-The immutable `v1.1.17` release was published on 2026-11-21. GitHub verifies its annotated tag signature (`verified=true`, `reason=valid`); the APK/AAB assets and release metadata are published with SHA-256 digests. See `RELEASE_STATUS.md` for the exact asset sizes and digests.
+`v1.1.22` was published on 2026-12-11 from this repository. The APK and AAB are signed with the identity pinned in `android/expected-signer-sha256.txt`, which the build workflow checks before it uploads anything. The `v1.1.22` Git tag itself is a lightweight, unsigned tag, and this file says so rather than implying otherwise. See `RELEASE_STATUS.md` for the exact asset sizes and digests.
 
 ## Support
 
