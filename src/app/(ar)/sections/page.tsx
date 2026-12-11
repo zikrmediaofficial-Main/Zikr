@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { Container } from "@/components/ui/container";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
@@ -73,51 +74,49 @@ export default async function SectionsPage({
       <section className="relative overflow-hidden rounded-[2rem] border border-brand-gold/20 bg-[radial-gradient(circle_at_80%_0%,rgba(199,168,107,0.16),transparent_34%),linear-gradient(135deg,#0b3329,#061b15)] p-6 sm:p-10">
         <div className="relative max-w-5xl">
           <span className="inline-flex items-center rounded-full border border-brand-gold/20 bg-black/25 px-3 py-1 text-xs text-brand-gold">
-            {isEnglish ? "Explore ZIKR" : "خريطة المنصة"}
+            {t(isEnglish ? "en" : "ar", "sections.page.explore-zikr")}
           </span>
           <h1 className="mt-4 text-3xl font-bold text-brand-gold sm:text-5xl">
-            {isEnglish ? "Find the right place to start" : "كل ذِكر في مكانه الصحيح"}
+            {t(isEnglish ? "en" : "ar", "sections.page.find-the-right-place-to-start")}
           </h1>
           <p className="mt-4 max-w-4xl text-sm leading-8 text-[#f7f1e3]/80 sm:text-base">
-            {isEnglish
-              ? "Browse the platform by topic, search by title or description, and open a focused path without navigating through duplicate links."
-              : "استكشف المنصة حسب الموضوع، وابحث باسم القسم أو وصفه، وافتح المسار المناسب دون قوائم طويلة أو روابط مكررة."}
+            {t(isEnglish ? "en" : "ar", "sections.page.browse-the-platform-by-topic-search-by-tit")}
           </p>
           <div className="mt-5 flex flex-wrap gap-3 text-xs text-[#f7f1e3]/70">
             <span className="rounded-full border border-brand-gold/25 bg-black/25 px-3 py-1.5">
-              {totalVisibleGroups} {isEnglish ? "groups" : "مجموعات ظاهرة"}
+              {totalVisibleGroups} {t(isEnglish ? "en" : "ar", "sections.page.groups")}
             </span>
             <span className="rounded-full border border-brand-gold/25 bg-black/25 px-3 py-1.5">
-              {totalVisibleItems} {isEnglish ? "available paths" : "مسارات متاحة"}
+              {totalVisibleItems} {t(isEnglish ? "en" : "ar", "sections.page.available-paths")}
             </span>
           </div>
         </div>
       </section>
 
-      <section className="mt-6 rounded-2xl border border-brand-gold/15 bg-white/60 p-4 sm:p-5" aria-label={isEnglish ? "Search sections" : "البحث في الأقسام"}>
+      <section className="mt-6 rounded-2xl border border-brand-gold/15 bg-white/60 p-4 sm:p-5" aria-label={t(isEnglish ? "en" : "ar", "sections.page.search-sections")}>
         <form action="/sections" method="get" className="flex flex-col gap-2 sm:flex-row">
           {selectedGroup ? <input type="hidden" name="group" value={selectedGroup} /> : null}
-          <label htmlFor="sections-search" className="sr-only">{isEnglish ? "Search sections" : "ابحث في الأقسام"}</label>
+          <label htmlFor="sections-search" className="sr-only">{t(isEnglish ? "en" : "ar", "sections.page.search-sections")}</label>
           <input
             id="sections-search"
             type="search"
             name="q"
             defaultValue={query}
-            placeholder={isEnglish ? "Search Quran, hadith, audio, stories..." : "ابحث عن القرآن أو الحديث أو الصوتيات أو القصص..."}
+            placeholder={t(isEnglish ? "en" : "ar", "sections.page.search-quran-hadith-audio-stories")}
             className="min-h-12 min-w-0 flex-1 rounded-xl border border-brand-gold/15 bg-white/70 px-4 text-sm text-brand-emeraldDeep outline-none placeholder:text-brand-emeraldDeep/30 focus:border-brand-gold/45"
           />
           <button type="submit" className="min-h-12 rounded-xl bg-brand-gold px-6 py-3 text-sm font-bold text-brand-emeraldDeep transition hover:bg-brand-goldSoft">
-            {isEnglish ? "Search" : "بحث"}
+            {t(isEnglish ? "en" : "ar", "sections.page.search")}
           </button>
           {query || selectedGroup ? (
             <Link href="/sections" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-brand-gold/20 px-4 text-sm text-brand-emeraldDeep/65 hover:border-brand-gold/40 hover:text-brand-gold">
-              {isEnglish ? "Clear filters" : "مسح التصفية"}
+              {t(isEnglish ? "en" : "ar", "sections.page.clear-filters")}
             </Link>
           ) : null}
         </form>
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={isEnglish ? "Filter by group" : "تصفية حسب المجموعة"}>
+        <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t(isEnglish ? "en" : "ar", "sections.page.filter-by-group")}>
           <Link href={"/sections?q=" + encodeURIComponent(query)} aria-current={!selectedGroup ? "true" : undefined} className={"shrink-0 rounded-full border px-3 py-2 text-xs transition " + (!selectedGroup ? "border-brand-gold/40 bg-brand-gold/10 text-brand-gold" : "border-brand-gold/10 text-brand-emeraldDeep/60 hover:border-brand-gold/30")}>
-            {isEnglish ? "All groups" : "كل الأقسام"}
+            {t(isEnglish ? "en" : "ar", "sections.page.all-groups")}
           </Link>
           {SITE_CATALOG.filter((group) => group.items.some((item) => visibility[getCatalogItemKey(item.href)] !== false)).map((group) => (
             <Link
@@ -148,7 +147,7 @@ export default async function SectionsPage({
                         {isEnglish ? group.en : group.ar}
                       </h2>
                       <span className="rounded-full border border-brand-cream/10 px-2.5 py-0.5 text-[11px] text-brand-emeraldDeep/60">
-                        {group.items.length} {isEnglish ? "paths" : "مسارات"}
+                        {group.items.length} {t(isEnglish ? "en" : "ar", "sections.page.paths")}
                       </span>
                     </div>
                     <p className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-brand-emeraldDeep/50">
@@ -186,22 +185,20 @@ export default async function SectionsPage({
         </div>
       ) : (
         <div className="mt-8 rounded-2xl border border-brand-gold/15 bg-white/60 p-8 text-center">
-          <h2 className="text-lg font-bold text-brand-gold">{isEnglish ? "No matching sections" : "لا توجد أقسام مطابقة"}</h2>
+          <h2 className="text-lg font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "sections.page.no-matching-sections")}</h2>
           <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/60">
-            {isEnglish ? "Try a different search or clear the group filter." : "جرّب عبارة بحث أخرى أو امسح تصفية المجموعة."}
+            {t(isEnglish ? "en" : "ar", "sections.page.try-a-different-search-or-clear-the-group")}
           </p>
           <Link href="/sections" className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-brand-gold/25 px-4 text-sm text-brand-gold hover:bg-brand-gold/10">
-            {isEnglish ? "Show all sections" : "عرض كل الأقسام"}
+            {t(isEnglish ? "en" : "ar", "sections.page.show-all-sections")}
           </Link>
         </div>
       )}
 
       <section className="mt-12 rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-5 sm:p-7">
-        <h2 className="text-xl font-bold text-brand-gold">{isEnglish ? "One clear home for every feature" : "قاعدة التنظيم"}</h2>
+        <h2 className="text-xl font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "sections.page.one-clear-home-for-every-feature")}</h2>
         <p className="mt-3 max-w-4xl text-sm leading-7 text-brand-emeraldDeep/70">
-          {isEnglish
-            ? "Related features stay together in one place. Sections hidden by the platform administrators are removed from public navigation until they are enabled again."
-            : "الوظائف المتشابهة تجتمع في مسار واحد. والأقسام التي يخفيها مديرو المنصة تختفي من دليل التصفح والقوائم العامة حتى إعادة تفعيلها."}
+          {t(isEnglish ? "en" : "ar", "sections.page.related-features-stay-together-in-one-plac")}
         </p>
       </section>
     </Container>
