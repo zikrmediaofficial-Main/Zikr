@@ -504,6 +504,15 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
         <span className="w-9 shrink-0" aria-hidden="true" />
       </div>
 
+      {/* The reader is a page of the mushaf, so its heading is the surah it opens on. It is
+          visually hidden because the printed page already carries the surah band, but a page
+          without an h1 has no heading for a screen reader or a crawler. */}
+      <h1 className="sr-only">
+        {isEnglish
+          ? `Surah ${englishName(pageSurahMeta)}`
+          : `سورة ${pageSurahMeta?.name ?? ""}`}
+      </h1>
+
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <button

@@ -2,6 +2,7 @@ import { createElement, type ComponentType } from "react";
 import type { Metadata } from "next";
 import { localizePath } from "@/lib/i18n/paths";
 import { setRequestLocale } from "@/lib/i18n/locale-slot";
+import { englishTitleFor } from "@/lib/i18n/en-titles";
 
 /**
  * English-tree metadata helpers.
@@ -72,7 +73,8 @@ export function englishRouteMetadata(routeModule: RouteModule, fallbackPath: str
       | ((props: RouteProps) => Metadata | Promise<Metadata>)
       | undefined;
     const base = typeof generate === "function" ? await generate(props) : (routeModule.metadata ?? {});
-    return withEnglishCanonical(base, fallbackPath);
+    const arabicPath = canonicalToPath(base.alternates?.canonical) ?? fallbackPath;
+    return withEnglishCanonical(englishTitleFor(arabicPath, base) as Metadata, fallbackPath);
   };
 }
 
