@@ -22,7 +22,9 @@ function arg(name, fallback) {
 
 const previewPath = arg("preview", process.env.SWEEP_PREVIEW_JSON);
 const prodPath = arg("prod", process.env.SWEEP_PROD_JSON);
-const baselinePath = arg("baseline", process.env.SWEEP_BASELINE ?? "scripts/contrast-baseline.json");
+const requestedBaseline = arg("baseline", process.env.SWEEP_BASELINE);
+const baselinePath =
+  requestedBaseline && existsSync(requestedBaseline) ? requestedBaseline : "scripts/contrast-baseline.json";
 if (!previewPath) {
   console.error("[contrast-gate] need --preview sweep results");
   process.exit(2);
