@@ -11,7 +11,11 @@ const Card = React.forwardRef<
       // An opaque card on the reading surface. The old treatment was a black wash
       // plus a backdrop blur, which on paper read as a translucent panel with no
       // edge: 49 pages get this one.
-      "rounded-2xl border border-line-strong bg-paper-raised p-6 shadow-[0_1px_2px_rgba(18,33,28,0.05),0_12px_28px_-18px_rgba(18,33,28,0.28)] transition-all hover:border-brand-emerald/30",
+      // bg-paper-raised is an opaque light surface, so the card declares the ink
+      // foreground itself. A card that wants to be dark adds .on-dark, which comes
+      // later in globals.css and wins. That is the whole contract: the surface that
+      // owns the text declares its foreground, and no page has to remember a class.
+      "surface-light rounded-2xl border border-line-strong bg-paper-raised p-6 shadow-[0_1px_2px_rgba(18,33,28,0.05),0_12px_28px_-18px_rgba(18,33,28,0.28)] transition-all hover:border-brand-emerald/30",
       className
     )}
     {...props}
