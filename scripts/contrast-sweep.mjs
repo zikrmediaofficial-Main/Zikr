@@ -2,13 +2,24 @@
 /**
  * Pixel-true contrast sweep.
  *
- * Why pixels: computed styles lie about translucent layers and gradients. A card whose
- * background-color is transparent over a dark page reads as paper to a style-based check,
- * and that mistake shipped three regressions on 2026-12-11.
+ * Why pixels at all: computed styles lie about translucent layers and gradients. A card whose
+ * background-color is transparent over a dark page reads as paper to a style-based check, and
+ * that mistake shipped three regressions on 2026-12-11.
  *
- * Method, per text element: the background is the most common colour inside the element's
- * own box in a real screenshot; the text colour is the pixel farthest from that background
- * in the same box; contrast is the WCAG ratio between them.
+ * How one element is measured now, after three defects in the measurement itself:
+ *
+ *  - The surface comes from a screenshot of the viewport the element is actually in, read from
+ *    the inside of the element's box. The inside, because a rounded or inset element does not
+ *    fill its own rectangle and the corners carry the surface behind it: that is what reported
+ *    a black-on-gold button as 2.05:1 when it is 9.24:1.
+ *  - The ink comes from the element's own computed colour, composited over that surface when
+ *    the colour carries alpha. Only pixels can say what painted behind the text; only the
+ *    browser knows what colour it painted the text.
+ *  - The pure-pixel reading is kept beside it as a second opinion. When the two disagree the
+ *    element is printed as a disagreement, not averaged into a verdict.
+ *  - The page is read in viewport-sized slices at a phone viewport, with the element located
+ *    again inside each slice. The old single eight-thousand-pixel viewport both changed how
+ *    gradients painted and silently dropped every element past its cap.
  *
  * Usage:
  *   node scripts/contrast-sweep.mjs --base https://preview.example --pages /en,/en/kids
@@ -22,7 +33,7 @@ import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import AxeBuilder from "@axe-core/playwright";
 
-import { measureBox, sweepVerdict } from "./contrast-pixels.mjs";
+import { measureElement, sweepVerdict } from "./contrast-pixels.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -36,7 +47,7 @@ const PAGES = (arg("pages", process.env.SWEEP_PAGES) ?? "/en,/en/kids,/en/sectio
   .filter(Boolean);
 const FLOOR = Number(arg("floor", process.env.SWEEP_FLOOR ?? "4.5"));
 const WIDTH = Number(arg("width", "390"));
-const MAX_HEIGHT = 8000;
+const SLICE = Number(arg("slice", "900"));
 const MIN_ELEMENTS = Number(arg("min-elements", process.env.SWEEP_MIN_ELEMENTS ?? "5"));
 
 if (!BASE) {
@@ -44,31 +55,92 @@ if (!BASE) {
   process.exit(2);
 }
 
-const COLLECT = () => {
+// Stamp every candidate element once, with its computed colour and the section that owns it.
+// A section that hides itself when its data is empty is a section no sweep can see: the
+// featured-videos block shipped with nine failures on 2026-12-11 because the YouTube sync was
+// returning nothing, so the block never rendered, so it was never measured, and it appeared the
+// first night there was content to show. So every section is enumerated and counted, and a
+// section that first appears already failing is a named finding rather than a surprise in a total.
+const STAMP = () => {
   const main = document.querySelector("#main-content") || document.body;
-  const out = [];
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  // Chrome reports some computed colours as oklch() or oklab(); a canvas resolves any CSS
+  // colour to the 8-bit sRGB that actually paints, alpha included.
+  const toRgba = (css) => {
+    try {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "#000";
+      ctx.fillStyle = css;
+      ctx.fillRect(0, 0, 1, 1);
+      const data = ctx.getImageData(0, 0, 1, 1).data;
+      return [data[0], data[1], data[2], Math.round((data[3] / 255) * 100) / 100];
+    } catch {
+      return null;
+    }
+  };
+  const sections = [...main.querySelectorAll("section")];
+  const labelOf = (section, index) => {
+    if (section.id) return "#" + section.id;
+    const heading = section.querySelector("h1,h2,h3");
+    const text = (heading?.textContent || "").trim();
+    if (text) return text.slice(0, 40);
+    const label = section.getAttribute("aria-label");
+    if (label) return label.slice(0, 40);
+    return "section" + index;
+  };
+  const meta = [];
+  let idx = 0;
   for (const el of main.querySelectorAll("p,span,h1,h2,h3,li,a,button")) {
     if (el.children.length > 0) continue;
     const text = (el.textContent || "").trim();
     if (text.length < 8) continue;
     const rect = el.getBoundingClientRect();
     if (rect.width < 24 || rect.height < 10) continue;
-    if (getComputedStyle(el).visibility === "hidden") continue;
-    out.push({
+    const style = getComputedStyle(el);
+    if (style.visibility === "hidden") continue;
+    el.setAttribute("data-sweep-idx", String(idx));
+    const owner = el.closest("section");
+    meta.push({
+      idx: idx++,
       text: text.slice(0, 44),
+      color: toRgba(style.color),
+      section: owner ? labelOf(owner, sections.indexOf(owner)) : "(page)",
+    });
+  }
+  return {
+    meta,
+    sections: sections.map((section, index) => ({ label: labelOf(section, index) })),
+    scrollHeight: document.body.scrollHeight,
+  };
+};
+
+// Where the stamped elements are right now. Re-read inside every slice, so a page that mounts
+// content above the element between slices cannot leave the sweep measuring a different part of
+// the page than the element it names.
+const IN_VIEW = (band) => {
+  const out = [];
+  const height = window.innerHeight;
+  for (const el of document.querySelectorAll("[data-sweep-idx]")) {
+    const rect = el.getBoundingClientRect();
+    if (rect.top < band || rect.bottom > height - 2) continue;
+    out.push({
+      idx: Number(el.getAttribute("data-sweep-idx")),
       x: Math.round(rect.x),
-      y: Math.round(rect.y + window.scrollY),
+      y: Math.round(rect.top),
       w: Math.round(rect.width),
       h: Math.round(rect.height),
     });
   }
-  return { scrollHeight: document.body.scrollHeight, items: out };
+  return out;
 };
 
 const browser = await chromium.launch();
 // axe-core refuses a page created straight off the browser, and a context is what a session
 // cookie needs anyway, so the sweep opens one context and one page inside it.
-const context = await browser.newContext({ viewport: { width: WIDTH, height: 900 }, deviceScaleFactor: 1 });
+const context = await browser.newContext({ viewport: { width: WIDTH, height: SLICE }, deviceScaleFactor: 1 });
 const page = await context.newPage();
 const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
@@ -84,49 +156,41 @@ for (const path of PAGES) {
   // 2026-12-11: eleven of sixteen pages measured, the sweep crashed, no file was written, and the
   // step reported it as unmeasured and passed. One retry after the page settles, then it is a real
   // failure: a gate that dies on flake gets bypassed, and a gate that hides it protects nothing.
-  const measurePage = async () => {
-  await page.goto(url, { waitUntil: "load", timeout: 60_000 });
-  // Client-rendered sections (the video grid) mount after load. Wait for the text to stop
-  // growing before measuring, so an empty paint is never mistaken for a clean page.
-  // Not networkidle: a page holding one analytics connection open makes that wait its full
-  // thirty-second timeout, which is where the sweep's 33 seconds a page went. The settle
-  // loop below already waits for the text to stop arriving.
-  await page.waitForLoadState("domcontentloaded").catch(() => {});
-  await page.waitForTimeout(400);
-  // Lazy sections (the video grid) only mount once they are near the viewport, so walk the
-  // page down and back before deciding nothing rendered. A page that already has plenty of
-  // text does not need the walk, which is the slowest part of a sweep.
-  const early = await page.evaluate(COLLECT);
-  if (early.items.length < 30) await page.evaluate(async () => {
-    const step = Math.round(window.innerHeight * 0.9);
-    for (let y = 0; y < document.body.scrollHeight; y += step) {
-      window.scrollTo(0, y);
-      await new Promise((resolve) => setTimeout(resolve, 120));
+  const loadPage = async () => {
+    await page.goto(url, { waitUntil: "load", timeout: 60_000 });
+    // Client-rendered sections (the video grid) mount after load. Not networkidle: a page holding
+    // one analytics connection open makes that wait its full thirty-second timeout.
+    await page.waitForLoadState("domcontentloaded").catch(() => {});
+    await page.waitForTimeout(400);
+    // Lazy sections only mount once they are near the viewport, so walk the page down and back
+    // before deciding nothing rendered.
+    await page.evaluate(async () => {
+      const step = Math.round(window.innerHeight * 0.9);
+      for (let y = 0; y < document.body.scrollHeight; y += step) {
+        window.scrollTo(0, y);
+        await new Promise((resolve) => setTimeout(resolve, 120));
+      }
+      window.scrollTo(0, 0);
+    });
+    // Wait for the text to stop arriving, not merely for it to have started: a page that has
+    // painted its shell reports a handful of elements and then grows. Three consecutive quiet
+    // samples, or ten samples, whichever comes first.
+    let stamped = await page.evaluate(STAMP);
+    let stable = 0;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await page.waitForTimeout(500);
+      const next = await page.evaluate(STAMP);
+      stable = next.meta.length === stamped.meta.length ? stable + 1 : 0;
+      stamped = next;
+      if (stable >= 3) break;
     }
-    window.scrollTo(0, 0);
-  });
-  // Wait for the text to stop arriving, not merely for it to have started: a page that has
-  // painted its shell reports a handful of elements and then grows. Three consecutive quiet
-  // samples, or fifteen seconds, whichever comes first.
-  let collected = await page.evaluate(COLLECT);
-  let stable = 0;
-  for (let attempt = 0; attempt < 10; attempt++) {
-    await page.waitForTimeout(500);
-    const next = await page.evaluate(COLLECT);
-    stable = next.items.length === collected.items.length ? stable + 1 : 0;
-    collected = next;
-    if (stable >= 3) break;
-  }
-  const probe = Math.max(await page.evaluate(() => document.body.scrollHeight), collected.scrollHeight);
-  const height = Math.min(MAX_HEIGHT, Math.max(900, probe + 40));
-  await page.setViewportSize({ width: WIDTH, height });
-  return collected;
+    return stamped;
   };
-  let collected;
+  let stamped;
   let lastError = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      collected = await measurePage();
+      stamped = await loadPage();
       lastError = null;
       break;
     } catch (error) {
@@ -137,7 +201,7 @@ for (const path of PAGES) {
       await page.waitForTimeout(800);
     }
   }
-  if (!collected) {
+  if (!stamped) {
     // Two retries and still unreadable: record it, name it, and let the verdict decide
     // whether a flake is a flake or the net losing sight of a page it needs.
     unmeasured.push({ path, error: lastError?.message ?? "the page could not be read" });
@@ -145,20 +209,64 @@ for (const path of PAGES) {
     console.warn(`[contrast] ${path}: unmeasured after three attempts (${lastError?.message ?? "no measurement"})`);
     continue;
   }
-  await page.waitForTimeout(600);
-  collected = await page.evaluate(COLLECT);
-  const buffer = await page.screenshot({ fullPage: false });
-  const png = PNG.sync.read(buffer);
+
+  const metaByIdx = new Map(stamped.meta.map((item) => [item.idx, item]));
+  const seen = new Set();
   const low = [];
-  for (const item of collected.items) {
-    const sample = measureBox(png, item);
-    if (!sample) continue;
-    measured += 1;
-    if (sample.ratio < FLOOR) {
-      low.push({ text: item.text, ratio: Number(sample.ratio.toFixed(2)), fg: sample.fg, bg: sample.bg, y: item.y });
+  const disagreements = [];
+  let belowPixels = 0;
+
+  const step = SLICE - 120;
+  const lastTop = Math.max(0, (stamped.scrollHeight ?? 0) - SLICE);
+  const tops = [];
+  for (let top = 0; top < lastTop; top += step) tops.push(top);
+  tops.push(lastTop);
+  for (const top of tops) {
+    await page.evaluate((y) => window.scrollTo(0, y), top);
+    await page.waitForTimeout(150);
+    const actual = await page.evaluate(() => window.scrollY);
+    // A sticky header paints over the top of a slice and would be read as the surface behind
+    // the text, so an element is only read below that band.
+    const band = actual === 0 ? 0 : 100;
+    const inView = await page.evaluate(IN_VIEW, band);
+    if (inView.length === 0) continue;
+    const slice = PNG.sync.read(await page.screenshot({ fullPage: false }));
+    for (const box of inView) {
+      if (seen.has(box.idx)) continue;
+      const meta = metaByIdx.get(box.idx);
+      if (!meta) continue;
+      const sample = measureElement(slice, box, meta.color);
+      if (!sample) continue;
+      seen.add(box.idx);
+      measured += 1;
+      const pixelSaysLow = sample.pixelRatio < FLOOR;
+      if (pixelSaysLow) belowPixels += 1;
+      if (pixelSaysLow !== sample.ratio < FLOOR) {
+        disagreements.push({
+          text: meta.text,
+          computed: Number(sample.ratio.toFixed(2)),
+          pixels: Number(sample.pixelRatio.toFixed(2)),
+          bg: sample.bg,
+          ink: sample.ink,
+          coverage: Number(sample.coverage.toFixed(2)),
+        });
+      }
+      if (sample.ratio < FLOOR) {
+        low.push({
+          text: meta.text,
+          ratio: Number(sample.ratio.toFixed(2)),
+          pixelRatio: Number(sample.pixelRatio.toFixed(2)),
+          bg: sample.bg,
+          section: meta.section,
+          coverage: Number(sample.coverage.toFixed(2)),
+        });
+      }
     }
   }
+  // Nothing is dropped in silence: an element no slice read whole is counted and named.
+  const unreadElements = stamped.meta.filter((item) => !seen.has(item.idx));
   low.sort((a, b) => a.ratio - b.ratio);
+
   // A second opinion from axe-core, whose color-contrast rule resolves the real background by
   // walking ancestors and handles opacity and blending. The pixel method is kept because it is
   // the only thing that can judge text over an image or a gradient, which axe declines to
@@ -168,24 +276,57 @@ for (const path of PAGES) {
   let axeIncomplete = null;
   let axeError = null;
   try {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
     const axe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
     axeBelow = axe.violations.flatMap((violation) => violation.nodes).length;
     axeIncomplete = axe.incomplete.flatMap((item) => item.nodes).length;
   } catch (error) {
     axeError = String(error?.message ?? error).slice(0, 120);
   }
-  perPage.push({ path, elements: collected.items.length, below: low.length, axeBelow, axeIncomplete, axeError });
-  console.log(`[contrast] ${path}: ${collected.items.length} elements, ${low.length} below ${FLOOR}:1, axe ${axeBelow ?? "n/a"} below (${axeIncomplete ?? "n/a"} incomplete)`);
+
+  const sectionCounts = new Map();
+  for (const item of stamped.meta) sectionCounts.set(item.section, (sectionCounts.get(item.section) ?? 0) + 1);
+  const sections = stamped.sections.map((section) => ({
+    label: section.label,
+    text: sectionCounts.get(section.label) ?? 0,
+  }));
+
+  perPage.push({
+    path,
+    elements: stamped.meta.length,
+    unreadElements: unreadElements.length,
+    below: low.length,
+    belowPixels,
+    disagreements: disagreements.length,
+    disagreementDetail: disagreements.slice(0, 20),
+    failing: low.slice(0, 40),
+    failingSections: [...new Set(low.map((item) => item.section))],
+    sections,
+    emptySections: sections.filter((section) => section.text === 0).map((section) => section.label),
+    axeBelow,
+    axeIncomplete,
+    axeError,
+  });
+  console.log(
+    `[contrast] ${path}: ${stamped.meta.length} elements, ${low.length} below ${FLOOR}:1, axe ${axeBelow ?? "n/a"} below (${axeIncomplete ?? "n/a"} incomplete)`,
+  );
+  if (unreadElements.length > 0) {
+    console.log(`[contrast] ${path}: ${unreadElements.length} element(s) no slice read whole, named in the artifact`);
+  }
   if (axeBelow !== null && axeBelow !== low.length) {
-    console.log(`[contrast] ${path}: the two methods disagree (pixels ${low.length}, axe ${axeBelow}); this page needs a human look`);
+    console.log(`[contrast] ${path}: the two methods disagree (computed ink ${low.length}, axe ${axeBelow}); this page needs a human look`);
   }
   // A page that measured nothing is a broken measurement, not a pass.
-  if (collected.items.length < MIN_ELEMENTS) {
+  if (stamped.meta.length < MIN_ELEMENTS) {
     emptyPages.push(path);
-    console.error(`[contrast] ${path}: only ${collected.items.length} text elements found (minimum ${MIN_ELEMENTS}) — the page did not render for the sweep`);
+    console.error(`[contrast] ${path}: only ${stamped.meta.length} text elements found (minimum ${MIN_ELEMENTS}) — the page did not render for the sweep`);
   }
   for (const item of low.slice(0, 8)) {
-    console.log(`    ${item.ratio}:1  fg rgb(${item.fg.join(",")}) on rgb(${item.bg.join(",")})  y=${item.y}  ${item.text}`);
+    console.log(`    ${item.ratio}:1  [pixels ${item.pixelRatio}:1, surface coverage ${item.coverage}]  on rgb(${item.bg.join(",")})  ${item.section}  ${item.text}`);
+  }
+  for (const item of disagreements.slice(0, 5)) {
+    console.log(`    disagree: "${item.text}" computed ${item.computed}:1, pixels ${item.pixels}:1 (ink rgb(${item.ink?.join(",")}) on rgb(${item.bg.join(",")}))`);
   }
   failures += low.length;
 }
@@ -208,10 +349,7 @@ if (JSON_OUT) {
   }
   const verdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages });
   finalVerdict = verdict;
-  writeFileSync(
-    JSON_OUT,
-    JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, verdict }, null, 2),
-  );
+  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, verdict }, null, 2));
   if (verdict.reasons.length > 0) {
     for (const reason of verdict.reasons) console.error(`[contrast] ${reason}`);
   }
