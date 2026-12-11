@@ -1,8 +1,14 @@
 name: ZIKR Preview Contrast
 
 # A colour change is measured before it can reach a visitor. This builds the branch,
-# uploads it as a Worker version, and runs the pixel contrast sweep against that version's
-# preview URL.
+# deploys it to a Worker of its own, runs the pixel contrast sweep against that Worker,
+# and deletes it when the run ends.
+#
+# It must not be a version of the production Worker. Uploading a version of `zikr` moves
+# the deployed-version pointer, and Cloudflare then refuses the deploy's secret step with
+# "the latest version of your Worker isn't currently deployed". That is what failed the
+# 14:38 deploy on 2026-12-11 while a preview run was in flight: a pull request changed the
+# state of the Worker that serves visitors. A preview never touches it now.
 #
 # The requirement is scoped: zero elements below 4.5:1 on the pages this pull request
 # touches, in both languages, because an Arabic page change also changes its English mirror.
@@ -59,25 +65,52 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: pnpm cf:build
 
-      # A version upload publishes nothing to the live Worker; it gives the branch an
-      # address to be measured at. The public Worker is the one under test.
-      - name: Upload the branch as a Worker version
+      # Its own Worker, its own name, deleted when the run ends. Nothing here writes to
+      # the production Worker, so a pull request cannot change what serves visitors.
+      - name: Deploy the branch to its own preview Worker
         id: upload
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
           set -euo pipefail
-          npx wrangler versions upload -c wrangler.jsonc \
+          worker="zikr-preview-pr-${{ github.event.pull_request.number }}"
+          echo "worker=$worker" >> "$GITHUB_OUTPUT"
+          npx wrangler deploy -c wrangler.jsonc --name "$worker" \
             --tag "pr-${{ github.event.pull_request.number }}" \
             --message "preview for PR ${{ github.event.pull_request.number }}" 2>&1 | tee /tmp/wrangler-preview.log
           url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev[^ "]*' /tmp/wrangler-preview.log | head -1 || true)
           if [ -z "$url" ]; then
-            echo "::error::wrangler did not print a preview URL. Preview URLs may not be enabled on the zikr Worker; the log above has the exact answer."
+            echo "::error::wrangler did not print the preview Worker URL; the log above has the exact answer."
             exit 1
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "### preview: $url" >> "$GITHUB_STEP_SUMMARY"
+
+          # The pages need the runtime secrets the public Worker holds. They are written to
+          # this preview Worker only; the production Worker is never named in this job.
+          python3 - <<'PY' > /tmp/preview-secrets.json
+          import json, os
+          wanted = ("SUPABASE_SERVICE_ROLE_KEY", "GEMINI_API_KEY", "YOUTUBE_API_KEY")
+          pairs = [{"name": k, "text": os.environ.get(k, ""), "type": "secret_text"} for k in wanted]
+          print(json.dumps([p for p in pairs if p["text"]]))
+          PY
+          if [ "$(jq 'length' /tmp/preview-secrets.json)" != "0" ]; then
+            curl -sS -X PUT \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$worker/secrets" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data @/tmp/preview-secrets.json > /tmp/preview-secrets-response.json
+            if ! jq -e '.success == true' /tmp/preview-secrets-response.json > /dev/null; then
+              echo "::error::The preview Worker did not accept its secrets."
+              jq -r '.errors[]?.message' /tmp/preview-secrets-response.json
+              exit 1
+            fi
+          fi
+          rm -f /tmp/preview-secrets.json /tmp/preview-secrets-response.json
 
       - name: Pages in scope from the diff
         id: scope
@@ -108,3 +141,15 @@ jobs:
         env:
           SWEEP_BASE_URL: ${{ steps.upload.outputs.url }}
         run: node scripts/contrast-sweep.mjs
+
+      # The preview Worker exists for one run. Deleting it is part of the job, not a
+      # cleanup someone remembers later; a leaked Worker keeps serving an old branch.
+      - name: Delete the preview Worker
+        if: always() && steps.upload.outputs.worker != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler delete -c wrangler.jsonc --name "${{ steps.upload.outputs.worker }}" --force \
+            || echo "::warning::the preview Worker could not be deleted; remove it by hand."
