@@ -334,6 +334,7 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
                 id: station.id,
                 title: isEnglish ? station.nameEn : station.nameAr,
                 urls: [station.url, station.fallbackUrl].filter((url): url is string => Boolean(url)),
+                media: station.delivery === "hls" ? "hls" : "audio",
                 sourceLabel: isEnglish ? station.sourceEn : station.sourceAr,
               })
             }
@@ -354,6 +355,7 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
                       id: stream.id,
                       title: isEnglish ? stream.nameEn : stream.nameAr,
                       urls: [stream.url, stream.fallbackUrl].filter((url): url is string => Boolean(url)),
+                      media: stream.delivery === "hls" ? "hls" : "audio",
                       sourceLabel: isEnglish ? stream.sourceEn : stream.sourceAr,
                     })
                   }

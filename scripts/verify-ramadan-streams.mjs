@@ -60,7 +60,10 @@ async function probeAudio(url) {
       bytes = value ? value.length : 0;
       await reader.cancel().catch(() => undefined);
     }
-    const ok = (response.status === 200 || response.status === 206) && /audio|mpeg|aac|ogg/i.test(contentType) && bytes > 0;
+    const ok =
+      (response.status === 200 || response.status === 206) &&
+      /audio|mpeg|aac|ogg|mpegurl/i.test(contentType) &&
+      bytes > 0;
     return { ok, detail: `${response.status} ${contentType || "no content-type"} ${bytes}B` };
   } catch (error) {
     return { ok: false, detail: `${error.name}: ${String(error.message).slice(0, 80)}` };
@@ -90,7 +93,9 @@ async function probeInBrowser(url) {
     const verdict = await page.evaluate(
       (src) =>
         new Promise((resolve) => {
-          const element = new Audio();
+          // An HLS playlist needs an element that speaks HLS: a video element on
+          // iOS and Android. Testing it as audio would report a false failure.
+          const element = /\.m3u8(\?|$)/i.test(src) ? document.createElement("video") : new Audio();
           element.preload = "auto";
           const done = (label) => resolve(`${label} readyState=${element.readyState} error=${element.error?.code ?? "none"}`);
           element.addEventListener("error", () => done("FAIL"));

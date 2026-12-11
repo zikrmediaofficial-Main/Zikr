@@ -40,7 +40,7 @@ export interface RamadanStream {
   /** Second host for the same station, tried when the first fails. */
   fallbackUrl?: string;
   /** How this stream may be played. */
-  delivery: "audio" | "link";
+  delivery: "audio" | "hls" | "link";
   sourceAr: string;
   sourceEn: string;
   /** ISO date of the last successful browser check. */
@@ -71,6 +71,22 @@ export const QURAN_RADIO: RamadanStream = {
 
 export const RAMADAN_STREAMS: readonly RamadanStream[] = [
   QURAN_RADIO,
+  {
+    id: "quran-cairo-official",
+    nameAr: "إذاعة القرآن الكريم من القاهرة",
+    nameEn: "Quran Radio, Cairo",
+    kind: "quran",
+    // The broadcaster's own live stream, read out of misrquran.gov.eg's player.
+    // It is HLS, so it plays through a video element: iOS and Android play it
+    // natively, a desktop browser needs hls.js and will report that it cannot play.
+    url: "https://service.webvideocore.net/CL1olYogIrDWvwqiIKK7eCxOS4PStqG9DuEjAr2ZjZQtvS3d4y9r0cvRhvS17SGN/a_7a4vuubc6mo8.m3u8",
+    delivery: "hls",
+    sourceAr: "الموقع الرسمي لإذاعة القرآن الكريم من القاهرة (misrquran.gov.eg)",
+    sourceEn: "The station's own site, misrquran.gov.eg",
+    verifiedAt: "2026-12-12",
+    probeAr: "HLS 200، وعنصر فيديو حمّل البيانات؛ بيشتغل أصلي على iOS وأندرويد",
+    probeEn: "HLS 200 and a video element loaded metadata; native on iOS and Android",
+  },
   {
     id: "quran-afasy",
     nameAr: "مشاري العفاسي",
@@ -269,7 +285,7 @@ export const RAMADAN_STREAMS: readonly RamadanStream[] = [
 ];
 
 export const PLAYABLE_STREAMS: readonly RamadanStream[] = RAMADAN_STREAMS.filter(
-  (stream) => stream.delivery === "audio",
+  (stream) => stream.delivery === "audio" || stream.delivery === "hls",
 );
 
 export const OFFICIAL_PLAYERS: readonly RamadanStream[] = RAMADAN_STREAMS.filter(
@@ -290,6 +306,6 @@ export function findStream(id: string | null | undefined): RamadanStream | null 
  */
 export function stationForGovernorate(stationId: string | null): RamadanStream {
   const own = findStream(stationId);
-  if (own && own.delivery === "audio") return own;
+  if (own && own.delivery !== "link") return own;
   return QURAN_RADIO;
 }

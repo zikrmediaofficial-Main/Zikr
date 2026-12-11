@@ -22,6 +22,12 @@ export interface RamadanTrack {
   title: string;
   /** Tried in order; the first host that answers is the one that plays. */
   urls: string[];
+  /**
+   * How the source has to be played. A plain MP3 stream uses the audio element; an
+   * HLS stream (the Cairo station's own feed) needs an element that speaks HLS,
+   * which is a video element on iOS and Android.
+   */
+  media?: "audio" | "hls";
   sourceLabel?: string;
   sourceUrl?: string;
 }
@@ -48,6 +54,7 @@ export function useRamadanAudio(): RamadanAudioValue {
 
 export function RamadanAudioProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const attemptRef = useRef(0);
   const currentRef = useRef<RamadanTrack | null>(null);
   const [current, setCurrent] = useState<RamadanTrack | null>(null);
@@ -56,9 +63,18 @@ export function RamadanAudioProvider({ children }: { children: React.ReactNode }
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
 
+  const elementFor = (track: RamadanTrack): HTMLMediaElement | null =>
+    track.media === "hls" ? videoRef.current : audioRef.current;
+
   const load = useCallback((track: RamadanTrack, attempt: number) => {
-    const element = audioRef.current;
+    const element = elementFor(track);
     if (!element) return;
+    // Only one element may carry a source, so two things can never play at once.
+    const other = track.media === "hls" ? audioRef.current : videoRef.current;
+    if (other) {
+      other.pause();
+      other.removeAttribute("src");
+    }
     const url = track.urls[attempt];
     if (!url) {
       setLoading(false);
@@ -86,7 +102,7 @@ export function RamadanAudioProvider({ children }: { children: React.ReactNode }
 
   const play = useCallback(
     (track: RamadanTrack) => {
-      const element = audioRef.current;
+      const element = elementFor(track);
       if (!element) return;
       if (currentRef.current?.id === track.id && element.src) {
         void element.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
@@ -100,9 +116,10 @@ export function RamadanAudioProvider({ children }: { children: React.ReactNode }
   );
 
   const toggle = useCallback(() => {
-    const element = audioRef.current;
+    const track = currentRef.current;
+    if (!track) return;
+    const element = elementFor(track);
     if (!element) return;
-    if (!currentRef.current) return;
     if (element.paused) {
       void element.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
     } else {
@@ -112,10 +129,11 @@ export function RamadanAudioProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const stop = useCallback(() => {
-    const element = audioRef.current;
-    if (!element) return;
-    element.pause();
-    element.removeAttribute("src");
+    for (const element of [audioRef.current, videoRef.current]) {
+      if (!element) continue;
+      element.pause();
+      element.removeAttribute("src");
+    }
     currentRef.current = null;
     setCurrent(null);
     setPlaying(false);
@@ -123,16 +141,19 @@ export function RamadanAudioProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const toggleMuted = useCallback(() => {
-    const element = audioRef.current;
+    const element = audioRef.current ?? videoRef.current;
     if (!element) return;
-    element.muted = !element.muted;
-    setMuted(element.muted);
+    const next = !element.muted;
+    for (const target of [audioRef.current, videoRef.current]) {
+      if (target) target.muted = next;
+    }
+    setMuted(next);
   }, []);
 
   useEffect(() => {
     return () => {
-      const element = audioRef.current;
-      if (element) {
+      for (const element of [audioRef.current, videoRef.current]) {
+        if (!element) continue;
         element.pause();
         element.removeAttribute("src");
       }
@@ -154,6 +175,27 @@ export function RamadanAudioProvider({ children }: { children: React.ReactNode }
             setLoading(false);
             setPlaying(false);
             setError("تعذّر تشغيل المحطة دلوقتي. جرّب محطة تانية.");
+          }
+        }}
+        onPause={() => setPlaying(false)}
+        onPlaying={() => setPlaying(true)}
+        onWaiting={() => setLoading(true)}
+      />
+      <video
+        ref={videoRef}
+        preload="none"
+        playsInline
+        className="hidden"
+        aria-hidden="true"
+        onError={() => {
+          const track = currentRef.current;
+          if (!track) return;
+          const next = attemptRef.current + 1;
+          if (next < track.urls.length) load(track, next);
+          else {
+            setLoading(false);
+            setPlaying(false);
+            setError("المحطة دي مش بتشتغل في المتصفح ده. جرّب محطة تانية من القائمة.");
           }
         }}
         onPause={() => setPlaying(false)}
