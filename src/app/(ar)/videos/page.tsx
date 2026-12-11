@@ -84,10 +84,10 @@ export default async function VideosPage() {
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
   const [videos, youtubeFeed, facebookProfile, facebookPosts, socialSettings] = await Promise.all([
-    getInternalGeneratedVideos(60),
+    getInternalGeneratedVideos(60, { cacheable: true }),
     getYoutubeChannelFeed(24),
-    getFacebookPublicProfile(),
-    getFacebookPublishedPosts(6),
+    getFacebookPublicProfile({ cacheable: true }),
+    getFacebookPublishedPosts(6, { cacheable: true }),
     getSiteSetting("social"),
   ]);
   const facebookPageUrl = resolveFacebookPageUrl(
