@@ -313,7 +313,8 @@ console.log("video contract tests passed");
 
 
 const videoCatalogService = readFileSync("src/features/videos/services/videos.ts", "utf8");
-assert.match(videoCatalogService, /getKidsGeneratedVideos\(safeLimit\)/,
+// The cross-list read now receives the hub's cache policy alongside the limit.
+assert.match(videoCatalogService, /getKidsGeneratedVideos\(safeLimit, options\)/,
   "strictly approved Kids-suitable stories must also be cross-listed in the public video library");
 assert.match(videoCatalogService, /getKidsGeneratedVideoBySlug\(slug\)/,
   "a cross-listed Kids-suitable story must open from the public /videos detail route");

@@ -99,7 +99,7 @@ export async function getVideos(
   // Reuse the Kids feed's strict request-fingerprint + automated-QA validation.
   // A story that passes it is cross-listed in the public video library as well;
   // it is not hidden from general visitors or confined to /kids.
-  const kidsVideos = await getKidsGeneratedVideos(safeLimit).catch((error) => {
+  const kidsVideos = await getKidsGeneratedVideos(safeLimit, options).catch((error) => {
     console.warn("[content] Could not cross-list Kids-suitable videos in the public library:", error);
     return [] as Video[];
   });
@@ -206,13 +206,14 @@ function hasCurrentAutomatedKidsVideoApproval(
 
 async function loadApprovedKidsVideoRequests(
   requestIds: string[],
+  options?: { cacheable?: boolean },
 ): Promise<Map<string, KidsVideoApprovalRequest>> {
   const uniqueIds = [...new Set(requestIds.filter(isValidVideoRequestId))];
   if (uniqueIds.length === 0) return new Map();
   const filter = uniqueIds.map(encodeURIComponent).join(",");
   const requests = await supabaseServerAdminRequest<KidsVideoApprovalRequest[]>(
     "/rest/v1/video_generation_requests?id=in.(" + filter + ")&status=eq.completed&select=id,status,category,video_url,source_hash,content_hash,template_version,content",
-    { timeoutMs: 8000, retries: 1, cache: "no-store" },
+    { timeoutMs: 8000, retries: 1, ...(options?.cacheable ? PUBLIC_VIDEO_CACHE : { cache: "no-store" }) },
   );
   if (!Array.isArray(requests)) {
     throw new Error("Kids video approval request query returned an invalid row set.");
@@ -229,7 +230,7 @@ async function loadApprovedKidsVideoRequests(
   return approved;
 }
 
-export async function getKidsGeneratedVideos(limit = 60): Promise<Video[]> {
+export async function getKidsGeneratedVideos(limit = 60, options?: { cacheable?: boolean }): Promise<Video[]> {
   const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
   if (!isSupabaseConfigured()) {
     throw new Error("Supabase is not configured; Kids generated videos are unavailable.");
@@ -237,7 +238,7 @@ export async function getKidsGeneratedVideos(limit = 60): Promise<Video[]> {
 
   const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
     "/rest/v1/videos?select=id,title,slug,description,youtube_id,thumbnail_url,duration,views,published,category_id,metadata,created_at&published=eq.true&metadata->>audience=eq.kids&metadata->>generator=eq.zikr_internal_video_factory&metadata->>kidsVideoQaStatus=eq.passed&metadata->automatedVideoQa->>status=eq.passed&metadata->>approvalStatus=eq.approved&metadata->>approvalReviewerId=not.is.null&metadata->>approvalReviewedAt=not.is.null&metadata->>approvalSnapshotHash=not.is.null&metadata->qualityReview->>mode=eq.automated&order=created_at.desc&limit=" + safeLimit,
-    { cache: "no-store" },
+    options?.cacheable ? PUBLIC_VIDEO_CACHE : { cache: "no-store" },
   );
   if (!Array.isArray(rows)) {
     throw new Error("Kids generated video query returned an invalid row set.");
@@ -245,7 +246,7 @@ export async function getKidsGeneratedVideos(limit = 60): Promise<Video[]> {
 
   const requestIds = rows.map((row) => asRecord(row.metadata).videoGenerationRequestId)
     .filter((value): value is string => isValidVideoRequestId(value));
-  const approvedRequests = await loadApprovedKidsVideoRequests(requestIds);
+  const approvedRequests = await loadApprovedKidsVideoRequests(requestIds, options);
 
   return rows
     .filter((row) => {
