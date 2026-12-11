@@ -297,6 +297,10 @@ export default function AdminVideoStudioClient({
     quranReciter: string;
   } | null>(null);
   const [audioDefaultsBusy, setAudioDefaultsBusy] = useState(false);
+  const [publishPrivacy, setPublishPrivacy] = useState("public");
+  const [publishSaved, setPublishSaved] = useState<string | null>(null);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishMessage, setPublishMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [audioDefaultsMessage, setAudioDefaultsMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [templatesLoading, setTemplatesLoading] = useState(false);
   const [quranSelection, setQuranSelection] = useState<QuranVerseSelection | null>(null);
@@ -372,10 +376,51 @@ export default function AdminVideoStudioClient({
         );
       })
       .catch(() => undefined);
+    fetch("/api/admin/video/publish-defaults", { cache: "no-store" })
+      .then(response => (response.ok ? response.json() : null))
+      .then(payload => {
+        if (cancelled || !payload) return;
+        const saved = payload.defaults?.uploadPrivacy;
+        if (typeof saved === "string") {
+          setPublishSaved(saved);
+          setPublishPrivacy(saved);
+        }
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
+
+  async function savePublishDefault() {
+    setPublishBusy(true);
+    setPublishMessage(null);
+    try {
+      const response = await fetch("/api/admin/video/publish-defaults", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uploadPrivacy: publishPrivacy }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (payload.error === "step_up_required" && redirectToAdminStepUp(payload.nextPath)) return;
+      if (!response.ok) throw new Error(payload.error || "تعذر حفظ النشر الافتراضي.");
+      const previous = payload.previous?.uploadPrivacy ?? null;
+      setPublishSaved(publishPrivacy);
+      setPublishMessage({
+        text: previous
+          ? `تم الحفظ. القيمة التي كانت محفوظة قبله: ${previous === "public" ? "عام" : previous === "unlisted" ? "غير مدرج" : "خاص"}`
+          : "تم الحفظ. لم تكن هناك قيمة محفوظة قبله؛ كان يُستخدم متغير البيئة.",
+        ok: true,
+      });
+    } catch (cause) {
+      setPublishMessage({
+        text: cause instanceof Error ? cause.message : "تعذر حفظ النشر الافتراضي.",
+        ok: false,
+      });
+    } finally {
+      setPublishBusy(false);
+    }
+  }
 
   async function saveAudioDefault(body: Record<string, unknown>) {
     setAudioDefaultsBusy(true);
@@ -1763,6 +1808,51 @@ export default function AdminVideoStudioClient({
                     style={{ color: audioDefaultsMessage.ok ? "var(--s-good)" : "var(--s-bad)" }}
                   >
                     {audioDefaultsMessage.text}
+                  </p>
+                )}
+              </div>
+
+              <div
+                className="rounded-lg border px-3 py-2.5"
+                style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel-sunk)" }}
+              >
+                <p className="text-sm font-bold" style={{ color: "var(--s-ink)" }}>
+                  النشر الافتراضي
+                </p>
+                <p className="mt-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
+                  خصوصية الرفع إلى يوتيوب للفيديوهات التلقائية. لا يُرفع أي فيديو لم يجتز فحوص QA، وهذا الخيار يحدد
+                  ظهوره بعد اجتيازها فقط.
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <select
+                    value={publishPrivacy}
+                    onChange={event => setPublishPrivacy(event.target.value)}
+                    disabled={publishBusy}
+                    className="rounded-lg border px-2 py-1.5 text-[12px]"
+                    style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel)", color: "var(--s-ink)" }}
+                  >
+                    <option value="public">عام — يظهر للجميع</option>
+                    <option value="unlisted">غير مدرج — بالرابط فقط</option>
+                    <option value="private">خاص — لا يظهر</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={publishBusy}
+                    onClick={() => void savePublishDefault()}
+                    className="rounded-lg border px-3 py-1 text-[11px] font-bold disabled:opacity-50"
+                    style={{ borderColor: "var(--s-accent)", color: "var(--s-ink)" }}
+                  >
+                    {publishBusy ? "جارٍ الحفظ…" : "احفظ النشر الافتراضي"}
+                  </button>
+                  <span className="text-[11px]" style={{ color: "var(--s-ink-soft)" }}>
+                    {publishSaved
+                      ? `المحفوظ الآن: ${publishSaved === "public" ? "عام" : publishSaved === "unlisted" ? "غير مدرج" : "خاص"}`
+                      : "لا يوجد صف محفوظ؛ يُستخدم متغير البيئة."}
+                  </span>
+                </div>
+                {publishMessage && (
+                  <p className="mt-1 text-[11px]" style={{ color: publishMessage.ok ? "var(--s-good)" : "var(--s-bad)" }}>
+                    {publishMessage.text}
                   </p>
                 )}
               </div>

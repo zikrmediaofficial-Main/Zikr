@@ -4,6 +4,7 @@ import {
   parseVideoAudioDefaults,
   videoAudioVoiceAllowedForCategory,
 } from "../../src/features/videos/services/video-audio-defaults";
+import { parseVideoPublishDefaults } from "../../src/features/videos/services/video-publish-defaults";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   isVideoTemplateAssetAllowedForAudience,
@@ -350,3 +351,20 @@ assert.equal(videoAudioVoiceAllowedForCategory("quran", "quran_reciter"), true);
 assert.equal(videoAudioVoiceAllowedForCategory("quran", "levant_male_story"), false);
 assert.equal(parseVideoAudioDefaults({ quranReciter: "not-a-reciter" }), null,
   "an unknown reciter leaves nothing worth saving, so the row is rejected outright");
+
+// Publishing default: a row he owns, with the environment as the fallback.
+{
+  const registry = readFileSync("src/features/admin/config/settings-registry.ts", "utf8");
+  const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
+  assert.ok(registry.includes('key: "video_publish_defaults"'), "the publish default must be a registered admin setting");
+  assert.ok(runner.includes("video_publish_defaults"), "the runner must read the publish default row");
+  assert.ok(
+    runner.includes("process.env.YOUTUBE_UPLOAD_PRIVACY = publishDefaults.uploadPrivacy"),
+    "the runner must hand the saved privacy to the publisher, keeping the env as fallback",
+  );
+}
+assert.deepEqual(parseVideoPublishDefaults({ uploadPrivacy: "UNLISTED" }), { uploadPrivacy: "unlisted" });
+assert.deepEqual(parseVideoPublishDefaults({ uploadPrivacy: "private" }), { uploadPrivacy: "private" });
+assert.equal(parseVideoPublishDefaults({ uploadPrivacy: "everyone" }), null, "an unknown privacy is refused, not defaulted");
+assert.equal(parseVideoPublishDefaults({}), null);
+assert.equal(parseVideoPublishDefaults(null), null);

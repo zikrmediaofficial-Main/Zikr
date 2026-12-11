@@ -351,6 +351,18 @@ export const ADMIN_SETTING_REGISTRY: readonly AdminSettingDefinition[] = [
     valueType: "specialized-config",
     reason: "يُقبل فقط عبر مسار مخصص يتحقق من الصوت مقابل سياسة الأصوات في الرندر ومن القارئ مقابل قائمة القراء الموثقين؛ لا يُقبل من نموذج مفتاح/قيمة عام.",
   },
+  {
+    editable: false,
+    key: "video_publish_defaults",
+    label: "النشر الافتراضي لفيديوهات الأتمتة",
+    description: "خصوصية الرفع إلى يوتيوب للفيديوهات التلقائية: عام أو غير مدرج أو خاص. متغير البيئة يبقى بديلًا عند غياب الصف.",
+    category: "internal",
+    owner: "AI & Video Operations",
+    dependencies: ["youtube-upload-privacy", "video-automation", "supabase.admin_settings"],
+    storage: "public.admin_settings",
+    valueType: "specialized-config",
+    reason: "يُقبل فقط عبر مسار مخصص يتحقق من القيمة بنفس دالة النشر (resolveYouTubeUploadPrivacy)؛ لا يُقبل من نموذج مفتاح/قيمة عام.",
+  },
 ];
 
 export function getAdminSettingDefinition(key: string): AdminSettingDefinition | undefined {
