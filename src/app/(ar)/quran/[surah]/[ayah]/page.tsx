@@ -48,8 +48,8 @@ export async function generateMetadata({ params }: AyahPageProps): Promise<Metad
 
   return pageMetadata({
     title: surahMeta && ayahId !== null
-      ? (t(isEnglish ? "en" : "ar", "quran.page.surahmeta-name-verse-ayahid"))
-      : (t(isEnglish ? "en" : "ar", "quran.page.verse-p-ayah")),
+      ? (isEnglish ? `${surahMeta.name} · Verse ${ayahId}` : `سورة ${surahMeta.name} - الآية ${ayahId}`)
+      : (isEnglish ? `Verse ${p.ayah}` : `الآية ${p.ayah}`),
     description,
     path: `/quran/${p.surah}/${p.ayah}`,
     noindex: false,
@@ -99,7 +99,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
       <Card className="shadow-lg border-brand-gold/20">
         <CardHeader className="text-center bg-muted/30 border-b">
           <CardTitle className="text-2xl text-brand-gold">
-            {t(isEnglish ? "en" : "ar", "quran.page.surahmeta-name-verse-ayah-numberinsurah")}
+            {isEnglish ? `${surahMeta.name} — Verse ${ayah.numberInSurah}` : `سورة ${surahMeta.name} — الآية ${ayah.numberInSurah}`}
           </CardTitle>
         </CardHeader>
         <CardContent className="p-10">
@@ -121,7 +121,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
             <div className="flex gap-4">
               <BookmarkButton keyRef={`quran:${surahId}:${ayah.numberInSurah}`} itemType="quran" isEnglish={isEnglish} />
               <ShareButton
-                title={t(isEnglish ? "en" : "ar", "quran.page.surahmeta-name-verse-ayah-numberinsurah")}
+                title={isEnglish ? `${surahMeta.name} — Verse ${ayah.numberInSurah}` : `سورة ${surahMeta.name} — الآية ${ayah.numberInSurah}`}
                 text={isEnglish && ayah.translationAvailable ? String(ayah.textEn) : (ayah.textAr ?? ayah.text)}
                 label={t(isEnglish ? "en" : "ar", "quran.page.share")}
                 sharedLabel={t(isEnglish ? "en" : "ar", "quran.page.share-options-opened")}
@@ -130,7 +130,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
               />
             </div>
             <div className="text-sm text-muted-foreground">
-              {t(isEnglish ? "en" : "ar", "quran.page.juz-ayah-juz-page-ayah-page")}
+              {isEnglish ? `Juz ${ayah.juz} | Page ${ayah.page}` : `الجزء ${ayah.juz} | الصفحة ${ayah.page}`}
             </div>
           </div>
         </CardContent>

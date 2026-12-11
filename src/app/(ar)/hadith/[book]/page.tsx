@@ -17,11 +17,12 @@ interface BookPageProps {
 export async function generateMetadata({ params }: BookPageProps): Promise<Metadata> {
   const { book: slug } = await params;
   const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
   const result = await getHadithBook(slug, 1, 1, locale).catch(() => null);
   const name = result?.name ?? 'كتاب الحديث';
   return pageMetadata({
     title: name,
-    description: t(locale, "hadith.page.browse-name-with-hadith-numbers-and-englis"),
+    description: isEnglish ? `Browse ${name} with Hadith numbers and English translations where available.` : `تصفح أحاديث ${name} كاملة مع أرقام الأحاديث والنصوص العربية.`,
     path: `/hadith/${slug}`,
   });
 }
@@ -43,7 +44,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
   const facts = [
     `${result.total.toLocaleString(isEnglish ? "en-US" : "ar-EG")} ${t(locale, "hadith.page.hadith")}`,
     ...(totalPages > 1
-      ? [t(locale, "hadith.page.page-page-of-totalpages")]
+      ? [isEnglish ? `Page ${page} of ${totalPages}` : `صفحة ${page} من ${totalPages}`]
       : []),
   ];
 
@@ -52,7 +53,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
       groupId="remember"
       isEnglish={isEnglish}
       sectionHref="/hadith"
-      sectionLabel={t(locale, "hadith.page.hadith")}
+      sectionLabel={t(locale, "hadith.page.hadith-3")}
       title={result.name}
       facts={facts}
     >
@@ -75,7 +76,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
                 <div className="flex items-center justify-between gap-3">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full border border-brand-gold/30 bg-brand-gold/10 px-3 py-1 text-xs font-semibold text-[#8a6828]">
-                      {t(locale, "hadith.page.hadith-h-number")}
+                      {isEnglish ? `Hadith ${h.number}` : `حديث رقم ${h.number}`}
                     </span>
                     {h.degreeBadge ? (
                       <span
@@ -134,7 +135,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
               </span>
             )}
             <span className="text-sm text-brand-emeraldDeep/60">
-              {t(locale, "hadith.page.page-page-of-totalpages")}
+              {isEnglish ? `Page ${page} of ${totalPages}` : `صفحة ${page} من ${totalPages}`}
             </span>
             {page < totalPages ? (
               <Link

@@ -19,6 +19,7 @@ interface HadithDetailPageProps {
 export async function generateMetadata({ params }: HadithDetailPageProps): Promise<Metadata> {
   const { book: bookSlug, id } = await params;
   const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
   // Each hadith is its own indexable page. It stopped being a near-duplicate record
   // page when it gained the full text, the collection it belongs to, the verses it is
   // about, so the reason for noindex no longer holds.
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: HadithDetailPageProps): Promi
   const text = record ? resolveHadithDisplay(record, locale).text.replace(/\s+/g, ' ').trim() : '';
 
   return pageMetadata({
-    title: t(locale, "hadith.page.hadith-id"),
+    title: isEnglish ? `Hadith ${id}` : `حديث رقم ${id}`,
     description: text.slice(0, 155) || (t(locale, "hadith.page.read-the-prophetic-hadith-within-its-colle")),
     path: `/hadith/${bookSlug}/${id}`,
     noindex: false,
@@ -55,14 +56,14 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
   const bookName = book?.name ?? bookSlug;
   const total = book?.total ?? 0;
 
-  const title = t(locale, "hadith.page.hadith-h-number");
+  const title = isEnglish ? `Hadith ${h.number}` : `حديث رقم ${h.number}`;
 
   return (
     <DetailShell
       isEnglish={isEnglish}
       groupId="remember"
       sectionHref="/hadith"
-      sectionLabel={t(locale, "hadith.page.hadith-2")}
+      sectionLabel={t(locale, "hadith.page.hadith-4")}
       title={title}
       subtitle={bookName !== bookSlug ? bookName : null}
       facts={
@@ -82,7 +83,7 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
           </p>
           {grade ? (
             <p role="note" className="text-sm leading-6 text-[#8a6828]">
-              {t(locale, "hadith.page.degree-and-grader-grade")}
+              {isEnglish ? `Degree and grader: ${grade}` : `الدرجة والمخرّج: ${grade}`}
             </p>
           ) : (
             <p role="note" className="text-sm leading-6 text-[#8a6828]">

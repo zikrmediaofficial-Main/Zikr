@@ -53,8 +53,8 @@ export async function generateMetadata({
 
   if (canonicalSlug) {
     return pageMetadata({
-      title: t(locale, "prophets.page.prophet-stories"),
-      description: t(locale, "prophets.page.redirecting-to-the-canonical-prophet-story"),
+      title: t(isEnglish ? "en" : "ar", "prophets.page.prophet-stories"),
+      description: t(isEnglish ? "en" : "ar", "prophets.page.redirecting-to-the-canonical-prophet-story"),
       path: `/prophets/${canonicalSlug}`,
       noindex: true,
     });
@@ -64,11 +64,13 @@ export async function generateMetadata({
 
   return pageMetadata({
     title: prophet
-      ? t(locale, "prophets.page.prophet-nameen-prophet-story")
-      : (t(locale, "prophets.page.prophet-story")),
+      ? isEnglish
+        ? `${prophet.nameEn} — Prophet story`
+        : `قصة ${prophet.nameAr}`
+      : (t(isEnglish ? "en" : "ar", "prophets.page.prophet-story")),
     description:
       (isEnglish ? prophet?.bioEn : prophet?.bioAr)?.slice(0, 160) ??
-      (t(locale, "prophets.page.organized-educational-content-about-prophe")),
+      (t(isEnglish ? "en" : "ar", "prophets.page.organized-educational-content-about-prophe")),
     path: `/prophets/${slug}`,
     noindex: !prophet,
   });
@@ -102,18 +104,18 @@ export default async function ProphetDetailPage({
   return (
     <DetailShell
       sectionHref="/prophets"
-      sectionLabel={t(locale, "prophets.page.prophets")}
+      sectionLabel={t(isEnglish ? "en" : "ar", "prophets.page.prophets")}
       groupId="know"
       title={isEnglish ? prophet.nameEn : prophet.nameAr}
       subtitle={
-        prophet.orderNum ? (t(locale, "prophets.page.prophet-prophet-ordernum")) : null
+        prophet.orderNum ? (isEnglish ? `Prophet ${prophet.orderNum}` : `النبي رقم ${prophet.orderNum}`) : null
       }
     >
       <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
             {(isEnglish ? prophet.birthPlaceEn : prophet.birthPlaceAr) && (
               <DetailCard className="p-5">
-                <p className="text-xs text-brand-gold/50">{t(locale, "prophets.page.birth-upbringing-place")}</p>
+                <p className="text-xs text-brand-gold/50">{t(isEnglish ? "en" : "ar", "prophets.page.birth-upbringing-place")}</p>
                 <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/85">
                   {isEnglish ? prophet.birthPlaceEn : prophet.birthPlaceAr}
                 </p>
@@ -122,7 +124,7 @@ export default async function ProphetDetailPage({
 
             {(isEnglish ? prophet.deathPlaceEn : prophet.deathPlaceAr) && (
               <DetailCard className="p-5">
-                <p className="text-xs text-brand-gold/50">{t(locale, "prophets.page.place-of-death")}</p>
+                <p className="text-xs text-brand-gold/50">{t(isEnglish ? "en" : "ar", "prophets.page.place-of-death")}</p>
                 <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/85">
                   {isEnglish ? prophet.deathPlaceEn : prophet.deathPlaceAr}
                 </p>
@@ -149,19 +151,19 @@ export default async function ProphetDetailPage({
             className="rounded-2xl border border-brand-gold/15 bg-white/70 p-5"
           >
             <h2 id="content-status" className="text-base font-bold text-brand-gold">
-              {t(locale, "prophets.page.content-status")}
+              {t(isEnglish ? "en" : "ar", "prophets.page.content-status")}
             </h2>
             <div className="mt-3 flex flex-wrap gap-2 text-xs text-brand-emeraldDeep/70">
               <span className="rounded-full border border-brand-gold/15 px-3 py-1">
                 {storyStatus === "published"
-                  ? (t(locale, "prophets.page.story-content-available"))
+                  ? (t(isEnglish ? "en" : "ar", "prophets.page.story-content-available"))
                   : storyStatus === "summary_only"
-                    ? (t(locale, "prophets.page.only-the-profile-is-currently-available"))
-                    : (t(locale, "prophets.page.content-follows-the-publishing-and-review"))
+                    ? (t(isEnglish ? "en" : "ar", "prophets.page.only-the-profile-is-currently-available"))
+                    : (t(isEnglish ? "en" : "ar", "prophets.page.content-follows-the-publishing-and-review"))
                 }
               </span>
               <span className="rounded-full border border-brand-gold/15 px-3 py-1">
-                {t(locale, "prophets.page.sources-and-references-are-shown-below-whe")}
+                {t(isEnglish ? "en" : "ar", "prophets.page.sources-and-references-are-shown-below-whe")}
               </span>
             </div>
           </section>
@@ -169,10 +171,10 @@ export default async function ProphetDetailPage({
           <section className="space-y-6" aria-labelledby="prophet-story">
             <div>
               <h2 id="prophet-story" className="text-2xl font-bold text-brand-gold">
-                {t(locale, "prophets.page.story-and-content")}
+                {t(isEnglish ? "en" : "ar", "prophets.page.story-and-content")}
               </h2>
               <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/60">
-                {t(locale, "prophets.page.content-is-shown-as-stored-in-the-publishe")}
+                {t(isEnglish ? "en" : "ar", "prophets.page.content-is-shown-as-stored-in-the-publishe")}
               </p>
             </div>
 
@@ -211,10 +213,10 @@ export default async function ProphetDetailPage({
         ) : (
           <section className="rounded-2xl border border-brand-gold/20 bg-brand-gold/5 p-8 text-center">
             <h2 className="text-2xl font-bold text-brand-gold">
-              {t(locale, "prophets.page.no-story-sections-are-published-yet")}
+              {t(isEnglish ? "en" : "ar", "prophets.page.no-story-sections-are-published-yet")}
             </h2>
             <p className="mt-3 text-sm leading-8 text-brand-emeraldDeep/70">
-              {t(locale, "prophets.page.only-profile-data-is-currently-available-n")}
+              {t(isEnglish ? "en" : "ar", "prophets.page.only-profile-data-is-currently-available-n")}
             </p>
           </section>
         )}
@@ -231,7 +233,7 @@ export default async function ProphetDetailPage({
             href="/prophets"
             className="inline-flex items-center gap-2 text-sm font-medium text-brand-gold transition-colors hover:text-brand-gold/80"
           >
-            {t(locale, "prophets.page.back-to-all-prophets")}
+            {t(isEnglish ? "en" : "ar", "prophets.page.back-to-all-prophets")}
           </Link>
         </section>
       </div>

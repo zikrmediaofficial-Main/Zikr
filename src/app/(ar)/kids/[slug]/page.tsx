@@ -527,7 +527,7 @@ export default function KidsDetailPage() {
         <Card className="space-y-3 border-brand-emerald/20 bg-brand-emerald/5 p-4 text-center sm:p-6">
           <h3 className="text-lg font-black text-brand-gold sm:text-xl">{t(isEnglish ? "en" : "ar", "kids.page.keep-exploring")}</h3>
           <p className="mx-auto max-w-xl break-words text-sm leading-7 text-brand-cream/75">{t(isEnglish ? "en" : "ar", "kids.page.choose-another-short-age-appropriate-game")}</p>
-          <Link href="/kids/games" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-gold/40 px-5 py-3 text-sm font-bold text-brand-gold transition hover:bg-brand-gold hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.browse-all-registeredgamecount-games")}</Link>
+          <Link href="/kids/games" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-gold/40 px-5 py-3 text-sm font-bold text-brand-gold transition hover:bg-brand-gold hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">{isEnglish ? `Browse all ${registeredGameCount} games` : `تصفح الألعاب الـ${registeredGameCount}`}</Link>
         </Card>
       ) : (
         <Card className="space-y-3 bg-brand-gold/10 p-4 text-center sm:p-6">

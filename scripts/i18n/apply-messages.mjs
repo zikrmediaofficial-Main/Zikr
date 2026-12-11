@@ -111,6 +111,9 @@ for (const file of files) {
     // Only real translation pairs move: if the "Arabic" side carries no Arabic
     // script it is a value like "ar"/"en"/"rtl", not user-visible text.
     if (!/[\u0600-\u06FF]/.test(arabic.value)) continue;
+    // A template literal with interpolation is not a fixed string: moving it would
+    // print the ${...} expression as text, so it stays where it is.
+    if (english.value.includes("${") || arabic.value.includes("${")) continue;
 
     // Server pages have `locale` in scope; client components carry the same meaning
   // through the language provider's isEnglish flag, so the call keeps working there.

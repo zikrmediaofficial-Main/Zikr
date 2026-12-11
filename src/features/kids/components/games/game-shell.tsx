@@ -257,7 +257,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
       const saved = await enqueueGameResult({ ...payload, clientSubmissionId });
       setMessage(saved
         ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.sync-is-unavailable-right-now-so-the-resul"))
-        : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.could-not-store-this-result-offline-reconn")));
+        : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.could-not-store-this-result-offline-reconn-2")));
       await refreshQueue();
     }
   }, [dailyMission, definition.runtimeKind, difficulty, gameId, getElapsedSeconds, isEnglish, refreshQueue]);
@@ -480,7 +480,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
             disabled={initializing || Boolean(result) || helpOpen}
             aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.open-game-instructions")}
           >
-            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.how-to-play")}
+            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.how-to-play-2")}
           </Button>
           <Button
             type="button"
@@ -488,7 +488,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
             className="min-h-11 w-full min-w-0 whitespace-normal px-2 text-xs sm:w-auto sm:px-4 sm:text-sm"
             onClick={togglePause}
             disabled={initializing || Boolean(result)}
-            aria-label={paused ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.resume-game")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.pause-game"))}
+            aria-label={paused ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.resume-game-2")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.pause-game"))}
           >
             {paused ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.resume")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.pause"))}
           </Button>
@@ -552,7 +552,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
       {failedQueueCount > 0 && (
         <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-300/20 bg-amber-300/5 p-3" role="status">
           <p className="text-xs text-brand-cream/70">
-            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.failedqueuecount-result-s-need-attention")}
+            {isEnglish ? `${failedQueueCount} result(s) need attention.` : `${formatNumber(failedQueueCount, isEnglish)} نتيجة تحتاج إلى إعادة المحاولة.`}
           </p>
           <Button type="button" size="sm" onClick={async () => { await retryFailedGameResults(); await syncQueuedGameResults(); await refreshQueue(); }}>
             {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.retry-failed-results")}

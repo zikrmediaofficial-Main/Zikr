@@ -54,7 +54,7 @@ function dateLabel(isoDate: string, isEnglish: boolean): string {
 function awayLabel(days: number, isEnglish: boolean): string {
   if (days === 0) return t(isEnglish ? "en" : "ar", "ramadan.page.today");
   if (days === 1) return t(isEnglish ? "en" : "ar", "ramadan.page.tomorrow");
-  return t(isEnglish ? "en" : "ar", "ramadan.page.in-days-days");
+  return isEnglish ? `In ${days} days` : `بعد ${days} يومًا`;
 }
 
 export default async function RamadanPage() {
@@ -74,7 +74,9 @@ export default async function RamadanPage() {
         <h1 className="text-3xl font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "ramadan.page.ramadan")}</h1>
         {ramadan ? (
           <p className="text-sm leading-7 text-brand-cream/70">
-            {t(isEnglish ? "en" : "ar", "ramadan.page.ramadan-begins-on-datelabel-ramadan-date-t")}
+            {isEnglish
+              ? `Ramadan begins on ${dateLabel(ramadan.date, true)}, ${awayLabel(ramadan.daysAway, true).toLowerCase()}. Dates follow the Umm al-Qura calendar and may shift with the sighting.`
+              : `يبدأ رمضان في ${dateLabel(ramadan.date, false)}، ${awayLabel(ramadan.daysAway, false)}. التواريخ على تقويم أم القرى وقد تتغير بحسب الرؤية.`}
           </p>
         ) : !catalogue.ok ? (
           <p className="text-sm leading-7 text-brand-cream/70">

@@ -460,7 +460,11 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.index")}
         </Link>
         <span className="min-w-0 truncate text-center tabular-nums">
-          {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.page-surahs-map-row-englishname-surahsinde")}
+          {isEnglish
+            ? `${page.surahs
+                .map((row) => englishName(surahsIndex.find((item) => item.id === row.id)))
+                .join(" · ")} — Juz ${page.juz ?? 0} · Page ${page.page} / ${totalPages}`
+            : `${page.surahs.map((row) => row.name).join(" · ")} — جزء ${toArabicNumber(page.juz ?? 0)} · صفحة ${toArabicNumber(page.page)} / ${toArabicNumber(totalPages)}`}
         </span>
         <span className="w-9 shrink-0" aria-hidden="true" />
       </div>
@@ -590,7 +594,9 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           <span className="w-10 shrink-0 text-start tabular-nums">{formatClock(audioDuration)}</span>
         </div>
         <p className="truncate text-[11px] text-brand-cream/45">
-          {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.recitation-of-englishname-surahsindex-find")}
+          {isEnglish
+            ? `Recitation of ${englishName(surahsIndex.find((row) => row.id === surahForAudio))}`
+            : `تلاوة سورة ${surahsIndex.find((row) => row.id === surahForAudio)?.name ?? ""}`}
         </p>
         {audioUrl ? (
           <audio
@@ -628,7 +634,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           >
             {favorite === "saved"
               ? t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.favourite")
-              : t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.favourite")}
+              : t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.favourite-2")}
           </button>
           <button
             type="button"
@@ -639,7 +645,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             {offline === "saved"
               ? t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.saved-offline")
               : saving !== null
-                ? t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.saving-saving")
+                ? isEnglish ? `Saving ${saving}%` : `جاري الحفظ ${saving}%`
                 : t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.save-offline")}
           </button>
         </div>
@@ -650,7 +656,9 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           <div className="mx-auto max-w-2xl space-y-3">
             <div className="flex items-center justify-between text-xs text-brand-cream/50">
               <span>
-                {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.englishname-surahsindex-find-row-row-id-se")}
+                {isEnglish
+                  ? `${englishName(surahsIndex.find((row) => row.id === selected.s))} · Ayah ${selected.a}`
+                  : `سورة ${page.surahs.find((row) => row.id === selected.s)?.name ?? ""} · آية ${toArabicNumber(selected.a)}`}
               </span>
               <button type="button" onClick={() => setSelected(null)} className="rounded-full border border-[#0e4b45]/25 px-3 py-1 text-brand-cream/70">
                 {t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.close")}
@@ -670,7 +678,9 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
                 </span>
                 <span className="text-[11px] tabular-nums text-brand-cream/55">
                   {repeatLeft > 0
-                    ? t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.repeatleft-of-repeattarget-left")
+                    ? isEnglish
+                      ? `${repeatLeft} of ${repeatTarget} left`
+                      : `باقي ${toArabicNumber(repeatLeft)} من ${toArabicNumber(repeatTarget)}`
                     : t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.al-husary")}
                 </span>
               </div>
@@ -693,7 +703,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
                   >
                     {count === 1
                       ? t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.once")
-                      : t(isEnglish ? "en" : "ar", "features.quran.components.mushaf-reader.count")}
+                      : isEnglish ? `${count}×` : `${toArabicNumber(count)} مرات`}
                   </button>
                 ))}
                 <button
