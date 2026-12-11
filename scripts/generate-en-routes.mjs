@@ -19,7 +19,9 @@ const appDir = join(root, "src", "app");
 // Arabic-tree pages live in the (ar) route group so each locale can own a root layout.
 const arDir = join(appDir, "(ar)");
 const enDir = join(appDir, "en");
-const EXCLUDED_TOP_LEVEL = new Set(["admin", "api", "auth", "en"]);
+// Auth is mirrored too: every English page that needs a signed-in user redirects to
+// /en/auth/login, and leaving it unmirrored sent those readers to a bare 404.
+const EXCLUDED_TOP_LEVEL = new Set(["admin", "api", "en"]);
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
