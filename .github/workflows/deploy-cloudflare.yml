@@ -185,6 +185,44 @@ jobs:
             exit 1
           fi
 
+      # The admin Worker serves every /admin* page, and those pages read through the
+      # service-role REST helper because RLS is what stops a public read. Without the key
+      # every admin read fails closed: on 2026-12-11 /admin/settings answered
+      # «ADMIN ERROR … مرجع الخطأ 3871462246» and the dashboard had been showing
+      # «حالة البيانات: جزئية» since the split, because zikr-admin carried only
+      # ZIKR_SECRETS_KEY while its sibling carried the whole set. Provisioned here, the way
+      # the assistant key is provisioned on zikr below, so a rebuilt Worker cannot come back
+      # without it.
+      - name: Provision the admin Worker's service-role key
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "Cloudflare secrets are not set; skipping the admin service-role key."
+            exit 0
+          fi
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "::error::SUPABASE_SERVICE_ROLE_KEY is not set, so every admin page would fail its reads."
+            exit 1
+          fi
+          secret_name="SUPABASE_SERVICE_ROLE_KEY"
+          jq -n --arg name "$secret_name" --arg v "$SUPABASE_SERVICE_ROLE_KEY" \
+            '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-service-role.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/admin-service-role.json > /tmp/admin-service-role-response.json
+          rm -f /tmp/admin-service-role.json
+          if ! jq -e '.success == true' /tmp/admin-service-role-response.json > /dev/null; then
+            echo "::error::the admin Worker did not accept the service-role key."
+            jq -r '.errors[]?.message' /tmp/admin-service-role-response.json
+            exit 1
+          fi
+          echo "SUPABASE_SERVICE_ROLE_KEY is set on the zikr-admin worker."
+
       # Put the public surface back for the public build. .open-next is untracked,
       # so the admin deploy above keeps the build it already used.
       - name: Restore the full tree for the public build
