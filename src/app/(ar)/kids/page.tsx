@@ -210,7 +210,7 @@ export default function KidsPage() {
   const featuredGames = [GAME_REGISTRY["zikr-runner"], GAME_REGISTRY["zikr-memory"], GAME_REGISTRY["wudu-challenge"], GAME_REGISTRY["mosque-adventure"], GAME_REGISTRY["good-deeds"], GAME_REGISTRY["zikr-coloring"]];
 
   return (
-    <main dir={isEnglish ? "ltr" : "rtl"} className="on-dark min-h-screen overflow-hidden bg-[#061b24] text-brand-cream">
+    <main dir={isEnglish ? "ltr" : "rtl"} className="min-h-screen overflow-hidden bg-[#061b24] text-brand-cream">
       {/* on-dark flips --surface-ink back to cream inside this panel. Without it the
           global rule that turns cream-on-dark into ink-on-paper wins, and the hero
           paragraph measured 1.86:1 dark grey on dark green at 390px. */}
