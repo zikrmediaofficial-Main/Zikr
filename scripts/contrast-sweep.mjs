@@ -97,14 +97,17 @@ for (const path of PAGES) {
     }
     window.scrollTo(0, 0);
   });
+  // Wait for the text to stop arriving, not merely for it to have started: a page that has
+  // painted its shell reports a handful of elements and then grows. Three consecutive quiet
+  // samples, or fifteen seconds, whichever comes first.
   let collected = await page.evaluate(COLLECT);
   let stable = 0;
-  for (let attempt = 0; attempt < 24; attempt++) {
-    await page.waitForTimeout(500);
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await page.waitForTimeout(700);
     const next = await page.evaluate(COLLECT);
     stable = next.items.length === collected.items.length ? stable + 1 : 0;
     collected = next;
-    if (stable >= 2 && collected.items.length >= MIN_ELEMENTS) break;
+    if (stable >= 3) break;
   }
   const probe = Math.max(await page.evaluate(() => document.body.scrollHeight), collected.scrollHeight);
   const height = Math.min(MAX_HEIGHT, Math.max(900, probe + 40));
