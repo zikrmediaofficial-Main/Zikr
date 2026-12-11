@@ -18,20 +18,27 @@
  */
 import { readFileSync } from "node:fs";
 
-const SOURCE = new URL("../src/features/ramadan/data/ramadan-streams.ts", import.meta.url);
+const SOURCES = [
+  new URL("../src/features/ramadan/data/ramadan-streams.ts", import.meta.url),
+  // The shipped audio feature's own list. It is checked here because a station that
+  // answers nothing is a defect wherever it is offered.
+  new URL("../src/features/audio/services/radio.ts", import.meta.url),
+];
 const TIMEOUT_MS = 15_000;
 const BROWSER_MODE = process.argv.includes("--browser");
 
 function readStreams() {
-  const source = readFileSync(SOURCE, "utf8");
   const entries = [];
-  const blocks = source.split(/\{\s*\n\s*id: "/).slice(1);
-  for (const block of blocks) {
-    const id = block.slice(0, block.indexOf('"'));
-    const url = /url: "([^"]+)"/.exec(block)?.[1];
-    const fallbackUrl = /fallbackUrl: "([^"]+)"/.exec(block)?.[1];
-    const delivery = /delivery: "([^"]+)"/.exec(block)?.[1];
-    if (url) entries.push({ id, url, fallbackUrl, delivery });
+  for (const file of SOURCES) {
+    const source = readFileSync(file, "utf8");
+    const blocks = source.split(/\{\s*\n\s*id: "/).slice(1);
+    for (const block of blocks) {
+      const id = block.slice(0, block.indexOf('"'));
+      const url = /(?:streamUrl|url): "([^"]+)"/.exec(block)?.[1];
+      const fallbackUrl = /fallbackUrl: "([^"]+)"/.exec(block)?.[1];
+      const delivery = /delivery: "([^"]+)"/.exec(block)?.[1] ?? "audio";
+      if (url) entries.push({ id, url, fallbackUrl, delivery });
+    }
   }
   return entries;
 }

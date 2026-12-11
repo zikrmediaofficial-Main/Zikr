@@ -21,6 +21,7 @@ import { RamadanKhatmah } from "@/features/ramadan/components/ramadan-khatmah";
 import { RamadanNights } from "@/features/ramadan/components/ramadan-nights";
 import { RamadanClips } from "@/features/ramadan/components/ramadan-clips";
 import { RamadanTawasheeh } from "@/features/ramadan/components/ramadan-tawasheeh";
+import { RamadanNotificationsCard } from "@/features/ramadan/components/ramadan-notifications-card";
 import {
   addDays,
   createKhatmah,
@@ -35,6 +36,14 @@ import {
 } from "@/features/ramadan/services/khatmah";
 import { buildRamadanDayTimings, toArabicDigits, type RamadanDayTimings } from "@/features/ramadan/services/day-timings";
 import { lastTenNights, ramadanSeason } from "@/features/ramadan/services/ramadan-season";
+import {
+  buildRamadanNotificationPlan,
+  cancelRamadanNotifications,
+  ramadanNotificationsSupported,
+  readRamadanNotificationPreference,
+  scheduleRamadanNotifications,
+  writeRamadanNotificationPreference,
+} from "@/features/ramadan/services/ramadan-notifications";
 import { getPrayerTimesByCity } from "@/features/prayer/services/prayer-times";
 import "../ramadan-theme.css";
 
@@ -94,12 +103,16 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
   const [timingsLoading, setTimingsLoading] = useState(false);
   const [timingsError, setTimingsError] = useState<string | null>(null);
   const [khatmah, setKhatmah] = useState<KhatmahState | null>(null);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationsSupported, setNotificationsSupported] = useState(false);
 
   // The date and the saved choices are read after mount: the server renders this
   // page too, and a governorate or a calendar day taken from the server's clock
   // would mismatch the reader's own.
   useEffect(() => {
     setTodayIso(localIsoDate());
+    setNotificationsSupported(ramadanNotificationsSupported());
+    setNotificationsEnabled(readRamadanNotificationPreference(window.localStorage));
     try {
       const stored = window.localStorage.getItem(GOVERNORATE_STORAGE_KEY);
       if (stored && findGovernorate(stored)) setGovernorateId(stored);
@@ -174,6 +187,44 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
   const insideLastTen = Boolean(summary && summary.dayIndex !== null && summary.dayIndex >= 21);
   const daysToStart = season && todayIso ? daysBetween(todayIso, season.startDate) : 0;
   const governorateLabel = governorateName(governorate, isEnglish);
+
+  const notificationPlan = useMemo(() => {
+    if (!todayIso || !season || !timingsToday) return [];
+    return buildRamadanNotificationPlan({
+      now: new Date(),
+      timeZone: timingsToday.timeZone,
+      todayIso,
+      tomorrowIso: addDays(todayIso, 1),
+      dayIndex: summary?.dayIndex ?? null,
+      seasonDays: season.days,
+      timingsToday,
+      timingsTomorrow,
+    });
+  }, [todayIso, season, timingsToday, timingsTomorrow, summary?.dayIndex]);
+
+  const notificationSignature = notificationPlan.map((entry) => `${entry.kind}@${entry.at.toISOString()}`).join("|");
+
+  // The plan is rebuilt from the governorate's timings, so a moved iftar moves the
+  // reminder with it. The signature keeps an unchanged plan from being rewritten on
+  // every render.
+  useEffect(() => {
+    if (!notificationsEnabled) {
+      void cancelRamadanNotifications();
+      return;
+    }
+    if (notificationPlan.length === 0) return;
+    void scheduleRamadanNotifications(notificationPlan).catch((error) => {
+      console.warn("[ramadan] Could not schedule reminders", error);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notificationsEnabled, notificationSignature]);
+
+  const toggleNotifications = () => {
+    const next = !notificationsEnabled;
+    setNotificationsEnabled(next);
+    writeRamadanNotificationPreference(next, window.localStorage);
+    if (!next) void cancelRamadanNotifications();
+  };
 
   return (
     <Container className="ramadan-season max-w-4xl space-y-6 py-10">
@@ -350,6 +401,17 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
       {summary ? <RamadanClips isEnglish={isEnglish} dayIndex={summary.dayIndex} /> : null}
 
       <RamadanTawasheeh isEnglish={isEnglish} />
+
+      {season ? (
+        <RamadanNotificationsCard
+          isEnglish={isEnglish}
+          enabled={notificationsEnabled}
+          supported={notificationsSupported}
+          plan={notificationPlan}
+          onToggle={toggleNotifications}
+          timeZone={timingsToday?.timeZone ?? "Africa/Cairo"}
+        />
+      ) : null}
 
       <Card className="space-y-3">
         <h2 className="text-xl font-bold text-ink">{t("مواعيد الموسم", "Season dates")}</h2>
