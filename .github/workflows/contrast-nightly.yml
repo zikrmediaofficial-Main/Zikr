@@ -66,14 +66,15 @@ jobs:
           node -e '
             const { readFileSync, writeFileSync } = require("node:fs");
             const sweep = JSON.parse(readFileSync("/tmp/contrast-live.json", "utf8"));
-            const pages = {}, elements = {};
+            const pages = {}, elements = {}, axe = {};
             for (const page of sweep.pages) {
               pages[page.path] = page.below;
               elements[page.path] = page.elements;
+              if (typeof page.axeBelow === "number") axe[page.path] = page.axeBelow;
             }
             writeFileSync(
               "/tmp/contrast-baseline.json",
-              JSON.stringify({ measuredAt: new Date().toISOString(), source: "live", floor: sweep.floor, pages, elements }, null, 2) + "\n",
+              JSON.stringify({ measuredAt: new Date().toISOString(), source: "live", floor: sweep.floor, pages, elements, axe }, null, 2) + "\n",
             );
           '
 
