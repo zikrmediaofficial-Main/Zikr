@@ -1,7 +1,7 @@
 "use client";
 
 
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Badge } from "@/components/ui/badge";
 import { Container } from "@/components/ui/container";
 import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";

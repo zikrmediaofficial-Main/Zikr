@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { pageMetadata } from "@/lib/site";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";

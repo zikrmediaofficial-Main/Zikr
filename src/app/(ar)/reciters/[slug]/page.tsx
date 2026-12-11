@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { getQuranReciters } from '@/features/quran/services/quran-client';
 import type { Reciter } from '@/features/quran/types/quran';
 import { surahs as FALLBACK_SURAHS } from '@/features/quran/data/fallback';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
 import { QuranAudioPlayer } from '@/features/quran/components/audio-player';
 

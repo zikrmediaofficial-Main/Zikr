@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { ZakatDashboard } from '@/features/zakat/components/zakat-dashboard';
 

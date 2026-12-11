@@ -16,7 +16,7 @@ import { AvatarUpload } from "@/features/profile/components/avatar-upload";
 import { ProfileLocalSettings } from "@/features/profile/components/profile-local-settings";
 import { getRecitersFromDb } from "@/features/quran/services/quran-server";
 import { getCurrentReminderPreferences } from "@/features/reminders/services/reminder-preferences";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 export const metadata: Metadata = pageMetadata({
   title: "الملف الشخصي",

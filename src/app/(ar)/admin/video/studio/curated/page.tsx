@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { CURATED_ADHKAR_SOURCES, CURATED_GENERAL_MESSAGES, CURATED_KIDS_STORY_SOURCES, CURATED_STORY_SOURCES, type CuratedVideoSource } from "@/features/videos/data/curated-content";

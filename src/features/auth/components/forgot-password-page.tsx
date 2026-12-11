@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Container } from '@/components/ui/container';
 import { forgotAction } from '../actions';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 export function ForgotPasswordPage() {
   return (

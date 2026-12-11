@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { usePathname } from "next/navigation";
 import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import { matchesAdminSearch } from "@/features/admin/utils/admin-search";

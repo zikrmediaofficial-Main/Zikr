@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { QuranCatalogPage } from "@/features/quran/components/quran-catalog-page";
 import { MushafJumpToPage } from "@/features/quran/components/mushaf-jump-to-page";
 import { MushafContinueReading } from "@/features/quran/components/mushaf-continue-reading";

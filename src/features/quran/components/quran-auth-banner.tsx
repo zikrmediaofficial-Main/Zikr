@@ -7,7 +7,7 @@ import type {
   Session,
   UserResponse,
 } from "@supabase/supabase-js";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { ReadingProgressCard } from "@/features/quran/components/reading-progress-card";
 import { useLanguage } from "@/components/layout/language-provider";
 

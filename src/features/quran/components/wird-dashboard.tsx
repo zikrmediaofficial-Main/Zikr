@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useQuranWird } from '@/features/quran/hooks/use-quran-wird';

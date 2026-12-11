@@ -1,0 +1,136 @@
+name: ZIKR Preview Contrast
+
+# A colour change is measured before it can reach a visitor. This builds the branch,
+# uploads it as a Worker version, and runs the pixel contrast sweep against that version's
+# preview URL.
+#
+# The requirement is scoped: zero elements below 4.5:1 on the pages this pull request
+# touches, in both languages, because an Arabic page change also changes its English mirror.
+# The whole-site count is reported but does not fail the job until the existing failures are
+# cleared, otherwise the remaining backlog would block every pull request.
+#
+# The 2026-12-11 lesson: three contrast regressions reached production because the sweep
+# ran after the deploy. Measuring a live page is measuring a mistake that already shipped.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-contrast-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  contrast:
+    name: Preview contrast sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The diff against the base branch decides which pages are in scope.
+          fetch-depth: 0
+
+      # Version comes from package.json's packageManager field; setting it here too makes
+      # pnpm refuse to run (ERR_PNPM_BAD_PM_VERSION).
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Install the sweep browser
+        run: npx playwright install --with-deps chromium
+
+      - name: OpenNext build
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: pnpm cf:build
+
+      # A version upload publishes nothing to the live Worker; it gives the branch an
+      # address to be measured at. The public Worker is the one under test.
+      - name: Upload the branch as a Worker version
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          # The upload validates the bundle by booting it, and on the free plan that check
+          # sometimes reports "Script startup exceeded CPU time limit" for a bundle that
+          # boots fine moments later. Retry the upload before believing it.
+          attempt=1
+          until [ "$attempt" -gt 3 ]; do
+            if npx wrangler versions upload -c wrangler.jsonc \
+              --tag "pr-${{ github.event.pull_request.number }}" \
+              --message "preview for PR ${{ github.event.pull_request.number }}" 2>&1 | tee /tmp/wrangler-preview.log; then
+              if grep -qE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/wrangler-preview.log; then
+                break
+              fi
+            fi
+            echo "::warning::versions upload attempt $attempt did not produce a preview URL; retrying"
+            attempt=$((attempt + 1))
+            sleep 20
+          done
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev[^ "]*' /tmp/wrangler-preview.log | head -1 || true)
+          if [ -z "$url" ]; then
+            echo "::error::wrangler did not print a preview URL. Preview URLs may not be enabled on the zikr Worker; the log above has the exact answer."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "### preview: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pages in scope from the diff
+        id: scope
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          pages=$(node scripts/touched-pages.mjs --base "origin/${GITHUB_BASE_REF}")
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+          if [ -z "$pages" ]; then
+            echo "No routable page changed in this diff; the required sweep has nothing to assert."
+          else
+            echo "In scope: $pages"
+          fi
+
+      # The site as it is today, measured by the same code minutes earlier. This is the
+      # reference the branch is judged against, so a known backlog cannot block work and a
+      # clean page cannot quietly acquire a failure.
+      - name: Pixel contrast sweep, production baseline
+        if: steps.scope.outputs.pages != ''
+        continue-on-error: true
+        env:
+          SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
+          SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
+          SWEEP_JSON_OUT: /tmp/contrast-prod.json
+        run: node scripts/contrast-sweep.mjs
+
+      - name: Pixel contrast sweep, this branch
+        if: steps.scope.outputs.pages != ''
+        continue-on-error: true
+        env:
+          SWEEP_BASE_URL: ${{ steps.upload.outputs.url }}
+          SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
+          SWEEP_JSON_OUT: /tmp/contrast-preview.json
+        run: node scripts/contrast-sweep.mjs
+
+      # Required: no page may be worse than production.
+      - name: Contrast gate
+        if: steps.scope.outputs.pages != ''
+        env:
+          SWEEP_PROD_JSON: /tmp/contrast-prod.json
+          SWEEP_PREVIEW_JSON: /tmp/contrast-preview.json
+        run: node scripts/contrast-gate.mjs

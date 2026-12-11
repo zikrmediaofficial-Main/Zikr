@@ -2,7 +2,7 @@
 
 import { isKidsVideoContentMarker, normalizeVideoMarker, resolveVideoRequestAudience } from "@/features/videos/services/video-audience-visibility";
 
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Container } from "@/components/ui/container";

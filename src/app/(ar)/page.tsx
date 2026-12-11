@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n/messages";
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { HomeHeroArt } from '@/features/home/components/home-hero-art';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { Container } from '@/components/ui/container';

@@ -15,7 +15,7 @@ import {
   Moon,
   type LucideIcon,
 } from "lucide-react";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Settings } from "lucide-react";
 import { useLanguage } from "@/components/layout/language-provider";
 import {

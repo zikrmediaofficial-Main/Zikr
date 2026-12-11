@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 
 type WorkerRun = { status?: string; runId?: string; runUrl?: string; at?: string; event?: string };
