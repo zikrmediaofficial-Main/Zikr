@@ -351,6 +351,15 @@ jobs:
       - name: Trim the public build
         run: node scripts/trim-public-build.mjs .open-next
 
+      # Pages named in scripts/static-pages.json are written into the asset directory as
+      # <route>.html, so the asset layer answers /kids before the Worker is invoked. Measured
+      # on 2026-12-11: twenty asset paths requested once each produced no invocation bucket,
+      # while twenty page paths produced one of 149. The list starts with one page because a
+      # page published this way is frozen until the next deploy, and the hydration proof runs
+      # before the list grows.
+      - name: Publish prerendered pages as static assets
+        run: node scripts/publish-prerendered-html.mjs
+
       - name: Assert the public bundle
         run: node scripts/verify-public-bundle.mjs .open-next
 
