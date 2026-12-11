@@ -1,6 +1,6 @@
 {
- "migrationCount": 511,
- "latestMigration": "20261210120000_sync_alexandria_taxi_metadata",
+ "migrationCount": 513,
+ "latestMigration": "20261212010100_video_generation_has_script",
  "tables": [
   {
    "table": "admin_audit_events",
