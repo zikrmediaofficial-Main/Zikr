@@ -1,5 +1,5 @@
 import { defineCloudflareConfig } from "@opennextjs/cloudflare";
-import staticAssetsIncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/static-assets-incremental-cache";
+import staticAssetsIncrementalCache, { NAME as STATIC_ASSETS_CACHE_NAME } from "@opennextjs/cloudflare/overrides/incremental-cache/static-assets-incremental-cache";
 
 /**
  * Prerendered pages are served from the deployed static assets instead of being
@@ -19,7 +19,11 @@ import staticAssetsIncrementalCache from "@opennextjs/cloudflare/overrides/incre
  * publish watchdog already watches for.
  */
 const deployVersionedStaticAssets = {
-  name: "deploy-versioned-static-assets",
+  // The name is load-bearing: `opennextjs-cloudflare deploy` decides whether to copy
+  // the prerendered cache into the uploaded assets by switching on this name
+  // (populate-cache.js: resolveCacheName -> STATIC_ASSETS_CACHE_NAME). A custom name
+  // silently skips the copy, every page then MISSes and is rendered per request.
+  name: STATIC_ASSETS_CACHE_NAME,
   async get(key: string, cacheType?: "cache" | "fetch") {
     const entry = await staticAssetsIncrementalCache.get(key, cacheType as never);
     if (!entry) return entry;
