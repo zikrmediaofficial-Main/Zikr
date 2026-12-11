@@ -114,6 +114,13 @@ for (const page of preview.pages) {
   // A regression can only be claimed on a page the preview rendered as fully as the baseline
   // did. At 70% /en/videos still slipped through (243 elements against 334, 15 below), so the
   // bar is now 95%: anything less comparable is unmeasured.
+  // The mirror of the rule below: a baseline that measured a small fraction of the page cannot
+  // speak for a preview that measured all of it. The committed /en entry held eight elements
+  // against a real measurement of 190, so every honest run read as a regression.
+  if (beforeElements > 0 && page.elements > Math.round(beforeElements * 1.5)) {
+    unmeasured.push(page.path);
+    continue;
+  }
   if (page.elements < Math.round(beforeElements * 0.95)) {
     unmeasured.push(page.path);
     continue;

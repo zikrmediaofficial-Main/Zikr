@@ -46,6 +46,8 @@ const PAGES = (arg("pages", process.env.SWEEP_PAGES) ?? "/en,/en/kids,/en/sectio
   .map((p) => p.trim())
   .filter(Boolean);
 const FLOOR = Number(arg("floor", process.env.SWEEP_FLOOR ?? "4.5"));
+// WCAG AA for large text: 3:1 at 18pt (24px), or 14pt (18.66px) bold.
+const LARGE_FLOOR = Number(arg("large-floor", process.env.SWEEP_LARGE_FLOOR ?? "3"));
 const WIDTH = Number(arg("width", "390"));
 const SLICE = Number(arg("slice", "900"));
 const MIN_ELEMENTS = Number(arg("min-elements", process.env.SWEEP_MIN_ELEMENTS ?? "5"));
@@ -107,6 +109,11 @@ const STAMP = () => {
       idx: idx++,
       text: text.slice(0, 44),
       color: toRgba(style.color),
+      // WCAG AA asks 4.5:1 of normal text and 3:1 of large text, which is 18pt (24px) or 14pt
+      // (18.66px) when bold. Applying 4.5 to a page of large gold display type fails text that
+      // is legible and conformant, so the threshold is computed from the element itself.
+      fontSize: parseFloat(style.fontSize) || 16,
+      bold: (parseInt(style.fontWeight, 10) || 400) >= 700,
       section: owner ? labelOf(owner, sections.indexOf(owner)) : "(page)",
     });
   }
@@ -216,6 +223,8 @@ for (const path of PAGES) {
   const disagreements = [];
   let belowInk = 0;
   let belowPixels = 0;
+  let belowNormal = 0;
+  let belowLarge = 0;
 
   // One element, measured once. A failure is only counted when both instruments agree it is
   // below the floor; when they disagree the element is reported as its own number rather than
@@ -226,11 +235,16 @@ for (const path of PAGES) {
     if (!sample) return false;
     seen.add(box.idx);
     measured += 1;
-    const inkLow = sample.ratio < FLOOR;
-    const pixelLow = sample.pixelRatio < FLOOR;
+    const large = meta.fontSize >= 24 || (meta.fontSize >= 18.66 && meta.bold);
+    const threshold = large ? LARGE_FLOOR : FLOOR;
+    const inkLow = sample.ratio < threshold;
+    const pixelLow = sample.pixelRatio < threshold;
     if (inkLow) belowInk += 1;
     if (pixelLow) belowPixels += 1;
     const row = {
+      large,
+      threshold,
+      fontSize: meta.fontSize,
       text: meta.text,
       ratio: Number(sample.ratio.toFixed(2)),
       pixelRatio: Number(sample.pixelRatio.toFixed(2)),
@@ -242,6 +256,8 @@ for (const path of PAGES) {
     if (inkLow !== pixelLow) {
       disagreements.push({ ...row, inkSays: inkLow ? "below" : "above", pixelsSay: pixelLow ? "below" : "above" });
     } else if (inkLow) {
+      if (large) belowLarge += 1;
+      else belowNormal += 1;
       agreed.push(row);
     }
     return true;
@@ -329,6 +345,8 @@ for (const path of PAGES) {
     elements: stamped.meta.length,
     unreadElements: unreadElements.length,
     below: agreed.length,
+    belowNormal,
+    belowLarge,
     belowInk,
     belowPixels,
     disagreements: disagreements.length,
@@ -342,7 +360,7 @@ for (const path of PAGES) {
     axeError,
   });
   console.log(
-    `[contrast] ${path}: ${stamped.meta.length} elements, ${agreed.length} below ${FLOOR}:1 by both methods (computed ink alone says ${belowInk}, pure pixels alone say ${belowPixels}), axe ${axeBelow ?? "n/a"} below (${axeIncomplete ?? "n/a"} incomplete)`,
+    `[contrast] ${path}: ${stamped.meta.length} elements, ${agreed.length} below by both methods — normal text below ${FLOOR}:1: ${belowNormal}, large text below ${LARGE_FLOOR}:1: ${belowLarge} (computed ink alone says ${belowInk}, pure pixels alone say ${belowPixels}), axe ${axeBelow ?? "n/a"} below (${axeIncomplete ?? "n/a"} incomplete)`,
   );
   if (unreadElements.length > 0) {
     console.log(`[contrast] ${path}: ${unreadElements.length} element(s) no slice read whole, named in the artifact`);
@@ -356,10 +374,10 @@ for (const path of PAGES) {
     console.error(`[contrast] ${path}: only ${stamped.meta.length} text elements found (minimum ${MIN_ELEMENTS}) — the page did not render for the sweep`);
   }
   for (const item of low.slice(0, 8)) {
-    console.log(`    ${item.ratio}:1  [pixels ${item.pixelRatio}:1, surface coverage ${item.coverage}]  on rgb(${item.bg.join(",")})  ${item.section}  ${item.text}`);
+    console.log(`    ${item.ratio}:1 (needs ${item.threshold}:1, ${item.fontSize}px${item.large ? " large" : ""})  [pixels ${item.pixelRatio}:1, surface coverage ${item.coverage}]  on rgb(${item.bg.join(",")})  ${item.section}  ${item.text}`);
   }
   for (const item of disagreements.slice(0, 5)) {
-    console.log(`    disagree: "${item.text}" computed ${item.computed}:1, pixels ${item.pixels}:1 (ink rgb(${item.ink?.join(",")}) on rgb(${item.bg.join(",")}))`);
+    console.log(`    disagree: "${item.text}" computed ${item.ratio}:1, pixels ${item.pixelRatio}:1 (ink rgb(${item.ink?.join(",")}) on rgb(${item.bg.join(",")}))`);
   }
   failures += agreed.length;
 }
