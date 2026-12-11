@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n/messages";
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getHadithBook } from '@/features/hadith/services/hadith';
@@ -16,12 +17,11 @@ interface BookPageProps {
 export async function generateMetadata({ params }: BookPageProps): Promise<Metadata> {
   const { book: slug } = await params;
   const locale = await getRequestLocale();
-  const isEnglish = locale === "en";
   const result = await getHadithBook(slug, 1, 1, locale).catch(() => null);
   const name = result?.name ?? 'كتاب الحديث';
   return pageMetadata({
     title: name,
-    description: isEnglish ? `Browse ${name} with Hadith numbers and English translations where available.` : `تصفح أحاديث ${name} كاملة مع أرقام الأحاديث والنصوص العربية.`,
+    description: t(locale, "hadith.page.browse-name-with-hadith-numbers-and-englis"),
     path: `/hadith/${slug}`,
   });
 }
@@ -41,9 +41,9 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
 
   const totalPages = result.pagination?.totalPages ?? 1;
   const facts = [
-    `${result.total.toLocaleString(isEnglish ? "en-US" : "ar-EG")} ${isEnglish ? "hadith" : "حديث"}`,
+    `${result.total.toLocaleString(isEnglish ? "en-US" : "ar-EG")} ${t(locale, "hadith.page.hadith")}`,
     ...(totalPages > 1
-      ? [isEnglish ? `Page ${page} of ${totalPages}` : `صفحة ${page} من ${totalPages}`]
+      ? [t(locale, "hadith.page.page-page-of-totalpages")]
       : []),
   ];
 
@@ -52,7 +52,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
       groupId="remember"
       isEnglish={isEnglish}
       sectionHref="/hadith"
-      sectionLabel={isEnglish ? "Hadith" : "الحديث"}
+      sectionLabel={t(locale, "hadith.page.hadith")}
       title={result.name}
       facts={facts}
     >
@@ -75,7 +75,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
                 <div className="flex items-center justify-between gap-3">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full border border-brand-gold/30 bg-brand-gold/10 px-3 py-1 text-xs font-semibold text-[#8a6828]">
-                      {isEnglish ? `Hadith ${h.number}` : `حديث رقم ${h.number}`}
+                      {t(locale, "hadith.page.hadith-h-number")}
                     </span>
                     {h.degreeBadge ? (
                       <span
@@ -86,8 +86,8 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
                         }
                       >
                         {h.degreeBadge === "weak"
-                          ? (isEnglish ? "Weak" : "ضعيف")
-                          : (isEnglish ? "Disputed degree" : "اختلاف في الدرجة")}
+                          ? (t(locale, "hadith.page.weak"))
+                          : (t(locale, "hadith.page.disputed-degree"))}
                       </span>
                     ) : null}
                   </span>
@@ -119,33 +119,33 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
         {totalPages > 1 ? (
           <nav
             className="flex items-center justify-center gap-3 pt-4"
-            aria-label={isEnglish ? "Pagination" : "تصفح الصفحات"}
+            aria-label={t(locale, "hadith.page.pagination")}
           >
             {page > 1 ? (
               <Link
                 href={`/hadith/${slug}?page=${page - 1}`}
                 className="rounded-full border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-[#8a6828] hover:bg-brand-gold/10"
               >
-                {isEnglish ? "Previous" : "السابق"}
+                {t(locale, "hadith.page.previous")}
               </Link>
             ) : (
               <span className="rounded-full border border-brand-gold/15 px-4 py-2 text-sm text-brand-emeraldDeep/30">
-                {isEnglish ? "Previous" : "السابق"}
+                {t(locale, "hadith.page.previous")}
               </span>
             )}
             <span className="text-sm text-brand-emeraldDeep/60">
-              {isEnglish ? `Page ${page} of ${totalPages}` : `صفحة ${page} من ${totalPages}`}
+              {t(locale, "hadith.page.page-page-of-totalpages")}
             </span>
             {page < totalPages ? (
               <Link
                 href={`/hadith/${slug}?page=${page + 1}`}
                 className="rounded-full border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-[#8a6828] hover:bg-brand-gold/10"
               >
-                {isEnglish ? "Next" : "التالي"}
+                {t(locale, "hadith.page.next")}
               </Link>
             ) : (
               <span className="rounded-full border border-brand-gold/15 px-4 py-2 text-sm text-brand-emeraldDeep/30">
-                {isEnglish ? "Next" : "التالي"}
+                {t(locale, "hadith.page.next")}
               </span>
             )}
           </nav>

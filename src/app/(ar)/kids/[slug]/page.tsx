@@ -1,6 +1,7 @@
 "use client";
 export const dynamic = "force-dynamic";
 
+import { t } from "@/lib/i18n/messages";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -205,7 +206,7 @@ export default function KidsDetailPage() {
   if (loading) {
     return (
       <Container className="py-12">
-        <p role="status" aria-live="polite" className="text-center text-brand-cream/70">{isEnglish ? "Loading activity..." : "جاري تحميل النشاط..."}</p>
+        <p role="status" aria-live="polite" className="text-center text-brand-cream/70">{t(isEnglish ? "en" : "ar", "kids.page.loading-activity")}</p>
       </Container>
     );
   }
@@ -214,16 +215,14 @@ export default function KidsDetailPage() {
       <Container className="space-y-5 py-12" dir={isEnglish ? "ltr" : "rtl"}>
         <div role="status" className="space-y-4 text-center">
           <p className="text-brand-cream/75">
-            {isEnglish
-              ? "This activity is unavailable right now. Check your connection or return to Kids activities."
-              : "النشاط غير متاح حاليًا. تحقق من الاتصال أو ارجع إلى أنشطة الأطفال."}
+            {t(isEnglish ? "en" : "ar", "kids.page.this-activity-is-unavailable-right-now-che")}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/kids/adventures" className="inline-flex min-h-11 items-center rounded-xl border border-brand-emerald/40 px-4 py-2 text-sm font-bold text-brand-emerald">
-              {isEnglish ? "Browse activities" : "تصفح الأنشطة"}
+              {t(isEnglish ? "en" : "ar", "kids.page.browse-activities")}
             </Link>
             <Link href="/kids/games" className="inline-flex min-h-11 items-center rounded-xl border border-brand-gold/40 px-4 py-2 text-sm font-bold text-brand-gold">
-              {isEnglish ? "Browse games" : "تصفح الألعاب"}
+              {t(isEnglish ? "en" : "ar", "kids.page.browse-games")}
             </Link>
           </div>
         </div>
@@ -253,12 +252,10 @@ export default function KidsDetailPage() {
         ) : (
           <Card className="space-y-4 border-brand-gold/25 bg-brand-gold/5 p-6">
             <h2 className="text-xl font-bold text-brand-gold">
-              {isEnglish ? "Learning activity" : "نشاط تعليمي"}
+              {t(isEnglish ? "en" : "ar", "kids.page.learning-activity")}
             </h2>
             <p className="text-sm leading-7 text-brand-cream/75">
-              {isEnglish
-                ? "This activity uses the original learning instructions. Follow the steps below with a parent or trusted adult when needed."
-                : "هذا النشاط من المحتوى التعليمي الأصلي. اتبع الخطوات التالية، واستعن بولي الأمر عند الحاجة."}
+              {t(isEnglish ? "en" : "ar", "kids.page.this-activity-uses-the-original-learning-i")}
             </p>
             {!isEnglish && content.metadata?.objective && (
               <p className="leading-7 text-brand-cream/85">
@@ -314,7 +311,7 @@ export default function KidsDetailPage() {
             )}
             {!isEnglish && content.metadata?.familyPrompt && (
               <p className="rounded-xl border border-brand-emerald/25 bg-brand-emerald/5 p-3 text-sm leading-7 text-brand-cream/80">
-                <strong className="text-brand-emerald">{isEnglish ? "Family prompt: " : "سؤال للأسرة: "}</strong>
+                <strong className="text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.family-prompt")}</strong>
                 {content.metadata.familyPrompt}
               </p>
             )}
@@ -450,10 +447,10 @@ export default function KidsDetailPage() {
 
       {(content.type === "quiz" || (isLegacyGameActivity && quizQuestions.length > 0)) && (
         <Card className="p-8 space-y-6 bg-black/30 border-brand-gold/30">
-          <h2 className="text-2xl font-bold text-brand-gold text-center">{isEnglish ? "Test your knowledge" : "اختبر معلوماتك"}</h2>
+          <h2 className="text-2xl font-bold text-brand-gold text-center">{t(isEnglish ? "en" : "ar", "kids.page.test-your-knowledge")}</h2>
           {quizQuestions.length === 0 ? (
             <p className="text-center text-brand-cream/60">
-              {isEnglish ? "No English questions are available for this quiz yet." : "لا توجد أسئلة صالحة لهذا الاختبار حاليًا."}
+              {t(isEnglish ? "en" : "ar", "kids.page.no-english-questions-are-available-for-thi")}
             </p>
           ) : (
             <>
@@ -495,12 +492,12 @@ export default function KidsDetailPage() {
                   className="w-full"
                   variant="primary"
                 >
-                  {isEnglish ? "Submit answers" : "تقديم الإجابات"}
+                  {t(isEnglish ? "en" : "ar", "kids.page.submit-answers")}
                 </Button>
               ) : (
                 <div className="text-center space-y-3 p-4 bg-brand-gold/10 rounded-lg">
                   <p className="text-2xl font-bold text-brand-gold">
-                    {isEnglish ? "Score: " : "النتيجة: "}{calculateQuizScore()}%
+                    {t(isEnglish ? "en" : "ar", "kids.page.score")}{calculateQuizScore()}%
                   </p>
                   <Button
                     onClick={() => {
@@ -509,7 +506,7 @@ export default function KidsDetailPage() {
                     }}
                     variant="outline"
                   >
-                    {isEnglish ? "Try again" : "إعادة المحاولة"}
+                    {t(isEnglish ? "en" : "ar", "kids.page.try-again")}
                   </Button>
                 </div>
               )}
@@ -528,14 +525,14 @@ export default function KidsDetailPage() {
 
       {content.type === "game" ? (
         <Card className="space-y-3 border-brand-emerald/20 bg-brand-emerald/5 p-4 text-center sm:p-6">
-          <h3 className="text-lg font-black text-brand-gold sm:text-xl">{isEnglish ? "Keep exploring" : "واصل الاستكشاف"}</h3>
-          <p className="mx-auto max-w-xl break-words text-sm leading-7 text-brand-cream/75">{isEnglish ? "Choose another short, age-appropriate game and continue at your own pace." : "اختر لعبة تعليمية قصيرة أخرى مناسبة للعمر، وتابع التعلم بالسرعة التي تناسبك."}</p>
-          <Link href="/kids/games" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-gold/40 px-5 py-3 text-sm font-bold text-brand-gold transition hover:bg-brand-gold hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">{isEnglish ? `Browse all ${registeredGameCount} games` : `تصفح الألعاب الـ${registeredGameCount}`}</Link>
+          <h3 className="text-lg font-black text-brand-gold sm:text-xl">{t(isEnglish ? "en" : "ar", "kids.page.keep-exploring")}</h3>
+          <p className="mx-auto max-w-xl break-words text-sm leading-7 text-brand-cream/75">{t(isEnglish ? "en" : "ar", "kids.page.choose-another-short-age-appropriate-game")}</p>
+          <Link href="/kids/games" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-gold/40 px-5 py-3 text-sm font-bold text-brand-gold transition hover:bg-brand-gold hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.browse-all-registeredgamecount-games")}</Link>
         </Card>
       ) : (
         <Card className="space-y-3 bg-brand-gold/10 p-4 text-center sm:p-6">
-          <h3 className="text-lg font-bold text-brand-gold sm:text-xl">{isEnglish ? "Learn at your own pace" : "تعلّم بسهولة"}</h3>
-          <p className="break-words text-sm leading-7 text-brand-cream/90">{isEnglish ? "This activity is designed to help you learn Islamic basics in a clear, enjoyable way." : "هذا المحتوى مصمم لمساعدتك على تعلم أساسيات الإسلام بطريقة ممتعة وسهلة."}</p>
+          <h3 className="text-lg font-bold text-brand-gold sm:text-xl">{t(isEnglish ? "en" : "ar", "kids.page.learn-at-your-own-pace")}</h3>
+          <p className="break-words text-sm leading-7 text-brand-cream/90">{t(isEnglish ? "en" : "ar", "kids.page.this-activity-is-designed-to-help-you-lear")}</p>
         </Card>
       )}
     </Container>

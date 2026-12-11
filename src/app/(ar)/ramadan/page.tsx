@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n/messages";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
@@ -35,10 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
   return pageMetadata({
-    title: isEnglish ? "Ramadan" : "رمضان",
-    description: isEnglish
-      ? "When Ramadan, the last ten nights, Laylat al-Qadr and Eid al-Fitr fall this year, with the material ZIKR has prepared for each."
-      : "مواعيد رمضان والعشر الأواخر وليلة القدر وعيد الفطر، وما أعدّته منصة ذِكر لكل واحدة منها.",
+    title: t(isEnglish ? "en" : "ar", "ramadan.page.ramadan"),
+    description: t(isEnglish ? "en" : "ar", "ramadan.page.when-ramadan-the-last-ten-nights-laylat-al"),
     path: "/ramadan",
   });
 }
@@ -53,9 +52,9 @@ function dateLabel(isoDate: string, isEnglish: boolean): string {
 }
 
 function awayLabel(days: number, isEnglish: boolean): string {
-  if (days === 0) return isEnglish ? "Today" : "اليوم";
-  if (days === 1) return isEnglish ? "Tomorrow" : "غدًا";
-  return isEnglish ? `In ${days} days` : `بعد ${days} يومًا`;
+  if (days === 0) return t(isEnglish ? "en" : "ar", "ramadan.page.today");
+  if (days === 1) return t(isEnglish ? "en" : "ar", "ramadan.page.tomorrow");
+  return t(isEnglish ? "en" : "ar", "ramadan.page.in-days-days");
 }
 
 export default async function RamadanPage() {
@@ -72,37 +71,29 @@ export default async function RamadanPage() {
   return (
     <Container className="py-12 space-y-8 max-w-4xl" dir={isEnglish ? "ltr" : "rtl"}>
       <header className="space-y-3 text-center">
-        <h1 className="text-3xl font-bold text-brand-gold">{isEnglish ? "Ramadan" : "رمضان"}</h1>
+        <h1 className="text-3xl font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "ramadan.page.ramadan")}</h1>
         {ramadan ? (
           <p className="text-sm leading-7 text-brand-cream/70">
-            {isEnglish
-              ? `Ramadan begins on ${dateLabel(ramadan.date, true)}, ${awayLabel(ramadan.daysAway, true).toLowerCase()}. Dates follow the Umm al-Qura calendar and may shift with the sighting.`
-              : `يبدأ رمضان في ${dateLabel(ramadan.date, false)}، ${awayLabel(ramadan.daysAway, false)}. التواريخ على تقويم أم القرى وقد تتغير بحسب الرؤية.`}
+            {t(isEnglish ? "en" : "ar", "ramadan.page.ramadan-begins-on-datelabel-ramadan-date-t")}
           </p>
         ) : !catalogue.ok ? (
           <p className="text-sm leading-7 text-brand-cream/70">
-            {isEnglish
-              ? "The Ramadan dates could not be loaded just now. Nothing has been changed; try again in a moment."
-              : "تعذّر تحميل مواعيد رمضان دلوقتي. مفيش حاجة اتغيرت، جرّب تاني بعد شوية."}
+            {t(isEnglish ? "en" : "ar", "ramadan.page.the-ramadan-dates-could-not-be-loaded-just")}
           </p>
         ) : (
           <p className="text-sm leading-7 text-brand-cream/70">
-            {isEnglish
-              ? "The Ramadan dates for this year are not published yet."
-              : "مواعيد رمضان لهذا العام لم تُنشر بعد."}
+            {t(isEnglish ? "en" : "ar", "ramadan.page.the-ramadan-dates-for-this-year-are-not-pu")}
           </p>
         )}
       </header>
 
       {!catalogue.ok ? (
         <p className="rounded-3xl border border-brand-gold/15 bg-black/20 p-6 text-center text-sm text-brand-cream/60">
-          {isEnglish
-            ? "The season schedule could not be loaded just now. Nothing has been changed or removed; try again in a moment."
-            : "تعذّر تحميل جدول الموسم دلوقتي. مفيش حاجة اتغيرت أو اتشالت، جرّب تاني بعد شوية."}
+          {t(isEnglish ? "en" : "ar", "ramadan.page.the-season-schedule-could-not-be-loaded-ju")}
         </p>
       ) : season.length === 0 ? (
         <p className="rounded-3xl border border-brand-gold/15 bg-black/20 p-6 text-center text-sm text-brand-cream/60">
-          {isEnglish ? "Nothing is scheduled yet." : "لا يوجد شيء مجدول بعد."}
+          {t(isEnglish ? "en" : "ar", "ramadan.page.nothing-is-scheduled-yet")}
         </p>
       ) : (
         <ul className="space-y-4">
@@ -151,7 +142,7 @@ export default async function RamadanPage() {
 
       <p className="text-center text-xs text-brand-cream/40">
         <Link className="text-brand-gold" href="/occasions">
-          {isEnglish ? "All occasions and holidays" : "كل المناسبات والأعياد"}
+          {t(isEnglish ? "en" : "ar", "ramadan.page.all-occasions-and-holidays")}
         </Link>
       </p>
     </Container>

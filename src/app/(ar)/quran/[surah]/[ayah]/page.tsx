@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n/messages";
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -43,12 +44,12 @@ export async function generateMetadata({ params }: AyahPageProps): Promise<Metad
   const verseText = (verse?.textAr ?? verse?.text ?? '').replace(/\s+/g, ' ').trim();
   const tafsirText = (isEnglish ? tafsirRecord?.tafsir_en : tafsirRecord?.tafsir_ar) ?? '';
   const description = (tafsirText || verseText).replace(/\s+/g, ' ').slice(0, 155)
-    || (isEnglish ? 'Read the verse with its tafsir and translation.' : 'اقرأ الآية مع تفسيرها وترجمتها.');
+    || (t(isEnglish ? "en" : "ar", "quran.page.read-the-verse-with-its-tafsir-and-transla"));
 
   return pageMetadata({
     title: surahMeta && ayahId !== null
-      ? (isEnglish ? `${surahMeta.name} · Verse ${ayahId}` : `سورة ${surahMeta.name} - الآية ${ayahId}`)
-      : (isEnglish ? `Verse ${p.ayah}` : `الآية ${p.ayah}`),
+      ? (t(isEnglish ? "en" : "ar", "quran.page.surahmeta-name-verse-ayahid"))
+      : (t(isEnglish ? "en" : "ar", "quran.page.verse-p-ayah")),
     description,
     path: `/quran/${p.surah}/${p.ayah}`,
     noindex: false,
@@ -74,7 +75,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
   const ayah = dbAyah;
   const tafsir = isEnglish ? dbTafsirRecord?.tafsir_en ?? null : dbTafsirRecord?.tafsir_ar ?? null;
   const tafsirSource = dbTafsirRecord?.source_url ?? null;
-  const tafsirAuthor = dbTafsirRecord?.author ?? (isEnglish ? "Tafsir source" : "التفسير الميسر");
+  const tafsirAuthor = dbTafsirRecord?.author ?? (t(isEnglish ? "en" : "ar", "quran.page.tafsir-source"));
   const tafsirRetrievedAt = dbTafsirRecord?.retrieved_at ?? null;
 
   
@@ -84,13 +85,13 @@ export default async function AyahPage({ params }: AyahPageProps) {
     <Container className='space-y-8 py-8 sm:py-12 max-w-4xl' dir={dir}>
       <div className="flex justify-between items-center">
         <nav className='arabic-muted text-sm'>
-          <Link href='/'>{isEnglish ? "Home" : "الرئيسية"}</Link> / <Link href='/quran'>{isEnglish ? "Quran" : "القرآن"}</Link> /{' '}
-          <Link href={`/quran/${surahMeta.number}`}>{isEnglish ? surahMeta.name : `سورة ${surahMeta.name}`}</Link> / {isEnglish ? "Verse" : "الآية"} {ayah.numberInSurah}
+          <Link href='/'>{t(isEnglish ? "en" : "ar", "quran.page.home")}</Link> / <Link href='/quran'>{t(isEnglish ? "en" : "ar", "quran.page.quran")}</Link> /{' '}
+          <Link href={`/quran/${surahMeta.number}`}>{isEnglish ? surahMeta.name : `سورة ${surahMeta.name}`}</Link> / {t(isEnglish ? "en" : "ar", "quran.page.verse")} {ayah.numberInSurah}
         </nav>
         <Link href={`/quran/${surahMeta.number}`}>
           <Button variant="ghost" size="sm">
             <ChevronLeft className="ml-2 h-4 w-4" />
-            {isEnglish ? "Back to surah" : "العودة للسورة"}
+            {t(isEnglish ? "en" : "ar", "quran.page.back-to-surah")}
           </Button>
         </Link>
       </div>
@@ -98,7 +99,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
       <Card className="shadow-lg border-brand-gold/20">
         <CardHeader className="text-center bg-muted/30 border-b">
           <CardTitle className="text-2xl text-brand-gold">
-            {isEnglish ? `${surahMeta.name} — Verse ${ayah.numberInSurah}` : `سورة ${surahMeta.name} — الآية ${ayah.numberInSurah}`}
+            {t(isEnglish ? "en" : "ar", "quran.page.surahmeta-name-verse-ayah-numberinsurah")}
           </CardTitle>
         </CardHeader>
         <CardContent className="p-10">
@@ -120,23 +121,23 @@ export default async function AyahPage({ params }: AyahPageProps) {
             <div className="flex gap-4">
               <BookmarkButton keyRef={`quran:${surahId}:${ayah.numberInSurah}`} itemType="quran" isEnglish={isEnglish} />
               <ShareButton
-                title={isEnglish ? `${surahMeta.name} — Verse ${ayah.numberInSurah}` : `سورة ${surahMeta.name} — الآية ${ayah.numberInSurah}`}
+                title={t(isEnglish ? "en" : "ar", "quran.page.surahmeta-name-verse-ayah-numberinsurah")}
                 text={isEnglish && ayah.translationAvailable ? String(ayah.textEn) : (ayah.textAr ?? ayah.text)}
-                label={isEnglish ? "Share" : "مشاركة"}
-                sharedLabel={isEnglish ? "Share options opened." : "تم فتح خيارات المشاركة."}
-                copiedLabel={isEnglish ? "Verse text and link copied." : "تم نسخ نص الآية والرابط."}
-                errorLabel={isEnglish ? "Unable to share or copy this verse." : "تعذرت مشاركة الآية أو نسخ الرابط."}
+                label={t(isEnglish ? "en" : "ar", "quran.page.share")}
+                sharedLabel={t(isEnglish ? "en" : "ar", "quran.page.share-options-opened")}
+                copiedLabel={t(isEnglish ? "en" : "ar", "quran.page.verse-text-and-link-copied")}
+                errorLabel={t(isEnglish ? "en" : "ar", "quran.page.unable-to-share-or-copy-this-verse")}
               />
             </div>
             <div className="text-sm text-muted-foreground">
-              {isEnglish ? `Juz ${ayah.juz} | Page ${ayah.page}` : `الجزء ${ayah.juz} | الصفحة ${ayah.page}`}
+              {t(isEnglish ? "en" : "ar", "quran.page.juz-ayah-juz-page-ayah-page")}
             </div>
           </div>
         </CardContent>
       </Card>
 
       <div className="space-y-4">
-        <h2 className="text-2xl font-bold text-brand-gold border-r-4 border-brand-gold pr-4">{isEnglish ? "Tafsir" : "التفسير الميسر"}</h2>
+        <h2 className="text-2xl font-bold text-brand-gold border-r-4 border-brand-gold pr-4">{t(isEnglish ? "en" : "ar", "quran.page.tafsir")}</h2>
         <Card>
           <CardContent className="p-8">
             {tafsir ? (
@@ -145,17 +146,17 @@ export default async function AyahPage({ params }: AyahPageProps) {
                   {tafsir}
                 </p>
                 <div className="mt-6 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted-foreground" dir="rtl">
-                  <span>{isEnglish ? "Author:" : "المؤلف:"} {tafsirAuthor}</span>
-                  {tafsirRetrievedAt ? <span>{isEnglish ? "Retrieved:" : "تاريخ الجلب:"} {new Date(tafsirRetrievedAt).toLocaleDateString(isEnglish ? 'en' : 'ar-EG')}</span> : null}
+                  <span>{t(isEnglish ? "en" : "ar", "quran.page.author")} {tafsirAuthor}</span>
+                  {tafsirRetrievedAt ? <span>{t(isEnglish ? "en" : "ar", "quran.page.retrieved")} {new Date(tafsirRetrievedAt).toLocaleDateString(isEnglish ? 'en' : 'ar-EG')}</span> : null}
                   {tafsirSource ? (
                     <a href={tafsirSource} target="_blank" rel="noreferrer" className="text-brand-gold underline underline-offset-4">
-                      {isEnglish ? "Source" : "رابط المصدر"}
+                      {t(isEnglish ? "en" : "ar", "quran.page.source")}
                     </a>
                   ) : null}
                 </div>
               </>
             ) : (
-              <p role="status" className="text-center text-muted-foreground italic">{isEnglish ? "No English tafsir is recorded for this verse yet." : "لا يتوفر تفسير مسجل لهذه الآية حالياً."}</p>
+              <p role="status" className="text-center text-muted-foreground italic">{t(isEnglish ? "en" : "ar", "quran.page.no-english-tafsir-is-recorded-for-this-ver")}</p>
             )}
           </CardContent>
         </Card>

@@ -15,10 +15,11 @@ import { basename, dirname, relative, resolve } from "node:path";
 const CATALOGUE = resolve("src/lib/i18n/messages.ts");
 
 function parseArgs(argv) {
-  const out = { files: [], dryRun: false };
+  const out = { files: [], dryRun: false, localeExpr: null };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--file") out.files.push(argv[++i]);
     else if (argv[i] === "--dry-run") out.dryRun = true;
+    else if (argv[i] === "--locale-expr") out.localeExpr = argv[++i];
   }
   return out;
 }
@@ -65,7 +66,7 @@ function pageFor(file) {
     .toLowerCase();
 }
 
-const { files, dryRun } = parseArgs(process.argv.slice(2));
+const { files, dryRun, localeExpr: forcedLocaleExpr } = parseArgs(process.argv.slice(2));
 if (!files.length) {
   console.error("usage: apply-messages.mjs --file <path> [--dry-run]");
   process.exit(2);
@@ -102,9 +103,12 @@ for (const file of files) {
 
     // Server pages have `locale` in scope; client components carry the same meaning
   // through the language provider's isEnglish flag, so the call keeps working there.
-  const localeExpr = /\blocale\b\s*=\s*await\s+getRequestLocale\(\)|const\s+locale\s*=/.test(source)
-    ? "locale"
-    : 'isEnglish ? "en" : "ar"';
+  // A file can mix scopes (a page with helpers that take isEnglish as a parameter),
+  // so --locale-expr overrides the detection when it would pick the wrong one.
+  const localeExpr = forcedLocaleExpr
+    ?? (/\blocale\b\s*=\s*await\s+getRequestLocale\(\)|const\s+locale\s*=/.test(source)
+      ? "locale"
+      : 'isEnglish ? "en" : "ar"');
 
   let key = slugFor(english.value, page);
     if (existingKeys.has(key)) {

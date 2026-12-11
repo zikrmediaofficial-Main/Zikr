@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { notFound, redirect } from "next/navigation";
@@ -52,8 +53,8 @@ export async function generateMetadata({
 
   if (canonicalSlug) {
     return pageMetadata({
-      title: isEnglish ? "Prophet stories" : "قصص الأنبياء",
-      description: isEnglish ? "Redirecting to the canonical prophet story URL." : "الانتقال إلى الرابط الأساسي لقصة النبي.",
+      title: t(locale, "prophets.page.prophet-stories"),
+      description: t(locale, "prophets.page.redirecting-to-the-canonical-prophet-story"),
       path: `/prophets/${canonicalSlug}`,
       noindex: true,
     });
@@ -63,15 +64,11 @@ export async function generateMetadata({
 
   return pageMetadata({
     title: prophet
-      ? isEnglish
-        ? `${prophet.nameEn} — Prophet story`
-        : `قصة ${prophet.nameAr}`
-      : (isEnglish ? "Prophet story" : "قصة نبي"),
+      ? t(locale, "prophets.page.prophet-nameen-prophet-story")
+      : (t(locale, "prophets.page.prophet-story")),
     description:
       (isEnglish ? prophet?.bioEn : prophet?.bioAr)?.slice(0, 160) ??
-      (isEnglish
-        ? "Organized educational content about prophets and messengers."
-        : "فهرس ومحتوى قصصي منظم عن الأنبياء والرسل عليهم السلام."),
+      (t(locale, "prophets.page.organized-educational-content-about-prophe")),
     path: `/prophets/${slug}`,
     noindex: !prophet,
   });
@@ -105,18 +102,18 @@ export default async function ProphetDetailPage({
   return (
     <DetailShell
       sectionHref="/prophets"
-      sectionLabel={isEnglish ? "Prophets" : "الأنبياء"}
+      sectionLabel={t(locale, "prophets.page.prophets")}
       groupId="know"
       title={isEnglish ? prophet.nameEn : prophet.nameAr}
       subtitle={
-        prophet.orderNum ? (isEnglish ? `Prophet ${prophet.orderNum}` : `النبي رقم ${prophet.orderNum}`) : null
+        prophet.orderNum ? (t(locale, "prophets.page.prophet-prophet-ordernum")) : null
       }
     >
       <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
             {(isEnglish ? prophet.birthPlaceEn : prophet.birthPlaceAr) && (
               <DetailCard className="p-5">
-                <p className="text-xs text-brand-gold/50">{isEnglish ? "Birth / upbringing place" : "مكان الميلاد / النشأة"}</p>
+                <p className="text-xs text-brand-gold/50">{t(locale, "prophets.page.birth-upbringing-place")}</p>
                 <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/85">
                   {isEnglish ? prophet.birthPlaceEn : prophet.birthPlaceAr}
                 </p>
@@ -125,7 +122,7 @@ export default async function ProphetDetailPage({
 
             {(isEnglish ? prophet.deathPlaceEn : prophet.deathPlaceAr) && (
               <DetailCard className="p-5">
-                <p className="text-xs text-brand-gold/50">{isEnglish ? "Place of death" : "مكان الوفاة"}</p>
+                <p className="text-xs text-brand-gold/50">{t(locale, "prophets.page.place-of-death")}</p>
                 <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/85">
                   {isEnglish ? prophet.deathPlaceEn : prophet.deathPlaceAr}
                 </p>
@@ -152,19 +149,19 @@ export default async function ProphetDetailPage({
             className="rounded-2xl border border-brand-gold/15 bg-white/70 p-5"
           >
             <h2 id="content-status" className="text-base font-bold text-brand-gold">
-              {isEnglish ? "Content status" : "حالة المحتوى"}
+              {t(locale, "prophets.page.content-status")}
             </h2>
             <div className="mt-3 flex flex-wrap gap-2 text-xs text-brand-emeraldDeep/70">
               <span className="rounded-full border border-brand-gold/15 px-3 py-1">
                 {storyStatus === "published"
-                  ? (isEnglish ? "Story content available" : "المحتوى القصصي متاح")
+                  ? (t(locale, "prophets.page.story-content-available"))
                   : storyStatus === "summary_only"
-                    ? (isEnglish ? "Only the profile is currently available" : "المتاح حاليًا نبذة تعريفية")
-                    : (isEnglish ? "Content follows the publishing and review record" : "المحتوى مرتبط بسجل النشر والمراجعة")
+                    ? (t(locale, "prophets.page.only-the-profile-is-currently-available"))
+                    : (t(locale, "prophets.page.content-follows-the-publishing-and-review"))
                 }
               </span>
               <span className="rounded-full border border-brand-gold/15 px-3 py-1">
-                {isEnglish ? "Sources and references are shown below when available" : "المصدر والمراجع معروضة أسفل الصفحة عند توفرها"}
+                {t(locale, "prophets.page.sources-and-references-are-shown-below-whe")}
               </span>
             </div>
           </section>
@@ -172,12 +169,10 @@ export default async function ProphetDetailPage({
           <section className="space-y-6" aria-labelledby="prophet-story">
             <div>
               <h2 id="prophet-story" className="text-2xl font-bold text-brand-gold">
-                {isEnglish ? "Story and content" : "القصة والمحتوى"}
+                {t(locale, "prophets.page.story-and-content")}
               </h2>
               <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/60">
-                {isEnglish
-                  ? "Content is shown as stored in the published catalog, preserving section order without merging it into a single summary."
-                  : "يعرض المحتوى كما هو محفوظ في الكتالوج المنشور، مع الحفاظ على ترتيب الأقسام وعدم دمج النصوص في ملخص واحد."}
+                {t(locale, "prophets.page.content-is-shown-as-stored-in-the-publishe")}
               </p>
             </div>
 
@@ -216,12 +211,10 @@ export default async function ProphetDetailPage({
         ) : (
           <section className="rounded-2xl border border-brand-gold/20 bg-brand-gold/5 p-8 text-center">
             <h2 className="text-2xl font-bold text-brand-gold">
-              {isEnglish ? "No story sections are published yet" : "لا توجد أقسام قصصية منشورة بعد"}
+              {t(locale, "prophets.page.no-story-sections-are-published-yet")}
             </h2>
             <p className="mt-3 text-sm leading-8 text-brand-emeraldDeep/70">
-              {isEnglish
-                ? "Only profile data is currently available. No generated or attributed religious narrative is shown as a complete story before it exists in the published catalog."
-                : "تتوفر حاليًا البيانات التعريفية فقط. لن يتم عرض محتوى مُنشأ أو منسوب إلى مصادر دينية على أنه قصة كاملة قبل توفره في الكتالوج المنشور."}
+              {t(locale, "prophets.page.only-profile-data-is-currently-available-n")}
             </p>
           </section>
         )}
@@ -238,7 +231,7 @@ export default async function ProphetDetailPage({
             href="/prophets"
             className="inline-flex items-center gap-2 text-sm font-medium text-brand-gold transition-colors hover:text-brand-gold/80"
           >
-            {isEnglish ? "← Back to all prophets" : "← عودة إلى جميع الأنبياء"}
+            {t(locale, "prophets.page.back-to-all-prophets")}
           </Link>
         </section>
       </div>
