@@ -4,6 +4,8 @@ import {
   QURAN_VIDEO_RECITERS,
   pickNextQuranReciter,
   quranAyahAudioUrl,
+  quranReciterArabicNameForCode,
+  quranVideoReciterLabel,
   quranReciterAttribution,
   quranReciterAuditTrail,
   resolveQuranVideoReciter,
@@ -30,6 +32,37 @@ assert.throws(() => quranAyahAudioUrl(resolveQuranVideoReciter("Alafasy"), 115, 
 assert.throws(() => quranAyahAudioUrl(resolveQuranVideoReciter("Alafasy"), 1, 0));
 
 assert.equal(quranReciterAttribution(resolveQuranVideoReciter("Alafasy")), "تلاوة: مشاري راشد العفاسي");
+
+// Database rows store the code in lower case; the label is an Arabic sentence and must
+// never fall back to the slug when the code differs only in case.
+assert.equal(quranReciterArabicNameForCode("alafasy"), "مشاري راشد العفاسي");
+assert.equal(quranReciterArabicNameForCode("Alafasy"), "مشاري راشد العفاسي");
+assert.equal(quranReciterArabicNameForCode("  HUSARY "), quranReciterArabicNameForCode("Husary"));
+assert.equal(quranReciterArabicNameForCode("not-a-reciter"), null);
+assert.equal(quranReciterArabicNameForCode(undefined), null);
+
+// The label is an Arabic sentence and reaches the published caption; a reciter code
+// must never appear in it, even when the database row has no Arabic name.
+assert.equal(
+  quranVideoReciterLabel({ configuredCode: "alafasy", databaseName: null, databaseCode: "alafasy" }),
+  "تلاوة مشاري راشد العفاسي",
+);
+assert.ok(
+  !quranVideoReciterLabel({ configuredCode: "alafasy", databaseName: null, databaseCode: "alafasy" }).includes("alafasy"),
+  "The Arabic label must not contain the reciter code.",
+);
+assert.equal(
+  quranVideoReciterLabel({ configuredCode: "custom-code", databaseName: "تلاوة مرتلة", databaseCode: "custom-code" }),
+  "تلاوة مرتلة",
+);
+assert.equal(
+  quranVideoReciterLabel({ configuredCode: "custom-code", databaseName: "some-slug", databaseCode: "custom-code" }),
+  "تلاوة مرتلة",
+);
+assert.equal(
+  quranVideoReciterLabel({ configuredCode: "custom-code", databaseName: "محمود خليل الحصري", databaseCode: "custom-code" }),
+  "تلاوة محمود خليل الحصري",
+);
 
 // The verified registry: every entry is addressable per ayah and attributed.
 assert.ok(QURAN_VIDEO_RECITERS.length >= 14, "the verified reciter list should cover the popular reciters");
