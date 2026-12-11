@@ -102,27 +102,33 @@ export function AdhkarPage() {
   const copy = isEnglish ? COPY.en : COPY.ar;
   const [counters, setCounters] = useState<Record<string, number>>({});
   const [selectedCategory, setSelectedCategory] = useState<AdhkarCategoryKey>('morning');
+  // Nothing is written back until the stored values have been read, or the first render
+  // would save an empty counter set over the reader's real one.
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
 
   useEffect(() => {
     setCounters(loadCounters());
     setSelectedCategory(loadSelectedCategory());
+    setPreferencesLoaded(true);
   }, []);
 
   useEffect(() => {
+    if (!preferencesLoaded) return;
     try {
       localStorage.setItem(COUNTERS_KEY, JSON.stringify(counters));
     } catch {
       // Storage can be unavailable; the counters still work for this visit.
     }
-  }, [counters]);
+  }, [counters, preferencesLoaded]);
 
   useEffect(() => {
+    if (!preferencesLoaded) return;
     try {
       localStorage.setItem(SELECTED_CATEGORY_KEY, selectedCategory);
     } catch {
       // As above.
     }
-  }, [selectedCategory]);
+  }, [selectedCategory, preferencesLoaded]);
 
   const currentAdhkar = adhkarData[selectedCategory];
 
