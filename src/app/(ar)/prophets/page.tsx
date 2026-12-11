@@ -97,11 +97,11 @@ export default async function ProphetsPage() {
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {displayProphets.map((prophet, index) => {
               const colorClass = [
-                "from-amber-900/40 to-yellow-900/40 border-amber-700/30",
-                "from-emerald-900/40 to-teal-900/40 border-emerald-700/30",
-                "from-sky-900/40 to-blue-900/40 border-sky-700/30",
-                "from-rose-900/40 to-pink-900/40 border-rose-700/30",
-                "from-violet-900/40 to-purple-900/40 border-violet-700/30",
+                "from-amber-900/25 to-yellow-900/25 border-amber-700/30",
+                "from-emerald-900/25 to-teal-900/25 border-emerald-700/30",
+                "from-sky-900/25 to-blue-900/25 border-sky-700/30",
+                "from-rose-900/25 to-pink-900/25 border-rose-700/30",
+                "from-violet-900/25 to-purple-900/25 border-violet-700/30",
               ][index % 5];
 
               return (
@@ -111,7 +111,7 @@ export default async function ProphetsPage() {
                   className="group block"
                 >
                   <article
-                    className={"h-full rounded-xl border bg-gradient-to-br " + colorClass + " p-5 transition-all duration-300 hover:scale-[1.02] hover:border-brand-gold/40 hover:shadow-xl hover:shadow-brand-gold/10"}
+                    className={"on-dark h-full rounded-xl border bg-[#0A2A1E] bg-gradient-to-br " + colorClass + " p-5 transition-all duration-300 hover:scale-[1.02] hover:border-brand-gold/40 hover:shadow-xl hover:shadow-brand-gold/10"}
                   >
                     <div className="mb-3 flex items-start gap-4">
                       <div className="relative shrink-0">
