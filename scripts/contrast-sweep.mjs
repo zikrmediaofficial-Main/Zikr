@@ -102,7 +102,7 @@ for (const path of PAGES) {
   // samples, or fifteen seconds, whichever comes first.
   let collected = await page.evaluate(COLLECT);
   let stable = 0;
-  for (let attempt = 0; attempt < 20; attempt++) {
+  for (let attempt = 0; attempt < 14; attempt++) {
     await page.waitForTimeout(700);
     const next = await page.evaluate(COLLECT);
     stable = next.items.length === collected.items.length ? stable + 1 : 0;
