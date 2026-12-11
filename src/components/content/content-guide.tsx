@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { BookOpen, CircleHelp, ExternalLink, Info } from "lucide-react";
 
 type GuideLink = {

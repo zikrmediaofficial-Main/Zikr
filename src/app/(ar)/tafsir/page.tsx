@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 import { ContentGuide } from "@/components/content/content-guide";
 import { juzOrdinal, readJuzIndex, toArabicDigits } from "@/lib/content/tafsir-juz";

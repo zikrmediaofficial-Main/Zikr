@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { ChevronLeft } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { resolveIcon } from "@/components/ui/icon-registry";

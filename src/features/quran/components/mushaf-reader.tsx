@@ -1,7 +1,7 @@
 "use client";
 
 import { t } from "@/lib/i18n/messages";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import type { MushafPage } from "@/lib/content/mushaf";

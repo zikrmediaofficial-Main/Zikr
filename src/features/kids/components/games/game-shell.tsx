@@ -1,7 +1,7 @@
 "use client";
 
 import { t } from "@/lib/i18n/messages";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
 import { Button } from "@/components/ui/button";

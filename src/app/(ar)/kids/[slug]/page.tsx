@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 import { t } from "@/lib/i18n/messages";
 import Image from "next/image";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Container } from "@/components/ui/container";

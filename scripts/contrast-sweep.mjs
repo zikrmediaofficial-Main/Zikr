@@ -75,9 +75,11 @@ const COLLECT = () => {
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: WIDTH, height: 900 }, deviceScaleFactor: 1 });
+const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
 let measured = 0;
 const emptyPages = [];
+const perPage = [];
 
 for (const path of PAGES) {
   const url = BASE + path;
@@ -85,12 +87,24 @@ for (const path of PAGES) {
   // Client-rendered sections (the video grid) mount after load. Wait for the text to stop
   // growing before measuring, so an empty paint is never mistaken for a clean page.
   await page.waitForLoadState("networkidle").catch(() => {});
+  // Lazy sections (the video grid) only mount once they are near the viewport, so walk the
+  // page down and back before deciding nothing rendered.
+  await page.evaluate(async () => {
+    const step = Math.round(window.innerHeight * 0.9);
+    for (let y = 0; y < document.body.scrollHeight; y += step) {
+      window.scrollTo(0, y);
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+    window.scrollTo(0, 0);
+  });
   let collected = await page.evaluate(COLLECT);
-  for (let attempt = 0; attempt < 10; attempt++) {
+  let stable = 0;
+  for (let attempt = 0; attempt < 24; attempt++) {
     await page.waitForTimeout(500);
     const next = await page.evaluate(COLLECT);
-    if (next.items.length === collected.items.length) { collected = next; break; }
+    stable = next.items.length === collected.items.length ? stable + 1 : 0;
     collected = next;
+    if (stable >= 2 && collected.items.length >= MIN_ELEMENTS) break;
   }
   const probe = Math.max(await page.evaluate(() => document.body.scrollHeight), collected.scrollHeight);
   const height = Math.min(MAX_HEIGHT, Math.max(900, probe + 40));
@@ -130,6 +144,7 @@ for (const path of PAGES) {
     }
   }
   low.sort((a, b) => a.ratio - b.ratio);
+  perPage.push({ path, elements: collected.items.length, below: low.length });
   console.log(`[contrast] ${path}: ${collected.items.length} elements, ${low.length} below ${FLOOR}:1`);
   // A page that measured nothing is a broken measurement, not a pass.
   if (collected.items.length < MIN_ELEMENTS) {
@@ -143,6 +158,11 @@ for (const path of PAGES) {
 }
 
 await browser.close();
+
+if (JSON_OUT) {
+  const { writeFileSync } = await import("node:fs");
+  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage }, null, 2));
+}
 
 if (emptyPages.length > 0) {
   console.error(`[contrast] FAILED: no measurable text on ${emptyPages.join(", ")}`);

@@ -2,7 +2,7 @@
 
 import { t } from "@/lib/i18n/messages";
 import Image from "next/image";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import type { KidsItem } from "@/features/kids/data/content";

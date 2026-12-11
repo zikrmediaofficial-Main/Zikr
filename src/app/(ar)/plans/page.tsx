@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 import { Container } from "@/components/ui/container";
 import { CARRY_LIMIT_OPTIONS } from "@/lib/plans/carry";

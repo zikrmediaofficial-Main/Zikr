@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 import { getPublicContentLibrary } from "@/features/content-library/services/content-library";
 import { pageMetadata } from "@/lib/site";
