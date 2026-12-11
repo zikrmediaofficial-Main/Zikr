@@ -37,7 +37,11 @@ assert.equal(adhkarFixed, adhkarBody.trim(), "an existing source link must not b
 // 3. A body without the link still gets it, and a body that only carries a longer
 // path (/quran/2/70) is not mistaken for the same page.
 assert.equal(withPublicUrl("نص بلا رابط", quranUrl), "نص بلا رابط\n\n" + quranUrl);
-assert.equal(withPublicUrl(`${SITE}/quran/2/70`, quranUrl), `${SITE}/quran/2/70\n\n${quranUrl}`);
+// Both directions, because a link on a different path must never count as this
+// item's link: 2/70 in the body does not carry 2/7, and 2/7 in the body does not
+// carry 2/70.
+assert.equal(withPublicUrl(`${SITE}/quran/2/70`, quranUrl), `${SITE}/quran/2/70\n\n${quranUrl}`, "a body holding 2/70 still needs the 2/7 link");
+assert.equal(withPublicUrl(`${SITE}/quran/2/7`, `${SITE}/quran/2/70`), `${SITE}/quran/2/7\n\n${SITE}/quran/2/70`, "a body holding 2/7 still needs the 2/70 link");
 assert.equal(withPublicUrl("", quranUrl), quranUrl);
 assert.equal(withPublicUrl(null, quranUrl), quranUrl);
 
