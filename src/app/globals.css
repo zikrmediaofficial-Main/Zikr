@@ -652,6 +652,13 @@ footer {
 /* A light surface inside a dark panel: the cards on the kids hero are white rows on a
    dark gradient, and their text has to be ink. This is the contract in miniature — the
    surface that owns the text declares which foreground it wants. */
+/* The emerald accent is a dark green: 1.77:1 as type on the dark surface (measured on
+   the kids eyebrows). On a dark surface it takes the light emerald instead, so the accent
+   survives without every component choosing a colour per background. */
+#main-content .on-dark [class~="text-brand-emerald"] {
+  color: #6ee7b7;
+}
+
 #main-content .surface-light {
   --surface-ink: 18, 33, 28;
   --surface-gold: 116, 85, 26;
