@@ -633,6 +633,17 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             ? `Recitation of ${englishName(surahsIndex.find((row) => row.id === surahForAudio))}`
             : `تلاوة سورة ${surahsIndex.find((row) => row.id === surahForAudio)?.name ?? ""}`}
         </p>
+        <p className="text-[11px] text-brand-cream/35">
+          {isEnglish ? "Recitations from " : "التلاوات من "}
+          <a
+            href="https://mp3quran.net"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-dotted underline-offset-2 transition-colors hover:text-brand-gold"
+          >
+            mp3quran.net
+          </a>
+        </p>
         {timings ? (
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             <span className="rounded-full border border-brand-gold/30 px-2 py-0.5 tabular-nums text-brand-gold">
@@ -650,7 +661,9 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             >
               {repeatVerse ? "تكرار الآية: مفعّل" : "تكرار الآية"}
             </button>
-            <span className="text-brand-cream/35">توقيت الآيات من mp3quran</span>
+            <span className="text-brand-cream/35">
+              {isEnglish ? "Verse timings from mp3quran.net" : "توقيت الآيات من mp3quran.net"}
+            </span>
           </div>
         ) : null}
         {audioUrl ? (
