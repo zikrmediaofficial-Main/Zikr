@@ -1307,3 +1307,39 @@ footer {
 #main-content .kids-hud .text-yellow-100 {
   color: #8a5a10 !important;
 }
+
+/* Alexandria Taxi's road-question overlay and status line are dark panels inside
+   the kids theme, and the theme's panel remap paints every bg-[#0...] fill
+   paper-white (see the .kids-room rules above). Measured with the gate's own
+   pixel instrument on the built page at 390 before this block: the question came
+   out cream #f6f0e5 on #ffffff, and every answer was invisible on the same card.
+   These selectors carry one more class than the remap, so they win on
+   specificity rather than racing it with another !important. */
+#main-content .kids-room .taxi-dark-panel[class*="bg-[#0"] {
+  background-color: #0a1b26 !important;
+  border-color: rgba(199, 168, 107, 0.3) !important;
+}
+
+#main-content .kids-room .taxi-dark-panel .taxi-question {
+  color: #f6f0e5 !important;
+}
+
+#main-content .kids-room .taxi-dark-panel .taxi-note {
+  color: rgba(246, 240, 229, 0.78) !important;
+}
+
+#main-content .kids-room .taxi-dark-panel .taxi-option {
+  background-color: #14323c !important;
+  border-color: rgba(246, 240, 229, 0.22) !important;
+  color: #f6f0e5 !important;
+}
+
+#main-content .kids-room .taxi-dark-panel .taxi-eyebrow {
+  color: #6ee7b7 !important;
+}
+
+#main-content .kids-room .taxi-status.on-dark {
+  background-color: #0b1f28 !important;
+  color: #f6f0e5 !important;
+}
+

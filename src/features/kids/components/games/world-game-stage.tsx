@@ -19,7 +19,7 @@ import {
   VersePuzzleGame,
   ZikrQuizGame,
 } from "@/features/kids/components/games/kids-learning-games";
-import { AlexandriaTaxiGame } from "@/features/kids/components/games/kids-taxi-drive";
+import { AlexandriaTaxiGame } from "@/features/kids/components/games/taxi/alexandria-taxi-3d";
 import { KidsLetterLabGame } from "@/features/kids/components/games/kids-letter-lab";
 import {
   GoodDeedsGame,

@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  getRidePlan,
+  hazardsFor,
+  laneCentre,
+  laneForX,
+  passengerStops,
+  rideDistrict,
+  rideOutcome,
+  rideScore,
+  rideSpeed,
+  rideStage,
+  TAXI_LANES,
+  TAXI_LANE_WIDTH,
+} from "../../src/lib/games/taxi-ride";
+import { KIDS_LEVEL_COUNT } from "../../src/lib/games/kids-level-system";
+
+const DIFFICULTIES = ["easy", "normal", "hard"] as const;
+
+test("the ride is a route with five stages, and speed only climbs inside the plan", () => {
+  for (const difficulty of DIFFICULTIES) {
+    const plan = getRidePlan(difficulty);
+    assert.equal(plan.stageCount, 5);
+    assert.equal(rideStage(0, plan), 0);
+    assert.equal(rideStage(1, plan), 4);
+    assert.equal(rideStage(-1, plan), 0, "a negative progress stays on the first stage");
+    let previous = 0;
+    for (let step = 0; step <= 100; step += 1) {
+      const speed = rideSpeed(plan, rideStage(step / 100, plan));
+      assert.ok(speed >= previous, "the taxi never slows down as the route advances");
+      assert.ok(speed <= plan.maxSpeed, "the speed never passes the ceiling");
+      previous = speed;
+    }
+  }
+});
+
+test("the districts come from the level system the game already had", () => {
+  assert.equal(rideDistrict(0), 0);
+  assert.equal(rideDistrict(0.5), Math.floor(KIDS_LEVEL_COUNT / 2));
+  assert.equal(rideDistrict(1), KIDS_LEVEL_COUNT - 1);
+  assert.ok(rideDistrict(1.4) <= KIDS_LEVEL_COUNT - 1, "progress past the end stays on the last district");
+});
+
+test("there are always more stops than the target, so missing one is recoverable", () => {
+  for (const difficulty of DIFFICULTIES) {
+    const plan = getRidePlan(difficulty);
+    for (const seed of [1, 7, 31, 977, 12345]) {
+      const stops = passengerStops(plan, seed);
+      assert.ok(stops.length >= plan.targetPassengers + 1, `${difficulty}/${seed} needs spare stops`);
+      assert.ok(stops.every(stop => stop.at < plan.goalDistance), "no stop sits past the end of the route");
+      const lanes = new Set(stops.map(stop => stop.lane));
+      assert.ok(lanes.size > 1, "stops use both kerbs, so steering matters");
+      for (const stop of stops) assert.ok(stop.side === (stop.lane === 2 ? "right" : "left"));
+      const ordered = stops.every((stop, index) => index === 0 || stop.at > stops[index - 1].at);
+      assert.ok(ordered, "stops arrive in route order");
+    }
+  }
+});
+
+test("a hazard never waits in the same lane as a stop at the same moment", () => {
+  for (const difficulty of DIFFICULTIES) {
+    const plan = getRidePlan(difficulty);
+    const stops = passengerStops(plan, 31);
+    const hazards = hazardsFor(plan, 31, stops);
+    assert.ok(hazards.length > 0);
+    for (const hazard of hazards) {
+      assert.ok(hazard.at < plan.goalDistance - 60);
+      const clash = stops.some(stop => Math.abs(stop.at - hazard.at) < 30 && stop.lane === hazard.lane);
+      assert.equal(clash, false, "arriving at a passenger must never be a trap");
+    }
+  }
+});
+
+test("the same seed gives the same route, so a ride is reproducible", () => {
+  const plan = getRidePlan("normal");
+  assert.deepEqual(passengerStops(plan, 99), passengerStops(plan, 99));
+  assert.notDeepEqual(passengerStops(plan, 99), passengerStops(plan, 100));
+});
+
+test("a ride is won by delivering, lost by running out of tries or of road", () => {
+  const plan = getRidePlan("normal");
+  assert.equal(rideOutcome({ delivered: 0, hearts: 3, travelled: 0, plan }), "driving");
+  assert.equal(rideOutcome({ delivered: plan.targetPassengers, hearts: 1, travelled: 10, plan }), "won");
+  assert.equal(rideOutcome({ delivered: 0, hearts: 0, travelled: 10, plan }), "lost-hearts");
+  assert.equal(rideOutcome({ delivered: 1, hearts: 3, travelled: plan.goalDistance, plan }), "lost-time");
+  assert.equal(
+    rideOutcome({ delivered: plan.targetPassengers, hearts: 0, travelled: 10, plan }),
+    "lost-hearts",
+    "losing every try ends the ride even on the winning passenger",
+  );
+});
+
+test("the score pays distance, fares and the tries that are left", () => {
+  assert.equal(rideScore({ fares: 0, travelled: 0, hearts: 3 }), 75);
+  assert.equal(rideScore({ fares: 300, travelled: 100, hearts: 2 }), 550);
+  assert.ok(rideScore({ fares: 300, travelled: 100, hearts: 3 }) > rideScore({ fares: 300, travelled: 100, hearts: 1 }));
+  assert.equal(rideScore({ fares: -500, travelled: 0, hearts: 0 }), 0, "the score never goes negative");
+});
+
+test("lanes and the kerbs line up with the 3D road", () => {
+  assert.equal(TAXI_LANES, 3);
+  assert.equal(laneCentre(0), -TAXI_LANE_WIDTH);
+  assert.equal(laneCentre(1), 0);
+  assert.equal(laneCentre(2), TAXI_LANE_WIDTH);
+  assert.equal(laneForX(-3.4), 0);
+  assert.equal(laneForX(0.2), 1);
+  assert.equal(laneForX(3.6), 2);
+  assert.equal(laneForX(-40), 0, "a position off the road clamps to the left kerb lane");
+  assert.equal(laneForX(40), 2);
+});
