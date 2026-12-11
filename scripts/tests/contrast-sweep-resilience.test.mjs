@@ -36,3 +36,35 @@ const lostDirty = sweepVerdict({ askedPages: asked, unmeasured: [{ path: "/en/se
 assert.equal(lostDirty.fail, false, "a page already known to be below floor must not fail again for being unread");
 
 console.log("contrast-sweep-resilience: one flake is named and green, a quarter unread is red, a clean baseline page unread is red");
+
+// The deploy net compares two sweeps measured in a runner: the build that just shipped and the
+// sweep the last successful deploy recorded of its own build. The converter must carry an
+// unread page as unmeasured, never as a baseline of zero, or every later run on that page
+// passes against nothing.
+const { execFileSync } = await import("node:child_process");
+const { mkdtempSync, writeFileSync, readFileSync } = await import("node:fs");
+const { tmpdir } = await import("node:os");
+const { join } = await import("node:path");
+const dir = mkdtempSync(join(tmpdir(), "contrast-baseline-"));
+const sweepPath = join(dir, "sweep.json");
+const baselinePath = join(dir, "baseline.json");
+writeFileSync(
+  sweepPath,
+  JSON.stringify({
+    floor: 4.5,
+    pages: [
+      { path: "/", elements: 192, below: 8, axeBelow: 22 },
+      { path: "/en", elements: 0, below: 0, unmeasured: true, error: "navigation" },
+    ],
+    unmeasured: [{ path: "/en", error: "navigation" }],
+  }),
+);
+execFileSync(process.execPath, ["scripts/contrast-baseline-from-sweep.mjs", "--in", sweepPath, "--out", baselinePath]);
+const converted = JSON.parse(readFileSync(baselinePath, "utf8"));
+assert.deepEqual(converted.pages, { "/": 8 }, "only measured pages become baseline rows");
+assert.deepEqual(converted.elements, { "/": 192 });
+assert.deepEqual(converted.axe, { "/": 22 });
+assert.deepEqual(converted.unmeasured.map((entry) => entry.path), ["/en"], "an unread page stays unmeasured, never a zero baseline");
+assert.equal(converted.unmeasured.length, 1, "an unread page listed twice is recorded once");
+
+console.log("contrast-baseline: measured pages carry over, unread pages stay unmeasured");

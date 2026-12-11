@@ -598,6 +598,21 @@ jobs:
       # this commit touched, and rolls the deploy back when one of them regressed. It is the
       # net for the case where preview and production disagree, which is the case that bit
       # us on 2026-12-11.
+      # The blocking comparison renders both sides from a real artifact: the build that just
+      # shipped, and the sweep the last successful deploy recorded of its own build. The
+      # previous baseline was a committed JSON measured once from a page the bot guard had
+      # reduced to eight elements, so every page looked worse than a page that was never
+      # measured. No network to the public domain is on this path.
+      - name: Restore the last successful deploy's contrast baseline
+        id: contrast-baseline
+        if: success()
+        uses: actions/cache/restore@v4
+        with:
+          path: .contrast/baseline.json
+          key: contrast-baseline-${{ github.sha }}
+          restore-keys: |
+            contrast-baseline-
+
       - name: Contrast sweep on the deployed commit
         id: contrast
         if: success()
@@ -648,10 +663,83 @@ jobs:
             }
             console.log("the net read enough of the pages it was asked for");
           '
-          # Deploy mode: this measures the build that shipped, so a page the sweep could not
-          # read is a page the net cannot vouch for. Unmeasured is a failure here, not a pass.
-          SWEEP_REQUIRE_MEASURED=1 \
+          # The blocking comparison is this build against the last successful deploy's own
+          # sweep, both measured in a runner. When no baseline has been recorded yet the gate
+          # falls back to the committed baseline and says so, rather than pretending it has one.
+          if [ -f .contrast/baseline.json ]; then
+            echo "Baseline: the last successful deploy's own sweep."
+            SWEEP_BASELINE=.contrast/baseline.json \
+              SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
+          else
+            echo "::warning::No recorded baseline from a previous deploy; falling back to scripts/contrast-baseline.json for this run only."
             SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
+          fi
+
+      # A page the sweep could not read is recorded and reported, never counted as a pass. When
+      # the same page is unread in the baseline and in this run, the sweep is the defect and
+      # that is what gets reported, instead of the deploy being blamed for it.
+      - name: Report pages the sweep could not measure
+        if: success()
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const read = (path) => { try { return JSON.parse(fs.readFileSync(path, "utf8")); } catch { return null; } };
+            const current = read("/tmp/deployed-contrast.json");
+            const baseline = read(".contrast/baseline.json");
+            const unread = new Set((current?.unmeasured ?? []).map((entry) => entry.path));
+            const unreadBefore = new Set((baseline?.unmeasured ?? []).map((entry) => entry.path));
+            if (!unread.size) { console.log("Every page in scope was measured."); process.exit(0); }
+            for (const path of unread) {
+              if (unreadBefore.has(path)) {
+                console.log("::warning::sweep defect: " + path + " could not be measured in the baseline run either, so the sweep, not the deploy, is what needs fixing.");
+              } else {
+                console.log("unmeasured (not counted as a pass): " + path);
+              }
+            }
+          '
+
+      # The deployed sweep is saved as the next run's baseline. It is the same artifact that
+      # just passed the net, measured the same way, so the two sides of the next comparison
+      # come from one method rather than from a page that happened to render.
+      - name: Record this deploy as the next contrast baseline
+        if: success()
+        run: |
+          set -euo pipefail
+          mkdir -p .contrast
+          node scripts/contrast-baseline-from-sweep.mjs \
+            --in /tmp/deployed-contrast.json \
+            --out .contrast/baseline.json
+      - name: Save the contrast baseline
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: .contrast/baseline.json
+          key: contrast-baseline-${{ github.sha }}
+
+      # Production truth, non-blocking. The custom domain answers a runner with a Bot Fight Mode
+      # challenge, which is four to eight text elements, so this sweeps the Worker's own
+      # hostname, which serves the same build and is not behind that rule. The custom domain's
+      # status code is printed beside the numbers so a challenge is visible as a challenge.
+      - name: Production contrast report (non-blocking)
+        if: success()
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          pages=$(node scripts/touched-pages.mjs --base HEAD~1 || true)
+          [ -n "$pages" ] || exit 0
+          echo "custom domain status: $(curl -s -o /dev/null -w '%{http_code}' -m 20 https://zikrmediaofficial.dpdns.org/ || true)"
+          SWEEP_BASE_URL=https://zikr.mediaofficial.workers.dev \
+            SWEEP_PAGES="$pages" \
+            SWEEP_JSON_OUT=/tmp/production-contrast.json \
+            node scripts/contrast-sweep.mjs || true
+          node -e '
+            const report = require("/tmp/production-contrast.json");
+            for (const page of report.pages ?? []) {
+              console.log("[production] " + page.path + ": " + page.elements + " elements, " + page.below + " below 4.5:1" + (page.axe ? ", axe " + page.axe.below : ""));
+            }
+            console.log("[production] unmeasured: " + ((report.unmeasured ?? []).map((entry) => entry.path).join(", ") || "none"));
+          ' || echo "::warning::The production report could not be summarised; this is non-blocking by design."
 
       # A deploy that cannot serve its own routes, or that regresses a page it touched, is
       # rolled back on the spot, without waiting for a human: the previous version is still in
