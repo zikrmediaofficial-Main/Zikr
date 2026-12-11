@@ -52,8 +52,8 @@ for (const episode of LAYL_EPISODES) {
 
 assert.equal(MAX_AUTO_VIDEO_SECONDS, 60, "normal ZIKR automated videos must keep their current 60-second limit");
 assert.ok(Math.abs(resolveRenderDuration(90, 18, 120) - 90.8) < 0.001, "Layl narration should retain its full duration up to 120 seconds");
-assert.throws(() => resolveRenderDuration(120, 18, 120), /120.0s > 120.0s max/, "Layl must reject speech that cannot fit its two-minute ceiling");
-assert.throws(() => resolveRenderDuration(59.3, 20), /59.3s > 60.0s max/, "standard automated videos must remain capped at 60 seconds");
+assert.throws(() => resolveRenderDuration(120, 18, 120), /120\.8 ثانية مع نهايته، والحد الأقصى 120\.0/, "Layl must reject speech that cannot fit its two-minute ceiling");
+assert.throws(() => resolveRenderDuration(59.3, 20), /60\.1 ثانية مع نهايته، والحد الأقصى 60\.0/, "standard automated videos must remain capped at 60 seconds");
 assert.equal(resolveVideoCatalogDuration(90.8, 120), 91, "the internal catalog must preserve the rounded Layl duration");
 assert.throws(() => resolveVideoCatalogDuration(61), /no greater than 60 seconds/, "the catalog must continue rejecting standard videos over 60 seconds");
 

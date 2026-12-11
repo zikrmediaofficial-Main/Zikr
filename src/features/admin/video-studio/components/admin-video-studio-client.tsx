@@ -25,6 +25,7 @@ import {
   getDefaultVideoVoiceProfile,
 } from "@/features/videos/services/voice-profiles";
 import { videoHookChoices } from "@/features/videos/services/video-creative-variation";
+import { MAX_AUTO_VIDEO_SECONDS } from "@/features/videos/services/render-duration";
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 import {
   quranAyahLabel,
@@ -1598,6 +1599,43 @@ export default function AdminVideoStudioClient({
                     هذه الجملة من قائمة التصنيف المعتمدة؛ لا يمكن كتابة افتتاحية حرة بجوار نص منقول من المصدر.
                   </p>
                 )}
+              </div>
+
+              <div
+                className="rounded-lg border px-3 py-2.5"
+                style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel-sunk)" }}
+              >
+                <p className="text-sm font-bold" style={{ color: "var(--s-ink)" }}>
+                  حدّ المدة — {MAX_AUTO_VIDEO_SECONDS} ثانية
+                </p>
+                <p className="mt-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
+                  التوليد يقيس الصوت الفعلي بعد التعليق. إذا تجاوز الصوت {MAX_AUTO_VIDEO_SECONDS} ثانية يفشل الطلب
+                  برسالة تذكر المدة الفعلية والحد، ولا يُقص الصوت ولا يُسرَّع، لأن القص يقطع نصًا منقولًا من منتصفه.
+                  الحد مأخوذ من ثابت الرندر نفسه، فلا يختلف عما سيطبَّق فعلًا.
+                </p>
+                <p className="mt-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
+                  البرامج الطويلة (١٢٠ و١٣٥ ثانية) تُمنح من الخادم لليل وهادي فقط؛ لا يمكن اختيارها من هذه الصفحة.
+                  ومدة ١٠–٤٥ ثانية المستخدمة في الرندر ليست مدة مستهدفة يختارها المستخدم، بل أرضية تُستخدم عند غياب الصوت.
+                </p>
+              </div>
+
+              <div
+                className="rounded-lg border px-3 py-2.5"
+                style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel-sunk)" }}
+              >
+                <p className="text-sm font-bold" style={{ color: "var(--s-ink)" }}>
+                  غير متاح بعد — ولماذا
+                </p>
+                <ul className="mt-1 space-y-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
+                  <li>• بطاقة النهاية: تُرسل في الطلب ولا يقرأها الرندر بعد؛ عرضها كمفتاح اليوم يعني مفتاحًا لا يغيّر شيئًا.</li>
+                  <li>• الانتقالات: الانتقال الوحيد المنفّذ هو التلاشي، ويأتي من القصة المصوّرة تلقائيًا، فلا يوجد ما يُختار.</li>
+                  <li>• إطفاء الترجمة: الرندر يحرق الترجمة دائمًا؛ المفتاح المرسل لا يُقرأ.</li>
+                  <li>• ثواني الافتتاحية: طول الجملة الأولى يحدده توقيت الترجمة، لا رقم يُضبط.</li>
+                  <li>• القصة المصوّرة: تُبنى تلقائيًا لكل فيديو عادي، وتُستثنى المعاينات وبرامج ليل وهادي والنبي.</li>
+                </ul>
+                <p className="mt-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
+                  هذه ليست إعدادات مخفية، بل قدرات غير مبنية؛ ستظهر هنا حين يقرأها الرندر فعلًا.
+                </p>
               </div>
 
               <div className="flex flex-wrap justify-between gap-2">

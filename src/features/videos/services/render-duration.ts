@@ -26,12 +26,14 @@ export function resolveRenderDuration(
 
   const desired = Math.max(Math.min(target, 10), audioDuration + 0.8);
   if (desired > maxAllowed) {
+    // This message is what the operator reads in the saved-videos list when a render
+    // is refused, so it is Arabic and it names both numbers instead of a code.
     throw new Error(
-      "Narration is too long for an automated short: " +
-        audioDuration.toFixed(1) +
-        "s > " +
+      "التعليق أطول من حد الفيديو الآلي: الصوت يحتاج " +
+        desired.toFixed(1) +
+        " ثانية مع نهايته، والحد الأقصى " +
         maxAllowed.toFixed(1) +
-        "s max.",
+        " ثانية. اختصر التعليق ثم أعد التوليد؛ لا يُقص الصوت تلقائيًا.",
     );
   }
 
