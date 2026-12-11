@@ -60,7 +60,9 @@ export function parseVideoAudioDefaults(value: unknown): VideoAudioDefaults | nu
       const entry = (rawCategories as Record<string, unknown>)[key];
       if (!entry || typeof entry !== "object") continue;
       const voiceProfile = (entry as Record<string, unknown>).voiceProfile;
-      if (videoAudioVoiceAllowedForCategory(key, voiceProfile)) categories[key] = { voiceProfile };
+      if (videoAudioVoiceAllowedForCategory(key, voiceProfile)) {
+        categories[key] = { voiceProfile: voiceProfile as string };
+      }
     }
   }
   const rawReciter = record.quranReciter;

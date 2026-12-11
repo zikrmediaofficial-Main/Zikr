@@ -32,7 +32,6 @@ import {
 } from "@/features/videos/services/video-audio-defaults";
 import { QURAN_VIDEO_RECITERS } from "@/features/videos/services/quran-reciter";
 import { VIDEO_AUTOMATION_PROGRAMS } from "@/features/videos/services/video-automation-defaults";
-import { VIDEO_VOICE_PROFILES } from "@/features/videos/services/voice-profiles";
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 import {
   quranAyahLabel,

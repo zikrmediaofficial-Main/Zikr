@@ -10,7 +10,11 @@ import { resolveVideoSource } from "@/features/videos/services/video-sources";
 import { resolveCuratedVideoSource } from "@/features/videos/data/curated-content";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig } from "@/features/videos/services/template-config";
-import { isWrittenHookAllowed, videoHookChoices } from "@/features/videos/services/video-creative-variation";
+import {
+  isWrittenHookAllowed,
+  videoHookChoices,
+  type VideoHookStyle,
+} from "@/features/videos/services/video-creative-variation";
 import { versionedTemplateLabel } from "@/features/videos/services/video-template-version";
 import { resolveVideoResolution } from "@/features/videos/services/video-render-contract";
 import { isReadyAdminNarrationAsset, parseAdminNarrationAssetUrl } from "@/features/media/services/video-audio-source";
@@ -109,7 +113,7 @@ export async function POST(request: NextRequest) {
       const allowed = videoHookChoices({
         category,
         audience: submittedContent.audience,
-        style: requestedHookStyle,
+        style: requestedHookStyle as VideoHookStyle,
       });
       if (!allowed.includes(requestedHookLine) && !isWrittenHookAllowed(category, requestedHookLine)) {
         return NextResponse.json(
