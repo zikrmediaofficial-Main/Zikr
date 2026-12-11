@@ -18,6 +18,7 @@
  */
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
+import AxeBuilder from "@axe-core/playwright";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -74,7 +75,10 @@ const COLLECT = () => {
 };
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: WIDTH, height: 900 }, deviceScaleFactor: 1 });
+// axe-core refuses a page created straight off the browser, and a context is what a session
+// cookie needs anyway, so the sweep opens one context and one page inside it.
+const context = await browser.newContext({ viewport: { width: WIDTH, height: 900 }, deviceScaleFactor: 1 });
+const page = await context.newPage();
 const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
 let measured = 0;
@@ -173,8 +177,26 @@ for (const path of PAGES) {
     }
   }
   low.sort((a, b) => a.ratio - b.ratio);
-  perPage.push({ path, elements: collected.items.length, below: low.length });
-  console.log(`[contrast] ${path}: ${collected.items.length} elements, ${low.length} below ${FLOOR}:1`);
+  // A second opinion from axe-core, whose color-contrast rule resolves the real background by
+  // walking ancestors and handles opacity and blending. The pixel method is kept because it is
+  // the only thing that can judge text over an image or a gradient, which axe declines to
+  // decide (it reports those as incomplete, not as passes). Two numbers side by side, and a
+  // disagreement is a page worth a human look rather than a number to argue about.
+  let axeBelow = null;
+  let axeIncomplete = null;
+  let axeError = null;
+  try {
+    const axe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+    axeBelow = axe.violations.flatMap((violation) => violation.nodes).length;
+    axeIncomplete = axe.incomplete.flatMap((item) => item.nodes).length;
+  } catch (error) {
+    axeError = String(error?.message ?? error).slice(0, 120);
+  }
+  perPage.push({ path, elements: collected.items.length, below: low.length, axeBelow, axeIncomplete, axeError });
+  console.log(`[contrast] ${path}: ${collected.items.length} elements, ${low.length} below ${FLOOR}:1, axe ${axeBelow ?? "n/a"} below (${axeIncomplete ?? "n/a"} incomplete)`);
+  if (axeBelow !== null && axeBelow !== low.length) {
+    console.log(`[contrast] ${path}: the two methods disagree (pixels ${low.length}, axe ${axeBelow}); this page needs a human look`);
+  }
   // A page that measured nothing is a broken measurement, not a pass.
   if (collected.items.length < MIN_ELEMENTS) {
     emptyPages.push(path);
