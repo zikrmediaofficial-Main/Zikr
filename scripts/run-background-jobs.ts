@@ -281,11 +281,29 @@ async function processVideos(settings: VideoAutomationSettings) {
 
   // Seed first so an old backlog cannot indefinitely starve today's scheduled requests.
   // Queue claiming remains atomic inside processTemplateVideoQueue().
-  const seeded = await isVideoGenerationPaused() ? 0 : await seedAutomatedVideoRequests(settings.batchSize, { allTypes: true });
-  console.log(`[background-jobs] Seeded ${seeded} new video request(s) before queue processing.`);
+  // Seeding is how new work arrives; it is not how existing work gets done. A source that times
+  // out used to stop the worker here, before it drained a single request, and the queue sat
+  // still for fourteen hours on 2026-12-11. The failure is named on the run and the queue is
+  // drained anyway.
+  let seeded = 0;
+  let seedError: string | null = null;
+  if (!(await isVideoGenerationPaused())) {
+    try {
+      seeded = await seedAutomatedVideoRequests(settings.batchSize, { allTypes: true });
+      console.log(`[background-jobs] Seeded ${seeded} new video request(s) before queue processing.`);
+    } catch (error) {
+      seedError = error instanceof Error ? error.message : String(error);
+      console.log(`::warning::[background-jobs] Seeding failed (${seedError}); draining the existing queue.`);
+    }
+  }
 
   const result = await drainQueue(settings.batchSize);
   const processed = result.processed;
+  if (seedError && processed === 0) {
+    // Nothing was seeded and nothing was processed: that is a dead worker, and the run has to
+    // say so rather than report a quiet success.
+    throw new Error(`The queue was not seeded and nothing was processed: ${seedError}`);
+  }
   const succeeded = result.succeeded;
   const failed = result.failed;
   const skipped = result.skipped;
