@@ -1,0 +1,4 @@
+{
+  "note": "Routes whose prerendered HTML is published as a static asset so the asset layer answers them before the Worker. A route here is frozen until the next deploy, so a page whose content moves on its own does not belong. The list starts with one page on purpose: the hydration proof runs before the list grows.",
+  "pages": ["/kids"]
+}
