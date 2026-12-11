@@ -32,6 +32,7 @@ import { usePrayerAlert, PRAYER_NAMES_AR } from "@/features/prayer/hooks/use-pra
 import { resolveLocationLabel } from "@/lib/location/reverse-geocode";
 import { OpenStreetMapAttribution } from "@/components/location/openstreetmap-attribution";
 import { getSavedPrayerLocation, persistPrayerLocation } from "@/features/prayer/services/saved-prayer-location";
+import { readPrayerSettings } from "@/features/prayer/services/prayer-settings";
 import {
   getDevicePrayerTimesForCity,
   getDevicePrayerTimesForLocation,
@@ -65,7 +66,8 @@ export function PrayerTimesPage() {
     setCurrentLocation({ lat, lon, city });
     setIsFetching(true);
     try {
-      const data = await getPrayerTimes(lat, lon);
+      const { methodId, school } = readPrayerSettings();
+      const data = await getPrayerTimes(lat, lon, undefined, methodId, school);
       if (data) {
         setPrayerData(data);
         setError(null);
@@ -157,7 +159,8 @@ export function PrayerTimesPage() {
     setIsFetching(true);
     setError(null);
     try {
-      const data = await getPrayerTimesByCity(city);
+      const { methodId, school } = readPrayerSettings();
+      const data = await getPrayerTimesByCity(city, undefined, undefined, methodId, school);
       if (data) {
         const latitude = data.data.meta.latitude;
         const longitude = data.data.meta.longitude;
@@ -235,7 +238,8 @@ export function PrayerTimesPage() {
       if (saved) {
         setCurrentLocation({ lat: saved.latitude, lon: saved.longitude, city: saved.city });
         try {
-          const data = await getPrayerTimes(saved.latitude, saved.longitude);
+          const { methodId, school } = readPrayerSettings();
+          const data = await getPrayerTimes(saved.latitude, saved.longitude, undefined, methodId, school);
           if (!disposed && data) {
             setPrayerData(data);
             setLoading(false);
