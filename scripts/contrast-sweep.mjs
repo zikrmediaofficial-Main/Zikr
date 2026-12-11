@@ -48,6 +48,8 @@ const PAGES = (arg("pages", process.env.SWEEP_PAGES) ?? "/en,/en/kids,/en/sectio
 const FLOOR = Number(arg("floor", process.env.SWEEP_FLOOR ?? "4.5"));
 // WCAG AA for large text: 3:1 at 18pt (24px), or 14pt (18.66px) bold.
 const LARGE_FLOOR = Number(arg("large-floor", process.env.SWEEP_LARGE_FLOOR ?? "3"));
+// Height of the fixed bottom tab bar, plus a margin: text under it is measured against the bar.
+const BOTTOM_BAND = Number(arg("bottom-band", process.env.SWEEP_BOTTOM_BAND ?? "90"));
 const WIDTH = Number(arg("width", "390"));
 const SLICE = Number(arg("slice", "900"));
 const MIN_ELEMENTS = Number(arg("min-elements", process.env.SWEEP_MIN_ELEMENTS ?? "5"));
@@ -127,12 +129,12 @@ const STAMP = () => {
 // Where the stamped elements are right now. Re-read inside every slice, so a page that mounts
 // content above the element between slices cannot leave the sweep measuring a different part of
 // the page than the element it names.
-const IN_VIEW = (band) => {
+const IN_VIEW = ({ band, bottomBand }) => {
   const out = [];
   const height = window.innerHeight;
   for (const el of document.querySelectorAll("[data-sweep-idx]")) {
     const rect = el.getBoundingClientRect();
-    if (rect.top < band || rect.bottom > height - 2) continue;
+    if (rect.top < band || rect.bottom > height - bottomBand) continue;
     out.push({
       idx: Number(el.getAttribute("data-sweep-idx")),
       x: Math.round(rect.x),
@@ -275,7 +277,11 @@ for (const path of PAGES) {
     // A sticky header paints over the top of a slice and would be read as the surface behind
     // the text, so an element is only read below that band.
     const band = actual === 0 ? 0 : 100;
-    const inView = await page.evaluate(IN_VIEW, band);
+    // The fixed bottom tab bar paints a 95% opaque deep green over the last ~77px of every
+    // viewport. An element under it would be measured against the bar instead of its own
+    // surface, so it is left for the pass below, which scrolls it above the band and reads it
+    // there. Skipping it outright would lose the bottom of every slice.
+    const inView = await page.evaluate(IN_VIEW, { band, bottomBand: BOTTOM_BAND });
     if (inView.length === 0) continue;
     const slice = PNG.sync.read(await page.screenshot({ fullPage: false }));
     for (const box of inView) {
@@ -302,7 +308,7 @@ for (const path of PAGES) {
       }, meta.idx);
       if (!placed) continue;
       await page.waitForTimeout(120);
-      const inView = await page.evaluate(IN_VIEW, 0);
+      const inView = await page.evaluate(IN_VIEW, { band: 0, bottomBand: BOTTOM_BAND });
       const box = inView.find((candidate) => candidate.idx === meta.idx);
       if (!box) continue;
       const slice = PNG.sync.read(await page.screenshot({ fullPage: false }));

@@ -168,3 +168,19 @@ export const sweepExitCode = ({ failures = 0, emptyPages = [], verdict = null } 
   if (failures > 0) return 1;
   return 0;
 };
+
+/**
+ * Can this element be read in the viewport as it stands?
+ *
+ * Two fixed bands paint over a page: the header at the top and the tab bar at the bottom. An
+ * element under either one is measured against the band, not against its own surface, which is
+ * what reported a cream-on-deep-green tab label as the background of every paragraph in the last
+ * 77px of a slice. Such an element is not skipped: the sweep scrolls it above the band and reads
+ * it there, so the bottom of the page is still measured.
+ */
+export const isMeasurableInPlace = ({ top, bottom, viewportHeight, topBand = 0, bottomBand = 0 }) => {
+  if (!Number.isFinite(top) || !Number.isFinite(bottom) || !Number.isFinite(viewportHeight)) return false;
+  if (top < topBand) return false;
+  if (bottom > viewportHeight - bottomBand) return false;
+  return true;
+};
