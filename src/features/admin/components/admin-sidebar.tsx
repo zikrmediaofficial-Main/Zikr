@@ -148,7 +148,7 @@ function GroupHeading({ group, count }: { group: AdminNavGroup; count?: boolean 
         <AdminIcon name={group.icon} size={14} />
         <span className="truncate">{group.group}</span>
       </span>
-      {count ? <span className="rounded-full border border-brand-gold/10 px-1.5 py-0.5 text-[9px] text-brand-cream/30">{group.items.length}</span> : null}
+      {count ? <span className="rounded-full border border-brand-gold/10 px-1.5 py-0.5 text-[9px] text-brand-cream/85">{group.items.length}</span> : null}
     </div>
   );
 }
@@ -206,9 +206,9 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
       <div className="px-4 pt-4">
         <label className="relative block">
           <span className="sr-only">البحث في أقسام الإدارة</span>
-          <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/35" />
-          <input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث في الأقسام..." aria-keyshortcuts="/" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/30 focus:border-brand-gold/35" />
-          {query ? <button type="button" onClick={() => setQuery("")} aria-label="مسح بحث أقسام الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/45 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : <kbd className="absolute left-2 top-1/2 -translate-y-1/2 rounded border border-brand-gold/15 px-1.5 py-0.5 text-[10px] text-brand-cream/30">/</kbd>}
+          <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/85" />
+          <input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث في الأقسام..." aria-keyshortcuts="/" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/85 focus:border-brand-gold/35" />
+          {query ? <button type="button" onClick={() => setQuery("")} aria-label="مسح بحث أقسام الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/85 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : <kbd className="absolute left-2 top-1/2 -translate-y-1/2 rounded border border-brand-gold/15 px-1.5 py-0.5 text-[10px] text-brand-cream/85">/</kbd>}
         </label>
         <p className="mt-2 text-[10px] text-brand-cream/85" aria-live="polite">{query ? `${filteredGroups.reduce((total, group) => total + group.items.length, 0)} نتيجة مطابقة` : "اضغط / للبحث السريع"}</p>
       </div>
@@ -221,9 +221,9 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
             </ul>
           </section>
         ))}
-        {!filteredGroups.length ? <p className="rounded-xl border border-brand-gold/10 p-4 text-center text-xs text-brand-cream/45">لا توجد صفحة مطابقة للبحث.</p> : null}
+        {!filteredGroups.length ? <p className="rounded-xl border border-brand-gold/10 p-4 text-center text-xs text-brand-cream/85">لا توجد صفحة مطابقة للبحث.</p> : null}
       </nav>
-      <div className="border-t border-brand-gold/10 px-4 py-4 text-center text-[10px] text-brand-cream/25" dir="rtl">صلاحيات حسب الدور · بيانات مباشرة · سجل تدقيق مركزي</div>
+      <div className="border-t border-brand-gold/10 px-4 py-4 text-center text-[10px] text-brand-cream/85" dir="rtl">صلاحيات حسب الدور · بيانات مباشرة · سجل تدقيق مركزي</div>
     </aside>
   );
 }
@@ -261,9 +261,9 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
       <div className="px-1 pb-2">
         <label className="relative block">
           <span className="sr-only">البحث في صفحات الإدارة على الهاتف</span>
-          <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/35" />
-          <input ref={mobileSearchInputRef} value={mobileQuery} onChange={(event) => setMobileQuery(event.target.value)} placeholder="ابحث في صفحات الإدارة..." aria-label="البحث في صفحات الإدارة" aria-keyshortcuts="/" autoComplete="off" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/30 focus:border-brand-gold/35" />
-          {mobileQuery ? <button type="button" onClick={() => setMobileQuery("")} aria-label="مسح بحث صفحات الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/45 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : null}
+          <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/85" />
+          <input ref={mobileSearchInputRef} value={mobileQuery} onChange={(event) => setMobileQuery(event.target.value)} placeholder="ابحث في صفحات الإدارة..." aria-label="البحث في صفحات الإدارة" aria-keyshortcuts="/" autoComplete="off" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/85 focus:border-brand-gold/35" />
+          {mobileQuery ? <button type="button" onClick={() => setMobileQuery("")} aria-label="مسح بحث صفحات الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/85 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : null}
         </label>
       </div>
       <div className="flex items-center gap-2" dir="rtl">
@@ -276,7 +276,7 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
       </div>
       {mobileQuery.trim() ? (
         <div className="mt-2 space-y-3 rounded-xl border border-brand-gold/10 bg-black/20 p-2" role="region" aria-label="نتائج البحث في صفحات الإدارة">
-          {filteredMobileGroups.length ? filteredMobileGroups.map((group) => <section key={group.key}><GroupHeading group={group} /><div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{group.items.map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div></section>) : <p className="px-2 py-3 text-center text-xs text-brand-cream/45" role="status" dir="rtl">لا توجد صفحة مطابقة للبحث.</p>}
+          {filteredMobileGroups.length ? filteredMobileGroups.map((group) => <section key={group.key}><GroupHeading group={group} /><div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{group.items.map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div></section>) : <p className="px-2 py-3 text-center text-xs text-brand-cream/85" role="status" dir="rtl">لا توجد صفحة مطابقة للبحث.</p>}
         </div>
       ) : open ? (
         <div className="mt-2 rounded-xl border border-brand-gold/10 bg-black/20 p-2">
