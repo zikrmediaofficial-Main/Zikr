@@ -149,9 +149,12 @@ const migration = readFileSync(
   "utf8",
 );
 
+// The sync-state read is a PostgREST query string now (the hub read is cacheable),
+// so the assertion matches the select list in that form; the column set it guards
+// is unchanged.
 assert.match(
   source,
-  /select\('id,channel_id,status,last_attempted_at,last_success_at,next_allowed_sync_at,last_error,updated_at,playlists'\)/,
+  /select=id,channel_id,status,last_attempted_at,last_success_at,next_allowed_sync_at,last_error,updated_at,playlists/,
   "the sync-state read must include the persisted playlist snapshot",
 );
 assert.match(
@@ -181,13 +184,15 @@ assert.match(
 );
 
 
+// The read takes an explicit cache flag now and scopes the channel in the query
+// string; what it guards is unchanged: the profile row is filtered by external_id.
 assert.ok(
-  source.includes("async function readCachedChannel(channelId: string)") &&
-    source.includes(".eq('external_id', channelId)"),
+  source.includes("async function readCachedChannel(channelId: string, cacheable = false)") &&
+    source.includes("external_id=eq.${encodeURIComponent(channelId)}"),
   "cached YouTube channel metadata must be scoped to the configured channel ID",
 );
 assert.ok(
-  source.includes("readCachedChannel(YOUTUBE_CHANNEL_ID)"),
+  source.includes("readCachedChannel(YOUTUBE_CHANNEL_ID, true)"),
   "the feed cache must reject a profile belonging to a previously configured channel",
 );
 const syncLockStart = source.indexOf("const syncLockState = buildYoutubeSyncAttemptState({");
