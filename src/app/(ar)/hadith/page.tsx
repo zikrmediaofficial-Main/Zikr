@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n/messages";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";

@@ -43,6 +43,22 @@ export function stripLocalePrefix(pathname: string | null | undefined): string {
   return path;
 }
 
+/**
+ * Paths that exist only in the Arabic tree.
+ *
+ * The English tree is generated from the Arabic one, and auth, admin and api are excluded
+ * from it, so prefixing them with /en produces a 404. /en/auth/login was exactly that: a
+ * reader with English chosen was sent there by the language switch and landed on nothing.
+ */
+const ARABIC_ONLY_PREFIXES = ["/auth", "/admin", "/api"];
+
+export function hasEnglishMirror(pathname: string | null | undefined): boolean {
+  const path = stripLocalePrefix(pathname ?? "/");
+  return !ARABIC_ONLY_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
+}
+
 /** Build the path for a locale from any equivalent path in either tree. */
 export function localizePath(pathname: string | null | undefined, locale: Locale): string {
   const base = stripLocalePrefix(pathname);

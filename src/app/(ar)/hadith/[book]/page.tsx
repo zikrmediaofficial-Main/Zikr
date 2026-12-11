@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n/messages";
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { notFound } from 'next/navigation';
 import { getHadithBook } from '@/features/hadith/services/hadith';
 import { resolveHadithDisplay } from '@/features/hadith/types/hadith';

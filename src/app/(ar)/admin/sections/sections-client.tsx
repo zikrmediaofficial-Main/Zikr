@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { SITE_CATALOG, getCatalogItemKey } from '@/lib/navigation/catalog';
 
 // ─── Full site sections list ──────────────────────────────────────────────────

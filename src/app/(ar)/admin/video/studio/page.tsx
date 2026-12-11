@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import AdminVideoStudioClient from "@/features/admin/video-studio/components/admin-video-studio-client";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";

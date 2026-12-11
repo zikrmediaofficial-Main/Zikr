@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useEffect, useMemo, useState } from 'react';
 import { LockKeyhole, ShieldCheck, Star, Trophy } from 'lucide-react';
 import { Card } from '@/components/ui/card';

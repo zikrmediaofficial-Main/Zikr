@@ -54,9 +54,13 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=7168
           NEXT_TELEMETRY_DISABLED: "1"
+          # No service-role key here, on purpose. This job builds code from a pull request
+          # and runs it on a public hostname; a service-role key would give that code write
+          # authority over the production database, and a separate hostname is not a
+          # boundary. With the anon key only, a page that needs privileged reads renders its
+          # empty state, and the sweep reports it as unmeasured rather than passing it.
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: pnpm cf:build
 
       # A version upload publishes nothing to the live Worker; it gives the branch an
@@ -68,9 +72,22 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx wrangler versions upload -c wrangler.jsonc \
-            --tag "pr-${{ github.event.pull_request.number }}" \
-            --message "preview for PR ${{ github.event.pull_request.number }}" 2>&1 | tee /tmp/wrangler-preview.log
+          # The upload validates the bundle by booting it, and on the free plan that check
+          # sometimes reports "Script startup exceeded CPU time limit" for a bundle that
+          # boots fine moments later. Retry the upload before believing it.
+          attempt=1
+          until [ "$attempt" -gt 3 ]; do
+            if npx wrangler versions upload -c wrangler.jsonc \
+              --tag "pr-${{ github.event.pull_request.number }}" \
+              --message "preview for PR ${{ github.event.pull_request.number }}" 2>&1 | tee /tmp/wrangler-preview.log; then
+              if grep -qE 'https://[A-Za-z0-9.-]+\.workers\.dev' /tmp/wrangler-preview.log; then
+                break
+              fi
+            fi
+            echo "::warning::versions upload attempt $attempt did not produce a preview URL; retrying"
+            attempt=$((attempt + 1))
+            sleep 20
+          done
           url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev[^ "]*' /tmp/wrangler-preview.log | head -1 || true)
           if [ -z "$url" ]; then
             echo "::error::wrangler did not print a preview URL. Preview URLs may not be enabled on the zikr Worker; the log above has the exact answer."
@@ -93,18 +110,19 @@ jobs:
             echo "In scope: $pages"
           fi
 
-      # Required: a regression on a page this pull request touches fails the merge.
-      - name: Pixel contrast sweep, touched pages
+      - name: Pixel contrast sweep, this branch
         if: steps.scope.outputs.pages != ''
-        env:
-          SWEEP_BASE_URL: ${{ steps.upload.outputs.url }}
-          SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
-        run: node scripts/contrast-sweep.mjs
-
-      # Information only: the whole-site count, so the backlog is visible on every run
-      # without blocking work that is not touching those pages.
-      - name: Pixel contrast sweep, whole site (informational)
         continue-on-error: true
         env:
           SWEEP_BASE_URL: ${{ steps.upload.outputs.url }}
+          SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
+          SWEEP_JSON_OUT: /tmp/contrast-preview.json
         run: node scripts/contrast-sweep.mjs
+
+      # Required: no page may be worse than the production baseline, which the nightly run
+      # measures and commits. One sweep per pull request, not two.
+      - name: Contrast gate
+        if: steps.scope.outputs.pages != ''
+        env:
+          SWEEP_PREVIEW_JSON: /tmp/contrast-preview.json
+        run: node scripts/contrast-gate.mjs

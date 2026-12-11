@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import Image from "next/image";
 import { Download, Settings } from "lucide-react";
 import { Container } from "@/components/ui/container";

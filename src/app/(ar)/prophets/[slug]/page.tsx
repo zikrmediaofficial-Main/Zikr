@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n/messages";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";

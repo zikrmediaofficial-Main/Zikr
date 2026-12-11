@@ -6,7 +6,7 @@ import { DetailCard, DetailShell } from '@/features/sections/components/detail-s
 import { getHadithByNumber } from '@/features/hadith/services/hadith';
 import { resolveHadithDisplay } from '@/features/hadith/types/hadith';
 import { ShareButton } from '@/components/ui/share-button';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { pageMetadata, siteConfig } from '@/lib/site';
 import { getHadithBook } from '@/features/hadith/services/hadith';
 import { getRequestLocale } from '@/lib/i18n/server';

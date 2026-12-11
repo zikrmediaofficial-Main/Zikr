@@ -1,7 +1,7 @@
 "use client";
 
 
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Badge } from "@/components/ui/badge";
 import { Container } from "@/components/ui/container";
 import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";
@@ -10,7 +10,7 @@ import { BookOpen, Scroll, Star } from "lucide-react";
 
 const FACEBOOK_PAGE_URL = "https://www.facebook.com/zikrmediaofficial1";
 const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@zikrmediaofficial";
-const APP_VERSION = "1.1.21";
+const APP_VERSION = "1.1.22";
 
 type FooterSocialLinks = {
   facebookPageUrl?: string | null;

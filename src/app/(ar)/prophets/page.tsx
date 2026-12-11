@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n/messages";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { Badge } from "@/components/ui/badge";
 import { getProphetsWithStats } from "@/features/prophets/services/prophets";

@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAnyAdminPermission } from "@/features/admin/services/admin";
 import { ADMIN_SEARCH_ACCESS_PERMISSIONS, getAdminSearchResultHref } from "@/features/admin/services/admin-search-visibility";

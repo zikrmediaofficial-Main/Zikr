@@ -1,5 +1,5 @@
 import { t } from "@/lib/i18n/messages";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";

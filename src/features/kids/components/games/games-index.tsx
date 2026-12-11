@@ -1,7 +1,7 @@
 "use client";
 
 import { t } from "@/lib/i18n/messages";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useEffect, useMemo, useState } from "react";
 import { GAME_REGISTRY, type GameAgeGroup, type GameDefinition, type GameDifficulty } from "@/lib/games/registry";
 import { Card } from "@/components/ui/card";

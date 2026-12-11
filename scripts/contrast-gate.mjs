@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+/**
+ * The merge condition for colour work, expressed against the site as it already is.
+ *
+ * "Zero elements below 4.5:1" cannot be the rule for a change that touches a shared
+ * component or a stylesheet, because the diff then reaches every page and the site carries
+ * a known backlog. That rule would block all work until the backlog is gone, which is the
+ * freeze it was meant to prevent.
+ *
+ * So the rule is: no page may be worse than the production build of the same commit range.
+ * A page that is clean today must stay at zero, and a page with known failures may not gain
+ * one. Pages that neither build could measure are reported as unmeasured, not as a pass.
+ *
+ * Usage: node scripts/contrast-gate.mjs --prod prod.json --preview preview.json
+ */
+import { existsSync, readFileSync } from "node:fs";
+
+function arg(name, fallback) {
+  const index = process.argv.indexOf("--" + name);
+  return index >= 0 ? process.argv[index + 1] : fallback;
+}
+
+const previewPath = arg("preview", process.env.SWEEP_PREVIEW_JSON);
+const prodPath = arg("prod", process.env.SWEEP_PROD_JSON);
+const baselinePath = arg("baseline", process.env.SWEEP_BASELINE ?? "scripts/contrast-baseline.json");
+if (!previewPath) {
+  console.error("[contrast-gate] need --preview sweep results");
+  process.exit(2);
+}
+
+const load = (path) => JSON.parse(readFileSync(path, "utf8"));
+const preview = load(previewPath);
+
+// The reference is either a fresh production sweep (the nightly run) or the committed
+// baseline it produced. The pull-request path uses the baseline so it measures one build
+// instead of two.
+let prod;
+if (prodPath) {
+  prod = load(prodPath);
+} else if (existsSync(baselinePath)) {
+  const baseline = load(baselinePath);
+  prod = {
+    pages: Object.entries(baseline.pages ?? {}).map(([path, below]) => ({
+      path,
+      below,
+      elements: baseline.elements?.[path] ?? 99,
+    })),
+  };
+} else {
+  console.error(`[contrast-gate] no baseline at ${baselinePath} and no --prod sweep`);
+  process.exit(2);
+}
+
+const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
+const regressions = [];
+const unmeasured = [];
+const rows = [];
+
+for (const page of preview.pages) {
+  const before = prodByPage.get(page.path);
+  const beforeBelow = before ? before.below : 0;
+  const beforeElements = before ? before.elements : 0;
+  rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
+  if (page.elements < 5) {
+    // Neither build could measure it: that is a gap in the sweep, not a clean page.
+    if (beforeElements < 5) unmeasured.push(page.path);
+    else regressions.push({ ...page, beforeBelow, reason: "renders nothing on the preview but renders in production" });
+    continue;
+  }
+  if (page.below > beforeBelow) {
+    regressions.push({ ...page, beforeBelow, reason: `+${page.below - beforeBelow} below the floor` });
+  }
+}
+
+const widened = rows.filter((row) => row.afterBelow > row.beforeBelow);
+console.log(`[contrast-gate] ${rows.length} pages compared against production`);
+for (const row of rows.filter((r) => r.afterBelow > 0 || r.beforeBelow > 0)) {
+  const delta = row.afterBelow - row.beforeBelow;
+  const mark = delta > 0 ? "WORSE" : delta < 0 ? "better" : "same";
+  console.log(`  ${mark.padEnd(6)} ${row.path}: ${row.beforeBelow} -> ${row.afterBelow} below 4.5:1 (${row.beforeElements} -> ${row.afterElements} elements)`);
+}
+if (unmeasured.length) {
+  console.log(`[contrast-gate] unmeasured on both builds (reported, not passed): ${unmeasured.join(", ")}`);
+}
+
+if (regressions.length) {
+  console.error(`[contrast-gate] FAILED: ${regressions.length} page(s) worse than production`);
+  for (const item of regressions) {
+    console.error(`  ${item.path}: ${item.beforeBelow} -> ${item.below} (${item.reason})`);
+  }
+  process.exit(1);
+}
+
+console.log(`[contrast-gate] ok: no page is worse than production (${widened.length} pages changed for the better or held)`);

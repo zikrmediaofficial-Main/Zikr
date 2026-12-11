@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from '@/components/ui/card';
 import { getEnglishEditorialPage } from './editorial-depth.en';
 import type { Locale } from '@/lib/i18n';

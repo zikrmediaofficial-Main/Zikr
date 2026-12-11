@@ -1,6 +1,6 @@
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 const sections = [
   {
