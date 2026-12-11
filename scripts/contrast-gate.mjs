@@ -46,8 +46,10 @@ if (prodPath) {
       path,
       below,
       elements: baseline.elements?.[path] ?? 99,
+      belowPixels: baseline.belowPixels?.[path],
     })),
     axe: baseline.axe ?? {},
+    sections: baseline.sections ?? {},
   };
 } else {
   console.error(`[contrast-gate] no baseline at ${baselinePath} and no --prod sweep`);
@@ -56,6 +58,7 @@ if (prodPath) {
 
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const axeByPath = prod.axe ?? {};
+const sectionsByPath = prod.sections ?? {};
 const regressions = [];
 const unmeasured = [];
 const rows = [];
@@ -73,6 +76,30 @@ for (const page of preview.pages) {
     continue;
   }
   rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
+  // A section that hides itself when its data is empty cannot be measured until there is
+  // content to render, so its first appearance is the first time anyone sees it. The
+  // featured-videos block shipped nine failures that way on 2026-12-11. Once a baseline
+  // records which sections it measured with content, a section that is not in that list and
+  // that arrives already failing is a named regression rather than a surprise in a total.
+  const knownSections = sectionsByPath[page.path];
+  if (Array.isArray(knownSections) && knownSections.length > 0) {
+    const known = new Set(knownSections.map((section) => section.label));
+    const fresh = (page.failingSections ?? []).filter((label) => !known.has(label));
+    if (fresh.length > 0) {
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `section(s) never measured with content are failing: ${fresh.join(", ")}`,
+      });
+      continue;
+    }
+  }
+  // Two instruments that disagree are a finding, not noise to be averaged away.
+  if (typeof page.belowPixels === "number" && typeof page.below === "number" && page.belowPixels !== page.below) {
+    console.log(
+      `  disagree ${page.path}: computed ink ${page.below} below the floor, pure pixels ${page.belowPixels}; ${page.disagreements ?? 0} element(s) in between need a look`,
+    );
+  }
   if (page.elements < 5) {
     // The preview builds without the service-role key, so a page that needs privileged reads
     // renders its empty state there. That is an environment limit, not a regression: report

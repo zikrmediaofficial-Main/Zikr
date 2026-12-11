@@ -267,9 +267,22 @@ export async function listVideoSources(
 ): Promise<VideoSource[]> {
   if (category === "quran") return [];
   if (category === "hadith" || category === "adhkar") {
-    const rows = await supabaseServerAdminRequest<HadithRow[]>(
-      "/rest/v1/hadiths?published=eq.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=created_at.desc&limit=200"
-    );
+    // One source read is one input among several, and the caller already knows how to fall back
+    // to the curated list. On 2026-12-11 this read hit a Postgres statement timeout and the
+    // exception travelled up through seeding and killed the whole video worker before it
+    // processed a single request, for fourteen hours. A slow table must cost a source, not the
+    // run, so the failure is named here and the caller carries on.
+    let rows: HadithRow[] = [];
+    try {
+      rows = await supabaseServerAdminRequest<HadithRow[]>(
+        "/rest/v1/hadiths?published=eq.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=created_at.desc&limit=200"
+      );
+    } catch (error) {
+      console.warn(
+        `[video-sources] ${category} source read failed, falling back to the curated list: ${error instanceof Error ? error.message : String(error)}`
+      );
+      return [];
+    }
     return (rows ?? [])
       .filter(
         row =>
