@@ -16,7 +16,10 @@ on:
       - "src/features/social/integrations/facebook.ts"
       - "src/features/videos/services/video-automation.ts"
   schedule:
-    - cron: "13 4 * * *"
+    # Every six hours: the keyless YouTube refresh reads about 20 public pages per run,
+    # and the 14-day reporting window holds ~56 posts, so four runs keep every row inside
+    # the 24h freshness the guard enforces. One daily run could not.
+    - cron: "13 */6 * * *"
   workflow_dispatch:
 
 permissions:

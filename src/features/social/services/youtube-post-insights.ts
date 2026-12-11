@@ -73,7 +73,7 @@ function shouldRefresh(capturedAt: string | null | undefined, now: number): bool
   return !Number.isFinite(timestamp) || now - timestamp >= INSIGHTS_REFRESH_MS;
 }
 
-async function getCandidates(limit: number): Promise<{
+async function getCandidates(limit: number, since?: string): Promise<{
   candidates: Array<{ queueId: string; videoId: string }>;
   nextCursor: SocialInsightsScanCursor | null;
 }> {
@@ -81,7 +81,7 @@ async function getCandidates(limit: number): Promise<{
   const now = Date.now();
   const pageSize = INSIGHTS_PAGE_SIZE;
   const maxRows = MAX_SCAN_PAGES * INSIGHTS_PAGE_SIZE;
-  const publishAfter = resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER);
+  const publishAfter = since ?? resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER);
   const startCursor = await readSocialInsightsScanCursor("youtube");
   let queryCursor = startCursor;
   let nextCursor = startCursor;
@@ -180,8 +180,15 @@ async function getCandidates(limit: number): Promise<{
  * Insights are stored in a private analytics table; social_publish_queue is read-only.
  * Retention, watch-time and private audience metrics are never inferred or fabricated.
  */
-/** The Worker has no YouTube API key, so a run reads a small number of public pages. */
-const KEYLESS_RUN_LIMIT = 12;
+/**
+ * The Worker has no YouTube API key. The reporting window is the last 14 days, which is
+ * about 56 posts today, and the guard fails a run when anything in that window has not
+ * been refreshed in 24h. Twenty reads per run is what YouTube's public pages tolerate
+ * from one address; the workflow runs every six hours, so the window is covered three
+ * times over inside the day instead of all at once.
+ */
+const KEYLESS_RUN_LIMIT = 20;
+export const INSIGHTS_REPORTING_WINDOW_DAYS = 14;
 
 /**
  * Same queue, same cursor, same refresh window; the numbers come from the watch pages
@@ -190,7 +197,8 @@ const KEYLESS_RUN_LIMIT = 12;
  */
 async function syncYoutubeInsightsFromPublicPages(limit: number): Promise<YoutubePostInsightsSyncResult> {
   const boundedLimit = Math.max(1, Math.min(KEYLESS_RUN_LIMIT, Math.floor(limit) || 1));
-  const scan = await getCandidates(boundedLimit);
+  const windowStart = new Date(Date.now() - INSIGHTS_REPORTING_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const scan = await getCandidates(boundedLimit, windowStart);
   const { candidates, nextCursor } = scan;
   if (candidates.length === 0) {
     await writeSocialInsightsScanCursor("youtube", nextCursor);
@@ -203,8 +211,11 @@ async function syncYoutubeInsightsFromPublicPages(limit: number): Promise<Youtub
   for (const candidate of candidates) {
     try {
       const metrics = await fetchPublicVideoMetrics(candidate.videoId);
-      if (metrics.views === null && metrics.likes === null) {
+      // A row is only written when the page actually printed a count. Writing a null
+      // row would look collected to every reader downstream.
+      if (metrics.views === null) {
         failed += 1;
+        console.error("[youtube-insights] no public view count printed for " + candidate.videoId + "; no row written.");
         continue;
       }
       upserts.push({
