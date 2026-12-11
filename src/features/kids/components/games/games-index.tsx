@@ -111,10 +111,10 @@ export default function KidsGamesIndex() {
   // already shown; once the reader filters, the list is the answer and shows everything.
   const filtersActive =
     Boolean(query) || age !== "all" || difficulty !== "all" || category !== "all" || duration !== "all";
-  const recommendedIds = new Set(recommended.map((game) => game.id));
+  const recommendedIds = new Set<string>(recommended.map((game) => String(game.id)));
   const listGames = filtersActive
     ? filtered
-    : filtered.filter((game) => !recommendedIds.has(game.id));
+    : filtered.filter((game) => !recommendedIds.has(String(game.id)));
 
   const clearFilters = () => { setQuery(""); setAge("all"); setDifficulty("all"); setCategory("all"); setDuration("all"); };
 
