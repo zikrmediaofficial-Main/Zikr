@@ -161,129 +161,15 @@ jobs:
       - name: Assert the admin bundle carries no public surface
         run: node scripts/verify-admin-bundle.mjs .open-next
 
-      - name: Deploy the admin worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # The admin Worker deploys AFTER the public one (see the note above "Deploy the
+      # admin worker"), so its build has to survive the public build that overwrites
+      # .open-next. Kept here, restored at the deploy step.
+      - name: Preserve the admin build
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "Cloudflare secrets are not set; skipping the admin worker."
-            exit 0
-          fi
-          set -o pipefail
-          npx wrangler deploy -c wrangler.admin.jsonc --tag "$GITHUB_SHA" --message "deploy ${GITHUB_SHA:0:12}" 2>&1 | tee /tmp/wrangler-admin.log
-          if ! grep -q "Deployed zikr-admin" /tmp/wrangler-admin.log; then
-            echo "::error::wrangler did not report a deploy of the admin worker; see the log above"
-            exit 1
-          fi
-          sleep 10
-          code=$(curl -s -o /dev/null -w '%{http_code}' https://zikrmediaofficial.dpdns.org/admin)
-          echo "admin status after route attach: $code" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$code" = "404" ] || [ "$code" -ge 500 ]; then
-            echo "::error::the admin worker did not serve /admin; removing its routes so the public worker keeps serving it"
-            node scripts/remove-admin-routes.mjs
-            exit 1
-          fi
+          rm -rf "$RUNNER_TEMP/admin-open-next"
+          cp -a .open-next "$RUNNER_TEMP/admin-open-next"
+          echo "kept the admin build ($(du -sh "$RUNNER_TEMP/admin-open-next" | cut -f1)) for the deploy after the public one" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # The admin Worker serves every /admin* page, and those pages read through the
-      # service-role REST helper because RLS is what stops a public read. Without the key
-      # every admin read fails closed: on 2026-12-11 /admin/settings answered
-      # «ADMIN ERROR … مرجع الخطأ 3871462246» and the dashboard had been showing
-      # «حالة البيانات: جزئية» since the split, because zikr-admin carried only
-      # ZIKR_SECRETS_KEY while its sibling carried the whole set. Provisioned here, the way
-      # the assistant key is provisioned on zikr below, so a rebuilt Worker cannot come back
-      # without it.
-      - name: Provision the admin Worker's service-role key
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "Cloudflare secrets are not set; skipping the admin service-role key."
-            exit 0
-          fi
-          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
-            echo "::error::SUPABASE_SERVICE_ROLE_KEY is not set, so every admin page would fail its reads."
-            exit 1
-          fi
-          secret_name="SUPABASE_SERVICE_ROLE_KEY"
-          jq -n --arg name "$secret_name" --arg v "$SUPABASE_SERVICE_ROLE_KEY" \
-            '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-service-role.json
-          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data @/tmp/admin-service-role.json > /tmp/admin-service-role-response.json
-          rm -f /tmp/admin-service-role.json
-          if ! jq -e '.success == true' /tmp/admin-service-role-response.json > /dev/null; then
-            echo "::error::the admin Worker did not accept the service-role key."
-            jq -r '.errors[]?.message' /tmp/admin-service-role-response.json
-            exit 1
-          fi
-          echo "SUPABASE_SERVICE_ROLE_KEY is set on the zikr-admin worker."
-          # The probe's own secret, ADMIN_HEALTH_TOKEN, provisioned onto the admin Worker
-          # under the same name the step and the route read. It is not an edge bypass and
-          # has no Cloudflare rule behind it: it exists only so the deploy can call
-          # /api/admin/data-health and require a 200. Rotate it by setting a new repository
-          # secret of that name; this step re-provisions the Worker with the new value on
-          # the next deploy, and nothing else needs changing.
-          if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]; then
-            echo "::error::ADMIN_HEALTH_TOKEN is not set, so the admin data probe has no shared secret."
-            exit 1
-          fi
-          secret_name="ADMIN_HEALTH_TOKEN"
-          jq -n --arg name "$secret_name" --arg v "$ADMIN_HEALTH_TOKEN" '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-health-token.json
-          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data @/tmp/admin-health-token.json > /tmp/admin-health-token-response.json
-          rm -f /tmp/admin-health-token.json
-          if ! jq -e '.success == true' /tmp/admin-health-token-response.json > /dev/null; then
-            echo "::error::the admin Worker did not accept the health token."
-            jq -r '.errors[]?.message' /tmp/admin-health-token-response.json
-            exit 1
-          fi
-          echo "ADMIN_HEALTH_TOKEN is set on the zikr-admin worker."
-
-      # The check that would have caught 2026-12-09 on the day it happened. /admin answers
-      # 307 whether or not the page behind it can read anything, which is why a Worker with
-      # no service-role key stayed green for 46 hours while every admin screen rendered
-      # «غير متاح» and the settings page threw. This calls the probe that reads one real row
-      # and requires a 200. The body is a boolean and a code, so printing it leaks nothing.
-      - name: Prove the admin Worker can read its data
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
-        run: |
-          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
-            echo "Cloudflare secrets are not set; nothing was deployed, so nothing to probe."
-            exit 0
-          fi
-          # A missing secret must fail here, by name, instead of sending an empty header and
-          # reading the 404 as a broken Worker. This is the check the old bypass plumbing
-          # never had: the value was never asserted to exist.
-          if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]; then
-            echo "::error::ADMIN_HEALTH_TOKEN is not set, so the probe cannot authenticate and would read as a 404."
-            exit 1
-          fi
-          code=000
-          for attempt in 1 2 3; do
-            code=$(curl -s -o /tmp/admin-data-health.json -w '%{http_code}' \
-              -H "x-zikr-health-token: ${ADMIN_HEALTH_TOKEN}" \
-              "https://zikrmediaofficial.dpdns.org/api/admin/data-health")
-            echo "admin data probe attempt $attempt: HTTP $code $(cat /tmp/admin-data-health.json 2>/dev/null)" | tee -a "$GITHUB_STEP_SUMMARY"
-            [ "$code" = "200" ] && break
-            sleep 10
-          done
-          if [ "$code" != "200" ]; then
-            echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
-            exit 1
-          fi
-
-      # Put the public surface back for the public build. .open-next is untracked,
-      # so the admin deploy above keeps the build it already used.
       - name: Restore the full tree for the public build
         run: |
           git checkout -- .
@@ -427,6 +313,141 @@ jobs:
       # unstyled. Fetch the admin build's own stylesheets from the public Worker and require
       # 200. Measured on the workers.dev hostname, because the custom domain sits behind Bot
       # Fight Mode and hands a runner a challenge page instead of the asset.
+      # Both Workers or neither, and in this order: the public Worker carries the asset set
+      # (its own chunks plus the admin build's, merged above), so deploying it first means
+      # every chunk an admin page can ask for already exists. Deploying the admin Worker
+      # first was the window in which /admin answered the error boundary with a
+      # ChunkLoadError: its HTML referenced chunks the public Worker had not shipped yet.
+      - name: Restore the admin build for its deploy
+        run: |
+          rm -rf .open-next
+          cp -a "$RUNNER_TEMP/admin-open-next" .open-next
+          test -f .open-next/worker.js
+          echo "restored the admin build for deploy" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy the admin worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Cloudflare secrets are not set; skipping the admin worker."
+            exit 0
+          fi
+          set -o pipefail
+          npx wrangler deploy -c wrangler.admin.jsonc --tag "$GITHUB_SHA" --message "deploy ${GITHUB_SHA:0:12}" 2>&1 | tee /tmp/wrangler-admin.log
+          if ! grep -q "Deployed zikr-admin" /tmp/wrangler-admin.log; then
+            echo "::error::wrangler did not report a deploy of the admin worker; see the log above"
+            exit 1
+          fi
+          sleep 10
+          code=$(curl -s -o /dev/null -w '%{http_code}' https://zikrmediaofficial.dpdns.org/admin)
+          echo "admin status after route attach: $code" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$code" = "404" ] || [ "$code" -ge 500 ]; then
+            echo "::error::the admin worker did not serve /admin; removing its routes so the public worker keeps serving it"
+            node scripts/remove-admin-routes.mjs
+            exit 1
+          fi
+
+      # The admin Worker serves every /admin* page, and those pages read through the
+      # service-role REST helper because RLS is what stops a public read. Without the key
+      # every admin read fails closed: on 2026-12-11 /admin/settings answered
+      # «ADMIN ERROR … مرجع الخطأ 3871462246» and the dashboard had been showing
+      # «حالة البيانات: جزئية» since the split, because zikr-admin carried only
+      # ZIKR_SECRETS_KEY while its sibling carried the whole set. Provisioned here, the way
+      # the assistant key is provisioned on zikr below, so a rebuilt Worker cannot come back
+      # without it.
+      - name: Provision the admin Worker's service-role key
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "Cloudflare secrets are not set; skipping the admin service-role key."
+            exit 0
+          fi
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "::error::SUPABASE_SERVICE_ROLE_KEY is not set, so every admin page would fail its reads."
+            exit 1
+          fi
+          secret_name="SUPABASE_SERVICE_ROLE_KEY"
+          jq -n --arg name "$secret_name" --arg v "$SUPABASE_SERVICE_ROLE_KEY" \
+            '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-service-role.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/admin-service-role.json > /tmp/admin-service-role-response.json
+          rm -f /tmp/admin-service-role.json
+          if ! jq -e '.success == true' /tmp/admin-service-role-response.json > /dev/null; then
+            echo "::error::the admin Worker did not accept the service-role key."
+            jq -r '.errors[]?.message' /tmp/admin-service-role-response.json
+            exit 1
+          fi
+          echo "SUPABASE_SERVICE_ROLE_KEY is set on the zikr-admin worker."
+          # The probe's own secret, ADMIN_HEALTH_TOKEN, provisioned onto the admin Worker
+          # under the same name the step and the route read. It is not an edge bypass and
+          # has no Cloudflare rule behind it: it exists only so the deploy can call
+          # /api/admin/data-health and require a 200. Rotate it by setting a new repository
+          # secret of that name; this step re-provisions the Worker with the new value on
+          # the next deploy, and nothing else needs changing.
+          if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]; then
+            echo "::error::ADMIN_HEALTH_TOKEN is not set, so the admin data probe has no shared secret."
+            exit 1
+          fi
+          secret_name="ADMIN_HEALTH_TOKEN"
+          jq -n --arg name "$secret_name" --arg v "$ADMIN_HEALTH_TOKEN" '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-health-token.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/admin-health-token.json > /tmp/admin-health-token-response.json
+          rm -f /tmp/admin-health-token.json
+          if ! jq -e '.success == true' /tmp/admin-health-token-response.json > /dev/null; then
+            echo "::error::the admin Worker did not accept the health token."
+            jq -r '.errors[]?.message' /tmp/admin-health-token-response.json
+            exit 1
+          fi
+          echo "ADMIN_HEALTH_TOKEN is set on the zikr-admin worker."
+
+      # The check that would have caught 2026-12-09 on the day it happened. /admin answers
+      # 307 whether or not the page behind it can read anything, which is why a Worker with
+      # no service-role key stayed green for 46 hours while every admin screen rendered
+      # «غير متاح» and the settings page threw. This calls the probe that reads one real row
+      # and requires a 200. The body is a boolean and a code, so printing it leaks nothing.
+      - name: Prove the admin Worker can read its data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "Cloudflare secrets are not set; nothing was deployed, so nothing to probe."
+            exit 0
+          fi
+          # A missing secret must fail here, by name, instead of sending an empty header and
+          # reading the 404 as a broken Worker. This is the check the old bypass plumbing
+          # never had: the value was never asserted to exist.
+          if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]; then
+            echo "::error::ADMIN_HEALTH_TOKEN is not set, so the probe cannot authenticate and would read as a 404."
+            exit 1
+          fi
+          code=000
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /tmp/admin-data-health.json -w '%{http_code}' \
+              -H "x-zikr-health-token: ${ADMIN_HEALTH_TOKEN}" \
+              "https://zikrmediaofficial.dpdns.org/api/admin/data-health")
+            echo "admin data probe attempt $attempt: HTTP $code $(cat /tmp/admin-data-health.json 2>/dev/null)" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$code" = "200" ] && break
+            sleep 10
+          done
+          if [ "$code" != "200" ]; then
+            echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
+            exit 1
+          fi
+
+      # Put the public surface back for the public build. .open-next is untracked,
+      # so the admin deploy above keeps the build it already used.
       - name: Prove the admin panel's stylesheets resolve
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
