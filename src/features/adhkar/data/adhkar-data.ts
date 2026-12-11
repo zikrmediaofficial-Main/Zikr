@@ -1,0 +1,333 @@
+/**
+ * The supplications, with the published English where one exists.
+ *
+ * The Arabic is the record and is never replaced. `textEn` is only filled in where the
+ * Arabic on this site is the same supplication as the entry in Hisn al-Muslim (Fortress
+ * of the Muslim) as published on sunnah.com; the text is that edition's, not a
+ * translation written for this page, and `enSource` points at the entry. Where the
+ * site's Arabic is an abridged form, or the phrase appears in several Hisn entries,
+ * `textEn` stays null and the English page says the translation is not available yet
+ * rather than showing English that says more or less than the Arabic beside it.
+ */
+export type AdhkarItem = {
+  text: string;
+  textEn: string | null;
+  enSource: { label: string; url: string } | null;
+  count: number;
+  reward: string;
+  source: string | null;
+  sourceUrl: string | null;
+};
+
+export type AdhkarCategoryKey = 'morning' | 'evening' | 'sleep' | 'wakeup' | 'afterPrayer';
+
+export type AdhkarCategory = {
+  title: string;
+  titleEn: string;
+  items: AdhkarItem[];
+};
+
+export const ADHKAR_CATEGORY_KEYS: AdhkarCategoryKey[] = ['morning', 'evening', 'sleep', 'wakeup', 'afterPrayer'];
+
+export const adhkarData: Record<AdhkarCategoryKey, AdhkarCategory> = {
+  morning: {
+    title: "أذكار الصباح",
+    titleEn: "Morning remembrance",
+    items: [
+      {
+        text: "أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "من قالها حين يصبح فقد شكر يومه",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ",
+        textEn: "Allāhumma anta Rabbī lā ilāha illā ant, khalaqtanī wa anā `abduk, wa anā `alā `ahdika wa wa`dika mastaṭa`t, a`ūdhu bika min sharri mā ṣana`t, abū'u laka bi ni`matika `alay, wa abū'u bidhanbī faghfir lī fa'innahu lā yaghfirudh-dhunūba illā ant. O Allah, You are my Lord, there is none worthy of worship but You. You created me and I am your slave. I keep Your covenant, and my pledge to You so far as I am able. I seek refuge in You from the evil of what I have done. I admit to Your blessings upon me, and I admit to my misdeeds. Forgive me, for there is none who may forgive sins but You.",
+        enSource: {"label": "Hisn al-Muslim 79 — sunnah.com", "url": "https://sunnah.com/hisn/80"},
+        count: 1,
+        reward: "من قاله موقنًا به في النهار ثم مات قبل المساء، أو في الليل ثم مات قبل الصباح، ورد في الحديث أنه من أهل الجنة",
+        source: "صحيح البخاري 6306",
+        sourceUrl: "https://sunnah.com/bukhari:6306",
+      },
+      {
+        text: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
+        textEn: "Subḥānallāhi wa biḥamdih. Glory is to Allah and praise is to Him. (Recite one hundred times in Arabic).",
+        enSource: {"label": "Hisn al-Muslim 91 — sunnah.com", "url": "https://sunnah.com/hisn/92"},
+        count: 100,
+        reward: "من قالها مئة مرة في اليوم حُطّت خطاياه وإن كانت مثل زبد البحر",
+        source: "صحيح البخاري 6405",
+        sourceUrl: "https://sunnah.com/bukhari:6405",
+      },
+      {
+        text: "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+        textEn: null,
+        enSource: null,
+        count: 100,
+        reward: "كانت له عدل عشر رقاب، وكتبت له مئة حسنة، ومحيت عنه مئة سيئة",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ",
+        textEn: "A`ūdhu bikalimāti-llāhit-tāmmāti min sharri mā khalaq. I seek refuge in the Perfect Words of Allah from the evil of what He has created. (Recite three times in Arabic in the evening.)",
+        enSource: {"label": "Hisn al-Muslim 97 — sunnah.com", "url": "https://sunnah.com/hisn/98"},
+        count: 3,
+        reward: "لم يضره شيء في ذلك اليوم",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
+        textEn: "Bismillāhi ‘l-ladhī lā yaḍurru ma`a-smihi shay'un fil-'arḍi wa lā fis-samā' wa huwas-Samī `ul-`Alīm. In the Name of Allah, Who with His Name nothing can cause harm in the earth nor in the heavens, and He is the All-Hearing, the All-Knowing. (Recite three times in Arabic).",
+        enSource: {"label": "Hisn al-Muslim 86 — sunnah.com", "url": "https://sunnah.com/hisn/87"},
+        count: 3,
+        reward: "ورد في الحديث أن من قاله ثلاث مرات صباحًا ومساءً لم يضره شيء",
+        source: "سنن أبي داود 5088",
+        sourceUrl: "https://sunnah.com/abudawud:5088",
+      },
+    ],
+  },
+  evening: {
+    title: "أذكار المساء",
+    titleEn: "Evening remembrance",
+    items: [
+      {
+        text: "أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "كان النبي ﷺ لا يدعها صباحاً ومساءً",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَأَعُوذُ بِكَ مِنَ الْعَجْزِ وَالْكَسَلِ، وَأَعُوذُ بِكَ مِنَ الْجُبْنِ وَالْبُخْلِ، وَأَعُوذُ بِكَ مِنْ غَلَبَةِ الدَّيْنِ وَقَهْرِ الرِّجَالِ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
+        textEn: "Bismillāhi ‘l-ladhī lā yaḍurru ma`a-smihi shay'un fil-'arḍi wa lā fis-samā' wa huwas-Samī `ul-`Alīm. In the Name of Allah, Who with His Name nothing can cause harm in the earth nor in the heavens, and He is the All-Hearing, the All-Knowing. (Recite three times in Arabic).",
+        enSource: {"label": "Hisn al-Muslim 86 — sunnah.com", "url": "https://sunnah.com/hisn/87"},
+        count: 3,
+        reward: "ورد في الحديث أن من قاله ثلاث مرات صباحًا ومساءً لم يضره شيء",
+        source: "سنن أبي داود 5088",
+        sourceUrl: "https://sunnah.com/abudawud:5088",
+      },
+      {
+        text: "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْجُبْنِ وَالْبُخْلِ، وَضَلَعِ الدَّيْنِ، وَغَلَبَةِ الرِّجَالِ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "",
+        source: "صحيح البخاري 6369",
+        sourceUrl: "https://sunnah.com/bukhari:6369",
+      },
+      {
+        text: "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ",
+        textEn: "A`ūdhu bikalimāti-llāhit-tāmmāti min sharri mā khalaq. I seek refuge in the Perfect Words of Allah from the evil of what He has created. (Recite three times in Arabic in the evening.)",
+        enSource: {"label": "Hisn al-Muslim 97 — sunnah.com", "url": "https://sunnah.com/hisn/98"},
+        count: 3,
+        reward: "لم يضره شيء في تلك الليلة",
+        source: null,
+        sourceUrl: null,
+      },
+    ],
+  },
+  sleep: {
+    title: "أذكار النوم",
+    titleEn: "Before sleep",
+    items: [
+      {
+        text: "بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا",
+        textEn: "Bismika Allāhumma amūtu wa aḥyā. In Your Name, O Allah, I die and I live.",
+        enSource: {"label": "Hisn al-Muslim 105 — sunnah.com", "url": "https://sunnah.com/hisn/106"},
+        count: 1,
+        reward: "",
+        source: "صحيح البخاري 6324",
+        sourceUrl: "https://sunnah.com/bukhari:6324",
+      },
+      {
+        text: "اللَّهُمَّ قِنِي عَذَابَكَ يَوْمَ تَبْعَثُ عِبَادَكَ",
+        textEn: "Allāhumma qinī `adhābaka yawma tab`athu `ibādak. O Allah,1 save me from Your punishment on the Day that You resurrect Your slaves.2",
+        enSource: {"label": "Hisn al-Muslim 104 — sunnah.com", "url": "https://sunnah.com/hisn/105"},
+        count: 3,
+        reward: "",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "سُبْحَانَ اللَّهِ (33) وَالْحَمْدُ لِلَّهِ (33) وَاللَّهُ أَكْبَرُ (34)",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "خير لكما من خادم",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "آية الكرسي: اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ...",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "لا يقربك شيطان حتى تصبح",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "قُلْ هُوَ اللَّهُ أَحَدٌ، والمعوذتين",
+        textEn: null,
+        enSource: null,
+        count: 3,
+        reward: "تكفيك من كل شيء",
+        source: null,
+        sourceUrl: null,
+      },
+    ],
+  },
+  wakeup: {
+    title: "أذكار الاستيقاظ",
+    titleEn: "On waking",
+    items: [
+      {
+        text: "الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ",
+        textEn: "Alḥamdu lillāhil-ladhī 'aḥyānā ba`da mā 'amātanā wa 'ilayhin-nushūr. Praise is to Allah Who gives us life after He has caused us to die and to Him is the return.",
+        enSource: {"label": "Hisn al-Muslim 1 — sunnah.com", "url": "https://sunnah.com/hisn/1"},
+        count: 1,
+        reward: "",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ، سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "غفرت ذنوبه وإن كانت مثل زبد البحر",
+        source: null,
+        sourceUrl: null,
+      },
+    ],
+  },
+  afterPrayer: {
+    title: "أذكار بعد الصلاة",
+    titleEn: "After the prayer",
+    items: [
+      {
+        text: "أَسْتَغْفِرُ اللَّهَ",
+        textEn: null,
+        enSource: null,
+        count: 3,
+        reward: "",
+        source: "صحيح مسلم 591",
+        sourceUrl: "https://sunnah.com/muslim:591",
+      },
+      {
+        text: "اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "",
+        source: "صحيح مسلم 591",
+        sourceUrl: "https://sunnah.com/muslim:591",
+      },
+      {
+        text: "سُبْحَانَ اللَّهِ",
+        textEn: null,
+        enSource: null,
+        count: 33,
+        reward: "",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "الْحَمْدُ لِلَّهِ",
+        textEn: null,
+        enSource: null,
+        count: 33,
+        reward: "",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "اللَّهُ أَكْبَرُ",
+        textEn: null,
+        enSource: null,
+        count: 33,
+        reward: "",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "تمام المئة",
+        source: null,
+        sourceUrl: null,
+      },
+      {
+        text: "اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "",
+        source: "سنن أبي داود 1522",
+        sourceUrl: "https://sunnah.com/abudawud:1522",
+      },
+      {
+        text: "اللَّهُمَّ لَا مَانِعَ لِمَا أَعْطَيْتَ وَلَا مُعْطِيَ لِمَا مَنَعْتَ وَلَا يَنْفَعُ ذَا الْجَدِّ مِنْكَ الْجَدُّ",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "",
+        source: "صحيح البخاري — sunnah.com/bukhari/10/236",
+        sourceUrl: null,
+      },
+      {
+        text: "آية الكرسي",
+        textEn: null,
+        enSource: null,
+        count: 1,
+        reward: "لم يمنعه من دخول الجنة إلا الموت",
+        source: null,
+        sourceUrl: null,
+      },
+    ],
+  },
+};
