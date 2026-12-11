@@ -1,6 +1,6 @@
 import { DUA_CANONICAL_SLUG, getDuaGuide } from "@/features/dua/data/dua-guides";
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { cache } from 'react';
 import { Container } from '@/components/ui/container';
 import { getDuaBySlug } from '@/features/dua/services/dua';

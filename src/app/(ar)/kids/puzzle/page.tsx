@@ -4,7 +4,7 @@ import { useState, useCallback } from 'react';
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 type Puzzle = {
   id: string;

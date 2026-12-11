@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { getVideoBySlug } from '@/features/videos/services/videos';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';

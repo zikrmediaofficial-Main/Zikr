@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { Button } from '@/components/ui/button';
 import { useEffect, useRef, useState, useTransition } from 'react';

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Headphones, Mic, Pause, Play, ShieldCheck, Square, Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
