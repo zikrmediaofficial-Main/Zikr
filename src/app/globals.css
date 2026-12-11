@@ -649,6 +649,14 @@ footer {
   --surface-gold: 116, 85, 26;
 }
 
+/* A light surface inside a dark panel: the cards on the kids hero are white rows on a
+   dark gradient, and their text has to be ink. This is the contract in miniature — the
+   surface that owns the text declares which foreground it wants. */
+#main-content .surface-light {
+  --surface-ink: 18, 33, 28;
+  --surface-gold: 116, 85, 26;
+}
+
 #main-content .on-dark {
   --surface-ink: 246, 240, 229;
   --surface-gold: 199, 168, 107;
