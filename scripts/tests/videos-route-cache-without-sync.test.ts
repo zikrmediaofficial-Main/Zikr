@@ -84,4 +84,27 @@ assert.match(fbProfile, /options\?\.cacheable \? PUBLIC_PROFILE_CACHE : undefine
 assert.match(fbPosts, /\.\.\.\(options\?\.cacheable \? PUBLIC_POSTS_CACHE : \{\}\)/);
 assert.match(videosService, /export async function getVideos\([\s\S]{0,120}options\?: \{ cacheable\?: boolean \}/, "the cache policy is opt-in, not a default");
 
+
+// 6. A static render must never schedule the sync: whether the window happened to be
+//    open at build time would otherwise decide whether the route prerenders.
+assert.match(
+  youtube,
+  /if \(process\.env\.NEXT_PHASE === "phase-production-build"\) return;/,
+  "the deferred sync must be skipped during the build phase",
+);
+
+// 7. The hub's kids cross-list read is part of the same render and must follow the
+//    same opt-in, or Next sees a revalidate: 0 fetch and marks the route dynamic.
+const videosServiceSource = videosService;
+assert.match(
+  videosServiceSource,
+  /options\?\.cacheable \? PUBLIC_VIDEO_CACHE : \{ cache: "no-store" \}/,
+  "the kids cross-list read must honour the caller's cache policy",
+);
+assert.match(
+  videosServiceSource,
+  /getKidsGeneratedVideos\(safeLimit, options\)/,
+  "the hub must pass its cache policy down to the kids cross-list read",
+);
+
 console.log("videos-route-cache-without-sync: ok");

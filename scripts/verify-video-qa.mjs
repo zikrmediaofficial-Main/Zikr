@@ -30,7 +30,7 @@ for (const token of [
   "metadata->>audience.eq.general",
   "isGeneralAudienceVideoMetadata(row.metadata)",
   "const generalVideos: Video[] = renderableRows.map",
-  "getKidsGeneratedVideos(safeLimit)",
+  "getKidsGeneratedVideos(safeLimit, options)",
   "const publicVideos = [...combined.values()]",
   "publicVideos.length > 0",
 ]) {

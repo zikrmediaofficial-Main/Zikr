@@ -345,6 +345,10 @@ export async function getYoutubeSyncHealth(): Promise<YoutubeSyncHealth> {
  * to attach to and the next request picks the sync up.
  */
 function scheduleYoutubeFeedSync(maxResults: number): void {
+  // Never schedule during the build: a static render has no response to attach to,
+  // and whether the sync window happened to be open would otherwise decide whether
+  // the route prerenders — a build that changes shape with the clock.
+  if (process.env.NEXT_PHASE === "phase-production-build") return;
   try {
     after(() => syncYoutubeFeed(maxResults).catch(() => undefined));
   } catch {
