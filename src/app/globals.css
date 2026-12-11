@@ -1307,3 +1307,98 @@ footer {
 #main-content .kids-hud .text-yellow-100 {
   color: #8a5a10 !important;
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   لوحة الإدارة — the control panel's surface contract.
+
+   The admin was designed dark: cream type, black washes, gold accents. The
+   «نور» migration remapped those utilities to paper inside #main-content, and
+   the admin renders inside that scope (root-document wraps every route in
+   SiteShell), so its cards became white while its dark-theme type became ink.
+   What the migration does not touch is the plain Tailwind palette the admin
+   also uses for status. Measured against the paper under those cards:
+   amber-100 1.11:1, amber-200 1.25:1, emerald-200 1.28:1, sky-200 1.33:1,
+   red-300 1.90:1. Those numbers are not "faint", they are unreadable, and they
+   are on the queue counts, the connection states and the data-source badges.
+
+   This block gives the admin one status vocabulary and maps the old palette
+   names onto it, so a screen is fixed by the class it already uses instead of
+   by editing a hundred files. Every rule is scoped to .admin-surface, which
+   only the admin layout sets, so nothing here reaches the public site or the
+   kids room.
+   ───────────────────────────────────────────────────────────────────────── */
+
+.admin-surface {
+  --admin-ok: #0b5f46;
+  --admin-warn: #7a4e00;
+  --admin-danger: #992222;
+  --admin-info: #18547c;
+  --admin-muted: #46564f;
+}
+
+/* The sheet the cards sit on. #main-content turns the layout's dark green root
+   into a white page; sunk paper puts the cards back in front of the page and
+   matches the reading surface the rest of the site uses. */
+#main-content .admin-surface {
+  background-color: var(--paper-sunk, #f3ecdd) !important;
+}
+
+/* Status type, measured on --paper: ok 7.17:1, warn 6.74:1, danger 7.54:1,
+   info 7.56:1, muted 7.27:1. */
+.admin-surface [class*="text-emerald-"],
+.admin-surface [class*="text-green-"],
+.admin-surface [class*="text-teal-"],
+.admin-surface [class*="text-lime-"] {
+  color: var(--admin-ok) !important;
+}
+
+.admin-surface [class*="text-amber-"],
+.admin-surface [class*="text-yellow-"],
+.admin-surface [class*="text-orange-"] {
+  color: var(--admin-warn) !important;
+}
+
+.admin-surface [class*="text-red-"],
+.admin-surface [class*="text-rose-"] {
+  color: var(--admin-danger) !important;
+}
+
+.admin-surface [class*="text-sky-"],
+.admin-surface [class*="text-blue-"],
+.admin-surface [class*="text-cyan-"],
+.admin-surface [class*="text-indigo-"] {
+  color: var(--admin-info) !important;
+}
+
+.admin-surface [class*="text-slate-"],
+.admin-surface [class*="text-zinc-"],
+.admin-surface [class*="text-gray-"] {
+  color: var(--admin-muted) !important;
+}
+
+/* Tinted fills stay tints, but they are sized for a dark panel. Cap them so a
+   status chip reads as a chip on paper rather than as a slab of colour. */
+.admin-surface [class*="bg-emerald-4"],
+.admin-surface [class*="bg-emerald-5"],
+.admin-surface [class*="bg-green-4"],
+.admin-surface [class*="bg-teal-4"] {
+  background-color: rgba(11, 95, 70, 0.09) !important;
+}
+
+.admin-surface [class*="bg-amber-4"],
+.admin-surface [class*="bg-amber-5"],
+.admin-surface [class*="bg-yellow-4"] {
+  background-color: rgba(122, 78, 0, 0.10) !important;
+}
+
+.admin-surface [class*="bg-red-4"],
+.admin-surface [class*="bg-red-5"],
+.admin-surface [class*="bg-rose-4"] {
+  background-color: rgba(153, 34, 34, 0.09) !important;
+}
+
+.admin-surface [class*="bg-sky-4"],
+.admin-surface [class*="bg-blue-4"],
+.admin-surface [class*="bg-cyan-4"] {
+  background-color: rgba(24, 84, 124, 0.09) !important;
+}

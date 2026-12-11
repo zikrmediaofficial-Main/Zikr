@@ -4,49 +4,26 @@ import {
   ArrowUpLeft,
   BarChart3,
   CheckCircle2,
+  Clock3,
+  Eye,
   Globe2,
   Search,
   Share2,
-  Clock3,
   Users,
-  Eye,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getTrafficRevenueSnapshot } from "@/features/admin/services/traffic-revenue";
 import { getGa4ReportingStatusPresentation, getYoutubeAnalyticsStatusPresentation } from "@/features/admin/services/traffic-revenue-metrics";
+import { StatCard, StatGrid } from "@/features/admin/components/stat-card";
 
 const format = (value: number | null) =>
   value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn");
 
-
-
-function MetricCard({
-  label,
-  value,
-  note,
-  icon: Icon,
-}: {
-  label: string;
-  value: number | null;
-  note: string;
-  icon: typeof Activity;
-}) {
-  return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs text-brand-cream/55">{label}</p>
-          <p className="mt-3 text-2xl font-bold tabular-nums text-brand-cream">{format(value)}</p>
-          <p className="mt-1 text-xs leading-5 text-brand-cream/40">{note}</p>
-        </div>
-        <span className="rounded-xl border border-brand-gold/15 bg-brand-gold/10 p-2 text-brand-gold">
-          <Icon size={18} />
-        </span>
-      </div>
-    </Card>
-  );
-}
+/** The window each block covers, printed on the cards so a number never travels without it. */
+const OPS_PERIOD = "آخر ٢٤ ساعة / ٧ أيام · UTC";
+const GA4_PERIOD = "آخر ٢٨ يومًا مكتملة · توقيت خاصية GA4";
+const YT_PERIOD = "آخر ٢٨ يومًا · تقارير مالك القناة";
 
 export async function TrafficRevenuePanel({
   canManageYouTubeConnection,
@@ -95,39 +72,52 @@ export async function TrafficRevenuePanel({
         </div>
       </header>
 
-      <div className="space-y-3">
+      <section className="space-y-3" aria-labelledby="growth-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold text-brand-cream">مؤشرات النمو وتحقيق الدخل</h3>
+          <h3 id="growth-heading" className="font-bold text-brand-cream">مؤشرات النمو وتحقيق الدخل</h3>
           <span className="text-xs text-brand-cream/35">
             آخر قراءة: {new Date(snapshot.generatedAt).toLocaleString("ar-EG-u-nu-latn")}
           </span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard label="زيارات الموقع الحقيقية" value={null} note="يلزم اتصال تقارير GA4" icon={Globe2} />
-          <MetricCard label="مقالات منشورة" value={metrics.publishedArticles} note="عدد دقيق من قاعدة البيانات" icon={Search} />
-          <MetricCard label="فيديوهات منشورة" value={metrics.publishedVideos} note="عدد دقيق من قاعدة البيانات" icon={Share2} />
-          <MetricCard label="فيديوهات بانتظار إعادة المحاولة" value={metrics.videoRetryPending} note="لها موعد إعادة محاولة مسجل" icon={Clock3} />
-          <MetricCard label="متوسط رندر الفيديو (ث)" value={metrics.averageRenderDurationMs7d === null ? null : Math.round(metrics.averageRenderDurationMs7d / 1000)} note="متوسط آخر 7 أيام UTC" icon={Clock3} />
-        </div>
-      </div>
-
-
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold text-brand-cream">اتجاهات التشغيل — آخر 24 ساعة و7 أيام</h3>
-          <span className="text-[11px] text-brand-cream/35">كل الفترات محسوبة بتوقيت UTC حتى {snapshot.period.end}</span>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard label="طلبات فيديو خلال 24 ساعة" value={metrics.videoRequested24h} note="تاريخ إنشاء الطلب" icon={Activity} />
-          <MetricCard label="فيديوهات اكتملت خلال 24 ساعة" value={metrics.videoCompleted24h} note="من تاريخ آخر تحديث لطلب مكتمل" icon={CheckCircle2} />
-          <MetricCard label="طلبات فيديو خلال 7 أيام" value={metrics.videoRequested7d} note="تاريخ إنشاء الطلب" icon={Activity} />
-          <MetricCard label="فيديوهات اكتملت خلال 7 أيام" value={metrics.videoCompleted7d} note="من تاريخ آخر تحديث لطلب مكتمل" icon={CheckCircle2} />
-        </div>
+        <StatGrid>
+          <StatCard
+            label="زيارات الموقع الحقيقية"
+            value={null}
+            note="يلزم اتصال تقارير GA4"
+            period="GA4"
+            tone="info"
+            icon={Globe2}
+          />
+          <StatCard label="مقالات منشورة" value={metrics.publishedArticles} note="عدد دقيق من قاعدة البيانات" period="تراكمي" icon={Search} />
+          <StatCard label="فيديوهات منشورة" value={metrics.publishedVideos} note="عدد دقيق من قاعدة البيانات" period="تراكمي" icon={Share2} />
+          <StatCard label="فيديوهات بانتظار إعادة المحاولة" value={metrics.videoRetryPending} note="لها موعد إعادة محاولة مسجل" period="الآن" tone="warning" icon={Clock3} />
+          <StatCard
+            label="متوسط رندر الفيديو"
+            value={metrics.averageRenderDurationMs7d === null ? null : Math.round(metrics.averageRenderDurationMs7d / 1000)}
+            unit="ث"
+            note="متوسط آخر 7 أيام UTC"
+            period="٧ أيام · UTC"
+            icon={Clock3}
+          />
+        </StatGrid>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3" aria-labelledby="ops-trends-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold text-brand-cream">تحليلات زيارات الموقع — Google Analytics 4</h3>
+          <h3 id="ops-trends-heading" className="font-bold text-brand-cream">اتجاهات التشغيل — آخر 24 ساعة و7 أيام</h3>
+          <span className="text-[11px] text-brand-cream/35">كل الفترات محسوبة بتوقيت UTC حتى {snapshot.period.end}</span>
+        </div>
+        <StatGrid>
+          <StatCard label="طلبات فيديو خلال 24 ساعة" value={metrics.videoRequested24h} note="تاريخ إنشاء الطلب" period={OPS_PERIOD} icon={Activity} />
+          <StatCard label="فيديوهات اكتملت خلال 24 ساعة" value={metrics.videoCompleted24h} note="من تاريخ آخر تحديث لطلب مكتمل" period={OPS_PERIOD} tone="positive" icon={CheckCircle2} />
+          <StatCard label="طلبات فيديو خلال 7 أيام" value={metrics.videoRequested7d} note="تاريخ إنشاء الطلب" period={OPS_PERIOD} icon={Activity} />
+          <StatCard label="فيديوهات اكتملت خلال 7 أيام" value={metrics.videoCompleted7d} note="من تاريخ آخر تحديث لطلب مكتمل" period={OPS_PERIOD} tone="positive" icon={CheckCircle2} />
+        </StatGrid>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="ga4-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="ga4-heading" className="font-bold text-brand-cream">تحليلات زيارات الموقع — Google Analytics 4</h3>
           <Badge variant="outline" className={ga4Status.connected ? "border-emerald-400/20 text-emerald-200/80" : "border-amber-300/20 text-amber-100/75"}>
             {ga4Status.label}
           </Badge>
@@ -135,14 +125,21 @@ export async function TrafficRevenuePanel({
         {snapshot.ga4Analytics.status === "connected" ? (
           <>
             <p className="text-xs leading-5 text-brand-cream/45">آخر 28 يومًا مكتملة وفق المنطقة الزمنية لخاصية GA4؛ التحديث كل ساعة.</p>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <MetricCard label="المستخدمون النشطون" value={snapshot.ga4Analytics.activeUsers} note="GA4 Data API" icon={Users} />
-              <MetricCard label="الجلسات" value={snapshot.ga4Analytics.sessions} note="جلسات الموقع" icon={Activity} />
-              <MetricCard label="مشاهدات الصفحات" value={snapshot.ga4Analytics.pageViews} note="screenPageViews" icon={Eye} />
-              <MetricCard label="معدل التفاعل (%)" value={snapshot.ga4Analytics.engagementRate === null ? null : Number((snapshot.ga4Analytics.engagementRate * 100).toFixed(2))} note="معدل الجلسات المتفاعلة" icon={BarChart3} />
-              <MetricCard label="الأحداث" value={snapshot.ga4Analytics.events} note="إجمالي الأحداث المسجلة" icon={CheckCircle2} />
-              <MetricCard label="الأحداث الرئيسية" value={snapshot.ga4Analytics.keyEvents} note="Key events في GA4" icon={CheckCircle2} />
-            </div>
+            <StatGrid>
+              <StatCard label="المستخدمون النشطون" value={snapshot.ga4Analytics.activeUsers} note="GA4 Data API" period={GA4_PERIOD} icon={Users} />
+              <StatCard label="الجلسات" value={snapshot.ga4Analytics.sessions} note="جلسات الموقع" period={GA4_PERIOD} icon={Activity} />
+              <StatCard label="مشاهدات الصفحات" value={snapshot.ga4Analytics.pageViews} note="screenPageViews" period={GA4_PERIOD} icon={Eye} />
+              <StatCard
+                label="معدل التفاعل"
+                value={snapshot.ga4Analytics.engagementRate === null ? null : Number((snapshot.ga4Analytics.engagementRate * 100).toFixed(2))}
+                unit="%"
+                note="معدل الجلسات المتفاعلة"
+                period={GA4_PERIOD}
+                icon={BarChart3}
+              />
+              <StatCard label="الأحداث" value={snapshot.ga4Analytics.events} note="إجمالي الأحداث المسجلة" period={GA4_PERIOD} icon={CheckCircle2} />
+              <StatCard label="الأحداث الرئيسية" value={snapshot.ga4Analytics.keyEvents} note="Key events في GA4" period={GA4_PERIOD} tone="positive" icon={CheckCircle2} />
+            </StatGrid>
             <div className="grid gap-4 xl:grid-cols-2">
               <Card className="p-5">
                 <h4 className="font-semibold text-brand-gold">قنوات الزيارات</h4>
@@ -188,9 +185,9 @@ export async function TrafficRevenuePanel({
         )}
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3" aria-labelledby="yt-analytics-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold text-brand-cream">تحليلات قناة YouTube</h3>
+          <h3 id="yt-analytics-heading" className="font-bold text-brand-cream">تحليلات قناة YouTube</h3>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className={snapshot.integrations.youtubeAnalyticsConnected ? "border-emerald-400/20 text-emerald-200/80" : "border-amber-300/20 text-amber-100/75"}>
               {youtubeAnalyticsStatus.label}
@@ -202,21 +199,24 @@ export async function TrafficRevenuePanel({
             ) : null}
           </div>
         </div>
+        <p className="text-xs leading-6 text-brand-cream/45">
+          الربط يمنح ثلاث صلاحيات معًا: رفع الفيديو (youtube.upload)، وقراءة القناة (youtube.readonly)، وقراءة التقارير (yt-analytics.readonly). إعادة الربط تستبدل التوكن الحالي ولا تمسّ الطابور.
+        </p>
         {snapshot.youtubeAnalytics.status === "connected" ? (
           <>
             <p className="text-xs leading-5 text-brand-cream/45">
               الفترة: {snapshot.youtubeAnalytics.startDate} إلى {snapshot.youtubeAnalytics.endDate}. تُحدّث البيانات كل ساعة.
             </p>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <MetricCard label="مشاهدات YouTube" value={snapshot.youtubeAnalytics.views} note="تقارير مالك القناة" icon={Eye} />
-              <MetricCard label="ساعات المشاهدة" value={snapshot.youtubeAnalytics.estimatedMinutesWatched === null ? null : Math.round(snapshot.youtubeAnalytics.estimatedMinutesWatched / 60)} note="من إجمالي دقائق المشاهدة" icon={Clock3} />
-              <MetricCard label="متوسط مدة المشاهدة (ث)" value={snapshot.youtubeAnalytics.averageViewDurationSeconds} note="متوسط القناة خلال الفترة" icon={Activity} />
-              <MetricCard label="نسبة المشاهدة المتوسطة (%)" value={snapshot.youtubeAnalytics.averageViewPercentage} note="متوسط نسبة الفيديو المشاهدة" icon={BarChart3} />
-              <MetricCard label="المشتركون المكتسبون" value={snapshot.youtubeAnalytics.subscribersGained} note="خلال الفترة المحددة" icon={Users} />
-              <MetricCard label="المشتركون المفقودون" value={snapshot.youtubeAnalytics.subscribersLost} note="خلال الفترة المحددة" icon={Users} />
-              <MetricCard label="الإعجابات" value={snapshot.youtubeAnalytics.likes} note="تفاعل على فيديوهات القناة" icon={CheckCircle2} />
-              <MetricCard label="المشاركات" value={snapshot.youtubeAnalytics.shares} note="مشاركة فيديوهات القناة" icon={Share2} />
-            </div>
+            <StatGrid>
+              <StatCard label="مشاهدات YouTube" value={snapshot.youtubeAnalytics.views} note="تقارير مالك القناة" period={YT_PERIOD} icon={Eye} />
+              <StatCard label="ساعات المشاهدة" value={snapshot.youtubeAnalytics.estimatedMinutesWatched === null ? null : Math.round(snapshot.youtubeAnalytics.estimatedMinutesWatched / 60)} unit="ساعة" note="من إجمالي دقائق المشاهدة" period={YT_PERIOD} icon={Clock3} />
+              <StatCard label="متوسط مدة المشاهدة" value={snapshot.youtubeAnalytics.averageViewDurationSeconds} unit="ث" note="متوسط القناة خلال الفترة" period={YT_PERIOD} icon={Activity} />
+              <StatCard label="نسبة المشاهدة المتوسطة" value={snapshot.youtubeAnalytics.averageViewPercentage} unit="%" note="متوسط نسبة الفيديو المشاهدة" period={YT_PERIOD} icon={BarChart3} />
+              <StatCard label="المشتركون المكتسبون" value={snapshot.youtubeAnalytics.subscribersGained} note="خلال الفترة المحددة" period={YT_PERIOD} tone="positive" icon={Users} />
+              <StatCard label="المشتركون المفقودون" value={snapshot.youtubeAnalytics.subscribersLost} note="خلال الفترة المحددة" period={YT_PERIOD} tone="warning" icon={Users} />
+              <StatCard label="الإعجابات" value={snapshot.youtubeAnalytics.likes} note="تفاعل على فيديوهات القناة" period={YT_PERIOD} tone="positive" icon={CheckCircle2} />
+              <StatCard label="المشاركات" value={snapshot.youtubeAnalytics.shares} note="مشاركة فيديوهات القناة" period={YT_PERIOD} icon={Share2} />
+            </StatGrid>
             {snapshot.youtubeAnalytics.trafficSources ? (
               <Card className="p-5">
                 <h4 className="font-semibold text-brand-gold">مصادر الزيارات إلى فيديوهات القناة</h4>
@@ -242,34 +242,42 @@ export async function TrafficRevenuePanel({
         )}
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="font-bold text-brand-gold">حالة مصادر البيانات</h3>
-            <Badge variant="outline">التكاملات</Badge>
-          </div>
-          <div className="mt-4 divide-y divide-brand-gold/10">
-            <div className="flex items-start justify-between gap-3 py-3">
-              <div>
-                <p className="font-semibold text-brand-cream">Google Analytics 4</p>
-                <p className="mt-1 text-xs leading-5 text-brand-cream/45">
-                  {ga4Status.measurementDescription}
-                </p>
-                <p className="mt-1 text-xs leading-5 text-brand-cream/45">{ga4Status.description}
-                </p>
-              </div>
-              <Badge variant="outline" className={"shrink-0 " + (ga4Status.connected ? "border-emerald-400/20 text-emerald-200/80" : "border-amber-300/20 text-amber-100/75")}>{ga4Status.label}</Badge>
+      <Card className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="font-bold text-brand-gold">حالة مصادر البيانات</h3>
+          <Badge variant="outline">التكاملات</Badge>
+        </div>
+        {/* Every source this panel reads, in one list. It used to show GA4 alone under a
+            plural heading, inside a two-column grid, so half the row was empty and the
+            YouTube source it also reads was missing from its own status list. */}
+        <div className="mt-4 divide-y divide-brand-gold/10">
+          <div className="flex items-start justify-between gap-3 py-3">
+            <div>
+              <p className="font-semibold text-brand-cream">Google Analytics 4</p>
+              <p className="mt-1 text-xs leading-5 text-brand-cream/45">{ga4Status.measurementDescription}</p>
+              <p className="mt-1 text-xs leading-5 text-brand-cream/45">{ga4Status.description}</p>
             </div>
+            <Badge variant="outline" className={"shrink-0 " + (ga4Status.connected ? "border-emerald-400/20 text-emerald-200/80" : "border-amber-300/20 text-amber-100/75")}>{ga4Status.label}</Badge>
           </div>
-          {snapshot.unavailable.length > 0 ? (
-            <p role="status" className="mt-3 text-xs leading-6 text-amber-100/65">
-              تعذر قراءة: {snapshot.unavailable.join("، ")}. عُرضت كبيانات غير متاحة بدلًا من أصفار غير مؤكدة.
-            </p>
-          ) : null}
-        </Card>
-
-
-      </div>
+          <div className="flex items-start justify-between gap-3 py-3">
+            <div>
+              <p className="font-semibold text-brand-cream">YouTube Analytics</p>
+              <p className="mt-1 text-xs leading-5 text-brand-cream/45">
+                {snapshot.integrations.youtubeAnalyticsConnected
+                  ? "يقرأ التقارير بتوكن مالك القناة عبر yt-analytics.readonly."
+                  : "غير مربوط: لا تُقرأ تقارير القناة حتى يكتمل التفويض."}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-brand-cream/45">{youtubeAnalyticsStatus.description}</p>
+            </div>
+            <Badge variant="outline" className={"shrink-0 " + (snapshot.integrations.youtubeAnalyticsConnected ? "border-emerald-400/20 text-emerald-200/80" : "border-amber-300/20 text-amber-100/75")}>{youtubeAnalyticsStatus.label}</Badge>
+          </div>
+        </div>
+        {snapshot.unavailable.length > 0 ? (
+          <p role="status" className="mt-3 text-xs leading-6 text-amber-100/65">
+            تعذر قراءة: {snapshot.unavailable.join("، ")}. عُرضت كبيانات غير متاحة بدلًا من أصفار غير مؤكدة.
+          </p>
+        ) : null}
+      </Card>
 
       <Card className="p-5">
         <h3 className="font-bold text-brand-gold">مراكز التشغيل الحالية</h3>

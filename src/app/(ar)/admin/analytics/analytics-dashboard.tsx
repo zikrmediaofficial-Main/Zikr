@@ -3,6 +3,7 @@ import { Activity, ArrowUpLeft, BarChart3, CheckCircle2, Clock3, Eye, Users } fr
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { AdminAnalytics } from "@/features/admin/services/analytics";
+import { StatCard, StatGrid, type StatTone } from "@/features/admin/components/stat-card";
 
 const format = (value: number | null) =>
   value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn");
@@ -32,16 +33,26 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
     ...contentStats.map((item) => (item.value === null ? 0 : item.value)),
     1,
   );
-  const metrics = [
-    { label: "المستخدمون المسجلون", value: data.userCount, note: "إجمالي الحسابات", icon: Users, tone: "gold" },
-    { label: "مستخدمون نفذوا إجراءً", value: data.activeUsers, note: "من آخر 500 عملية تدقيق خلال 7 أيام", icon: Activity, tone: "emerald" },
-    { label: "زيارات لوحة التحكم", value: data.dashboardVisits, note: "آخر 7 أيام · حتى 500 سجل", icon: Eye, tone: "sky" },
+  // Every card carries the window it covers, so a number never travels to the
+  // owner without saying what period it belongs to.
+  const metrics: Array<{
+    label: string;
+    value: number | null;
+    note: string;
+    period: string;
+    icon: typeof Users;
+    tone: StatTone;
+  }> = [
+    { label: "المستخدمون المسجلون", value: data.userCount, note: "إجمالي الحسابات", period: "تراكمي", icon: Users, tone: "neutral" },
+    { label: "مستخدمون نفذوا إجراءً", value: data.activeUsers, note: "من آخر 500 عملية تدقيق خلال 7 أيام", period: "٧ أيام · عينة ٥٠٠", icon: Activity, tone: "positive" },
+    { label: "زيارات لوحة التحكم", value: data.dashboardVisits, note: "آخر 7 أيام · حتى 500 سجل", period: "٧ أيام · عينة ٥٠٠", icon: Eye, tone: "info" },
     {
       label: "مشاهدات أعلى مقال",
       value: data.topArticlesAvailable ? (data.topArticles[0]?.views ?? 0) : null,
       note: data.topArticlesAvailable ? (data.topArticles[0]?.title ?? "لا توجد مقالات منشورة") : "تعذر تحميل بيانات المقالات",
+      period: "أعلى مقال منشور",
       icon: BarChart3,
-      tone: "amber",
+      tone: "warning",
     },
   ];
 
@@ -70,33 +81,21 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
         Window: last 7 days from {data.periodStart.slice(0, 10)} · Generated {data.generatedAt.slice(0, 16).replace("T", " ")} UTC · cached up to 30s
       </p>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="مؤشرات المنصة">
-        {metrics.map(({ label, value, note, icon: Icon, tone }) => (
-          <Card key={label} className="relative overflow-hidden p-5">
-            <div
-              className={
-                "absolute inset-x-0 top-0 h-1 " +
-                (tone === "emerald"
-                  ? "bg-emerald-400"
-                  : tone === "sky"
-                    ? "bg-sky-400"
-                    : tone === "amber"
-                      ? "bg-amber-300"
-                      : "bg-brand-gold")
-              }
+      <section className="space-y-2" aria-label="مؤشرات المنصة">
+        <StatGrid>
+          {metrics.map(({ label, value, note, period, icon, tone }) => (
+            <StatCard
+              key={label}
+              label={label}
+              value={value}
+              note={note}
+              period={period}
+              tone={tone}
+              icon={icon}
+              size="hero"
             />
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-brand-cream/55">{label}</p>
-                <p className="mt-3 text-3xl font-bold tabular-nums text-brand-cream">{format(value)}</p>
-                <p className="mt-1 line-clamp-2 text-xs text-brand-cream/45">{note}</p>
-              </div>
-              <span className="rounded-xl border border-brand-gold/15 bg-brand-gold/10 p-2 text-brand-gold">
-                <Icon size={17} />
-              </span>
-            </div>
-          </Card>
-        ))}
+          ))}
+        </StatGrid>
       </section>
 
       <section aria-labelledby="template-performance-heading">
