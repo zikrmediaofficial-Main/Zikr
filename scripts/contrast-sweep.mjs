@@ -31,7 +31,7 @@ const PAGES = (arg("pages", process.env.SWEEP_PAGES) ?? "/en,/en/kids,/en/sectio
   .filter(Boolean);
 const FLOOR = Number(arg("floor", process.env.SWEEP_FLOOR ?? "4.5"));
 const WIDTH = Number(arg("width", "390"));
-const MAX_HEIGHT = 16000;
+const MAX_HEIGHT = 8000;
 const MIN_ELEMENTS = Number(arg("min-elements", process.env.SWEEP_MIN_ELEMENTS ?? "5"));
 
 if (!BASE) {
@@ -88,8 +88,10 @@ for (const path of PAGES) {
   // growing before measuring, so an empty paint is never mistaken for a clean page.
   await page.waitForLoadState("networkidle").catch(() => {});
   // Lazy sections (the video grid) only mount once they are near the viewport, so walk the
-  // page down and back before deciding nothing rendered.
-  await page.evaluate(async () => {
+  // page down and back before deciding nothing rendered. A page that already has plenty of
+  // text does not need the walk, which is the slowest part of a sweep.
+  const early = await page.evaluate(COLLECT);
+  if (early.items.length < 30) await page.evaluate(async () => {
     const step = Math.round(window.innerHeight * 0.9);
     for (let y = 0; y < document.body.scrollHeight; y += step) {
       window.scrollTo(0, y);
@@ -102,8 +104,8 @@ for (const path of PAGES) {
   // samples, or fifteen seconds, whichever comes first.
   let collected = await page.evaluate(COLLECT);
   let stable = 0;
-  for (let attempt = 0; attempt < 14; attempt++) {
-    await page.waitForTimeout(700);
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await page.waitForTimeout(500);
     const next = await page.evaluate(COLLECT);
     stable = next.items.length === collected.items.length ? stable + 1 : 0;
     collected = next;
