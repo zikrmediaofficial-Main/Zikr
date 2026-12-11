@@ -80,8 +80,8 @@ export default function AndroidReleaseCard() {
       >
         <p>
           {isEnglish
-            ? "This release carries a new app signing identity. If ZIKR is already installed on your phone, uninstall it once and then install this version; after that, updates install over it normally."
-            : "هذا الإصدار بهوية توقيع جديدة للتطبيق. إن كان تطبيق ذِكرٌ مثبتًا على جهازك بالفعل، فأزله مرة واحدة ثم ثبّت هذا الإصدار، وبعدها تُثبَّت التحديثات فوقه بشكل طبيعي."}
+            ? "This release carries a new app signing identity. If the copy on your phone is older than 1.1.21, uninstall it once and then install this version. If you are already on 1.1.21, the update installs over it normally with nothing to remove."
+            : "هذا الإصدار بهوية توقيع جديدة للتطبيق. إن كانت النسخة المثبتة على جهازك أقدم من ١.١.٢١، فأزلها مرة واحدة ثم ثبّت هذا الإصدار. وإن كنت على ١.١.٢١ بالفعل، فالتحديث يُثبَّت فوقه بشكل عادي من غير إزالة."}
         </p>
         <p className="text-brand-cream/70">
           {isEnglish
