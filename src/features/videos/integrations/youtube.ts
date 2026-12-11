@@ -356,10 +356,30 @@ function scheduleYoutubeFeedSync(maxResults: number): void {
   }
 }
 
+/**
+ * The channel this site follows. The Worker secret is set after the build, so a
+ * prerender would otherwise render an empty block; the sync row already records the
+ * channel id, and it is public either way.
+ */
+async function resolveConfiguredChannelId(): Promise<string | null> {
+  const { YOUTUBE_CHANNEL_ID } = getServerEnv();
+  if (YOUTUBE_CHANNEL_ID) return YOUTUBE_CHANNEL_ID;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ channel_id: string | null }>>(
+      '/rest/v1/youtube_sync_state?id=eq.1&select=channel_id&limit=1',
+      FEED_READ_CACHE,
+    );
+    const recorded = rows?.[0]?.channel_id ?? null;
+    return typeof recorded === 'string' && recorded.trim() ? recorded.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getYoutubeChannelFeed(maxResults = 24): Promise<YoutubeChannelFeed> {
   // Only the channel id is required: the public channel feed needs no credential,
   // so the block renders the channel's videos even without an API key.
-  const { YOUTUBE_CHANNEL_ID } = getServerEnv();
+  const YOUTUBE_CHANNEL_ID = await resolveConfiguredChannelId();
   if (!YOUTUBE_CHANNEL_ID) return { configured: false, channelId: null, channel: null, videos: [], playlists: [] };
   try {
     const [videos, health, channel] = await Promise.all([
