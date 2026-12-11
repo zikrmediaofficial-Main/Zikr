@@ -34,6 +34,12 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      # Static source check, so it runs before any build step prunes the tree: the
+      # deploy job deletes the admin surface before it builds, and this guard reads
+      # files that the prune can remove.
+      - name: Verify public admin reads keep their published filters
+        run: node scripts/verify-public-admin-reads.mjs
+
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -111,11 +117,6 @@ jobs:
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/verify-no-secret-in-client.mjs .open-next
-
-      # The prerender now reads the database with the service-role key, so the same
-      # published-filter contract is asserted here, on the build that goes out.
-      - name: Verify public admin reads keep their published filters
-        run: node scripts/verify-public-admin-reads.mjs
 
       - name: Worker bundle composition
         run: |
