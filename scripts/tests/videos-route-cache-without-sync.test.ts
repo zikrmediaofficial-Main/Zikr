@@ -6,6 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { isYoutubeCacheStale, STALE_AFTER_MS } from "../../src/features/videos/integrations/youtube";
 
 const page = readFileSync(new URL("../../src/app/(ar)/videos/page.tsx", import.meta.url), "utf8");
 const youtube = readFileSync(new URL("../../src/features/videos/integrations/youtube.ts", import.meta.url), "utf8");
@@ -48,6 +49,22 @@ assert.match(
   youtube,
   /stale: true/,
   "a cooldown or in-flight sync must still serve the cached rows with a stale marker",
+);
+
+
+// 4. A refresh that keeps failing behind the response must not leave the block silently
+//    frozen: past the staleness window the feed reports cached data, and the note the
+//    page already renders shows up. Inside the window nothing is flagged.
+const now = Date.parse("2026-12-11T08:00:00Z");
+assert.equal(STALE_AFTER_MS, 2 * 60 * 60 * 1000, "the staleness window is two hours");
+assert.equal(isYoutubeCacheStale("2026-12-11T06:33:33.605Z", now), false, "a 1h27m old cache is not stale");
+assert.equal(isYoutubeCacheStale("2026-12-11T05:59:59.999Z", now), true, "a cache just past two hours is stale");
+assert.equal(isYoutubeCacheStale(null, now), true, "a channel that never synced is stale");
+assert.equal(isYoutubeCacheStale("not-a-date", now), true, "an unreadable timestamp must not read as fresh");
+assert.match(
+  youtube,
+  /const stale = isYoutubeCacheStale\(health\.lastSuccessAt\);/,
+  "the served feed must derive staleness from the last successful sync",
 );
 
 console.log("videos-route-cache-without-sync: ok");
