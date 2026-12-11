@@ -210,6 +210,31 @@ function videoRetryDelayMinutes(attempt: number, requestId: string) {
   return Math.min(240, 2 ** Math.min(Math.max(0, attempt - 1), 7) * 5 + (seed % 7));
 }
 
+/**
+ * Joins the recitation files of a verse span into one narration track, in order, without
+ * re-encoding. A span is whole ayahs of one reciter, so a stream copy is lossless and keeps
+ * the reciter's own timing; nothing is padded, slowed or looped to reach a length. The join
+ * carries each file's own encoder padding, which reads as the natural pause between two
+ * ayahs; the mp3 muxer warns about the timestamps it rebuilds and the output length is the
+ * sum of the parts (measured: 3.0s + 4.0s -> 7.03s).
+ */
+export async function concatAudioFiles(parts: string[], outPath: string, signal?: AbortSignal) {
+  if (parts.length === 0) throw new Error("A verse span needs at least one recitation file.");
+  if (parts.length === 1) {
+    await execFileAsync("ffmpeg", ["-y", "-i", parts[0], "-c", "copy", outPath], { signal });
+    return outPath;
+  }
+  const listPath = outPath + ".concat.txt";
+  await writeFile(listPath, parts.map((part) => "file '" + part.replace(/'/g, "'\\''") + "'").join("\n") + "\n", "utf8");
+  await execFileAsync(
+    "ffmpeg",
+    ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", outPath],
+    { maxBuffer: 8 * 1024 * 1024, signal },
+  );
+  await rm(listPath, { force: true });
+  return outPath;
+}
+
 function getArabicTtsPython() {
   return process.env.ARABIC_TTS_PYTHON?.trim() || "python3";
 }
@@ -2785,6 +2810,28 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     let audioUrl = await contentAudioUrl(request);
     if (request.category === "quran" && !audioUrl) {
       const reciter = resolveQuranVideoReciter(request.content?.reciterCode);
+      // A span is whole ayahs: every ayah in it is fetched from the verified recitation and
+      // joined in order, so the narration is the passage itself and never a trimmed one.
+      const spanFrom = Number(request.content?.fromAyah ?? request.content?.ayahNumber);
+      const spanTo = Number(request.content?.toAyah ?? request.content?.ayahNumber);
+      const spanAyahs = Number.isInteger(spanFrom) && Number.isInteger(spanTo) && spanTo > spanFrom
+        ? Array.from({ length: spanTo - spanFrom + 1 }, (_, index) => spanFrom + index)
+        : [];
+      if (spanAyahs.length > 1) {
+        const spanUrls: string[] = [];
+        for (const ayahNumber of spanAyahs) {
+          const partUrl = await getVerifiedQuranAyahAudioUrl(
+            Number(request.content?.surahId),
+            ayahNumber,
+            reciter.code,
+            signal,
+          );
+          throwIfVideoLeaseAborted(signal);
+          if (!partUrl) throw new Error("Verse span recitation is missing for ayah " + ayahNumber + ".");
+          spanUrls.push(partUrl);
+        }
+        request.content = { ...request.content, spanAudioUrls: spanUrls, spanAyahs };
+      }
       const verifiedAyahAudio = await getVerifiedQuranAyahAudioUrl(
         Number(request.content?.surahId),
         Number(request.content?.ayahNumber),
@@ -2987,7 +3034,29 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     }
     throwIfVideoLeaseAborted(signal);
     let audioKind = contentAudioKind(request, audioUrl);
-    if (audioUrl) {
+    const spanAudioUrls = Array.isArray(request.content?.spanAudioUrls)
+      ? (request.content.spanAudioUrls as unknown[]).filter((value): value is string => typeof value === "string")
+      : [];
+    if (spanAudioUrls.length > 1) {
+      // Download every ayah of the span, then join them in order. Each part is capped like a
+      // single narration, so a span cannot smuggle an oversized file past the audio limit.
+      const partPaths: string[] = [];
+      let spanBytes = 0;
+      for (const [index, partUrl] of spanAudioUrls.entries()) {
+        const response = await fetch(partUrl, { headers: { Accept: "audio/*" }, redirect: "error", signal: videoOperationSignal(signal, 60_000) });
+        if (!response.ok) throw new Error("Verse span audio download failed (HTTP " + response.status + ").");
+        const bytes = await readBoundedAudioResponse(response, MAX_VIDEO_AUDIO_BYTES);
+        spanBytes += bytes.byteLength;
+        if (spanBytes > MAX_VIDEO_AUDIO_BYTES) {
+          throw new Error("Verse span audio exceeded the 15 MiB narration limit.");
+        }
+        const partPath = audioPath + ".part" + index + ".mp3";
+        await writeFile(partPath, bytes);
+        partPaths.push(partPath);
+      }
+      await concatAudioFiles(partPaths, audioPath, videoOperationSignal(signal, 120_000));
+      for (const partPath of partPaths) await rm(partPath, { force: true });
+    } else if (audioUrl) {
       const response = await fetch(audioUrl, { headers: { Accept: "audio/*" }, redirect: "error", signal: videoOperationSignal(signal, 60_000) });
       if (!response.ok) throw new Error("Audio download failed (HTTP " + response.status + ").");
       const declaredAudioBytes = Number(response.headers.get("content-length") ?? 0);
