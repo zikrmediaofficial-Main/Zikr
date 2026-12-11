@@ -1,4 +1,31 @@
 {
-  "note": "Routes whose prerendered HTML is published as a static asset so the asset layer answers them before the Worker. A route here is frozen until the next deploy, so a page whose content moves on its own does not belong. The list starts with one page on purpose: the hydration proof runs before the list grows.",
-  "pages": ["/kids"]
+  "note": "Routes whose prerendered HTML is published as a static asset so the asset layer answers them before the Worker. A route here is frozen until the next deploy, so a page whose content moves on its own does not belong. Each prefix carries how new content reaches it and the check that catches a page disagreeing with its own row.",
+  "pages": [
+    "/kids"
+  ],
+  "prefixes": [
+    "/mushaf/",
+    "/prophets/"
+  ],
+  "freshness": [
+    {
+      "prefix": "/mushaf/",
+      "how": "The Quran text is fixed. A correction reaches the page on the next deploy, and the admin save that makes one dispatches that deploy.",
+      "table": "quran_ayahs",
+      "route": "/mushaf/{page}",
+      "groupBy": "page",
+      "probe": "text_simple"
+    },
+    {
+      "prefix": "/prophets/",
+      "how": "A prophet story changes when an editor saves it; the save dispatches a deploy, so the page follows within one deploy.",
+      "table": "prophets",
+      "route": "/prophets/{slug}",
+      "key": "slug",
+      "probe": "name_ar"
+    }
+  ],
+  "excluded": {
+    "/kids/": "Not published: /kids/[slug] is a client component with force-dynamic, so its build output is a shell and its content arrives from an API at runtime. Publishing it would serve an empty page as if it were the story."
+  }
 }
