@@ -6,7 +6,7 @@ import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { definitionToFields } from "@/features/automation/workflow-designer";
 import { AUTOMATION_ACTION_TYPES, APPROVAL_REQUIRED_ACTIONS, isAutomationEngineEnabled } from "@/features/automation/workflow-engine";
-import { isKillSwitchOn, listDeadLetters, listRuns, listWorkflows, type StoredDeadLetter, type StoredRun, type StoredWorkflow } from "@/features/automation/workflow-store";
+import { getWorkflowDefinition, isKillSwitchOn, listDeadLetters, listRuns, listWorkflows, type StoredDeadLetter, type StoredRun, type StoredWorkflowSummary } from "@/features/automation/workflow-store";
 import { approveRunAction, runWorkflowAction, saveWorkflowAction, toggleWorkflowAction } from "./actions";
 
 export const metadata: Metadata = { title: "مصمم سير العمل | ZIKR OMNIS" };
@@ -17,7 +17,7 @@ const button = "rounded-xl border border-brand-gold/30 bg-brand-gold/10 px-4 py-
 export default async function WorkflowDesignerPage({ searchParams }: { searchParams: Promise<{ key?: string; ok?: string; error?: string }> }) {
   await requireAdminPermission("system.manage");
   const { key, ok, error } = await searchParams;
-  let workflows: StoredWorkflow[] = [];
+  let workflows: StoredWorkflowSummary[] = [];
   let runs: StoredRun[] = [];
   let dead: StoredDeadLetter[] = [];
   let loadError: string | null = null;
@@ -27,7 +27,9 @@ export default async function WorkflowDesignerPage({ searchParams }: { searchPar
     loadError = "تعذرت قراءة جداول التشغيل الآلي. إن لم تُطبَّق ملفات الترحيل بعد فهذا متوقع.";
   }
   const selected = workflows.find((w) => w.key === key);
-  const f = selected ? definitionToFields(selected.definition) : { key: "", triggerType: "event", triggerName: "", conditions: "failed_count gte 5", actions: "notify_admin message=تنبيه", verification: "", maxAttempts: 3, baseDelayMs: 500, timeoutMs: 10000, perHour: 6 };
+  // The list carries no definitions; only the opened workflow needs one.
+  const selectedDefinition = selected ? await getWorkflowDefinition(selected.key).catch(() => null) : null;
+  const f = selectedDefinition ? definitionToFields(selectedDefinition) : { key: "", triggerType: "event", triggerName: "", conditions: "failed_count gte 5", actions: "notify_admin message=تنبيه", verification: "", maxAttempts: 3, baseDelayMs: 500, timeoutMs: 10000, perHour: 6 };
 
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">

@@ -10,12 +10,21 @@ const enc = encodeURIComponent;
 
 export const listCampaigns = () => rest<PushCampaign[]>("omnis_push_campaigns?select=id,title,body,link,audience,status,created_by,approved_by,approved_at,created_at&order=created_at.desc&limit=50");
 
-/** Read-only audience sizing from active subscriptions, grouped by platform. Nothing is sent. */
+/** Read-only audience sizing from active subscriptions, counted by the database. Nothing is sent, and no subscriber rows are read. */
 export async function audienceSizes(): Promise<{ total: number; byPlatform: Record<string, number> }> {
-  const rows = await rest<Array<{ platform: string | null }>>("push_subscriptions?select=platform&is_active=is.true&limit=5000");
+  const rows = await rest<Array<{ platform: string | null; subscribers: number | string | null }>>(
+    "rpc/admin_push_audience_by_platform",
+    { method: "POST", body: "{}" },
+  );
   const byPlatform: Record<string, number> = {};
-  for (const row of rows) byPlatform[row.platform ?? "unknown"] = (byPlatform[row.platform ?? "unknown"] ?? 0) + 1;
-  return { total: rows.length, byPlatform };
+  let total = 0;
+  for (const row of rows) {
+    const count = Number(row.subscribers ?? 0);
+    if (!Number.isFinite(count) || count <= 0) continue;
+    byPlatform[row.platform ?? "unknown"] = count;
+    total += count;
+  }
+  return { total, byPlatform };
 }
 
 export async function createCampaign(input: CampaignInput, actorId: string): Promise<{ ok: boolean; reason?: string }> {
