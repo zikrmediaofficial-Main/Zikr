@@ -3,6 +3,7 @@
 import { LogOut, User as UserIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { logoutAction } from '@/app/(ar)/auth/actions';
+import { usePathname } from 'next/navigation';
 import { useAuthState } from './auth-state-provider';
 import { useLanguage } from './language-provider';
 
@@ -16,7 +17,11 @@ import { useLanguage } from './language-provider';
  */
 export function AuthNavActions() {
   const { isEnglish } = useLanguage();
+  const pathname = usePathname() ?? '/';
   const { user, isAdmin } = useAuthState();
+  // /auth/login is Arabic-only in the URL tree, so the locale travels in `next`: the form
+  // reads it from there and returns the reader to the English page they were on.
+  const loginHref = isEnglish ? `/auth/login?next=${encodeURIComponent(pathname)}` : '/auth/login';
 
   if (user === undefined) {
     // Unknown state: hold the slot instead of showing a "sign in" label that
@@ -31,7 +36,7 @@ export function AuthNavActions() {
 
   if (!user) {
     return (
-      <Button href="/auth/login" className="text-sm">
+      <Button href={loginHref} className="text-sm">
         {isEnglish ? 'Sign in' : 'تسجيل الدخول'}
       </Button>
     );

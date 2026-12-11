@@ -17,6 +17,16 @@ type LanguageContextValue = {
 type LanguageProviderProps = {
   children: React.ReactNode;
   initialLocale?: Locale;
+  /**
+   * Render this subtree in one language regardless of the URL.
+   *
+   * Only the auth pages need it: /auth/login has no English mirror (the /en tree is
+   * generated from public routes and auth is Arabic-only), so an English visitor who
+   * signs in used to land on an Arabic form. The login page reads the locale from the
+   * `next` path it was given and pins it here, which keeps the URL rule intact for
+   * every other page.
+   */
+  overrideLocale?: Locale;
 };
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
@@ -46,7 +56,7 @@ function localeFromPath(pathname: string | null): Locale {
   return pathname === '/en' || pathname.startsWith('/en/') ? 'en' : 'ar';
 }
 
-export function LanguageProvider({ children }: LanguageProviderProps) {
+export function LanguageProvider({ children, overrideLocale }: LanguageProviderProps) {
   const router = useRouter();
   const pathname = usePathname();
   // The URL owns the language: /en/* renders English, every other path renders Arabic.
@@ -54,15 +64,17 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   // locale from the same source is what keeps hydration identical (React #418 came from
   // a remembered preference flipping the nav to English on top of Arabic content).
   const pathLocale = localeFromPath(pathname);
-  const [locale, setLocaleState] = useState<Locale>(pathLocale);
+  const resolvedLocale: Locale = overrideLocale ?? pathLocale;
+  const [locale, setLocaleState] = useState<Locale>(resolvedLocale);
 
   useEffect(() => {
-    setLocaleState(pathLocale);
-  }, [pathLocale]);
+    setLocaleState(resolvedLocale);
+  }, [resolvedLocale]);
 
   // A remembered English choice still takes the visitor to the English tree, but by
   // navigating rather than by rendering English inside an Arabic page.
   useEffect(() => {
+    if (overrideLocale) return;
     if (pathLocale !== DEFAULT_LOCALE) return;
     if (getStoredLocale() !== 'en') return;
     const search = typeof window === 'undefined' ? '' : window.location.search;
@@ -70,7 +82,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     // Only paths with an English mirror are switched; /auth, /admin and /api have none.
     if (!hasEnglishMirror(pathname)) return;
     router.replace(`${localizePath(pathname ?? '/', 'en')}${search}${hash}`);
-  }, [pathLocale, pathname, router]);
+  }, [overrideLocale, pathLocale, pathname, router]);
 
   useEffect(() => {
     const meta = localeMeta[locale];

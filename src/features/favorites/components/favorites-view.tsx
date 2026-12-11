@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
   getFavoriteHref,
@@ -58,6 +58,7 @@ function Heading() {
  */
 export function FavoritesView() {
   const router = useRouter();
+  const pathname = usePathname() ?? "/favorites";
   // undefined = session not read yet. The shell's AuthStateProvider wraps only the
   // header and drawer, so this view reads the session itself.
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
@@ -86,9 +87,11 @@ export function FavoritesView() {
 
   useEffect(() => {
     if (userId === null) {
-      router.replace("/auth/login?next=/favorites");
+      // `next` carries the reader's own path, so an English visitor comes back to
+      // /en/favorites and the login form renders in English.
+      router.replace(`/auth/login?next=${encodeURIComponent(pathname)}`);
     }
-  }, [userId, router]);
+  }, [userId, pathname, router]);
 
   useEffect(() => {
     if (!userId) return;
