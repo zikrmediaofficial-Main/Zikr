@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
  * page behind it can read anything.
  */
 export async function GET(request: Request) {
-  const expected = process.env.ZIKR_HEALTH_TOKEN?.trim() ?? "";
+  const expected = process.env.ADMIN_HEALTH_TOKEN?.trim() ?? "";
   const presented = request.headers.get("x-zikr-health-token")?.trim() ?? "";
   if (!expected || presented !== expected) {
     return new NextResponse(null, { status: 404 });

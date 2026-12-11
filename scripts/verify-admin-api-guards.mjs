@@ -294,7 +294,7 @@ if (
 // the system for anyone who found it. Each entry must prove the token check, must answer 404
 // without it, and must not put data in the body.
 const MACHINE_ONLY_HEALTH_ROUTES = new Map([
-  ["src/app/api/admin/data-health/route.ts GET", { header: "x-zikr-health-token", env: "ZIKR_HEALTH_TOKEN" }],
+  ["src/app/api/admin/data-health/route.ts GET", { header: "x-zikr-health-token", env: "ADMIN_HEALTH_TOKEN" }],
 ]);
 
 const routeFiles = walk(apiRoot)
