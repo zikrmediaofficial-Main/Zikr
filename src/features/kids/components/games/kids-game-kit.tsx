@@ -438,8 +438,8 @@ export function GameToast({ children, tone = "gold" }: { children: ReactNode; to
     tone === "rose"
       ? "border-rose-300/20 bg-rose-300/10 text-rose-100"
       : tone === "emerald"
-        ? "border-brand-emerald/20 bg-brand-emerald/10 text-brand-emerald"
-        : "border-brand-gold/20 bg-brand-gold/10 text-brand-cream";
+        ? "border-brand-emerald/25 bg-brand-emerald/10 text-emerald-100"
+        : "border-brand-gold/25 bg-brand-gold/10 text-brand-gold";
   return (
     <div className={"relative z-30 mx-4 mt-4 rounded-2xl border px-4 py-3 text-sm leading-7 " + toneClass} role="status" aria-live="polite">
       {children}
