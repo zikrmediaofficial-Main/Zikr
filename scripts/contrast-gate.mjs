@@ -62,6 +62,13 @@ for (const page of preview.pages) {
   const before = prodByPage.get(page.path);
   const beforeBelow = before ? before.below : 0;
   const beforeElements = before ? before.elements : 0;
+  // A baseline entry that measured nothing is not a baseline of zero: it is a page the
+  // nightly could not see. Comparing against it turned every such page into a regression.
+  if (beforeElements < 5) {
+    unmeasured.push(page.path);
+    rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
+    continue;
+  }
   rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
   if (page.elements < 5) {
     // Neither build could measure it: that is a gap in the sweep, not a clean page.
