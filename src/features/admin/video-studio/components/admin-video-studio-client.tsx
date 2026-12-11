@@ -24,6 +24,7 @@ import {
   VIDEO_VOICE_PROFILES,
   getDefaultVideoVoiceProfile,
 } from "@/features/videos/services/voice-profiles";
+import { videoHookChoices } from "@/features/videos/services/video-creative-variation";
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 import {
   quranAyahLabel,
@@ -274,6 +275,7 @@ export default function AdminVideoStudioClient({
   const [category, setCategory] = useState<Category>("quran");
   const [format, setFormat] = useState<Format>("vertical");
   const [hookStyle, setHookStyle] = useState<HookStyle>("balanced");
+  const [hookLine, setHookLine] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [narration, setNarration] = useState("");
@@ -346,6 +348,10 @@ export default function AdminVideoStudioClient({
   const kidsAvailable = category === "story";
   const selectedAudience: "general" | "kids" =
     kidsAvailable && audienceChoice === "kids" ? "kids" : "general";
+  const hookChoices = useMemo(
+    () => videoHookChoices({ category, audience: selectedAudience, style: hookStyle }),
+    [category, selectedAudience, hookStyle],
+  );
   const visibleSources = useMemo(
     () =>
       sources.filter(source =>
@@ -675,6 +681,7 @@ export default function AdminVideoStudioClient({
         settings.hookStyle === "balanced"
       ) {
         setHookStyle(settings.hookStyle);
+      if (typeof settings.hookLine === "string") setHookLine(settings.hookLine);
       }
       if (typeof settings.templateVersionId === "string") setTemplateVersionId(settings.templateVersionId);
       if (typeof settings.preferredClipId === "string") setPreferredClipId(settings.preferredClipId);
@@ -753,6 +760,8 @@ export default function AdminVideoStudioClient({
             workflow: "ai-video-studio",
             videoFormat: format,
             hookStyle,
+            hookLine:
+              (hookChoices.includes(hookLine) || category === "other" ? hookLine.trim() : "") || undefined,
             templateVersionId: templateVersionId || undefined,
             preferredClipId: preferredClipId || undefined,
             voiceProfile: category === "quran" ? "quran_reciter" : voiceProfile,
@@ -1539,6 +1548,56 @@ export default function AdminVideoStudioClient({
                   <option value="reflection">تأمل هادئ يناسب المحتوى الإيماني</option>
                   <option value="action">خطوة عملية قابلة للتطبيق</option>
                 </select>
+              </div>
+
+              <div>
+                <label htmlFor="video-hook-line" className="mb-1 block text-sm" style={{ color: "var(--s-ink-soft)" }}>
+                  الافتتاحية المنطوقة — الجملة الأولى في الفيديو
+                </label>
+                <select
+                  id="video-hook-line"
+                  value={hookChoices.includes(hookLine) ? hookLine : ""}
+                  onChange={event => setHookLine(event.target.value)}
+                  disabled={loading || batchLoading}
+                  className="w-full rounded-lg border px-3 py-2.5 text-sm"
+                  style={{
+                    borderColor: "var(--s-line-strong)",
+                    background: "var(--s-panel-sunk)",
+                    color: "var(--s-ink)",
+                  }}
+                >
+                  <option value="">تلقائي — يختار من قائمة التصنيف</option>
+                  {hookChoices.map((line, index) => (
+                    <option key={line} value={line}>
+                      {`${index + 1}. ${line}`}
+                    </option>
+                  ))}
+                </select>
+                {category === "other" ? (
+                  <>
+                    <input
+                      id="video-hook-written"
+                      value={hookChoices.includes(hookLine) ? "" : hookLine}
+                      onChange={event => setHookLine(event.target.value)}
+                      maxLength={140}
+                      placeholder="أو اكتب افتتاحية خاصة بك"
+                      disabled={loading || batchLoading}
+                      className="mt-2 w-full rounded-lg border px-3 py-2.5 text-sm"
+                      style={{
+                        borderColor: "var(--s-line-strong)",
+                        background: "var(--s-panel-sunk)",
+                        color: "var(--s-ink)",
+                      }}
+                    />
+                    <p className="mt-1 text-[11px]" style={{ color: "var(--s-ink-soft)" }}>
+                      الافتتاحية المكتوبة متاحة للرسائل الحرة فقط؛ نصوص القرآن والحديث والدعاء والذكر تختار من قائمتها وحدها.
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-1 text-[11px]" style={{ color: "var(--s-ink-soft)" }}>
+                    هذه الجملة من قائمة التصنيف المعتمدة؛ لا يمكن كتابة افتتاحية حرة بجوار نص منقول من المصدر.
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-wrap justify-between gap-2">

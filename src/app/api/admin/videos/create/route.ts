@@ -10,6 +10,7 @@ import { resolveVideoSource } from "@/features/videos/services/video-sources";
 import { resolveCuratedVideoSource } from "@/features/videos/data/curated-content";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig } from "@/features/videos/services/template-config";
+import { isWrittenHookAllowed, videoHookChoices } from "@/features/videos/services/video-creative-variation";
 import { versionedTemplateLabel } from "@/features/videos/services/video-template-version";
 import { resolveVideoResolution } from "@/features/videos/services/video-render-contract";
 import { isReadyAdminNarrationAsset, parseAdminNarrationAssetUrl } from "@/features/media/services/video-audio-source";
@@ -98,6 +99,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "أسلوب افتتاحية الفيديو غير مدعوم." }, { status: 400 });
     }
     let content: Record<string, unknown> = { ...submittedContent, hookStyle: requestedHookStyle };
+    // The opening line: source-locked categories may only choose one of their own
+    // verified lines, because a written line beside scripture is a place an
+    // unattributed religious sentence can enter the video. Free-message content
+    // may write its own.
+    const requestedHookLine =
+      typeof submittedContent.hookLine === "string" ? submittedContent.hookLine.trim() : "";
+    if (requestedHookLine) {
+      const allowed = videoHookChoices({
+        category,
+        audience: submittedContent.audience,
+        style: requestedHookStyle,
+      });
+      if (!allowed.includes(requestedHookLine) && !isWrittenHookAllowed(category, requestedHookLine)) {
+        return NextResponse.json(
+          { error: "الافتتاحية المختارة غير متاحة لهذا التصنيف؛ اختر من القائمة المتاحة." },
+          { status: 400 },
+        );
+      }
+      content.hookLine = requestedHookLine;
+    } else {
+      delete content.hookLine;
+    }
     // Audio provenance is server-owned. Never trust URLs or ownership fields
     // supplied inside the generic content object.
     delete content.audioUrl;

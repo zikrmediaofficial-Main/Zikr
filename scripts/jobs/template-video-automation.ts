@@ -100,7 +100,7 @@ import {
 } from "../../src/features/videos/services/video-frame-diversity";
 import { formatTechnicalQaRejection } from "../../src/features/videos/services/video-technical-qa-report";
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
-import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
+import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
 import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
@@ -997,6 +997,7 @@ function makeAss(
   audience?: unknown,
   openingSeed = "",
   hookStyle: VideoHookStyle = "balanced",
+  hookLine?: string,
 ) {
   const { width, height } = composition;
   const playResX = width;
@@ -1037,7 +1038,7 @@ function makeAss(
   const hookEnd = Math.min(2.4, Math.max(0.8, duration * 0.16));
   const events = [
     "Dialogue: 5,0:00:00.00," + assTimestamp(duration) + ",Badge,,0,0,0,," + badge,
-    "Dialogue: 6,0:00:00.20," + assTimestamp(hookEnd) + ",Hook,,0,0,0,,{\\fad(180,260)}" + assEscape(audienceHook(category, audience, openingSeed, hookStyle)),
+    "Dialogue: 6,0:00:00.20," + assTimestamp(hookEnd) + ",Hook,,0,0,0,,{\\fad(180,260)}" + assEscape(resolveVideoHookLine({ id: openingSeed, category, audience, style: hookStyle, line: hookLine })),
     "Dialogue: 0,0:00:00.12," + assTimestamp(duration) + ",Title,,0,0,0,,{\\fad(220,420)\\an8\\pos(" + composition.bodyX + "," + composition.titleY + ")}" + assEscape(normalizedTitle),
     "Dialogue: 3,0:00:00.00," + assTimestamp(duration) + ",Brand,,0,0,0,,ZIKR • ذِكرٌ",
     ...textEvents,
@@ -3098,6 +3099,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         request.content?.hookStyle === "question" || request.content?.hookStyle === "reflection" || request.content?.hookStyle === "action"
           ? request.content.hookStyle
           : "balanced",
+        typeof request.content?.hookLine === "string" ? request.content.hookLine : undefined,
       ),
       "utf8",
     );

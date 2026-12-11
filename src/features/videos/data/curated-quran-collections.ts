@@ -633,6 +633,13 @@ export function quranCollectionAyahRef(pick: QuranCollectionPick): string {
 }
 
 /** «البقرة ٢٨٦» — the label the picker and the request summary both show. */
+/**
+ * Ayah and surah numbers stay in Latin digits on purpose. Numbers in this product are
+ * split by kind: quantities and dates are Arabic-Indic (`toLocaleString("ar-EG")`),
+ * while references to scripture are Latin everywhere they appear, because a reader may
+ * type or match them, and because the same label is published to YouTube. This was
+ * decided on 2026-12-12; do not "fix" it to Arabic-Indic digits without asking.
+ */
 export function quranAyahLabel(pick: Pick<QuranCollectionPick, "surahId" | "ayahNumber">): string {
   const name = QURAN_COLLECTION_SURAH_NAMES[pick.surahId] ?? `السورة ${pick.surahId}`;
   return `${name} ${pick.ayahNumber}`;
