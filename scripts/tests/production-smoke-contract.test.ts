@@ -214,8 +214,22 @@ assert.ok(
     loadCheck.includes("a signed-out visit must redirect to"),
   "the load check must assert the signed-out redirect against the Worker host without following it: the target is the challenged public domain",
 );
-assert.ok(
-  deployWorkflow.includes("SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}") &&
-    deployWorkflow.split("SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}").length === 3,
-  "both the load check and the smoke must receive the CI bypass secret",
+// The admin data probe answers only to this token, and the step that provisions it is the
+// one that hands it to the Worker, so by release 16 four steps carry the same secret. The
+// set is named rather than counted: a step that starts using the secret has to say so here,
+// and a step that quietly loses it fails by name instead of by an off-by-one count.
+const bypassConsumers = deployWorkflow
+  .split("\n      - name: ")
+  .filter((block) => block.includes("SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}"))
+  .map((block) => block.split("\n")[0].trim())
+  .sort();
+assert.deepEqual(
+  bypassConsumers,
+  [
+    "Post-deploy load check",
+    "Post-deploy smoke (390px, signed out + signed in)",
+    "Provision the admin Worker's service-role key",
+    "Prove the admin Worker can read its data",
+  ].sort(),
+  "the load check, the smoke, the admin data probe and the step that provisions it are the only steps that receive the CI bypass secret",
 );
