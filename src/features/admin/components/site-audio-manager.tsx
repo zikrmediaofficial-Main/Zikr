@@ -214,7 +214,7 @@ export function SiteAudioManager() {
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-semibold text-brand-cream">{asset.title}</h3>
                         {asset.is_primary && <span className="rounded-full bg-brand-gold/15 px-2 py-0.5 text-xs font-bold text-brand-gold">الأساسي</span>}
-                        {curated && <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-xs font-bold text-emerald-200">مصدر مفتوح</span>}
+                        {curated && <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-xs font-bold text-brand-cream/85">مصدر مفتوح</span>}
                       </div>
                       <p className="mt-1 text-xs leading-5 text-brand-cream/40">
                         {curated ? curated.sourceName + " · " + curated.license : ((asset.size_bytes / 1024 / 1024).toFixed(1) + " MB · " + new Date(asset.created_at).toLocaleDateString("ar-EG-u-nu-latn"))}
