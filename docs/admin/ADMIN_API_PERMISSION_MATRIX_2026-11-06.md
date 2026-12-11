@@ -39,6 +39,14 @@
 | GET | `/api/admin/video-generation/sources` | `video.manage`; `kids.manage` for Kids sources |
 | GET | `/api/admin/social/youtube/connect` | `social.manage` + `social.publish` MFA step-up — publishing-capable OAuth |
 | GET | `/api/admin/social/youtube/callback` | `social.manage`, `social.publish` (MFA step-up) — validates upload/read scopes and stores the publishing refresh token |
+| GET | `/api/admin/video/audio-defaults` | `video.manage` |
+| POST | `/api/admin/video/audio-defaults` | `video.manage` |
+| GET | `/api/admin/video/automation-defaults` | `video.manage` |
+| POST | `/api/admin/video/automation-defaults` | `video.manage` |
+| GET | `/api/admin/video/look-defaults` | `video.manage` |
+| POST | `/api/admin/video/look-defaults` | `video.manage` |
+| GET | `/api/admin/video/publish-defaults` | `video.manage` |
+| POST | `/api/admin/video/publish-defaults` | `video.manage` |
 | GET | `/api/admin/video/templates` | `video.manage`; `kids.manage` for Kids templates/previews |
 | POST | `/api/admin/video/templates` | `video.manage`, `kids.manage` (Kids templates only) |
 | POST | `/api/admin/videos/[id]/retry` | `video.manage`; `kids.manage` for Kids audience only |
