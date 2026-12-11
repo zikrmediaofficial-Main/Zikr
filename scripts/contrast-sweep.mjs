@@ -33,7 +33,7 @@ import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import AxeBuilder from "@axe-core/playwright";
 
-import { measureElement, sweepVerdict } from "./contrast-pixels.mjs";
+import { measureElement, sweepExitCode, sweepVerdict } from "./contrast-pixels.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -407,19 +407,17 @@ if (JSON_OUT) {
 }
 
 if (!finalVerdict) finalVerdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages: {} });
-if (finalVerdict.reasons.length > 0) {
-  console.error(`[contrast] FAILED: ${finalVerdict.reasons.join("; ")}`);
-  process.exit(1);
-}
+const problems = [];
+for (const reason of finalVerdict.reasons) problems.push(reason);
+if (emptyPages.length > 0) problems.push(`no measurable text on ${emptyPages.join(", ")}`);
+if (failures > 0) problems.push(`${failures} of ${measured} measured elements are below ${FLOOR}:1`);
 if (unmeasured.length > 0) {
   console.warn(`[contrast] unmeasured, recorded and not fatal on its own: ${unmeasured.map((entry) => entry.path).join(", ")}`);
 }
-if (emptyPages.length > 0) {
-  console.error(`[contrast] FAILED: no measurable text on ${emptyPages.join(", ")}`);
-  process.exit(1);
-}
-if (failures > 0) {
-  console.error(`[contrast] FAILED: ${failures} of ${measured} measured elements are below ${FLOOR}:1`);
-  process.exit(1);
+if (problems.length > 0) {
+  for (const problem of problems) console.error(`[contrast] FAILED: ${problem}`);
+  // The artifact is written above this line, and this line runs whether or not it was: a run
+  // that saves its numbers and fails still exits non-zero.
+  process.exit(sweepExitCode({ failures, emptyPages, verdict: finalVerdict }));
 }
 console.log(`[contrast] ok: ${measured} elements measured across ${PAGES.length} pages, none below ${FLOOR}:1`);
