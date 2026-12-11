@@ -15,6 +15,8 @@ import {
 } from "./workflow-engine";
 
 export type StoredWorkflow = { key: string; definition: WorkflowDefinition; enabled: boolean; updated_at: string };
+/** A workflow as the list draws it: no definition. The definition is read for the one that opens. */
+export type StoredWorkflowSummary = Omit<StoredWorkflow, "definition">;
 export type StoredRun = { id: string; workflow_key: string; mode: string; status: string; attempts: number; approved_by: string | null; detail: Record<string, unknown>; created_at: string };
 export type StoredDeadLetter = { id: string; run_id: string; failed_action: string; attempts: number; error: string | null; created_at: string; resolved_at: string | null };
 
@@ -23,8 +25,13 @@ const enc = encodeURIComponent;
 
 export const isKillSwitchOn = (env: Record<string, string | undefined> = process.env) => env.AUTOMATION_KILL_SWITCH === "true";
 
-export async function listWorkflows(): Promise<StoredWorkflow[]> {
-  return rest<StoredWorkflow[]>("automation_workflows?select=key,definition,enabled,updated_at&order=updated_at.desc&limit=100");
+export async function listWorkflows(): Promise<StoredWorkflowSummary[]> {
+  return rest<StoredWorkflowSummary[]>("automation_workflows?select=key,enabled,updated_at&order=updated_at.desc&limit=100");
+}
+/** One workflow's definition. Read only when a workflow is opened for editing or run. */
+export async function getWorkflowDefinition(key: string): Promise<WorkflowDefinition | null> {
+  const rows = await rest<Array<{ definition: WorkflowDefinition }>>(`automation_workflows?select=definition&key=eq.${enc(key)}&limit=1`);
+  return rows[0]?.definition ?? null;
 }
 export async function listRuns(limit = 40): Promise<StoredRun[]> {
   return rest<StoredRun[]>(`automation_runs?select=id,workflow_key,mode,status,attempts,approved_by,detail,created_at&order=created_at.desc&limit=${limit}`);

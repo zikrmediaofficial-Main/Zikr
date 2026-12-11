@@ -6,7 +6,7 @@ import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { PageBlocksView } from "@/features/site-content/components/page-blocks-view";
 import { blocksToText, isCustomPagesEnabled } from "@/features/site-content/pages/page-blocks";
-import { getCustomPage, listCustomPages, listPageVersions, type CustomPage, type CustomPageVersion } from "@/features/site-content/pages/page-store";
+import { getCustomPage, getPageVersionBlocks, listCustomPages, listPageVersions, type CustomPage, type CustomPageVersionMeta } from "@/features/site-content/pages/page-store";
 import {
   createCustomPageAction,
   publishCustomPageVersionAction,
@@ -29,8 +29,10 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
     loadError = "تعذرت قراءة الصفحات. إن لم تُطبَّق ملفات الترحيل بعد فهذا متوقع.";
   }
   const selected = id && !loadError ? await getCustomPage(id).catch(() => null) : null;
-  const versions: CustomPageVersion[] = selected ? await listPageVersions(selected.id).catch(() => []) : [];
+  const versions: CustomPageVersionMeta[] = selected ? await listPageVersions(selected.id).catch(() => []) : [];
   const latest = versions[0];
+  // Blocks are read for the two versions this page actually draws: the latest, and the published one.
+  const latestBlocks = selected && latest ? await getPageVersionBlocks(selected.id, latest.version).catch(() => []) : [];
   const published = selected?.published_version != null ? versions.find((v) => v.version === selected.published_version) : undefined;
 
   return (
@@ -79,13 +81,13 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
               <form action={saveCustomPageVersionAction} className="space-y-2">
                 <input type="hidden" name="id" value={selected.id} />
                 <label className="block text-xs text-brand-cream/50">المحتوى (آخر نسخة: {latest.version}). الصيغة: ## عنوان، &gt; ملاحظة، - [نص](رابط)، ![وصف](رابط Cloudinary)، [[نص الزر|رابط]]، وأي نص آخر فقرة. افصل المكوّنات بسطر فارغ.</label>
-                <textarea name="content" defaultValue={blocksToText(latest.blocks)} rows={14} required className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 font-mono text-xs" />
+                <textarea name="content" defaultValue={blocksToText(latestBlocks)} rows={14} required className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 font-mono text-xs" />
                 <button type="submit" className="rounded-xl border border-brand-gold/30 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold">حفظ كنسخة جديدة</button>
               </form>
 
               <section aria-label="المعاينة" className="space-y-2 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
                 <h3 className="text-sm font-bold text-brand-gold">معاينة آخر نسخة (غير منشورة)</h3>
-                <PageBlocksView blocks={latest.blocks} />
+                <PageBlocksView blocks={latestBlocks} />
               </section>
 
               <section aria-label="النسخ" className="space-y-2">
