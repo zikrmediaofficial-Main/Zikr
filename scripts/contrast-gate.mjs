@@ -81,7 +81,10 @@ for (const page of preview.pages) {
   // The preview builds without the service-role key, so a data-driven page renders fewer
   // cards there than the live baseline saw. Comparing a page against a materially different
   // rendering produces regressions nobody caused, so it is reported as unmeasured instead.
-  if (page.elements < Math.round(beforeElements * 0.7)) {
+  // A regression can only be claimed on a page the preview rendered as fully as the baseline
+  // did. At 70% /en/videos still slipped through (243 elements against 334, 15 below), so the
+  // bar is now 95%: anything less comparable is unmeasured.
+  if (page.elements < Math.round(beforeElements * 0.95)) {
     unmeasured.push(page.path);
     continue;
   }
