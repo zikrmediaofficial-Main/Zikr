@@ -210,8 +210,11 @@ export default function KidsPage() {
   const featuredGames = [GAME_REGISTRY["zikr-runner"], GAME_REGISTRY["zikr-memory"], GAME_REGISTRY["wudu-challenge"], GAME_REGISTRY["mosque-adventure"], GAME_REGISTRY["good-deeds"], GAME_REGISTRY["zikr-coloring"]];
 
   return (
-    <main dir={isEnglish ? "ltr" : "rtl"} className="min-h-screen overflow-hidden bg-[#061b24] text-brand-cream">
-      <section className="relative isolate overflow-hidden border-b border-brand-gold/15 bg-[radial-gradient(circle_at_15%_10%,rgba(199,168,107,.26),transparent_30%),radial-gradient(circle_at_85%_0%,rgba(73,185,170,.22),transparent_32%),linear-gradient(135deg,#092631,#07151d)]">
+    <main dir={isEnglish ? "ltr" : "rtl"} className="on-dark min-h-screen overflow-hidden bg-[#061b24] text-brand-cream">
+      {/* on-dark flips --surface-ink back to cream inside this panel. Without it the
+          global rule that turns cream-on-dark into ink-on-paper wins, and the hero
+          paragraph measured 1.86:1 dark grey on dark green at 390px. */}
+      <section className="on-dark relative isolate overflow-hidden border-b border-brand-gold/15 bg-[radial-gradient(circle_at_15%_10%,rgba(199,168,107,.26),transparent_30%),radial-gradient(circle_at_85%_0%,rgba(73,185,170,.22),transparent_32%),linear-gradient(135deg,#092631,#07151d)]">
         <div className="pointer-events-none absolute -left-24 top-10 h-64 w-64 rounded-full bg-fuchsia-400/15 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl" aria-hidden="true" />
         <Container className="relative grid min-w-0 gap-6 py-8 sm:gap-8 sm:py-12 lg:grid-cols-[1.1fr_.9fr] lg:items-center lg:py-20">
@@ -228,7 +231,7 @@ export default function KidsPage() {
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-md">
-            <div className="rounded-[1.5rem] border border-brand-cream/15 bg-white/[.06] p-3 shadow-2xl backdrop-blur-sm sm:rounded-[2rem] sm:p-5">
+            <div className="on-dark rounded-[1.5rem] border border-brand-cream/15 bg-white/[.06] p-3 shadow-2xl backdrop-blur-sm sm:rounded-[2rem] sm:p-5">
               <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-gradient-to-l from-fuchsia-500/25 via-violet-500/20 to-sky-400/20 p-3 sm:p-5">
                 <div><p className="text-sm text-brand-cream/70">{t(isEnglish ? "en" : "ar", "kids.page.your-journey-today")}</p><h2 className="mt-1 break-words text-xl font-black text-brand-gold sm:text-2xl">{t(isEnglish ? "en" : "ar", "kids.page.3-gentle-steps")}</h2></div><span className="shrink-0 text-4xl sm:text-5xl" aria-hidden="true">🪁</span>
               </div>
