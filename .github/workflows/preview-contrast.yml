@@ -110,18 +110,6 @@ jobs:
             echo "In scope: $pages"
           fi
 
-      # The site as it is today, measured by the same code minutes earlier. This is the
-      # reference the branch is judged against, so a known backlog cannot block work and a
-      # clean page cannot quietly acquire a failure.
-      - name: Pixel contrast sweep, production baseline
-        if: steps.scope.outputs.pages != ''
-        continue-on-error: true
-        env:
-          SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
-          SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
-          SWEEP_JSON_OUT: /tmp/contrast-prod.json
-        run: node scripts/contrast-sweep.mjs
-
       - name: Pixel contrast sweep, this branch
         if: steps.scope.outputs.pages != ''
         continue-on-error: true
@@ -131,10 +119,10 @@ jobs:
           SWEEP_JSON_OUT: /tmp/contrast-preview.json
         run: node scripts/contrast-sweep.mjs
 
-      # Required: no page may be worse than production.
+      # Required: no page may be worse than the production baseline, which the nightly run
+      # measures and commits. One sweep per pull request, not two.
       - name: Contrast gate
         if: steps.scope.outputs.pages != ''
         env:
-          SWEEP_PROD_JSON: /tmp/contrast-prod.json
           SWEEP_PREVIEW_JSON: /tmp/contrast-preview.json
         run: node scripts/contrast-gate.mjs

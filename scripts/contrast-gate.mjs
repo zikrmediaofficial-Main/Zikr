@@ -13,23 +13,43 @@
  *
  * Usage: node scripts/contrast-gate.mjs --prod prod.json --preview preview.json
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
   return index >= 0 ? process.argv[index + 1] : fallback;
 }
 
-const prodPath = arg("prod", process.env.SWEEP_PROD_JSON);
 const previewPath = arg("preview", process.env.SWEEP_PREVIEW_JSON);
-if (!prodPath || !previewPath) {
-  console.error("[contrast-gate] need --prod and --preview sweep results");
+const prodPath = arg("prod", process.env.SWEEP_PROD_JSON);
+const baselinePath = arg("baseline", process.env.SWEEP_BASELINE ?? "scripts/contrast-baseline.json");
+if (!previewPath) {
+  console.error("[contrast-gate] need --preview sweep results");
   process.exit(2);
 }
 
 const load = (path) => JSON.parse(readFileSync(path, "utf8"));
-const prod = load(prodPath);
 const preview = load(previewPath);
+
+// The reference is either a fresh production sweep (the nightly run) or the committed
+// baseline it produced. The pull-request path uses the baseline so it measures one build
+// instead of two.
+let prod;
+if (prodPath) {
+  prod = load(prodPath);
+} else if (existsSync(baselinePath)) {
+  const baseline = load(baselinePath);
+  prod = {
+    pages: Object.entries(baseline.pages ?? {}).map(([path, below]) => ({
+      path,
+      below,
+      elements: baseline.elements?.[path] ?? 99,
+    })),
+  };
+} else {
+  console.error(`[contrast-gate] no baseline at ${baselinePath} and no --prod sweep`);
+  process.exit(2);
+}
 
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const regressions = [];
