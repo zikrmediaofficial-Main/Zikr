@@ -75,7 +75,7 @@ export default async function ProphetsPage() {
 
             <div>
               <p className="text-3xl font-bold text-brand-gold">
-                {totalStoryChars.toLocaleString("ar-EG")}
+                {totalStoryChars.toLocaleString(isEnglish ? "en-US" : "ar-EG")}
               </p>
               <p className="text-xs text-brand-cream/50">{t(locale, "prophets.page.characters-of-story-content")}</p>
             </div>
