@@ -116,7 +116,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
 
   return (
     <KidsGameStage theme="garden" ariaLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.good-deeds")}><KidsGameWorld gameId="good-deeds" />
-      <KidsGameHeader eyebrow="GOOD DEEDS" title={isEnglish ? "Good Deeds Adventure" : t("ar", "features.kids.components.games.kids-values-coloring.good-deeds-adventure")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(done.length / Math.max(1, deeds.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+      <KidsGameHeader eyebrow="GOOD DEEDS" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.good-deeds-adventure")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(done.length / Math.max(1, deeds.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: complete ? score + rules.completionBonus : score, tone: "text-brand-gold" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.scenes"), value: isEnglish ? done.length + "/" + deeds.length : formatGameNumber(done.length) + "/" + formatGameNumber(deeds.length), tone: "text-brand-emerald" },
@@ -235,7 +235,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
 
   return (
     <KidsGameStage theme="mosque" ariaLabel={isEnglish ? "Organize the Place" : t("ar", "features.kids.components.games.kids-values-coloring.organize-the-place")}><KidsGameWorld gameId="mosque-cleanup" />
-      <KidsGameHeader eyebrow="MOSQUE CLEANUP" title={isEnglish ? "Organize the Place" : t("ar", "features.kids.components.games.kids-values-coloring.organize-the-place")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(Object.keys(placed).length / Math.max(1, items.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+      <KidsGameHeader eyebrow="MOSQUE CLEANUP" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.organize-the-place")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(Object.keys(placed).length / Math.max(1, items.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: score, tone: "text-brand-gold" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: Object.keys(placed).length + "/" + items.length, tone: "text-brand-emerald" },
@@ -476,7 +476,7 @@ export function ZikrColoringGame({ difficulty, restartToken, paused, onHud, onRe
 
   return (
     <KidsGameStage theme="garden" ariaLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.zikr-coloring")}><KidsGameWorld gameId="zikr-coloring" />
-      <KidsGameHeader eyebrow="ZIKR COLORING" title={isEnglish ? "ZIKR Coloring Studio" : t("ar", "features.kids.components.games.kids-values-coloring.zikr-coloring-studio")} description={isEnglish ? current.subtitleEn : current.subtitle} right={<div className="hidden w-52 sm:block"><KidsProgress value={(paintedThisLevel / rules.regionTarget) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+      <KidsGameHeader eyebrow="ZIKR COLORING" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.zikr-coloring-studio")} description={isEnglish ? current.subtitleEn : current.subtitle} right={<div className="hidden w-52 sm:block"><KidsProgress value={(paintedThisLevel / rules.regionTarget) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="mx-4 mt-4 grid gap-4 sm:mx-6 lg:grid-cols-[1fr_.72fr]">
         <div className="rounded-[2rem] border border-white/10 bg-black/20 p-4 sm:p-6">
           <div className="rounded-[1.7rem] border border-brand-gold/15 bg-[#071923] p-3 sm:p-5">{coloringSvg(current.id, index => fills[index] || "#14303a", paint, isEnglish)}</div>
