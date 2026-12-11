@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
@@ -455,15 +456,11 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   return (
     <div className="mx-auto max-w-3xl px-3 pt-4">
       <div className="mb-3 flex items-center justify-between gap-2 text-[11px] text-brand-cream/60">
-        <Link href={isEnglish ? "/en/mushaf" : "/mushaf"} aria-label={isEnglish ? "Mushaf index" : "فهرس المصحف"} className="shrink-0 rounded-full border border-brand-gold/25 px-3 py-1.5 text-brand-gold transition-colors hover:border-brand-gold/60">
-          {isEnglish ? "Index" : "الفهرس"}
+        <Link href={isEnglish ? "/en/mushaf" : "/mushaf"} aria-label={t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.mushaf-index")} className="shrink-0 rounded-full border border-brand-gold/25 px-3 py-1.5 text-brand-gold transition-colors hover:border-brand-gold/60">
+          {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.index")}
         </Link>
         <span className="min-w-0 truncate text-center tabular-nums">
-          {isEnglish
-            ? `${page.surahs
-                .map((row) => englishName(surahsIndex.find((item) => item.id === row.id)))
-                .join(" · ")} — Juz ${page.juz ?? 0} · Page ${page.page} / ${totalPages}`
-            : `${page.surahs.map((row) => row.name).join(" · ")} — جزء ${toArabicNumber(page.juz ?? 0)} · صفحة ${toArabicNumber(page.page)} / ${toArabicNumber(totalPages)}`}
+          {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.page-surahs-map-row-englishname-surahsinde")}
         </span>
         <span className="w-9 shrink-0" aria-hidden="true" />
       </div>
@@ -474,7 +471,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             type="button"
             onClick={() => nudgeScale(-1)}
             disabled={prefs.scale <= READER_SCALE_MIN}
-            aria-label={isEnglish ? "Smaller text" : "تصغير الخط"}
+            aria-label={t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.smaller-text")}
             className="min-h-9 min-w-9 rounded-full border border-brand-gold/25 text-sm font-bold text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
           >
             أ−
@@ -483,7 +480,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             type="button"
             onClick={() => nudgeScale(1)}
             disabled={prefs.scale >= READER_SCALE_MAX}
-            aria-label={isEnglish ? "Larger text" : "تكبير الخط"}
+            aria-label={t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.larger-text")}
             className="min-h-9 min-w-9 rounded-full border border-brand-gold/25 text-base font-bold text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
           >
             أ+
@@ -496,7 +493,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             aria-pressed={prefs.night}
             className={`min-h-9 rounded-full border px-3 text-xs transition-colors ${prefs.night ? "border-brand-gold bg-brand-gold/15 text-brand-gold" : "border-brand-gold/25 text-brand-cream/70 hover:border-brand-gold/60"}`}
           >
-            {prefs.night ? (isEnglish ? "Night on" : "الوضع الليلي") : (isEnglish ? "Night" : "وضع ليلي")}
+            {prefs.night ? (t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.night-on")) : (t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.night"))}
           </button>
           <button
             type="button"
@@ -505,8 +502,8 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             className={`min-h-9 rounded-full border px-3 text-xs transition-colors ${bookmark === page.page ? "border-brand-gold bg-brand-gold/15 text-brand-gold" : "border-brand-gold/25 text-brand-cream/70 hover:border-brand-gold/60"}`}
           >
             {bookmark === page.page
-              ? isEnglish ? "★ Marked" : "★ معلّمة"
-              : isEnglish ? "☆ Mark page" : "☆ علّم الصفحة"}
+              ? t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.marked")
+              : t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.mark-page")}
           </button>
         </div>
       </div>
@@ -534,16 +531,16 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           disabled={page.page <= 1 || busy}
           className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
         >
-          {isEnglish ? "Previous page" : "الصفحة السابقة"}
+          {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.previous-page")}
         </button>
-        <span className="text-xs text-brand-cream/40">{isEnglish ? "Tap an ayah for its tafsir" : "اضغط على آية لتفسيرها"}</span>
+        <span className="text-xs text-brand-cream/40">{t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.tap-an-ayah-for-its-tafsir")}</span>
         <button
           type="button"
           onClick={() => void goTo(page.page + 1, "next")}
           disabled={page.page >= totalPages || busy}
           className="rounded-full border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold transition-colors hover:border-brand-gold/60 disabled:opacity-30"
         >
-          {isEnglish ? "Next page" : "الصفحة التالية"}
+          {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.next-page")}
         </button>
       </div>
 
@@ -554,7 +551,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             onClick={toggleAudio}
             className="shrink-0 rounded-full bg-brand-gold/15 px-4 py-2 text-brand-gold transition-colors hover:bg-brand-gold/25"
           >
-            {playing ? (isEnglish ? "Pause" : "إيقاف") : (isEnglish ? "Play" : "تلاوة")}
+            {playing ? (t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.pause")) : (t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.play"))}
           </button>
           <select
             value={reciter}
@@ -587,15 +584,13 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
               element.currentTime = Number(event.target.value);
               setAudioTime(Number(event.target.value));
             }}
-            aria-label={isEnglish ? "Recitation position" : "موضع التلاوة"}
+            aria-label={t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.recitation-position")}
             className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-brand-gold/20 accent-[#c7a86b]"
           />
           <span className="w-10 shrink-0 text-start tabular-nums">{formatClock(audioDuration)}</span>
         </div>
         <p className="truncate text-[11px] text-brand-cream/45">
-          {isEnglish
-            ? `Recitation of ${englishName(surahsIndex.find((row) => row.id === surahForAudio))}`
-            : `تلاوة سورة ${surahsIndex.find((row) => row.id === surahForAudio)?.name ?? ""}`}
+          {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.recitation-of-englishname-surahsindex-find")}
         </p>
         {audioUrl ? (
           <audio
@@ -624,7 +619,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
         <div className="flex flex-wrap items-center gap-2 border-t border-[#0e4b45]/15 pt-3 text-xs">
           <MarkSurahRead surahId={pageSurah} lastAyah={pageSurahMeta?.ayahs ?? 1} />
           <Link href="/wird" className="rounded-full border border-[#0e4b45]/20 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold">
-            {isEnglish ? "My daily wird" : "وردي اليومي وختمتي"}
+            {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.my-daily-wird")}
           </Link>
           <button
             type="button"
@@ -632,8 +627,8 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             className="rounded-full border border-[#0e4b45]/20 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold"
           >
             {favorite === "saved"
-              ? isEnglish ? "★ Favourite" : "★ في المفضلة"
-              : isEnglish ? "☆ Favourite" : "☆ مفضلة"}
+              ? t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.favourite")
+              : t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.favourite")}
           </button>
           <button
             type="button"
@@ -642,10 +637,10 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             className="rounded-full border border-[#0e4b45]/20 px-3 py-1.5 text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold disabled:opacity-60"
           >
             {offline === "saved"
-              ? isEnglish ? "✓ Saved offline" : "✓ محفوظة بدون إنترنت"
+              ? t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.saved-offline")
               : saving !== null
-                ? isEnglish ? `Saving ${saving}%` : `جاري الحفظ ${saving}%`
-                : isEnglish ? "Save offline" : "حفظ بدون إنترنت"}
+                ? t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.saving-saving")
+                : t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.save-offline")}
           </button>
         </div>
       </div>
@@ -655,34 +650,28 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           <div className="mx-auto max-w-2xl space-y-3">
             <div className="flex items-center justify-between text-xs text-brand-cream/50">
               <span>
-                {isEnglish
-                  ? `${englishName(surahsIndex.find((row) => row.id === selected.s))} · Ayah ${selected.a}`
-                  : `سورة ${page.surahs.find((row) => row.id === selected.s)?.name ?? ""} · آية ${toArabicNumber(selected.a)}`}
+                {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.englishname-surahsindex-find-row-row-id-se")}
               </span>
               <button type="button" onClick={() => setSelected(null)} className="rounded-full border border-[#0e4b45]/25 px-3 py-1 text-brand-cream/70">
-                {isEnglish ? "Close" : "إغلاق"}
+                {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.close")}
               </button>
             </div>
             <p className="font-arabic text-lg leading-9 text-brand-gold">{selected.text}</p>
             <p className="text-sm leading-8 text-brand-cream/75">
               {tafsir
                 ? tafsir[`${selected.s}:${selected.a}`] ??
-                  (isEnglish ? "No tafsir is recorded for this ayah yet." : "التفسير غير متاح لهذه الآية.")
-                : isEnglish ? "Loading the tafsir…" : "بنحمّل التفسير…"}
+                  (t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.no-tafsir-is-recorded-for-this-ayah-yet"))
+                : t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.loading-the-tafsir")}
             </p>
             <div className="rounded-2xl border border-[#0e4b45]/15 bg-[#fbf7ee] p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-bold text-[#8a6828]">
-                  {isEnglish ? "Repeat this ayah" : "كرّر الآية للحفظ"}
+                  {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.repeat-this-ayah")}
                 </span>
                 <span className="text-[11px] tabular-nums text-brand-cream/55">
                   {repeatLeft > 0
-                    ? isEnglish
-                      ? `${repeatLeft} of ${repeatTarget} left`
-                      : `باقي ${toArabicNumber(repeatLeft)} من ${toArabicNumber(repeatTarget)}`
-                    : isEnglish
-                      ? "Al-Husary"
-                      : "بصوت الحصري"}
+                    ? t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.repeatleft-of-repeattarget-left")
+                    : t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.al-husary")}
                 </span>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -703,8 +692,8 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
                     }`}
                   >
                     {count === 1
-                      ? isEnglish ? "Once" : "مرة"
-                      : isEnglish ? `${count}×` : `${toArabicNumber(count)} مرات`}
+                      ? t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.once")
+                      : t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.count")}
                   </button>
                 ))}
                 <button
@@ -713,7 +702,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
                   disabled={!ayahUrl}
                   className="min-h-9 rounded-full bg-brand-gold/20 px-4 text-xs font-bold text-[#8a6828] transition-colors hover:bg-brand-gold/30 disabled:opacity-40"
                 >
-                  {isEnglish ? "Play and repeat" : "شغّل وكرّر"}
+                  {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.play-and-repeat")}
                 </button>
                 {repeatLeft > 0 ? (
                   <button
@@ -721,7 +710,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
                     onClick={stopAyahRepeat}
                     className="min-h-9 rounded-full border border-[#0e4b45]/20 px-3 text-xs text-brand-cream/70"
                   >
-                    {isEnglish ? "Stop" : "إيقاف"}
+                    {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.stop")}
                   </button>
                 ) : null}
               </div>
@@ -735,15 +724,11 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
                 />
               ) : null}
               <p className="mt-2 text-[11px] leading-6 text-brand-cream/45">
-                {isEnglish
-                  ? "Al-Husary, one ayah at a time, so the loop repeats the exact verse."
-                  : "تلاوة محمود خليل الحصري، آية واحدة في كل مرة، فالإعادة تكون للآية نفسها."}
+                {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.al-husary-one-ayah-at-a-time-so-the-loop-r")}
               </p>
             </div>
             <p className="text-[11px] text-brand-cream/40">
-              {isEnglish
-                ? "Tafsir: Al-Muyassar — King Fahd Complex for the Printing of the Holy Quran."
-                : "التفسير: التفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف."}
+              {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.tafsir-al-muyassar-king-fahd-complex-for-t")}
             </p>
           </div>
         </div>
@@ -886,7 +871,7 @@ function MushafLeaf({
           </div>
         </div>
         <p className="mt-2 text-center text-[11px] leading-5 text-[#8a7443]">
-          {isEnglish ? "Page line layout: Quran Foundation" : "توزيع السطور على الصفحة: Quran Foundation"}
+          {t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.page-line-layout-quran-foundation")}
         </p>
       </div>
     );
@@ -925,7 +910,7 @@ function MushafLeaf({
                   {ayah.t}
                   <span className="mushaf-ayah-number">{toArabicNumber(ayah.a)}</span>
                   {ayah.sajda === 1 ? (
-                    <span className="mushaf-sajda" title={isEnglish ? "Prostration verse" : "موضع سجدة"}>
+                    <span className="mushaf-sajda" title={t(isEnglish ? "en" : "ar", ".features.quran.components.mushaf-reader.prostration-verse")}>
                       ۩
                     </span>
                   ) : null}
