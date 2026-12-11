@@ -99,7 +99,18 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          # Prerendered routes read the database the same way the Worker does. Without
+          # the service key the admin REST helper throws during the build and the page
+          # freezes an empty block, which is how /videos shipped with zero cards.
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: pnpm cf:build
+
+      # The build now holds the service-role key, so prove it is in nothing the browser
+      # downloads before the bundle is uploaded. The scan never prints the value.
+      - name: Assert the service-role key is not in the client assets
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/verify-no-secret-in-client.mjs .open-next
 
       - name: Worker bundle composition
         run: |
@@ -173,6 +184,10 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          # Prerendered routes read the database the same way the Worker does. Without
+          # the service key the admin REST helper throws during the build and the page
+          # freezes an empty block, which is how /videos shipped with zero cards.
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
           printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
@@ -184,6 +199,13 @@ jobs:
       # function. Neither is reachable from the public Worker: ffmpeg runs in CI, and the
       # ASSETS binding serves public/. Together they were 128.7 MB of a 236 MB upload, and
       # the deploy was refused with `10021 Script startup exceeded CPU time limit`.
+      # The build now holds the service-role key, so prove it is in nothing the browser
+      # downloads before the bundle is uploaded. The scan never prints the value.
+      - name: Assert the service-role key is not in the client assets
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/verify-no-secret-in-client.mjs .open-next
+
       - name: Trim the public build
         run: node scripts/trim-public-build.mjs .open-next
 
