@@ -145,6 +145,14 @@ assert.ok(panel.includes("/api/admin/video-generation"), "Layl must read its act
 assert.ok(panel.includes("/video/templates/layl.svg"), "the admin panel must preview the actual Layl cartoon presenter");
 assert.ok(panel.includes("visualBackground: activeEpisode.visualBackground"), "the admin panel must send the selected episode's visual background");
 assert.ok(studio.includes("<LaylProgramPanel />"), "the Layl program panel must be mounted in the site/mobile admin studio");
+// The panel paints its own navy surface inside #main-content, which maps every
+// cream-on-dark utility to dark ink. Measured on the owner's phone: the intro
+// paragraph and the four chips were invisible, and the episode titles read as dark
+// olive. on-dark is the contract that flips --surface-ink back to cream.
+assert.ok(panel.includes('className="on-dark'), "the Layl panel must declare on-dark so its cream text stays cream on its own dark surface");
+// #main-content rewrites `bg-black/10` + `border` into an opaque paper card, which turned
+// the unselected episode buttons white under cream text on the same phone.
+assert.ok(!/className="[^"]*bg-black\//.test(panel), "the Layl panel must not use a black wash: the paper rules turn it into an opaque white card");
 assert.ok(!panel.includes('contentFormat: "series_episode"'), "general-audience Layl videos must not be misclassified by the Kids audience contract");
 
 console.log("Layl program factory contract tests passed.");
