@@ -148,7 +148,12 @@ if (!publisher.includes("cloudinary_ready=false") ||
 if (!socialRunner.includes('process.env.SOCIAL_SYNC_INSIGHTS === "true"')) failures.push("social insight sync must remain opt-in to protect Free-plan query usage");
 if (!socialRunner.includes('"insights"') || !socialRunner.includes('target === "insights"')) failures.push("social insights must have an isolated non-publishing worker target");
 const insightsWorkflow = read(".github/workflows/sync-social-insights.yml");
-if (!insightsWorkflow.includes('cron: "13 4 * * *"') || !insightsWorkflow.includes('BACKGROUND_JOB_TARGET: "insights"') || !insightsWorkflow.includes('SOCIAL_SYNC_INSIGHTS: "true"') || !insightsWorkflow.includes('SOCIAL_PUBLISH_ENABLED: "false"')) failures.push("daily insights workflow must run independently with publishing disabled");
+// The keyless YouTube refresh reads about 20 public pages a run against a 14-day window
+// of ~56 posts, and the freshness guard fails anything in that window older than 24h, so
+// the insights workflow runs every six hours rather than once a day. The other three
+// conditions are unchanged: it runs on its own, it targets insights only, and it never
+// publishes.
+if (!insightsWorkflow.includes('cron: "13 */6 * * *"') || !insightsWorkflow.includes('BACKGROUND_JOB_TARGET: "insights"') || !insightsWorkflow.includes('SOCIAL_SYNC_INSIGHTS: "true"') || !insightsWorkflow.includes('SOCIAL_PUBLISH_ENABLED: "false"')) failures.push("six-hourly insights workflow must run independently with publishing disabled");
 if (!insightsWorkflow.includes("YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}")) failures.push("daily YouTube insights worker must receive the API key used for channel video metrics");
 if (!insightsWorkflow.includes("push:") || !insightsWorkflow.includes('branches: [main]') ||
     !insightsWorkflow.includes('"scripts/jobs/social-publishing.ts"') ||
