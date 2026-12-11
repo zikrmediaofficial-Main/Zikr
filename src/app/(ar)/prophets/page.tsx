@@ -97,11 +97,11 @@ export default async function ProphetsPage() {
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {displayProphets.map((prophet, index) => {
               const colorClass = [
-                "from-amber-900/40 to-yellow-900/40 border-amber-700/30",
-                "from-emerald-900/40 to-teal-900/40 border-emerald-700/30",
-                "from-sky-900/40 to-blue-900/40 border-sky-700/30",
-                "from-rose-900/40 to-pink-900/40 border-rose-700/30",
-                "from-violet-900/40 to-purple-900/40 border-violet-700/30",
+                "from-amber-900/70 to-yellow-900/70 border-amber-700/30",
+                "from-emerald-900/70 to-teal-900/70 border-emerald-700/30",
+                "from-sky-900/70 to-blue-900/70 border-sky-700/30",
+                "from-rose-900/70 to-pink-900/70 border-rose-700/30",
+                "from-violet-900/70 to-purple-900/70 border-violet-700/30",
               ][index % 5];
 
               return (
