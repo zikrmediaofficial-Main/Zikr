@@ -31,7 +31,10 @@ const provision = indexOf("Provision the admin Worker's service-role key");
 const restore = indexOf("Restore the full tree for the public build");
 
 assert.ok(adminDeploy < provision, "the secret must be provisioned on the Worker that was just deployed");
-assert.ok(provision < restore, "the step belongs to the admin half of the job, before the tree is restored for the public build");
+// The admin half moved after the public deploy on 2026-12-12, so that the public Worker
+// ships the asset set before the admin Worker ships HTML that references it. Provisioning
+// stays with its deploy: the Worker is deployed, then provisioned, then probed.
+assert.ok(restore < adminDeploy, "the admin Worker deploys after the public build, not before the tree is restored");
 
 const step = steps[provision].body;
 assert.match(step, /workers\/scripts\/zikr-admin\/secrets/, "the step must target the zikr-admin Worker");
