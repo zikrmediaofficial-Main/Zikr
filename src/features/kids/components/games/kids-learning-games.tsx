@@ -107,7 +107,7 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
   const [combo, setCombo] = useState(0);
   const [locked, setLocked] = useState(false);
   const [hintId, setHintId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.turn-over-two-cards-and-match-each-situati"));
+  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.turn-over-two-cards-and-match-each-situati"));
   const completionRef = useRef(false);
   const advancingRef = useRef(false);
   const runTotalsRef = useRef(createGameRunTotals());
@@ -156,7 +156,7 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
     onHud(learningHud(0, 0, 0, levelIndex));
   }, [clearPendingTimeouts, difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, onHud, restartToken]);
 
-  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.turn-over-two-cards-and-match-each-situati")); }, [isEnglish]);
+  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.turn-over-two-cards-and-match-each-situati")); }, [isEnglish]);
 
   const complete = matched.length === cards.length && cards.length > 0;
 
@@ -166,7 +166,7 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
     if (!unmatched) return;
     setHintId(unmatched.pairId);
     setScore(value => Math.max(0, value - 35));
-    setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.hint-the-highlighted-cards-belong-to-the-s"));
+    setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.hint-the-highlighted-cards-belong-to-the-s"));
     onSound("move");
     scheduleTimeout(() => setHintId(null), difficulty === "hard" ? 900 : 1300);
   };
@@ -221,7 +221,7 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
     setLocked(true);
     setCombo(0);
     onSound("miss");
-    setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.try-to-remember-where-each-card-is"));
+    setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.try-to-remember-where-each-card-is"));
     scheduleTimeout(() => {
       setFlipped([]);
       setLocked(false);
@@ -233,20 +233,20 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
   }, [combo, complete, levelIndex, matched.length, onHud, score]);
 
   return (
-    <KidsGameStage theme="night" ariaLabel={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.zikr-memory")}><KidsGameWorld gameId="zikr-memory" />
-      <KidsGameHeader eyebrow="ZIKR MEMORY" title={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.zikr-memory")} description={isEnglish ? "Match everyday situations to verified Arabic dhikr." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(matched.length / Math.max(1, cards.length)) * 100} label={isEnglish ? "Pairs " + matched.length / 2 + "/" + pairTarget : "الأزواج " + matched.length / 2 + "/" + pairTarget} /></div>} />
+    <KidsGameStage theme="night" ariaLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.zikr-memory")}><KidsGameWorld gameId="zikr-memory" />
+      <KidsGameHeader eyebrow="ZIKR MEMORY" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.zikr-memory")} description={isEnglish ? "Match everyday situations to verified Arabic dhikr." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(matched.length / Math.max(1, cards.length)) * 100} label={isEnglish ? "Pairs " + matched.length / 2 + "/" + pairTarget : "الأزواج " + matched.length / 2 + "/" + pairTarget} /></div>} />
       <div className="px-4 sm:px-6">
         {isEnglish && <p role="note" className="mb-3 text-xs leading-6 text-brand-cream/55">Dhikr phrases remain in their verified Arabic wording.</p>}
         <KidsGameHud items={[
-          { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.score"), value: score, tone: "text-brand-gold" },
-          { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.pairs"), value: matched.length / 2 + "/" + pairTarget, tone: "text-brand-emerald" },
-          { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.moves"), value: moves, tone: "text-sky-200" },
-          { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.streak"), value: combo, tone: "text-violet-200" },
-          { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
+          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: score, tone: "text-brand-gold" },
+          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.pairs"), value: matched.length / 2 + "/" + pairTarget, tone: "text-brand-emerald" },
+          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.moves"), value: moves, tone: "text-sky-200" },
+          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak"), value: combo, tone: "text-violet-200" },
+          { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
         ]} />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.the-hint-costs-35-points-and-briefly-highl")}</p>
-          <button type="button" onClick={useHint} disabled={paused || locked || complete || Boolean(hintId)} className="min-h-11 rounded-xl border border-brand-gold/30 bg-brand-gold/5 px-4 py-2 text-xs font-black text-brand-gold disabled:opacity-40">💡 {t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.hint")}</button>
+          <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.the-hint-costs-35-points-and-briefly-highl")}</p>
+          <button type="button" onClick={useHint} disabled={paused || locked || complete || Boolean(hintId)} className="min-h-11 rounded-xl border border-brand-gold/30 bg-brand-gold/5 px-4 py-2 text-xs font-black text-brand-gold disabled:opacity-40">💡 {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.hint")}</button>
         </div>
       </div>
       <div className={"relative mx-4 mt-4 grid gap-3 p-1 sm:mx-6 sm:gap-4 " + (memoryColumns(levelIndex, cards.length) === 4 ? "grid-cols-2 sm:grid-cols-4" : memoryColumns(levelIndex, cards.length) === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3")}>
@@ -271,7 +271,7 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
                 matched.includes(card.id) ? "opacity-55" : "",
               ].join(" ")}>
               {visible ? <>
-                <div className="flex items-center justify-between"><span className="text-xs font-black text-brand-emerald">{card.side === "situation" ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.situation")) : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.dhikr"))}</span><StarToken size={26} /></div>
+                <div className="flex items-center justify-between"><span className="text-xs font-black text-brand-emerald">{card.side === "situation" ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.situation")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.dhikr"))}</span><StarToken size={26} /></div>
                 <div className="mt-3 flex justify-center">
                   <div
                     aria-hidden="true"
@@ -281,7 +281,7 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
                   </div>
                 </div>
                 <p className="mt-3 text-sm leading-7 text-brand-cream">{cardText}</p>
-              </> : <div className="grid h-full min-h-28 place-items-center text-center"><div><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border-2 text-2xl text-white shadow-md" style={{ background: memoryCardBack(getMemoryTheme(levelIndex)).back, borderColor: memoryCardBack(getMemoryTheme(levelIndex)).ring }}>{memoryCardBack(getMemoryTheme(levelIndex)).glyph}</div><p className="mt-3 text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.hidden-card")}</p></div></div>}
+              </> : <div className="grid h-full min-h-28 place-items-center text-center"><div><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border-2 text-2xl text-white shadow-md" style={{ background: memoryCardBack(getMemoryTheme(levelIndex)).back, borderColor: memoryCardBack(getMemoryTheme(levelIndex)).ring }}>{memoryCardBack(getMemoryTheme(levelIndex)).glyph}</div><p className="mt-3 text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.hidden-card")}</p></div></div>}
             </button>
           );
         })}
@@ -302,7 +302,7 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
   const [levelIndex, setLevelIndex] = useState(0);
   const { scheduleTimeout } = useManagedTimeouts(difficulty + ":" + restartToken + ":" + levelIndex, paused);
   const [state, setState] = useState<WuduState>({ order: [], score: 0, mistakes: 0, streak: 0, stepIndex: 0, completed: false });
-  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.choose-the-next-correct-wudu-step"));
+  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.choose-the-next-correct-wudu-step"));
   const completionRef = useRef(false);
   const advancingRef = useRef(false);
   const runTotalsRef = useRef(createGameRunTotals());
@@ -323,7 +323,7 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
     onHud(learningHud(0, 0, 0, levelIndex));
   }, [difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, onHud, restartToken, stepCount]);
 
-  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.choose-the-next-correct-wudu-step")); }, [isEnglish]);
+  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.choose-the-next-correct-wudu-step")); }, [isEnglish]);
 
   const options = useMemo(() => {
     const correct = steps[state.stepIndex];
@@ -343,7 +343,7 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
     if (order !== correct.order) {
       setState(prev => ({ ...prev, mistakes: prev.mistakes + 1, streak: 0, score: Math.max(0, prev.score - (difficulty === "hard" ? 60 : difficulty === "normal" ? 25 : 0)) }));
       onSound("miss");
-      setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.that-is-not-the-next-step-review-the-seque"));
+      setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.that-is-not-the-next-step-review-the-seque"));
       return;
     }
     const nextIndex = state.stepIndex + 1;
@@ -365,7 +365,7 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
         const hud = learningHud(totals.score, totals.collectibles, totals.bestCombo, levelIndex, true);
         onHud(hud);
         onSound("success");
-        setFeedback(content.afterDhikr ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.journey-complete-the-verified-completion-d")) + content.afterDhikr : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.you-completed-every-wudu-level")));
+        setFeedback(content.afterDhikr ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.journey-complete-the-verified-completion-d")) + content.afterDhikr : (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.you-completed-every-wudu-level")));
         onResult(hud);
       }
       return;
@@ -381,26 +381,26 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
   const waterLevel = Math.min(100, Math.round((state.stepIndex / Math.max(1, steps.length)) * 100));
 
   return (
-    <KidsGameStage theme="sea" ariaLabel={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.wudu-challenge")}><KidsGameWorld gameId="wudu-challenge" />
-      <KidsGameHeader eyebrow="WUDU CHALLENGE" title={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.wudu-challenge")} description={isEnglish ? "Order the verified Arabic wudu steps from the lesson." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={waterLevel} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+    <KidsGameStage theme="sea" ariaLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.wudu-challenge")}><KidsGameWorld gameId="wudu-challenge" />
+      <KidsGameHeader eyebrow="WUDU CHALLENGE" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.wudu-challenge")} description={isEnglish ? "Order the verified Arabic wudu steps from the lesson." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={waterLevel} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6">
       {isEnglish && <p role="note" className="mb-3 text-xs leading-6 text-brand-cream/55">Step wording remains in the verified Arabic source.</p>}
       <KidsGameHud items={[
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.score"), value: state.score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.step"), value: Math.min(stepCount, state.stepIndex) + "/" + stepCount, tone: "text-sky-200" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.mistakes"), value: state.mistakes, tone: "text-rose-100" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.streak"), value: state.streak, tone: "text-brand-emerald" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-violet-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: state.score, tone: "text-brand-gold" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.step"), value: Math.min(stepCount, state.stepIndex) + "/" + stepCount, tone: "text-sky-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.mistakes"), value: state.mistakes, tone: "text-rose-100" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak"), value: state.streak, tone: "text-brand-emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-violet-200" },
       ]} /></div>
       <WaterVessel theme={getWuduTheme(levelIndex)} done={state.stepIndex} total={steps.length} mistakes={state.mistakes} />
       <div className="mx-4 mt-4 rounded-[2rem] border border-white/10 bg-[#072530]/70 p-5 sm:mx-6 sm:p-6">
-        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.wudu-step-sequence")}>
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.wudu-step-sequence")}>
           {steps.map((step, index) => <div key={step.order} className={"min-h-[4.25rem] min-w-0 break-words rounded-xl border px-2 py-2 text-[11px] leading-5 transition sm:px-3 sm:text-xs " + (index < state.stepIndex ? "border-brand-emerald/30 bg-brand-emerald/10 text-brand-emerald" : index === state.stepIndex ? "border-sky-200/40 bg-sky-200/10 text-sky-100" : "border-white/10 bg-white/[0.02] text-brand-cream/35")}>
             <span className="block text-sm font-black">{formatGameNumber(index + 1)}</span><span className="mt-1 block break-words [overflow-wrap:anywhere]">{step.text}</span>
           </div>)}
         </div>
         <div className="relative mx-auto max-w-3xl min-w-0 overflow-hidden rounded-[1.5rem] border border-sky-200/15 bg-[linear-gradient(160deg,#0b4356,#09212d)] p-3 sm:rounded-[1.8rem] sm:p-5">
-          <div className="relative flex min-w-0 items-start justify-between gap-3 sm:items-center sm:gap-4"><div className="min-w-0 flex-1"><p className="text-xs font-black tracking-[0.18em] text-sky-200/70">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.water-station")}</p><h4 className="mt-2 break-words text-lg font-black leading-7 text-brand-cream sm:text-2xl">{steps[state.stepIndex]?.text ?? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.level-complete"))}</h4><p className="mt-2 text-sm leading-7 text-brand-cream/55">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.choose-the-card-that-represents-the-next-s")}</p></div><div className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-2 border-sky-200/40 bg-sky-200/10 text-2xl text-sky-200 sm:h-24 sm:w-24 sm:text-4xl">💧</div></div>
+          <div className="relative flex min-w-0 items-start justify-between gap-3 sm:items-center sm:gap-4"><div className="min-w-0 flex-1"><p className="text-xs font-black tracking-[0.18em] text-sky-200/70">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.water-station")}</p><h4 className="mt-2 break-words text-lg font-black leading-7 text-brand-cream sm:text-2xl">{steps[state.stepIndex]?.text ?? (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level-complete"))}</h4><p className="mt-2 text-sm leading-7 text-brand-cream/55">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.choose-the-card-that-represents-the-next-s")}</p></div><div className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-2 border-sky-200/40 bg-sky-200/10 text-2xl text-sky-200 sm:h-24 sm:w-24 sm:text-4xl">💧</div></div>
           <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-sky-300 transition-[width] duration-300" style={{ width: waterLevel + "%" }} /></div>
         </div>
         <div className="mt-4 grid min-w-0 grid-cols-1 gap-2 min-[440px]:grid-cols-2 sm:mt-5 sm:gap-3 lg:grid-cols-3">
@@ -424,7 +424,7 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
   const [baseWords, setBaseWords] = useState<string[]>([]);
   const [answer, setAnswer] = useState<number[]>([]);
   const [mistakes, setMistakes] = useState(0);
-  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.loading-verified-quran-text"));
+  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.loading-verified-quran-text"));
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState(true);
   const [hintVisible, setHintVisible] = useState(false);
@@ -478,7 +478,7 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
     completionRef.current = false;
   }, [baseWords, difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, restartToken]);
 
-  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.choose-the-next-word-in-the-verse")); }, [isEnglish]);
+  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.choose-the-next-word-in-the-verse")); }, [isEnglish]);
 
   const complete = tokens.length > 0 && isVerseOrderComplete(answer, tokens.length);
   const score = Math.max(0, answer.length * 220 + (complete ? 500 : 0) - mistakes * rules.mistakePenalty);
@@ -513,7 +513,7 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
     if (paused || complete || hintVisible || answer.length >= tokens.length) return;
     setHintVisible(true);
     setMistakes(value => value + 1);
-    setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.hint-focus-on-the-next-word-in-the-text"));
+    setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.hint-focus-on-the-next-word-in-the-text"));
     onSound("move");
     scheduleTimeout(() => setHintVisible(false), 1400);
   };
@@ -530,31 +530,31 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
     }
     setAnswer(value => [...value, tokenIndex]);
     onSound("collect");
-    setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.correct-choice"));
+    setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.correct-choice"));
   };
 
-  if (loading) return <div className="grid min-h-[320px] place-items-center rounded-3xl border border-brand-gold/20 bg-[#071b24] text-brand-cream/70">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.loading-verified-quran-text")}</div>;
-  if (!available || !source || !baseWords.length) return <div className="grid min-h-[320px] place-items-center rounded-3xl border border-brand-gold/20 bg-[#071b24] p-6 text-center text-brand-cream/70">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.no-verified-quran-text-is-available-for-th")}</div>;
+  if (loading) return <div className="grid min-h-[320px] place-items-center rounded-3xl border border-brand-gold/20 bg-[#071b24] text-brand-cream/70">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.loading-verified-quran-text")}</div>;
+  if (!available || !source || !baseWords.length) return <div className="grid min-h-[320px] place-items-center rounded-3xl border border-brand-gold/20 bg-[#071b24] p-6 text-center text-brand-cream/70">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.no-verified-quran-text-is-available-for-th")}</div>;
 
   return (
-    <KidsGameStage theme="library" ariaLabel={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.verse-puzzle")}><KidsGameWorld gameId="verse-puzzle" />
-      <KidsGameHeader eyebrow="VERSE PUZZLE" title={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.verse-puzzle")} description={isEnglish ? "Rebuild the verified Quran text in its original Arabic wording." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(answer.length / tokens.length) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+    <KidsGameStage theme="library" ariaLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.verse-puzzle")}><KidsGameWorld gameId="verse-puzzle" />
+      <KidsGameHeader eyebrow="VERSE PUZZLE" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.verse-puzzle")} description={isEnglish ? "Rebuild the verified Quran text in its original Arabic wording." : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(answer.length / tokens.length) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       {isEnglish && <p role="note" className="mx-4 mt-3 text-xs leading-6 text-brand-cream/55 sm:mx-6">Quran text is kept in its verified original Arabic wording.</p>}
       <div className="px-4 sm:px-6"><KidsGameHud items={[
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.score"), value: score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.words"), value: answer.length + "/" + tokens.length, tone: "text-violet-200" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.mistakes"), value: mistakes, tone: "text-rose-100" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.streak"), value: Math.max(0, answer.length - mistakes), tone: "text-brand-emerald" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: score, tone: "text-brand-gold" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.words"), value: answer.length + "/" + tokens.length, tone: "text-violet-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.mistakes"), value: mistakes, tone: "text-rose-100" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak"), value: Math.max(0, answer.length - mistakes), tone: "text-brand-emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
       ]} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.the-hint-adds-one-mistake-but-points-towar")}</p>
-        <button type="button" onClick={useVerseHint} disabled={paused || complete || hintVisible} className="min-h-11 rounded-xl border border-brand-gold/30 bg-brand-gold/5 px-4 py-2 text-xs font-black text-brand-gold disabled:opacity-40">🔎 {t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.hint")}</button>
+        <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.the-hint-adds-one-mistake-but-points-towar")}</p>
+        <button type="button" onClick={useVerseHint} disabled={paused || complete || hintVisible} className="min-h-11 rounded-xl border border-brand-gold/30 bg-brand-gold/5 px-4 py-2 text-xs font-black text-brand-gold disabled:opacity-40">🔎 {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.hint")}</button>
       </div></div>
       <VerseLightString theme={getVerseTheme(levelIndex)} total={tokens.length} placed={answer.length} />
       
       <div className="mx-3 mt-3 min-w-0 rounded-[1.5rem] border border-violet-200/10 bg-black/20 p-3 sm:mx-6 sm:mt-4 sm:rounded-[2rem] sm:p-5">
-        <div className="flex min-h-24 min-w-0 items-center justify-center break-words rounded-[1.5rem] border border-violet-200/15 bg-violet-200/[0.04] p-3 text-center text-base leading-8 text-brand-gold [overflow-wrap:anywhere] sm:min-h-28 sm:p-5 sm:text-xl sm:leading-[2.5]">{answer.length ? answer.map(index => tokens.find(token => token.index === index)?.text ?? "").join(" ") : <span className="text-sm text-brand-cream/30">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.start-with-the-first-word")}</span>}</div>
+        <div className="flex min-h-24 min-w-0 items-center justify-center break-words rounded-[1.5rem] border border-violet-200/15 bg-violet-200/[0.04] p-3 text-center text-base leading-8 text-brand-gold [overflow-wrap:anywhere] sm:min-h-28 sm:p-5 sm:text-xl sm:leading-[2.5]">{answer.length ? answer.map(index => tokens.find(token => token.index === index)?.text ?? "").join(" ") : <span className="text-sm text-brand-cream/30">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.start-with-the-first-word")}</span>}</div>
         <div className="mt-4 grid min-w-0 grid-cols-2 gap-2 min-[420px]:grid-cols-3 sm:mt-5 sm:gap-3 lg:grid-cols-4">
           {tokens.map(token => {
             const hinted = hintVisible && token.index === answer.length;
@@ -579,7 +579,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
   const [streak, setStreak] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [seconds, setSeconds] = useState(0);
-  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.read-the-question-and-choose-an-answer"));
+  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.read-the-question-and-choose-an-answer"));
   const [hiddenOptions, setHiddenOptions] = useState<number[]>([]);
   const advancingRef = useRef(false);
   const runTotalsRef = useRef(createGameRunTotals());
@@ -607,7 +607,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
     advancingRef.current = false;
   }, [difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, restartToken]);
 
-  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.read-the-question-and-choose-an-answer")); }, [isEnglish]);
+  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.read-the-question-and-choose-an-answer")); }, [isEnglish]);
 
   useEffect(() => {
     if (paused || selected !== null || index >= questions.length) return;
@@ -666,11 +666,11 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
       setCorrect(value => value + 1);
       setStreak(value => value + 1);
       onSound("success");
-      setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.correct-answer-keep-your-streak-going"));
+      setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.correct-answer-keep-your-streak-going"));
     } else {
       setStreak(0);
       onSound("miss");
-      setFeedback(t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.that-is-not-correct-review-the-answer-and"));
+      setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.that-is-not-correct-review-the-answer-and"));
     }
     scheduleTimeout(() => {
       setSelected(null);
@@ -681,8 +681,8 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
 
   if (!question) {
     return (
-      <KidsGameStage theme="library" ariaLabel={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.zikr-quiz")}><KidsGameWorld gameId="zikr-quiz" />
-        <KidsGameHeader eyebrow="ZIKR QUIZ" title={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.zikr-quiz")} description={isEnglish ? "You have finished the current set of verified Arabic questions." : meta.subtitleAr} />
+      <KidsGameStage theme="library" ariaLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.zikr-quiz")}><KidsGameWorld gameId="zikr-quiz" />
+        <KidsGameHeader eyebrow="ZIKR QUIZ" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.zikr-quiz")} description={isEnglish ? "You have finished the current set of verified Arabic questions." : meta.subtitleAr} />
         <div className="mx-4 rounded-[2rem] border border-brand-gold/20 bg-black/20 p-8 text-center sm:mx-6">
           <KidCharacter variant="reader" state={levelIndex === KIDS_LEVEL_COUNT - 1 ? "celebrate" : "think"} size={92} />
           <h4 className="mt-3 text-3xl font-black text-brand-cream">{isEnglish ? (levelIndex === KIDS_LEVEL_COUNT - 1 ? "Journey complete" : "Level complete") : (levelIndex === KIDS_LEVEL_COUNT - 1 ? "أنهيت الرحلة" : "اكتمل المستوى")}</h4>
@@ -694,21 +694,21 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
   }
 
   return (
-    <KidsGameStage theme="library" ariaLabel={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.zikr-quiz")}>
+    <KidsGameStage theme="library" ariaLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.zikr-quiz")}>
       <KidsGameWorld gameId="zikr-quiz" />
-      <KidsGameHeader eyebrow="ZIKR QUIZ" title={t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.zikr-quiz")} description={isEnglish ? "Verified Arabic questions • " + meta.subtitleEn : question.category + " • " + meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(index / questions.length) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+      <KidsGameHeader eyebrow="ZIKR QUIZ" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.zikr-quiz")} description={isEnglish ? "Verified Arabic questions • " + meta.subtitleEn : question.category + " • " + meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(index / questions.length) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6">
       {isEnglish && <p role="note" className="mb-3 text-xs leading-6 text-brand-cream/55">Question text and answer choices remain in their verified original Arabic wording.</p>}
       <KidsGameHud items={[
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.score"), value: score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.correct"), value: correct, tone: "text-brand-emerald" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.streak"), value: streak, tone: "text-violet-200" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.time"), value: formatSeconds(seconds), tone: "text-sky-200" },
-        { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.score"), value: score, tone: "text-brand-gold" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.correct"), value: correct, tone: "text-brand-emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak"), value: streak, tone: "text-violet-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.time"), value: formatSeconds(seconds), tone: "text-sky-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
       ]} />
       <QuizPath theme={getQuizTheme(levelIndex)} total={questions.length} index={index} streak={streak} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.kids-learning-games.50-50-is-available-once-per-question-and-n")}</p>
+        <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.50-50-is-available-once-per-question-and-n")}</p>
         <button type="button" onClick={useFiftyFifty} disabled={paused || selected !== null || hiddenOptions.length > 0} className="min-h-11 rounded-xl border border-brand-gold/30 bg-brand-gold/5 px-4 py-2 text-xs font-black text-brand-gold disabled:opacity-40">✂️ 50/50</button>
       </div></div>
       <div className="mx-3 mt-3 min-w-0 rounded-[1.5rem] border border-white/10 bg-[#06130e]/90 backdrop-blur-sm p-3 sm:mx-6 sm:mt-4 sm:rounded-[2rem] sm:p-7">

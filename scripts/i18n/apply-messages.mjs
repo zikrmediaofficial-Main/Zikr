@@ -10,7 +10,7 @@
  * rewrite is mechanical; the review is reading the generated catalogue entries.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 const CATALOGUE = resolve("src/lib/i18n/messages.ts");
 
@@ -54,6 +54,17 @@ function slugFor(english, page) {
 }
 
 function pageFor(file) {
+  // Files outside src/app (features, components) get a path-based prefix without a
+  // leading dot: features.kids.components.games.game-shell.score.
+  if (!file.startsWith(join("src", "app"))) {
+    return relative("src", file)
+      .replace(/\.tsx?$/, "")
+      .split(/[\\/]/)
+      .map((segment) => segment.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, ""))
+      .filter(Boolean)
+      .join(".")
+      .toLowerCase();
+  }
   const parts = relative("src/app", file).split(/[\\/]/);
   const group = parts[0] === "(ar)" || parts[0] === "en" ? parts.slice(1) : parts;
   const dir = dirname(group.join("/"));

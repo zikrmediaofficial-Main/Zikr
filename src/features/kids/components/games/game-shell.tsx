@@ -31,7 +31,7 @@ function GameGuidePanel({ instructions, goal, isEnglish, sourceNotice, onAction,
     <section aria-labelledby="game-briefing-heading" className="w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-gradient-to-br from-[#102631] via-[#071b24] to-[#0b302f] p-5 shadow-2xl sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
-          <p className="text-xs font-black tracking-[0.18em] text-brand-emerald">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.how-to-play")}</p>
+          <p className="text-xs font-black tracking-[0.18em] text-brand-emerald">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.how-to-play")}</p>
           <h3 id="game-briefing-heading" className="mt-2 text-xl font-black text-brand-gold">{instructions.title}</h3>
           <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/75">{instructions.intro}</p>
           {sourceNotice && (
@@ -40,7 +40,7 @@ function GameGuidePanel({ instructions, goal, isEnglish, sourceNotice, onAction,
             </p>
           )}
         </div>
-        <span className="rounded-xl border border-brand-gold/20 bg-black/20 px-3 py-2 text-xs font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.goal")}: {goal}</span>
+        <span className="rounded-xl border border-brand-gold/20 bg-black/20 px-3 py-2 text-xs font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.goal")}: {goal}</span>
       </div>
       <ol className="mt-5 grid gap-3 md:grid-cols-3">
         {instructions.steps.map((step, index) => (
@@ -52,19 +52,19 @@ function GameGuidePanel({ instructions, goal, isEnglish, sourceNotice, onAction,
       </ol>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-brand-emerald/15 bg-brand-emerald/[0.04] p-3">
-          <p className="text-xs font-black text-brand-emerald">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.touch-controls")}</p>
+          <p className="text-xs font-black text-brand-emerald">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.touch-controls")}</p>
           <p className="mt-1 text-sm leading-6 text-brand-cream/70">{instructions.touchControls}</p>
         </div>
         <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
-          <p className="text-xs font-black text-brand-cream/75">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.keyboard")}</p>
+          <p className="text-xs font-black text-brand-cream/75">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.keyboard")}</p>
           <p className="mt-1 text-sm leading-6 text-brand-cream/60">{instructions.keyboardControls}</p>
         </div>
       </div>
       <p className="mt-4 rounded-xl border border-brand-gold/10 bg-brand-gold/[0.04] p-3 text-sm leading-6 text-brand-cream/70">
-        <strong className="text-brand-gold">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.keep-in-mind")}</strong>{instructions.success}
+        <strong className="text-brand-gold">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.keep-in-mind")}</strong>{instructions.success}
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-        <p className="text-xs leading-6 text-brand-cream/50">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.there-is-no-rush-you-can-pause-whenever-yo")}</p>
+        <p className="text-xs leading-6 text-brand-cream/50">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.there-is-no-rush-you-can-pause-whenever-yo")}</p>
         <Button type="button" onClick={onAction} className="min-h-11">{actionLabel}</Button>
       </div>
     </section>
@@ -233,8 +233,8 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
     if (!navigator.onLine) {
       const saved = await enqueueGameResult({ ...payload, clientSubmissionId });
       setMessage(saved
-        ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.your-result-was-saved-on-this-device-and-w"))
-        : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.could-not-store-this-result-offline-reconn")));
+        ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.your-result-was-saved-on-this-device-and-w"))
+        : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.could-not-store-this-result-offline-reconn")));
       await refreshQueue();
       return;
     }
@@ -245,19 +245,19 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
         credentials: "include",
         body: JSON.stringify({ ...payload, clientSubmissionId }),
       });
-      if (response.ok) setMessage(t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.your-result-was-saved-successfully"));
+      if (response.ok) setMessage(t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.your-result-was-saved-successfully"));
       else if (response.status === 401) {
         const saved = await enqueueGameResult({ ...payload, clientSubmissionId });
         setMessage(saved
-          ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.you-can-play-without-signing-in-your-resul"))
-          : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.could-not-store-this-result-offline-sign-i")));
+          ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.you-can-play-without-signing-in-your-resul"))
+          : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.could-not-store-this-result-offline-sign-i")));
         await refreshQueue();
       } else throw new Error(`HTTP ${response.status}`);
     } catch {
       const saved = await enqueueGameResult({ ...payload, clientSubmissionId });
       setMessage(saved
-        ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.sync-is-unavailable-right-now-so-the-resul"))
-        : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.could-not-store-this-result-offline-reconn")));
+        ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.sync-is-unavailable-right-now-so-the-resul"))
+        : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.could-not-store-this-result-offline-reconn")));
       await refreshQueue();
     }
   }, [dailyMission, definition.runtimeKind, difficulty, gameId, getElapsedSeconds, isEnglish, refreshQueue]);
@@ -322,7 +322,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
     const element = document.getElementById("kids-world-game-frame");
     if (!element) return;
     try { if (document.fullscreenElement) await document.exitFullscreen(); else await element.requestFullscreen(); }
-    catch { setMessage(t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.this-browser-does-not-support-fullscreen-m")); }
+    catch { setMessage(t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.this-browser-does-not-support-fullscreen-m")); }
   }, [isEnglish]);
   const handleStageReady = useCallback((ready: boolean) => {
     setInitializing(!ready);
@@ -338,18 +338,18 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
     <section className="space-y-4" dir={isEnglish ? "ltr" : "rtl"} aria-labelledby="game-heading">
       <div className="flex min-w-0 flex-col gap-2 rounded-2xl border border-brand-cream/10 bg-black/15 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <div className="min-w-0 space-y-1">
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-brand-emerald/80">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.zikr-kids")}</p>
+          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-brand-emerald/80">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.zikr-kids")}</p>
           <h2 id="game-heading" className="break-words text-xl font-black leading-tight text-brand-gold sm:text-2xl">{isEnglish ? definition.titleEn : definition.titleAr}</h2>
           <p className="max-w-2xl break-words text-sm leading-6 text-brand-cream/65">{isEnglish ? definition.storyEn : definition.storyAr}</p>
           <Link href="/kids/games" className="inline-flex min-h-11 items-center pt-1 text-sm text-brand-cream/70 underline underline-offset-4 hover:text-brand-gold">
-            {t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.back-to-games")}
+            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.back-to-games")}
           </Link>
         </div>
         <span className="inline-flex w-fit max-w-full shrink-0 items-center rounded-full border border-brand-gold/20 bg-brand-gold/5 px-3 py-2 text-xs font-bold text-brand-gold">{isEnglish ? definition.categoryEn : definition.category}</span>
       </div>
 
       <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-brand-cream/10 bg-black/20 p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div role="group" aria-label={t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.difficulty")} className="grid min-w-0 grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+        <div role="group" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.difficulty")} className="grid min-w-0 grid-cols-3 gap-2 sm:flex sm:flex-wrap">
           {definition.difficulties.map((item) => (
             <button
               key={item}
@@ -372,7 +372,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
           isEnglish={isEnglish}
           sourceNotice={sourceNotice}
           onAction={startGame}
-          actionLabel={t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.start-playing")}
+          actionLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.start-playing")}
         />
       )}
 
@@ -384,8 +384,8 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
               : "مرّت " + breakReminderMinutes + " دقيقة تقريبًا من اللعب. يُفضّل أخذ استراحة قصيرة الآن."}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={() => setPaused(true)}>{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.pause-for-a-break")}</Button>
-            <Button type="button" onClick={() => setBreakReminderDismissed(true)}>{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.dismiss")}</Button>
+            <Button type="button" onClick={() => setPaused(true)}>{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.pause-for-a-break")}</Button>
+            <Button type="button" onClick={() => setBreakReminderDismissed(true)}>{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.dismiss")}</Button>
           </div>
         </div>
       )}
@@ -408,7 +408,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
               <div className="absolute inset-0 grid place-items-center rounded-2xl bg-[#071b24]/90 text-brand-cream" role="status">
                 <div className="text-center">
                   <div className="mx-auto mb-3 h-10 w-10 animate-spin rounded-full border-2 border-brand-gold/20 border-t-brand-gold" />
-                  <p>{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.preparing-your-adventure")}</p>
+                  <p>{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.preparing-your-adventure")}</p>
                 </div>
               </div>
             )}
@@ -417,8 +417,8 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
                 <div className="w-full max-w-md space-y-5 text-center">
                   <div className="mx-auto grid h-20 w-20 place-items-center rounded-full border border-brand-gold/50 bg-brand-gold/10 text-4xl shadow-[0_0_50px_rgba(199,168,107,0.2)]" aria-hidden="true">{result.completed ? "🏆" : "🌱"}</div>
                   <div>
-                    <p className="text-3xl font-black text-brand-gold">{result.completed ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.great-job")) : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.nice-round"))}</p>
-                    <p className="mt-2 text-sm leading-7 text-brand-cream/75">{result.completed ? (isEnglish ? definition.goalEn : definition.goalAr) : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.every-attempt-helps-you-improve-try-again"))}</p>
+                    <p className="text-3xl font-black text-brand-gold">{result.completed ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.great-job")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.nice-round"))}</p>
+                    <p className="mt-2 text-sm leading-7 text-brand-cream/75">{result.completed ? (isEnglish ? definition.goalEn : definition.goalAr) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.every-attempt-helps-you-improve-try-again"))}</p>
                   </div>
                   <div className="flex items-center justify-center gap-1" aria-label={isEnglish ? "Round stars: " + earnedStars + " of 3" : "نجوم الجولة: " + earnedStars + " من 3"}>
                     {[1, 2, 3].map((star) => (
@@ -432,10 +432,10 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {[
-                      { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.score"), value: result.score },
-                      { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.stars"), value: result.collectibles },
-                      { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.level"), value: result.level },
-                      { label: t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.time"), value: result.timeSeconds ?? elapsedSeconds, suffix: t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.s") },
+                      { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.score"), value: result.score },
+                      { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.stars"), value: result.collectibles },
+                      { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.level"), value: result.level },
+                      { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.time"), value: result.timeSeconds ?? elapsedSeconds, suffix: t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.s") },
                     ].map((item) => (
                       <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
                         <span className="block text-xs text-brand-cream/55">{item.label}</span>
@@ -444,16 +444,16 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
                     ))}
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <Button type="button" onClick={restart}>{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.new-round")}</Button>
+                    <Button type="button" onClick={restart}>{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.new-round")}</Button>
                     <Link href="/kids/games" className="grid min-h-11 place-items-center rounded-md border border-brand-cream/20 px-4 text-sm font-medium text-brand-cream transition hover:border-brand-gold hover:text-brand-gold">
-                      {t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.choose-another-game")}
+                      {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.choose-another-game")}
                     </Link>
                   </div>
                 </div>
               </div>
             )}
             {helpOpen && (
-              <div className="absolute inset-0 z-30 grid place-items-center overflow-y-auto rounded-2xl bg-[#061820]/95 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-label={t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.game-instructions")}>
+              <div className="absolute inset-0 z-30 grid place-items-center overflow-y-auto rounded-2xl bg-[#061820]/95 p-3 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.game-instructions")}>
                 <div className="my-auto w-full max-w-3xl">
                   <GameGuidePanel
                     instructions={instructions}
@@ -461,7 +461,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
                     isEnglish={isEnglish}
                     sourceNotice={sourceNotice}
                     onAction={closeHelp}
-                    actionLabel={t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.resume-game")}
+                    actionLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.resume-game")}
                   />
                 </div>
               </div>
@@ -478,9 +478,9 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
             className="min-h-11 w-full min-w-0 whitespace-normal px-2 text-xs sm:w-auto sm:px-4 sm:text-sm"
             onClick={openHelp}
             disabled={initializing || Boolean(result) || helpOpen}
-            aria-label={t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.open-game-instructions")}
+            aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.open-game-instructions")}
           >
-            {t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.how-to-play")}
+            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.how-to-play")}
           </Button>
           <Button
             type="button"
@@ -488,9 +488,9 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
             className="min-h-11 w-full min-w-0 whitespace-normal px-2 text-xs sm:w-auto sm:px-4 sm:text-sm"
             onClick={togglePause}
             disabled={initializing || Boolean(result)}
-            aria-label={paused ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.resume-game")) : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.pause-game"))}
+            aria-label={paused ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.resume-game")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.pause-game"))}
           >
-            {paused ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.resume")) : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.pause"))}
+            {paused ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.resume")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.pause"))}
           </Button>
           <Button
             type="button"
@@ -498,12 +498,12 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
             className="min-h-11 w-full min-w-0 whitespace-normal px-2 text-xs sm:w-auto sm:px-4 sm:text-sm"
             onClick={() => setMuted(value => !value)}
             aria-pressed={muted}
-            aria-label={muted ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.unmute-sound")) : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.mute-sound"))}
+            aria-label={muted ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.unmute-sound")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.mute-sound"))}
           >
-            {muted ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.unmute")) : (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.mute"))}
+            {muted ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.unmute")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.mute"))}
           </Button>
-          <Button type="button" variant="outline" className="min-h-11 w-full min-w-0 whitespace-normal px-2 text-xs sm:w-auto sm:px-4 sm:text-sm" onClick={toggleFullscreen} aria-label={t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.open-game-fullscreen")}>
-            {t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.fullscreen")}
+          <Button type="button" variant="outline" className="min-h-11 w-full min-w-0 whitespace-normal px-2 text-xs sm:w-auto sm:px-4 sm:text-sm" onClick={toggleFullscreen} aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.open-game-fullscreen")}>
+            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.fullscreen")}
           </Button>
         </div>
       )}
@@ -511,8 +511,8 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
       {hasStarted && (
         <details className="rounded-2xl border border-brand-gold/20 bg-brand-gold/[0.04] p-3 sm:p-4">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">
-            <span className="min-w-0"><span className="block text-[11px] font-black tracking-[0.15em] text-brand-gold/75">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.daily-mission")}</span><span className="mt-1 block break-words text-sm font-bold text-brand-cream">{isEnglish ? dailyMission.titleEn : dailyMission.titleAr}</span></span>
-            <span className="shrink-0 rounded-full border border-brand-gold/25 px-3 py-1 text-xs font-bold text-brand-gold">{missionProgress.completed ? (t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.completed")) : missionProgress.percent + "%"}</span>
+            <span className="min-w-0"><span className="block text-[11px] font-black tracking-[0.15em] text-brand-gold/75">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.daily-mission")}</span><span className="mt-1 block break-words text-sm font-bold text-brand-cream">{isEnglish ? dailyMission.titleEn : dailyMission.titleAr}</span></span>
+            <span className="shrink-0 rounded-full border border-brand-gold/25 px-3 py-1 text-xs font-bold text-brand-gold">{missionProgress.completed ? (t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.completed")) : missionProgress.percent + "%"}</span>
           </summary>
           <p className="mt-3 break-words text-sm leading-6 text-brand-cream/65">{isEnglish ? dailyMission.descriptionEn : dailyMission.descriptionAr}</p>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/20"><div className="h-full rounded-full bg-gradient-to-r from-brand-gold via-brand-emerald to-sky-300 transition-[width] duration-200" style={{ width: missionProgress.percent + "%" }} /></div>
@@ -522,11 +522,11 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
 
       <div className="grid gap-3 rounded-xl border border-brand-emerald/20 bg-brand-emerald/5 p-3 text-sm leading-relaxed text-brand-cream/75 sm:p-4 sm:grid-cols-[1fr_auto] sm:items-center" role="note">
         <p>
-          <strong className="text-brand-gold">{t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.round-goal")}</strong>{" "}
+          <strong className="text-brand-gold">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.round-goal")}</strong>{" "}
           {isEnglish ? definition.goalEn : definition.goalAr}
           <br />
           {isEnglish ? definition.descriptionEn : definition.descriptionAr}{" "}
-          {t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.use-touch-or-a-keyboard-and-take-a-break-w")}
+          {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.use-touch-or-a-keyboard-and-take-a-break-w")}
         </p>
         <span className="rounded-lg border border-brand-cream/10 bg-black/15 px-3 py-2 text-xs text-brand-cream/60">
           {isEnglish ? "Skill: " + definition.skillEn : "المهارة: " + definition.skillAr}
@@ -537,7 +537,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
       {queuedCount > 0 && (
         <div className="flex flex-wrap items-center justify-center gap-2">
           <p className="text-center text-xs text-brand-cream/60">
-            {t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.results-waiting-to-sync")}
+            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.results-waiting-to-sync")}
             {formatNumber(queuedCount, isEnglish)}
           </p>
           <Button type="button" size="sm" variant="outline" onClick={async () => {
@@ -545,17 +545,17 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
             await syncQueuedGameResults();
             await refreshQueue();
           }}>
-            {t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.sync-saved-results")}
+            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.sync-saved-results")}
           </Button>
         </div>
       )}
       {failedQueueCount > 0 && (
         <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-300/20 bg-amber-300/5 p-3" role="status">
           <p className="text-xs text-brand-cream/70">
-            {t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.failedqueuecount-result-s-need-attention")}
+            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.failedqueuecount-result-s-need-attention")}
           </p>
           <Button type="button" size="sm" onClick={async () => { await retryFailedGameResults(); await syncQueuedGameResults(); await refreshQueue(); }}>
-            {t(isEnglish ? "en" : "ar", ".features.kids.components.games.game-shell.retry-failed-results")}
+            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.retry-failed-results")}
           </Button>
         </div>
       )}
