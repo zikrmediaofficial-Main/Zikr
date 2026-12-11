@@ -164,7 +164,10 @@ export function isYoutubeCacheStale(lastSuccessAt: string | null | undefined, no
 const QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const ERROR_COOLDOWN_MS = 15 * 60 * 1000;
 const CACHE_LIMIT = 100;
-const SYNC_LOCK_MS = 10 * 60 * 1000;
+// Thirty minutes, not ten. YouTube answered our egress with 403 on every attempt from 19:58
+// UTC on, and a block that is being tested every ten minutes is a block that can become a ban.
+// Slowing down is not a fix; it is what keeps the door open for the fix.
+const SYNC_LOCK_MS = 30 * 60 * 1000;
 
 export function normalizeYoutubeChannelInput(value: string): string {
   const trimmed = value.trim();
