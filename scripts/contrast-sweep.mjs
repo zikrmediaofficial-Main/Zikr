@@ -86,7 +86,11 @@ for (const path of PAGES) {
   await page.goto(url, { waitUntil: "load", timeout: 60_000 });
   // Client-rendered sections (the video grid) mount after load. Wait for the text to stop
   // growing before measuring, so an empty paint is never mistaken for a clean page.
-  await page.waitForLoadState("networkidle").catch(() => {});
+  // Not networkidle: a page holding one analytics connection open makes that wait its full
+  // thirty-second timeout, which is where the sweep's 33 seconds a page went. The settle
+  // loop below already waits for the text to stop arriving.
+  await page.waitForLoadState("domcontentloaded").catch(() => {});
+  await page.waitForTimeout(400);
   // Lazy sections (the video grid) only mount once they are near the viewport, so walk the
   // page down and back before deciding nothing rendered. A page that already has plenty of
   // text does not need the walk, which is the slowest part of a sweep.
