@@ -83,10 +83,10 @@ export default async function SectionsPage({
             {t(isEnglish ? "en" : "ar", "sections.page.browse-the-platform-by-topic-search-by-tit")}
           </p>
           <div className="mt-5 flex flex-wrap gap-3 text-xs text-[#f7f1e3]/70">
-            <span className="rounded-full border border-brand-gold/25 bg-black/25 px-3 py-1.5">
+            <span className="rounded-full border border-brand-gold/30 bg-brand-goldSoft px-3 py-1.5 font-semibold text-brand-emeraldDeep">
               {totalVisibleGroups} {t(isEnglish ? "en" : "ar", "sections.page.groups")}
             </span>
-            <span className="rounded-full border border-brand-gold/25 bg-black/25 px-3 py-1.5">
+            <span className="rounded-full border border-brand-gold/30 bg-brand-goldSoft px-3 py-1.5 font-semibold text-brand-emeraldDeep">
               {totalVisibleItems} {t(isEnglish ? "en" : "ar", "sections.page.available-paths")}
             </span>
           </div>
@@ -114,7 +114,7 @@ export default async function SectionsPage({
             </Link>
           ) : null}
         </form>
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t(isEnglish ? "en" : "ar", "sections.page.filter-by-group")}>
+        <div className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t(isEnglish ? "en" : "ar", "sections.page.filter-by-group")}>
           <Link href={"/sections?q=" + encodeURIComponent(query)} aria-current={!selectedGroup ? "true" : undefined} className={"shrink-0 rounded-full border px-3 py-2 text-xs transition " + (!selectedGroup ? "border-brand-gold/40 bg-brand-gold/10 text-brand-gold" : "border-brand-gold/10 text-brand-emeraldDeep/60 hover:border-brand-gold/30")}>
             {t(isEnglish ? "en" : "ar", "sections.page.all-groups")}
           </Link>
@@ -150,9 +150,11 @@ export default async function SectionsPage({
                         {group.items.length} {t(isEnglish ? "en" : "ar", "sections.page.paths")}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-brand-emeraldDeep/50">
-                      {isEnglish ? group.ar : group.en}
-                    </p>
+                    {isEnglish ? null : (
+                      <p className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-brand-emeraldDeep/50">
+                        {group.en}
+                      </p>
+                    )}
                     <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-emeraldDeep/65">
                       {isEnglish ? group.descriptionEn : group.descriptionAr}
                     </p>

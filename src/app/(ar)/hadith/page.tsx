@@ -71,18 +71,16 @@ export default async function HadithPage() {
         </p>
       </section>
 
+      {/* English has no translated sample cards yet, and a box that announces the
+          absence is worse than no section. The collections index below has content. */}
+      {isEnglish ? null : (
       <section className="space-y-6" aria-labelledby="featured-hadith">
         <SectionHeader
           title={t(locale, "hadith.page.featured-selections")}
           subtitle={t(locale, "hadith.page.selected-hadith-from-the-sunnah-collection")}
         />
 
-        {isEnglish ? (
-          <Card className="p-6 text-center text-brand-cream/65">
-            English translations for the featured sample cards are not available in the current canonical content source.
-          </Card>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
             {featuredHadiths.map((hadith) => (
               <Card key={hadith.reference} className="space-y-4">
                 <p className="font-arabic text-xl leading-loose text-brand-cream" dir="rtl">
@@ -101,9 +99,9 @@ export default async function HadithPage() {
                 </div>
               </Card>
             ))}
-          </div>
-        )}
+        </div>
       </section>
+      )}
 
       <section className="space-y-6" aria-labelledby="hadith-books">
         <SectionHeader

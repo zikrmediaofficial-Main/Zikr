@@ -219,12 +219,12 @@ export default function KidsPage() {
             <span className="inline-flex items-center gap-2 rounded-full border border-brand-gold/30 bg-brand-gold/10 px-4 py-2 text-sm font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.zikr-kids")}</span>
             <div className="space-y-4">
               <h1 className="max-w-3xl break-words text-3xl font-black leading-[1.2] text-brand-cream sm:text-4xl md:text-6xl">{t(isEnglish ? "en" : "ar", "kids.page.learn-play")}<br /><span className="text-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.and-grow-one-good-step-at-a-time")}</span></h1>
-              <p className="max-w-2xl break-words text-sm leading-7 text-brand-cream/75 sm:text-base sm:leading-8 md:text-xl">{t(isEnglish ? "en" : "ar", "kids.page.a-calm-safe-space-for-children-short-stori")}</p>
+              <p className="max-w-2xl break-words text-sm leading-7 text-brand-cream sm:text-base sm:leading-8 md:text-xl">{t(isEnglish ? "en" : "ar", "kids.page.a-calm-safe-space-for-children-short-stori")}</p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link href="/kids/games" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-gold px-4 py-3 text-sm font-bold text-black shadow-lg shadow-brand-gold/15 transition hover:-translate-y-0.5 hover:bg-[#e1c27d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold sm:rounded-2xl sm:px-6 sm:text-base">{t(isEnglish ? "en" : "ar", "kids.page.start-playing")}</Link>
               <Link href="/kids/videos" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-gold/30 bg-brand-gold/10 px-4 py-3 text-sm font-bold text-brand-gold transition hover:border-brand-gold sm:rounded-2xl sm:px-6 sm:text-base">{t(isEnglish ? "en" : "ar", "kids.page.watch-story-videos")}</Link>
-              <Link href="#learning" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-cream/20 bg-white/5 px-4 py-3 text-sm font-bold text-brand-cream transition hover:border-brand-gold hover:text-brand-gold sm:rounded-2xl sm:px-6 sm:text-base">{t(isEnglish ? "en" : "ar", "kids.page.explore-the-learning-path")}</Link>
+              <Link href="#learning" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-gold/40 bg-brand-goldSoft px-4 py-3 text-sm font-bold text-brand-emeraldDeep transition hover:border-brand-gold hover:bg-brand-gold sm:rounded-2xl sm:px-6 sm:text-base">{t(isEnglish ? "en" : "ar", "kids.page.explore-the-learning-path")}</Link>
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-md">
