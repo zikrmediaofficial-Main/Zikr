@@ -19,7 +19,10 @@ jobs:
   baseline:
     name: Measure the live site
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Measured on 2026-12-11: the sweep costs about 33 seconds a page at 8000px, and the
+    # full set is 78 pages, so forty minutes was not enough for the job that must succeed
+    # unattended every night.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
