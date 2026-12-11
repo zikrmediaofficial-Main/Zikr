@@ -13,7 +13,7 @@ import { isEnglishPath } from '@/lib/i18n/paths';
 import type { PublicSearchResult } from '@/features/search/public-search-results';
 
 const SUGGESTIONS = ['الفاتحة', 'الكهف', 'موسى', 'إبراهيم', 'الرحمن'];
-const SUGGESTIONS_EN = ['Al-Fatihah', 'Al-Kahf', 'Musa', 'Ibrahim', 'Ar-Rahman'];
+const SUGGESTIONS_EN = ['Al-Fatihah', 'Surah Al-Kahf', 'Prophet Musa', 'Prophet Ibrahim', 'Ar-Rahman'];
 
 const LABELS = {
   ar: {
