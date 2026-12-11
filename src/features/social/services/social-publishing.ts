@@ -4,6 +4,7 @@ import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision }
 import { publishFacebookReelWithIds, publishToFacebook, publishToYoutube } from "@/features/videos/services/video-automation";
 import { getServerEnv } from "@/lib/env";
 import { canonicalPublicOrigin } from "@/lib/site";
+import { withPublicUrl } from "@/features/social/services/publish-link";
 import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
 import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtube-video-disclosure";
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
@@ -526,7 +527,7 @@ async function publishFacebookPost(item: SocialPublishQueueItem): Promise<string
 
   const params = new URLSearchParams({
     access_token: credentials.accessToken,
-    message: [item.title, item.body, publicUrl(item)].filter(Boolean).join("\n\n"),
+    message: [item.title, withPublicUrl(item.body, publicUrl(item))].filter(Boolean).join("\n\n"),
   });
   if (item.image_url) params.set("link", item.image_url);
 
@@ -608,7 +609,7 @@ async function publishYoutubeItem(item: SocialPublishQueueItem): Promise<string 
     item.id,
     {
       title: item.title,
-      description: [item.body ?? "", publicUrl(item)].filter(Boolean).join("\n\n"),
+      description: withPublicUrl(item.body, publicUrl(item)),
       tags: [
         "zikr",
         "islamic",
