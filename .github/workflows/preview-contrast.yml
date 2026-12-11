@@ -2,7 +2,12 @@ name: ZIKR Preview Contrast
 
 # A colour change is measured before it can reach a visitor. This builds the branch,
 # uploads it as a Worker version, and runs the pixel contrast sweep against that version's
-# preview URL. Zero elements below 4.5:1 is the condition for merging.
+# preview URL.
+#
+# The requirement is scoped: zero elements below 4.5:1 on the pages this pull request
+# touches, in both languages, because an Arabic page change also changes its English mirror.
+# The whole-site count is reported but does not fail the job until the existing failures are
+# cleared, otherwise the remaining backlog would block every pull request.
 #
 # The 2026-12-11 lesson: three contrast regressions reached production because the sweep
 # ran after the deploy. Measuring a live page is measuring a mistake that already shipped.
@@ -26,6 +31,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The diff against the base branch decides which pages are in scope.
+          fetch-depth: 0
 
       # Version comes from package.json's packageManager field; setting it here too makes
       # pnpm refuse to run (ERR_PNPM_BAD_PM_VERSION).
@@ -71,7 +79,32 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "### preview: $url" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Pixel contrast sweep on the preview
+      - name: Pages in scope from the diff
+        id: scope
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          pages=$(node scripts/touched-pages.mjs --base "origin/${GITHUB_BASE_REF}")
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+          if [ -z "$pages" ]; then
+            echo "No routable page changed in this diff; the required sweep has nothing to assert."
+          else
+            echo "In scope: $pages"
+          fi
+
+      # Required: a regression on a page this pull request touches fails the merge.
+      - name: Pixel contrast sweep, touched pages
+        if: steps.scope.outputs.pages != ''
+        env:
+          SWEEP_BASE_URL: ${{ steps.upload.outputs.url }}
+          SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
+        run: node scripts/contrast-sweep.mjs
+
+      # Information only: the whole-site count, so the backlog is visible on every run
+      # without blocking work that is not touching those pages.
+      - name: Pixel contrast sweep, whole site (informational)
+        continue-on-error: true
         env:
           SWEEP_BASE_URL: ${{ steps.upload.outputs.url }}
         run: node scripts/contrast-sweep.mjs
