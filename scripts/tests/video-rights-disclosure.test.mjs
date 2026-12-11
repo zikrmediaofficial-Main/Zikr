@@ -6,9 +6,17 @@ const read = (path) => readFileSync(path, "utf8");
 const page = read("src/app/(ar)/videos/[slug]/page.tsx");
 const disclosure = read("src/components/video/video-rights-disclosure.tsx");
 
-// The disclosure must render on every public video page.
+// The disclosure must render on every public video page, whatever props it carries. The
+// component takes a tone, so a bare `<VideoRightsDisclosure />` match stopped testing
+// anything the moment that prop was added.
 assert.match(page, /VideoRightsDisclosure/);
-assert.match(page, /<VideoRightsDisclosure \/>/);
+assert.match(page, /<VideoRightsDisclosure(\s[^>]*)?\/>/);
+
+// Rendering the tag is not the same as showing the disclosure: a component that bails out
+// early would satisfy the tag match and disclose nothing to a reader. So the copy it must
+// show is asserted below, and it may not return null on any path.
+assert.match(disclosure, /الحقوق والإفصاح/);
+assert.doesNotMatch(disclosure, /return null/);
 
 // Rights statements: own/licensed visuals, own narration, source-locked text.
 assert.match(disclosure, /أصول مجانية مرخّصة/);
