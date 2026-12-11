@@ -22,7 +22,8 @@ export type GeneratedSceneInput = {
   width: number;
   height: number;
   durationSeconds: number;
-  requestId: string;
+  /** Null for a seeded plate: no request produced it, and the column allows that. */
+  requestId: string | null;
   /** The render's own scene key when it has one; it only chooses the register. */
   planScene?: string;
   title: string;
@@ -41,7 +42,7 @@ export type GeneratedSceneRecord = {
   mood: SceneMood;
   topic: SceneTopic;
   content_hash: string;
-  source_request_id: string;
+  source_request_id: string | null;
   source_kind: "owned_original";
   rights_license: string;
   rights_evidence: string;
