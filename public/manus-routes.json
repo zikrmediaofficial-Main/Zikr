@@ -7,6 +7,9 @@
       "path": "/about"
     },
     {
+      "path": "/about/founder"
+    },
+    {
       "path": "/adhkar"
     },
     {
@@ -287,6 +290,9 @@
     },
     {
       "path": "/en/about"
+    },
+    {
+      "path": "/en/about/founder"
     },
     {
       "path": "/en/adhkar"

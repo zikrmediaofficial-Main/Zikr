@@ -134,6 +134,9 @@ export default async function AboutPage() {
             <Link href="https://www.linkedin.com/in/muhammed-alaa-0169b3385" target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-brand-gold/30 px-4 py-2 text-sm font-semibold text-brand-gold transition-colors hover:bg-brand-gold/10">
               <ExternalLink className="h-4 w-4" aria-hidden="true" /> LinkedIn
             </Link>
+            <Link href="/about/founder" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-brand-gold px-4 py-2 text-sm font-bold text-black transition-colors hover:bg-brand-gold/90">
+              السيرة والأعمال ←
+            </Link>
           </div>
         </section>
 

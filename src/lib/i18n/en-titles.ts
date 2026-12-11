@@ -29,6 +29,10 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "About ZIKR",
     description: "What ZIKR is, where its content comes from, and how it is kept accurate.",
   },
+  "/about/founder": {
+    title: "About the founder",
+    description: "Mohamed Alaa, founder and developer of ZIKR: a short biography and his work, with links.",
+  },
   "/platform": {
     title: "How to use ZIKR",
     description: "A short guide to reading, listening, saving and searching across ZIKR.",
