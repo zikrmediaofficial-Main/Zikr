@@ -32,6 +32,7 @@ const PAGES = (arg("pages", process.env.SWEEP_PAGES) ?? "/en,/en/kids,/en/sectio
 const FLOOR = Number(arg("floor", process.env.SWEEP_FLOOR ?? "4.5"));
 const WIDTH = Number(arg("width", "390"));
 const MAX_HEIGHT = 16000;
+const MIN_ELEMENTS = Number(arg("min-elements", process.env.SWEEP_MIN_ELEMENTS ?? "5"));
 
 if (!BASE) {
   console.error("[contrast] no base URL. Pass --base or SWEEP_BASE_URL.");
@@ -76,15 +77,26 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: WIDTH, height: 900 }, deviceScaleFactor: 1 });
 let failures = 0;
 let measured = 0;
+const emptyPages = [];
 
 for (const path of PAGES) {
   const url = BASE + path;
   await page.goto(url, { waitUntil: "load", timeout: 60_000 });
-  const probe = await page.evaluate(() => document.body.scrollHeight);
+  // Client-rendered sections (the video grid) mount after load. Wait for the text to stop
+  // growing before measuring, so an empty paint is never mistaken for a clean page.
+  await page.waitForLoadState("networkidle").catch(() => {});
+  let collected = await page.evaluate(COLLECT);
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await page.waitForTimeout(500);
+    const next = await page.evaluate(COLLECT);
+    if (next.items.length === collected.items.length) { collected = next; break; }
+    collected = next;
+  }
+  const probe = Math.max(await page.evaluate(() => document.body.scrollHeight), collected.scrollHeight);
   const height = Math.min(MAX_HEIGHT, Math.max(900, probe + 40));
   await page.setViewportSize({ width: WIDTH, height });
   await page.waitForTimeout(600);
-  const collected = await page.evaluate(COLLECT);
+  collected = await page.evaluate(COLLECT);
   const buffer = await page.screenshot({ fullPage: false });
   const png = PNG.sync.read(buffer);
   const low = [];
@@ -119,6 +131,11 @@ for (const path of PAGES) {
   }
   low.sort((a, b) => a.ratio - b.ratio);
   console.log(`[contrast] ${path}: ${collected.items.length} elements, ${low.length} below ${FLOOR}:1`);
+  // A page that measured nothing is a broken measurement, not a pass.
+  if (collected.items.length < MIN_ELEMENTS) {
+    emptyPages.push(path);
+    console.error(`[contrast] ${path}: only ${collected.items.length} text elements found (minimum ${MIN_ELEMENTS}) — the page did not render for the sweep`);
+  }
   for (const item of low.slice(0, 8)) {
     console.log(`    ${item.ratio}:1  fg rgb(${item.fg.join(",")}) on rgb(${item.bg.join(",")})  y=${item.y}  ${item.text}`);
   }
@@ -127,6 +144,10 @@ for (const path of PAGES) {
 
 await browser.close();
 
+if (emptyPages.length > 0) {
+  console.error(`[contrast] FAILED: no measurable text on ${emptyPages.join(", ")}`);
+  process.exit(1);
+}
 if (failures > 0) {
   console.error(`[contrast] FAILED: ${failures} of ${measured} measured elements are below ${FLOOR}:1`);
   process.exit(1);
