@@ -1,4 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  parseVideoAudioDefaults,
+  videoAudioVoiceAllowedForCategory,
+} from "../../src/features/videos/services/video-audio-defaults";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   isVideoTemplateAssetAllowedForAudience,
@@ -317,3 +322,31 @@ assert.match(types, /activate_video_template_version:/);
 
 await import("./video-template-selection.test");
 console.log("✅ Video Template Studio and automated binding contracts passed.");
+
+// Audio defaults: a row he edits, read by the runner, validated before it can reach a render.
+{
+  const registry = readFileSync("src/features/admin/config/settings-registry.ts", "utf8");
+  const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
+  const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+  assert.ok(registry.includes('key: "video_audio_defaults"'), "the audio default must be a registered admin setting");
+  assert.ok(runner.includes("video_audio_defaults"), "the background-jobs runner must read the audio default");
+  assert.ok(runner.includes("process.env.VIDEO_AUDIO_DEFAULTS"), "the runner must hand the audio default to the worker");
+  assert.ok(worker.includes("videoAudioDefaultVoice(videoAudioDefaults(), request.category)"),
+    "the worker must fall back to the saved voice for the category");
+  assert.ok(worker.includes("videoAudioDefaultReciterCode(videoAudioDefaults())"),
+    "the worker must honour a pinned reciter instead of rotating");
+}
+
+// A saved default that the render's own voice policy would reject is dropped, so a bad
+// row cannot turn every render of that category into a failure.
+assert.equal(parseVideoAudioDefaults({ categories: { quran: { voiceProfile: "documentary_male_msa" } } }), null);
+assert.deepEqual(
+  parseVideoAudioDefaults({ categories: { hadith: { voiceProfile: "hadith_male_msa" } } }),
+  { categories: { hadith: { voiceProfile: "hadith_male_msa" } }, quranReciter: "rotate" },
+);
+assert.equal(videoAudioVoiceAllowedForCategory("dua", "documentary_male_msa"), true);
+assert.equal(videoAudioVoiceAllowedForCategory("dua", "hadith_male_msa"), false);
+assert.equal(videoAudioVoiceAllowedForCategory("quran", "quran_reciter"), true);
+assert.equal(videoAudioVoiceAllowedForCategory("quran", "levant_male_story"), false);
+assert.equal(parseVideoAudioDefaults({ quranReciter: "not-a-reciter" }), null,
+  "an unknown reciter leaves nothing worth saving, so the row is rejected outright");

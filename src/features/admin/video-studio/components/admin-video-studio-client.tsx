@@ -26,6 +26,12 @@ import {
 } from "@/features/videos/services/voice-profiles";
 import { videoHookChoices } from "@/features/videos/services/video-creative-variation";
 import { MAX_AUTO_VIDEO_SECONDS } from "@/features/videos/services/render-duration";
+import {
+  videoAudioVoiceAllowedForCategory,
+  type VideoAudioDefaultCategory,
+} from "@/features/videos/services/video-audio-defaults";
+import { QURAN_VIDEO_RECITERS } from "@/features/videos/services/quran-reciter";
+import { VIDEO_VOICE_PROFILES } from "@/features/videos/services/voice-profiles";
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 import {
   quranAyahLabel,
@@ -286,6 +292,12 @@ export default function AdminVideoStudioClient({
   const [activeTemplates, setActiveTemplates] = useState<ActiveTemplateOption[]>([]);
   const [templateVersionId, setTemplateVersionId] = useState("");
   const [voiceProfile, setVoiceProfile] = useState("documentary_male_msa");
+  const [audioDefaults, setAudioDefaults] = useState<{
+    categories: Partial<Record<string, { voiceProfile: string }>>;
+    quranReciter: string;
+  } | null>(null);
+  const [audioDefaultsBusy, setAudioDefaultsBusy] = useState(false);
+  const [audioDefaultsMessage, setAudioDefaultsMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [templatesLoading, setTemplatesLoading] = useState(false);
   const [quranSelection, setQuranSelection] = useState<QuranVerseSelection | null>(null);
   const [quranLoadingRef, setQuranLoadingRef] = useState<string | null>(null);
@@ -349,6 +361,61 @@ export default function AdminVideoStudioClient({
   const kidsAvailable = category === "story";
   const selectedAudience: "general" | "kids" =
     kidsAvailable && audienceChoice === "kids" ? "kids" : "general";
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/video/audio-defaults", { cache: "no-store" })
+      .then(response => (response.ok ? response.json() : null))
+      .then(payload => {
+        if (cancelled || !payload) return;
+        setAudioDefaults(
+          payload.defaults ?? { categories: {}, quranReciter: "rotate" },
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function saveAudioDefault(body: Record<string, unknown>) {
+    setAudioDefaultsBusy(true);
+    setAudioDefaultsMessage(null);
+    try {
+      const response = await fetch("/api/admin/video/audio-defaults", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (payload.error === "step_up_required" && redirectToAdminStepUp(payload.nextPath)) return;
+      if (!response.ok) throw new Error(payload.error || "تعذر حفظ الصوت الافتراضي.");
+      const refreshed = await fetch("/api/admin/video/audio-defaults", { cache: "no-store" })
+        .then(result => (result.ok ? result.json() : null))
+        .catch(() => null);
+      if (refreshed?.defaults) setAudioDefaults(refreshed.defaults);
+      const previous = payload.previous;
+      const replaced =
+        previous && typeof previous === "object" && "voiceProfile" in previous
+          ? String((previous as { voiceProfile: unknown }).voiceProfile)
+          : typeof previous === "string"
+            ? previous
+            : null;
+      setAudioDefaultsMessage({
+        text: replaced
+          ? `تم الحفظ. القيمة التي كانت محفوظة قبله: ${replaced === "rotate" ? "تناوب بين القراء" : replaced}`
+          : "تم الحفظ. لم تكن هناك قيمة محفوظة قبله.",
+        ok: true,
+      });
+    } catch (cause) {
+      setAudioDefaultsMessage({
+        text: cause instanceof Error ? cause.message : "تعذر حفظ الصوت الافتراضي.",
+        ok: false,
+      });
+    } finally {
+      setAudioDefaultsBusy(false);
+    }
+  }
+
   const hookChoices = useMemo(
     () => videoHookChoices({ category, audience: selectedAudience, style: hookStyle }),
     [category, selectedAudience, hookStyle],
@@ -1624,6 +1691,87 @@ export default function AdminVideoStudioClient({
                 style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel-sunk)" }}
               >
                 <p className="text-sm font-bold" style={{ color: "var(--s-ink)" }}>
+                  الصوت الافتراضي للأتمتة
+                </p>
+                <p className="mt-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
+                  يُطبَّق على الفيديوهات التلقائية التي لا تحدد صوتًا بنفسها؛ اختيار الصوت داخل الفيديو نفسه يبقى الأقوى.
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <label className="text-[10px]" style={{ color: "var(--s-ink-soft)" }}>
+                    صوت هذا التصنيف ({selectedCategory.title})
+                    <select
+                      value={
+                        audioDefaults?.categories?.[category as VideoAudioDefaultCategory]?.voiceProfile ??
+                        VIDEO_VOICE_PROFILES.filter(profile =>
+                          videoAudioVoiceAllowedForCategory(category, profile.id),
+                        )[0]?.id ??
+                        ""
+                      }
+                      onChange={event => setVoiceProfile(event.target.value)}
+                      disabled={loading || audioDefaultsBusy}
+                      className="mt-1 w-full rounded-lg border px-2 py-1.5 text-[12px]"
+                      style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel)", color: "var(--s-ink)" }}
+                    >
+                      {VIDEO_VOICE_PROFILES.filter(profile =>
+                        videoAudioVoiceAllowedForCategory(category, profile.id),
+                      ).map(profile => (
+                        <option key={profile.id} value={profile.id}>
+                          {profile.labelAr}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {category === "quran" && (
+                    <label className="text-[10px]" style={{ color: "var(--s-ink-soft)" }}>
+                      القارئ في فيديوهات القرآن التلقائية
+                      <select
+                        value={audioDefaults?.quranReciter ?? "rotate"}
+                        onChange={event => void saveAudioDefault({ quranReciter: event.target.value })}
+                        disabled={loading || audioDefaultsBusy}
+                        className="mt-1 w-full rounded-lg border px-2 py-1.5 text-[12px]"
+                        style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel)", color: "var(--s-ink)" }}
+                      >
+                        <option value="rotate">تناوب بين القراء الموثقين</option>
+                        {QURAN_VIDEO_RECITERS.map(reciter => (
+                          <option key={reciter.code} value={reciter.code}>
+                            {reciter.nameAr}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={audioDefaultsBusy || loading}
+                    onClick={() => void saveAudioDefault({ category, voiceProfile })}
+                    className="rounded-lg border px-3 py-1 text-[11px] font-bold disabled:opacity-50"
+                    style={{ borderColor: "var(--s-accent)", color: "var(--s-ink)" }}
+                  >
+                    {audioDefaultsBusy ? "جارٍ الحفظ…" : "اجعل هذا الصوت هو الافتراضي لهذا التصنيف"}
+                  </button>
+                  <span className="text-[11px]" style={{ color: "var(--s-ink-soft)" }}>
+                    {audioDefaults?.categories?.[category as VideoAudioDefaultCategory]?.voiceProfile
+                      ? `المحفوظ الآن: ${audioDefaults.categories[category as VideoAudioDefaultCategory]?.voiceProfile}`
+                      : "لا يوجد صوت محفوظ لهذا التصنيف؛ يُستخدم الافتراضي من الكود."}
+                  </span>
+                </div>
+                {audioDefaultsMessage && (
+                  <p
+                    className="mt-1 text-[11px]"
+                    style={{ color: audioDefaultsMessage.ok ? "var(--s-good)" : "var(--s-bad)" }}
+                  >
+                    {audioDefaultsMessage.text}
+                  </p>
+                )}
+              </div>
+
+              <div
+                className="rounded-lg border px-3 py-2.5"
+                style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel-sunk)" }}
+              >
+                <p className="text-sm font-bold" style={{ color: "var(--s-ink)" }}>
                   غير متاح بعد — ولماذا
                 </p>
                 <ul className="mt-1 space-y-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
@@ -1632,6 +1780,9 @@ export default function AdminVideoStudioClient({
                   <li>• إطفاء الترجمة: الرندر يحرق الترجمة دائمًا؛ المفتاح المرسل لا يُقرأ.</li>
                   <li>• ثواني الافتتاحية: طول الجملة الأولى يحدده توقيت الترجمة، لا رقم يُضبط.</li>
                   <li>• القصة المصوّرة: تُبنى تلقائيًا لكل فيديو عادي، وتُستثنى المعاينات وبرامج ليل وهادي والنبي.</li>
+                  <li>• الموسيقى الخلفية: لا يوجد أي مسار موسيقي في الرندر أصلًا، ولا توجد مكتبة مرخّصة للاستخدام التجاري؛ إضافتها قدرة جديدة لا إعداد.</li>
+                  <li>• مستوى الصوت والمزج: الرندر يخلط مسارًا واحدًا (التعليق) ولا يقرأ أي مستوى أو مزج من الطلب.</li>
+                  <li>• المؤثرات الصوتية: غير مبنية، ومنعها مفروض في مسار إنتاج الأطفال أصلًا.</li>
                 </ul>
                 <p className="mt-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
                   هذه ليست إعدادات مخفية، بل قدرات غير مبنية؛ ستظهر هنا حين يقرأها الرندر فعلًا.

@@ -73,7 +73,7 @@ function cairoDateKey(value: Date): string {
 
 async function getVideoAutomationSettings(): Promise<VideoAutomationSettings> {
   const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown }>>(
-    "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_automation_batch_size,video_automation_ai_enabled,video_automation_auto_publish,video_automation_daily_target,video_automation_daily_target_override_date,video_automation_daily_target_override_value,video_automation_ai_attempts_per_run,video_automation_video_seconds,video_automation_run_now,video_custom_spaces,video_look_defaults)&select=key,value",
+    "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_automation_batch_size,video_automation_ai_enabled,video_automation_auto_publish,video_automation_daily_target,video_automation_daily_target_override_date,video_automation_daily_target_override_value,video_automation_ai_attempts_per_run,video_automation_video_seconds,video_automation_run_now,video_custom_spaces,video_look_defaults,video_audio_defaults)&select=key,value",
   ).catch((error) => {
     console.error("[background-jobs] Could not read Admin video settings; video automation will remain disabled:", error);
     return [];
@@ -85,6 +85,11 @@ async function getVideoAutomationSettings(): Promise<VideoAutomationSettings> {
   // block, so a hand-edited row cannot reach the render unchecked.
   if (values.video_look_defaults && typeof values.video_look_defaults === "object") {
     process.env.VIDEO_LOOK_DEFAULTS = JSON.stringify(values.video_look_defaults);
+  }
+  // The audio defaults are validated by the worker with the same parser the route uses,
+  // so a hand-edited row cannot put an unknown voice or reciter into a render.
+  if (values.video_audio_defaults && typeof values.video_audio_defaults === "object") {
+    process.env.VIDEO_AUDIO_DEFAULTS = JSON.stringify(values.video_audio_defaults);
   }
   if (Array.isArray(values.video_custom_spaces)) {
     process.env.HF_VIDEO_CUSTOM_SPACES = JSON.stringify(values.video_custom_spaces);

@@ -339,6 +339,18 @@ export const ADMIN_SETTING_REGISTRY: readonly AdminSettingDefinition[] = [
     valueType: "specialized-config",
     reason: "كائن JSON محكوم بالمحلل نفسه الذي يستخدمه الرندر (parseVideoCompositionOverrides)؛ لا يُقبل من نموذج مفتاح/قيمة عام.",
   },
+  {
+    editable: false,
+    key: "video_audio_defaults",
+    label: "الصوت الافتراضي لفيديوهات الأتمتة",
+    description: "الصوت لكل نوع فيديو، وسياسة القارئ في فيديوهات القرآن: تناوب بين القراء الموثقين أو قارئ ثابت.",
+    category: "internal",
+    owner: "AI & Video Operations",
+    dependencies: ["voice-profiles", "quran-reciter", "template-video-automation", "supabase.admin_settings"],
+    storage: "public.admin_settings",
+    valueType: "specialized-config",
+    reason: "يُقبل فقط عبر مسار مخصص يتحقق من الصوت مقابل سياسة الأصوات في الرندر ومن القارئ مقابل قائمة القراء الموثقين؛ لا يُقبل من نموذج مفتاح/قيمة عام.",
+  },
 ];
 
 export function getAdminSettingDefinition(key: string): AdminSettingDefinition | undefined {

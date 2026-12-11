@@ -34,6 +34,7 @@ import { resolveSocialPublishCutoff } from "../../src/features/social/services/f
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
+import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -213,6 +214,24 @@ function getArabicTtsPython() {
   return process.env.ARABIC_TTS_PYTHON?.trim() || "python3";
 }
 
+/**
+ * The operator's saved audio defaults, read once per process. Invalid JSON or a row the
+ * parser rejects falls back to the code defaults rather than failing a run.
+ */
+let videoAudioDefaultsCache: ReturnType<typeof parseVideoAudioDefaults> | undefined;
+function videoAudioDefaults() {
+  if (videoAudioDefaultsCache !== undefined) return videoAudioDefaultsCache;
+  videoAudioDefaultsCache = null;
+  if (process.env.VIDEO_AUDIO_DEFAULTS) {
+    try {
+      videoAudioDefaultsCache = parseVideoAudioDefaults(JSON.parse(process.env.VIDEO_AUDIO_DEFAULTS));
+    } catch {
+      console.warn("[video-worker] VIDEO_AUDIO_DEFAULTS is not valid JSON; the code defaults are used.");
+    }
+  }
+  return videoAudioDefaultsCache;
+}
+
 function narrationProfileForRequest(request: GeneratedRequest) {
   const configured = typeof request.content?.voiceProfile === "string"
     ? request.content.voiceProfile
@@ -223,6 +242,12 @@ function narrationProfileForRequest(request: GeneratedRequest) {
     configured === LAYL_VOICE_PROFILE;
   const isHadyRequest = request.content?.workflow === "hady-program";
 
+  // Precedence: the request's own voice, then the operator's saved default for this
+  // category, then the code default the policy picks. A default never overwrites a
+  // deliberate choice, and the saved value was validated against this same policy.
+  const savedDefault = isLaylRequest || isHadyRequest
+    ? undefined
+    : videoAudioDefaultVoice(videoAudioDefaults(), request.category);
   return selectVideoVoiceProfile({
     category: isLaylRequest || isHadyRequest ? "story" : request.category,
     audience: isLaylRequest || isHadyRequest ? "general" : request.content?.audience,
@@ -230,7 +255,7 @@ function narrationProfileForRequest(request: GeneratedRequest) {
       ? LAYL_VOICE_PROFILE
       : isHadyRequest
         ? configured ?? "documentary_male_msa"
-        : configured,
+        : configured ?? savedDefault,
   });
 }
 
@@ -1709,7 +1734,12 @@ export async function seedAutomatedVideoRequests(
       const sourceUrl = `https://quran.com/${row.surah_id}/${row.ayah_number}`;
       // Every Quran video takes the next reciter in the verified rotation, so a
       // batch uses different voices and the choice is recorded on the request.
-      const reciter = pickNextQuranReciter(await lastQuranReciterCode());
+      // A pinned reciter in the saved defaults replaces the rotation; otherwise every
+      // Quran video takes the next reciter in the verified list.
+      const pinnedReciterCode = videoAudioDefaultReciterCode(videoAudioDefaults());
+      const reciter = pinnedReciterCode
+        ? resolveQuranVideoReciter(pinnedReciterCode)
+        : pickNextQuranReciter(await lastQuranReciterCode());
       payload = {
         title: fridayProgramEnabled ? `آية الجمعة — سورة ${surahName} — الآية ${row.ayah_number}` : buildQuranVideoTitle({ surahName, surahId: row.surah_id, ayahNumber: row.ayah_number, ayahText: row.text_uthmani || row.text_ar }),
         description: fridayProgramEnabled ? "آية مرتبطة بيوم الجمعة من سورة الجمعة، مع مصدر قرآني مباشر." : `فيديو آلي يعرض آية موثقة من ${surahName} مع تصميم ذِكر ومصدر مباشر.`,
