@@ -37,7 +37,10 @@ jobs:
       # called them clean. The Worker's own hostname has no challenge in front of it, and the
       # preview URLs the pull-request gate measures are the same kind of host, so the two
       # numbers are comparable.
+      # The sweep exits non-zero when it finds failures, which is the point of the gate and
+      # not a reason to skip writing the baseline: the numbers are what we came for.
       - name: Sweep the live site
+        continue-on-error: true
         env:
           SWEEP_BASE_URL: https://zikr.mediaofficial.workers.dev
           SWEEP_JSON_OUT: /tmp/contrast-live.json
