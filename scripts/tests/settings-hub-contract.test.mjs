@@ -88,5 +88,15 @@ assert.match(readFileSync("src/features/wird/services/progress.ts", "utf8"), /da
 // The language toggle writes the account too.
 assert.match(readFileSync("src/components/layout/language-provider.tsx", "utf8"), /section: "account", value: \{ locale \}/);
 
+// The onboarding sequence writes to the same account store, asks for the
+// notification permission only when a reminder is switched on, and never locks
+// the hub behind itself.
+const onboarding = readFileSync("src/features/settings/components/settings-onboarding.tsx", "utf8");
+assert.match(onboarding, /\/api\/user\/settings/);
+assert.match(onboarding, /requestNotificationPermission\(\)/);
+assert.match(onboarding, /تخطَّ/, "every step must be skippable");
+assert.match(readFileSync("src/app/(ar)/onboarding/page.tsx", "utf8"), /SettingsOnboarding/);
+assert.match(readFileSync("src/features/auth/actions.ts", "utf8"), /'\/onboarding'/);
+
 assert.ok(existsSync("src/app/(ar)/profile/page.tsx"));
 console.log("Settings hub contract passed.");
