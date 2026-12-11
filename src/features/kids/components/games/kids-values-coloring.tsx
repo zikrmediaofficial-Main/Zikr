@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n/messages";
 import { DeedTree, getTreeTheme } from "./deed-tree-scene";
 import { renderExtraSheet } from "./coloring-extra-sheets";
 import { RoomScene, getRoomTheme } from "./room-scene";
@@ -53,7 +54,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
   const [done, setDone] = useState<string[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [actionSteps, setActionSteps] = useState<Record<string, number>>({});
-  const [feedback, setFeedback] = useState(isEnglish ? "Choose a scene and complete it." : "اختر مشهدًا وأكمله.");
+  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-a-scene-and-complete-it"));
   const advancingRef = useRef(false);
   const runTotalsRef = useRef(createGameRunTotals());
   const levelResetPendingRef = useRef(false);
@@ -69,7 +70,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
   const score = done.length * rules.rewardPerScene;
 
   useEffect(() => { setDone([]); setActive(null); setActionSteps({}); setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr); levelResetPendingRef.current = true; advancingRef.current = false; }, [difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, restartToken]);
-  useEffect(() => { setFeedback(isEnglish ? "Choose a scene and complete it." : "اختر مشهدًا وأكمله."); }, [isEnglish]);
+  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-a-scene-and-complete-it")); }, [isEnglish]);
 
   useEffect(() => {
     const levelHud: WorldHud = { score: complete ? score + rules.completionBonus : score, collectibles: done.length, distance: 0, combo: done.length, level: levelIndex + 1, completed: complete && levelIndex === KIDS_LEVEL_COUNT - 1 };
@@ -114,14 +115,14 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
   };
 
   return (
-    <KidsGameStage theme="garden" ariaLabel={isEnglish ? "Good Deeds" : "أعمال الخير"}><KidsGameWorld gameId="good-deeds" />
-      <KidsGameHeader eyebrow="GOOD DEEDS" title={isEnglish ? "Good Deeds Adventure" : "مغامرة أعمال الخير"} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(done.length / Math.max(1, deeds.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+    <KidsGameStage theme="garden" ariaLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.good-deeds")}><KidsGameWorld gameId="good-deeds" />
+      <KidsGameHeader eyebrow="GOOD DEEDS" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.good-deeds-adventure")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(done.length / Math.max(1, deeds.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
-        { label: isEnglish ? "Score" : "النقاط", value: complete ? score + rules.completionBonus : score, tone: "text-brand-gold" },
-        { label: isEnglish ? "Scenes" : "المشاهد", value: isEnglish ? done.length + "/" + deeds.length : formatGameNumber(done.length) + "/" + formatGameNumber(deeds.length), tone: "text-brand-emerald" },
-        { label: isEnglish ? "Streak" : "السلسلة", value: done.length, tone: "text-violet-200" },
-        { label: isEnglish ? "Level" : "المستوى", value: levelIndex + 1, tone: "text-amber-200" },
-        { label: isEnglish ? "Difficulty" : "الصعوبة", value: difficultyLabel(difficulty, isEnglish), tone: "text-sky-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: complete ? score + rules.completionBonus : score, tone: "text-brand-gold" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.scenes"), value: isEnglish ? done.length + "/" + deeds.length : formatGameNumber(done.length) + "/" + formatGameNumber(deeds.length), tone: "text-brand-emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.streak"), value: done.length, tone: "text-violet-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-amber-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.difficulty"), value: difficultyLabel(difficulty, isEnglish), tone: "text-sky-200" },
       ]} /></div>
       <div className="relative mx-4 mt-4 min-h-[500px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#09272b] sm:mx-6">
         <GardenBackdrop /><MosqueBackdrop compact /><DeedTree theme={getTreeTheme(levelIndex)} done={done.length} total={deeds.length} complete={complete} />
@@ -134,11 +135,11 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
                 <h4 className="mt-4 text-lg font-black text-brand-cream">{isEnglish ? deed.titleEn : deed.title}</h4><p className="mt-2 text-sm leading-7 text-brand-cream/60">{isEnglish ? deed.descriptionEn : deed.description}</p>
               </button>
               {isActive && !doneAlready && <div className="mt-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/[0.05] p-3">
-  <div className="flex items-center gap-3"><KidCharacter variant="helper" state="help" size={58} /><p className="text-xs leading-6 text-brand-cream/55">{isEnglish ? "Complete three small steps to build the habit, then finish the scene." : "نفّذ ٣ خطوات صغيرة لبناء العادة ثم أغلق المشهد."}</p></div>
+  <div className="flex items-center gap-3"><KidCharacter variant="helper" state="help" size={58} /><p className="text-xs leading-6 text-brand-cream/55">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.complete-three-small-steps-to-build-the-ha")}</p></div>
   <div className="mt-3 grid grid-cols-3 gap-2">
     {[1,2,3].map(step => <div key={step} className={"h-2 rounded-full " + (step <= (actionSteps[deed.id] ?? 0) ? "bg-brand-emerald" : "bg-white/10")} />)}
   </div>
-  <button type="button" onClick={() => finish(deed.id)} disabled={paused} className="mt-3 w-full rounded-xl bg-brand-gold px-4 py-3 text-sm font-black text-[#241c08] disabled:opacity-40">{(actionSteps[deed.id] ?? 0) < 2 ? (isEnglish ? "Complete step " + ((actionSteps[deed.id] ?? 0) + 1) : "تنفيذ الخطوة " + formatGameNumber((actionSteps[deed.id] ?? 0) + 1)) : (isEnglish ? "Complete scene" : "إتمام المشهد")}</button>
+  <button type="button" onClick={() => finish(deed.id)} disabled={paused} className="mt-3 w-full rounded-xl bg-brand-gold px-4 py-3 text-sm font-black text-[#241c08] disabled:opacity-40">{(actionSteps[deed.id] ?? 0) < 2 ? (isEnglish ? "Complete step " + ((actionSteps[deed.id] ?? 0) + 1) : "تنفيذ الخطوة " + formatGameNumber((actionSteps[deed.id] ?? 0) + 1)) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.complete-scene"))}</button>
 </div>}
             </div>;
           })}
@@ -176,7 +177,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
   const [selected, setSelected] = useState<string | null>(null);
   const [placed, setPlaced] = useState<Record<string, string>>({});
   const [mistakes, setMistakes] = useState(0);
-  const [feedback, setFeedback] = useState(isEnglish ? "Choose an item, then select its matching zone." : "اختر غرضًا ثم اضغط منطقة الترتيب المناسبة.");
+  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-an-item-then-select-its-matching-zo"));
   const advancingRef = useRef(false);
   const runTotalsRef = useRef(createGameRunTotals());
   const levelResetPendingRef = useRef(false);
@@ -192,7 +193,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
   const score = Math.max(0, Object.keys(placed).length * 170 - mistakes * rules.mistakePenalty);
 
   useEffect(() => { setSelected(null); setPlaced({}); setMistakes(0); setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr); levelResetPendingRef.current = true; advancingRef.current = false; }, [difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, restartToken]);
-  useEffect(() => { setFeedback(isEnglish ? "Choose an item, then select its matching zone." : "اختر غرضًا ثم اضغط منطقة الترتيب المناسبة."); }, [isEnglish]);
+  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-an-item-then-select-its-matching-zo")); }, [isEnglish]);
 
   useEffect(() => {
     const levelHud: WorldHud = { score: complete ? score + rules.completionBonus : score, collectibles: Object.keys(placed).length, distance: 0, combo: Math.max(0, Object.keys(placed).length - mistakes), level: levelIndex + 1, completed: complete && levelIndex === KIDS_LEVEL_COUNT - 1 };
@@ -223,31 +224,31 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
     if (paused || !selected || placed[selected]) return;
     const item = items.find(value => value.id === selected);
     if (!item) return;
-    if (item.target !== zone.id) { setMistakes(value => value + 1); onSound("miss"); setFeedback(isEnglish ? "This item belongs in a different area." : "هذا الغرض له ركن آخر."); return; }
+    if (item.target !== zone.id) { setMistakes(value => value + 1); onSound("miss"); setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.this-item-belongs-in-a-different-area")); return; }
     setPlaced(value => ({ ...value, [selected]: zone.id }));
     setSelected(null);
     onSound("collect");
-    setFeedback((isEnglish ? item.nameEn : item.name) + (isEnglish ? " is in the right place." : " وصل إلى مكانه الصحيح."));
+    setFeedback((isEnglish ? item.nameEn : item.name) + (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.is-in-the-right-place")));
   };
 
   const remaining = items.filter(item => !placed[item.id]);
 
   return (
-    <KidsGameStage theme="mosque" ariaLabel={isEnglish ? "Organize the place" : "ترتيب المكان"}><KidsGameWorld gameId="mosque-cleanup" />
-      <KidsGameHeader eyebrow="MOSQUE CLEANUP" title={isEnglish ? "Organize the Place" : "ترتيب المكان"} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(Object.keys(placed).length / Math.max(1, items.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+    <KidsGameStage theme="mosque" ariaLabel={isEnglish ? "Organize the Place" : t("ar", "features.kids.components.games.kids-values-coloring.organize-the-place")}><KidsGameWorld gameId="mosque-cleanup" />
+      <KidsGameHeader eyebrow="MOSQUE CLEANUP" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.organize-the-place")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(Object.keys(placed).length / Math.max(1, items.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
-        { label: isEnglish ? "Score" : "النقاط", value: score, tone: "text-brand-gold" },
-        { label: isEnglish ? "Sorted" : "مرتبة", value: Object.keys(placed).length + "/" + items.length, tone: "text-brand-emerald" },
-        { label: isEnglish ? "Mistakes" : "الأخطاء", value: mistakes, tone: "text-rose-100" },
-        { label: isEnglish ? "Streak" : "السلسلة", value: Math.max(0, Object.keys(placed).length - mistakes), tone: "text-violet-200" },
-        { label: isEnglish ? "Level" : "المستوى", value: levelIndex + 1, tone: "text-sky-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: score, tone: "text-brand-gold" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: Object.keys(placed).length + "/" + items.length, tone: "text-brand-emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.mistakes"), value: mistakes, tone: "text-rose-100" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.streak"), value: Math.max(0, Object.keys(placed).length - mistakes), tone: "text-violet-200" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-sky-200" },
       ]} /></div>
       <div className="mx-4 mt-4 grid gap-4 sm:mx-6 lg:grid-cols-[1fr_.9fr]">
-        <div className="relative min-h-[420px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#092027] p-4 sm:p-5"><RoomScene theme={getRoomTheme(levelIndex)} total={items.length} placed={Object.keys(placed).length} /><div className="relative z-10"><div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-black tracking-[0.18em] text-[#6a4a12]">{isEnglish ? "ITEMS" : "العناصر"}</p><p className="mt-1 text-sm font-bold text-[#3a2a12]">{isEnglish ? "Choose an item, then choose its area." : "اختر عنصرًا ثم اختر ركنه."}</p></div><KidCharacter variant="helper" state="help" size={66} /></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="relative min-h-[420px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#092027] p-4 sm:p-5"><RoomScene theme={getRoomTheme(levelIndex)} total={items.length} placed={Object.keys(placed).length} /><div className="relative z-10"><div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-black tracking-[0.18em] text-[#6a4a12]">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.items")}</p><p className="mt-1 text-sm font-bold text-[#3a2a12]">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-an-item-then-choose-its-area")}</p></div><KidCharacter variant="helper" state="help" size={66} /></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {remaining.map(item => <button key={item.id} type="button" draggable={!paused} onDragStart={() => setSelected(item.id)} onClick={() => setSelected(item.id)} disabled={paused} className={["min-h-28 rounded-2xl border p-3 text-center transition", selected === item.id ? "border-brand-gold bg-[#fff3c4]/95 -translate-y-1 text-[#3a2a12]" : "border-black/20 bg-[#fffaf0]/90 text-[#3a2a12] shadow-[0_4px_0_rgba(0,0,0,.2)] hover:border-brand-gold"].join(" ")}><div className="text-3xl">{item.icon}</div><p className="mt-2 text-xs font-bold text-[#3a2a12]">{isEnglish ? item.nameEn : item.name}</p></button>)}
         </div></div></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-          {CLEANUP_ZONES.map(zone => <button key={zone.id} type="button" onDrop={(event) => { event.preventDefault(); place(zone); }} onDragOver={(event) => event.preventDefault()} onClick={() => place(zone)} disabled={paused || !selected} className={"group min-h-28 rounded-[1.7rem] border border-white/10 bg-black/20 p-4 " + (isEnglish ? "text-left" : "text-right") + " transition hover:border-brand-gold/40 disabled:opacity-50"}><div className="flex items-center justify-between"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-brand-gold/15 bg-brand-gold/5 text-2xl">{zone.icon}</div><span className="text-xs text-brand-cream/40">{items.filter(item => placed[item.id] === zone.id).length} {isEnglish ? "items" : "عناصر"}</span></div><h4 className="mt-3 font-black text-brand-cream">{isEnglish ? zone.titleEn : zone.title}</h4><p className="mt-1 text-xs text-brand-cream/45">{isEnglish ? "Tap or drag an item to this area." : "اضغط أو اسحب العنصر إلى هذا الركن"}</p></button>)}
+          {CLEANUP_ZONES.map(zone => <button key={zone.id} type="button" onDrop={(event) => { event.preventDefault(); place(zone); }} onDragOver={(event) => event.preventDefault()} onClick={() => place(zone)} disabled={paused || !selected} className={"group min-h-28 rounded-[1.7rem] border border-white/10 bg-black/20 p-4 " + (isEnglish ? "text-left" : "text-right") + " transition hover:border-brand-gold/40 disabled:opacity-50"}><div className="flex items-center justify-between"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-brand-gold/15 bg-brand-gold/5 text-2xl">{zone.icon}</div><span className="text-xs text-brand-cream/40">{items.filter(item => placed[item.id] === zone.id).length} {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.items")}</span></div><h4 className="mt-3 font-black text-brand-cream">{isEnglish ? zone.titleEn : zone.title}</h4><p className="mt-1 text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.tap-or-drag-an-item-to-this-area")}</p></button>)}
         </div>
       </div>
       <GameToast tone={complete && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>
@@ -281,15 +282,15 @@ function coloringSvg(sheetId: string, fill: (index: number) => string, paint: (i
     },
     tabIndex: 0,
     role: "button" as const,
-    "aria-label": (isEnglish ? "Color region " : "تلوين المنطقة ") + (index + 1),
+    "aria-label": (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.color-region")) + (index + 1),
     className: "cursor-pointer focus-visible:stroke-white focus-visible:stroke-2",
   });
   const extra = renderExtraSheet(sheetId, { fill, paintable, isEnglish });
   if (extra) return extra;
-  if (sheetId === "geometry") return <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={isEnglish ? "Geometric coloring board" : "لوحة هندسية"}><rect x="25" y="25" width="310" height="210" rx="28" fill="#0a202a" stroke="#f3c969" strokeWidth="4" />{Array.from({ length: 8 }, (_, i) => <path key={i} d={"M180 44 L" + (205 + Math.cos(i * Math.PI / 4) * 85) + " " + (130 + Math.sin(i * Math.PI / 4) * 85) + " L180 216 L" + (155 - Math.cos(i * Math.PI / 4) * 85) + " " + (130 - Math.sin(i * Math.PI / 4) * 85) + " Z"} fill={fill(i)} stroke="#f3c969" strokeWidth="2" {...paintable(i)} />)}<circle cx="180" cy="130" r="30" fill={fill(8)} stroke="#5fd1a6" strokeWidth="3" {...paintable(8)} /><circle cx="180" cy="130" r="14" fill={fill(9)} stroke="#8ab6e2" strokeWidth="2" {...paintable(9)} /></svg>;
-  if (sheetId === "crescent-night") return <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={isEnglish ? "Crescent night coloring board" : "لوحة الهلال"}><rect x="25" y="25" width="310" height="210" rx="28" fill="#0b1b33" stroke="#f3c969" strokeWidth="4" /><path d="M215 53c-38 8-62 39-62 71 0 35 24 61 57 61 27 0 49-17 59-41-10 8-21 11-32 11-29 0-49-18-49-45 0-21 12-42 27-57z" fill={fill(0)} stroke="#f3c969" strokeWidth="3" {...paintable(0)} />{Array.from({ length: 7 }, (_, i) => <circle key={i} cx={72 + (i * 39) % 220} cy={60 + ((i * 31) % 120)} r={7 + (i % 2) * 3} fill={fill(i + 1)} stroke="#f7f1df" strokeWidth="1.5" {...paintable(i + 1)} />)}<path d="M75 188c22-34 45-34 67 0M82 188c12-18 28-18 40 0" fill={fill(8)} stroke="#5fd1a6" strokeWidth="4" {...paintable(8)} /><circle cx="305" cy="55" r="8" fill={fill(9)} {...paintable(9)} /></svg>;
+  if (sheetId === "geometry") return <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.geometric-coloring-board")}><rect x="25" y="25" width="310" height="210" rx="28" fill="#0a202a" stroke="#f3c969" strokeWidth="4" />{Array.from({ length: 8 }, (_, i) => <path key={i} d={"M180 44 L" + (205 + Math.cos(i * Math.PI / 4) * 85) + " " + (130 + Math.sin(i * Math.PI / 4) * 85) + " L180 216 L" + (155 - Math.cos(i * Math.PI / 4) * 85) + " " + (130 - Math.sin(i * Math.PI / 4) * 85) + " Z"} fill={fill(i)} stroke="#f3c969" strokeWidth="2" {...paintable(i)} />)}<circle cx="180" cy="130" r="30" fill={fill(8)} stroke="#5fd1a6" strokeWidth="3" {...paintable(8)} /><circle cx="180" cy="130" r="14" fill={fill(9)} stroke="#8ab6e2" strokeWidth="2" {...paintable(9)} /></svg>;
+  if (sheetId === "crescent-night") return <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.crescent-night-coloring-board")}><rect x="25" y="25" width="310" height="210" rx="28" fill="#0b1b33" stroke="#f3c969" strokeWidth="4" /><path d="M215 53c-38 8-62 39-62 71 0 35 24 61 57 61 27 0 49-17 59-41-10 8-21 11-32 11-29 0-49-18-49-45 0-21 12-42 27-57z" fill={fill(0)} stroke="#f3c969" strokeWidth="3" {...paintable(0)} />{Array.from({ length: 7 }, (_, i) => <circle key={i} cx={72 + (i * 39) % 220} cy={60 + ((i * 31) % 120)} r={7 + (i % 2) * 3} fill={fill(i + 1)} stroke="#f7f1df" strokeWidth="1.5" {...paintable(i + 1)} />)}<path d="M75 188c22-34 45-34 67 0M82 188c12-18 28-18 40 0" fill={fill(8)} stroke="#5fd1a6" strokeWidth="4" {...paintable(8)} /><circle cx="305" cy="55" r="8" fill={fill(9)} {...paintable(9)} /></svg>;
   if (sheetId === "lantern-street") return (
-    <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={isEnglish ? "Lantern street coloring board" : "لوحة شارع الفوانيس"}>
+    <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.lantern-street-coloring-board")}>
       <rect x="25" y="25" width="310" height="210" rx="28" fill="#0b1e2c" stroke="#f3c969" strokeWidth="4" />
       <circle cx="287" cy="56" r="18" fill={fill(9)} stroke="#f7f1df" strokeWidth="2" {...paintable(9)} />
       <path d="M90 214V112A90 90 0 0 1 270 112V214Z" fill={fill(0)} stroke="#d7a7e8" strokeWidth="3" {...paintable(0)} />
@@ -306,7 +307,7 @@ function coloringSvg(sheetId: string, fill: (index: number) => string, paint: (i
     </svg>
   );
   if (sheetId === "kite-meadow") return (
-    <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={isEnglish ? "Kite meadow coloring board" : "لوحة مرج الطائرات الورقية"}>
+    <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.kite-meadow-coloring-board")}>
       <rect x="25" y="25" width="310" height="210" rx="28" fill="#102b43" stroke="#8ab6e2" strokeWidth="4" />
       <path d="M49 76Q61 54 80 69Q93 44 113 66Q137 63 134 84H49Z" fill={fill(0)} stroke="#f7f1df" strokeWidth="2" {...paintable(0)} />
       <path d="M225 68Q238 47 256 62Q276 42 290 66Q315 64 312 86H225Z" fill={fill(1)} stroke="#f7f1df" strokeWidth="2" {...paintable(1)} />
@@ -321,7 +322,7 @@ function coloringSvg(sheetId: string, fill: (index: number) => string, paint: (i
     </svg>
   );
   if (sheetId === "starry-village") return (
-    <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={isEnglish ? "Starry village coloring board" : "لوحة قرية النجوم"}>
+    <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.starry-village-coloring-board")}>
       <rect x="25" y="25" width="310" height="210" rx="28" fill="#171e3c" stroke="#f3c969" strokeWidth="4" />
       <path d="M45 158L88 111L131 158Z" fill={fill(0)} stroke="#f3c969" strokeWidth="2" {...paintable(0)} />
       <rect x="53" y="158" width="70" height="48" rx="4" fill={fill(1)} stroke="#8ab6e2" strokeWidth="2" {...paintable(1)} />
@@ -335,7 +336,7 @@ function coloringSvg(sheetId: string, fill: (index: number) => string, paint: (i
       <path d="M245 46A19 19 0 1 0 263 76A15 15 0 0 1 245 46Z" fill={fill(9)} stroke="#f3c969" strokeWidth="2" {...paintable(9)} />
     </svg>
   );
-  return <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={isEnglish ? "Mosque garden coloring board" : "لوحة حديقة المسجد"}><rect x="25" y="25" width="310" height="210" rx="28" fill="#0a222a" stroke="#f3c969" strokeWidth="4" /><path d="M180 56c-22 0-40 18-40 40v45h80V96c0-22-18-40-40-40z" fill={fill(0)} stroke="#f3c969" strokeWidth="3" {...paintable(0)} /><rect x="119" y="141" width="122" height="45" rx="8" fill={fill(1)} stroke="#5fd1a6" strokeWidth="3" {...paintable(1)} />{Array.from({ length: 6 }, (_, i) => <circle key={i} cx={76 + i * 41} cy="174" r="15" fill={fill(i + 2)} stroke="#5fd1a6" strokeWidth="2" {...paintable(i + 2)} />)}<path d="M70 210h220" stroke="#8ab6e2" strokeWidth="8" /><circle cx="53" cy="62" r="9" fill={fill(8)} stroke="#f3c969" strokeWidth="2" {...paintable(8)} /><circle cx="310" cy="75" r="9" fill={fill(9)} stroke="#d7a7e8" strokeWidth="2" {...paintable(9)} /></svg>;
+  return <svg viewBox="0 0 360 260" className="w-full" role="group" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.mosque-garden-coloring-board")}><rect x="25" y="25" width="310" height="210" rx="28" fill="#0a222a" stroke="#f3c969" strokeWidth="4" /><path d="M180 56c-22 0-40 18-40 40v45h80V96c0-22-18-40-40-40z" fill={fill(0)} stroke="#f3c969" strokeWidth="3" {...paintable(0)} /><rect x="119" y="141" width="122" height="45" rx="8" fill={fill(1)} stroke="#5fd1a6" strokeWidth="3" {...paintable(1)} />{Array.from({ length: 6 }, (_, i) => <circle key={i} cx={76 + i * 41} cy="174" r="15" fill={fill(i + 2)} stroke="#5fd1a6" strokeWidth="2" {...paintable(i + 2)} />)}<path d="M70 210h220" stroke="#8ab6e2" strokeWidth="8" /><circle cx="53" cy="62" r="9" fill={fill(8)} stroke="#f3c969" strokeWidth="2" {...paintable(8)} /><circle cx="310" cy="75" r="9" fill={fill(9)} stroke="#d7a7e8" strokeWidth="2" {...paintable(9)} /></svg>;
 }
 
 export function ZikrColoringGame({ difficulty, restartToken, paused, onHud, onResult, onSound }: Props) {
@@ -349,7 +350,7 @@ export function ZikrColoringGame({ difficulty, restartToken, paused, onHud, onRe
   const [fills, setFills] = useState<string[]>([]);
   const [history, setHistory] = useState<Array<{ fills: string[]; paintedRegions: number[] }>>([]);
   const [roundPaintedRegions, setRoundPaintedRegions] = useState<number[]>([]);
-  const [feedback, setFeedback] = useState(isEnglish ? "Choose a color, then tap a part of the picture." : "اختر لونًا ثم اضغط على أجزاء اللوحة.");
+  const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-a-color-then-tap-a-part-of-the-pict"));
   const [saved, setSaved] = useState<Record<string, string[]>>({});
   const savedRef = useRef<Record<string, string[]>>({});
   const advancingRef = useRef(false);
@@ -398,7 +399,7 @@ export function ZikrColoringGame({ difficulty, restartToken, paused, onHud, onRe
     setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr);
   }, [meta.subtitleAr, meta.subtitleEn, restartToken, storageKey]);
 
-  useEffect(() => { setFeedback(isEnglish ? "Choose a color, then tap a part of the picture." : "اختر لونًا ثم اضغط على أجزاء اللوحة."); }, [isEnglish]);
+  useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-a-color-then-tap-a-part-of-the-pict")); }, [isEnglish]);
 
   const savedSyncInitializedRef = useRef(false);
   useEffect(() => {
@@ -418,7 +419,7 @@ export function ZikrColoringGame({ difficulty, restartToken, paused, onHud, onRe
     try { localStorage.setItem("zikr-coloring-gallery-v3", JSON.stringify(nextGallery)); } catch {}
     setRoundPaintedRegions(previous => previous.includes(index) ? previous : [...previous, index]);
     onSound("collect");
-    setFeedback(isEnglish ? "A new part is colored." : "تم تلوين جزء جديد.");
+    setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.a-new-part-is-colored"));
   };
 
   const mixColor = () => {
@@ -430,7 +431,7 @@ export function ZikrColoringGame({ difficulty, restartToken, paused, onHud, onRe
     setCustomColors(colors => colors.includes(mixed) ? colors : [...colors.slice(-3), mixed]);
     setSelectedColor(mixed);
     onSound("collect");
-    setFeedback(isEnglish ? "You mixed a new color. Try it on the picture." : "صنعت لونًا جديدًا. جرّبه في اللوحة.");
+    setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.you-mixed-a-new-color-try-it-on-the-pictur"));
   };
 
   const undo = () => {
@@ -474,16 +475,16 @@ export function ZikrColoringGame({ difficulty, restartToken, paused, onHud, onRe
   }, [complete, levelIndex, onHud, onResult, onSound, paintedThisLevel, rules.completionBonus, scheduleTimeout]);
 
   return (
-    <KidsGameStage theme="garden" ariaLabel={isEnglish ? "ZIKR Coloring" : "تلوين ذِكر"}><KidsGameWorld gameId="zikr-coloring" />
-      <KidsGameHeader eyebrow="ZIKR COLORING" title={isEnglish ? "ZIKR Coloring Studio" : "استوديو تلوين ذِكر"} description={isEnglish ? current.subtitleEn : current.subtitle} right={<div className="hidden w-52 sm:block"><KidsProgress value={(paintedThisLevel / rules.regionTarget) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
+    <KidsGameStage theme="garden" ariaLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.zikr-coloring")}><KidsGameWorld gameId="zikr-coloring" />
+      <KidsGameHeader eyebrow="ZIKR COLORING" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.zikr-coloring-studio")} description={isEnglish ? current.subtitleEn : current.subtitle} right={<div className="hidden w-52 sm:block"><KidsProgress value={(paintedThisLevel / rules.regionTarget) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="mx-4 mt-4 grid gap-4 sm:mx-6 lg:grid-cols-[1fr_.72fr]">
         <div className="rounded-[2rem] border border-white/10 bg-black/20 p-4 sm:p-6">
           <div className="rounded-[1.7rem] border border-brand-gold/15 bg-[#071923] p-3 sm:p-5">{coloringSvg(current.id, index => fills[index] || "#14303a", paint, isEnglish)}</div>
-          <div className="mt-4 flex flex-wrap gap-2">{[...COLOR_PALETTE, ...customColors].map((color, index) => <button key={color} type="button" onClick={() => setSelectedColor(color)} disabled={paused} aria-label={(isEnglish ? "Choose color " : "اختيار اللون ") + (index + 1)} className={"h-11 w-11 rounded-full border-2 transition " + (selectedColor === color ? "scale-110 border-white shadow-lg" : "border-white/15")} style={{ background: color }} />)}<button type="button" onClick={mixColor} disabled={paused} className="min-h-11 rounded-xl border border-brand-gold/30 px-4 py-2 text-xs font-black text-brand-gold">{isEnglish ? "🎨 Mix" : "🎨 مزج"}</button><button type="button" onClick={undo} disabled={!history.length || paused} className="min-h-11 rounded-xl border border-white/10 px-4 py-2 text-sm text-brand-cream/70">{isEnglish ? "Undo" : "تراجع"}</button></div>
+          <div className="mt-4 flex flex-wrap gap-2">{[...COLOR_PALETTE, ...customColors].map((color, index) => <button key={color} type="button" onClick={() => setSelectedColor(color)} disabled={paused} aria-label={(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-color")) + (index + 1)} className={"h-11 w-11 rounded-full border-2 transition " + (selectedColor === color ? "scale-110 border-white shadow-lg" : "border-white/15")} style={{ background: color }} />)}<button type="button" onClick={mixColor} disabled={paused} className="min-h-11 rounded-xl border border-brand-gold/30 px-4 py-2 text-xs font-black text-brand-gold">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.mix")}</button><button type="button" onClick={undo} disabled={!history.length || paused} className="min-h-11 rounded-xl border border-white/10 px-4 py-2 text-sm text-brand-cream/70">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.undo")}</button></div>
         </div>
         <div className="space-y-3">
-          <div className="rounded-[2rem] border border-white/10 bg-black/20 p-5"><div className="flex items-center justify-between"><div><p className="text-xs font-black tracking-[0.18em] text-brand-gold">{isEnglish ? "LEVEL" : "المرحلة"}</p><h4 className="mt-1 text-xl font-black text-brand-cream">{isEnglish ? current.titleEn : current.title}</h4><p className="mt-1 text-xs text-brand-cream/45">{paintedThisLevel}/{rules.regionTarget} {isEnglish ? "regions" : "مناطق"}</p></div><KidCharacter variant="reader" state={complete ? "celebrate" : "idle"} size={70} /></div><div className="mt-4 grid grid-cols-2 gap-2">{Array.from({ length: 10 }, (_, i) => <StarToken key={i} size={27} active={i < paintedThisLevel} />)}</div></div>
-          <div className="rounded-[2rem] border border-brand-emerald/15 bg-brand-emerald/[0.04] p-5"><p className="text-sm leading-7 text-brand-cream/65">{isEnglish ? "Each level uses a different picture and color pattern. Your artwork is saved on this device." : "كل مستوى يستخدم لوحة ونمط ألوان مختلفين. الأعمال محفوظة محليًا."}</p></div>
+          <div className="rounded-[2rem] border border-white/10 bg-black/20 p-5"><div className="flex items-center justify-between"><div><p className="text-xs font-black tracking-[0.18em] text-brand-gold">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level")}</p><h4 className="mt-1 text-xl font-black text-brand-cream">{isEnglish ? current.titleEn : current.title}</h4><p className="mt-1 text-xs text-brand-cream/45">{paintedThisLevel}/{rules.regionTarget} {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.regions")}</p></div><KidCharacter variant="reader" state={complete ? "celebrate" : "idle"} size={70} /></div><div className="mt-4 grid grid-cols-2 gap-2">{Array.from({ length: 10 }, (_, i) => <StarToken key={i} size={27} active={i < paintedThisLevel} />)}</div></div>
+          <div className="rounded-[2rem] border border-brand-emerald/15 bg-brand-emerald/[0.04] p-5"><p className="text-sm leading-7 text-brand-cream/65">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.each-level-uses-a-different-picture-and-co")}</p></div>
         </div>
       </div>
       <GameToast tone={complete && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>

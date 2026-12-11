@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n/messages";
 import Link from 'next/link';
 import { HomeHeroArt } from '@/features/home/components/home-hero-art';
 import { getRequestLocale } from '@/lib/i18n/server';
@@ -137,9 +138,7 @@ export default async function HomePage() {
   const homeBody =
     !isEnglish && homepageSetting?.body?.trim()
       ? homepageSetting.body.trim()
-      : isEnglish
-        ? 'A focused Islamic knowledge and worship platform.'
-        : 'منصة إسلامية مرتبة للقراءة والذكر والتعلّم والعمل.';
+      : t(locale, "page.page.a-focused-islamic-knowledge-and-worship-pl");
 
   const visibleDailyTools = bySectionOrder(DAILY_TOOLS.filter((item) => isSectionVisible(item.href)));
   const visibleGuidedPaths = bySectionOrder(GUIDED_PATHS.filter((item) => isSectionVisible(item.href)));
@@ -165,13 +164,13 @@ export default async function HomePage() {
     <div className="min-h-screen overflow-x-hidden bg-brand-emeraldDeep text-brand-cream">
       <section
         className="relative overflow-hidden border-b border-brand-gold/15 bg-[radial-gradient(circle_at_50%_6%,rgba(199,168,107,0.30),transparent_38%),radial-gradient(circle_at_10%_46%,rgba(14,75,69,0.10),transparent_30%),linear-gradient(180deg,#fdfaf2_0%,#f8f2e4_55%,#fbf7ef_100%)]"
-        aria-label={isEnglish ? 'Home page' : 'الصفحة الرئيسية'}
+        aria-label={t(locale, "page.page.home-page")}
       >
         <Container className="relative z-10 pb-8 pt-8 sm:pb-12 sm:pt-12">
           <div className="mx-auto grid w-full min-w-0 max-w-6xl grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(300px,0.92fr)]" dir={dir}>
             <div className="w-full min-w-0 text-center lg:text-right">
             <p className="text-xs font-semibold tracking-[0.22em] text-brand-gold/50">
-              {isEnglish ? 'ZIKR PLATFORM' : 'منصة ذِكر'}
+              {t(locale, "page.page.zikr-platform")}
             </p>
             <div
               className="mx-auto my-4 h-px w-28 bg-gradient-to-r from-transparent via-brand-gold/45 to-transparent"
@@ -192,34 +191,34 @@ export default async function HomePage() {
             <DualDate locale={isEnglish ? 'en' : 'ar'} className="mt-6" />
             <form action="/search" method="get" role="search" className="mx-auto mt-7 w-full min-w-0 max-w-3xl" dir={dir}>
               <label htmlFor="home-search" className="sr-only">
-                {isEnglish ? 'Search ZIKR' : 'البحث في ذِكر'}
+                {t(locale, "page.page.search-zikr")}
               </label>
               <div className="flex gap-2 rounded-2xl border border-brand-gold/20 bg-black/20 p-1.5 shadow-[0_14px_50px_rgba(0,0,0,0.16)]">
                 <input
                   id="home-search"
                   name="q"
                   type="search"
-                  placeholder={isEnglish ? 'Search Quran, hadith, stories…' : 'ابحث في القرآن، الحديث، القصص…'}
+                  placeholder={t(locale, "page.page.search-quran-hadith-stories")}
                   className="min-w-0 flex-1 rounded-xl bg-transparent px-4 py-3 text-sm text-brand-cream outline-none placeholder:text-brand-cream/35"
                 />
                 <button
                   type="submit"
                   className="shrink-0 rounded-xl bg-brand-gold px-5 py-3 text-sm font-bold text-brand-emeraldDeep transition hover:bg-brand-goldSoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
                 >
-                  {isEnglish ? 'Search' : 'بحث'}
+                  {t(locale, "page.page.search")}
                 </button>
               </div>
             </form>
             <div className="mt-5 flex w-full min-w-0 flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Link href="/sections" className="inline-flex w-full max-w-full justify-center break-words rounded-xl bg-brand-gold px-5 py-3 text-center text-sm font-bold text-brand-emeraldDeep shadow-lg shadow-black/15 transition hover:bg-brand-goldSoft sm:w-auto">
-                {isEnglish ? 'Explore all sections' : 'استكشف كل أقسام ذِكر'}
+                {t(locale, "page.page.explore-all-sections")}
               </Link>
               <Link href="/wird" className="inline-flex w-full max-w-full justify-center break-words rounded-xl border border-brand-gold/30 bg-black/15 px-5 py-3 text-center text-sm font-semibold text-brand-cream transition hover:border-brand-gold/60 hover:text-brand-gold sm:w-auto">
-                {isEnglish ? 'Start a daily routine' : 'ابدأ وردك اليومي'}
+                {t(locale, "page.page.start-a-daily-routine")}
               </Link>
             </div>
             <div className="mt-5 flex w-full min-w-0 flex-wrap justify-center gap-2 text-[11px] text-brand-cream/50 lg:justify-start">
-              {[isEnglish ? 'Quran and verified references' : 'قرآن ومراجع قابلة للتحقق', isEnglish ? 'Reading, audio and daily tools' : 'قراءة وصوت وأدوات يومية', isEnglish ? 'A focused Kids experience' : 'تجربة مخصصة للأطفال'].map((item) => (
+              {[t(locale, "page.page.quran-and-verified-references"), t(locale, "page.page.reading-audio-and-daily-tools"), t(locale, "page.page.a-focused-kids-experience")].map((item) => (
                 <span key={item} className="rounded-full border border-brand-gold/10 bg-black/15 px-3 py-1.5">{item}</span>
               ))}
             </div>
@@ -236,15 +235,15 @@ export default async function HomePage() {
                 <div className="absolute inset-0" style={{ backgroundImage: "linear-gradient(180deg,rgba(4,18,13,.02),rgba(4,18,13,.4))" }} />
               </div>
               <div className="on-dark absolute inset-x-4 bottom-4 rounded-2xl border border-brand-gold/25 bg-[#061610]/85 p-4 shadow-xl backdrop-blur-sm sm:inset-x-6 sm:bottom-6">
-                <p className="text-[10px] font-semibold tracking-[0.2em] text-brand-gold/60">{isEnglish ? "A CALMER WAY TO LEARN" : "معرفة وذكر في تجربة واحدة"}</p>
-                <p className="mt-2 break-words text-lg font-bold leading-8 text-brand-cream sm:text-xl">{isEnglish ? "Read, listen, reflect and keep your daily practice close." : "اقرأ، واستمع، وتدبّر، واجعل وردك اليومي أقرب إليك."}</p>
+                <p className="text-[10px] font-semibold tracking-[0.2em] text-brand-gold/60">{t(locale, "page.page.a-calmer-way-to-learn")}</p>
+                <p className="mt-2 break-words text-lg font-bold leading-8 text-brand-cream sm:text-xl">{t(locale, "page.page.read-listen-reflect-and-keep-your-daily-pr")}</p>
                 <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-brand-cream/70">
-                  <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{isEnglish ? "Quran" : "القرآن"}</span>
-                  <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{isEnglish ? "Knowledge" : "المعرفة"}</span>
-                  <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{isEnglish ? "Daily practice" : "الورد اليومي"}</span>
+                  <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{t(locale, "page.page.quran")}</span>
+                  <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{t(locale, "page.page.knowledge")}</span>
+                  <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{t(locale, "page.page.daily-practice")}</span>
                 </div>
               </div>
-              <div className="on-dark absolute -top-3 left-5 rounded-xl border border-brand-gold/25 bg-[#0b2b22]/95 px-4 py-2 text-xs font-semibold text-brand-gold shadow-lg sm:left-8">{isEnglish ? "Explore at your own pace" : "اكتشف على مهل"}</div>
+              <div className="on-dark absolute -top-3 left-5 rounded-xl border border-brand-gold/25 bg-[#0b2b22]/95 px-4 py-2 text-xs font-semibold text-brand-gold shadow-lg sm:left-8">{t(locale, "page.page.explore-at-your-own-pace")}</div>
             </div>
           </div>
         </Container>
@@ -260,10 +259,10 @@ export default async function HomePage() {
         <section hidden={!showDailyVerse} className="bg-[radial-gradient(circle_at_50%_10%,rgba(199,168,107,0.08),transparent_44%)] px-3 py-10 sm:px-4 sm:py-14" aria-labelledby="verse-heading">
           <Container className="mx-auto max-w-4xl text-center">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
-              {isEnglish ? 'Daily reflection' : 'تدبر اليوم'}
+              {t(locale, "page.page.daily-reflection")}
             </p>
             <h2 id="verse-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-              {isEnglish ? 'A verse to keep close' : 'آية للتدبر والعمل'}
+              {t(locale, "page.page.a-verse-to-keep-close")}
             </h2>
             <blockquote className="mt-6 rounded-3xl border border-brand-gold/12 bg-black/15 p-6 sm:p-10" dir="rtl">
               <p className="text-xl font-bold leading-loose text-brand-cream sm:text-3xl" style={{ fontFamily: 'var(--font-amiri)' }}>
@@ -275,10 +274,10 @@ export default async function HomePage() {
             </blockquote>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link href="/quran" className="rounded-xl bg-brand-gold px-6 py-3 text-sm font-bold text-brand-emeraldDeep hover:bg-brand-goldSoft">
-                {isEnglish ? 'Read Quran' : 'اقرأ القرآن'}
+                {t(locale, "page.page.read-quran")}
               </Link>
               <Link href="/adhkar" className="rounded-xl border border-brand-gold/25 px-6 py-3 text-sm text-brand-cream/75 hover:border-brand-gold hover:text-brand-gold">
-                {isEnglish ? 'Open Adhkar' : 'افتح الأذكار'}
+                {t(locale, "page.page.open-adhkar")}
               </Link>
             </div>
           </Container>
@@ -293,14 +292,14 @@ export default async function HomePage() {
             <div className="mb-5 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between" dir={dir}>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
-                  {isEnglish ? 'The seven sections' : 'أقسام ذِكر'}
+                  {t(locale, "page.page.the-seven-sections")}
                 </p>
                 <h2 id="quick-start-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-                  {isEnglish ? 'Seven sections, each with its own path' : 'سبعة أقسام، كل واحد له مساره'}
+                  {t(locale, "page.page.seven-sections-each-with-its-own-path")}
                 </h2>
               </div>
               <Link href="/sections" className="shrink-0 text-sm text-brand-gold/65 hover:text-brand-gold">
-                {isEnglish ? 'All sections' : 'كل الأقسام'}
+                {t(locale, "page.page.all-sections")}
               </Link>
             </div>
 
@@ -324,7 +323,7 @@ export default async function HomePage() {
                       {isEnglish ? group.descriptionEn : group.descriptionAr}
                     </p>
                     <span className="mt-auto pt-2 text-[11px] font-semibold text-[#8a6828]">
-                      {group.items.length} {isEnglish ? 'paths' : 'مسارات'}
+                      {group.items.length} {t(locale, "page.page.paths")}
                     </span>
                   </Link>
                 );
@@ -333,7 +332,7 @@ export default async function HomePage() {
           </Container>
         </section>
 
-        <section className="border-b border-brand-gold/10 px-3 py-6 sm:px-4 sm:py-8" aria-label={isEnglish ? "Local time and prayer times" : "الوقت ومواقيت الصلاة"}>
+        <section className="border-b border-brand-gold/10 px-3 py-6 sm:px-4 sm:py-8" aria-label={t(locale, "page.page.local-time-and-prayer-times")}>
           <Container>
             <HomeInteractive locale={locale} showPrayerTimes={showPrayerTimes} />
           </Container>
@@ -343,11 +342,11 @@ export default async function HomePage() {
           <Container>
             <div className="flex flex-wrap items-end justify-between gap-4" dir={dir}>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">{isEnglish ? 'Seasons' : 'المواسم'}</p>
-                <h2 id="seasons-heading" className="mt-2 text-2xl font-bold text-brand-gold">{isEnglish ? 'Ramadan and the Islamic occasions' : 'رمضان والمناسبات الإسلامية'}</h2>
-                <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-cream/55">{isEnglish ? 'Dates for Ramadan, the last ten nights, Laylat al-Qadr and the Eids, with the material prepared for each one.' : 'مواعيد رمضان والعشر الأواخر وليلة القدر والأعياد، وما أُعدّ لكل مناسبة من أذكار وأدعية ومقالات.'}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">{t(locale, "page.page.seasons")}</p>
+                <h2 id="seasons-heading" className="mt-2 text-2xl font-bold text-brand-gold">{t(locale, "page.page.ramadan-and-the-islamic-occasions")}</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-cream/55">{t(locale, "page.page.dates-for-ramadan-the-last-ten-nights-layl")}</p>
               </div>
-              <Link href="/sections#seasons" className="text-sm text-brand-gold/65 hover:text-brand-gold">{isEnglish ? 'All sections' : 'كل الأقسام'}</Link>
+              <Link href="/sections#seasons" className="text-sm text-brand-gold/65 hover:text-brand-gold">{t(locale, "page.page.all-sections")}</Link>
             </div>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               {[
@@ -384,15 +383,13 @@ export default async function HomePage() {
           <Container>
             <div dir={dir}>
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
-                {isEnglish ? 'Organized journeys' : 'مسارات مرتبة'}
+                {t(locale, "page.page.organized-journeys")}
               </p>
               <h2 id="journeys-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-                {isEnglish ? 'Choose a subject, not a pile of links' : 'اختر مسارًا بدل قائمة روابط طويلة'}
+                {t(locale, "page.page.choose-a-subject-not-a-pile-of-links")}
               </h2>
               <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/55">
-                {isEnglish
-                  ? 'All eight main groups are visible here. Open any group to browse the complete directory of related sections.'
-                  : 'المجموعات الثماني ظاهرة هنا، ولكل مجموعة روابط أساسية، ويمكنك فتح دليل الأقسام لرؤية جميع المسارات.'}
+                {t(locale, "page.page.all-eight-main-groups-are-visible-here-ope")}
               </p>
             </div>
 
@@ -418,13 +415,13 @@ export default async function HomePage() {
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-2">
                       <span className="rounded-full border border-brand-cream/10 px-2.5 py-1 text-[11px] text-brand-cream/55">
-                        {group.items.length} {isEnglish ? 'paths' : 'مسارات'}
+                        {group.items.length} {t(locale, "page.page.paths")}
                       </span>
                       <Link
                         href={'/sections#' + group.id}
                         className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold/70 hover:border-brand-gold/40 hover:text-brand-gold"
                       >
-                        {isEnglish ? 'Explore' : 'استكشف'}
+                        {t(locale, "page.page.explore")}
                       </Link>
                     </div>
                   </div>
@@ -464,14 +461,14 @@ export default async function HomePage() {
             <div className="flex items-end justify-between gap-4" dir={dir}>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/55">
-                  {isEnglish ? 'Guided starts' : 'بدايات مقترحة'}
+                  {t(locale, "page.page.guided-starts")}
                 </p>
                 <h2 id="guided-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-                  {isEnglish ? 'Choose the next step that fits you' : 'اختار الخطوة التالية المناسبة لك'}
+                  {t(locale, "page.page.choose-the-next-step-that-fits-you")}
                 </h2>
               </div>
               <Link href="/platform" className="text-sm text-brand-gold/70 transition hover:text-brand-gold">
-                {isEnglish ? 'How ZIKR works' : 'كيف تعمل ذِكر'}
+                {t(locale, "page.page.how-zikr-works")}
               </Link>
             </div>
 
@@ -494,7 +491,7 @@ export default async function HomePage() {
                     {isEnglish ? path.textEn : path.textAr}
                   </p>
                   <span className="mt-4 inline-block text-xs font-semibold text-brand-gold/65">
-                    {isEnglish ? 'Open path →' : 'ابدأ المسار ←'}
+                    {t(locale, "page.page.open-path")}
                   </span>
                 </Link>
               ))}
@@ -512,14 +509,14 @@ export default async function HomePage() {
             <div className="flex items-end justify-between gap-4" dir={dir}>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
-                  {isEnglish ? 'Editorial library' : 'المكتبة التحريرية'}
+                  {t(locale, "page.page.editorial-library")}
                 </p>
                 <h2 id="editorial-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-                  {isEnglish ? 'New material to read and revisit' : 'محتوى جديد للقراءة والمراجعة'}
+                  {t(locale, "page.page.new-material-to-read-and-revisit")}
                 </h2>
               </div>
               <Link href="/articles" className="text-sm text-brand-gold/65 hover:text-brand-gold">
-                {isEnglish ? 'Open library' : 'فتح المكتبة'}
+                {t(locale, "page.page.open-library")}
               </Link>
             </div>
 
@@ -541,7 +538,7 @@ export default async function HomePage() {
                     {article.summary}
                   </p>
                   <span className="mt-4 inline-block text-xs text-brand-gold/60">
-                    {isEnglish ? 'Read article →' : 'اقرأ المقال ←'}
+                    {t(locale, "page.page.read-article")}
                   </span>
                 </Link>
               ))}
@@ -558,19 +555,17 @@ export default async function HomePage() {
             <div className="flex flex-wrap items-end justify-between gap-4" dir={dir}>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/50">
-                  {isEnglish ? 'Stay connected' : 'ابقَ على تواصل'}
+                  {t(locale, "page.page.stay-connected")}
                 </p>
                 <h2 id="social-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-                  {isEnglish ? 'Follow ZIKR beyond the website' : 'تابع ذِكر على منصات التواصل'}
+                  {t(locale, "page.page.follow-zikr-beyond-the-website")}
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-cream/55">
-                  {isEnglish
-                    ? 'Choose an official channel, or open the media hub to browse published videos and posts.'
-                    : 'اختر القناة الرسمية التي تفضلها، أو افتح مركز المحتوى المرئي لمشاهدة الفيديوهات والمنشورات المنشورة.'}
+                  {t(locale, "page.page.choose-an-official-channel-or-open-the-med")}
                 </p>
               </div>
               <Link href="/videos" className="rounded-xl border border-brand-gold/25 px-4 py-2.5 text-sm font-semibold text-brand-gold transition hover:bg-brand-gold/10">
-                {isEnglish ? 'Open media hub' : 'افتح مركز الفيديوهات والسوشيال'}
+                {t(locale, "page.page.open-media-hub")}
               </Link>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -584,19 +579,19 @@ export default async function HomePage() {
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-base font-bold text-brand-cream group-hover:text-brand-gold">{channel.label}</span>
-                    <span className="rounded-full border border-brand-gold/20 px-2 py-1 text-[10px] text-brand-gold/60">{isEnglish ? 'Official' : 'رسمي'}</span>
+                    <span className="rounded-full border border-brand-gold/20 px-2 py-1 text-[10px] text-brand-gold/60">{t(locale, "page.page.official")}</span>
                   </span>
                   <span className="mt-4 text-xs leading-6 text-brand-cream/50">
                     {isEnglish ? channel.descriptionEn : channel.descriptionAr}
                   </span>
                   <span className="mt-3 text-xs font-semibold text-brand-gold/75">
-                    {isEnglish ? 'Open channel ↗' : 'افتح القناة ↗'}
+                    {t(locale, "page.page.open-channel")}
                   </span>
                 </a>
               ))}
               {!socialChannels.length ? (
                 <Link href="/videos" className="col-span-2 rounded-2xl border border-brand-gold/15 bg-black/20 p-5 text-sm leading-7 text-brand-cream/65 transition hover:border-brand-gold/40 lg:col-span-4">
-                  {isEnglish ? 'Browse ZIKR videos and media' : 'تصفح فيديوهات ذِكر والمحتوى المرئي المنشور'}
+                  {t(locale, "page.page.browse-zikr-videos-and-media")}
                 </Link>
               ) : null}
             </div>
@@ -612,10 +607,10 @@ export default async function HomePage() {
           <Container>
             <div dir={dir}>
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
-                {isEnglish ? 'Daily tools' : 'الأدوات اليومية'}
+                {t(locale, "page.page.daily-tools")}
               </p>
               <h2 id="tools-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-                {isEnglish ? 'Useful utilities without clutter' : 'أدوات مفيدة بدون ازدحام'}
+                {t(locale, "page.page.useful-utilities-without-clutter")}
               </h2>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -636,11 +631,9 @@ export default async function HomePage() {
               ))}
             </div>
             <p className="mt-5 text-xs leading-6 text-brand-cream/35" dir={dir}>
-              {isEnglish
-                ? 'The homepage deliberately avoids repeating the entire navigation tree. Use Sections for the complete map.'
-                : 'الصفحة الرئيسية لا تكرر شجرة الموقع كاملة عمدًا؛ استخدم دليل الأقسام للوصول إلى كل شيء.'}
+              {t(locale, "page.page.the-homepage-deliberately-avoids-repeating")}
               {' · '}
-              {CATALOG_ITEMS.length} {isEnglish ? 'organized paths' : 'مسارًا منظمًا'}
+              {CATALOG_ITEMS.length} {t(locale, "page.page.organized-paths")}
             </p>
           </Container>
         </section>

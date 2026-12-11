@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n/messages";
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BookmarkButton } from '@/features/quran/components/bookmark-button';
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: HadithDetailPageProps): Promi
 
   return pageMetadata({
     title: isEnglish ? `Hadith ${id}` : `حديث رقم ${id}`,
-    description: text.slice(0, 155) || (isEnglish ? "Read the Prophetic Hadith within its collection on ZIKR." : "قراءة الحديث النبوي الشريف ضمن صفحة الكتاب في منصة ذِكرٌ."),
+    description: text.slice(0, 155) || (t(locale, "hadith.page.read-the-prophetic-hadith-within-its-colle")),
     path: `/hadith/${bookSlug}/${id}`,
     noindex: false,
   });
@@ -62,12 +63,12 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
       isEnglish={isEnglish}
       groupId="remember"
       sectionHref="/hadith"
-      sectionLabel={isEnglish ? "Hadith" : "الحديث الشريف"}
+      sectionLabel={t(locale, "hadith.page.hadith-4")}
       title={title}
       subtitle={bookName !== bookSlug ? bookName : null}
       facts={
         h.degreeBadge
-          ? [h.degreeBadge === "weak" ? (isEnglish ? "Weak" : "ضعيف") : (isEnglish ? "Disputed degree" : "اختلاف في الدرجة")]
+          ? [h.degreeBadge === "weak" ? (t(locale, "hadith.page.weak")) : (t(locale, "hadith.page.disputed-degree"))]
           : []
       }
     >
@@ -86,9 +87,7 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
             </p>
           ) : (
             <p role="note" className="text-sm leading-6 text-[#8a6828]">
-              {isEnglish
-                ? "The degree of this hadith is not recorded in the source this page reads from, so none is shown."
-                : "درجة هذا الحديث غير مسجّلة في المصدر الذي تقرأ منه هذه الصفحة، فلا نعرض درجة."}
+              {t(locale, "hadith.page.the-degree-of-this-hadith-is-not-recorded")}
             </p>
           )}
           {display.usedArabicFallback && (
@@ -102,14 +101,14 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
               <ShareButton
                 title={title}
                 text={display.text}
-                label={isEnglish ? "Share" : "مشاركة"}
-                sharedLabel={isEnglish ? "Share sheet opened." : "تم فتح خيارات المشاركة."}
-                copiedLabel={isEnglish ? "Hadith text and link copied." : "تم نسخ الحديث والرابط."}
-                errorLabel={isEnglish ? "Could not share or copy the link." : "تعذرت مشاركة الحديث أو نسخ الرابط."}
+                label={t(locale, "hadith.page.share")}
+                sharedLabel={t(locale, "hadith.page.share-sheet-opened")}
+                copiedLabel={t(locale, "hadith.page.hadith-text-and-link-copied")}
+                errorLabel={t(locale, "hadith.page.could-not-share-or-copy-the-link")}
               />
             </div>
             <Link href={`/hadith/${bookSlug}`} className="text-sm font-semibold text-[#8a6828] hover:underline">
-              {isEnglish ? "Back to collection" : "العودة للكتاب"}
+              {t(locale, "hadith.page.back-to-collection")}
             </Link>
           </div>
         </DetailCard>
@@ -117,12 +116,12 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
       <div className='flex items-center justify-between gap-3 pt-4'>
         {num > 1 ? (
           <Link href={`/hadith/${bookSlug}/${num - 1}`} className='text-sm font-semibold text-[#8a6828] hover:underline'>
-            {isEnglish ? '← Previous hadith' : '→ الحديث السابق'}
+            {t(locale, "hadith.page.previous-hadith")}
           </Link>
         ) : <span />}
         {total === 0 || num < total ? (
           <Link href={`/hadith/${bookSlug}/${num + 1}`} className='text-sm font-semibold text-[#8a6828] hover:underline'>
-            {isEnglish ? 'Next hadith →' : '← الحديث التالي'}
+            {t(locale, "hadith.page.next-hadith")}
           </Link>
         ) : <span />}
       </div>

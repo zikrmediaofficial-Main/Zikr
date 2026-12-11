@@ -13,7 +13,11 @@ assert.match(home, /<FeaturedVideos /, "Home must render the featured video shel
 assert.match(homeVideosApi, /force-dynamic/, "The home video list must stay uncached so Kids publication changes apply at once");
 assert.match(home, /showFeaturedVideos[\s\S]*?isSectionVisible\('\/videos'\)/, "Featured videos must obey section visibility and homepage settings");
 assert.match(featuredVideos, /featured-videos-heading/, "Home must include a dedicated published video shelf");
-assert.match(home, /استكشف كل أقسام ذِكر/, "Hero must include a clear route to section discovery");
+// The hero copy now lives in the bilingual catalogue: the page must use the key
+// and the catalogue must carry the Arabic, so the route stays and the string is
+// translated rather than deleted.
+assert.match(home, /t\(locale, "page\.page\.explore-all-sections"\)/, "Hero must include a clear route to section discovery");
+assert.match(readFileSync("src/lib/i18n/messages.ts", "utf8"), /"page\.page\.explore-all-sections": \{ ar: "استكشف كل أقسام ذِكر"/, "the hero route copy must stay in the catalogue");
 assert.match(home, /getSectionVisibility/, "Home must consume the persisted administrator visibility settings");
 assert.match(home, /getSectionDisplayOrder/, "Home must consume the persisted administrator section order");
 assert.match(home, /HomeHeroArt/, "Home hero must include its branded illustration (inlined SVG component)");

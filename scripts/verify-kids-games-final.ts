@@ -270,7 +270,14 @@ if ((deedCatalog.match(/, titleEn:/g) ?? []).length !== 12 || (deedCatalog.match
 if ((cleanupItemsCatalog.match(/nameEn:/g) ?? []).length !== 16 || (cleanupZonesCatalog.match(/titleEn:/g) ?? []).length !== 4) {
   throw new Error("All Cleanup items and zones need English labels.");
 }
-if (!values.includes("useLanguage") || !values.includes('title={isEnglish ? "Good Deeds Adventure"') || !values.includes('title={isEnglish ? "Organize the Place"') || !values.includes('title={isEnglish ? "ZIKR Coloring Studio"')) {
+// The three values-game titles are localized content: they live in the catalogue and
+// are selected by the chosen language. This asserts that new contract, not a weaker one.
+if (
+  !values.includes("useLanguage") ||
+  !values.includes('title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.good-deeds-adventure")}') ||
+  !values.includes('title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.organize-the-place")}') ||
+  !values.includes('title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.zikr-coloring-studio")}')
+) {
   throw new Error("All three values games must localize their active gameplay interface.");
 }
 if ((coloringCatalog.match(/, titleEn:/g) ?? []).length !== 10 || (coloringCatalog.match(/subtitleEn:/g) ?? []).length !== 10) {

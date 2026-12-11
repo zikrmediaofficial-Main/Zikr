@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n/messages";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -183,7 +184,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
         <>
           <button
             type="button"
-            aria-label={isEnglish ? "Close navigation menu" : "إغلاق قائمة التنقل"}
+            aria-label={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.close-navigation-menu")}
             className="fixed inset-0 z-[55] bg-black/70 backdrop-blur-sm lg:hidden"
             onClick={() => setOpen(false)}
           />
@@ -200,14 +201,14 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
               <div>
                 <p id="mobile-navigation-dialog-title" className="text-xl font-bold text-brand-gold">ذِكرٌ</p>
                 <p className="mt-1 text-xs text-brand-cream/60">
-                  {isEnglish ? "Explore the platform" : "استكشف أقسام المنصة"}
+                  {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.explore-the-platform")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-brand-gold/15 text-brand-gold hover:bg-brand-gold/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold"
-                aria-label={isEnglish ? "Close" : "إغلاق"}
+                aria-label={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.close")}
               >
                 <ICON_REGISTRY.X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -216,7 +217,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">
               <div className="mb-4 rounded-2xl border border-brand-gold/15 bg-black/20 p-3">
                 <label htmlFor="mobile-platform-menu-search" className="mb-2 block text-xs font-semibold text-brand-gold">
-                  {isEnglish ? "Find a section or tool" : "ابحث عن قسم أو أداة"}
+                  {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.find-a-section-or-tool")}
                 </label>
                 <div className="flex items-center gap-2">
                   <ICON_REGISTRY.Search className="h-4 w-4 shrink-0 text-brand-cream/45" aria-hidden="true" />
@@ -226,7 +227,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                     type="search"
                     value={menuQuery}
                     onChange={(event) => setMenuQuery(event.target.value)}
-                    placeholder={isEnglish ? "Quran, prayer, stories…" : "القرآن، الصلاة، القصص…"}
+                    placeholder={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.quran-prayer-stories")}
                     autoComplete="off"
                     className="min-w-0 min-h-11 flex-1 bg-transparent text-sm text-brand-cream outline-none placeholder:text-brand-cream/35"
                   />
@@ -239,7 +240,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                       }}
                       className="min-h-9 rounded-lg px-2 text-xs text-brand-gold hover:bg-brand-gold/10"
                     >
-                      {isEnglish ? "Clear" : "مسح"}
+                      {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.clear")}
                     </button>
                   ) : null}
                 </div>
@@ -250,7 +251,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                 className="mb-4 flex min-h-12 items-center gap-3 rounded-2xl border border-brand-gold/30 bg-brand-gold/10 px-3 text-sm font-bold text-brand-gold hover:bg-brand-gold/15"
               >
                 <ICON_REGISTRY.Grid3X3 className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 flex-1">{isEnglish ? "All sections and tools" : "كل الأقسام والأدوات"}</span>
+                <span className="min-w-0 flex-1">{t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.all-sections-and-tools")}</span>
                 <ICON_REGISTRY.ChevronLeft className={["h-4 w-4 shrink-0", dir === "rtl" ? "rotate-180" : ""].join(" ")} aria-hidden="true" />
               </Link>
               <div className="mb-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-3">
@@ -260,18 +261,18 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                   <div className="flex items-center gap-2">
                     <ICON_REGISTRY.UserCircle2 className="h-5 w-5 text-brand-gold" aria-hidden="true" />
                     <Link href="/profile" onClick={() => setOpen(false)} className="min-h-10 flex-1 content-center text-sm font-semibold text-brand-gold">
-                      {isEnglish ? "My profile" : "الملف الشخصي"}
+                      {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.my-profile")}
                     </Link>
                     <form action={logoutAction}>
                       <button type="submit" className="rounded-lg px-3 py-2 text-xs text-brand-cream/70 hover:bg-white/5 hover:text-brand-gold">
-                        {isEnglish ? "Sign out" : "تسجيل الخروج"}
+                        {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.sign-out")}
                       </button>
                     </form>
                   </div>
                 ) : (
                   <Link href="/auth/login" onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
                     <ICON_REGISTRY.LogIn className="h-5 w-5" aria-hidden="true" />
-                    {isEnglish ? "Sign in" : "تسجيل الدخول"}
+                    {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.sign-in")}
                   </Link>
                 )}
               </div>
@@ -327,7 +328,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                               >
                                 <ItemIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                                 <span className="min-w-0 flex-1">{isEnglish ? item.en : item.ar}</span>
-                                <span className="text-[10px] text-brand-cream/40">{isEnglish ? "Open" : "فتح"}</span>
+                                <span className="text-[10px] text-brand-cream/40">{t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.open")}</span>
                               </Link>
                             );
                           })}
@@ -340,7 +341,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
 
               <section className="mt-5 rounded-2xl border border-brand-gold/15 bg-brand-gold/[.04] p-3">
                 <h2 className="mb-2 px-2 text-xs font-bold tracking-wide text-brand-gold">
-                  {isEnglish ? "Platform information" : "معلومات المنصة والمساعدة"}
+                  {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.platform-information")}
                 </h2>
                 <div className="grid grid-cols-1 gap-1">
                   {filteredUtilityLinks.map((item) => {
@@ -364,7 +365,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
               </section>
               {filteredGroups.length === 0 && filteredUtilityLinks.length === 0 ? (
                 <p role="status" className="mt-5 rounded-xl border border-brand-cream/10 p-4 text-center text-sm text-brand-cream/55">
-                  {isEnglish ? "No matching sections were found." : "لا توجد أقسام مطابقة لعبارة البحث."}
+                  {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.no-matching-sections-were-found")}
                 </p>
               ) : null}
             </div>
@@ -378,7 +379,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
         ref={menuButtonRef}
         onClick={() => setOpen(true)}
         aria-expanded={open}
-        aria-label={isEnglish ? "Open the menu" : "فتح القائمة"}
+        aria-label={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.open-the-menu")}
         aria-haspopup="dialog"
         aria-controls="mobile-navigation-dialog"
         className="rounded-xl p-2 text-brand-cream/75 transition-colors hover:bg-brand-gold/8 hover:text-brand-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold lg:hidden"
@@ -388,7 +389,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
 
       <nav
         data-mobile-nav
-        aria-label={isEnglish ? "Primary mobile navigation" : "التنقل السفلي"}
+        aria-label={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.primary-mobile-navigation")}
         dir={dir}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-brand-gold/20 bg-brand-emeraldDeep/95 shadow-[0_-8px_30px_rgba(0,0,0,0.25)] backdrop-blur-xl lg:hidden"
       >
