@@ -1,0 +1,35 @@
+name: ZIKR Static Freshness
+
+# A page published as a static asset is frozen until the next deploy. That is the trade, and
+# this is the check that keeps it honest: every published route is compared against the row it
+# was built from, and a page that no longer says what its row says fails here rather than
+# quietly showing yesterday's text to visitors.
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: static-freshness
+  cancel-in-progress: true
+
+jobs:
+  freshness:
+    name: Published pages against their rows
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Compare every published page with its source row
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          STATIC_BASE_URL: https://zikr.mediaofficial.workers.dev
+          FRESHNESS_CONCURRENCY: "8"
+        run: node scripts/check-static-freshness.mjs

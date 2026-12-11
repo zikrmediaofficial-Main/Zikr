@@ -47,6 +47,7 @@ if (prodPath) {
       below,
       elements: baseline.elements?.[path] ?? 99,
     })),
+    axe: baseline.axe ?? {},
   };
 } else {
   console.error(`[contrast-gate] no baseline at ${baselinePath} and no --prod sweep`);
@@ -54,6 +55,7 @@ if (prodPath) {
 }
 
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
+const axeByPath = prod.axe ?? {};
 const regressions = [];
 const unmeasured = [];
 const rows = [];
@@ -62,6 +64,7 @@ for (const page of preview.pages) {
   const before = prodByPage.get(page.path);
   const beforeBelow = before ? before.below : 0;
   const beforeElements = before ? before.elements : 0;
+  const beforeAxe = axeByPath[page.path];
   // A baseline entry that measured nothing is not a baseline of zero: it is a page the
   // nightly could not see. Comparing against it turned every such page into a regression.
   if (beforeElements < 5) {
@@ -88,8 +91,19 @@ for (const page of preview.pages) {
     unmeasured.push(page.path);
     continue;
   }
-  if (page.below > beforeBelow) {
+  // A regression has to survive a second opinion. axe-core resolves the real background from
+  // the stylesheet and cannot be fooled by the antialiasing fringe inside a gold button, which
+  // is what the pixel method picks up: 8.19:1 read as a failure. So when the baseline carries an
+  // axe count and axe does not also get worse, the page is reported for a human look instead of
+  // failing the gate. Without an axe count in the baseline the old rule stands.
+  const axeWorse =
+    typeof page.axeBelow === "number" && typeof beforeAxe === "number" ? page.axeBelow > beforeAxe : null;
+  if (page.below > beforeBelow && axeWorse !== false) {
     regressions.push({ ...page, beforeBelow, reason: `+${page.below - beforeBelow} below the floor` });
+  } else if (page.below > beforeBelow && axeWorse === false) {
+    console.log(
+      `  review ${page.path}: pixels ${beforeBelow} -> ${page.below} but axe ${beforeAxe} -> ${page.axeBelow}; reported for a human look, not failed`,
+    );
   }
 }
 

@@ -359,6 +359,15 @@ jobs:
       - name: Trim the public build
         run: node scripts/trim-public-build.mjs .open-next
 
+      # Pages named in scripts/static-pages.json are written into the asset directory as
+      # <route>.html, so the asset layer answers /kids before the Worker is invoked. Measured
+      # on 2026-12-11: twenty asset paths requested once each produced no invocation bucket,
+      # while twenty page paths produced one of 149. The list starts with one page because a
+      # page published this way is frozen until the next deploy, and the hydration proof runs
+      # before the list grows.
+      - name: Publish prerendered pages as static assets
+        run: node scripts/publish-prerendered-html.mjs
+
       - name: Assert the public bundle
         run: node scripts/verify-public-bundle.mjs .open-next
 
@@ -655,11 +664,21 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          echo "Post-deploy guard or contrast net failed; rolling back to the previous Worker version."
+          # Both Workers or neither. The admin Worker serves /admin from a build whose client
+          # chunks live in the public Worker's asset set, so rolling back one and leaving the
+          # other leaves the panel asking for chunk hashes nobody serves: on 2026-12-11 that
+          # turned a failed deploy into a panel that could not open (ChunkLoadError, then the
+          # global error boundary). They deploy together, so they roll back together, and this
+          # step fails loudly if the second one does not go.
+          echo "Post-deploy guard or contrast net failed; rolling both Workers back to the previous version."
           npx wrangler rollback --name zikr --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"
+          if ! npx wrangler rollback --name zikr-admin --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"; then
+            echo "::error::The public Worker rolled back but the admin Worker did not, so /admin serves a build whose assets the public Worker no longer has. Redeploy both from the last good commit before anything else."
+            exit 1
+          fi
           sleep 15
           node scripts/postdeploy-guard.mjs https://zikrmediaofficial.dpdns.org --warm-only || true
-          echo "::error::Deploy ${GITHUB_SHA:0:8} was rolled back after a failed post-deploy check."
+          echo "::error::Deploy ${GITHUB_SHA:0:8} was rolled back after a failed post-deploy check (both Workers)."
 
       # Burst check against the deployed Worker: six concurrent browser tabs loading the
       # public routes, and the run fails on any 5xx so a regression cannot ship quietly.
