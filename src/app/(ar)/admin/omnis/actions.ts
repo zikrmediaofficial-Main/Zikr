@@ -75,9 +75,9 @@ export async function runOmnisSafeCommandAction(formData: FormData) {
 
   // Every registered OMNIS command is governed by system.manage.
   // Keep the permission literal here so static server-action security gates can verify it.
-  const profile = command.requiresStepUp
-    ? await requireAdminStepUp("system.manage", "/admin/omnis", true)
-    : await requireAdminPermission("system.manage");
+  // The command registry's requiresStepUp flag no longer forces a code; the configured
+  // policy decides, exactly as it does for every other sensitive action.
+  const profile = await requireAdminStepUp("system.manage", "/admin/omnis");
 
   if (command.operation === "inspect") {
     const snapshot = await getOmnisModuleStatusSnapshot();

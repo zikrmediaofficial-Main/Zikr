@@ -573,8 +573,10 @@ const saveVideoAutomationAction = systemActions.match(
 const runVideoAutomationAction = systemActions.match(
   /export async function requestVideoAutomationRunAction[\s\S]*?(?=\nexport async function |$)/,
 )?.[0] ?? "";
+// The step-up gate is still here; what went away is the forced override that ignored the
+// configured policy (owner's instruction, 2026-12-11).
 const videoSettingsStepUpPosition = saveVideoAutomationAction.indexOf(
-  'requireAdminStepUp(definition.permission, "/admin/automation", true)',
+  'requireAdminStepUp(definition.permission, "/admin/automation")',
 );
 const videoSettingsLockReadPosition = saveVideoAutomationAction.indexOf("supabaseServerAdminRequest<");
 const videoSettingsMutationPosition = saveVideoAutomationAction.indexOf("saveAdminSettingVersion(");
@@ -582,7 +584,7 @@ assert.ok(
   videoSettingsStepUpPosition >= 0 &&
     videoSettingsLockReadPosition > videoSettingsStepUpPosition &&
     videoSettingsMutationPosition > videoSettingsLockReadPosition,
-  "video automation settings must complete mandatory MFA before the purge-lock read and atomic versioned write",
+  "video automation settings must complete the configured step-up before the purge-lock read and atomic versioned write",
 );
 assert.doesNotMatch(
   saveVideoAutomationAction,
