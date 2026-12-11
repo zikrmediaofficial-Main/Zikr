@@ -9,7 +9,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  actions: read
 
 concurrency:
   group: contrast-baseline
@@ -57,16 +58,18 @@ jobs:
               elements[page.path] = page.elements;
             }
             writeFileSync(
-              "scripts/contrast-baseline.json",
+              "/tmp/contrast-baseline.json",
               JSON.stringify({ measuredAt: new Date().toISOString(), source: "live", floor: sweep.floor, pages, elements }, null, 2) + "\n",
             );
           '
-          git config user.name "zikrmediaofficial-Main"
-          git config user.email "contactt-427513@users.noreply.github.com"
-          if git diff --quiet scripts/contrast-baseline.json; then
-            echo "Baseline unchanged."
-            exit 0
-          fi
-          git add scripts/contrast-baseline.json
-          git commit -m "chore(contrast): refresh the production baseline"
-          git push
+
+      # Published as an artifact rather than committed: main is protected against direct
+      # pushes, and a bot that cannot push is a bot whose numbers never arrive. The
+      # pull-request gate downloads the newest one.
+      - name: Publish the baseline
+        uses: actions/upload-artifact@v5
+        with:
+          name: contrast-baseline
+          path: /tmp/contrast-baseline.json
+          retention-days: 30
+          if-no-files-found: error
