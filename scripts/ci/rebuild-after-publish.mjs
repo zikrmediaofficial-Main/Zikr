@@ -125,7 +125,7 @@ async function github(path, init = {}) {
   return response;
 }
 
-async function main() {
+export async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   // Production deploys from main since the trigger moved off the feature branch.
   const branch = process.env.PRODUCTION_BRANCH || "main";

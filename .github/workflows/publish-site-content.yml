@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: read
+  # The rebuild step dispatches deploy-cloudflare.yml; it never pushes or edits.
+  actions: write
 
 concurrency:
   group: zikr-site-content-publisher
@@ -51,4 +53,19 @@ jobs:
       - name: Publish due site content
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
-        run: pnpm content:publish
+        # The log is teed because the rebuild step reads the publisher's own
+        # [publish-site-content] line to learn how many items it published.
+        run: |
+          set -o pipefail
+          pnpm content:publish 2>&1 | tee /tmp/publish.log
+
+      # The site is served from prerendered assets, so a published row is not a
+      # published page until a build runs. This dispatches that build only when
+      # the publisher reported published > 0, skips when a deploy is already
+      # queued or running, and never retries a failed deploy.
+      - name: Rebuild the site when this run published something
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH_LOG: /tmp/publish.log
+        run: node scripts/ci/rebuild-after-publish.mjs
