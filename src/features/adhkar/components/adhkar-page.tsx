@@ -36,6 +36,9 @@ const COPY = {
     virtueText:
       'قال رسول الله ﷺ: "أَلَا أُنَبِّئُكُمْ بِخَيْرِ أَعْمَالِكُمْ، وَأَزْكَاهَا عِنْدَ مَلِيكِكُمْ، وَأَرْفَعِهَا فِي دَرَجَاتِكُمْ، وَخَيْرٍ لَكُمْ مِنْ إِنْفَاقِ الذَّهَبِ وَالْوَرِقِ، وَخَيْرٍ لَكُمْ مِنْ أَنْ تَلْقَوْا عَدُوَّكُمْ فَتَضْرِبُوا أَعْنَاقَهُمْ وَيَضْرِبُوا أَعْنَاقَكُمْ؟" قَالُوا: بَلَى، قَالَ: "ذِكْرُ اللَّهِ تَعَالَى"',
     virtueSource: 'المصدر: جامع الترمذي 3377 — حسن (دارالسلام)',
+    // Present in both shapes so the union type stays simple; the Arabic page never
+    // needs it, because every Arabic card has its text.
+    noTranslation: '',
   },
   en: {
     title: 'Remembrance and supplication',
