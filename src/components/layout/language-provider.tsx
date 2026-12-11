@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_STORAGE_KEY, isLocale, localeMeta, type Locale } from '@/lib/i18n';
 import { saveOfflinePreference } from '@/lib/offline-settings';
-import { localizePath } from '@/lib/i18n/paths';
+import { hasEnglishMirror, localizePath } from '@/lib/i18n/paths';
 
 type LanguageContextValue = {
   locale: Locale;
@@ -67,6 +67,8 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     if (getStoredLocale() !== 'en') return;
     const search = typeof window === 'undefined' ? '' : window.location.search;
     const hash = typeof window === 'undefined' ? '' : window.location.hash;
+    // Only paths with an English mirror are switched; /auth, /admin and /api have none.
+    if (!hasEnglishMirror(pathname)) return;
     router.replace(`${localizePath(pathname ?? '/', 'en')}${search}${hash}`);
   }, [pathLocale, pathname, router]);
 

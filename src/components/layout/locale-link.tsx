@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 
-import { isEnglishPath, localizePath } from "@/lib/i18n/paths";
+import { hasEnglishMirror, isEnglishPath, localizePath } from "@/lib/i18n/paths";
 
 type LocaleLinkProps = ComponentProps<typeof Link> & { children?: ReactNode };
 
@@ -22,7 +22,7 @@ export function LocaleLink({ href, ...rest }: LocaleLinkProps) {
   const pathname = usePathname();
   const target =
     typeof href === "string" && href.startsWith("/") && !href.startsWith("//")
-      ? localizePath(href, isEnglishPath(pathname) ? "en" : "ar")
+      ? localizePath(href, isEnglishPath(pathname) && hasEnglishMirror(href) ? "en" : "ar")
       : href;
   return <Link href={target} {...rest} />;
 }
