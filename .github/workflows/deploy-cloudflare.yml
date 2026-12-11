@@ -514,9 +514,21 @@ jobs:
             SWEEP_PAGES="$pages" \
             SWEEP_JSON_OUT=/tmp/deployed-contrast.json \
             node scripts/contrast-sweep.mjs || true
+          # A sweep that crashed or never wrote its file used to be reported as "unmeasured" and
+          # pass the deploy. On 2026-12-11 that is exactly what happened: the sweep died with
+          # "Execution context was destroyed" after eleven of sixteen pages and the net waved the
+          # deploy through. In deploy mode an unread page is a page the net cannot vouch for, so it
+          # fails here. The sweep exits non-zero whenever any page carries a known below-floor
+          # element, which is normal, so the artifact and its page count are what get checked.
           if [ ! -f /tmp/deployed-contrast.json ]; then
-            echo "::warning::The deployed sweep produced no measurements; reporting as unmeasured rather than passing it."
-            exit 0
+            echo "::error::The deployed sweep produced no measurements at all; the net cannot vouch for the pages it was asked to check, so this deploy fails instead of passing."
+            exit 1
+          fi
+          measured_pages=$(node -e 'process.stdout.write(String(require("/tmp/deployed-contrast.json").pages.length))')
+          asked_pages=$(printf '%s' "$pages" | tr ',' '\n' | grep -c .)
+          if [ "$measured_pages" -lt "$asked_pages" ]; then
+            echo "::error::The deployed sweep measured ${measured_pages} of ${asked_pages} pages; the rest were never read and the net cannot vouch for them."
+            exit 1
           fi
           # Deploy mode: this measures the build that shipped, so a page the sweep could not
           # read is a page the net cannot vouch for. Unmeasured is a failure here, not a pass.
