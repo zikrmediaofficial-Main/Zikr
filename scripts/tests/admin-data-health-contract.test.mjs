@@ -27,7 +27,7 @@ assert.match(probe, /count > 0 \? "ok" : "no_rows"/, "an empty read is a failure
 assert.match(probe, /catch \(error\)[\s\S]*code: "read_failed"/, "a thrown read must be reported as a failure");
 
 // 2. The endpoint answers one shared secret header, and answers nothing useful without it.
-assert.match(route, /process\.env\.ZIKR_HEALTH_TOKEN/, "the endpoint must compare against the provisioned health token");
+assert.match(route, /process\.env\.ADMIN_HEALTH_TOKEN/, "the endpoint must compare against the provisioned health token");
 assert.match(route, /x-zikr-health-token/, "the endpoint must read the shared secret header");
 assert.match(route, /status: 404/, "a caller without the token must get a 404, not a 401 that confirms the route");
 assert.match(route, /\{ ok: probe\.ok, code: probe\.code \}/, "the body must be a boolean and a code");
@@ -41,11 +41,21 @@ assert.match(healthPage, /dataRead\.ok \? "تعمل" : "معطلة"/, "the healt
 assert.match(healthPage, /role=\{dataRead\.ok \? undefined : "alert"\}/, "a failed read must be an alert");
 
 // 4. The deploy provisions the token and fails when the probe is not ok.
-assert.match(workflow, /ZIKR_HEALTH_TOKEN/, "the deploy must provision the health token on the admin Worker");
+assert.match(workflow, /secret_name="ADMIN_HEALTH_TOKEN"/, "the deploy must provision the health token on the admin Worker under the name the route reads");
+assert.match(workflow, /ADMIN_HEALTH_TOKEN: \$\{\{ secrets\.ADMIN_HEALTH_TOKEN \}\}/, "the deploy must take the health token from a repository secret");
+assert.match(
+  workflow,
+  /if \[ -z "\$\{ADMIN_HEALTH_TOKEN:-\}" \]; then[\s\S]{0,200}exit 1/,
+  "the deploy must fail when the health token secret has no value, instead of sending an empty header",
+);
 assert.match(workflow, /\/api\/admin\/data-health/, "the deploy must call the data-health probe");
 assert.match(workflow, /if \[ "\$code" != "200" \]; then[\s\S]{0,240}exit 1/, "the deploy must fail the job when the probe does not answer 200");
 
 const probeStep = workflow.slice(workflow.indexOf("Prove the admin Worker can read its data"));
-assert.ok(probeStep.indexOf("x-zikr-health-token") < probeStep.indexOf("exit 1"), "the probe request must carry the header before any failure path");
+const guardAt = probeStep.indexOf('if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]');
+const headerAt = probeStep.indexOf("x-zikr-health-token");
+const failAt = probeStep.indexOf('if [ "$code" != "200" ]');
+assert.ok(guardAt >= 0 && guardAt < headerAt, "the step must refuse to run on an empty token before it sends the header");
+assert.ok(headerAt >= 0 && headerAt < failAt, "the probe request must carry the header before the failure check on its answer");
 
 console.log("admin-data-health-contract: the probe exists, the panel shows it, and the deploy fails on it");

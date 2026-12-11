@@ -20,15 +20,16 @@
  *     as a pass: the run fails and says the edge answered instead of the Worker
  *   - a 5xx is reported as the Worker's failure
  *
- * The CI bypass header is presented on the page loads and on the /api/health probe. It
- * skips the custom ruleset, which challenges a headless user agent by construction; it
- * does not and cannot skip Bot Fight Mode. A challenge that still comes back is named as
+ * There is no bypass header. The workflow used to pass a CI bypass secret here and in the
+ * smoke, and no value was ever set behind it: both scripts sent an empty header and passed
+ * because a real browser on the Worker's own hostname is not challenged. A header with no
+ * rule behind it is not a bypass, so it is gone. A challenge that comes back is named as
  * the edge's decision in the failure message, never as the Worker's.
  *
- * On release 14 the runner was challenged on every route with the bypass header and a
- * real browser, so the burst targets the Worker's own hostname (the artifact being
- * deployed) and the public domain gets one informational probe instead: its result is
- * printed and recorded in the JSON, and it never decides the run.
+ * On release 14 the runner was challenged on every route of the public domain with a real
+ * browser, so the burst targets the Worker's own hostname (the artifact being deployed)
+ * and the public domain gets one informational probe instead: its result is printed and
+ * recorded in the JSON, and it never decides the run.
  *
  * On release 15 the burst reached the Worker on 9 of 10 routes (54 of 60 page loads) and
  * failed the tenth for a reason that was not load: /profile is auth-gated, so the Worker
@@ -38,9 +39,7 @@
  * Worker) and asserts the redirect itself on the Worker host, without following it.
  *
  * Usage: node scripts/load-check.mjs [baseUrl] [--concurrency 6] [--rounds 1]
- * Env: LOAD_CHECK_BASE_URL, CHROME_BIN (default google-chrome),
- *      SMOKE_BYPASS_TOKEN for the page loads, the /api probe and the redirect contracts
- *      (value never printed).
+ * Env: LOAD_CHECK_BASE_URL, LOAD_CHECK_PUBLIC_DOMAIN, CHROME_BIN (default google-chrome).
  */
 import { spawn } from "node:child_process";
 
@@ -67,14 +66,10 @@ const NAVIGATION_TIMEOUT_MS = 45_000;
 
 // The public domain sits behind Bot Fight Mode, which answers a CI runner with a
 // challenge page before the Worker is invoked (measured on release 14: 403 challenge on
-// every route, with the bypass header and a real browser). The burst therefore measures
-// the Worker's own hostname, and the public domain gets one informational probe whose
-// result is reported, never asserted.
+// every route with a real browser). The burst therefore measures the Worker's own
+// hostname, and the public domain gets one informational probe whose result is reported,
+// never asserted.
 const PUBLIC_DOMAIN = (process.env.LOAD_CHECK_PUBLIC_DOMAIN ?? "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
-
-const BYPASS_HEADER = "x-zikr-ci-smoke";
-const bypassToken = process.env.SMOKE_BYPASS_TOKEN?.trim() ?? "";
-const bypassHeaders = bypassToken ? { [BYPASS_HEADER]: bypassToken } : {};
 
 const CHROME_BIN = process.env.CHROME_BIN ?? "google-chrome";
 const VIEWPORT = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
@@ -206,15 +201,9 @@ async function openTab() {
   await cdp.send("Page.enable");
   await cdp.send("Network.enable");
   await cdp.send("Emulation.setDeviceMetricsOverride", VIEWPORT);
-  // The CI bypass header goes on the page loads too, and only because the custom
-  // ruleset challenges a headless user agent by construction ("HeadlessChrome" is in
-  // rule 3). It skips that ruleset, nothing else: Bot Fight Mode is evaluated
-  // separately, cannot be skipped on this plan, and still answers with a challenge if
-  // it does not like the runner. That is why every record is classified below and a
+  // No header is injected: the burst measures the Worker's own hostname, where the edge
+  // guard's challenge ruleset is not applied. Every record is still classified below, so a
   // challenge is reported as the edge's decision rather than the app's failure.
-  if (bypassToken) {
-    await cdp.send("Network.setExtraHTTPHeaders", { headers: { [BYPASS_HEADER]: bypassToken } });
-  }
   return { cdp };
 }
 
@@ -315,11 +304,11 @@ const summary = [];
 const problems = [];
 
 async function apiProbe() {
-  // Not a page load: the page challenge does not apply to /api, and CI presents the
-  // bypass header so this measures the Worker behind the wall.
+  // Not a page load: the page challenge does not apply to /api, so this measures the
+  // Worker itself.
   const started = Date.now();
   try {
-    const res = await fetch(`${base}/api/health`, { headers: bypassHeaders, redirect: "manual" });
+    const res = await fetch(`${base}/api/health`, { redirect: "manual" });
     const body = await res.text();
     let commit = null;
     try {
@@ -335,7 +324,7 @@ async function apiProbe() {
 
 async function publicDomainProbe() {
   try {
-    const res = await fetch(`${PUBLIC_DOMAIN}/api/health`, { headers: bypassHeaders, redirect: "manual" });
+    const res = await fetch(`${PUBLIC_DOMAIN}/api/health`, { redirect: "manual" });
     const body = await res.text();
     const challenged = res.status === 403 || /just a moment|challenge-platform|attention required/i.test(body);
     return { status: res.status, wall: challenged ? "challenge" : res.status === 200 ? "none" : "other" };
@@ -420,7 +409,7 @@ async function redirectContractResults() {
   for (const contract of REDIRECT_CONTRACTS) {
     const started = Date.now();
     try {
-      const res = await fetch(`${base}${contract.from}`, { headers: bypassHeaders, redirect: "manual" });
+      const res = await fetch(`${base}${contract.from}`, { redirect: "manual" });
       results.push({
         ...contract,
         status: res.status,
