@@ -147,8 +147,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/admin-next"
           mkdir -p "$RUNNER_TEMP/admin-next"
           cp -a .open-next/assets/_next/. "$RUNNER_TEMP/admin-next/"
-          find "$RUNNER_TEMP/admin-next/static/css" -type f -name '*.css' -printf '%f\n' | sort > "$RUNNER_TEMP/admin-css.txt"
-          echo "kept $(find "$RUNNER_TEMP/admin-next" -type f | wc -l) client asset files, $(wc -l < "$RUNNER_TEMP/admin-css.txt") stylesheets among them" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "kept $(find "$RUNNER_TEMP/admin-next" -type f | wc -l) client asset files, $(find "$RUNNER_TEMP/admin-next/static/css" -type f -name '*.css' | wc -l) stylesheets among them" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The admin surface moves to its own Worker (wrangler.admin.jsonc). It is
       # deployed from this full build, before the public build is pruned, and its
@@ -208,14 +207,9 @@ jobs:
           cp -an "$RUNNER_TEMP/admin-next/." .open-next/assets/_next/
           after=$(find .open-next/assets/_next -type f | wc -l)
           echo "public client assets: $before -> $after files" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Presence of every file, stylesheets included, is proved by the next step over the
+          # whole set; this step keeps the byte comparison, which that check cannot make.
           missing=0
-          while read -r name; do
-            [ -n "$name" ] || continue
-            if [ ! -f ".open-next/assets/_next/static/css/$name" ]; then
-              echo "::error::the admin build's stylesheet $name did not reach the public asset set"
-              missing=1
-            fi
-          done < "$RUNNER_TEMP/admin-css.txt"
           # `-n` resolves a name both builds emitted by keeping the public copy, which is
           # only safe because the name is a content hash. Prove that instead of assuming it:
           # compare the bytes of every file that exists in both trees and fail on any

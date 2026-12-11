@@ -62,7 +62,7 @@ assert.match(
   "the merge must copy into .open-next/assets/_next with -n, so the public build's own files are never replaced",
 );
 assert.doesNotMatch(steps[merge].body, /cp -a "/, "the merge must never overwrite a file the public build emitted");
-assert.match(steps[merge].body, /exit "\$missing"/, "the merge must fail when an admin stylesheet did not arrive");
+assert.match(steps[merge].body, /exit "\$missing"/, "the merge must fail when a file the admin build emitted did not arrive");
 
 // `-n` keeps the public copy of a name both builds emitted. That is only safe because the
 // name is a content hash, so the merge has to compare the bytes and fail on a difference
