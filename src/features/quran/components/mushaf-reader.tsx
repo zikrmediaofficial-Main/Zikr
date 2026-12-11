@@ -9,6 +9,7 @@ import { MarkSurahRead } from "./mark-surah-read";
 import { useLanguage } from "@/components/layout/language-provider";
 import { MUSHAF_RECITER_NAME_EN } from "@/lib/content/mushaf-reciters-en";
 import { downloadQuranAudio, isQuranAudioDownloaded } from "@/features/quran/services/offline-audio";
+import { ayahAtMs, hasAyahTimings, loadAyahTimings, type AyahTiming } from "@/features/quran/services/recitation-timings";
 import { bundledRecitationUrl, BUNDLED_RECITATION } from "@/lib/audio/bundled-library";
 import pageLineLengths from "../../../../content/quran-page-lines.json";
 import { quranAyahAudioUrl, resolveQuranVideoReciter } from "@/features/videos/services/quran-reciter";
@@ -88,6 +89,10 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
   const [playing, setPlaying] = useState(false);
   const [audioTime, setAudioTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
+  // Verse segments for the surah being recited, and which verse is sounding right now.
+  const [timings, setTimings] = useState<AyahTiming[] | null>(null);
+  const [activeAyah, setActiveAyah] = useState<number | null>(null);
+  const [repeatVerse, setRepeatVerse] = useState(false);
   const [favorite, setFavorite] = useState<"unknown" | "saved" | "not-saved">("unknown");
   const [offline, setOffline] = useState<"unknown" | "saved" | "not-saved">("unknown");
   // ?layout=lines draws the page as fixed rows instead of flowing text. It is
@@ -368,6 +373,36 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
       ? `${currentReciter.template}/${String(surahForAudio).padStart(3, "0")}.mp3`
       : null;
 
+  // Timings come from mp3quran's own API for the file we are already streaming, and are
+  // cached on the device so a downloaded surah keeps its verse sync offline.
+  useEffect(() => {
+    let cancelled = false;
+    setActiveAyah(null);
+    if (!hasAyahTimings(reciter)) {
+      setTimings(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+    void loadAyahTimings(surahForAudio, reciter).then((rows) => {
+      if (!cancelled) setTimings(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [surahForAudio, reciter]);
+
+  const followAudioClock = (element: HTMLAudioElement) => {
+    const seconds = element.currentTime;
+    setAudioTime(seconds);
+    const current = ayahAtMs(timings, seconds * 1000);
+    const next = current ? current[0] : null;
+    setActiveAyah((previous) => (previous === next ? previous : next));
+    if (repeatVerse && current && seconds * 1000 > current[2] - 120) {
+      element.currentTime = current[1] / 1000;
+    }
+  };
+
   // The metadata of a preloaded file can arrive before hydration attaches the
   // React handlers, so the clock stayed at 0:00 on a page nobody had played yet.
   useEffect(() => {
@@ -528,7 +563,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
         onTouchEnd={onTouchEnd}
       >
         <article key={page.page} className={`mushaf-leaf mushaf-paper ${pending ? `mushaf-leaf-${pending.direction === "next" ? "out-next" : "out-prev"}` : ""}`}>
-          <MushafLeaf page={page} totalPages={totalPages} onAyah={openAyah} isEnglish={isEnglish} surahsIndex={surahsIndex} lines={lineMode ? pageLinesFor(page.page) : undefined} />
+          <MushafLeaf page={page} totalPages={totalPages} onAyah={openAyah} isEnglish={isEnglish} surahsIndex={surahsIndex} lines={lineMode ? pageLinesFor(page.page) : undefined} activeSurah={surahForAudio} activeAyah={activeAyah} />
         </article>
         {pending ? (
           <article className={`mushaf-leaf mushaf-paper mushaf-leaf-overlay mushaf-leaf-${pending.direction === "next" ? "in-next" : "in-prev"}`}>
@@ -607,6 +642,39 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             ? `Recitation of ${englishName(surahsIndex.find((row) => row.id === surahForAudio))}`
             : `تلاوة سورة ${surahsIndex.find((row) => row.id === surahForAudio)?.name ?? ""}`}
         </p>
+        <p className="text-[11px] text-brand-cream/35">
+          {isEnglish ? "Recitations from " : "التلاوات من "}
+          <a
+            href="https://mp3quran.net"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-dotted underline-offset-2 transition-colors hover:text-brand-gold"
+          >
+            mp3quran.net
+          </a>
+        </p>
+        {timings ? (
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="rounded-full border border-brand-gold/30 px-2 py-0.5 tabular-nums text-brand-gold">
+              {activeAyah ? `الآية ${toArabicNumber(activeAyah)}` : "الآية —"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setRepeatVerse((value) => !value)}
+              aria-pressed={repeatVerse}
+              className={
+                repeatVerse
+                  ? "rounded-full border border-brand-gold/60 bg-brand-gold/15 px-2 py-0.5 text-brand-gold"
+                  : "rounded-full border border-[#0e4b45]/20 px-2 py-0.5 text-brand-cream/60 transition-colors hover:border-brand-gold/40 hover:text-brand-gold"
+              }
+            >
+              {repeatVerse ? "تكرار الآية: مفعّل" : "تكرار الآية"}
+            </button>
+            <span className="text-brand-cream/35">
+              {isEnglish ? "Verse timings from mp3quran.net" : "توقيت الآيات من mp3quran.net"}
+            </span>
+          </div>
+        ) : null}
         {audioUrl ? (
           <audio
             ref={audio}
@@ -618,7 +686,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
             }}
             onPause={() => setPlaying(false)}
             onPlay={() => setPlaying(true)}
-            onTimeUpdate={(event) => setAudioTime(event.currentTarget.currentTime)}
+            onTimeUpdate={(event) => followAudioClock(event.currentTarget)}
             onLoadedMetadata={(event) => {
               const value = event.currentTarget.duration;
               if (Number.isFinite(value) && value > 0) setAudioDuration(value);
@@ -826,6 +894,8 @@ function MushafLeaf({
   isEnglish,
   surahsIndex,
   lines,
+  activeSurah,
+  activeAyah,
 }: {
   page: MushafPage;
   totalPages: number;
@@ -833,6 +903,8 @@ function MushafLeaf({
   isEnglish: boolean;
   surahsIndex: SurahMeta[];
   lines?: number[];
+  activeSurah?: number;
+  activeAyah?: number | null;
 }) {
   let previousSurah = 0;
   if (lines) {
@@ -918,7 +990,11 @@ function MushafLeaf({
                   </>
                 ) : null}
                 <span
-                  className="mushaf-ayah"
+                  className={
+                    activeAyah && ayah.s === activeSurah && ayah.a === activeAyah
+                      ? "mushaf-ayah mushaf-ayah-active"
+                      : "mushaf-ayah"
+                  }
                   role="button"
                   tabIndex={0}
                   onClick={() => onAyah(ayah.s, ayah.a, ayah.t)}
