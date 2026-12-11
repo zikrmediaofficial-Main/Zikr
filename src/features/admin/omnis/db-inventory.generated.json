@@ -773,6 +773,12 @@
    ]
   },
   {
+   "path": "/api/admin/data-health",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
    "path": "/api/admin/media",
    "methods": [
     "GET",

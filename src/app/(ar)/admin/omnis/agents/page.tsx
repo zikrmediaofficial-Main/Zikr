@@ -32,8 +32,8 @@ export default async function OmnisAgentsPage({ searchParams }: { searchParams: 
           الوكلاء {isOmnisAgentsEnabled() ? "مفعّلون" : "متوقفون (OMNIS_AGENTS_ENABLED)"}. الوكيل يقرأ بنطاقه ويقترح فقط؛ لا يطبّق شيئًا. المراجعة بشرية بصلاحية الوكيل، والتطبيق الفعلي يتم يدويًا خارج هذه الصفحة ثم يُعلَّم "طُبّق". لا يوجد بعد مشغّل يستدعي نموذجًا لتوليد الاقتراحات تلقائيًا: الاقتراحات تُسجَّل عبر هذا النموذج أو واجهة الخادم.
         </p>
       </header>
-      {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-100/90">{ok}</p> : null}
-      {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">{error ?? loadError}</p> : null}
+      {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-brand-cream/60">{ok}</p> : null}
+      {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error ?? loadError}</p> : null}
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {OMNIS_AGENTS.map((a) => (

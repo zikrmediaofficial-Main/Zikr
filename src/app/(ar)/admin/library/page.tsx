@@ -260,12 +260,12 @@ export default async function AdminLibraryPage({
       </header>
 
       {(params.error || params.success) && (
-        <div role={params.error ? 'alert' : 'status'} className={`rounded-2xl border px-4 py-3 text-sm ${params.error ? 'border-red-500/25 bg-red-500/10 text-red-100' : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-100'}`}>
+        <div role={params.error ? 'alert' : 'status'} className={`rounded-2xl border px-4 py-3 text-sm ${params.error ? 'border-red-500/25 bg-red-500/10 text-brand-cream/60' : 'border-emerald-500/25 bg-emerald-500/10 text-brand-cream/60'}`}>
           {params.error ?? params.success}
         </div>
       )}
       {unavailableReads.length > 0 && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm leading-6 text-brand-cream/60">
           تعذر تحميل بعض مصادر المكتبة: {unavailableReads.join('، ')}. لن يتم عرض فشل القراءة على أنه صفر أو قائمة فارغة.
         </div>
       )}
@@ -294,7 +294,7 @@ export default async function AdminLibraryPage({
 
         <section className="rounded-2xl border border-brand-gold/15 bg-black/20 p-5 space-y-4">
           <h2 className="text-lg font-bold text-brand-gold">مصادر النشر المعتمدة</h2>
-          {sourcesAvailable ? sources.map((s) => <div key={s.id} className="flex items-center justify-between rounded-xl border border-brand-gold/10 bg-black/20 p-3"><div><div className="font-semibold text-brand-cream">{s.name_ar ?? s.name_en ?? "بدون اسم"}</div><div className="text-xs text-brand-cream/40">Authority {s.authority_level}</div></div><span className={`text-xs rounded-full border px-2 py-1 ${s.verified ? 'text-emerald-300 border-emerald-500/20' : 'text-amber-300 border-amber-500/20'}`}>{s.verified ? 'موثّق' : 'غير موثّق'}</span></div>) : <p role="status" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-100">قائمة المصادر غير متاحة حاليًا بسبب فشل القراءة.</p>}
+          {sourcesAvailable ? sources.map((s) => <div key={s.id} className="flex items-center justify-between rounded-xl border border-brand-gold/10 bg-black/20 p-3"><div><div className="font-semibold text-brand-cream">{s.name_ar ?? s.name_en ?? "بدون اسم"}</div><div className="text-xs text-brand-cream/40">Authority {s.authority_level}</div></div><span className={`text-xs rounded-full border px-2 py-1 ${s.verified ? 'text-emerald-300 border-emerald-500/20' : 'text-amber-300 border-amber-500/20'}`}>{s.verified ? 'موثّق' : 'غير موثّق'}</span></div>) : <p role="status" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-brand-cream/60">قائمة المصادر غير متاحة حاليًا بسبب فشل القراءة.</p>}
           {sourcesAvailable && sources.length === 0 && <p className="text-sm text-amber-200">لا توجد مصادر مسجلة حتى الآن.</p>}
           <p className="text-xs leading-6 text-brand-cream/40">لا يمكن نشر مادة إلا بعد اعتمادها وربطها بمصدر موثّق.</p>
         </section>
@@ -331,7 +331,7 @@ export default async function AdminLibraryPage({
         {rows.length === 0 && <p role="status" className="p-6 text-center text-sm text-brand-cream/50">لا توجد مواد مسجلة في المكتبة حتى الآن.</p>}
       </section>
       ) : (
-        <section role="status" className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center text-sm leading-7 text-red-100">
+        <section role="status" className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center text-sm leading-7 text-brand-cream/60">
           قائمة المواد غير متاحة بسبب فشل القراءة. لم يتم عرضها كأن المكتبة فارغة.
         </section>
       )}

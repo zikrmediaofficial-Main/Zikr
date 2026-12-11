@@ -147,19 +147,39 @@ assert.ok(
     postdeploySmoke.includes("landing.pathname !== expectedRedirect"),
   "the sweep must follow the expected redirect and require a 200 on that exact same-origin page",
 );
+// Release 16: the CI bypass header is gone from the smoke and the load check. It never
+// bypassed anything: no repository secret named SMOKE_BYPASS_TOKEN existed, so both scripts
+// sent an empty header and passed on the browser alone. The assertions below hold the
+// removal, so the header cannot come back without the rule that honours it.
 assert.ok(
-  postdeploySmoke.includes('const BYPASS_HEADER = "x-zikr-ci-smoke"') &&
-    postdeploySmoke.includes("Network.setExtraHTTPHeaders") &&
-    postdeploySmoke.includes("headers: bypassHeaders"),
-  "the smoke must present the CI bypass header on both its fetch and its browser requests",
+  !postdeploySmoke.includes("SMOKE_BYPASS_TOKEN") && !postdeploySmoke.includes("BYPASS_HEADER"),
+  "the smoke must not present a bypass header it cannot honour",
 );
 assert.ok(
-  postdeploySmoke.includes("SMOKE_BYPASS_TOKEN") && !postdeploySmoke.includes("${bypassToken}"),
-  "the smoke must read the CI bypass secret from the environment and never print its value",
+  !deployWorkflow.includes("${{ secrets.SMOKE_BYPASS_TOKEN }}"),
+  "the deploy must not pass a bypass secret that has no rule behind it",
 );
+// What replaced it: a secret that must exist before it is used. The provisioning step and
+// the probe are the only two steps that carry it, and each fails by name on an empty value
+// instead of sending an empty header.
 assert.ok(
-  deployWorkflow.includes("SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}"),
-  "the deploy smoke must receive the CI bypass secret",
+  deployWorkflow.includes("ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}"),
+  "the deploy must pass the health token to the provisioning step and the probe",
+);
+const healthTokenSteps = deployWorkflow
+  .split("\n      - name: ")
+  .filter((block) => block.includes("secrets.ADMIN_HEALTH_TOKEN"))
+  .map((block) => block.split("\n")[0].trim())
+  .sort();
+assert.deepEqual(
+  healthTokenSteps,
+  ["Provision the admin Worker's service-role key", "Prove the admin Worker can read its data"].sort(),
+  "only the provisioning step and the probe may carry the health token",
+);
+assert.equal(
+  deployWorkflow.split('if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]').length - 1,
+  2,
+  "both steps that use the health token must fail on an empty value before using it",
 );
 assert.ok(
   edgeGuards.includes('action: "skip"') &&
@@ -196,8 +216,12 @@ assert.ok(
   "the load check must name the wall it hit: the edge challenge or the Worker",
 );
 assert.ok(
-  loadCheck.includes("SMOKE_BYPASS_TOKEN") && loadCheck.includes("headers: bypassHeaders"),
-  "the load check must present the CI bypass header so its burst reaches the Worker",
+  loadCheck.includes("Network.enable") && loadCheck.includes("Page.navigate"),
+  "the burst must still drive the browser itself, now without any bypass header",
+);
+assert.ok(
+  !loadCheck.includes("SMOKE_BYPASS_TOKEN") && !loadCheck.includes("bypassHeaders"),
+  "the load check must not present a bypass header it cannot honour",
 );
 // Release 15: 54 of 60 page loads reached the Worker, and the route that failed was not
 // load. /profile is auth-gated, so the Worker answers 307 to the public domain's login
@@ -213,9 +237,4 @@ assert.ok(
     loadCheck.includes('redirect: \"manual\"') &&
     loadCheck.includes("a signed-out visit must redirect to"),
   "the load check must assert the signed-out redirect against the Worker host without following it: the target is the challenged public domain",
-);
-assert.ok(
-  deployWorkflow.includes("SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}") &&
-    deployWorkflow.split("SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}").length === 3,
-  "both the load check and the smoke must receive the CI bypass secret",
 );

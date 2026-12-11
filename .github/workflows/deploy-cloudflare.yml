@@ -185,6 +185,103 @@ jobs:
             exit 1
           fi
 
+      # The admin Worker serves every /admin* page, and those pages read through the
+      # service-role REST helper because RLS is what stops a public read. Without the key
+      # every admin read fails closed: on 2026-12-11 /admin/settings answered
+      # «ADMIN ERROR … مرجع الخطأ 3871462246» and the dashboard had been showing
+      # «حالة البيانات: جزئية» since the split, because zikr-admin carried only
+      # ZIKR_SECRETS_KEY while its sibling carried the whole set. Provisioned here, the way
+      # the assistant key is provisioned on zikr below, so a rebuilt Worker cannot come back
+      # without it.
+      - name: Provision the admin Worker's service-role key
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "Cloudflare secrets are not set; skipping the admin service-role key."
+            exit 0
+          fi
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
+            echo "::error::SUPABASE_SERVICE_ROLE_KEY is not set, so every admin page would fail its reads."
+            exit 1
+          fi
+          secret_name="SUPABASE_SERVICE_ROLE_KEY"
+          jq -n --arg name "$secret_name" --arg v "$SUPABASE_SERVICE_ROLE_KEY" \
+            '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-service-role.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/admin-service-role.json > /tmp/admin-service-role-response.json
+          rm -f /tmp/admin-service-role.json
+          if ! jq -e '.success == true' /tmp/admin-service-role-response.json > /dev/null; then
+            echo "::error::the admin Worker did not accept the service-role key."
+            jq -r '.errors[]?.message' /tmp/admin-service-role-response.json
+            exit 1
+          fi
+          echo "SUPABASE_SERVICE_ROLE_KEY is set on the zikr-admin worker."
+          # The probe's own secret, ADMIN_HEALTH_TOKEN, provisioned onto the admin Worker
+          # under the same name the step and the route read. It is not an edge bypass and
+          # has no Cloudflare rule behind it: it exists only so the deploy can call
+          # /api/admin/data-health and require a 200. Rotate it by setting a new repository
+          # secret of that name; this step re-provisions the Worker with the new value on
+          # the next deploy, and nothing else needs changing.
+          if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]; then
+            echo "::error::ADMIN_HEALTH_TOKEN is not set, so the admin data probe has no shared secret."
+            exit 1
+          fi
+          secret_name="ADMIN_HEALTH_TOKEN"
+          jq -n --arg name "$secret_name" --arg v "$ADMIN_HEALTH_TOKEN" '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-health-token.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/admin-health-token.json > /tmp/admin-health-token-response.json
+          rm -f /tmp/admin-health-token.json
+          if ! jq -e '.success == true' /tmp/admin-health-token-response.json > /dev/null; then
+            echo "::error::the admin Worker did not accept the health token."
+            jq -r '.errors[]?.message' /tmp/admin-health-token-response.json
+            exit 1
+          fi
+          echo "ADMIN_HEALTH_TOKEN is set on the zikr-admin worker."
+
+      # The check that would have caught 2026-12-09 on the day it happened. /admin answers
+      # 307 whether or not the page behind it can read anything, which is why a Worker with
+      # no service-role key stayed green for 46 hours while every admin screen rendered
+      # «غير متاح» and the settings page threw. This calls the probe that reads one real row
+      # and requires a 200. The body is a boolean and a code, so printing it leaks nothing.
+      - name: Prove the admin Worker can read its data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "Cloudflare secrets are not set; nothing was deployed, so nothing to probe."
+            exit 0
+          fi
+          # A missing secret must fail here, by name, instead of sending an empty header and
+          # reading the 404 as a broken Worker. This is the check the old bypass plumbing
+          # never had: the value was never asserted to exist.
+          if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]; then
+            echo "::error::ADMIN_HEALTH_TOKEN is not set, so the probe cannot authenticate and would read as a 404."
+            exit 1
+          fi
+          code=000
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /tmp/admin-data-health.json -w '%{http_code}' \
+              -H "x-zikr-health-token: ${ADMIN_HEALTH_TOKEN}" \
+              "https://zikrmediaofficial.dpdns.org/api/admin/data-health")
+            echo "admin data probe attempt $attempt: HTTP $code $(cat /tmp/admin-data-health.json 2>/dev/null)" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$code" = "200" ] && break
+            sleep 10
+          done
+          if [ "$code" != "200" ]; then
+            echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
+            exit 1
+          fi
+
       # Put the public surface back for the public build. .open-next is untracked,
       # so the admin deploy above keeps the build it already used.
       - name: Restore the full tree for the public build
@@ -514,10 +611,34 @@ jobs:
             SWEEP_PAGES="$pages" \
             SWEEP_JSON_OUT=/tmp/deployed-contrast.json \
             node scripts/contrast-sweep.mjs || true
+          # A sweep that crashed or never wrote its file used to be reported as "unmeasured" and
+          # pass the deploy. On 2026-12-11 that is exactly what happened: the sweep died with
+          # "Execution context was destroyed" after eleven of sixteen pages and the net waved the
+          # deploy through. In deploy mode an unread page is a page the net cannot vouch for, so it
+          # fails here. The sweep exits non-zero whenever any page carries a known below-floor
+          # element, which is normal, so the artifact and its page count are what get checked.
           if [ ! -f /tmp/deployed-contrast.json ]; then
-            echo "::warning::The deployed sweep produced no measurements; reporting as unmeasured rather than passing it."
-            exit 0
+            echo "::error::The deployed sweep produced no measurements at all; the net cannot vouch for the pages it was asked to check, so this deploy fails instead of passing."
+            exit 1
           fi
+          # A page that navigates under the sweep and crashes it twice is a flake, not a
+          # regression, and failing the deploy on it lets one flaky page block every change on
+          # a busy night. The sweep records such a page as unmeasured and names it; it fails
+          # only when more than a tenth of the swept pages are unread, or when a page that
+          # measured clean in the baseline cannot be read at all. Unmeasured stays visible in
+          # the artifact either way.
+          node -e '
+            const report = require("/tmp/deployed-contrast.json");
+            const verdict = report.verdict ?? { fail: true, reasons: ["the sweep wrote no verdict"] };
+            if (report.unmeasured && report.unmeasured.length) {
+              console.log("unmeasured pages: " + report.unmeasured.map((entry) => entry.path).join(", "));
+            }
+            if (verdict.fail) {
+              for (const reason of verdict.reasons) console.error("::error::" + reason);
+              process.exit(1);
+            }
+            console.log("the net read enough of the pages it was asked for");
+          '
           # Deploy mode: this measures the build that shipped, so a page the sweep could not
           # read is a page the net cannot vouch for. Unmeasured is a failure here, not a pass.
           SWEEP_REQUIRE_MEASURED=1 \
@@ -544,15 +665,14 @@ jobs:
       # public routes, and the run fails on any 5xx so a regression cannot ship quietly.
       # It measures the Worker's own hostname because Bot Fight Mode answers a runner
       # with a challenge page on the public domain before the Worker is invoked (measured
-      # on release 14: challenge on every route, with the bypass header and a real
-      # browser). The public domain gets one informational probe instead, printed in the
-      # step output; see docs/EDGE_GUARD_AND_BOT_FIGHT_MODE.md.
+      # on release 14: challenge on every route with a real browser). The public domain
+      # gets one informational probe instead, printed in the step output; see
+      # docs/EDGE_GUARD_AND_BOT_FIGHT_MODE.md.
       - name: Post-deploy load check
         if: success()
         env:
           LOAD_CHECK_BASE_URL: https://zikr.mediaofficial.workers.dev
           LOAD_CHECK_PUBLIC_DOMAIN: https://zikrmediaofficial.dpdns.org
-          SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}
         run: |
           sleep 20
           node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 6
@@ -561,10 +681,10 @@ jobs:
       # 390px, fails on any answer that is not 200, on horizontal overflow, and on a
       # drawer that shows the wrong auth state.
       #
-      # SMOKE_BYPASS_TOKEN is the CI-only edge bypass: the edge guard challenges
-      # scripted user agents, so without it this runner is served a challenge page
-      # (403) instead of the site. The rule that honours it is in
-      # scripts/apply-edge-traffic-guards.mjs, and revoking it is documented there.
+      # No bypass header is presented. The workflow used to pass SMOKE_BYPASS_TOKEN here
+      # and to the load check, and no value was ever set for it, so both sent an empty
+      # header and passed on the browser alone. If an edge bypass is ever needed it gets
+      # built with its Cloudflare rule in the same change, not before.
       - name: Post-deploy smoke (390px, signed out + signed in)
         if: success()
         env:
@@ -572,7 +692,6 @@ jobs:
           # cannot pass Bot Fight Mode on the public domain, and the Worker serves the
           # same pages on both hostnames.
           SMOKE_BASE_URL: https://zikr.mediaofficial.workers.dev
-          SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}
           SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
           SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
           SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}

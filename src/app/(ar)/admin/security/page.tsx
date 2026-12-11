@@ -36,7 +36,7 @@ export default async function AdminSecurityPage() {
           {Object.entries(ADMIN_PERMISSIONS).map(([key, label]) => {
             const permission = key as AdminPermission;
             const enabled = permissions.includes(permission);
-            return <div key={key} className={`rounded-xl border px-3 py-2 text-sm ${enabled ? 'border-emerald-500/15 bg-emerald-500/5 text-emerald-200' : 'border-brand-gold/8 text-brand-cream/30'}`}><span className="font-mono text-[11px] text-brand-cream/40">{key}</span><div className="mt-1 text-xs opacity-70">{label}</div></div>;
+            return <div key={key} className={`rounded-xl border px-3 py-2 text-sm ${enabled ? 'border-emerald-500/15 bg-emerald-500/5 text-brand-cream/60' : 'border-brand-gold/8 text-brand-cream/30'}`}><span className="font-mono text-[11px] text-brand-cream/40">{key}</span><div className="mt-1 text-xs opacity-70">{label}</div></div>;
           })}
         </div>
       </section>

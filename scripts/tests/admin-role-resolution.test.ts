@@ -70,12 +70,19 @@ const adminSystemActions = readFileSync("src/app/(ar)/admin/system-actions.ts", 
 assert.equal(
   getEditableAdminSettingDefinition("require_mfa_for_destructive")?.stepUpPolicy,
   "always",
-  "changing the destructive-action MFA policy must always force AAL2, even when the current policy is disabled",
+  "changing the destructive-action MFA policy must stay registered as a step-up definition",
 );
+// The registry still selects the step-up path; what is gone is the forced override that
+// ignored the policy itself (owner's instruction, 2026-12-11).
 assert.match(
   adminSystemActions,
-  /definition\.stepUpPolicy === "always"[\s\S]*?requireAdminStepUp\(definition\.permission, "\/admin\/settings", true\)/,
-  "the shared settings action must derive unconditional step-up from registry metadata",
+  /definition\.stepUpPolicy === "none"[\s\S]*?requireAdminStepUp\(definition\.permission, "\/admin\/settings"\)/,
+  "the shared settings action must derive step-up from registry metadata and the configured policy",
+);
+assert.doesNotMatch(
+  adminSystemActions,
+  /requireAdminStepUp\([^)]*,\s*true\)/,
+  "no settings action may force a step-up past the configured policy",
 );
 
 const securityPage = readFileSync("src/app/(ar)/admin/security/page.tsx", "utf8");

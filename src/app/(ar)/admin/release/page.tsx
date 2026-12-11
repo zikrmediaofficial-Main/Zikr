@@ -138,13 +138,13 @@ export default async function AdminReleasePage({
       </header>
 
       {releaseError ? (
-        <section role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/5 p-5 text-sm leading-7 text-red-200">
+        <section role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/5 p-5 text-sm leading-7 text-brand-cream/60">
           تعذر إنشاء إصدار Android: {releaseError}
         </section>
       ) : null}
 
       {typeof params.android_release_published === "string" ? (
-        <section role="status" className="rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-4 text-sm leading-7 text-emerald-100">
+        <section role="status" className="rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-4 text-sm leading-7 text-brand-cream/60">
           أُرسل طلب نشر ملفات الإصدار {params.android_release_published.slice(0, 20)}. تابع حالة "نشر ملفات الإصدار" في صفحة Android بعد دقيقتين.
         </section>
       ) : null}
@@ -228,7 +228,7 @@ export default async function AdminReleasePage({
       </section>
 
       {operationIsStale ? (
-        <section className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-7 text-amber-100/80">
+        <section className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
           توجد عملية قديمة مسجلة باسم <span className="font-mono">{operation?.tag}</span>،
           لكنها تجاوزت مهلة البناء ولا تُعد عملية نشطة. المسودات القديمة لإصدارات أخرى
           لن تمنع إنشاء إصدار أحدث، وسيظل منع تكرار الوسم نفسه فعالًا.
@@ -236,7 +236,7 @@ export default async function AdminReleasePage({
       ) : null}
 
       {operationNeedsReview ? (
-        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-4 text-sm leading-7 text-amber-100">
+        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-4 text-sm leading-7 text-brand-cream/60">
           {operation?.status === "signing_dispatch_failed"
             ? "بيانات الإصدار محفوظة على main، لكن لم يتم تأكيد إرسال طلب التوقيع. أعد إرسال العملية نفسها دون إنشاء Tag أو commit أو رقم إصدار جديد."
             : "وقت بدء العملية السابقة غير صالح؛ تم إيقاف الإطلاق احتياطيًا حتى تتم مراجعة حالتها."}
@@ -251,7 +251,7 @@ export default async function AdminReleasePage({
       ) : null}
 
       {operationCanRecover && operation?.tag && operation?.commitSha ? (
-        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-5 text-sm leading-7 text-amber-100">
+        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-5 text-sm leading-7 text-brand-cream/60">
           <h2 className="font-bold text-amber-200">استرداد إصدار Android العالق</h2>
           <p className="mt-2 text-amber-100/80">
             سيوقف النظام تشغيلات GitHub Actions للتوقيع والنشر العالقة المرتبطة بنفس commit، ثم يحذف مسودة GitHub Release والـTag غير المنشورين لهذا الإصدار فقط، ويعيد إنشاء نفس الـTag عبر أداة التوقيع المحمية وإرسال البناء مرة أخرى.
@@ -275,7 +275,7 @@ export default async function AdminReleasePage({
             </label>
             <button
               type="submit"
-              className="rounded-xl border border-amber-200/35 bg-amber-300/10 px-5 py-3 font-bold text-amber-100 hover:bg-amber-300/20"
+              className="rounded-xl border border-amber-200/35 bg-amber-300/10 px-5 py-3 font-bold text-brand-cream/60 hover:bg-amber-300/20"
             >
               حذف الإصدار العالق وإعادة إنشائه والمحاولة مرة أخرى
             </button>

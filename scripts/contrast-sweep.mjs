@@ -16,8 +16,12 @@
  *
  * Exits 1 when any measured element is below the floor, so it can be a required check.
  */
+import { readFileSync } from "node:fs";
+
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
+
+import { measureBox, sweepVerdict } from "./contrast-pixels.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -38,19 +42,6 @@ if (!BASE) {
   console.error("[contrast] no base URL. Pass --base or SWEEP_BASE_URL.");
   process.exit(2);
 }
-
-const linear = (value) => {
-  const c = value / 255;
-  return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-};
-const luminance = (r, g, b) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-const ratio = (a, b) => {
-  const la = luminance(a[0], a[1], a[2]);
-  const lb = luminance(b[0], b[1], b[2]);
-  const hi = Math.max(la, lb);
-  const lo = Math.min(la, lb);
-  return (hi + 0.05) / (lo + 0.05);
-};
 
 const COLLECT = () => {
   const main = document.querySelector("#main-content") || document.body;
@@ -79,10 +70,17 @@ const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
 let measured = 0;
 const emptyPages = [];
+const unmeasured = [];
 const perPage = [];
 
 for (const path of PAGES) {
   const url = BASE + path;
+  // A page that navigates under the sweep destroys the execution context mid-evaluate and the
+  // whole run dies with "Execution context was destroyed". That happened on the deployed net on
+  // 2026-12-11: eleven of sixteen pages measured, the sweep crashed, no file was written, and the
+  // step reported it as unmeasured and passed. One retry after the page settles, then it is a real
+  // failure: a gate that dies on flake gets bypassed, and a gate that hides it protects nothing.
+  const measurePage = async () => {
   await page.goto(url, { waitUntil: "load", timeout: 60_000 });
   // Client-rendered sections (the video grid) mount after load. Wait for the text to stop
   // growing before measuring, so an empty paint is never mistaken for a clean page.
@@ -118,38 +116,42 @@ for (const path of PAGES) {
   const probe = Math.max(await page.evaluate(() => document.body.scrollHeight), collected.scrollHeight);
   const height = Math.min(MAX_HEIGHT, Math.max(900, probe + 40));
   await page.setViewportSize({ width: WIDTH, height });
+  return collected;
+  };
+  let collected;
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      collected = await measurePage();
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 3) break;
+      console.warn(`[contrast] ${path}: ${error.message}; settling the page and retrying (${attempt} of 2 retries)`);
+      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+      await page.waitForTimeout(800);
+    }
+  }
+  if (!collected) {
+    // Two retries and still unreadable: record it, name it, and let the verdict decide
+    // whether a flake is a flake or the net losing sight of a page it needs.
+    unmeasured.push({ path, error: lastError?.message ?? "the page could not be read" });
+    perPage.push({ path, elements: 0, below: 0, unmeasured: true, error: lastError?.message ?? null });
+    console.warn(`[contrast] ${path}: unmeasured after three attempts (${lastError?.message ?? "no measurement"})`);
+    continue;
+  }
   await page.waitForTimeout(600);
   collected = await page.evaluate(COLLECT);
   const buffer = await page.screenshot({ fullPage: false });
   const png = PNG.sync.read(buffer);
   const low = [];
   for (const item of collected.items) {
-    if (item.x < 0 || item.y < 0 || item.x + item.w > png.width || item.y + item.h > png.height) continue;
-    const counts = new Map();
-    for (let y = item.y; y < item.y + item.h; y++) {
-      for (let x = item.x; x < item.x + item.w; x++) {
-        const i = (png.width * y + x) << 2;
-        const key = (png.data[i] << 16) | (png.data[i + 1] << 8) | png.data[i + 2];
-        counts.set(key, (counts.get(key) ?? 0) + 1);
-      }
-    }
-    if (counts.size === 0) continue;
-    let bgKey = 0;
-    let bgCount = -1;
-    for (const [key, count] of counts) if (count > bgCount) { bgCount = count; bgKey = key; }
-    const bg = [(bgKey >> 16) & 255, (bgKey >> 8) & 255, bgKey & 255];
-    const bgLum = luminance(bg[0], bg[1], bg[2]);
-    let fg = bg;
-    let best = -1;
-    for (const key of counts.keys()) {
-      const candidate = [(key >> 16) & 255, (key >> 8) & 255, key & 255];
-      const distance = Math.abs(luminance(candidate[0], candidate[1], candidate[2]) - bgLum);
-      if (distance > best) { best = distance; fg = candidate; }
-    }
+    const sample = measureBox(png, item);
+    if (!sample) continue;
     measured += 1;
-    const value = ratio(fg, bg);
-    if (value < FLOOR) {
-      low.push({ text: item.text, ratio: Number(value.toFixed(2)), fg, bg, y: item.y });
+    if (sample.ratio < FLOOR) {
+      low.push({ text: item.text, ratio: Number(sample.ratio.toFixed(2)), fg: sample.fg, bg: sample.bg, y: item.y });
     }
   }
   low.sort((a, b) => a.ratio - b.ratio);
@@ -168,11 +170,39 @@ for (const path of PAGES) {
 
 await browser.close();
 
+let finalVerdict = null;
 if (JSON_OUT) {
   const { writeFileSync } = await import("node:fs");
-  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage }, null, 2));
+  const baselineFile = arg("baseline", process.env.SWEEP_BASELINE ?? "scripts/contrast-baseline.json");
+  let baselinePages = {};
+  let baselineFloor = FLOOR;
+  try {
+    const baseline = JSON.parse(readFileSync(baselineFile, "utf8"));
+    baselinePages = baseline.pages ?? {};
+    baselineFloor = baseline.floor ?? FLOOR;
+    baselinePages.floor = baselineFloor;
+  } catch {
+    baselinePages = {};
+  }
+  const verdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages });
+  finalVerdict = verdict;
+  writeFileSync(
+    JSON_OUT,
+    JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, verdict }, null, 2),
+  );
+  if (verdict.reasons.length > 0) {
+    for (const reason of verdict.reasons) console.error(`[contrast] ${reason}`);
+  }
 }
 
+if (!finalVerdict) finalVerdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages: {} });
+if (finalVerdict.reasons.length > 0) {
+  console.error(`[contrast] FAILED: ${finalVerdict.reasons.join("; ")}`);
+  process.exit(1);
+}
+if (unmeasured.length > 0) {
+  console.warn(`[contrast] unmeasured, recorded and not fatal on its own: ${unmeasured.map((entry) => entry.path).join(", ")}`);
+}
 if (emptyPages.length > 0) {
   console.error(`[contrast] FAILED: no measurable text on ${emptyPages.join(", ")}`);
   process.exit(1);

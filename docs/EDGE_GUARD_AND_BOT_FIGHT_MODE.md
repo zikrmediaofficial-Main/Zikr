@@ -100,11 +100,23 @@ the Cache API, with the bypass decided in code. Note also that the regex operato
 rules expressions is Business-only (`not entitled: the use of operator Matches`); path
 matching on this plan is `starts_with`.
 
-## Revoking the CI bypass
+## The CI bypass that was never there
 
-Delete the first rule from the custom ruleset and remove the `SMOKE_BYPASS_TOKEN`
-repository secret. The load check and the smoke keep working for their browser
-requests; only the non-page probes would then be challenged.
+On 2026-12-11 the deploy passed `SMOKE_BYPASS_TOKEN` to the load check and the smoke,
+and the repository held no secret of that name: the variable arrived empty, both
+scripts sent an empty header, and both passed because a real browser on the Worker's
+own hostname is not challenged. Nothing was measuring the header, so nothing noticed.
+
+Release 16 removed it. The load check and the smoke no longer present a bypass header
+at all, and the workflow no longer passes one. The admin data probe uses its own
+secret, `ADMIN_HEALTH_TOKEN`, which the deploy provisions onto the admin Worker and
+checks for a value before use, because it exists to prove a service-role read, not to
+pass an edge rule.
+
+If a real edge bypass is ever needed, it gets built with its Cloudflare rule in the
+same change: the rule in `scripts/apply-edge-traffic-guards.mjs`, the token supplied
+at apply time, and the step that presents it, together. A secret with no rule behind
+it is a header that buys nothing.
 
 ## Record: a temporary IP allow on the zone (2026-12-09)
 

@@ -100,7 +100,7 @@ export default async function AdminBattlesPage() {
       </Card>
 
       {!loaded && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-brand-cream/60">
           تعذر قراءة سجلات الغزوات من قاعدة البيانات. لم يتم اعتبار فشل القراءة قائمة فارغة.
         </div>
       )}

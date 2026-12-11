@@ -97,7 +97,7 @@ export default async function VideoFactorySourcesPage() {
         <Link href="/admin/video/studio" className="rounded-xl bg-brand-gold px-4 py-2.5 text-sm font-bold text-brand-emeraldDeep">إنشاء فيديو من مصدر موثق</Link>
       </header>
 
-      {loadError && <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-200">{loadError}</div>}
+      {loadError && <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">{loadError}</div>}
 
       <section className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
@@ -118,7 +118,7 @@ export default async function VideoFactorySourcesPage() {
         {sources.map((source) => {
           const origin = safeOrigin(source.base_url);
           const statusLabel = source.enabled ? "مفعّل" : source.requires_api_key ? "متوقف — يتطلب مفتاح API" : "غير مفعّل";
-          const statusClass = source.enabled ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-200" : source.requires_api_key ? "border-amber-500/25 bg-amber-500/10 text-amber-200" : "border-slate-500/25 bg-slate-500/10 text-slate-300";
+          const statusClass = source.enabled ? "border-emerald-500/25 bg-emerald-500/10 text-brand-cream/60" : source.requires_api_key ? "border-amber-500/25 bg-amber-500/10 text-brand-cream/60" : "border-slate-500/25 bg-slate-500/10 text-slate-300";
           const fetchEndpoint = safeEndpointLabel(source.fetch_url);
           return (
             <article key={source.id} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
@@ -144,7 +144,7 @@ export default async function VideoFactorySourcesPage() {
                 </div>
               </dl>
               {source.requires_api_key && !source.enabled && (
-                <p className="mt-4 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs leading-6 text-amber-100/80">
+                <p className="mt-4 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-xs leading-6 text-brand-cream/60">
                   يتطلب هذا المصدر مفتاح API محفوظًا في إعدادات الخادم. يظل متوقفًا حتى إضافة المفتاح واجتياز اختبار الاتصال.
                 </p>
               )}

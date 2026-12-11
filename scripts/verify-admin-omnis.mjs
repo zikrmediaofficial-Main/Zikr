@@ -90,7 +90,9 @@ if (
 ) {
   failures.push("OMNIS video pause/resume must use the canonical versioned owner adapter, purge-lock guard and explicit MFA confirmation");
 }
-if (!actions.includes("resolveOmnisSafeCommand") || !actions.includes("admin.omnis.safe_command.inspect") || !actions.includes('requireAdminPermission("system.manage")')) {
+// The permission check may arrive through either guard: requireAdminStepUp checks
+// system.manage itself and only adds the policy-controlled step-up on top of it.
+if (!actions.includes("resolveOmnisSafeCommand") || !actions.includes("admin.omnis.safe_command.inspect") || !/(requireAdminPermission|requireAdminStepUp)\("system\.manage"/.test(actions)) {
   failures.push("OMNIS operational refresh command must check permission and append an audit event");
 }
 if (

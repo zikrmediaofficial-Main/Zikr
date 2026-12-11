@@ -63,7 +63,7 @@ export default async function KidsGamesPage() {
       </header>
 
       {gamesResult.status === "rejected" && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">
           تعذر قراءة سجل الألعاب من Supabase. الأرقام التالية غير متاحة وليست أصفارًا.
         </div>
       )}
@@ -76,14 +76,14 @@ export default async function KidsGamesPage() {
       </section>
 
       {gamesResult.status === "fulfilled" && missingRuntime.length > 0 && (
-        <div role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-amber-100">
+        <div role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
           <strong>تعارض يحتاج قرارًا:</strong> توجد ألعاب منشورة في قاعدة البيانات بلا Runtime مطابق في GAME_REGISTRY:
           {" "}{missingRuntime.map((game) => `${game.title_ar} (${game.slug})`).join("، ")}.
           لم يتم حذفها أو إخفاؤها.
         </div>
       )}
       {gamesResult.status === "fulfilled" && missingDatabase.length > 0 && (
-        <div role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-amber-100">
+        <div role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
           توجد مسارات تشغيل في الكود بلا سجل مقابل في kids_games: {missingDatabase.join("، ")}.
         </div>
       )}

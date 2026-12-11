@@ -27,6 +27,9 @@ async function recordAdminAuditEventSafely(event: AdminAuditEvent): Promise<bool
   );
 }
 
+// Step-up here follows the configured policy and nothing else. The "always" policy used to
+// force a code the owner could not produce while the setting said the policy was off, and
+// the permission check below it is what actually decides whether the caller may act.
 export async function saveAdminSettingAction(formData: FormData) {
   const key = formValue(formData, "key");
   if (!key) throw new Error("مفتاح الإعداد مطلوب.");
@@ -35,11 +38,9 @@ export async function saveAdminSettingAction(formData: FormData) {
     throw new Error("إعداد الإدارة غير معروف أو غير مسموح به في هذا النموذج.");
   }
 
-  const profile = definition.stepUpPolicy === "always"
-    ? await requireAdminStepUp(definition.permission, "/admin/settings", true)
-    : definition.stepUpPolicy === "policy"
-      ? await requireAdminStepUp(definition.permission, "/admin/settings")
-      : await requireAdminPermission(definition.permission);
+  const profile = definition.stepUpPolicy === "none"
+    ? await requireAdminPermission(definition.permission)
+    : await requireAdminStepUp(definition.permission, "/admin/settings");
   const rawValue = formData.getAll("value").map((value) => String(value).trim()).at(-1) ?? "";
   const validation = validateAdminSettingValue(key, rawValue);
   if (!validation.ok) throw new Error(validation.error);
@@ -64,7 +65,7 @@ export async function saveVideoAutomationSettingAction(formData: FormData) {
   if (!definition || definition.category !== "video") {
     throw new Error("إعداد أتمتة الفيديو غير معروف أو غير قابل للتحرير.");
   }
-  const profile = await requireAdminStepUp(definition.permission, "/admin/automation", true);
+  const profile = await requireAdminStepUp(definition.permission, "/admin/automation");
 
   if (key === "video_automation_enabled") {
     const purgeRows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
@@ -103,11 +104,9 @@ export async function restoreAdminSettingVersionAction(formData: FormData) {
   if (!definition) throw new Error("لا يمكن استعادة هذا النوع من الإعدادات من سجل النسخ.");
 
   const settingsPath = definition.category === "video" ? "/admin/automation" : "/admin/settings";
-  const profile = definition.stepUpPolicy === "always" || definition.category === "video"
-    ? await requireAdminStepUp(definition.permission, settingsPath, true)
-    : definition.stepUpPolicy === "policy"
-      ? await requireAdminStepUp(definition.permission, settingsPath)
-      : await requireAdminPermission(definition.permission);
+  const profile = definition.category === "video" || definition.stepUpPolicy !== "none"
+    ? await requireAdminStepUp(definition.permission, settingsPath)
+    : await requireAdminPermission(definition.permission);
 
   const restored = await restoreAdminSettingVersion({ versionId, actorUserId: profile.id });
   await recordAdminAuditEventSafely({
