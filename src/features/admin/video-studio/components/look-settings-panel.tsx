@@ -166,7 +166,7 @@ export default function LookSettingsPanel({
               width: frameWidth,
               height: frameHeight,
               borderColor: "var(--s-line-strong)",
-              background: `linear-gradient(160deg, ${profile.panelHex} 0%, #0b2f2a 60%, #123c34 100%)`,
+              background: `linear-gradient(160deg, #${profile.panelHex} 0%, #0b2f2a 60%, #123c34 100%)`,
               filter: `contrast(${profile.contrast}) saturate(${profile.saturation})`,
             }}
           >
@@ -177,7 +177,7 @@ export default function LookSettingsPanel({
                 top: profile.panelTop * scale,
                 width: profile.panelPixelWidth * scale,
                 height: profile.panelPixelHeight * scale,
-                background: profile.panelHex,
+                background: `#${profile.panelHex}`,
                 opacity: profile.panelOpacity,
                 borderRadius: 6,
                 border: "1px dashed rgba(246,240,229,0.45)",
@@ -190,7 +190,7 @@ export default function LookSettingsPanel({
                 top: profile.panelTop * scale,
                 width: profile.panelPixelWidth * scale,
                 height: Math.max(2, profile.accentThickness * scale),
-                background: profile.accentHex,
+                background: `#${profile.accentHex}`,
                 borderRadius: 3,
               }}
             />
@@ -201,7 +201,7 @@ export default function LookSettingsPanel({
                 right: 0,
                 top: profile.titleY * scale,
                 fontSize: Math.max(7, profile.titleFontSize * scale),
-                color: profile.accentHex,
+                color: `#${profile.accentHex}`,
                 lineHeight: 1.25,
               }}
             >
