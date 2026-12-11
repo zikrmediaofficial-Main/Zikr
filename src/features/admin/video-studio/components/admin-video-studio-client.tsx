@@ -11,6 +11,9 @@ import AdvancedVideoGenerators from "@/features/admin/video-studio/components/ad
 import QuranVersePicker, {
   type QuranVerseSelection,
 } from "@/features/admin/video-studio/components/quran-verse-picker";
+import SavedVideosPanel, {
+  type SavedVideoRow,
+} from "@/features/admin/video-studio/components/saved-videos-panel";
 import {
   VIDEO_VOICE_PROFILES,
   getDefaultVideoVoiceProfile,
@@ -291,7 +294,10 @@ export default function AdminVideoStudioClient({
   const [message, setMessage] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [libraryRefresh, setLibraryRefresh] = useState(0);
   const stepRef = useRef<HTMLDivElement | null>(null);
+  const reuseGuard = useRef(false);
+  const pendingSourceId = useRef<string | null>(null);
   const narrationRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -427,13 +433,19 @@ export default function AdminVideoStudioClient({
   }, []);
 
   useEffect(() => {
-    setSourceId("");
-    setSources([]);
-    setNarration("");
-    setTitle("");
-    setDescription("");
-    setMessage(null);
-    setError(null);
+    // A reuse from the saved-videos list sets the category and the fields in the
+    // same commit; this effect must not clear what it just restored.
+    const restoring = reuseGuard.current;
+    reuseGuard.current = false;
+    if (!restoring) {
+      setSourceId("");
+      setSources([]);
+      setNarration("");
+      setTitle("");
+      setDescription("");
+      setMessage(null);
+      setError(null);
+    }
     if (category === "quran" || category === "other") return;
 
     const controller = new AbortController();
@@ -594,6 +606,81 @@ export default function AdminVideoStudioClient({
     return payload.audioUrl as string;
   }
 
+  /** Picks the saved source once its category list has loaded. */
+  useEffect(() => {
+    const wanted = pendingSourceId.current;
+    if (!wanted || sourcesLoading) return;
+    const match = visibleSources.find(source => source.id === wanted);
+    if (match) {
+      pendingSourceId.current = null;
+      selectSource(match);
+    } else if (visibleSources.length > 0) {
+      pendingSourceId.current = null;
+      setWarning(
+        "المصدر المحفوظ لم يعد ضمن المصادر المنشورة لهذا النوع؛ اختر مصدرًا بديلًا قبل الإرسال."
+      );
+    }
+  }, [visibleSources, sourcesLoading, selectSource]);
+
+  /**
+   * إعادة الاستخدام: a saved video hands its settings back to the form. The
+   * religious text itself is never restored from the row; it is re-read from the
+   * source, which is the same rule the worker applies at render time.
+   */
+  const reuseSavedVideo = useCallback(
+    (row: SavedVideoRow) => {
+      const settings =
+        row.content && typeof row.content === "object"
+          ? (row.content as Record<string, unknown>)
+          : {};
+      const nextCategory = (CATEGORIES.some(item => item.id === row.category)
+        ? row.category
+        : "other") as Category;
+
+      setError(null);
+      setWarning(null);
+      if (nextCategory !== category) reuseGuard.current = true;
+      setCategory(nextCategory);
+      setTitle(row.title ?? "");
+      setDescription(row.description ?? "");
+      setFormat(settings.videoFormat === "horizontal" ? "horizontal" : "vertical");
+      if (
+        settings.hookStyle === "question" ||
+        settings.hookStyle === "reflection" ||
+        settings.hookStyle === "action" ||
+        settings.hookStyle === "balanced"
+      ) {
+        setHookStyle(settings.hookStyle);
+      }
+      if (typeof settings.templateVersionId === "string") setTemplateVersionId(settings.templateVersionId);
+      if (typeof settings.preferredClipId === "string") setPreferredClipId(settings.preferredClipId);
+      if (typeof settings.voiceProfile === "string" && settings.voiceProfile !== "quran_reciter")
+        setVoiceProfile(settings.voiceProfile);
+
+      const verse = typeof row.source_id === "string" ? /^quran:(\d+):(\d+)$/.exec(row.source_id) : null;
+      if (verse) {
+        const surahId = Number(verse[1]);
+        const ayahNumber = Number(verse[2]);
+        setManualSurahId(String(surahId));
+        setManualAyahNumber(String(ayahNumber));
+        setQuranSelection({ surahId, ayahNumber });
+        void (async () => {
+          await loadQuranAyah(surahId, ayahNumber);
+          if (row.title) setTitle(row.title);
+          if (row.description) setDescription(row.description);
+          setMessage(`تم استرجاع إعدادات «${row.title}». راجع الآية ثم أرسل طلبًا جديدًا.`);
+        })();
+      } else {
+        setQuranSelection(null);
+        pendingSourceId.current =
+          row.source_id && nextCategory !== "other" ? row.source_id : null;
+        setMessage(`تم استرجاع إعدادات «${row.title}». راجع المصدر ثم أرسل طلبًا جديدًا.`);
+      }
+      goTo("story");
+    },
+    [category, goTo, loadQuranAyah]
+  );
+
   async function createRequest() {
     setError(null);
     setMessage(null);
@@ -663,6 +750,7 @@ export default function AdminVideoStudioClient({
       setAudioFile(null);
       setUploadedAudioUrl("");
       setUploadedAudioAssetId("");
+      setLibraryRefresh(tick => tick + 1);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "تعذر الاتصال بالخادم. حاول مرة أخرى."
@@ -761,6 +849,7 @@ export default function AdminVideoStudioClient({
           `تم إنشاء ${created} طلبًا موثقًا كحد أقصى لدفعة اليوم. لا تتجاوز الدفعات اليدوية الحصة اليومية البالغة ${DAILY_SHORT_VIDEO_CAP} فيديوهات.`
         );
       }
+      if (created > 0) setLibraryRefresh(tick => tick + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "تعذر إنشاء دفعة الفيديوهات.");
     } finally {
@@ -1659,6 +1748,8 @@ export default function AdminVideoStudioClient({
             </section>
           )}
         </div>
+
+        <SavedVideosPanel onReuse={reuseSavedVideo} refreshKey={libraryRefresh} />
 
         <details
           className="rounded-2xl border px-4 py-3"
