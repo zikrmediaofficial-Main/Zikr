@@ -67,4 +67,21 @@ assert.match(
   "the served feed must derive staleness from the last successful sync",
 );
 
+
+// 5. The route can only revalidate if its reads are cacheable. The hub opts in and
+//    every other caller keeps the uncached default (/api/home-videos and admin).
+const videosService = readFileSync(new URL("../../src/features/videos/services/videos.ts", import.meta.url), "utf8");
+const fbProfile = readFileSync(new URL("../../src/features/social/services/facebook-credentials.ts", import.meta.url), "utf8");
+const fbPosts = readFileSync(new URL("../../src/features/social/services/facebook-public-posts.ts", import.meta.url), "utf8");
+
+assert.match(page, /getInternalGeneratedVideos\(60, \{ cacheable: true \}\)/);
+assert.match(page, /getFacebookPublicProfile\(\{ cacheable: true \}\)/);
+assert.match(page, /getFacebookPublishedPosts\(6, \{ cacheable: true \}\)/);
+
+assert.match(videosService, /const PUBLIC_VIDEO_CACHE = \{ cache: "force-cache", next: \{ revalidate: 300 \} \} as const;/);
+assert.match(videosService, /options\?\.cacheable \? PUBLIC_VIDEO_CACHE : undefined/, "getVideos must stay uncached unless a caller opts in");
+assert.match(fbProfile, /options\?\.cacheable \? PUBLIC_PROFILE_CACHE : undefined/);
+assert.match(fbPosts, /\.\.\.\(options\?\.cacheable \? PUBLIC_POSTS_CACHE : \{\}\)/);
+assert.match(videosService, /export async function getVideos\([\s\S]{0,120}options\?: \{ cacheable\?: boolean \}/, "the cache policy is opt-in, not a default");
+
 console.log("videos-route-cache-without-sync: ok");

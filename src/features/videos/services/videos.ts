@@ -42,9 +42,17 @@ export async function getVideoCategories(): Promise<VideoCategory[]> {
   }));
 }
 
+/**
+ * Cache policy for the public video library. The /videos hub opts in so the route can
+ * be revalidated instead of rendered per visitor; every other caller keeps the
+ * uncached default, including /api/home-videos and the admin surfaces.
+ */
+const PUBLIC_VIDEO_CACHE = { cache: "force-cache", next: { revalidate: 300 } } as const;
+
 export async function getVideos(
   categoryId?: string,
-  limit = 20
+  limit = 20,
+  options?: { cacheable?: boolean }
 ): Promise<Video[]> {
   const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
   const fallback = categoryId && categoryId !== "all"
@@ -65,7 +73,8 @@ export async function getVideos(
   query += `&limit=${Math.min(100, safeLimit * 2)}`;
 
   const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
-    query
+    query,
+    options?.cacheable ? PUBLIC_VIDEO_CACHE : undefined
   ).catch(error => {
     console.error("[content] Failed to fetch videos:", error);
     return [];
@@ -315,8 +324,8 @@ export async function getKidsGeneratedVideoBySlug(slug: string): Promise<Video |
   };
 }
 
-export async function getInternalGeneratedVideos(limit = 24): Promise<Video[]> {
-  const rows = await getVideos(undefined, Math.max(1, Math.min(100, Math.trunc(limit))));
+export async function getInternalGeneratedVideos(limit = 24, options?: { cacheable?: boolean }): Promise<Video[]> {
+  const rows = await getVideos(undefined, Math.max(1, Math.min(100, Math.trunc(limit))), options);
   return rows.filter((video) => {
     const metadata = video.metadata ?? {};
     return metadata.generator === "zikr_internal_video_factory" &&

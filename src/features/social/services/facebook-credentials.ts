@@ -415,7 +415,10 @@ export async function saveFacebookPublicProfile(input: {
   );
 }
 
-export async function getFacebookPublicProfile(): Promise<FacebookPublicProfile | null> {
+/** Public profile read: the /videos hub opts into a revalidated cache. */
+const PUBLIC_PROFILE_CACHE = { cache: "force-cache", next: { revalidate: 300 } } as const;
+
+export async function getFacebookPublicProfile(options?: { cacheable?: boolean }): Promise<FacebookPublicProfile | null> {
   try {
     const rows = await supabaseServerAdminRequest<Array<{
       external_id: string | null;
@@ -427,6 +430,7 @@ export async function getFacebookPublicProfile(): Promise<FacebookPublicProfile 
       likes_count: number | null;
     }>>(
       "/rest/v1/social_platform_profiles?platform=eq.facebook&select=external_id,name,page_url,avatar_url,cover_url,followers_count,likes_count&limit=1",
+      options?.cacheable ? PUBLIC_PROFILE_CACHE : undefined,
     );
     const row = Array.isArray(rows) ? rows[0] : null;
     if (!row) return null;
