@@ -65,7 +65,7 @@ export default async function AdminHealthPage() {
           how the admin Worker spent its first 46 hours. */}
       <div
         role={dataRead.ok ? undefined : "alert"}
-        className={`rounded-2xl border p-4 text-sm leading-7 ${dataRead.ok ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-100/80" : "border-red-500/30 bg-red-500/10 text-red-100/90"}`}
+        className={`rounded-2xl border p-4 text-sm leading-7 ${dataRead.ok ? "border-emerald-500/20 bg-emerald-500/5 text-brand-cream/40" : "border-red-500/30 bg-red-500/10 text-red-100/90"}`}
       >
         <p className="text-xs text-brand-cream/40">قراءة البيانات بصلاحية الخدمة</p>
         <p className="mt-1 text-lg font-bold">
