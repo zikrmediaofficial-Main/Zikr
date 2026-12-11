@@ -200,6 +200,13 @@ jobs:
         run: bash scripts/tests/social-publish-target-platforms.integration.sh
         timeout-minutes: 5
 
+      # The build runs with the service-role key, so a public route that reads through
+      # the admin helper must filter for published rows. This fails when one does not.
+      - name: Verify public admin reads keep their published filters
+        shell: bash
+        run: node scripts/verify-public-admin-reads.mjs
+        timeout-minutes: 2
+
       - name: Run canonical source and architecture gate
         shell: bash
         run: |

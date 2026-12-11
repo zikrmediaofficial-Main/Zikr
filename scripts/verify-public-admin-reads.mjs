@@ -71,8 +71,10 @@ for (const entry of REGISTERED) {
     failures.push(`${entry.file}: registered public admin read is missing from the tree.`);
     continue;
   }
-  if (!source.includes(IMPORT)) {
-    failures.push(`${entry.file}: no longer imports the admin REST helper; update this registry.`);
+  // Two import paths reach the same helper: the Worker-safe module and the server
+  // module, which re-exports it. What matters is that the read goes through it.
+  if (!source.includes("supabaseServerAdminRequest")) {
+    failures.push(`${entry.file}: no longer reads through the admin REST helper; update this registry.`);
     continue;
   }
   for (const required of entry.requires) {
