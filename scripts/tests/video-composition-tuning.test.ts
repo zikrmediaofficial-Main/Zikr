@@ -176,4 +176,35 @@ assert.ok(
   "the render must pass the composed template, including the per-video override, to resolveVideoComposition",
 );
 
+// 11. The saved default has to reach the render, and the request has to win over it.
+const registry = readFileSync(
+  new URL("../../src/features/admin/config/settings-registry.ts", import.meta.url),
+  "utf8",
+);
+assert.ok(
+  registry.includes('key: "video_look_defaults"') && registry.includes('valueType: "specialized-config"'),
+  "the look default must be a registered specialised setting, not an undocumented row",
+);
+const runner = readFileSync(new URL("../../scripts/run-background-jobs.ts", import.meta.url), "utf8");
+assert.ok(runner.includes("video_look_defaults"), "the background-jobs runner must read the look default");
+assert.ok(
+  runner.includes("process.env.VIDEO_LOOK_DEFAULTS"),
+  "the runner must hand the look default to the worker",
+);
+assert.ok(
+  worker.includes("parseVideoCompositionOverrides(lookDefaults)"),
+  "the render must parse the saved default with the same parser it uses for a per-video block",
+);
+assert.ok(
+  worker.indexOf("requestedComposition ??") < worker.indexOf("parseVideoCompositionOverrides(lookDefaults)"),
+  "a per-video block must be considered before the saved default",
+);
+const route = readFileSync(
+  new URL("../../src/app/api/admin/video/look-defaults/route.ts", import.meta.url),
+  "utf8",
+);
+assert.ok(route.includes('requireAdminApi("video.manage")'), "saving a look default needs video.manage");
+assert.ok(route.includes("parseVideoCompositionTuning"), "the route must validate with the renderer's parser");
+assert.ok(route.includes("recordAdminAuditEvent"), "saving a look default must be audited");
+
 console.log("Video composition tuning contract passed.");

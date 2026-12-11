@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import {
   VIDEO_COMPOSITION_CLAMPS,
@@ -23,6 +23,7 @@ import {
 
 type Props = {
   category: string;
+  categoryLabel: string;
   audience: "general" | "kids";
   format: "vertical" | "horizontal";
   title: string;
@@ -30,7 +31,51 @@ type Props = {
   tuning: VideoCompositionTuning;
   onChange: (patch: Partial<VideoCompositionTuning>) => void;
   onReset: () => void;
+  /** The look already saved for this category, if any. */
+  savedDefault?: VideoCompositionTuning | null;
+  onSaveDefault?: (tuning: VideoCompositionTuning) => Promise<{
+    ok: boolean;
+    previous?: VideoCompositionTuning | null;
+    error?: string;
+  }>;
 };
+
+const TUNING_LABELS: Record<string, string> = {
+  accentHex: "لون الشريط والنص",
+  panelHex: "لون اللوحة",
+  panelOpacity: "شفافية اللوحة",
+  panelWidth: "عرض اللوحة",
+  panelHeight: "ارتفاع اللوحة",
+  panelY: "موضع اللوحة رأسيًا",
+  bodyY: "موضع النص رأسيًا",
+  lineChars: "حروف السطر",
+  linesPerPage: "أسطر الصفحة",
+  titleSize: "حجم العنوان",
+  bodySize: "حجم النص",
+  contrast: "التباين",
+  saturation: "التشبع",
+  cameraPath: "حركة الكاميرا",
+  zoom: "سرعة التقريب",
+};
+
+function describeChanges(
+  previous: VideoCompositionTuning | null | undefined,
+  next: VideoCompositionTuning
+): string[] {
+  return Object.keys(next)
+    .filter(key => {
+      const before = (previous as Record<string, unknown> | null | undefined)?.[key];
+      return before !== (next as Record<string, unknown>)[key];
+    })
+    .map(key => {
+      const before = (previous as Record<string, unknown> | null | undefined)?.[key];
+      const after = (next as Record<string, unknown>)[key];
+      const label = TUNING_LABELS[key] ?? key;
+      return before === undefined
+        ? `${label}: لم يكن محفوظًا ← ${String(after)}`
+        : `${label}: ${String(before)} ← ${String(after)}`;
+    });
+}
 
 type SliderKey = keyof typeof VIDEO_COMPOSITION_CLAMPS;
 
@@ -66,6 +111,7 @@ const ZOOM_LABELS: Array<{ value: NonNullable<VideoCompositionTuning["zoom"]>; l
 
 export default function LookSettingsPanel({
   category,
+  categoryLabel,
   audience,
   format,
   title,
@@ -73,7 +119,14 @@ export default function LookSettingsPanel({
   tuning,
   onChange,
   onReset,
+  savedDefault,
+  onSaveDefault,
 }: Props) {
+  const [saveState, setSaveState] = useState<{
+    status: "idle" | "saving" | "saved" | "error";
+    previous?: VideoCompositionTuning | null;
+    error?: string;
+  }>({ status: "idle" });
   const isVertical = format === "vertical";
   const width = isVertical ? 1080 : 1920;
   const height = isVertical ? 1920 : 1080;
@@ -335,6 +388,82 @@ export default function LookSettingsPanel({
           </label>
         </div>
       </div>
+
+      {onSaveDefault && (
+        <div
+          className="rounded-xl border px-3 py-2.5"
+          style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel-sunk)" }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold" style={{ color: "var(--s-ink)" }}>
+                الشكل الافتراضي — {categoryLabel}
+              </p>
+              <p className="mt-0.5 text-[10px] leading-5" style={{ color: "var(--s-ink-faint)" }}>
+                {savedDefault && Object.keys(savedDefault).length
+                  ? `محفوظ الآن: ${Object.keys(savedDefault).length} ضبطًا. فيديوهات الأتمتة من هذا النوع ترسم به.`
+                  : "لا يوجد افتراضي محفوظ لهذا النوع؛ فيديوهات الأتمتة ترسم بأرقام القالب الأصلية."}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {savedDefault && Object.keys(savedDefault).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onChange(savedDefault)}
+                  className="rounded-lg border px-2.5 py-1 text-[11px]"
+                  style={{ borderColor: "var(--s-line-strong)", color: "var(--s-ink-soft)" }}
+                >
+                  استخدم المحفوظ
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={saveState.status === "saving" || Object.keys(tuning).length === 0}
+                onClick={async () => {
+                  setSaveState({ status: "saving" });
+                  const result = await onSaveDefault(tuning);
+                  setSaveState(
+                    result.ok
+                      ? { status: "saved", previous: result.previous ?? null }
+                      : { status: "error", error: result.error ?? "تعذر الحفظ." }
+                  );
+                }}
+                className="rounded-lg border px-2.5 py-1 text-[11px] font-bold disabled:opacity-50"
+                style={{
+                  borderColor: "var(--s-accent)",
+                  background: "var(--s-accent-soft)",
+                  color: "var(--s-accent-strong)",
+                }}
+              >
+                {saveState.status === "saving" ? "جارٍ الحفظ…" : `احفظ كافتراضي لـ${categoryLabel}`}
+              </button>
+            </div>
+          </div>
+          {saveState.status === "saved" && (
+            <div className="mt-2 rounded-lg border px-2.5 py-2" style={{ borderColor: "var(--s-good)", background: "var(--s-good-bg)" }}>
+              <p className="text-[10px] font-bold" style={{ color: "var(--s-good)" }}>
+                حُفظ لـ{categoryLabel}. القيمة التي استُبدلت:
+              </p>
+              {describeChanges(saveState.previous, tuning).length ? (
+                <ul className="mt-1 list-disc space-y-0.5 pr-4 text-[10px] leading-4" style={{ color: "var(--s-ink-soft)" }}>
+                  {describeChanges(saveState.previous, tuning).map(line => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-[10px]" style={{ color: "var(--s-ink-soft)" }}>
+                  {saveState.previous ? "لم يتغير شيء عن المحفوظ." : "لم يكن هناك افتراضي محفوظ لهذا النوع."}
+                </p>
+              )}
+            </div>
+          )}
+          {saveState.status === "error" && (
+            <p className="mt-2 text-[10px]" style={{ color: "var(--s-bad)" }}>
+              {saveState.error}
+            </p>
+          )}
+        </div>
+      )}
 
       <div
         className="rounded-xl border px-3 py-2.5"

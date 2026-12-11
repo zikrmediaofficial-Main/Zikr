@@ -17,6 +17,7 @@ import SavedVideosPanel, {
 import LookSettingsPanel from "@/features/admin/video-studio/components/look-settings-panel";
 import {
   videoCompositionKey,
+  type VideoCompositionOverrides,
   type VideoCompositionTuning,
 } from "@/features/videos/services/video-composition";
 import {
@@ -302,10 +303,26 @@ export default function AdminVideoStudioClient({
   const [libraryRefresh, setLibraryRefresh] = useState(0);
   const [lookEnabled, setLookEnabled] = useState(false);
   const [lookTuning, setLookTuning] = useState<VideoCompositionTuning>({});
+  const [lookDefaults, setLookDefaults] = useState<VideoCompositionOverrides | null>(null);
   const stepRef = useRef<HTMLDivElement | null>(null);
   const reuseGuard = useRef(false);
   const pendingSourceId = useRef<string | null>(null);
   const narrationRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/admin/video/look-defaults", { cache: "no-store" })
+      .then(res => (res.ok ? res.json() : { defaults: null }))
+      .then(data => {
+        if (alive && data && typeof data === "object") {
+          setLookDefaults((data as { defaults?: VideoCompositionOverrides | null }).defaults ?? null);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -1457,6 +1474,7 @@ export default function AdminVideoStudioClient({
                   <div className="border-t px-3 py-3" style={{ borderColor: "var(--s-line)" }}>
                     <LookSettingsPanel
                       category={category}
+                      categoryLabel={selectedCategory.title}
                       audience={selectedAudience}
                       format={format}
                       title={title}
@@ -1464,6 +1482,37 @@ export default function AdminVideoStudioClient({
                       tuning={lookTuning}
                       onChange={patch => setLookTuning(current => ({ ...current, ...patch }))}
                       onReset={() => setLookTuning({})}
+                      savedDefault={
+                        lookDefaults?.categories?.[videoCompositionKey(category, selectedAudience)] ?? null
+                      }
+                      onSaveDefault={async tuning => {
+                        const key = videoCompositionKey(category, selectedAudience);
+                        try {
+                          const response = await fetch("/api/admin/video/look-defaults", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ key, tuning }),
+                          });
+                          const payload = await response.json().catch(() => ({}));
+                          if (!response.ok)
+                            return { ok: false, error: payload.error || "تعذر حفظ الشكل الافتراضي." };
+                          setLookDefaults(current => ({
+                            ...(current ?? {}),
+                            categories: {
+                              ...(current?.categories ?? {}),
+                              [key]: tuning,
+                            },
+                          }));
+                          if (payload.auditRecorded === false) {
+                            setWarning(
+                              "حُفظ الشكل الافتراضي، لكن تعذر تأكيد تسجيله في سجل التدقيق. لا تكرر الحفظ؛ اطلب مراجعة سجل الإدارة."
+                            );
+                          }
+                          return { ok: true, previous: (payload.previous ?? null) as VideoCompositionTuning | null };
+                        } catch {
+                          return { ok: false, error: "تعذر الاتصال بالخادم." };
+                        }
+                      }}
                     />
                   </div>
                 )}

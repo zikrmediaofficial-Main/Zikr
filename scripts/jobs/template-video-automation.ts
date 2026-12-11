@@ -3056,10 +3056,23 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     // override is read from the request itself and wins over the template's own block.
     // Without this the panel would accept numbers the render never reads.
     const requestedComposition = parseVideoCompositionOverrides(request.content?.composition);
-    const compositionTemplate = boundTemplate?.config
-      ? { ...boundTemplate.config, ...(requestedComposition ? { composition: requestedComposition } : {}) }
-      : requestedComposition
-        ? { composition: requestedComposition }
+    let lookDefaults: unknown = null;
+    if (process.env.VIDEO_LOOK_DEFAULTS) {
+      try {
+        lookDefaults = JSON.parse(process.env.VIDEO_LOOK_DEFAULTS);
+      } catch {
+        console.warn("[video-worker] VIDEO_LOOK_DEFAULTS is not valid JSON; the renderer preset is used.");
+      }
+    }
+    // Precedence: this video's own block, then the template version's block, then the
+    // operator's saved default. A default never overwrites a deliberate choice.
+    const effectiveComposition =
+      requestedComposition ??
+      boundTemplate?.config.composition ??
+      parseVideoCompositionOverrides(lookDefaults);
+    const compositionTemplate =
+      boundTemplate?.config || effectiveComposition
+        ? { ...(boundTemplate?.config ?? {}), ...(effectiveComposition ? { composition: effectiveComposition } : {}) }
         : undefined;
     const composition = resolveVideoComposition({
       category: request.category,

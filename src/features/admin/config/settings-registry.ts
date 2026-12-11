@@ -327,6 +327,18 @@ export const ADMIN_SETTING_REGISTRY: readonly AdminSettingDefinition[] = [
     valueType: "specialized-config",
     reason: "تستخدم مسار تحقق مخصصًا لحقول متعددة؛ يمنع قبول JSON عام أو تعديلها من نموذج مفتاح/قيمة.",
   },
+  {
+    editable: false,
+    key: "video_look_defaults",
+    label: "الشكل الافتراضي لفيديوهات الأتمتة",
+    description: "أرقام الشكل التي يرسم بها العامل فيديوهات الأتمتة، لكل نوع على حدة، مع قيمة أساسية عامة.",
+    category: "internal",
+    owner: "AI & Video Operations",
+    dependencies: ["video-composition", "template-video-automation", "supabase.admin_settings"],
+    storage: "public.admin_settings",
+    valueType: "specialized-config",
+    reason: "كائن JSON محكوم بالمحلل نفسه الذي يستخدمه الرندر (parseVideoCompositionOverrides)؛ لا يُقبل من نموذج مفتاح/قيمة عام.",
+  },
 ];
 
 export function getAdminSettingDefinition(key: string): AdminSettingDefinition | undefined {

@@ -270,7 +270,12 @@ assert.match(worker, /source_hash: rendered\.sourceHash/);
 assert.match(worker, /content_hash: rendered\.contentHash/);
 assert.match(worker, /template_version: rendered\.templateVersion/);
 assert.match(worker, /templateVersion,\s*resolution: width \+ "x" \+ height/);
-assert.match(worker, /template: boundTemplate\?\.config/);
+assert.match(worker, /template: compositionTemplate/);
+assert.match(
+  worker,
+  /const compositionTemplate =[\s\S]{0,400}boundTemplate\?\.config/,
+  "the pinned template config must still reach resolveVideoComposition, now through the composed template",
+);
 assert.match(worker, /boundTemplate\?\.config\.audioPolicy === "verified-audio-only"/);
 assert.match(worker, /!isTemplatePreview[\s\S]*verified-audio-only/);
 assert.match(worker, /templateIdentity = `\$\{template\.slug\}@\$\{version\.version\}`/);

@@ -201,8 +201,12 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
         return;
       }
       setMessage(
-        action === "create-version" ? t("تم إنشاء مسودة إصدار جديدة. اختبرها ثم اطلب مراجعتها من مسؤول آخر.", "A new version draft was created. Test it, then request an independent review.") :
-        action === "approve-version" ? t("تم تسجيل المراجعة.", "The review was recorded.") :
+        action === "create-version" ? t("تم إنشاء مسودة إصدار جديدة. اختبرها ثم اعتمدها؛ سيُسجَّل الاعتماد باسمك.", "A new version draft was created. Test it, then approve it; the approval is recorded under your account.") :
+        action === "approve-version"
+          ? payload.selfApproved
+            ? t("تم اعتماد الإصدار وسُجِّل كاعتماد ذاتي لأنك منشئه.", "The version was approved and recorded as a self-approval because you created it.")
+            : t("تم تسجيل المراجعة.", "The review was recorded.")
+          :
         action === "activate-version" ? t("تم التفعيل أو الاسترجاع بنجاح.", "The version was activated or restored.") :
         t("تم إنشاء طلب المعاينة الداخلي. لا يُرسل إلى منصات التواصل.", "An internal preview request was created. It will not be sent to social platforms."),
       );
