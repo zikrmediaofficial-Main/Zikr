@@ -1,0 +1,77 @@
+name: ZIKR Preview Contrast
+
+# A colour change is measured before it can reach a visitor. This builds the branch,
+# uploads it as a Worker version, and runs the pixel contrast sweep against that version's
+# preview URL. Zero elements below 4.5:1 is the condition for merging.
+#
+# The 2026-12-11 lesson: three contrast regressions reached production because the sweep
+# ran after the deploy. Measuring a live page is measuring a mistake that already shipped.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-contrast-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  contrast:
+    name: Preview contrast sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Install the sweep browser
+        run: npx playwright install --with-deps chromium
+
+      - name: OpenNext build
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: pnpm cf:build
+
+      # A version upload publishes nothing to the live Worker; it gives the branch an
+      # address to be measured at. The public Worker is the one under test.
+      - name: Upload the branch as a Worker version
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler versions upload -c wrangler.jsonc \
+            --tag "pr-${{ github.event.pull_request.number }}" \
+            --message "preview for PR ${{ github.event.pull_request.number }}" 2>&1 | tee /tmp/wrangler-preview.log
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev[^ "]*' /tmp/wrangler-preview.log | head -1 || true)
+          if [ -z "$url" ]; then
+            echo "::error::wrangler did not print a preview URL. Preview URLs may not be enabled on the zikr Worker; the log above has the exact answer."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "### preview: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pixel contrast sweep on the preview
+        env:
+          SWEEP_BASE_URL: ${{ steps.upload.outputs.url }}
+        run: node scripts/contrast-sweep.mjs
