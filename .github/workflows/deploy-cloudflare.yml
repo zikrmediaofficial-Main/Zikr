@@ -198,6 +198,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
@@ -222,6 +223,54 @@ jobs:
             exit 1
           fi
           echo "SUPABASE_SERVICE_ROLE_KEY is set on the zikr-admin worker."
+          # The same step holds the shared secret the data probe answers to. It is the CI
+          # bypass token the workflow already carries, so there is no new secret to issue,
+          # and the probe stays unreachable without it.
+          if [ -z "${SMOKE_BYPASS_TOKEN:-}" ]; then
+            echo "::error::SMOKE_BYPASS_TOKEN is not set, so the admin data probe has no shared secret."
+            exit 1
+          fi
+          jq -n --arg name "ZIKR_HEALTH_TOKEN" --arg v "$SMOKE_BYPASS_TOKEN" '{name:$name,text:$v,type:"secret_text"}' > /tmp/admin-health-token.json
+          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @/tmp/admin-health-token.json > /tmp/admin-health-token-response.json
+          rm -f /tmp/admin-health-token.json
+          if ! jq -e '.success == true' /tmp/admin-health-token-response.json > /dev/null; then
+            echo "::error::the admin Worker did not accept the health token."
+            jq -r '.errors[]?.message' /tmp/admin-health-token-response.json
+            exit 1
+          fi
+          echo "ZIKR_HEALTH_TOKEN is set on the zikr-admin worker."
+
+      # The check that would have caught 2026-12-09 on the day it happened. /admin answers
+      # 307 whether or not the page behind it can read anything, which is why a Worker with
+      # no service-role key stayed green for 46 hours while every admin screen rendered
+      # «غير متاح» and the settings page threw. This calls the probe that reads one real row
+      # and requires a 200. The body is a boolean and a code, so printing it leaks nothing.
+      - name: Prove the admin Worker can read its data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "Cloudflare secrets are not set; nothing was deployed, so nothing to probe."
+            exit 0
+          fi
+          code=000
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /tmp/admin-data-health.json -w '%{http_code}' \
+              -H "x-zikr-health-token: ${SMOKE_BYPASS_TOKEN:-}" \
+              -H "x-zikr-ci-smoke: ${SMOKE_BYPASS_TOKEN:-}" \
+              "https://zikrmediaofficial.dpdns.org/api/admin/data-health")
+            echo "admin data probe attempt $attempt: HTTP $code $(cat /tmp/admin-data-health.json 2>/dev/null)" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$code" = "200" ] && break
+            sleep 10
+          done
+          if [ "$code" != "200" ]; then
+            echo "::error::the admin Worker cannot read its data (HTTP $code). Every admin screen would render «غير متاح» instead of failing loudly."
+            exit 1
+          fi
 
       # Put the public surface back for the public build. .open-next is untracked,
       # so the admin deploy above keeps the build it already used.

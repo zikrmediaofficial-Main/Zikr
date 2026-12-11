@@ -289,6 +289,14 @@ if (
   failures.push("Facebook auth-blocked queue release must require confirmation, a healthy connected Page, and the explicit social.publish step-up gate");
 }
 
+// A machine-only health probe answers a shared secret header instead of an admin session:
+// the deploy runner holds no cookie, and an anonymous health route would be an inventory of
+// the system for anyone who found it. Each entry must prove the token check, must answer 404
+// without it, and must not put data in the body.
+const MACHINE_ONLY_HEALTH_ROUTES = new Map([
+  ["src/app/api/admin/data-health/route.ts GET", { header: "x-zikr-health-token", env: "ZIKR_HEALTH_TOKEN" }],
+]);
+
 const routeFiles = walk(apiRoot)
   .filter((file) => file.endsWith("route.ts"))
   .sort();
@@ -343,6 +351,19 @@ for (const file of routeFiles) {
       }
     }
     const handlerKey = route + " " + match[1];
+    const machineOnly = MACHINE_ONLY_HEALTH_ROUTES.get(handlerKey);
+    if (machineOnly) {
+      if (!block.includes(machineOnly.header) || !block.includes(machineOnly.env)) {
+        failures.push(handlerKey + ": a machine-only probe must check the shared secret header " + machineOnly.header + " against " + machineOnly.env + ".");
+      }
+      if (!/status:\s*404/.test(block)) {
+        failures.push(handlerKey + ": a machine-only probe must answer 404 to a caller without the token.");
+      }
+      if (/\b(?:rows|count|ms|detail)\s*:/.test(block)) {
+        failures.push(handlerKey + ": a machine-only probe must return a boolean and a code, not data.");
+      }
+      continue;
+    }
     const expectedPermissions = CANONICAL_API_GUARDS[handlerKey];
     if (!expectedPermissions) {
       failures.push(handlerKey + ": missing canonical permission matrix entry.");
@@ -430,7 +451,9 @@ for (const entry of actionFiles) {
   }
 }
 
-const expectedHandlerCount = Object.keys(CANONICAL_API_GUARDS).length;
+// Machine-only probes are inventoried too: they carry no admin permission, but they must
+// still be known here, or a route could be added without this audit seeing it.
+const expectedHandlerCount = Object.keys(CANONICAL_API_GUARDS).length + MACHINE_ONLY_HEALTH_ROUTES.size;
 if (handlerCount !== expectedHandlerCount) {
   failures.push("canonical API permission matrix expects " + expectedHandlerCount + " handlers, discovered " + handlerCount + ".");
 }
