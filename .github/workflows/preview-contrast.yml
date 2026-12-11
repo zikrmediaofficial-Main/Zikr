@@ -129,3 +129,37 @@ jobs:
           SWEEP_PREVIEW_JSON: /tmp/contrast-preview.json
           SWEEP_BASELINE: /tmp/baseline/contrast-baseline.json
         run: node scripts/contrast-gate.mjs
+
+      # The panel is measured separately, against its own baseline, so an admin-only change
+      # cannot fail a public page and a public regression cannot hide behind the panel. The
+      # session is the one thing this job cannot invent: ADMIN_CONTRAST_COOKIE holds a session
+      # cookie for a dedicated admin account. Until that secret exists the step says so and
+      # measures nothing, because measuring the login page would report the panel clean.
+      - name: Admin contrast sweep, this branch
+        if: steps.scope.outputs.pages != ''
+        continue-on-error: true
+        env:
+          SWEEP_BASE_URL: http://127.0.0.1:3000
+          SWEEP_SESSION_COOKIE: ${{ secrets.ADMIN_CONTRAST_COOKIE }}
+          SWEEP_JSON_OUT: /tmp/admin-contrast-preview.json
+        run: |
+          set -euo pipefail
+          if [ -z "${SWEEP_SESSION_COOKIE:-}" ]; then
+            echo "::notice::ADMIN_CONTRAST_COOKIE is not set, so the admin surface is unmeasured on this run. It is not a pass."
+            exit 0
+          fi
+          SWEEP_PAGES="$(node -e 'process.stdout.write(require("./scripts/contrast-admin-pages.json").pages.join(","))')" \
+            node scripts/contrast-sweep.mjs
+
+      - name: Admin contrast gate
+        if: steps.scope.outputs.pages != ''
+        env:
+          SWEEP_PREVIEW_JSON: /tmp/admin-contrast-preview.json
+          SWEEP_BASELINE: scripts/contrast-baseline-admin.json
+        run: |
+          set -euo pipefail
+          if [ ! -f /tmp/admin-contrast-preview.json ]; then
+            echo "::notice::No admin measurements this run (no session); the panel is unmeasured, not clean."
+            exit 0
+          fi
+          node scripts/contrast-gate.mjs
