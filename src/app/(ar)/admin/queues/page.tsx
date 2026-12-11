@@ -52,11 +52,11 @@ function QueueCard({ queue }: { queue: QueueCard }) {
         <a href={queue.href} className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold hover:bg-brand-gold/10">فتح المركز</a>
       </div>
       {!queue.ok ? (
-        <div role="alert" className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-sm text-amber-100/80">البيانات غير متاحة حاليًا، ولم يتم تحويلها إلى أصفار.</div>
+        <div role="alert" className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-sm text-brand-cream/60">البيانات غير متاحة حاليًا، ولم يتم تحويلها إلى أصفار.</div>
       ) : (
         <>
           <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            {counts.map(([status, count]) => <div key={status} className={`rounded-xl border p-3 ${status === "failed" ? "border-red-400/25 bg-red-400/[0.06] text-red-100" : "border-brand-gold/8 bg-black/10 text-brand-cream"}`}><p className="text-[11px] opacity-60">{statusLabel(status)}</p><p className="mt-1 text-2xl font-bold tabular-nums">{count.toLocaleString("ar-EG-u-nu-latn")}</p></div>)}
+            {counts.map(([status, count]) => <div key={status} className={`rounded-xl border p-3 ${status === "failed" ? "border-red-400/25 bg-red-400/[0.06] text-brand-cream/60" : "border-brand-gold/8 bg-black/10 text-brand-cream"}`}><p className="text-[11px] opacity-60">{statusLabel(status)}</p><p className="mt-1 text-2xl font-bold tabular-nums">{count.toLocaleString("ar-EG-u-nu-latn")}</p></div>)}
           </div>
           <p className={`mt-4 text-xs ${failed ? "text-red-200" : "text-emerald-200/75"}`}>{failed ? `${failed} عنصر يحتاج إلى تدخل` : "لا يوجد فشل مسجل في القراءة الحالية"}</p>
         </>

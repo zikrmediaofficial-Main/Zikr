@@ -62,7 +62,7 @@ export default async function KidsAssetsPage() {
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">هذه الشاشة لا تعتبر كل الوسائط العامة أصولًا للأطفال. يظهر الأصل عند تصنيفه صراحةً بنوع kids أو ببيانات metadata.scope أو metadata.section أو metadata.game_slug أو metadata.game_id. تعرض القائمة أحدث 300 أصل فقط؛ استخدم مكتبة الوسائط للبحث عن الأصول الأقدم.</p>
       </header>
 
-      {!loaded && <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100">تعذر قراءة مكتبة الوسائط. حالة الأصول غير متاحة وليست صفرًا.</div>}
+      {!loaded && <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">تعذر قراءة مكتبة الوسائط. حالة الأصول غير متاحة وليست صفرًا.</div>}
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Card><p className="text-xs text-brand-cream/40">أصول مرتبطة بالأطفال</p><p className="mt-2 text-3xl font-bold text-brand-gold">{loaded ? number(kidsAssets.length) : "غير متاح"}</p></Card>
@@ -73,7 +73,7 @@ export default async function KidsAssetsPage() {
       </section>
 
       {loaded && kidsAssets.length === 0 && (
-        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-5 text-sm leading-7 text-amber-100">
+        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-5 text-sm leading-7 text-brand-cream/60">
           لا توجد أصول موسومة حاليًا على أنها تخص الأطفال أو لعبة بعينها. هذا لا يعني أن مكتبة الوسائط العامة فارغة؛ يعني فقط أن تصنيفها كأصل للأطفال غير موثق في asset_type أو metadata. لا تنقل ملفات عامة إلى الألعاب قبل التحقق من الملكية والحقوق.
         </div>
       )}

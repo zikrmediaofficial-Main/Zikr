@@ -62,7 +62,7 @@ export default async function VideoAssetRightsPage() {
           <article key={asset.assetKey} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold text-brand-gold" dir="ltr">{asset.assetKey}</h2>
-              <span className="rounded-full border border-amber-400/25 bg-amber-400/5 px-3 py-1 text-xs text-amber-200">
+              <span className="rounded-full border border-amber-400/25 bg-amber-400/5 px-3 py-1 text-xs text-brand-cream/60">
                 أصلي ZIKR
               </span>
             </div>

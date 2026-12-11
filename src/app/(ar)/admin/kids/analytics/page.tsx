@@ -54,7 +54,7 @@ export default async function KidsAnalyticsPage() {
       </header>
 
       {recentResult.status === "rejected" && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100">تعذر قراءة نتائج الألعاب. بيانات الأداء غير متاحة حاليًا.</div>
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">تعذر قراءة نتائج الألعاب. بيانات الأداء غير متاحة حاليًا.</div>
       )}
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -65,7 +65,7 @@ export default async function KidsAnalyticsPage() {
       </section>
 
       {resultsCount !== null && resultsCount < 30 && (
-        <div role="status" className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-7 text-amber-100">
+        <div role="status" className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
           حجم بيانات اللعب الحالي صغير ({number(resultsCount)} نتيجة). استخدم هذه الشاشة لمراقبة وصول البيانات وسلامة التسجيل، وليس لاستخلاص اتجاهات أو مقارنة أداء الألعاب إحصائيًا حتى تتجمع عينة أكبر.
         </div>
       )}

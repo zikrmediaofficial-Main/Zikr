@@ -33,7 +33,7 @@ export default async function AdminSearchPage({ searchParams }: { searchParams: 
 
       {query && <p className="text-sm text-brand-cream/40">نتائج البحث عن: <span className="text-brand-cream/70">{query}</span> — {searchResult.unavailableSources.length ? "نتائج جزئية" : results.length + " نتيجة"}</p>}
       {query && searchResult.unavailableSources.length > 0 ? (
-        <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-6 text-amber-100">
+        <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-6 text-brand-cream/60">
           تعذر البحث في بعض المصادر: {searchResult.unavailableSources.join("، ")}. النتائج المعروضة جزئية ولا تعني أن هذه المصادر لا تحتوي على تطابقات.
         </div>
       ) : null}
@@ -48,7 +48,7 @@ export default async function AdminSearchPage({ searchParams }: { searchParams: 
             </div>
           );
         })}
-        {query && results.length === 0 && searchResult.unavailableSources.length === 0 && <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-8 text-center text-sm text-brand-cream/40">لم يتم العثور على نتائج في المصادر التي تم فحصها بنجاح.</div>}{query && results.length === 0 && searchResult.unavailableSources.length > 0 ? <div role="status" className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-8 text-center text-sm text-amber-100">لا توجد نتائج من المصادر المتاحة، وبعض المصادر لم تنجح قراءتها.</div> : null}
+        {query && results.length === 0 && searchResult.unavailableSources.length === 0 && <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-8 text-center text-sm text-brand-cream/40">لم يتم العثور على نتائج في المصادر التي تم فحصها بنجاح.</div>}{query && results.length === 0 && searchResult.unavailableSources.length > 0 ? <div role="status" className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-8 text-center text-sm text-brand-cream/60">لا توجد نتائج من المصادر المتاحة، وبعض المصادر لم تنجح قراءتها.</div> : null}
       </section>
     </Container>
   );

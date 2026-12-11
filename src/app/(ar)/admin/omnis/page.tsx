@@ -52,7 +52,7 @@ export default async function AdminOmnisPage() {
     <Container className="space-y-8 py-8 md:py-10" dir="rtl">
       <header className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-200">OMNIS Control Plane</span>
+          <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-brand-cream/60">OMNIS Control Plane</span>
           <span className="rounded-full border border-brand-gold/20 bg-brand-gold/5 px-3 py-1 text-xs text-brand-gold">30 مركزًا في السجل المعماري</span>
         </div>
         <h1 className="text-3xl font-bold text-brand-gold md:text-4xl">ZIKR OMNIS</h1>
@@ -71,12 +71,12 @@ export default async function AdminOmnisPage() {
           <p className="text-[11px] text-brand-cream/30" dir="ltr">Last probe: {new Date(moduleStatusSnapshot.checkedAt).toLocaleString("en-GB")}</p>
         </div>
         {!moduleStatusSnapshot.available ? (
-          <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-amber-100/80">
+          <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-brand-cream/60">
             {moduleStatusSnapshot.error ?? "تعذر جمع الحالة التشغيلية؛ تُعرض المصادر غير المقاسة كغير معروفة."}
           </div>
         ) : null}
         {globalOperationalDependencies.length === 0 ? (
-          <p role="status" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100/80">لم تُرجع خريطة الاعتماديات مصادر تشغيلية لمركز القيادة.</p>
+          <p role="status" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-brand-cream/60">لم تُرجع خريطة الاعتماديات مصادر تشغيلية لمركز القيادة.</p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {globalOperationalDependencies.map((dependency) => (
@@ -113,7 +113,7 @@ export default async function AdminOmnisPage() {
             </div>
           </div>
           {moduleStatusSnapshot.incidents.length === 0 ? (
-            <p className="rounded-lg border border-emerald-400/15 bg-emerald-400/5 p-3 text-xs leading-6 text-emerald-100/75">لا توجد حوادث من الاعتماديات التي تم قياسها في هذا الفحص. الاعتماديات غير الموصولة تظل ظاهرة كغير معروفة في خريطة الوحدات ولا تعتبر سليمة.</p>
+            <p className="rounded-lg border border-emerald-400/15 bg-emerald-400/5 p-3 text-xs leading-6 text-brand-cream/60">لا توجد حوادث من الاعتماديات التي تم قياسها في هذا الفحص. الاعتماديات غير الموصولة تظل ظاهرة كغير معروفة في خريطة الوحدات ولا تعتبر سليمة.</p>
           ) : (
             <div className="space-y-2">
               {moduleStatusSnapshot.incidents.slice(0, 12).map((incident) => (
@@ -153,7 +153,7 @@ export default async function AdminOmnisPage() {
               <span className="text-[10px] text-brand-cream/35">سجل إدارة append-only</span>
             </div>
             {!moduleStatusSnapshot.incidentHistoryAvailable ? (
-              <p role="alert" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-amber-100/80">{moduleStatusSnapshot.incidentHistoryError}</p>
+              <p role="alert" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-brand-cream/60">{moduleStatusSnapshot.incidentHistoryError}</p>
             ) : moduleStatusSnapshot.incidentEvents.length === 0 ? (
               <p className="text-xs leading-6 text-brand-cream/40">لا توجد أحداث إقرار أو إغلاق مسجلة حتى الآن.</p>
             ) : (
@@ -181,7 +181,7 @@ export default async function AdminOmnisPage() {
                           <input type="hidden" name="incident_key" value={event.incidentKey} />
                           <input type="hidden" name="lifecycle_action" value="resolved" />
                           <input name="note" maxLength={500} placeholder="ملاحظة الإغلاق (اختياري)" className="min-w-0 rounded-lg border border-brand-gold/15 bg-brand-emeraldDeep px-2 py-2 text-[10px] text-brand-cream" />
-                          <button type="submit" className="rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-[10px] font-semibold text-emerald-200 hover:bg-emerald-400/15">تأكيد التعافي وإغلاق الحادث</button>
+                          <button type="submit" className="rounded-lg border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-[10px] font-semibold text-brand-cream/60 hover:bg-emerald-400/15">تأكيد التعافي وإغلاق الحادث</button>
                         </form>
                       ) : null}
                     </article>
@@ -211,7 +211,7 @@ export default async function AdminOmnisPage() {
                   <p className="text-sm font-semibold text-amber-100/85">إيقاف توليد الفيديوهات</p>
                   <p className="text-[11px] leading-5 text-amber-100/55">يحوّل مفتاح العامل المركزي إلى إيقاف عبر سجل إعدادات ذي نسخ. لا يحذف الطلبات أو ملفات الوسائط ولا يغيّر إعداد النشر الاجتماعي.</p>
                 </div>
-                <button type="submit" className="w-full rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-400/15">إيقاف العامل مع MFA</button>
+                <button type="submit" className="w-full rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-brand-cream/60 hover:bg-amber-400/15">إيقاف العامل مع MFA</button>
               </form>
               <form action={runOmnisSafeCommandAction} className="space-y-2 rounded-xl border border-red-400/15 bg-red-400/5 p-3">
                 <input type="hidden" name="command_key" value="resume-video-automation" />
@@ -223,7 +223,7 @@ export default async function AdminOmnisPage() {
                   اكتب ENABLE_VIDEO_AUTOMATION للتأكيد
                   <input name="confirmation" required pattern="ENABLE_VIDEO_AUTOMATION" autoComplete="off" className="rounded-lg border border-red-400/20 bg-black/20 px-3 py-2 text-xs text-brand-cream" dir="ltr" />
                 </label>
-                <button type="submit" className="w-full rounded-lg border border-red-400/25 bg-red-400/10 px-3 py-2 text-xs font-semibold text-red-100 hover:bg-red-400/15">استئناف العامل مع MFA</button>
+                <button type="submit" className="w-full rounded-lg border border-red-400/25 bg-red-400/10 px-3 py-2 text-xs font-semibold text-brand-cream/60 hover:bg-red-400/15">استئناف العامل مع MFA</button>
               </form>
             </>
           ) : (
@@ -276,7 +276,7 @@ export default async function AdminOmnisPage() {
                   <h3 className="font-bold text-brand-cream">{center.title}</h3>
                   <p className="mt-1 text-[11px] text-brand-gold/65" dir="ltr">{center.subtitle}</p>
                 </div>
-                <span className={center.status === "active" ? "shrink-0 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[10px] text-emerald-200" : center.status === "partial" ? "shrink-0 rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[10px] text-sky-200" : "shrink-0 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-1 text-[10px] text-amber-200"}>
+                <span className={center.status === "active" ? "shrink-0 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[10px] text-brand-cream/60" : center.status === "partial" ? "shrink-0 rounded-full border border-sky-400/20 bg-sky-400/10 px-2 py-1 text-[10px] text-sky-200" : "shrink-0 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-1 text-[10px] text-brand-cream/60"}>
                   {OMNIS_CENTER_STATUS_LABELS[center.status]}
                 </span>
               </div>
@@ -332,17 +332,17 @@ export default async function AdminOmnisPage() {
             <p className="mt-1 text-xs leading-6 text-brand-cream/45">15 مرحلة · 45 نقطة تحقق. المفتاح الثابت لكل نقطة يمنع إدراجها مرتين، وتُسجل كل نقلة حالة في سجل أحداث مستقل.</p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
-            <span className="rounded-lg bg-emerald-400/10 px-2 py-1 text-emerald-200">مكتمل: {snapshot.available ? completed : "—"}</span>
+            <span className="rounded-lg bg-emerald-400/10 px-2 py-1 text-brand-cream/60">مكتمل: {snapshot.available ? completed : "—"}</span>
             <span className="rounded-lg bg-sky-400/10 px-2 py-1 text-sky-200">قيد التنفيذ: {snapshot.available ? inProgress : "—"}</span>
-            <span className="rounded-lg bg-amber-400/10 px-2 py-1 text-amber-200">عوائق: {snapshot.available ? blocked : "—"}</span>
+            <span className="rounded-lg bg-amber-400/10 px-2 py-1 text-brand-cream/60">عوائق: {snapshot.available ? blocked : "—"}</span>
             <span className="rounded-lg bg-slate-400/10 px-2 py-1 text-slate-200">لم يبدأ: {snapshot.available ? pending : "—"}</span>
           </div>
         </div>
 
         {!snapshot.available ? (
-          <div role="alert" className="rounded-xl border border-red-400/20 bg-red-400/5 p-4 text-sm leading-7 text-red-100/80">{snapshot.error}</div>
+          <div role="alert" className="rounded-xl border border-red-400/20 bg-red-400/5 p-4 text-sm leading-7 text-brand-cream/60">{snapshot.error}</div>
         ) : snapshot.items.length === 0 ? (
-          <div role="status" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-7 text-amber-100/80">
+          <div role="status" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
             جدول سجل التنفيذ متاح لكنه لا يحتوي على مهام. راجع Migration OMNIS قبل متابعة التنفيذ.
           </div>
         ) : (

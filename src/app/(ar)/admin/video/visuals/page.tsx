@@ -53,7 +53,7 @@ export default async function VideoFactoryVisualsPage({ searchParams }: { search
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       {spaceError ? (
-        <p role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-200">
+        <p role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-brand-cream/60">
           {spaceError === "duplicate" ? "لا يمكن إضافة Space نفسها أكثر من مرة." : spaceError === "variant" ? "نوع محول الفيديو غير مدعوم." : "معرّف Space يجب أن يكون بالشكل owner/space. لم يُحفظ أي تغيير."}
         </p>
       ) : null}
@@ -121,7 +121,7 @@ export default async function VideoFactoryVisualsPage({ searchParams }: { search
               {index + 1}. {PROVIDER_LABELS[provider]}
             </span>
           ))}
-          <span className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-3 py-2 text-xs text-emerald-200">
+          <span className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-3 py-2 text-xs text-brand-cream/60">
             Final fallback: FFmpeg Template
           </span>
         </div>

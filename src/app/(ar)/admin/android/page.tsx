@@ -179,17 +179,17 @@ export default async function AndroidReleaseAdminPage() {
       </section>
 
       {!settingAvailable && (
-        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-brand-cream/60">
           تعذر قراءة إعداد إصدار Android المحفوظ. تم تعطيل الحفظ حتى لا يتم استبدال إعداد موجود بقيمة افتراضية غير مؤكدة.
         </div>
       )}
       {!releasesResult.ok && (
-        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-brand-cream/60">
           تعذر الاتصال بواجهة GitHub لقراءة الإصدارات. لم يتم اعتبار خطأ الاتصال قائمة إصدارات فارغة.
         </div>
       )}
       {settingAvailable && selectedMode === "pinned" && releasesResult.ok && selectedTag && !releases.some((release) => release.tag_name === selectedTag) ? (
-        <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-6 text-amber-100">
+        <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-6 text-brand-cream/60">
           الإصدار المثبّت حاليًا ({selectedTag}) غير موجود ضمن الإصدارات المستقرة التي تحتوي على APK. اختر إصدارًا متاحًا أو حوّل الوضع إلى تلقائي.
         </div>
       ) : null}
@@ -200,7 +200,7 @@ export default async function AndroidReleaseAdminPage() {
           <p className="text-xs leading-6 text-brand-cream/45">قراءة فقط من أحدث تشغيلات GitHub Actions على main وفحص ملف Digital Asset Links للإنتاج. عدم وجود تشغيل حديث أو تعذر القراءة لا يعني النجاح.</p>
         </div>
         {!healthResult || !healthResult.github.workflowsAvailable ? (
-          <p role="status" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-amber-100/80">تعذر قراءة سجل GitHub Actions؛ حالات التوقيع والبناء والنشر غير معروفة حاليًا.</p>
+          <p role="status" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-brand-cream/60">تعذر قراءة سجل GitHub Actions؛ حالات التوقيع والبناء والنشر غير معروفة حاليًا.</p>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {androidWorkflows.map((workflow) => {

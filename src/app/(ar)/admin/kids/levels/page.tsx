@@ -60,7 +60,7 @@ export default async function KidsLevelsPage() {
       </header>
 
       {(levelsResult.status === "rejected" || gamesResult.status === "rejected") && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100">تعذر تحميل تفاصيل المستويات أو الألعاب. لن يتم عرض فشل القراءة كقائمة فارغة سليمة.</div>
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">تعذر تحميل تفاصيل المستويات أو الألعاب. لن يتم عرض فشل القراءة كقائمة فارغة سليمة.</div>
       )}
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -71,7 +71,7 @@ export default async function KidsLevelsPage() {
       </section>
 
       {questionsCount === 0 && (
-        <div role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-amber-100">
+        <div role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
           جدول kids_game_questions فارغ حاليًا. يجب التأكد من أن ألعاب الاختبارات تقرأ محتواها من مصدر موثق آخر، أو ربط أسئلة المستويات بهذا الجدول قبل الاعتماد على هذه الطبقة.
         </div>
       )}

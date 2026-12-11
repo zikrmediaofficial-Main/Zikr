@@ -143,9 +143,9 @@ export default function AdminMediaPage() {
         <p className="mt-2 text-sm leading-7 text-brand-cream/50">ذاكرة ملفات الموقع والفيديوهات المولّدة، وأصول الوسائط وحقوق استخدامها. احتفظ بمخرجات التوليد داخل ZIKR وأدر الملفات من مكان واحد.</p>
       </header>
 
-      {error && <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-100">{error}</div>}
-      {warning && <div role="alert" className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">{warning}</div>}
-      {message && <div role="status" className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">{message}</div>}
+      {error && <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60">{error}</div>}
+      {warning && <div role="alert" className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-brand-cream/60">{warning}</div>}
+      {message && <div role="status" className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm text-brand-cream/60">{message}</div>}
 
       <PurgeGeneratedVideosControl onCompleted={load} />
 

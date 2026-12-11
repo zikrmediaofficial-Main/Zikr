@@ -23,9 +23,9 @@ const STATE_LABELS: Record<FreeTierState, string> = {
 };
 
 const STATE_STYLES: Record<FreeTierState, string> = {
-  ok: "border-emerald-500/20 bg-emerald-500/5 text-emerald-100/80",
-  warn: "border-amber-500/25 bg-amber-500/10 text-amber-100/85",
-  critical: "border-red-500/30 bg-red-500/10 text-red-100/85",
+  ok: "border-emerald-500/20 bg-emerald-500/5 text-brand-cream/60",
+  warn: "border-amber-500/25 bg-amber-500/10 text-brand-cream/60",
+  critical: "border-red-500/30 bg-red-500/10 text-brand-cream/60",
   unknown: "border-brand-gold/10 bg-black/10 text-brand-cream/45",
 };
 

@@ -39,7 +39,7 @@ export default async function AudioAdhanPage() {
       </section>
 
       {!loaded && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100/85">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">
           تعذر قراءة مكتبة الأذان من قاعدة البيانات. الأرقام أعلاه ليست أصفارًا حقيقية.
         </div>
       )}
@@ -52,13 +52,13 @@ export default async function AudioAdhanPage() {
                 <h2 className="font-semibold text-brand-cream">{row.title}</h2>
                 <p className="mt-1 text-xs text-brand-cream/35" dir="ltr">{row.mime_type} · {Math.round(row.size_bytes / 1024)} KB</p>
               </div>
-              {row.is_primary ? <span className="rounded-full border border-emerald-400/20 bg-emerald-400/5 px-3 py-1 text-[11px] text-emerald-200">أساسي</span> : <span className="rounded-full border border-brand-gold/10 px-3 py-1 text-[11px] text-brand-cream/40">بديل</span>}
+              {row.is_primary ? <span className="rounded-full border border-emerald-400/20 bg-emerald-400/5 px-3 py-1 text-[11px] text-brand-cream/60">أساسي</span> : <span className="rounded-full border border-brand-gold/10 px-3 py-1 text-[11px] text-brand-cream/40">بديل</span>}
             </div>
             <p className="mt-3 break-all font-mono text-xs text-brand-cream/35" dir="ltr">{row.storage_path}</p>
             <p className="mt-2 text-[11px] text-brand-cream/25">آخر تحديث: {row.updated_at ? new Date(row.updated_at).toLocaleString("ar-EG-u-nu-latn") : "—"}</p>
           </article>
         ))}
-        {rows.length === 0 && <p className="rounded-2xl border border-amber-400/15 bg-amber-400/5 p-6 text-center text-sm text-amber-200">لا توجد ملفات أذان مسجلة في الكتالوج الحالي.</p>}
+        {rows.length === 0 && <p className="rounded-2xl border border-amber-400/15 bg-amber-400/5 p-6 text-center text-sm text-brand-cream/60">لا توجد ملفات أذان مسجلة في الكتالوج الحالي.</p>}
       </section>
 
       <Link href="/admin/site-audio" className="inline-flex rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold">إدارة كل الصوت</Link>

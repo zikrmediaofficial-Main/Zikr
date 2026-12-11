@@ -61,7 +61,7 @@ export default async function AdminVideoPerformancePage() {
       </header>
 
       {!readable ? (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-red-100/85">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/60">
           تعذرت قراءة بيانات الأداء. الأرقام أدناه غير مكتملة ولا يجب الاعتماد عليها.
         </div>
       ) : null}

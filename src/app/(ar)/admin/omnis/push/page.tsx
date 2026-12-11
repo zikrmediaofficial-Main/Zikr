@@ -33,8 +33,8 @@ export default async function OmnisPushPage({ searchParams }: { searchParams: Pr
           {sizes ? ` المشتركون النشطون حاليًا: ${sizes.total} (${Object.entries(sizes.byPlatform).map(([k, v]) => `${k}: ${v}`).join("، ") || "لا توزيع"}).` : ""}
         </p>
       </header>
-      {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-100/90">{ok}</p> : null}
-      {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">{error ?? loadError}</p> : null}
+      {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-brand-cream/60">{ok}</p> : null}
+      {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error ?? loadError}</p> : null}
       <form action={createCampaignAction} className="space-y-2 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
         <h2 className="font-bold text-brand-gold">حملة جديدة (مسودة)</h2>
         <input name="title" placeholder="العنوان (حتى 80)" required maxLength={80} className={input} />

@@ -6,6 +6,7 @@ import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminHealth, getAdminSettings } from "@/features/admin/services/platform";
 import { supabaseServerAdminCount } from "@/lib/supabase/server";
 import { probeAdminDataRead } from "@/features/admin/services/data-health";
+import { statusSurface } from "@/components/ui/status-surface";
 
 export const metadata: Metadata = { title: "صحة النظام | لوحة الإدارة" };
 
@@ -65,7 +66,7 @@ export default async function AdminHealthPage() {
           how the admin Worker spent its first 46 hours. */}
       <div
         role={dataRead.ok ? undefined : "alert"}
-        className={`rounded-2xl border p-4 text-sm leading-7 ${dataRead.ok ? "border-emerald-500/20 bg-emerald-500/5 text-brand-cream/40" : "border-red-500/30 bg-red-500/10 text-red-100/90"}`}
+        className={`rounded-2xl border p-4 text-sm leading-7 ${dataRead.ok ? statusSurface.success : statusSurface.danger}`}
       >
         <p className="text-xs text-brand-cream/40">قراءة البيانات بصلاحية الخدمة</p>
         <p className="mt-1 text-lg font-bold">
@@ -79,12 +80,12 @@ export default async function AdminHealthPage() {
       </div>
 
       {automationEnabled === false && (
-        <div role="alert" className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm leading-7 text-amber-100/85">
+        <div role="alert" className={`rounded-2xl border p-4 text-sm leading-7 ${statusSurface.warning}`}>
           تشغيل مصنع الفيديو معطّل من إعدادات الإدارة؛ لن ينشئ العامل طلبات جديدة حتى إعادة تفعيله.
         </div>
       )}
       {automationEnabled === true && aiEnabled === true && (
-        <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm leading-7 text-emerald-100/80">
+        <div className={`rounded-2xl border p-4 text-sm leading-7 ${statusSurface.success}`}>
           التوليد الآلي مفعّل. تُحفظ الفيديوهات في مكتبة ZIKR، وتُضاف مهام النشر إلى الطابور بعد اجتياز فحوص المصدر والصوت والمشهد والترجمة والحقوق؛ يتولى عامل النشر تنفيذها عندما يكون إعداد GitHub واعتماد القناة متاحين، دون خطوة موافقة بشرية بعد اجتياز QA.
         </div>
       )}
@@ -151,7 +152,7 @@ export default async function AdminHealthPage() {
       )}
 
       {!health.queuesAvailable.video && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-red-100/85">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/60">
           تعذر قراءة طابور توليد الفيديو. الرقم غير المتاح لا يُعرض كصفر.
         </div>
       )}
@@ -172,7 +173,7 @@ export default async function AdminHealthPage() {
         </header>
 
         {!health.github.statusesAvailable && !health.github.workflowsAvailable && (
-          <p role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm text-amber-100/80">
+          <p role="status" className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm text-brand-cream/60">
             تعذر قراءة حالة GitHub. لا تعتبر هذه الحالة نجاحًا أو فشلًا؛ راجع صلاحية GitHub dispatch token.
           </p>
         )}

@@ -70,7 +70,7 @@ export default async function AdminSecretsPage({
           className={`rounded-2xl border px-4 py-3 text-sm ${
             tone === "error"
               ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
-              : "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+              : "border-emerald-500/40 bg-emerald-500/10 text-brand-cream/60"
           }`}
         >
           {notice}
@@ -78,7 +78,7 @@ export default async function AdminSecretsPage({
       ) : null}
 
       {!keyPresent ? (
-        <section className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm leading-7 text-amber-100">
+        <section className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm leading-7 text-brand-cream/60">
           <p className="font-bold">التخزين المشفر غير مفعّل بعد.</p>
           <p>
             المفتاح <code className="rounded bg-black/30 px-1">{VAULT_KEY_ENV}</code> غير موجود في بيئة الاستضافة، لذلك

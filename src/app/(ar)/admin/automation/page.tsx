@@ -115,7 +115,7 @@ export default async function AdminAutomationPage() {
       </header>
 
       {unavailable.length > 0 ? (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-red-100/85">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/60">
           تعذر قراءة: {unavailable.join("، ")}. تم تعطيل حفظ الإعدادات حتى تعود القراءة.
         </div>
       ) : null}

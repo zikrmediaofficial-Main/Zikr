@@ -45,7 +45,7 @@ export default async function AdminNotificationsPage() {
           </article>;
         })}
         {!loaded ? (
-          <p role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-8 text-center text-sm text-red-100/85">تعذر قراءة التنبيهات من قاعدة البيانات. لا يعني ذلك عدم وجود تنبيهات.</p>
+          <p role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-8 text-center text-sm text-brand-cream/60">تعذر قراءة التنبيهات من قاعدة البيانات. لا يعني ذلك عدم وجود تنبيهات.</p>
         ) : rows.length === 0 ? (
           <p className="rounded-2xl border border-brand-gold/10 p-8 text-center text-sm text-brand-cream/40">لا توجد تنبيهات.</p>
         ) : null}

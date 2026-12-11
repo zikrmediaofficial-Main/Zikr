@@ -779,7 +779,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               <>
                 <Link
                   href="/admin/video/review"
-                  className="inline-flex items-center justify-center rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-sm font-semibold text-amber-200 hover:bg-amber-400/15"
+                  className="inline-flex items-center justify-center rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-sm font-semibold text-brand-cream/60 hover:bg-amber-400/15"
                 >
                   مراجعة الفيديوهات الجاهزة للاعتماد ({readiness.approvalPendingWithFile ?? readiness.approvalPending})
                 </Link>
@@ -870,7 +870,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm leading-6 text-red-200"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm leading-6 text-brand-cream/60"
         >
           {error}
         </div>
@@ -878,7 +878,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       {message && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm leading-6 text-emerald-200"
+          className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm leading-6 text-brand-cream/60"
         >
           {message}
         </div>
@@ -991,7 +991,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       {health.facebookAuthBlocked > 0 && (
         <div
           role="status"
-          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm leading-6 text-amber-200"
+          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm leading-6 text-brand-cream/60"
         >
           <p>
             يوجد {health.facebookAuthBlocked} عنصرًا قديمًا محجوبًا بسبب فشل اعتماد Facebook.
@@ -1015,7 +1015,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       {health.youtubeAuthBlocked > 0 && (
         <div
           role="status"
-          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm leading-6 text-amber-200"
+          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm leading-6 text-brand-cream/60"
         >
           <p>
             يوجد {health.youtubeAuthBlocked} عنصرًا متوقفًا بسبب اعتماد YouTube. إعادة ربط القناة تحفظ الاعتماد فقط؛ لا تستأنف الطابور تلقائيًا. بعد التحقق من صلاحية الرفع استخدم زر الاستئناف الصريح. العناصر الأقدم من نافذة النشر الحالية تظل محجوبة.
@@ -1297,7 +1297,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                     </td>
                     <td className="p-3 text-xs">
                       {item.videoApproval && !item.videoApproval.approved && (
-                        <div className="mb-2 space-y-1 rounded-lg border border-amber-400/20 bg-amber-400/5 p-2 text-amber-200">
+                        <div className="mb-2 space-y-1 rounded-lg border border-amber-400/20 bg-amber-400/5 p-2 text-brand-cream/60">
                           <p className="font-semibold">موقوف — فحوص الجودة الآلية غير مكتملة</p>
                           <p className="leading-5">{item.videoApproval.reason}</p>
                           {!!item.videoApproval.missingChecks.length && (
@@ -1368,7 +1368,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                 <div className="space-y-1 border-t border-brand-gold/10 pt-2 text-xs leading-5">
                   <p className="text-brand-cream/45">الموعد: <span dir="ltr">{item.scheduled_at ?? "فوري"}</span></p>
                   {item.videoApproval && !item.videoApproval.approved && (
-                    <div className="space-y-1 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-amber-200">
+                    <div className="space-y-1 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-brand-cream/60">
                       <p className="font-semibold">موقوف — فحوص الجودة الآلية غير مكتملة</p>
                       <p>{item.videoApproval.reason}</p>
                       {!!item.videoApproval.missingChecks.length && <p className="text-[11px]">الناقص: {item.videoApproval.missingChecks.map(key => QA_CHECK_LABELS[key] ?? key).join("، ")}</p>}
@@ -1405,7 +1405,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                 <Button variant="outline" size="sm" disabled={!publishedVideos.length || busy} onClick={togglePublishedSelection}>
                   {allPublishedSelected ? "إلغاء تحديد الكل" : "تحديد كل المنشورات"}
                 </Button>
-                <Button variant="outline" className="border-red-400/30 text-red-200 hover:bg-red-400/10" size="sm" disabled={!selectedPublished.length || busy} onClick={() => void deletePublished(selectedPublished, [...REMOTE_DELETE_PLATFORMS])}>
+                <Button variant="outline" className="border-red-400/30 text-brand-cream/60 hover:bg-red-400/10" size="sm" disabled={!selectedPublished.length || busy} onClick={() => void deletePublished(selectedPublished, [...REMOTE_DELETE_PLATFORMS])}>
                   حذف المحدد من المنصات ({selectedPublished.length})
                 </Button>
               </div>
@@ -1450,7 +1450,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="break-words font-bold text-brand-cream">{item.title}</h3>
-                      <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[11px] text-emerald-200">نُشر</span>
+                      <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[11px] text-brand-cream/60">نُشر</span>
                     </div>
                     <p className="mt-1 text-xs text-brand-cream/45">{item.content_type} · {new Date(item.published_at ?? item.created_at).toLocaleString("ar-EG")}</p>
                   </div>
@@ -1471,7 +1471,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                       <div key={platform} className="space-y-2 rounded-xl border border-brand-gold/10 bg-black/15 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-semibold text-brand-cream">{PLATFORM_LABELS[platform] ?? platform}</span>
-                          <span className={`rounded-full border px-2 py-1 text-[11px] ${deleted ? "border-slate-400/20 bg-slate-400/10 text-slate-300" : delivered ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-200" : "border-amber-400/20 bg-amber-400/10 text-amber-200"}`}>
+                          <span className={`rounded-full border px-2 py-1 text-[11px] ${deleted ? "border-slate-400/20 bg-slate-400/10 text-slate-300" : delivered ? "border-emerald-400/20 bg-emerald-400/10 text-brand-cream/60" : "border-amber-400/20 bg-amber-400/10 text-brand-cream/60"}`}>
                             {deleted ? "محذوف من المنصة" : delivered ? "منشور على المنصة" : "معرّف النشر غير متاح"}
                           </span>
                         </div>
@@ -1483,7 +1483,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                           {href && !deleted && <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-lg border border-brand-gold/15 px-3 py-2 text-xs text-brand-gold underline underline-offset-2">فتح المنشور</a>}
                           <Button
                             size="sm"
-                            variant="outline" className="border-red-400/30 text-red-200 hover:bg-red-400/10"
+                            variant="outline" className="border-red-400/30 text-brand-cream/60 hover:bg-red-400/10"
                             disabled={!hasSafeDeleteId || busy}
                             onClick={() => void deletePublished([item.id], [platform])}
                           >

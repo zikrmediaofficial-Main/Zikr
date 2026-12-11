@@ -48,13 +48,13 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
   return (
     <div className="space-y-7" dir="rtl">
       {data.unavailable.length ? (
-        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm leading-7 text-amber-100/80">
+        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm leading-7 text-brand-cream/60">
           بعض مصادر التحليلات غير متاحة حالياً: {data.unavailable.join("، ")}. لم يتم استبدالها بأرقام تقديرية أو أصفار غير مؤكدة.
         </div>
       ) : null}
 
       {data.partial.length ? (
-        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm leading-7 text-amber-100/80">
+        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm leading-7 text-brand-cream/60">
           أرقام هذه المصادر جزئية لأن الاستعلام بلغ حد الصفوف: {data.partial.join("، ")}. اعتبرها حدًا أدنى.
           {(data.sampleTotals.pageViews !== null || data.sampleTotals.auditEvents !== null || data.sampleTotals.videoRequests !== null) && (
             <span className="block mt-1 text-xs">
@@ -301,7 +301,7 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
             <p className="rounded-xl border border-sky-400/15 bg-sky-400/5 p-3 text-sky-100/70">
               مقياس المستخدمين النشطين يعتمد على حسابات نفذت إجراءً إدارياً مسجلاً خلال آخر 7 أيام، وليس على مجرد فتح الموقع.
             </p>
-            <p className="rounded-xl border border-emerald-400/15 bg-emerald-400/5 p-3 text-emerald-100/70">
+            <p className="rounded-xl border border-emerald-400/15 bg-emerald-400/5 p-3 text-brand-cream/60">
               مخطط توزيع المحتوى يقارن عدد السجلات فقط. راجع حالة النشر والمراجعة قبل اعتبار القسم مكتملاً.
             </p>
           </div>
