@@ -40,6 +40,20 @@ jobs:
       # numbers are comparable.
       # The sweep exits non-zero when it finds failures, which is the point of the gate and
       # not a reason to skip writing the baseline: the numbers are what we came for.
+      # Without a page list the sweep falls back to its built-in eight English pages, which is
+      # what the nightly measured until now: a baseline covering eight pages and calling itself
+      # the reference for seventy-eight. The list comes from the baseline it replaces, so the set
+      # never shrinks by accident and a new page joins it by being added there.
+      - name: Page list
+        run: |
+          set -euo pipefail
+          node -e '
+            const { readFileSync } = require("node:fs");
+            const baseline = JSON.parse(readFileSync("scripts/contrast-baseline.json", "utf8"));
+            const pages = Object.keys(baseline.pages);
+            if (pages.length === 0) { throw new Error("the baseline names no pages"); }
+            process.stdout.write("SWEEP_PAGES=" + pages.join(",") + "\n");
+          ' >> "$GITHUB_ENV"
       - name: Sweep the live site
         continue-on-error: true
         env:
