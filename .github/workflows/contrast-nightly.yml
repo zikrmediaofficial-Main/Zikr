@@ -32,9 +32,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --prod=false
       - run: npx playwright install --with-deps chromium
+      # The public domain sits behind Bot Fight Mode, which answers a GitHub runner with a
+      # challenge page: the first nightly attempt measured four elements on every page and
+      # called them clean. The Worker's own hostname has no challenge in front of it, and the
+      # preview URLs the pull-request gate measures are the same kind of host, so the two
+      # numbers are comparable.
       - name: Sweep the live site
         env:
-          SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
+          SWEEP_BASE_URL: https://zikr.mediaofficial.workers.dev
           SWEEP_JSON_OUT: /tmp/contrast-live.json
         run: node scripts/contrast-sweep.mjs
       - name: Write the baseline
