@@ -13,7 +13,7 @@ export type EnglishTitle = { title: string; description?: string };
 
 export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
   "/quran": {
-    title: "The Holy Quran | ZIKR",
+    title: "The Holy Quran",
     description:
       "Read and listen to the complete Quran: 114 surahs with tafsir and recitations by leading reciters.",
   },
@@ -22,7 +22,7 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     description: "Short, calm games that build memory, focus and sequencing for children.",
   },
   "/offline-library": {
-    title: "Offline Library | ZIKR",
+    title: "Offline Library",
     description: "Download the Quran, tafsir, hadith and adhkar so ZIKR works without a connection.",
   },
   "/about": {
@@ -34,7 +34,7 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     description: "A short guide to reading, listening, saving and searching across ZIKR.",
   },
   "/terms": {
-    title: "Terms of use | ZIKR",
+    title: "Terms of use",
     description: "The terms that govern the use of the ZIKR app and website.",
   },
 };
