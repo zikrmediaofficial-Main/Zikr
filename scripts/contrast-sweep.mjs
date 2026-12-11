@@ -83,6 +83,12 @@ const perPage = [];
 
 for (const path of PAGES) {
   const url = BASE + path;
+  // A page that navigates under the sweep destroys the execution context mid-evaluate and the
+  // whole run dies with "Execution context was destroyed". That happened on the deployed net on
+  // 2026-12-11: eleven of sixteen pages measured, the sweep crashed, no file was written, and the
+  // step reported it as unmeasured and passed. One retry after the page settles, then it is a real
+  // failure: a gate that dies on flake gets bypassed, and a gate that hides it protects nothing.
+  const measurePage = async () => {
   await page.goto(url, { waitUntil: "load", timeout: 60_000 });
   // Client-rendered sections (the video grid) mount after load. Wait for the text to stop
   // growing before measuring, so an empty paint is never mistaken for a clean page.
@@ -118,6 +124,20 @@ for (const path of PAGES) {
   const probe = Math.max(await page.evaluate(() => document.body.scrollHeight), collected.scrollHeight);
   const height = Math.min(MAX_HEIGHT, Math.max(900, probe + 40));
   await page.setViewportSize({ width: WIDTH, height });
+  return collected;
+  };
+  let collected;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      collected = await measurePage();
+      break;
+    } catch (error) {
+      if (attempt === 2) throw error;
+      console.warn(`[contrast] ${path}: ${error.message}; settling the page and retrying once`);
+      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+      await page.waitForTimeout(800);
+    }
+  }
   await page.waitForTimeout(600);
   collected = await page.evaluate(COLLECT);
   const buffer = await page.screenshot({ fullPage: false });
