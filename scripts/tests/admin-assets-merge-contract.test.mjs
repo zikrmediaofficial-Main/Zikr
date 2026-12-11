@@ -61,6 +61,12 @@ assert.match(
 assert.doesNotMatch(steps[merge].body, /cp -a "/, "the merge must never overwrite a file the public build emitted");
 assert.match(steps[merge].body, /exit "\$missing"/, "the merge must fail when an admin stylesheet did not arrive");
 
+// `-n` keeps the public copy of a name both builds emitted. That is only safe because the
+// name is a content hash, so the merge has to compare the bytes and fail on a difference
+// rather than let the public build's file answer the admin build's URL.
+assert.match(steps[merge].body, /cmp -s "\$RUNNER_TEMP\/admin-next\//, "the merge must compare a file both builds emitted instead of trusting the name");
+assert.match(steps[merge].body, /different content; -n kept the public copy/, "a same-name-different-content file must fail the merge loudly");
+
 // The deploy check that was missing: a stylesheet the panel actually asks for, fetched back
 // from the deployed Worker.
 assert.match(steps[proof].body, /_next\/static\/css\/\$name/, "the proof must fetch the admin stylesheet by name");

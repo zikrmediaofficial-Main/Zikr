@@ -233,6 +233,19 @@ jobs:
               missing=1
             fi
           done < "$RUNNER_TEMP/admin-css.txt"
+          # `-n` resolves a name both builds emitted by keeping the public copy, which is
+          # only safe because the name is a content hash. Prove that instead of assuming it:
+          # compare the bytes of every file that exists in both trees and fail on any
+          # difference. Same name, different content means the admin page would load the
+          # public build's file under the admin build's URL, which is the exact failure this
+          # step exists to prevent, only quieter.
+          while IFS= read -r relative; do
+            public_copy=".open-next/assets/_next/${relative#./}"
+            if [ -f "$public_copy" ] && ! cmp -s "$RUNNER_TEMP/admin-next/${relative#./}" "$public_copy"; then
+              echo "::error::$_next/${relative#./} exists in both builds with different content; -n kept the public copy and the admin page would load the wrong file"
+              missing=1
+            fi
+          done < <(cd "$RUNNER_TEMP/admin-next" && find . -type f)
           exit "$missing"
 
       # The build copies 76 MB of ffmpeg and a second copy of public/ into the server
