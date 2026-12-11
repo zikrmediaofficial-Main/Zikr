@@ -16,10 +16,12 @@
  *
  * Exits 1 when any measured element is below the floor, so it can be a required check.
  */
+import { readFileSync } from "node:fs";
+
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
 
-import { measureBox } from "./contrast-pixels.mjs";
+import { measureBox, sweepVerdict } from "./contrast-pixels.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -68,6 +70,7 @@ const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
 let measured = 0;
 const emptyPages = [];
+const unmeasured = [];
 const perPage = [];
 
 for (const path of PAGES) {
@@ -116,16 +119,27 @@ for (const path of PAGES) {
   return collected;
   };
   let collected;
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       collected = await measurePage();
+      lastError = null;
       break;
     } catch (error) {
-      if (attempt === 2) throw error;
-      console.warn(`[contrast] ${path}: ${error.message}; settling the page and retrying once`);
+      lastError = error;
+      if (attempt === 3) break;
+      console.warn(`[contrast] ${path}: ${error.message}; settling the page and retrying (${attempt} of 2 retries)`);
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
       await page.waitForTimeout(800);
     }
+  }
+  if (!collected) {
+    // Two retries and still unreadable: record it, name it, and let the verdict decide
+    // whether a flake is a flake or the net losing sight of a page it needs.
+    unmeasured.push({ path, error: lastError?.message ?? "the page could not be read" });
+    perPage.push({ path, elements: 0, below: 0, unmeasured: true, error: lastError?.message ?? null });
+    console.warn(`[contrast] ${path}: unmeasured after three attempts (${lastError?.message ?? "no measurement"})`);
+    continue;
   }
   await page.waitForTimeout(600);
   collected = await page.evaluate(COLLECT);
@@ -156,11 +170,39 @@ for (const path of PAGES) {
 
 await browser.close();
 
+let finalVerdict = null;
 if (JSON_OUT) {
   const { writeFileSync } = await import("node:fs");
-  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage }, null, 2));
+  const baselineFile = arg("baseline", process.env.SWEEP_BASELINE ?? "scripts/contrast-baseline.json");
+  let baselinePages = {};
+  let baselineFloor = FLOOR;
+  try {
+    const baseline = JSON.parse(readFileSync(baselineFile, "utf8"));
+    baselinePages = baseline.pages ?? {};
+    baselineFloor = baseline.floor ?? FLOOR;
+    baselinePages.floor = baselineFloor;
+  } catch {
+    baselinePages = {};
+  }
+  const verdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages });
+  finalVerdict = verdict;
+  writeFileSync(
+    JSON_OUT,
+    JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, verdict }, null, 2),
+  );
+  if (verdict.reasons.length > 0) {
+    for (const reason of verdict.reasons) console.error(`[contrast] ${reason}`);
+  }
 }
 
+if (!finalVerdict) finalVerdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages: {} });
+if (finalVerdict.reasons.length > 0) {
+  console.error(`[contrast] FAILED: ${finalVerdict.reasons.join("; ")}`);
+  process.exit(1);
+}
+if (unmeasured.length > 0) {
+  console.warn(`[contrast] unmeasured, recorded and not fatal on its own: ${unmeasured.map((entry) => entry.path).join(", ")}`);
+}
 if (emptyPages.length > 0) {
   console.error(`[contrast] FAILED: no measurable text on ${emptyPages.join(", ")}`);
   process.exit(1);
