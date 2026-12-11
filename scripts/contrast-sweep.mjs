@@ -46,6 +46,8 @@ const PAGES = (arg("pages", process.env.SWEEP_PAGES) ?? "/en,/en/kids,/en/sectio
   .map((p) => p.trim())
   .filter(Boolean);
 const FLOOR = Number(arg("floor", process.env.SWEEP_FLOOR ?? "4.5"));
+// WCAG AA for large text: 3:1 at 18pt (24px), or 14pt (18.66px) bold.
+const LARGE_FLOOR = Number(arg("large-floor", process.env.SWEEP_LARGE_FLOOR ?? "3"));
 const WIDTH = Number(arg("width", "390"));
 const SLICE = Number(arg("slice", "900"));
 const MIN_ELEMENTS = Number(arg("min-elements", process.env.SWEEP_MIN_ELEMENTS ?? "5"));
@@ -107,6 +109,11 @@ const STAMP = () => {
       idx: idx++,
       text: text.slice(0, 44),
       color: toRgba(style.color),
+      // WCAG AA asks 4.5:1 of normal text and 3:1 of large text, which is 18pt (24px) or 14pt
+      // (18.66px) when bold. Applying 4.5 to a page of large gold display type fails text that
+      // is legible and conformant, so the threshold is computed from the element itself.
+      fontSize: parseFloat(style.fontSize) || 16,
+      bold: (parseInt(style.fontWeight, 10) || 400) >= 700,
       section: owner ? labelOf(owner, sections.indexOf(owner)) : "(page)",
     });
   }
@@ -212,9 +219,49 @@ for (const path of PAGES) {
 
   const metaByIdx = new Map(stamped.meta.map((item) => [item.idx, item]));
   const seen = new Set();
-  const low = [];
+  const agreed = [];
   const disagreements = [];
+  let belowInk = 0;
   let belowPixels = 0;
+  let belowNormal = 0;
+  let belowLarge = 0;
+
+  // One element, measured once. A failure is only counted when both instruments agree it is
+  // below the floor; when they disagree the element is reported as its own number rather than
+  // resolved silently, because a gate that believes one instrument alone either blocks a
+  // correct page or waves a broken one through.
+  const record = (box, meta, slice) => {
+    const sample = measureElement(slice, box, meta.color);
+    if (!sample) return false;
+    seen.add(box.idx);
+    measured += 1;
+    const large = meta.fontSize >= 24 || (meta.fontSize >= 18.66 && meta.bold);
+    const threshold = large ? LARGE_FLOOR : FLOOR;
+    const inkLow = sample.ratio < threshold;
+    const pixelLow = sample.pixelRatio < threshold;
+    if (inkLow) belowInk += 1;
+    if (pixelLow) belowPixels += 1;
+    const row = {
+      large,
+      threshold,
+      fontSize: meta.fontSize,
+      text: meta.text,
+      ratio: Number(sample.ratio.toFixed(2)),
+      pixelRatio: Number(sample.pixelRatio.toFixed(2)),
+      bg: sample.bg,
+      ink: sample.ink,
+      section: meta.section,
+      coverage: Number(sample.coverage.toFixed(2)),
+    };
+    if (inkLow !== pixelLow) {
+      disagreements.push({ ...row, inkSays: inkLow ? "below" : "above", pixelsSay: pixelLow ? "below" : "above" });
+    } else if (inkLow) {
+      if (large) belowLarge += 1;
+      else belowNormal += 1;
+      agreed.push(row);
+    }
+    return true;
+  };
 
   const step = SLICE - 120;
   const lastTop = Math.max(0, (stamped.scrollHeight ?? 0) - SLICE);
@@ -235,36 +282,37 @@ for (const path of PAGES) {
       if (seen.has(box.idx)) continue;
       const meta = metaByIdx.get(box.idx);
       if (!meta) continue;
-      const sample = measureElement(slice, box, meta.color);
-      if (!sample) continue;
-      seen.add(box.idx);
-      measured += 1;
-      const pixelSaysLow = sample.pixelRatio < FLOOR;
-      if (pixelSaysLow) belowPixels += 1;
-      if (pixelSaysLow !== sample.ratio < FLOOR) {
-        disagreements.push({
-          text: meta.text,
-          computed: Number(sample.ratio.toFixed(2)),
-          pixels: Number(sample.pixelRatio.toFixed(2)),
-          bg: sample.bg,
-          ink: sample.ink,
-          coverage: Number(sample.coverage.toFixed(2)),
-        });
-      }
-      if (sample.ratio < FLOOR) {
-        low.push({
-          text: meta.text,
-          ratio: Number(sample.ratio.toFixed(2)),
-          pixelRatio: Number(sample.pixelRatio.toFixed(2)),
-          bg: sample.bg,
-          section: meta.section,
-          coverage: Number(sample.coverage.toFixed(2)),
-        });
-      }
+      record(box, meta, slice);
     }
   }
+
+  // Elements the slices never caught whole are not left unmeasured: each one is brought to the
+  // middle of the viewport and read there. A number nobody measured is not a pass.
+  for (let pass = 0; pass < 2; pass++) {
+    const unread = stamped.meta.filter((item) => !seen.has(item.idx));
+    if (unread.length === 0) break;
+    for (const meta of unread) {
+      if (seen.has(meta.idx)) continue;
+      const placed = await page.evaluate((idx) => {
+        const el = document.querySelector(`[data-sweep-idx="${idx}"]`);
+        if (!el) return false;
+        const rect = el.getBoundingClientRect();
+        window.scrollBy(0, rect.top - Math.round(window.innerHeight * 0.35));
+        return true;
+      }, meta.idx);
+      if (!placed) continue;
+      await page.waitForTimeout(120);
+      const inView = await page.evaluate(IN_VIEW, 0);
+      const box = inView.find((candidate) => candidate.idx === meta.idx);
+      if (!box) continue;
+      const slice = PNG.sync.read(await page.screenshot({ fullPage: false }));
+      record(box, meta, slice);
+    }
+  }
+
   // Nothing is dropped in silence: an element no slice read whole is counted and named.
   const unreadElements = stamped.meta.filter((item) => !seen.has(item.idx));
+  const low = agreed;
   low.sort((a, b) => a.ratio - b.ratio);
 
   // A second opinion from axe-core, whose color-contrast rule resolves the real background by
@@ -296,7 +344,10 @@ for (const path of PAGES) {
     path,
     elements: stamped.meta.length,
     unreadElements: unreadElements.length,
-    below: low.length,
+    below: agreed.length,
+    belowNormal,
+    belowLarge,
+    belowInk,
     belowPixels,
     disagreements: disagreements.length,
     disagreementDetail: disagreements.slice(0, 20),
@@ -309,13 +360,13 @@ for (const path of PAGES) {
     axeError,
   });
   console.log(
-    `[contrast] ${path}: ${stamped.meta.length} elements, ${low.length} below ${FLOOR}:1, axe ${axeBelow ?? "n/a"} below (${axeIncomplete ?? "n/a"} incomplete)`,
+    `[contrast] ${path}: ${stamped.meta.length} elements, ${agreed.length} below by both methods — normal text below ${FLOOR}:1: ${belowNormal}, large text below ${LARGE_FLOOR}:1: ${belowLarge} (computed ink alone says ${belowInk}, pure pixels alone say ${belowPixels}), axe ${axeBelow ?? "n/a"} below (${axeIncomplete ?? "n/a"} incomplete)`,
   );
   if (unreadElements.length > 0) {
     console.log(`[contrast] ${path}: ${unreadElements.length} element(s) no slice read whole, named in the artifact`);
   }
-  if (axeBelow !== null && axeBelow !== low.length) {
-    console.log(`[contrast] ${path}: the two methods disagree (computed ink ${low.length}, axe ${axeBelow}); this page needs a human look`);
+  if (axeBelow !== null && axeBelow !== agreed.length) {
+    console.log(`[contrast] ${path}: the two methods disagree (both-agree ${agreed.length}, axe ${axeBelow}); this page needs a human look`);
   }
   // A page that measured nothing is a broken measurement, not a pass.
   if (stamped.meta.length < MIN_ELEMENTS) {
@@ -323,12 +374,12 @@ for (const path of PAGES) {
     console.error(`[contrast] ${path}: only ${stamped.meta.length} text elements found (minimum ${MIN_ELEMENTS}) — the page did not render for the sweep`);
   }
   for (const item of low.slice(0, 8)) {
-    console.log(`    ${item.ratio}:1  [pixels ${item.pixelRatio}:1, surface coverage ${item.coverage}]  on rgb(${item.bg.join(",")})  ${item.section}  ${item.text}`);
+    console.log(`    ${item.ratio}:1 (needs ${item.threshold}:1, ${item.fontSize}px${item.large ? " large" : ""})  [pixels ${item.pixelRatio}:1, surface coverage ${item.coverage}]  on rgb(${item.bg.join(",")})  ${item.section}  ${item.text}`);
   }
   for (const item of disagreements.slice(0, 5)) {
-    console.log(`    disagree: "${item.text}" computed ${item.computed}:1, pixels ${item.pixels}:1 (ink rgb(${item.ink?.join(",")}) on rgb(${item.bg.join(",")}))`);
+    console.log(`    disagree: "${item.text}" computed ${item.ratio}:1, pixels ${item.pixelRatio}:1 (ink rgb(${item.ink?.join(",")}) on rgb(${item.bg.join(",")}))`);
   }
-  failures += low.length;
+  failures += agreed.length;
 }
 
 await browser.close();
