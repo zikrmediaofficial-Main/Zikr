@@ -274,6 +274,45 @@ jobs:
           fi
           echo "GEMINI_API_KEY is set on the zikr worker."
 
+      # The /videos page renders the channel's videos from youtube_feed_cache, and
+      # getYoutubeChannelFeed fails closed: with no API key or channel id it returns
+      # configured:false and renders nothing, so that cache froze on 2026-12-04 while
+      # the channel kept publishing (12-09 22:18, 12-09 22:30, 12-10 04:31,
+      # 12-10 06:01, 12-10 16:01, 12-11 04:31 in its own feed). The key is the repo
+      # secret the social insights job already uses; the channel id is the one stored
+      # in youtube_sync_state.
+      - name: Provision the YouTube feed
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "Cloudflare secrets are not set; skipping the YouTube feed key."
+            exit 0
+          fi
+          if [ -z "${YOUTUBE_API_KEY:-}" ]; then
+            echo "::error::YOUTUBE_API_KEY is not set, so /videos renders no channel videos."
+            exit 1
+          fi
+          jq -n --arg v "$YOUTUBE_API_KEY" '{name:"YOUTUBE_API_KEY",text:$v,type:"secret_text"}' > /tmp/youtube-key.json
+          jq -n --arg v "UCIq_kU6XE1WuEmQXKaGF6ow" '{name:"YOUTUBE_CHANNEL_ID",text:$v,type:"secret_text"}' > /tmp/youtube-channel.json
+          for f in /tmp/youtube-key.json /tmp/youtube-channel.json; do
+            name=$(jq -r .name "$f")
+            curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data @"$f" > /tmp/youtube-response.json
+            if ! jq -e '.success == true' /tmp/youtube-response.json > /dev/null; then
+              echo "::error::The worker did not accept $name."
+              jq -r '.errors[]?.message' /tmp/youtube-response.json
+              exit 1
+            fi
+            echo "$name is set on the zikr worker."
+          done
+          rm -f /tmp/youtube-key.json /tmp/youtube-channel.json /tmp/youtube-response.json
+
       # Prove the public Worker is serving the commit this run built. On 2026-12-09 the
       # deploy step exited zero without uploading anything (the OpenNext wrapper turned
       # --message into a positional entry point, and tee hid the exit code), so the site
