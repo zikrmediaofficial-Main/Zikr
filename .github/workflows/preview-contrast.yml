@@ -96,9 +96,11 @@ jobs:
           import json, os
           wanted = ("SUPABASE_SERVICE_ROLE_KEY", "GEMINI_API_KEY", "YOUTUBE_API_KEY")
           pairs = [{"name": k, "text": os.environ.get(k, ""), "type": "secret_text"} for k in wanted]
-          print(json.dumps([p for p in pairs if p["text"]]))
+          # The bulk endpoint takes an object with a `secrets` array; a bare array is
+          # rejected with "Could not parse request body".
+          print(json.dumps({"secrets": [p for p in pairs if p["text"]]}))
           PY
-          if [ "$(jq 'length' /tmp/preview-secrets.json)" != "0" ]; then
+          if [ "$(jq '.secrets | length' /tmp/preview-secrets.json)" != "0" ]; then
             curl -sS -X PUT \
               "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$worker/secrets" \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
