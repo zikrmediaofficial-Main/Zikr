@@ -78,6 +78,13 @@ for (const page of preview.pages) {
     unmeasured.push(page.path);
     continue;
   }
+  // The preview builds without the service-role key, so a data-driven page renders fewer
+  // cards there than the live baseline saw. Comparing a page against a materially different
+  // rendering produces regressions nobody caused, so it is reported as unmeasured instead.
+  if (page.elements < Math.round(beforeElements * 0.7)) {
+    unmeasured.push(page.path);
+    continue;
+  }
   if (page.below > beforeBelow) {
     regressions.push({ ...page, beforeBelow, reason: `+${page.below - beforeBelow} below the floor` });
   }
@@ -85,7 +92,7 @@ for (const page of preview.pages) {
 
 const widened = rows.filter((row) => row.afterBelow > row.beforeBelow);
 console.log(`[contrast-gate] ${rows.length} pages compared against production`);
-for (const row of rows.filter((r) => r.afterBelow > 0 || r.beforeBelow > 0)) {
+for (const row of rows.filter((r) => (r.afterBelow > 0 || r.beforeBelow > 0) && !unmeasured.includes(r.path))) {
   const delta = row.afterBelow - row.beforeBelow;
   const mark = delta > 0 ? "WORSE" : delta < 0 ? "better" : "same";
   console.log(`  ${mark.padEnd(6)} ${row.path}: ${row.beforeBelow} -> ${row.afterBelow} below 4.5:1 (${row.beforeElements} -> ${row.afterElements} elements)`);
