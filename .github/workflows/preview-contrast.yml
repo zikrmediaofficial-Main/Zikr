@@ -94,6 +94,24 @@ jobs:
             echo "In scope: $pages"
           fi
 
+      # The newest nightly measurement of the live site. Without it the gate falls back to the
+      # committed file, which is better than nothing but goes stale.
+      - name: Fetch the production baseline
+        if: steps.scope.outputs.pages != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          run_id=$(gh run list --workflow contrast-nightly.yml --status success --limit 1 \
+            --json databaseId --jq '.[0].databaseId')
+          if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
+            echo "::warning::No successful nightly baseline run yet; falling back to the committed file."
+            exit 0
+          fi
+          gh run download "$run_id" -n contrast-baseline -D /tmp/baseline
+          echo "Baseline from run $run_id."
+
       - name: Pixel contrast sweep, this branch
         if: steps.scope.outputs.pages != ''
         continue-on-error: true
@@ -109,4 +127,5 @@ jobs:
         if: steps.scope.outputs.pages != ''
         env:
           SWEEP_PREVIEW_JSON: /tmp/contrast-preview.json
+          SWEEP_BASELINE: /tmp/baseline/contrast-baseline.json
         run: node scripts/contrast-gate.mjs
