@@ -9,6 +9,8 @@ on:
       - "scripts/jobs/social-publishing.ts"
       - "scripts/run-background-jobs.ts"
       - "src/features/social/services/youtube-post-insights.ts"
+      - "src/features/social/services/youtube-public-metrics.ts"
+      - "scripts/verify-social-measurement-freshness.mjs"
       - "src/features/social/services/social-insights-scan-cursor.ts"
       - "src/features/social/services/facebook-reels-insights.ts"
       - "src/features/social/integrations/facebook.ts"
@@ -78,6 +80,13 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: pnpm background:jobs
+
+      # Two silent stalls cost six days: insight capture stopped on 8 Dec and the YouTube
+      # profile row froze on 4 Dec, and no step noticed. This is the step that notices.
+      - name: Assert social measurement is fresh
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: node scripts/verify-social-measurement-freshness.mjs
 
       - name: Report completion
         if: always()

@@ -1,4 +1,5 @@
 import { syncYoutubePublishedPostInsights } from "../../src/features/social/services/youtube-post-insights";
+import { refreshYoutubePublicProfile } from "../../src/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { syncFacebookReelsInsights } from "../../src/features/social/services/facebook-reels-insights";
 import { getFacebookPageProfile } from "../../src/features/social/integrations/facebook";
@@ -91,9 +92,17 @@ export async function syncSocialInsights() {
     return { configured: false, candidates: 0, fetched: 0, updated: 0, failed: 1 };
   });
 
-  if (insights.updated > 0) {
+  if (insights.updated > 0 || insights.failed > 0) {
     console.log("[social-worker] YouTube public post statistics synced:", JSON.stringify(insights));
   }
+
+  // The channel profile row is refreshed on its own path: it used to live behind the
+  // Data API and froze on 4 Dec while the Facebook row kept syncing.
+  const youtubeProfile = await refreshYoutubePublicProfile().catch((error: unknown) => {
+    console.error("[social-worker] YouTube profile refresh failed:", error instanceof Error ? error.message : error);
+    return { subscribers: null, synced: false };
+  });
+  console.log("[social-worker] YouTube profile sync:", JSON.stringify(youtubeProfile));
 
   const facebookProfileFailed = getFacebookProfileSyncFailureCount({
     configured: facebookProfileSync.configured,
