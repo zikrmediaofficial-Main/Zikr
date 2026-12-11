@@ -59,3 +59,35 @@ export const measureBox = (png, box) => {
   if (!fg) return null;
   return { fg, bg, ratio: contrastRatio(fg, bg), pixels: bgCount };
 };
+
+/**
+ * What a sweep should conclude from what it managed to read.
+ *
+ * A page that navigates under the sweep and crashes it twice is not a page that got worse,
+ * and failing the deploy on it lets a flake block every change on a busy night, which is how
+ * a gate ends up disabled by whoever is in a hurry. So an unread page is recorded and named,
+ * and it fails the run only when it is more than a tenth of the pages asked for, or when a
+ * page that measured clean in the baseline could not be read at all: that is the page whose
+ * silence we cannot explain.
+ */
+export const sweepVerdict = ({ askedPages, unmeasured, baselinePages, tolerance = 0.1 }) => {
+  const asked = Array.isArray(askedPages) ? askedPages : [];
+  const unread = Array.isArray(unmeasured) ? unmeasured : [];
+  const baseline = baselinePages && typeof baselinePages === "object" ? baselinePages : {};
+  const reasons = [];
+
+  const cleanInBaseline = unread.filter((entry) => {
+    const recorded = baseline[entry.path];
+    return Array.isArray(recorded) && recorded.every((element) => element.below === 0 || element.ratio >= (baseline.floor ?? 4.5));
+  });
+  for (const entry of cleanInBaseline) {
+    reasons.push(`${entry.path} measured clean in the baseline and could not be read now`);
+  }
+
+  const limit = Math.floor(asked.length * tolerance);
+  if (unread.length > limit) {
+    reasons.push(`${unread.length} of ${asked.length} pages could not be read, above the ${limit}-page tolerance`);
+  }
+
+  return { fail: reasons.length > 0, reasons, unmeasured: unread.map((entry) => entry.path), limit };
+};

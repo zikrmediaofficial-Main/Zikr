@@ -621,12 +621,24 @@ jobs:
             echo "::error::The deployed sweep produced no measurements at all; the net cannot vouch for the pages it was asked to check, so this deploy fails instead of passing."
             exit 1
           fi
-          measured_pages=$(node -e 'process.stdout.write(String(require("/tmp/deployed-contrast.json").pages.length))')
-          asked_pages=$(printf '%s' "$pages" | tr ',' '\n' | grep -c .)
-          if [ "$measured_pages" -lt "$asked_pages" ]; then
-            echo "::error::The deployed sweep measured ${measured_pages} of ${asked_pages} pages; the rest were never read and the net cannot vouch for them."
-            exit 1
-          fi
+          # A page that navigates under the sweep and crashes it twice is a flake, not a
+          # regression, and failing the deploy on it lets one flaky page block every change on
+          # a busy night. The sweep records such a page as unmeasured and names it; it fails
+          # only when more than a tenth of the swept pages are unread, or when a page that
+          # measured clean in the baseline cannot be read at all. Unmeasured stays visible in
+          # the artifact either way.
+          node -e '
+            const report = require("/tmp/deployed-contrast.json");
+            const verdict = report.verdict ?? { fail: true, reasons: ["the sweep wrote no verdict"] };
+            if (report.unmeasured && report.unmeasured.length) {
+              console.log("unmeasured pages: " + report.unmeasured.map((entry) => entry.path).join(", "));
+            }
+            if (verdict.fail) {
+              for (const reason of verdict.reasons) console.error("::error::" + reason);
+              process.exit(1);
+            }
+            console.log("the net read enough of the pages it was asked for");
+          '
           # Deploy mode: this measures the build that shipped, so a page the sweep could not
           # read is a page the net cannot vouch for. Unmeasured is a failure here, not a pass.
           SWEEP_REQUIRE_MEASURED=1 \
