@@ -165,7 +165,7 @@ assert.ok(videoWorker.includes("return isVideoAiPlanningEnabled();"), "the video
 assert.equal(resolveRenderDuration(0, 20), 20, "invalid audio duration must fall back to the requested target duration");
 assert.throws(
   () => resolveRenderDuration(59.3, 20),
-  /59.3s > 60.0s max/,
+  /60\.1 ثانية مع نهايته، والحد الأقصى 60\.0/,
   "content that cannot fit within the supported 60-second format must fail explicitly rather than be truncated",
 );
 
@@ -173,12 +173,12 @@ assert.ok(Math.abs(resolveRenderDuration(119, 120, 135) - 119.8) < 0.001,
   "the server-authorized Hady programme may preserve a reviewed two-minute narration");
 assert.throws(
   () => resolveRenderDuration(135, 120, 135),
-  /135.0s > 135.0s max/,
+  /135\.8 ثانية مع نهايته، والحد الأقصى 135\.0/,
   "Hady narration beyond the approved ceiling must fail rather than be truncated",
 );
 assert.throws(
   () => resolveRenderDuration(119, 120, 134),
-  /119.0s > 60.0s max/,
+  /119\.8 ثانية مع نهايته، والحد الأقصى 60\.0/,
   "only the exact server-authorized programme ceiling may exceed the standard short limit",
 );
 

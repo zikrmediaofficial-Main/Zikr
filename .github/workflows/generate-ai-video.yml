@@ -81,7 +81,6 @@ jobs:
       AUTO_VIDEO_SECONDS: "25"
       # Every generated video must pass snapshot-bound automated QA; Kids-suitable videos also require the strict automated Kids QA before public publishing and Kids-section cross-listing. No routine human approval hold is used.
       BACKGROUND_JOB_TARGET: "videos"
-      VIDEO_TEMPLATE_VERSION: "2026-11-06-composition-sync-v8"
       VIDEO_OUTPUT_CRF: "17"
       VIDEO_AUDIO_BITRATE: "192k"
       VERIFY_VIDEO_RUNTIME_TOOLS: "true"

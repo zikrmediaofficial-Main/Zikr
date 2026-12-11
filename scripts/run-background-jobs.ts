@@ -11,6 +11,8 @@ import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../src/feature
 import { supabaseServerAdminRequest } from "../src/lib/supabase/admin-rest";
 import { notifyNewQueueFailures } from "./jobs/admin-queue-alerts";
 import { planOccasionReminderDeliveries } from "../src/features/occasions/services/occasion-reminder-delivery";
+import { parseVideoPublishDefaults } from "../src/features/videos/services/video-publish-defaults";
+import { parseVideoAutomationDefaults } from "../src/features/videos/services/video-automation-defaults";
 type VideoAutomationRunNow = {
   requestedAt: string;
   requestId?: string | null;
@@ -73,13 +75,40 @@ function cairoDateKey(value: Date): string {
 
 async function getVideoAutomationSettings(): Promise<VideoAutomationSettings> {
   const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown }>>(
-    "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_automation_batch_size,video_automation_ai_enabled,video_automation_auto_publish,video_automation_daily_target,video_automation_daily_target_override_date,video_automation_daily_target_override_value,video_automation_ai_attempts_per_run,video_automation_video_seconds,video_automation_run_now,video_custom_spaces)&select=key,value",
+    "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_automation_batch_size,video_automation_ai_enabled,video_automation_auto_publish,video_automation_daily_target,video_automation_daily_target_override_date,video_automation_daily_target_override_value,video_automation_ai_attempts_per_run,video_automation_video_seconds,video_automation_run_now,video_custom_spaces,video_look_defaults,video_audio_defaults,video_publish_defaults,video_automation_defaults)&select=key,value",
   ).catch((error) => {
     console.error("[background-jobs] Could not read Admin video settings; video automation will remain disabled:", error);
     return [];
   });
 
   const values = Object.fromEntries((rows ?? []).map((row) => [row.key, row.value]));
+  // The look defaults are the only settings the worker reads as one JSON document;
+  // the renderer validates them again with the same parser it uses for a per-video
+  // block, so a hand-edited row cannot reach the render unchecked.
+  if (values.video_look_defaults && typeof values.video_look_defaults === "object") {
+    process.env.VIDEO_LOOK_DEFAULTS = JSON.stringify(values.video_look_defaults);
+  }
+  // The audio defaults are validated by the worker with the same parser the route uses,
+  // so a hand-edited row cannot put an unknown voice or reciter into a render.
+  if (values.video_audio_defaults && typeof values.video_audio_defaults === "object") {
+    process.env.VIDEO_AUDIO_DEFAULTS = JSON.stringify(values.video_audio_defaults);
+  }
+  // The publishing default narrows how automatic uploads are published. The environment
+  // variable stays the fallback, so a deployment that sets it deliberately is not
+  // silently overridden by an empty row.
+  // Programme, promo cadence, timezone and publish cutoff: the row wins, the environment
+  // stays the fallback, and the parser has already refused anything the worker cannot use.
+  const automationDefaults = parseVideoAutomationDefaults(values.video_automation_defaults);
+  if (automationDefaults) {
+    process.env.DAILY_VIDEO_PROGRAM = automationDefaults.program;
+    process.env.PROMO_VIDEO_WEEKLY_TARGET = String(automationDefaults.promoWeeklyTarget);
+    process.env.PROMO_VIDEO_TIMEZONE = automationDefaults.promoTimeZone;
+    if (automationDefaults.socialPublishAfter) {
+      process.env.SOCIAL_PUBLISH_AFTER = automationDefaults.socialPublishAfter;
+    }
+  }
+  const publishDefaults = parseVideoPublishDefaults(values.video_publish_defaults);
+  if (publishDefaults) process.env.YOUTUBE_UPLOAD_PRIVACY = publishDefaults.uploadPrivacy;
   if (Array.isArray(values.video_custom_spaces)) {
     process.env.HF_VIDEO_CUSTOM_SPACES = JSON.stringify(values.video_custom_spaces);
   } else if (typeof values.video_custom_spaces === "string" && values.video_custom_spaces.trim()) {

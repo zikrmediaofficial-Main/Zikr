@@ -1,4 +1,5 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
+import { quranVideoReciterLabel } from "@/features/videos/services/quran-reciter";
 import { getServerEnv } from "@/lib/env";
 import { PRIMARY_STORY_SOURCES } from "@/features/stories/data/fallback";
 
@@ -80,6 +81,7 @@ const QURAN_BASE = "https://quran.com";
 const HADITH_BASE = "https://sunnah.com";
 const SITE_BASE = getServerEnv().NEXT_PUBLIC_SITE_URL;
 const QURAN_VIDEO_RECITER_CODE = process.env.QURAN_VIDEO_RECITER_CODE?.trim() || "alafasy";
+
 const QURAN_AYAH_AUDIO_RECITER_CODE = process.env.QURAN_AYAH_AUDIO_RECITER_CODE?.trim() || "alafasy";
 const QURAN_AYAH_AUDIO_BASE_URL =
   process.env.QURAN_AYAH_AUDIO_BASE_URL?.trim() || "https://verses.quran.com/Alafasy/mp3";
@@ -141,7 +143,7 @@ async function quranSource(
     category: "quran",
     title: `آية من سورة ${surahName}`,
     text,
-    sourceLabel: `القرآن الكريم — سورة ${surahName}، الآية ${ayahNumber} — تلاوة ${reciter.name_ar || QURAN_VIDEO_RECITER_CODE}`,
+    sourceLabel: `القرآن الكريم — سورة ${surahName}، الآية ${ayahNumber} — ${quranVideoReciterLabel({ configuredCode: QURAN_VIDEO_RECITER_CODE, databaseName: reciter.name_ar, databaseCode: reciter.code })}`,
     sourceUrl: `${QURAN_BASE}/${surahId}/${ayahNumber}`,
     audioUrl: exactAyahAudioUrl,
   };

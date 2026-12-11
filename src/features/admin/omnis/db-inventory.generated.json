@@ -859,6 +859,34 @@
    ]
   },
   {
+   "path": "/api/admin/video/audio-defaults",
+   "methods": [
+    "GET",
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/automation-defaults",
+   "methods": [
+    "GET",
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/look-defaults",
+   "methods": [
+    "GET",
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/publish-defaults",
+   "methods": [
+    "GET",
+    "POST"
+   ]
+  },
+  {
    "path": "/api/admin/video/templates",
    "methods": [
     "GET",

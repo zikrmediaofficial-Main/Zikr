@@ -1,4 +1,10 @@
 import assert from "node:assert/strict";
+import {
+  parseVideoAudioDefaults,
+  videoAudioVoiceAllowedForCategory,
+} from "../../src/features/videos/services/video-audio-defaults";
+import { parseVideoPublishDefaults } from "../../src/features/videos/services/video-publish-defaults";
+import { parseVideoAutomationDefaults } from "../../src/features/videos/services/video-automation-defaults";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   isVideoTemplateAssetAllowedForAudience,
@@ -270,7 +276,12 @@ assert.match(worker, /source_hash: rendered\.sourceHash/);
 assert.match(worker, /content_hash: rendered\.contentHash/);
 assert.match(worker, /template_version: rendered\.templateVersion/);
 assert.match(worker, /templateVersion,\s*resolution: width \+ "x" \+ height/);
-assert.match(worker, /template: boundTemplate\?\.config/);
+assert.match(worker, /template: compositionTemplate/);
+assert.match(
+  worker,
+  /const compositionTemplate =[\s\S]{0,400}boundTemplate\?\.config/,
+  "the pinned template config must still reach resolveVideoComposition, now through the composed template",
+);
 assert.match(worker, /boundTemplate\?\.config\.audioPolicy === "verified-audio-only"/);
 assert.match(worker, /!isTemplatePreview[\s\S]*verified-audio-only/);
 assert.match(worker, /templateIdentity = `\$\{template\.slug\}@\$\{version\.version\}`/);
@@ -312,3 +323,108 @@ assert.match(types, /activate_video_template_version:/);
 
 await import("./video-template-selection.test");
 console.log("✅ Video Template Studio and automated binding contracts passed.");
+
+// Audio defaults: a row he edits, read by the runner, validated before it can reach a render.
+{
+  const registry = readFileSync("src/features/admin/config/settings-registry.ts", "utf8");
+  const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
+  const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+  assert.ok(registry.includes('key: "video_audio_defaults"'), "the audio default must be a registered admin setting");
+  assert.ok(runner.includes("video_audio_defaults"), "the background-jobs runner must read the audio default");
+  assert.ok(runner.includes("process.env.VIDEO_AUDIO_DEFAULTS"), "the runner must hand the audio default to the worker");
+  assert.ok(worker.includes("videoAudioDefaultVoice(videoAudioDefaults(), request.category)"),
+    "the worker must fall back to the saved voice for the category");
+  assert.ok(worker.includes("videoAudioDefaultReciterCode(videoAudioDefaults())"),
+    "the worker must honour a pinned reciter instead of rotating");
+}
+
+// A saved default that the render's own voice policy would reject is dropped, so a bad
+// row cannot turn every render of that category into a failure.
+assert.equal(parseVideoAudioDefaults({ categories: { quran: { voiceProfile: "documentary_male_msa" } } }), null);
+assert.deepEqual(
+  parseVideoAudioDefaults({ categories: { hadith: { voiceProfile: "hadith_male_msa" } } }),
+  { categories: { hadith: { voiceProfile: "hadith_male_msa" } }, quranReciter: "rotate" },
+);
+assert.equal(videoAudioVoiceAllowedForCategory("dua", "documentary_male_msa"), true);
+assert.equal(videoAudioVoiceAllowedForCategory("dua", "hadith_male_msa"), false);
+assert.equal(videoAudioVoiceAllowedForCategory("quran", "quran_reciter"), true);
+assert.equal(videoAudioVoiceAllowedForCategory("quran", "levant_male_story"), false);
+assert.equal(parseVideoAudioDefaults({ quranReciter: "not-a-reciter" }), null,
+  "an unknown reciter leaves nothing worth saving, so the row is rejected outright");
+
+// Publishing default: a row he owns, with the environment as the fallback.
+{
+  const registry = readFileSync("src/features/admin/config/settings-registry.ts", "utf8");
+  const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
+  assert.ok(registry.includes('key: "video_publish_defaults"'), "the publish default must be a registered admin setting");
+  assert.ok(runner.includes("video_publish_defaults"), "the runner must read the publish default row");
+  assert.ok(
+    runner.includes("process.env.YOUTUBE_UPLOAD_PRIVACY = publishDefaults.uploadPrivacy"),
+    "the runner must hand the saved privacy to the publisher, keeping the env as fallback",
+  );
+}
+assert.deepEqual(parseVideoPublishDefaults({ uploadPrivacy: "UNLISTED" }), { uploadPrivacy: "unlisted" });
+assert.deepEqual(parseVideoPublishDefaults({ uploadPrivacy: "private" }), { uploadPrivacy: "private" });
+assert.equal(parseVideoPublishDefaults({ uploadPrivacy: "everyone" }), null, "an unknown privacy is refused, not defaulted");
+assert.equal(parseVideoPublishDefaults({}), null);
+assert.equal(parseVideoPublishDefaults(null), null);
+
+// Automation defaults: programme, promo cadence, timezone and publish cutoff.
+{
+  const registry = readFileSync("src/features/admin/config/settings-registry.ts", "utf8");
+  const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
+  assert.ok(registry.includes('key: "video_automation_defaults"'), "the automation defaults must be a registered admin setting");
+  for (const envKey of [
+    "process.env.DAILY_VIDEO_PROGRAM = automationDefaults.program",
+    "process.env.PROMO_VIDEO_WEEKLY_TARGET = String(automationDefaults.promoWeeklyTarget)",
+    "process.env.PROMO_VIDEO_TIMEZONE = automationDefaults.promoTimeZone",
+    "process.env.SOCIAL_PUBLISH_AFTER = automationDefaults.socialPublishAfter",
+  ]) {
+    assert.ok(runner.includes(envKey), `the runner must hand ${envKey.split("=")[0].trim()} to the worker`);
+  }
+}
+assert.deepEqual(
+  parseVideoAutomationDefaults({
+    program: "quran-adhkar-series",
+    promoWeeklyTarget: 2,
+    promoTimeZone: "Africa/Cairo",
+    socialPublishAfter: "2026-12-01T20:00:00Z",
+  }),
+  {
+    program: "quran-adhkar-series",
+    promoWeeklyTarget: 2,
+    promoTimeZone: "Africa/Cairo",
+    socialPublishAfter: "2026-12-01T20:00:00.000Z",
+  },
+);
+// A programme the worker does not implement would make a batch produce nothing at all,
+// so it is refused instead of stored.
+assert.equal(
+  parseVideoAutomationDefaults({ program: "ramadan-series", promoWeeklyTarget: 2, promoTimeZone: "Africa/Cairo" }),
+  null,
+  "an unknown programme must be refused rather than silently producing nothing",
+);
+assert.equal(
+  parseVideoAutomationDefaults({ program: "all-types", promoWeeklyTarget: 2, promoTimeZone: "Mars/Base" }),
+  null,
+  "an unknown timezone must be refused",
+);
+assert.equal(
+  parseVideoAutomationDefaults({ program: "all-types", promoWeeklyTarget: 2, promoTimeZone: "Africa/Cairo", socialPublishAfter: "not-a-date" }),
+  null,
+  "an unparseable publish cutoff must be refused",
+);
+assert.equal(
+  parseVideoAutomationDefaults({ program: "all-types", promoWeeklyTarget: 99, promoTimeZone: "Africa/Cairo" })?.promoWeeklyTarget,
+  2,
+  "the weekly promo target is clamped to the campaign maximum",
+);
+
+// The workflow must not carry the dead renderer-version line.
+const workflow = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
+assert.ok(!workflow.includes("VIDEO_TEMPLATE_VERSION"), "the workflow must not set a value no code reads");
+const workerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.ok(
+  workerSource.includes("const VIDEO_TEMPLATE_VERSION = CURRENT_VIDEO_RENDERER_VERSION;"),
+  "the renderer version stays pinned in code so QA measures the render that ships",
+);

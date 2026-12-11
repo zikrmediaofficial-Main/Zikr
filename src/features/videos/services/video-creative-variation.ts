@@ -98,6 +98,26 @@ export function resolveDeterministicVideoVisualTheme(input: {
   return candidates[stableIndex(input.id + ":" + input.category.trim().toLowerCase(), candidates.length)];
 }
 
+/**
+ * The opening lines an operator may choose from for one category and style. The same
+ * list feeds the deterministic pick, so a chosen line is always a line the renderer
+ * already knows how to say.
+ */
+export function videoHookChoices(input: {
+  category: string;
+  audience?: unknown;
+  style?: VideoHookStyle;
+}): readonly string[] {
+  const style = input.style ?? "balanced";
+  const category = input.category.trim().toLowerCase();
+  return style === "balanced"
+    ? input.audience === "kids"
+      ? KIDS_HOOKS
+      : OPENING_HOOKS[category] ?? OPENING_HOOKS.other
+    : STYLED_OPENING_HOOKS[style][input.audience === "kids" ? "kids" : category]
+      ?? STYLED_OPENING_HOOKS[style].other;
+}
+
 export function resolveDeterministicVideoHook(input: {
   id: string;
   category: string;
@@ -105,15 +125,39 @@ export function resolveDeterministicVideoHook(input: {
   style?: VideoHookStyle;
 }): string {
   const style = input.style ?? "balanced";
-  const category = input.category.trim().toLowerCase();
-  const hooks = style === "balanced"
-    ? input.audience === "kids"
-      ? KIDS_HOOKS
-      : OPENING_HOOKS[category] ?? OPENING_HOOKS.other
-    : STYLED_OPENING_HOOKS[style][input.audience === "kids" ? "kids" : category]
-      ?? STYLED_OPENING_HOOKS[style].other;
+  const hooks = videoHookChoices(input);
   const seed = style === "balanced" ? input.id : input.id + ":" + style;
   return hooks[stableIndex(seed, hooks.length)];
+}
+
+/** Free-message openings are written by the operator; the bounds keep them a hook. */
+export const WRITTEN_HOOK_MIN_CHARS = 8;
+export const WRITTEN_HOOK_MAX_CHARS = 140;
+
+export function isWrittenHookAllowed(category: string, line: unknown): boolean {
+  if (category.trim().toLowerCase() !== "other") return false;
+  const text = typeof line === "string" ? line.trim() : "";
+  return text.length >= WRITTEN_HOOK_MIN_CHARS && text.length <= WRITTEN_HOOK_MAX_CHARS && !/[\r\n]/.test(text);
+}
+
+/**
+ * The opening line the render says. Source-locked categories may only choose from their
+ * own verified list, because a written line next to scripture is a place an unattributed
+ * religious sentence can enter the video. Only free-message content accepts a written one.
+ */
+export function resolveVideoHookLine(input: {
+  id: string;
+  category: string;
+  audience?: unknown;
+  style?: VideoHookStyle;
+  line?: unknown;
+}): string {
+  const wanted = typeof input.line === "string" ? input.line.trim() : "";
+  if (wanted) {
+    if (videoHookChoices(input).includes(wanted)) return wanted;
+    if (isWrittenHookAllowed(input.category, wanted)) return wanted;
+  }
+  return resolveDeterministicVideoHook(input);
 }
 
 export function resolveDeterministicVideoMotion(id: string): "fade" | "slow" {
