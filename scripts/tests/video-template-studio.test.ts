@@ -5,6 +5,7 @@ import {
   videoAudioVoiceAllowedForCategory,
 } from "../../src/features/videos/services/video-audio-defaults";
 import { parseVideoPublishDefaults } from "../../src/features/videos/services/video-publish-defaults";
+import { parseVideoAutomationDefaults } from "../../src/features/videos/services/video-automation-defaults";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   isVideoTemplateAssetAllowedForAudience,
@@ -368,3 +369,63 @@ assert.deepEqual(parseVideoPublishDefaults({ uploadPrivacy: "private" }), { uplo
 assert.equal(parseVideoPublishDefaults({ uploadPrivacy: "everyone" }), null, "an unknown privacy is refused, not defaulted");
 assert.equal(parseVideoPublishDefaults({}), null);
 assert.equal(parseVideoPublishDefaults(null), null);
+
+// Automation defaults: programme, promo cadence, timezone and publish cutoff.
+{
+  const registry = readFileSync("src/features/admin/config/settings-registry.ts", "utf8");
+  const runner = readFileSync("scripts/run-background-jobs.ts", "utf8");
+  assert.ok(registry.includes('key: "video_automation_defaults"'), "the automation defaults must be a registered admin setting");
+  for (const envKey of [
+    "process.env.DAILY_VIDEO_PROGRAM = automationDefaults.program",
+    "process.env.PROMO_VIDEO_WEEKLY_TARGET = String(automationDefaults.promoWeeklyTarget)",
+    "process.env.PROMO_VIDEO_TIMEZONE = automationDefaults.promoTimeZone",
+    "process.env.SOCIAL_PUBLISH_AFTER = automationDefaults.socialPublishAfter",
+  ]) {
+    assert.ok(runner.includes(envKey), `the runner must hand ${envKey.split("=")[0].trim()} to the worker`);
+  }
+}
+assert.deepEqual(
+  parseVideoAutomationDefaults({
+    program: "quran-adhkar-series",
+    promoWeeklyTarget: 2,
+    promoTimeZone: "Africa/Cairo",
+    socialPublishAfter: "2026-12-01T20:00:00Z",
+  }),
+  {
+    program: "quran-adhkar-series",
+    promoWeeklyTarget: 2,
+    promoTimeZone: "Africa/Cairo",
+    socialPublishAfter: "2026-12-01T20:00:00.000Z",
+  },
+);
+// A programme the worker does not implement would make a batch produce nothing at all,
+// so it is refused instead of stored.
+assert.equal(
+  parseVideoAutomationDefaults({ program: "ramadan-series", promoWeeklyTarget: 2, promoTimeZone: "Africa/Cairo" }),
+  null,
+  "an unknown programme must be refused rather than silently producing nothing",
+);
+assert.equal(
+  parseVideoAutomationDefaults({ program: "all-types", promoWeeklyTarget: 2, promoTimeZone: "Mars/Base" }),
+  null,
+  "an unknown timezone must be refused",
+);
+assert.equal(
+  parseVideoAutomationDefaults({ program: "all-types", promoWeeklyTarget: 2, promoTimeZone: "Africa/Cairo", socialPublishAfter: "not-a-date" }),
+  null,
+  "an unparseable publish cutoff must be refused",
+);
+assert.equal(
+  parseVideoAutomationDefaults({ program: "all-types", promoWeeklyTarget: 99, promoTimeZone: "Africa/Cairo" })?.promoWeeklyTarget,
+  2,
+  "the weekly promo target is clamped to the campaign maximum",
+);
+
+// The workflow must not carry the dead renderer-version line.
+const workflow = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
+assert.ok(!workflow.includes("VIDEO_TEMPLATE_VERSION"), "the workflow must not set a value no code reads");
+const workerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.ok(
+  workerSource.includes("const VIDEO_TEMPLATE_VERSION = CURRENT_VIDEO_RENDERER_VERSION;"),
+  "the renderer version stays pinned in code so QA measures the render that ships",
+);

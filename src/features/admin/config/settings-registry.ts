@@ -363,6 +363,18 @@ export const ADMIN_SETTING_REGISTRY: readonly AdminSettingDefinition[] = [
     valueType: "specialized-config",
     reason: "يُقبل فقط عبر مسار مخصص يتحقق من القيمة بنفس دالة النشر (resolveYouTubeUploadPrivacy)؛ لا يُقبل من نموذج مفتاح/قيمة عام.",
   },
+  {
+    editable: false,
+    key: "video_automation_defaults",
+    label: "تشغيل الأتمتة: البرنامج والوتيرة والمنطقة الزمنية",
+    description: "البرنامج الذي تنتجه الدفعة التلقائية، وهدف الفيديوهات الترويجية أسبوعيًا، والمنطقة الزمنية، وحد النشر الاجتماعي.",
+    category: "internal",
+    owner: "AI & Video Operations",
+    dependencies: ["template-video-automation", "promotional-video-campaign", "supabase.admin_settings"],
+    storage: "public.admin_settings",
+    valueType: "specialized-config",
+    reason: "يُقبل فقط عبر مسار مخصص يرفض برنامجًا غير منفّذ في العامل ومنطقة زمنية غير معروفة؛ برنامج غير معروف يعني دفعة تنتج لا شيء بصمت.",
+  },
 ];
 
 export function getAdminSettingDefinition(key: string): AdminSettingDefinition | undefined {

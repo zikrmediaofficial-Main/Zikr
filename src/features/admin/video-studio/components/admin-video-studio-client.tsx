@@ -31,6 +31,7 @@ import {
   type VideoAudioDefaultCategory,
 } from "@/features/videos/services/video-audio-defaults";
 import { QURAN_VIDEO_RECITERS } from "@/features/videos/services/quran-reciter";
+import { VIDEO_AUTOMATION_PROGRAMS } from "@/features/videos/services/video-automation-defaults";
 import { VIDEO_VOICE_PROFILES } from "@/features/videos/services/voice-profiles";
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 import {
@@ -300,6 +301,14 @@ export default function AdminVideoStudioClient({
   const [publishPrivacy, setPublishPrivacy] = useState("public");
   const [publishSaved, setPublishSaved] = useState<string | null>(null);
   const [publishBusy, setPublishBusy] = useState(false);
+  const [automation, setAutomation] = useState<{
+    program: string;
+    promoWeeklyTarget: number;
+    promoTimeZone: string;
+    socialPublishAfter: string;
+  }>({ program: "all-types", promoWeeklyTarget: 2, promoTimeZone: "Africa/Cairo", socialPublishAfter: "" });
+  const [automationBusy, setAutomationBusy] = useState(false);
+  const [automationMessage, setAutomationMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [publishMessage, setPublishMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [audioDefaultsMessage, setAudioDefaultsMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [templatesLoading, setTemplatesLoading] = useState(false);
@@ -376,6 +385,18 @@ export default function AdminVideoStudioClient({
         );
       })
       .catch(() => undefined);
+    fetch("/api/admin/video/automation-defaults", { cache: "no-store" })
+      .then(response => (response.ok ? response.json() : null))
+      .then(payload => {
+        if (cancelled || !payload?.defaults) return;
+        setAutomation({
+          program: payload.defaults.program ?? "all-types",
+          promoWeeklyTarget: payload.defaults.promoWeeklyTarget ?? 2,
+          promoTimeZone: payload.defaults.promoTimeZone ?? "Africa/Cairo",
+          socialPublishAfter: payload.defaults.socialPublishAfter ?? "",
+        });
+      })
+      .catch(() => undefined);
     fetch("/api/admin/video/publish-defaults", { cache: "no-store" })
       .then(response => (response.ok ? response.json() : null))
       .then(payload => {
@@ -391,6 +412,40 @@ export default function AdminVideoStudioClient({
       cancelled = true;
     };
   }, []);
+
+  async function saveAutomationDefaults() {
+    setAutomationBusy(true);
+    setAutomationMessage(null);
+    try {
+      const response = await fetch("/api/admin/video/automation-defaults", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          program: automation.program,
+          promoWeeklyTarget: automation.promoWeeklyTarget,
+          promoTimeZone: automation.promoTimeZone.trim(),
+          socialPublishAfter: automation.socialPublishAfter.trim() || null,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (payload.error === "step_up_required" && redirectToAdminStepUp(payload.nextPath)) return;
+      if (!response.ok) throw new Error(payload.error || "تعذر حفظ قيم التشغيل.");
+      const previous = payload.previous;
+      setAutomationMessage({
+        text: previous?.program
+          ? `تم الحفظ. البرنامج المحفوظ سابقًا: ${previous.program === "quran-adhkar-series" ? "سلسلة قرآن وأذكار" : "كل الأنواع"}`
+          : "تم الحفظ. لم تكن هناك قيم محفوظة قبله؛ كان يُستخدم متغير البيئة.",
+        ok: true,
+      });
+    } catch (cause) {
+      setAutomationMessage({
+        text: cause instanceof Error ? cause.message : "تعذر حفظ قيم التشغيل.",
+        ok: false,
+      });
+    } finally {
+      setAutomationBusy(false);
+    }
+  }
 
   async function savePublishDefault() {
     setPublishBusy(true);
@@ -1808,6 +1863,90 @@ export default function AdminVideoStudioClient({
                     style={{ color: audioDefaultsMessage.ok ? "var(--s-good)" : "var(--s-bad)" }}
                   >
                     {audioDefaultsMessage.text}
+                  </p>
+                )}
+              </div>
+
+              <div
+                className="rounded-lg border px-3 py-2.5"
+                style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel-sunk)" }}
+              >
+                <p className="text-sm font-bold" style={{ color: "var(--s-ink)" }}>
+                  تشغيل الأتمتة
+                </p>
+                <p className="mt-1 text-[11px] leading-5" style={{ color: "var(--s-ink-soft)" }}>
+                  البرنامج الذي تنتجه الدفعة التلقائية، ووتيرة الفيديوهات الترويجية، والمنطقة الزمنية، وحد النشر الاجتماعي.
+                  القيم المحفوظة هنا تتقدّم على متغيرات البيئة، والبيئة تبقى بديلًا عند غيابها.
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <label className="text-[10px]" style={{ color: "var(--s-ink-soft)" }}>
+                    البرنامج
+                    <select
+                      value={automation.program}
+                      onChange={event => setAutomation({ ...automation, program: event.target.value })}
+                      disabled={automationBusy}
+                      className="mt-1 w-full rounded-lg border px-2 py-1.5 text-[12px]"
+                      style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel)", color: "var(--s-ink)" }}
+                    >
+                      {VIDEO_AUTOMATION_PROGRAMS.map(program => (
+                        <option key={program} value={program}>
+                          {program === "quran-adhkar-series" ? "سلسلة قرآن وأذكار" : "كل الأنواع (قرآن، حديث، دعاء، أذكار، قصة، أطفال)"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-[10px]" style={{ color: "var(--s-ink-soft)" }}>
+                    هدف الفيديوهات الترويجية أسبوعيًا
+                    <input
+                      type="number"
+                      min={0}
+                      max={2}
+                      value={automation.promoWeeklyTarget}
+                      onChange={event =>
+                        setAutomation({ ...automation, promoWeeklyTarget: Number(event.target.value) || 0 })
+                      }
+                      disabled={automationBusy}
+                      className="mt-1 w-full rounded-lg border px-2 py-1.5 text-[12px]"
+                      style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel)", color: "var(--s-ink)" }}
+                    />
+                  </label>
+                  <label className="text-[10px]" style={{ color: "var(--s-ink-soft)" }}>
+                    المنطقة الزمنية (IANA)
+                    <input
+                      value={automation.promoTimeZone}
+                      onChange={event => setAutomation({ ...automation, promoTimeZone: event.target.value })}
+                      disabled={automationBusy}
+                      placeholder="Africa/Cairo"
+                      className="mt-1 w-full rounded-lg border px-2 py-1.5 text-[12px]"
+                      style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel)", color: "var(--s-ink)" }}
+                    />
+                  </label>
+                  <label className="text-[10px]" style={{ color: "var(--s-ink-soft)" }}>
+                    حد النشر الاجتماعي (ISO، اتركه فارغًا للافتراضي)
+                    <input
+                      value={automation.socialPublishAfter}
+                      onChange={event => setAutomation({ ...automation, socialPublishAfter: event.target.value })}
+                      disabled={automationBusy}
+                      placeholder="2026-12-01T20:00:00Z"
+                      className="mt-1 w-full rounded-lg border px-2 py-1.5 text-[12px]"
+                      style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel)", color: "var(--s-ink)" }}
+                    />
+                  </label>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={automationBusy}
+                    onClick={() => void saveAutomationDefaults()}
+                    className="rounded-lg border px-3 py-1 text-[11px] font-bold disabled:opacity-50"
+                    style={{ borderColor: "var(--s-accent)", color: "var(--s-ink)" }}
+                  >
+                    {automationBusy ? "جارٍ الحفظ…" : "احفظ قيم التشغيل"}
+                  </button>
+                </div>
+                {automationMessage && (
+                  <p className="mt-1 text-[11px]" style={{ color: automationMessage.ok ? "var(--s-good)" : "var(--s-bad)" }}>
+                    {automationMessage.text}
                   </p>
                 )}
               </div>
