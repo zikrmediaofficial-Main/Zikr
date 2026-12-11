@@ -53,13 +53,13 @@ export default async function AdminEditorialPage({
       </header>
 
       {!loaded && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60">
           تعذر قراءة محتوى المراجعة من قاعدة البيانات. الأرقام أدناه غير متاحة وليست أصفارًا.
         </div>
       )}
 
       {params.error && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60">
           {params.error}
         </div>
       )}
@@ -123,14 +123,14 @@ export default async function AdminEditorialPage({
                         <form action={unpublishContentAction}>
                           <input type="hidden" name="id" value={row.id} />
                           <input type="hidden" name="updatedAt" value={row.updated_at} />
-                          <button type="submit" className="rounded-lg border border-amber-400/20 bg-amber-500/5 px-2.5 py-1.5 text-xs text-amber-200">إلغاء النشر</button>
+                          <button type="submit" className="rounded-lg border border-amber-400/20 bg-amber-500/5 px-2.5 py-1.5 text-xs text-brand-cream/60">إلغاء النشر</button>
                         </form>
                       )}
                       {row.review_status === "approved" && !row.published && (
                         <form action={publishApprovedContentAction}>
                           <input type="hidden" name="id" value={row.id} />
                           <input type="hidden" name="updatedAt" value={row.updated_at} />
-                          <button type="submit" disabled={!row.source_id} className="rounded-lg border border-emerald-400/20 bg-emerald-500/5 px-2.5 py-1.5 text-xs text-emerald-200 disabled:cursor-not-allowed disabled:opacity-30">
+                          <button type="submit" disabled={!row.source_id} className="rounded-lg border border-emerald-400/20 bg-emerald-500/5 px-2.5 py-1.5 text-xs text-brand-cream/60 disabled:cursor-not-allowed disabled:opacity-30">
                             {row.source_id ? "نشر" : "اربط المصدر أولًا"}
                           </button>
                         </form>

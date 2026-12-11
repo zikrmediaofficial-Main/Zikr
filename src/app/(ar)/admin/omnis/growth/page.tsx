@@ -49,7 +49,7 @@ export default async function OmnisGrowthPage({ searchParams }: { searchParams: 
         <h1 className="text-3xl font-bold text-brand-gold">النمو والجمهور والإيرادات</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">أداء المنشورات حسب المنصة (آخر لقطة لكل منشور فقط، دون عدّ مزدوج)، واتجاه أسبوعي، وحجم الجمهور بإخفاء الفئات الأقل من {MIN_COHORT}، وحالة الإيرادات. تفاصيل SEO والفهرسة في <Link href="/admin/seo" className="underline">صفحة SEO</Link> وأداء الفيديو في <Link href="/admin/video/performance" className="underline">أداء الفيديو</Link>.</p>
       </header>
-      {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">{error}</p> : null}
+      {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error}</p> : null}
       <section className="space-y-2">
         <h2 className="font-bold text-brand-gold">المنصات</h2>
         <ul className="grid gap-3 sm:grid-cols-3">
@@ -75,7 +75,7 @@ export default async function OmnisGrowthPage({ searchParams }: { searchParams: 
       </section>
       <section className="space-y-2">
         <h2 className="font-bold text-brand-gold">الإيرادات</h2>
-        {revenueError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">{revenueError}</p> : null}
+        {revenueError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{revenueError}</p> : null}
         <p className="text-sm text-brand-cream/70">الفعلي: {revenue.actual ?? "غير متاح"} · التقديري: {revenue.estimated ?? "غير متاح"}</p>
         <p className="text-xs text-brand-cream/40">{revenue.note} يمكنك إدخال إيراد كل شهر يدويًا من لوحة AdSense أو YouTube: الفعلي والتقديري منفصلان، والعملات لا تُجمع معًا، وكل رقم هنا مُدخل منك وليس مسحوبًا تلقائيًا.</p>
         {ok ? <p role="status" className="text-xs text-emerald-200">{ok}</p> : null}

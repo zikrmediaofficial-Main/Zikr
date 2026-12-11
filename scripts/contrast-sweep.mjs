@@ -19,6 +19,8 @@
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
 
+import { measureBox } from "./contrast-pixels.mjs";
+
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
   return index >= 0 ? process.argv[index + 1] : fallback;
@@ -38,19 +40,6 @@ if (!BASE) {
   console.error("[contrast] no base URL. Pass --base or SWEEP_BASE_URL.");
   process.exit(2);
 }
-
-const linear = (value) => {
-  const c = value / 255;
-  return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-};
-const luminance = (r, g, b) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-const ratio = (a, b) => {
-  const la = luminance(a[0], a[1], a[2]);
-  const lb = luminance(b[0], b[1], b[2]);
-  const hi = Math.max(la, lb);
-  const lo = Math.min(la, lb);
-  return (hi + 0.05) / (lo + 0.05);
-};
 
 const COLLECT = () => {
   const main = document.querySelector("#main-content") || document.body;
@@ -144,32 +133,11 @@ for (const path of PAGES) {
   const png = PNG.sync.read(buffer);
   const low = [];
   for (const item of collected.items) {
-    if (item.x < 0 || item.y < 0 || item.x + item.w > png.width || item.y + item.h > png.height) continue;
-    const counts = new Map();
-    for (let y = item.y; y < item.y + item.h; y++) {
-      for (let x = item.x; x < item.x + item.w; x++) {
-        const i = (png.width * y + x) << 2;
-        const key = (png.data[i] << 16) | (png.data[i + 1] << 8) | png.data[i + 2];
-        counts.set(key, (counts.get(key) ?? 0) + 1);
-      }
-    }
-    if (counts.size === 0) continue;
-    let bgKey = 0;
-    let bgCount = -1;
-    for (const [key, count] of counts) if (count > bgCount) { bgCount = count; bgKey = key; }
-    const bg = [(bgKey >> 16) & 255, (bgKey >> 8) & 255, bgKey & 255];
-    const bgLum = luminance(bg[0], bg[1], bg[2]);
-    let fg = bg;
-    let best = -1;
-    for (const key of counts.keys()) {
-      const candidate = [(key >> 16) & 255, (key >> 8) & 255, key & 255];
-      const distance = Math.abs(luminance(candidate[0], candidate[1], candidate[2]) - bgLum);
-      if (distance > best) { best = distance; fg = candidate; }
-    }
+    const sample = measureBox(png, item);
+    if (!sample) continue;
     measured += 1;
-    const value = ratio(fg, bg);
-    if (value < FLOOR) {
-      low.push({ text: item.text, ratio: Number(value.toFixed(2)), fg, bg, y: item.y });
+    if (sample.ratio < FLOOR) {
+      low.push({ text: item.text, ratio: Number(sample.ratio.toFixed(2)), fg: sample.fg, bg: sample.bg, y: item.y });
     }
   }
   low.sort((a, b) => a.ratio - b.ratio);

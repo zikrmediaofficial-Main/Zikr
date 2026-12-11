@@ -36,11 +36,11 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_STYLES: Record<string, string> = {
-  queued: "border-amber-400/25 bg-amber-400/10 text-amber-200",
+  queued: "border-amber-400/25 bg-amber-400/10 text-brand-cream/60",
   processing: "border-sky-400/25 bg-sky-400/10 text-sky-200",
-  published: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
+  published: "border-emerald-400/25 bg-emerald-400/10 text-brand-cream/60",
   partial: "border-orange-400/25 bg-orange-400/10 text-orange-200",
-  failed: "border-red-400/25 bg-red-400/10 text-red-200",
+  failed: "border-red-400/25 bg-red-400/10 text-brand-cream/60",
 };
 
 function facebookPostUrl(metadata: Record<string, unknown> | null): string | null {
@@ -221,12 +221,12 @@ export default function WrittenStudioClient({ canManageKids }: { canManageKids: 
       </section>
 
       {error ? (
-        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-brand-cream/60">
           {error}
         </div>
       ) : null}
       {notice ? (
-        <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-sm leading-6 text-emerald-100">
+        <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-sm leading-6 text-brand-cream/60">
           {notice}
         </div>
       ) : null}
@@ -276,7 +276,7 @@ export default function WrittenStudioClient({ canManageKids }: { canManageKids: 
                   ) : null}
 
                   {item.error_message ? (
-                    <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-sm leading-6 text-red-200">
+                    <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-sm leading-6 text-brand-cream/60">
                       {item.error_message}
                     </p>
                   ) : null}

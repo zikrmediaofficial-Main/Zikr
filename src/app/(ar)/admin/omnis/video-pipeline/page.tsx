@@ -35,7 +35,7 @@ export default async function VideoPipelinePage() {
         <h1 className="text-3xl font-bold text-brand-gold">خط إنتاج الفيديو</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">TOTAL_MARKER النص والتصيير والصورة المصغرة والنشر، مع المتعثر منها. للقراءة فقط. المشاهد والصوت ليست أعمدة مستقلة في الجدول فلا تُعرض كمراحل منفصلة. التفاصيل والإجراءات في <Link href="/admin/video" className="underline">لوحة الفيديو</Link>.</p>
       </header>
-      {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">{error}</p> : null}
+      {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error}</p> : null}
       <p className="text-sm text-brand-cream/70">المجموع في العينة {summary.total}{exactTotal !== null ? ` من أصل ${exactTotal} (عدد دقيق)` : ""} · مكتمل {summary.complete} · متعثر بخطأ {summary.blocked} · عالق عند: {(Object.keys(LABEL) as StageKey[]).map((k) => `${LABEL[k]} ${summary.stuckBy[k]}`).join("، ")}</p>
       <ul className="space-y-2 text-sm">
         {open.map((v) => (

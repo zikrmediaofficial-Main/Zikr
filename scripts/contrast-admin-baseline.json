@@ -1,0 +1,55 @@
+{
+  "floor": 4.5,
+  "note": "Measured from a signed-in screenshot with scripts/contrast-admin-check.mjs, which uses the same measurement as contrast-sweep.mjs. Boxes for each screen live in scripts/contrast-admin-boxes/<screen>.json and are read from the live page with getBoundingClientRect after scrolling the element into view. The sweep cannot reach these pages until it can carry a session, so this file is the admin equivalent of scripts/contrast-baseline.json.",
+  "pages": {
+    "/admin/health": [
+      {
+        "label": "data-read card label",
+        "text": "قراءة البيانات بصلاحية الخدمة",
+        "ratio": 5.44,
+        "fg": [
+          92,
+          105,
+          101
+        ],
+        "bg": [
+          242,
+          251,
+          248
+        ]
+      },
+      {
+        "label": "data-read card value",
+        "text": "تعمل",
+        "ratio": 6.61,
+        "fg": [
+          80,
+          92,
+          88
+        ],
+        "bg": [
+          242,
+          251,
+          248
+        ]
+      },
+      {
+        "label": "data-read card sentence",
+        "text": "قرأ الفحص سطرًا حقيقيًا من admin_settings في … ms",
+        "ratio": 5.94,
+        "fg": [
+          87,
+          99,
+          95
+        ],
+        "bg": [
+          242,
+          251,
+          248
+        ]
+      }
+    ]
+  },
+  "measuredAt": "2026-12-11",
+  "source": "https://zikrmediaofficial.dpdns.org/admin/health @ 5c8f4cb (deviceScaleFactor 1, 1280x720)"
+}

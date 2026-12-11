@@ -38,7 +38,7 @@ export default async function OmnisCodeCenterPage() {
       </header>
       <section className="space-y-2">
         <h2 className="font-bold text-brand-gold">طلبات الدمج المفتوحة</h2>
-        {pulls === null ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">تعذرت قراءة طلبات الدمج من GitHub.</p> : null}
+        {pulls === null ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">تعذرت قراءة طلبات الدمج من GitHub.</p> : null}
         <ul className="space-y-2 text-sm">
           {(pulls ?? []).map((pr) => (
             <li key={pr.number} className="rounded-xl border border-brand-gold/10 bg-black/15 p-3">
@@ -51,7 +51,7 @@ export default async function OmnisCodeCenterPage() {
       </section>
       <section className="space-y-2">
         <h2 className="font-bold text-brand-gold">الفروع</h2>
-        {branches === null ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">تعذرت قراءة الفروع من GitHub.</p> : null}
+        {branches === null ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">تعذرت قراءة الفروع من GitHub.</p> : null}
         <ul className="grid gap-1 text-xs sm:grid-cols-2">
           {(branches ?? []).map((b) => <li key={b.name} className="rounded-lg border border-brand-gold/10 bg-black/15 p-2 font-mono" dir="ltr">{b.name}{b.protectedBranch ? " (محمي)" : ""}</li>)}
         </ul>

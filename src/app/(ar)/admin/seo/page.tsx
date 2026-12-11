@@ -102,13 +102,13 @@ export default async function AdminSeoPage({
       </header>
 
       {savedSection && savedLabels[savedSection] ? (
-        <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+        <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-brand-cream/60">
           تم حفظ {savedLabels[savedSection]} بنجاح.
         </div>
       ) : null}
 
       {!settingsRes.ok ? (
-        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-red-100">
+        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/60">
           تعذر قراءة إعدادات الموقع. لم تُعرض القيم غير المتاحة كأنها محفوظة؛ أصلح اتصال قاعدة البيانات قبل حفظ الإعدادات.
         </div>
       ) : null}

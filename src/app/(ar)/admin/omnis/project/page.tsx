@@ -36,10 +36,10 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
       </header>
 
       {!index.available ? (
-        <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-amber-100/80">{index.error}</div>
+        <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-brand-cream/60">{index.error}</div>
       ) : null}
       {index.available && !index.complete ? (
-        <div role="status" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100/75">{index.error}</div>
+        <div role="status" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-brand-cream/60">{index.error}</div>
       ) : null}
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
