@@ -5,6 +5,7 @@ import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminHealth, getAdminSettings } from "@/features/admin/services/platform";
 import { supabaseServerAdminCount } from "@/lib/supabase/server";
+import { probeAdminDataRead } from "@/features/admin/services/data-health";
 
 export const metadata: Metadata = { title: "صحة النظام | لوحة الإدارة" };
 
@@ -31,10 +32,11 @@ const STATE_LABELS: Record<string, string> = {
 
 export default async function AdminHealthPage() {
   await requireAdminPermission("system.manage");
-  const [health, quranAudioCount, settings] = await Promise.all([
+  const [health, quranAudioCount, settings, dataRead] = await Promise.all([
     getAdminHealth(),
     supabaseServerAdminCount("quran_audio").catch(() => null),
     getAdminSettings().catch(() => null),
+    probeAdminDataRead(),
   ]);
   // The production worker reads these canonical values from admin_settings.
   // Vercel process.env is not the worker runtime and must not be used to report its state.
@@ -57,6 +59,24 @@ export default async function AdminHealthPage() {
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">صحة وتشغيل النظام</h1>
         <p className="mt-2 text-sm leading-7 text-brand-cream/50">فحص قاعدة البيانات والجداول وتوليد الفيديو ومهام النشر داخل الموقع وخارجه. تُنشأ مهام النشر بعد فحوص الجودة؛ التنفيذ الخارجي يعتمد أيضًا على إعداد GitHub واتصال القنوات وحدود المنصات.</p>
       </header>
+
+      {/* The read every admin screen depends on, checked against a real row. Without the
+          service-role key this fails while every panel below it renders «غير متاح», which is
+          how the admin Worker spent its first 46 hours. */}
+      <div
+        role={dataRead.ok ? undefined : "alert"}
+        className={`rounded-2xl border p-4 text-sm leading-7 ${dataRead.ok ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-100/80" : "border-red-500/30 bg-red-500/10 text-red-100/90"}`}
+      >
+        <p className="text-xs text-brand-cream/40">قراءة البيانات بصلاحية الخدمة</p>
+        <p className="mt-1 text-lg font-bold">
+          {dataRead.ok ? "تعمل" : "معطلة"}
+        </p>
+        <p className="mt-1 text-xs">
+          {dataRead.ok
+            ? `قرأ الفحص سطرًا حقيقيًا من admin_settings في ${dataRead.ms} ms. كل شاشات الإدارة تقرأ عبر هذه الطبقة.`
+            : `فشل الفحص في قراءة سطر من admin_settings (${dataRead.code}). كل شاشات الإدارة تقرأ عبر هذه الطبقة، فما يظهر تحتها «غير متاح» أو أصفارًا هو أثر هذا الفشل لا غياب بيانات.${dataRead.detail ? ` — ${dataRead.detail}` : ""}`}
+        </p>
+      </div>
 
       {automationEnabled === false && (
         <div role="alert" className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4 text-sm leading-7 text-amber-100/85">
