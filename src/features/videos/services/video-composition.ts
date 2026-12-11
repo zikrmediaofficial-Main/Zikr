@@ -141,6 +141,219 @@ const PRESETS: Record<VideoCompositionKey, CompositionPreset> = {
   },
 };
 
+/**
+ * ضبط الشكل — the look knobs an operator may set per video or as a default.
+ *
+ * The renderer already drew every video from a preset per category; this is the
+ * same set of numbers, made settable. The clamps below are not preferences: the
+ * QA gates read the same numbers, so a value outside them produces a frame that
+ * the contrast sweep, the near-black check or the caption-band check rejects
+ * after the render has already been paid for.
+ */
+export type VideoCompositionTuning = {
+  accentHex?: string;
+  panelHex?: string;
+  panelOpacity?: number;
+  panelWidth?: number;
+  panelHeight?: number;
+  panelY?: number;
+  bodyY?: number;
+  lineChars?: number;
+  linesPerPage?: number;
+  titleSize?: number;
+  bodySize?: number;
+  contrast?: number;
+  saturation?: number;
+  cameraPath?: VideoCameraPath | "auto";
+  zoom?: "auto" | "off" | "slow" | "fast";
+};
+
+export type VideoCompositionOverrides = {
+  /** Applied to every category before the per-category block. */
+  base?: VideoCompositionTuning;
+  /** One block per composition key; anything absent keeps the preset. */
+  categories?: Partial<Record<VideoCompositionKey, VideoCompositionTuning>>;
+};
+
+type Clamp = { min: number; max: number; step: number; reason: string };
+
+export const VIDEO_COMPOSITION_CLAMPS: Record<
+  | "panelOpacity"
+  | "panelWidth"
+  | "panelHeight"
+  | "panelY"
+  | "bodyY"
+  | "lineChars"
+  | "linesPerPage"
+  | "titleSize"
+  | "bodySize"
+  | "contrast"
+  | "saturation",
+  Clamp
+> = {
+  panelOpacity: {
+    min: 0.35,
+    max: 0.9,
+    step: 0.01,
+    reason: "أقل من 0.35 تذوب اللوحة في الخلفية فيسقط فحص التباين على النص.",
+  },
+  panelWidth: {
+    min: 0.62,
+    max: 0.94,
+    step: 0.01,
+    reason: "أضيق من 0.62 يقطع الآية في أكثر من سطرين، وأعرض من 0.94 يخرج عن المنطقة الآمنة للريلز.",
+  },
+  panelHeight: {
+    min: 0.26,
+    max: 0.58,
+    step: 0.01,
+    reason: "خارج هذا المدى يغطي النص واجهة الفيديو أو يترك مساحة فارغة تُحسب إطارًا معيبًا.",
+  },
+  panelY: {
+    min: 0.2,
+    max: 0.44,
+    step: 0.01,
+    reason: "أعلى من 0.2 يصطدم بالعنوان، وأسفل من 0.44 يخرج النص من منتصف الشاشة.",
+  },
+  bodyY: {
+    min: 0.42,
+    max: 0.62,
+    step: 0.01,
+    reason: "يحدد نطاق الترجمة الذي يتجاهله فحص النص المحروق؛ خروجه عنه يعيد الفحص على نصنا نفسه.",
+  },
+  lineChars: {
+    min: 18,
+    max: 70,
+    step: 1,
+    reason: "أقل من 18 يقطع الكلمة، وأكثر من 70 يصغّر الخط تحت حد القراءة على الهاتف. المقاس الأفقي يحتمل أعلاها.",
+  },
+  linesPerPage: {
+    min: 1,
+    max: 4,
+    step: 1,
+    reason: "أربعة أسطر هي أقصى ما يبقى مقروءًا داخل اللوحة قبل أن تتجاوزها.",
+  },
+  titleSize: {
+    min: 30,
+    max: 64,
+    step: 1,
+    reason: "خارج المدى يزاحم العنوان النص أو يصبح غير مقروء في الصورة المصغرة.",
+  },
+  bodySize: {
+    min: 38,
+    max: 82,
+    step: 1,
+    reason: "أصغر من 38 يفشل في القراءة على الهاتف، وأكبر من 82 يدفع النص خارج اللوحة.",
+  },
+  contrast: {
+    min: 1,
+    max: 1.25,
+    step: 0.01,
+    reason: "فوق 1.25 يبيّض الخلفية ويطمس تفاصيل المشهد، وتحته يفقد النص حدّه.",
+  },
+  saturation: {
+    min: 0.85,
+    max: 1.2,
+    step: 0.01,
+    reason: "خارج المدى يخرج اللون عن هوية القالب.",
+  },
+};
+
+/** The look knobs the renderer derives itself, so the panel can say why they are absent. */
+export const VIDEO_COMPOSITION_FIXED = [
+  {
+    field: "captionBand",
+    label: "نطاق الترجمة",
+    reason: "يُحسب من موضع النص وحجمه، لأن فحص النص المحروق يتجاهل هذا النطاق تحديدًا.",
+  },
+  {
+    field: "accentThickness",
+    label: "سماكة الشريط",
+    reason: "تُحسب من ارتفاع الفيديو لتبقى متناسبة على المقاسين.",
+  },
+  {
+    field: "fontFamily",
+    label: "نوع الخط",
+    reason: "يُضبط من إعداد القالب (نسخ أو سانس)، لا لكل فيديو، لأن الخط المحمّل في الرندر واحد.",
+  },
+] as const;
+
+function clampNumber(value: unknown, clamp: Clamp): number | undefined {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return undefined;
+  return Math.min(clamp.max, Math.max(clamp.min, n));
+}
+
+function parseHex(value: unknown): string | undefined {
+  return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value.trim())
+    ? value.trim().toUpperCase()
+    : undefined;
+}
+
+/** ASS colour is &HAABBGGRR; the panel speaks #RRGGBB. */
+export function hexToAss(hex: string): string {
+  const clean = parseHex(hex) ?? "#FFFFFF";
+  return `&H00${clean.slice(5, 7)}${clean.slice(3, 5)}${clean.slice(1, 3)}`;
+}
+
+export function parseVideoCompositionTuning(value: unknown): VideoCompositionTuning | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const tuning: VideoCompositionTuning = {};
+  const accent = parseHex(row.accentHex);
+  if (accent) tuning.accentHex = accent;
+  const panel = parseHex(row.panelHex);
+  if (panel) tuning.panelHex = panel;
+  for (const key of [
+    "panelOpacity",
+    "panelWidth",
+    "panelHeight",
+    "panelY",
+    "bodyY",
+    "lineChars",
+    "linesPerPage",
+    "titleSize",
+    "bodySize",
+    "contrast",
+    "saturation",
+  ] as const) {
+    const clamped = clampNumber(row[key], VIDEO_COMPOSITION_CLAMPS[key]);
+    if (clamped !== undefined) tuning[key] = clamped;
+  }
+  const camera = row.cameraPath;
+  if (
+    camera === "auto" ||
+    camera === "center" ||
+    camera === "left-to-right" ||
+    camera === "right-to-left" ||
+    camera === "top-to-bottom" ||
+    camera === "bottom-to-top"
+  ) {
+    tuning.cameraPath = camera;
+  }
+  if (row.zoom === "auto" || row.zoom === "off" || row.zoom === "slow" || row.zoom === "fast") {
+    tuning.zoom = row.zoom;
+  }
+  return Object.keys(tuning).length ? tuning : null;
+}
+
+export function parseVideoCompositionOverrides(value: unknown): VideoCompositionOverrides | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const overrides: VideoCompositionOverrides = {};
+  const base = parseVideoCompositionTuning(row.base);
+  if (base) overrides.base = base;
+  if (row.categories && typeof row.categories === "object" && !Array.isArray(row.categories)) {
+    const categories: Partial<Record<VideoCompositionKey, VideoCompositionTuning>> = {};
+    for (const key of ["quran", "hadith", "dua", "adhkar", "story", "kids", "editorial"] as const) {
+      const parsed = parseVideoCompositionTuning((row.categories as Record<string, unknown>)[key]);
+      if (parsed) categories[key] = parsed;
+    }
+    if (Object.keys(categories).length) overrides.categories = categories;
+  }
+  return overrides.base || overrides.categories ? overrides : null;
+}
+
 function stableIndex(seed: string, length: number): number {
   let hash = 2166136261;
   for (let index = 0; index < seed.length; index += 1) {
@@ -148,6 +361,11 @@ function stableIndex(seed: string, length: number): number {
     hash = Math.imul(hash, 16777619);
   }
   return (hash >>> 0) % Math.max(1, length);
+}
+
+/** The preset key a category and audience resolve to, exported so a form can address it. */
+export function videoCompositionKey(category: string, audience: unknown): VideoCompositionKey {
+  return compositionKey(category, audience);
 }
 
 function compositionKey(category: string, audience: unknown): VideoCompositionKey {
@@ -173,6 +391,7 @@ export function resolveVideoComposition(input: {
     safeArea?: "standard" | "wide";
     captionStyle?: "classic" | "minimal" | "boxed";
     sourceCardStyle?: "standard" | "compact";
+    composition?: VideoCompositionOverrides;
   };
 }): VideoCompositionProfile {
   const isVertical = input.height >= input.width;
@@ -224,6 +443,42 @@ export function resolveVideoComposition(input: {
     preset.panelHeight = Math.max(0.32, preset.panelHeight - 0.03);
   }
 
+  // The operator's tuning lands after the preset, the seeded layout variant and
+  // the palette, so a number he sets is the number the render draws.
+  const categoryKey = compositionKey(input.category, input.audience);
+  const tuning: VideoCompositionTuning = {
+    ...(template.composition?.base ?? {}),
+    ...(template.composition?.categories?.[categoryKey] ?? {}),
+  };
+  if (tuning.accentHex) {
+    preset.accentHex = tuning.accentHex;
+    preset.accentAss = hexToAss(tuning.accentHex);
+  }
+  if (tuning.panelHex) preset.panelHex = tuning.panelHex;
+  if (tuning.panelOpacity !== undefined) preset.panelOpacity = tuning.panelOpacity;
+  if (tuning.panelWidth !== undefined) preset.panelWidth = tuning.panelWidth;
+  if (tuning.panelHeight !== undefined) preset.panelHeight = tuning.panelHeight;
+  if (tuning.panelY !== undefined) preset.panelY = tuning.panelY;
+  if (tuning.bodyY !== undefined) preset.bodyY = tuning.bodyY;
+  if (tuning.linesPerPage !== undefined) {
+    preset.linesPerPageVertical = tuning.linesPerPage;
+    preset.linesPerPageHorizontal = tuning.linesPerPage;
+  }
+  if (tuning.titleSize !== undefined) {
+    if (isVertical) preset.titleSizeVertical = tuning.titleSize;
+    else preset.titleSizeHorizontal = tuning.titleSize;
+  }
+  if (tuning.bodySize !== undefined) {
+    if (isVertical) preset.bodySizeVertical = tuning.bodySize;
+    else preset.bodySizeHorizontal = tuning.bodySize;
+  }
+  if (tuning.lineChars !== undefined) {
+    if (isVertical) preset.lineCharsVertical = tuning.lineChars;
+    else preset.lineCharsHorizontal = tuning.lineChars;
+  }
+  if (tuning.contrast !== undefined) preset.contrast = tuning.contrast;
+  if (tuning.saturation !== undefined) preset.saturation = tuning.saturation;
+
   const cameraPaths: VideoCameraPath[] = [
     "center",
     "left-to-right",
@@ -231,7 +486,18 @@ export function resolveVideoComposition(input: {
     "top-to-bottom",
     "bottom-to-top",
   ];
-  const cameraPath = cameraPaths[stableIndex(`${input.seed}:camera`, cameraPaths.length)];
+  const cameraPath =
+    tuning.cameraPath && tuning.cameraPath !== "auto"
+      ? tuning.cameraPath
+      : cameraPaths[stableIndex(`${input.seed}:camera`, cameraPaths.length)];
+  const zoomIncrement =
+    tuning.zoom === "off"
+      ? 0.00004
+      : tuning.zoom === "slow"
+        ? 0.00012
+        : tuning.zoom === "fast"
+          ? 0.00024
+          : 0.00012 + stableIndex(`${input.seed}:zoom`, 5) * 0.000022;
   const fontPreset = template.fontPreset ?? "auto";
   const fontFamily = fontPreset === "naskh" || (fontPreset === "auto" && input.audience !== "kids")
     ? "Noto Naskh Arabic"
@@ -255,7 +521,7 @@ export function resolveVideoComposition(input: {
     titleFontSize: isVertical ? preset.titleSizeVertical : preset.titleSizeHorizontal,
     bodyFontSize: isVertical ? preset.bodySizeVertical : preset.bodySizeHorizontal,
     cameraPath,
-    zoomIncrement: 0.00012 + stableIndex(`${input.seed}:zoom`, 5) * 0.000022,
+    zoomIncrement,
     fontFamily,
     captionStyle: template.captionStyle ?? (layoutVariant === 2 ? "minimal" : layoutVariant === 3 ? "boxed" : "classic"),
     sourceCardStyle: template.sourceCardStyle ?? (layoutVariant === 3 ? "compact" : "standard"),

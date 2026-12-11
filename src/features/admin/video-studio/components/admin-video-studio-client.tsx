@@ -14,6 +14,11 @@ import QuranVersePicker, {
 import SavedVideosPanel, {
   type SavedVideoRow,
 } from "@/features/admin/video-studio/components/saved-videos-panel";
+import LookSettingsPanel from "@/features/admin/video-studio/components/look-settings-panel";
+import {
+  videoCompositionKey,
+  type VideoCompositionTuning,
+} from "@/features/videos/services/video-composition";
 import {
   VIDEO_VOICE_PROFILES,
   getDefaultVideoVoiceProfile,
@@ -295,6 +300,8 @@ export default function AdminVideoStudioClient({
   const [warning, setWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [libraryRefresh, setLibraryRefresh] = useState(0);
+  const [lookEnabled, setLookEnabled] = useState(false);
+  const [lookTuning, setLookTuning] = useState<VideoCompositionTuning>({});
   const stepRef = useRef<HTMLDivElement | null>(null);
   const reuseGuard = useRef(false);
   const pendingSourceId = useRef<string | null>(null);
@@ -656,6 +663,17 @@ export default function AdminVideoStudioClient({
       if (typeof settings.preferredClipId === "string") setPreferredClipId(settings.preferredClipId);
       if (typeof settings.voiceProfile === "string" && settings.voiceProfile !== "quran_reciter")
         setVoiceProfile(settings.voiceProfile);
+      const savedLook = settings.composition as
+        | { categories?: Record<string, VideoCompositionTuning> }
+        | undefined;
+      const savedTuning = savedLook?.categories?.[videoCompositionKey(nextCategory, selectedAudience)];
+      if (savedTuning && Object.keys(savedTuning).length) {
+        setLookTuning(savedTuning);
+        setLookEnabled(true);
+      } else {
+        setLookTuning({});
+        setLookEnabled(false);
+      }
 
       const verse = typeof row.source_id === "string" ? /^quran:(\d+):(\d+)$/.exec(row.source_id) : null;
       if (verse) {
@@ -678,7 +696,7 @@ export default function AdminVideoStudioClient({
       }
       goTo("story");
     },
-    [category, goTo, loadQuranAyah]
+    [category, selectedAudience, goTo, loadQuranAyah]
   );
 
   async function createRequest() {
@@ -723,6 +741,15 @@ export default function AdminVideoStudioClient({
             voiceProfile: category === "quran" ? "quran_reciter" : voiceProfile,
             language: "ar",
             resolution: format === "vertical" ? "1080x1920" : "1920x1080",
+            ...(lookEnabled && Object.keys(lookTuning).length
+              ? {
+                  composition: {
+                    categories: {
+                      [videoCompositionKey(category, selectedAudience)]: lookTuning,
+                    },
+                  },
+                }
+              : {}),
           },
         }),
       });
@@ -1406,6 +1433,42 @@ export default function AdminVideoStudioClient({
                 </p>
               </div>
 
+              <div className="rounded-xl border" style={{ borderColor: "var(--s-line)" }}>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <label className="flex items-center gap-2 text-sm" style={{ color: "var(--s-ink)" }}>
+                    <input
+                      type="checkbox"
+                      checked={lookEnabled}
+                      onChange={event => {
+                        setLookEnabled(event.target.checked);
+                        if (!event.target.checked) setLookTuning({});
+                      }}
+                      style={{ accentColor: "var(--s-accent)" }}
+                    />
+                    تخصيص شكل هذا الفيديو
+                  </label>
+                  <span className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
+                    {lookEnabled
+                      ? `${Object.keys(lookTuning).length} ضبطًا مخصصًا`
+                      : "يستخدم شكل القالب كما هو"}
+                  </span>
+                </div>
+                {lookEnabled && (
+                  <div className="border-t px-3 py-3" style={{ borderColor: "var(--s-line)" }}>
+                    <LookSettingsPanel
+                      category={category}
+                      audience={selectedAudience}
+                      format={format}
+                      title={title}
+                      sampleText={narration}
+                      tuning={lookTuning}
+                      onChange={patch => setLookTuning(current => ({ ...current, ...patch }))}
+                      onReset={() => setLookTuning({})}
+                    />
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label htmlFor="video-hook-style" className="mb-1 block text-sm" style={{ color: "var(--s-ink-soft)" }}>
                   أسلوب الافتتاحية — أول 3 ثوانٍ
@@ -1625,6 +1688,13 @@ export default function AdminVideoStudioClient({
                       : "اختيار تلقائي حسب المحتوى",
                   },
                   { label: "الجمهور", value: selectedAudience === "kids" ? "أطفال" : "عام" },
+                  {
+                    label: "الشكل",
+                    value:
+                      lookEnabled && Object.keys(lookTuning).length
+                        ? `مخصص — ${Object.keys(lookTuning).length} ضبطًا`
+                        : "شكل القالب كما هو",
+                  },
                   {
                     label: "الافتتاحية",
                     value:

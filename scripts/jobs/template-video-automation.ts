@@ -62,6 +62,7 @@ import { getVideoEngineConfig, isVideoAiPlanningEnabled } from "../../src/featur
 import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../../src/features/videos/services/background-job-settings";
 import { getServerEnv } from "../../src/lib/env";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, videoTemplateAssetPath, videoTemplateScene, type VideoTemplateAudience, type VideoTemplateAsset } from "../../src/features/videos/services/template-config";
+import { parseVideoCompositionOverrides } from "../../src/features/videos/services/video-composition";
 import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../src/features/videos/services/video-template-version";
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
@@ -3051,13 +3052,22 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     });
     const animatedBackground = (isHadyProgram && !aiVideoPath) || Boolean(storyboard);
     throwIfVideoLeaseAborted(signal);
+    // The studio can send a per-video look without pinning a template version, so the
+    // override is read from the request itself and wins over the template's own block.
+    // Without this the panel would accept numbers the render never reads.
+    const requestedComposition = parseVideoCompositionOverrides(request.content?.composition);
+    const compositionTemplate = boundTemplate?.config
+      ? { ...boundTemplate.config, ...(requestedComposition ? { composition: requestedComposition } : {}) }
+      : requestedComposition
+        ? { composition: requestedComposition }
+        : undefined;
     const composition = resolveVideoComposition({
       category: request.category,
       audience: request.content?.audience,
       seed: request.id,
       width,
       height,
-      template: boundTemplate?.config,
+      template: compositionTemplate,
     });
     await writeFile(
       assPath,
