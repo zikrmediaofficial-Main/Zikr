@@ -5,9 +5,10 @@
 // The one added is /tafsir/[juz]: the 30 juz reading pages.
 // Both route discovery and project-integrity checks import this single source of truth.
 export const EXPECTED_PLATFORM_PAGES = 244;
-// 87 Next.js route handlers: the guarded video clips endpoint, and
-// /api/plans/active for the parent dashboard's plan summary.
-export const EXPECTED_PLATFORM_APIS = 87;
+// 88 Next.js route handlers: the guarded video clips endpoint, /api/plans/active for the
+// parent dashboard's plan summary, and /api/admin/data-health, the token-gated probe that
+// reads one real admin row so a Worker that cannot read its data fails the deploy.
+export const EXPECTED_PLATFORM_APIS = 88;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or
