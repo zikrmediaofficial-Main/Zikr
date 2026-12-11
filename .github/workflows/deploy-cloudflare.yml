@@ -292,13 +292,19 @@ jobs:
             echo "Cloudflare secrets are not set; skipping the YouTube feed key."
             exit 0
           fi
+          # A missing key is a content gap, not a broken deploy: the app code and the
+          # deploy itself are unaffected, so this warns and continues. Failing here
+          # would block every deploy on a credential that has to be issued in the
+          # owner's Google Cloud project. A value Cloudflare rejects still fails.
           if [ -z "${YOUTUBE_API_KEY:-}" ]; then
-            echo "::error::YOUTUBE_API_KEY is not set, so /videos renders no channel videos."
-            exit 1
+            echo "::warning::YOUTUBE_API_KEY is not set in this repository, so the /videos YouTube block stays empty. Set the secret to fill it."
+            skip_key=1
+          else
+            skip_key=0
+            jq -n --arg v "$YOUTUBE_API_KEY" '{name:"YOUTUBE_API_KEY",text:$v,type:"secret_text"}' > /tmp/youtube-key.json
           fi
-          jq -n --arg v "$YOUTUBE_API_KEY" '{name:"YOUTUBE_API_KEY",text:$v,type:"secret_text"}' > /tmp/youtube-key.json
           jq -n --arg v "UCIq_kU6XE1WuEmQXKaGF6ow" '{name:"YOUTUBE_CHANNEL_ID",text:$v,type:"secret_text"}' > /tmp/youtube-channel.json
-          for f in /tmp/youtube-key.json /tmp/youtube-channel.json; do
+          for f in /tmp/youtube-channel.json $( [ "${skip_key:-1}" = "1" ] || echo /tmp/youtube-key.json ); do
             name=$(jq -r .name "$f")
             curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
