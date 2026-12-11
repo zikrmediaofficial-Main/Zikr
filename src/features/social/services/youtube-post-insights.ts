@@ -1,4 +1,5 @@
 import { getServerEnv } from "@/lib/env";
+import { fetchPublicVideoMetrics } from "@/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { requireSocialQueueRows } from "@/features/social/services/social-queue-selection";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
@@ -29,7 +30,7 @@ type InsightUpsert = {
   video_id: string;
   metrics: { views: number | null; likes: number | null; comments: number | null };
   captured_at: string;
-  source: "youtube-data-api-v3";
+  source: "youtube-data-api-v3" | "youtube-public-page";
   scope: "public-statistics";
   updated_at: string;
 };
@@ -72,7 +73,7 @@ function shouldRefresh(capturedAt: string | null | undefined, now: number): bool
   return !Number.isFinite(timestamp) || now - timestamp >= INSIGHTS_REFRESH_MS;
 }
 
-async function getCandidates(limit: number): Promise<{
+async function getCandidates(limit: number, since?: string): Promise<{
   candidates: Array<{ queueId: string; videoId: string }>;
   nextCursor: SocialInsightsScanCursor | null;
 }> {
@@ -80,7 +81,7 @@ async function getCandidates(limit: number): Promise<{
   const now = Date.now();
   const pageSize = INSIGHTS_PAGE_SIZE;
   const maxRows = MAX_SCAN_PAGES * INSIGHTS_PAGE_SIZE;
-  const publishAfter = resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER);
+  const publishAfter = since ?? resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER);
   const startCursor = await readSocialInsightsScanCursor("youtube");
   let queryCursor = startCursor;
   let nextCursor = startCursor;
@@ -179,11 +180,76 @@ async function getCandidates(limit: number): Promise<{
  * Insights are stored in a private analytics table; social_publish_queue is read-only.
  * Retention, watch-time and private audience metrics are never inferred or fabricated.
  */
+/**
+ * The Worker has no YouTube API key. The reporting window is the last 14 days, which is
+ * about 56 posts today, and the guard fails a run when anything in that window has not
+ * been refreshed in 24h. Twenty reads per run is what YouTube's public pages tolerate
+ * from one address; the workflow runs every six hours, so the window is covered three
+ * times over inside the day instead of all at once.
+ */
+const KEYLESS_RUN_LIMIT = 20;
+export const INSIGHTS_REPORTING_WINDOW_DAYS = 14;
+
+/**
+ * Same queue, same cursor, same refresh window; the numbers come from the watch pages
+ * YouTube serves to anyone instead of from the Data API. Bounded per run so a scheduled
+ * worker does not hammer YouTube.
+ */
+async function syncYoutubeInsightsFromPublicPages(limit: number): Promise<YoutubePostInsightsSyncResult> {
+  const boundedLimit = Math.max(1, Math.min(KEYLESS_RUN_LIMIT, Math.floor(limit) || 1));
+  const windowStart = new Date(Date.now() - INSIGHTS_REPORTING_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const scan = await getCandidates(boundedLimit, windowStart);
+  const { candidates, nextCursor } = scan;
+  if (candidates.length === 0) {
+    await writeSocialInsightsScanCursor("youtube", nextCursor);
+    return { configured: true, candidates: 0, fetched: 0, updated: 0, failed: 0 };
+  }
+
+  const capturedAt = new Date().toISOString();
+  const upserts: InsightUpsert[] = [];
+  let failed = 0;
+  for (const candidate of candidates) {
+    try {
+      const metrics = await fetchPublicVideoMetrics(candidate.videoId);
+      // A row is only written when the page actually printed a count. Writing a null
+      // row would look collected to every reader downstream.
+      if (metrics.views === null) {
+        failed += 1;
+        console.error("[youtube-insights] no public view count printed for " + candidate.videoId + "; no row written.");
+        continue;
+      }
+      upserts.push({
+        queue_id: candidate.queueId,
+        platform: "youtube",
+        video_id: candidate.videoId,
+        metrics: { views: metrics.views, likes: metrics.likes, comments: null },
+        captured_at: capturedAt,
+        source: "youtube-public-page",
+        scope: "public-statistics",
+        updated_at: capturedAt,
+      });
+    } catch (error) {
+      failed += 1;
+      console.error("[youtube-insights] public page read failed for " + candidate.videoId + ":", error instanceof Error ? error.message : error);
+    }
+  }
+
+  if (upserts.length > 0) {
+    await supabaseServerAdminRequest("/rest/v1/social_post_insights?on_conflict=queue_id,platform", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(upserts),
+    });
+  }
+  await writeSocialInsightsScanCursor("youtube", nextCursor);
+  return { configured: true, candidates: candidates.length, fetched: upserts.length, updated: upserts.length, failed };
+}
+
 export async function syncYoutubePublishedPostInsights(
   limit = MAX_INSIGHTS_BATCH,
 ): Promise<YoutubePostInsightsSyncResult> {
   const apiKey = getServerEnv().YOUTUBE_API_KEY?.trim();
-  if (!apiKey) return { configured: false, candidates: 0, fetched: 0, updated: 0, failed: 0 };
+  if (!apiKey) return syncYoutubeInsightsFromPublicPages(limit);
 
   const boundedLimit = Math.max(1, Math.min(250, Math.floor(limit) || 1));
   const scan = await getCandidates(boundedLimit);
