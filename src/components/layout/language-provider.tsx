@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_STORAGE_KEY, isLocale, localeMeta, type Locale } from '@/lib/i18n';
 import { saveOfflinePreference } from '@/lib/offline-settings';
-import { hasEnglishMirror, localizePath } from '@/lib/i18n/paths';
+import { localizePath } from '@/lib/i18n/paths';
 
 type LanguageContextValue = {
   locale: Locale;
@@ -71,17 +71,19 @@ export function LanguageProvider({ children, overrideLocale }: LanguageProviderP
     setLocaleState(resolvedLocale);
   }, [resolvedLocale]);
 
-  // A remembered English choice still takes the visitor to the English tree, but by
-  // navigating rather than by rendering English inside an Arabic page.
+  // A remembered English choice decides which tree the visitor lands in, not which tree
+  // they are allowed to reach. This used to redirect any Arabic path to its English
+  // mirror whenever the cookie said English, so /companions was unreachable by its own
+  // URL for anyone who had once picked English, and a shared Arabic link opened English.
+  // The entry point keeps the preference; a deep URL is a deliberate choice and wins.
   useEffect(() => {
     if (overrideLocale) return;
     if (pathLocale !== DEFAULT_LOCALE) return;
     if (getStoredLocale() !== 'en') return;
+    if ((pathname ?? '/') !== '/') return;
     const search = typeof window === 'undefined' ? '' : window.location.search;
     const hash = typeof window === 'undefined' ? '' : window.location.hash;
-    // Only paths with an English mirror are switched; /auth, /admin and /api have none.
-    if (!hasEnglishMirror(pathname)) return;
-    router.replace(`${localizePath(pathname ?? '/', 'en')}${search}${hash}`);
+    router.replace(`${localizePath('/', 'en')}${search}${hash}`);
   }, [overrideLocale, pathLocale, pathname, router]);
 
   useEffect(() => {
