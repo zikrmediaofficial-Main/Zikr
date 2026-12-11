@@ -1,5 +1,6 @@
 import { syncYoutubeAnalyticsSnapshot } from '@/features/videos/services/youtube-analytics-snapshot';
 import { getServerEnv } from '@/lib/env';
+import { after } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 
 type YoutubeThumbnail = { url: string; width?: number; height?: number };
@@ -150,7 +151,7 @@ export type YoutubeSyncHealth = {
   lastError: string | null;
 };
 
-const CACHE_TTL_MS = 45 * 60 * 1000;
+const CACHE_TTL_MS = 15 * 60 * 1000;
 const QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const ERROR_COOLDOWN_MS = 15 * 60 * 1000;
 const CACHE_LIMIT = 100;
@@ -324,6 +325,19 @@ export async function getYoutubeSyncHealth(): Promise<YoutubeSyncHealth> {
   }
 }
 
+/**
+ * Run a feed sync after the response has been sent, so a visitor's page view never
+ * waits on YouTube. Outside a request scope (build, scripts, tests) there is nothing
+ * to attach to and the next request picks the sync up.
+ */
+function scheduleYoutubeFeedSync(maxResults: number): void {
+  try {
+    after(() => syncYoutubeFeed(maxResults).catch(() => undefined));
+  } catch {
+    // No request scope to defer into; the cooldown still bounds the next attempt.
+  }
+}
+
 export async function getYoutubeChannelFeed(maxResults = 24): Promise<YoutubeChannelFeed> {
   // Only the channel id is required: the public channel feed needs no credential,
   // so the block renders the channel's videos even without an API key.
@@ -336,7 +350,10 @@ export async function getYoutubeChannelFeed(maxResults = 24): Promise<YoutubeCha
       readCachedChannel(YOUTUBE_CHANNEL_ID),
     ]);
     const nextAllowed = health.nextAllowedSyncAt ? new Date(health.nextAllowedSyncAt).getTime() : 0;
-    if (videos.length === 0 || nextAllowed <= Date.now()) return await syncYoutubeFeed(maxResults);
+    // Nothing cached yet: fill it now, because an empty block is worse than a slow one.
+    if (videos.length === 0) return await syncYoutubeFeed(maxResults);
+    // Cached rows exist: serve them and let the refresh run after the response.
+    if (nextAllowed <= Date.now()) scheduleYoutubeFeedSync(maxResults);
     return { configured: true, channelId: YOUTUBE_CHANNEL_ID, channel, videos: videos.slice(0, maxResults), playlists: health.cachedPlaylists };
   } catch (error) {
     return { configured: true, channelId: YOUTUBE_CHANNEL_ID, channel: null, videos: [], playlists: [], error: safeYoutubeErrorMessage(error), errorCode: 'unknown' };

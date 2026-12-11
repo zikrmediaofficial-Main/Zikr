@@ -28,7 +28,10 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-export const dynamic = "force-dynamic";
+// The block renders from youtube_feed_cache and the feed refresh runs after the
+// response, so the page itself is cacheable: a new upload shows up within one
+// revalidation window instead of costing every visitor a Supabase round trip.
+export const revalidate = 300;
 
 function formatDate(value?: string | null): string {
   if (!value) return "";
