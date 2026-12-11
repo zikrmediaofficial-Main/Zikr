@@ -178,7 +178,7 @@ export function RamadanAudioProvider({ children }: { children: React.ReactNode }
           }
         }}
         onPause={() => setPlaying(false)}
-        onPlaying={() => setPlaying(true)}
+        onPlaying={() => { setPlaying(true); setLoading(false); }}
         onWaiting={() => setLoading(true)}
       />
       <video
@@ -199,7 +199,7 @@ export function RamadanAudioProvider({ children }: { children: React.ReactNode }
           }
         }}
         onPause={() => setPlaying(false)}
-        onPlaying={() => setPlaying(true)}
+        onPlaying={() => { setPlaying(true); setLoading(false); }}
         onWaiting={() => setLoading(true)}
       />
     </RamadanAudioContext.Provider>
