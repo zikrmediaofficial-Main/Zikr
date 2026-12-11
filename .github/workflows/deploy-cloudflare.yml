@@ -224,8 +224,10 @@ jobs:
           fi
           echo "SUPABASE_SERVICE_ROLE_KEY is set on the zikr-admin worker."
           # The same step holds the shared secret the data probe answers to. It is the CI
-          # bypass token the workflow already carries, so there is no new secret to issue,
-          # and the probe stays unreachable without it.
+          # bypass token the workflow already carries: one secret, two uses (the edge bypass
+          # header and this probe's token), same holder, same trust boundary. Rotate
+          # SMOKE_BYPASS_TOKEN if it ever leaks; this step re-provisions the Worker with the
+          # new value on the next deploy, so nothing else needs changing.
           if [ -z "${SMOKE_BYPASS_TOKEN:-}" ]; then
             echo "::error::SMOKE_BYPASS_TOKEN is not set, so the admin data probe has no shared secret."
             exit 1
