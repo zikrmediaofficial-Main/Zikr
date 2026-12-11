@@ -943,11 +943,11 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             { label: "المشاهدات", value: health.youtubeTotalViews?.toLocaleString("ar-EG") ?? "غير متاح" },
             { label: "الفيديوهات", value: health.youtubeVideoCount?.toLocaleString("ar-EG") ?? "غير متاح" },
           ]}
-          grants="الربط يمنح ثلاث صلاحيات معًا: رفع الفيديو، وقراءة القناة، وقراءة التقارير. إعادة الربط تستبدل التوكن ولا تستأنف العناصر المحجوبة من تلقاء نفسها."
+          grants="الربط يمنح ثلاث صلاحيات معًا: رفع الفيديو، وقراءة القناة، وقراءة التقارير. لا نطلب صلاحية الحذف. إعادة الربط تستبدل التوكن ولا تستأنف العناصر المحجوبة من تلقاء نفسها."
           actions={
             <>
               <Button variant="outline" size="sm" disabled={busy} onClick={() => void connectYouTube()}>
-                ربط YouTube للنشر والإحصاءات
+                {health.youtubeConfigured ? "إعادة تفويض YouTube للرفع والتحليلات" : "ربط YouTube للنشر والإحصاءات"}
               </Button>
               <Button variant="outline" size="sm" disabled={busy || !health.youtubeConfigured} onClick={() => void testYouTube()}>
                 اختبار اتصال YouTube
