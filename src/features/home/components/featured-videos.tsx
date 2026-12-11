@@ -52,7 +52,7 @@ export function FeaturedVideos({ isEnglish, dir }: { isEnglish: boolean; dir: "r
 
   return (
       <section
-        className="border-b border-brand-gold/10 bg-[#061d18]/80 px-3 py-9 sm:px-4 sm:py-12"
+        className="on-dark border-b border-brand-gold/10 bg-[#061d18]/80 px-3 py-9 sm:px-4 sm:py-12"
         aria-labelledby="featured-videos-heading"
         hidden={videos.length === 0}
         style={{ contentVisibility: 'auto', containIntrinsicSize: '0 560px' }}
