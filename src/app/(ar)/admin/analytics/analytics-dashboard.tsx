@@ -2,7 +2,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Activity, ArrowUpLeft, BarChart3, CheckCircle2, Clock3, Eye, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import type { AdminAnalytics } from "@/features/admin/services/analytics";
+import { ANALYTICS_RANGES, type AdminAnalytics } from "@/features/admin/services/analytics";
 import { StatCard, StatGrid, type StatTone } from "@/features/admin/components/stat-card";
 
 const format = (value: number | null) =>
@@ -25,7 +25,7 @@ const CONTENT_STATS: Array<{ key: string; label: string }> = [
   { key: "quran_surahs", label: "السور القرآنية" },
 ];
 
-export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
+export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; rangeDays: number }) {
   const maxActivity = Math.max(...data.activityByDay.map((item) => item.count), 1);
   const maxRouteViews = Math.max(...data.routeViews.map((item) => item.views), 1);
   const contentStats = CONTENT_STATS.map((item) => ({ ...item, value: data.stats[item.key] ?? null }));
@@ -77,9 +77,30 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
           )}
         </div>
       ) : null}
-      <p className="text-xs text-brand-cream/40" dir="ltr">
-        Window: last 7 days from {data.periodStart.slice(0, 10)} · Generated {data.generatedAt.slice(0, 16).replace("T", " ")} UTC · cached up to 30s
-      </p>
+      {/* One window for the whole page. Every block below reads it, so two numbers
+          side by side always cover the same days. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="نطاق المدة" className="flex flex-wrap gap-1 rounded-xl border border-brand-gold/15 bg-black/15 p-1">
+          {ANALYTICS_RANGES.map((days) => (
+            <Link
+              key={days}
+              href={days === 7 ? "/admin/analytics" : `/admin/analytics?range=${days}`}
+              aria-current={rangeDays === days ? "true" : undefined}
+              className={
+                "rounded-lg px-3 py-1.5 text-xs font-semibold transition " +
+                (rangeDays === days
+                  ? "bg-brand-gold text-brand-emeraldDeep"
+                  : "text-brand-cream/60 hover:bg-brand-gold/10 hover:text-brand-gold")
+              }
+            >
+              {days === 7 ? "٧ أيام" : days === 28 ? "٢٨ يومًا" : "٩٠ يومًا"}
+            </Link>
+          ))}
+        </div>
+        <p className="text-xs text-brand-cream/40" dir="ltr">
+          Window: last {rangeDays} days from {data.periodStart.slice(0, 10)} · Generated {data.generatedAt.slice(0, 16).replace("T", " ")} UTC · cached up to 30s
+        </p>
+      </div>
 
       <section className="space-y-2" aria-label="مؤشرات المنصة">
         <StatGrid>
@@ -169,7 +190,7 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-brand-gold">إيقاع الزيارات</h2>
-              <p className="mt-1 text-xs text-brand-cream/45">آخر 7 أيام تقويمية حسب UTC · حتى 500 سجل</p>
+              <p className="mt-1 text-xs text-brand-cream/45">آخر {rangeDays} يومًا حسب UTC · {rangeDays > 28 ? "كل عمود أسبوع" : "كل عمود يوم"} · حتى 500 سجل</p>
             </div>
             <Badge variant="outline" className="border-brand-gold/20">أسبوعي</Badge>
           </div>

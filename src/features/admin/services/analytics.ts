@@ -33,6 +33,8 @@ export type AdminAnalytics = {
   };
   generatedAt: string;
   periodStart: string;
+  /** How many days the window covers. The page's range switch selects it. */
+  rangeDays: number;
 };
 
 export type TemplatePerformance = {
@@ -90,22 +92,31 @@ async function safeFilteredCount(
   }
 }
 
-export async function getAdminAnalytics(): Promise<AdminAnalytics> {
-  return getCachedAdminAnalytics();
+/** The windows the analytics page offers. Anything else falls back to a week. */
+export const ANALYTICS_RANGES = [7, 28, 90] as const;
+export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number];
+
+export function resolveAnalyticsRange(value: unknown): AnalyticsRange {
+  const parsed = Number(value);
+  return (ANALYTICS_RANGES as readonly number[]).includes(parsed) ? (parsed as AnalyticsRange) : 7;
+}
+
+export async function getAdminAnalytics(rangeDays: AnalyticsRange = 7): Promise<AdminAnalytics> {
+  return getCachedAdminAnalytics(rangeDays);
 }
 
 // Authorization remains outside this cache in the page. Only aggregate counts,
 // operational activity summaries, and editorial rankings are cached for 30s.
 const getCachedAdminAnalytics = unstable_cache(
   loadAdminAnalytics,
-  ["admin-analytics-v2"],
+  ["admin-analytics-v3"],
   { revalidate: 30, tags: ["admin-analytics"] },
 );
 
-async function loadAdminAnalytics(): Promise<AdminAnalytics> {
+async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnalytics> {
   const now = new Date();
   const todayUtcStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const periodStartMs = todayUtcStart - 6 * DAY_MS;
+  const periodStartMs = todayUtcStart - (rangeDays - 1) * DAY_MS;
   const periodStart = new Date(periodStartMs).toISOString();
 
   const [counts, topArticlesResult, userCount, viewsRes, auditRes, templateRes] = await Promise.all([
@@ -183,14 +194,25 @@ async function loadAdminAnalytics(): Promise<AdminAnalytics> {
     routeMap.set(row.route, (routeMap.get(row.route) ?? 0) + 1);
   }
 
-  const dayMap = new Map<string, number>();
-  for (let offset = 6; offset >= 0; offset -= 1) {
-    const date = new Date(todayUtcStart - offset * DAY_MS);
-    dayMap.set(date.toISOString().slice(0, 10), 0);
+  // A day per bar for a week or a month; a week per bar for a quarter, because
+  // ninety daily bars on a phone is a smear rather than a reading.
+  const bucketDays = rangeDays > 28 ? 7 : 1;
+  const bucketCount = Math.ceil(rangeDays / bucketDays);
+  const bucketOf = (ms: number) => {
+    const date = new Date(ms);
+    const utcDay = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    const index = Math.floor((utcDay - periodStartMs) / DAY_MS / bucketDays);
+    return periodStartMs + Math.max(0, Math.min(bucketCount - 1, index)) * bucketDays * DAY_MS;
+  };
+  const dayMap = new Map<number, number>();
+  for (let index = 0; index < bucketCount; index += 1) {
+    dayMap.set(periodStartMs + index * bucketDays * DAY_MS, 0);
   }
   for (const row of recentViews) {
-    const day = new Date(row.viewed_at).toISOString().slice(0, 10);
-    if (dayMap.has(day)) dayMap.set(day, (dayMap.get(day) ?? 0) + 1);
+    const timestamp = Date.parse(row.viewed_at);
+    if (!Number.isFinite(timestamp) || timestamp < periodStartMs) continue;
+    const key = bucketOf(timestamp);
+    if (dayMap.has(key)) dayMap.set(key, (dayMap.get(key) ?? 0) + 1);
   }
 
   const templateMap = new Map<string, { total: number; completed: number; failed: number; active: number; durations: number[] }>();
@@ -232,10 +254,15 @@ async function loadAdminAnalytics(): Promise<AdminAnalytics> {
     userCount,
     activeUsers,
     dashboardVisits: viewsRes.ok ? recentViews.length : null,
-    activityByDay: [...dayMap.entries()].map(([key, count]) => ({
-      label: new Date(key + "T12:00:00Z").toLocaleDateString("ar-EG-u-nu-latn", { weekday: "short" }),
-      count,
-    })),
+    activityByDay: [...dayMap.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([key, count]) => ({
+        label:
+          rangeDays <= 7
+            ? new Date(key).toLocaleDateString("ar-EG-u-nu-latn", { weekday: "short", timeZone: "UTC" })
+            : new Date(key).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "UTC" }),
+        count,
+      })),
     routeViews: [...routeMap.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6)
@@ -255,6 +282,7 @@ async function loadAdminAnalytics(): Promise<AdminAnalytics> {
     },
     generatedAt: now.toISOString(),
     periodStart,
+    rangeDays,
   };
 }
 
