@@ -54,9 +54,13 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=7168
           NEXT_TELEMETRY_DISABLED: "1"
+          # No service-role key here, on purpose. This job builds code from a pull request
+          # and runs it on a public hostname; a service-role key would give that code write
+          # authority over the production database, and a separate hostname is not a
+          # boundary. With the anon key only, a page that needs privileged reads renders its
+          # empty state, and the sweep reports it as unmeasured rather than passing it.
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: pnpm cf:build
 
       # A version upload publishes nothing to the live Worker; it gives the branch an
