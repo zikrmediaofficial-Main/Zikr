@@ -21,6 +21,7 @@ import {
 } from "@/lib/push-subscription";
 import { getNativeAudio } from "@/lib/audio/config";
 import { getSavedPrayerLocation, loadLocalPrayerLocation } from "@/features/prayer/services/saved-prayer-location";
+import { readPrayerSettings } from "@/features/prayer/services/prayer-settings";
 import { getMinutesOfDayInTimeZone, getPrayerTimes, parsePrayerTimeMinutes } from "@/features/prayer/services/prayer-times";
 import {
   addCalendarDays,
@@ -155,6 +156,7 @@ async function scheduleNativePrayerNotificationsNow(
   const now = new Date();
   const today = formatDateInTimeZone(now, timeZone) ?? formatLocalDate(now);
   const nativeAudio = getNativeAudio("prayer");
+  const prayerSettings = readPrayerSettings();
   const refreshedPrayerIds = new Set<number>();
   const scheduleEntries: Array<{ id: number; prayer: PrayerKey; scheduleAt: string }> = [];
   // Resolve the complete refresh plan before cancelling existing alarms. A
@@ -173,6 +175,8 @@ async function scheduleNativePrayerNotificationsNow(
         location.latitude,
         location.longitude,
         dateKey,
+        prayerSettings.methodId,
+        prayerSettings.school,
       ).catch(() => null);
       if (generation !== nativePrayerScheduleGeneration) return;
       const providerTimings = response?.data?.timings;
@@ -190,6 +194,10 @@ async function scheduleNativePrayerNotificationsNow(
         dayTimings[prayer] ?? "",
       );
       if (!scheduled) continue;
+      // The reader's lead time: 0 fires at the prayer, 15 fires a quarter of an
+      // hour before it. One value drives the alarm and the foreground check.
+      const leadMinutes = prayerSettings.leadMinutes[prayer.toLowerCase() as "fajr"] ?? 0;
+      const fireAt = new Date(scheduled.getTime() - leadMinutes * 60_000);
 
       const id =
         PRAYER_NATIVE_ID_BASE +
@@ -198,8 +206,8 @@ async function scheduleNativePrayerNotificationsNow(
       // Resolved times must cancel the old alarm, including past times. A
       // past time is not re-scheduled, but its stale on-device alarm is removed.
       refreshedPrayerIds.add(id);
-      if (scheduled <= now) continue;
-      scheduleEntries.push({ id, prayer, scheduleAt: scheduled.toISOString() });
+      if (fireAt <= now) continue;
+      scheduleEntries.push({ id, prayer, scheduleAt: fireAt.toISOString() });
     }
   }
 
@@ -338,9 +346,13 @@ export function usePrayerAlert(
           if (!disposed) setCurrentTimings(null);
           return;
         }
+        const prayerSettings = readPrayerSettings();
         const response = await getPrayerTimes(
           location.latitude,
           location.longitude,
+          undefined,
+          prayerSettings.methodId,
+          prayerSettings.school,
         );
         if (!disposed) {
           setCurrentTimings(
@@ -422,7 +434,8 @@ export function usePrayerAlert(
         if (!settings.enabledPrayers[prayer]) continue;
         const prayerMinutes = parsePrayerTimeMinutes(currentTimings[prayer] ?? "");
         if (prayerMinutes === null) continue;
-        const diff = Math.abs(prayerMinutes - currentMinutes);
+        const leadMinutes = readPrayerSettings().leadMinutes[prayer.toLowerCase() as "fajr"] ?? 0;
+        const diff = Math.abs(prayerMinutes - leadMinutes - currentMinutes);
 
         if (diff <= 1 && !alreadyFired(prayer, timeZone)) {
           markFired(prayer, timeZone);

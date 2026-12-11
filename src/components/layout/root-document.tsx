@@ -9,6 +9,7 @@ import { DeferredRuntime } from "@/components/layout/deferred-runtime";
 import { BehaviorAnalytics } from "@/components/layout/behavior-analytics";
 import { OfflineNavigationGuard } from "@/components/layout/offline-navigation-guard";
 import { NativeCapacitorBridgeLoader } from "@/components/layout/native-capacitor-bridge-loader";
+import { SettingsSync } from "@/features/settings/components/settings-sync";
 import { WebAdvertisingRuntime } from "@/components/layout/web-advertising-runtime";
 import { localeMeta, type Locale } from "@/lib/i18n";
 import { getSiteSetting } from "@/features/site-content/services/site-content";
@@ -221,6 +222,7 @@ export async function RootDocument({
         <OfflineNavigationGuard />
         <SiteShell locale={locale}>{children}</SiteShell>
         <NativeCapacitorBridgeLoader />
+        <SettingsSync />
         <DeferredRuntime />
         <BehaviorAnalytics />
       </body>

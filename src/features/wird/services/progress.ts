@@ -85,5 +85,16 @@ export async function saveCurrentWirdProgress(
     return { success: false, error: "تعذر مزامنة تقدم الورد." };
   }
 
+  // The daily target used to live in two places: this row and profiles.daily_wird_target,
+  // which the profile form and the settings hub edit. Keep the profile column in step
+  // so the number on the profile page is the number the reader actually set here.
+  const { error: profileError } = await session.supabase
+    .from("profiles")
+    .update({ daily_wird_target: normalizedState.dailyTarget })
+    .eq("id", session.user.id);
+  if (profileError) {
+    console.error("[wird] profile target sync failed:", profileError);
+  }
+
   return { success: true };
 }

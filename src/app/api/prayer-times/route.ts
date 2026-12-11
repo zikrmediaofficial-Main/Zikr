@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
   const address = searchParams.get('address')?.trim() ?? '';
   const date = searchParams.get('date')?.trim() ?? '';
   const method = searchParams.get('method')?.trim() || '4';
+  const school = searchParams.get('school')?.trim() || '0';
   const requestedTimeZone = searchParams.get('timezone')?.trim() ?? '';
   // The provider resolves times in the location's own zone by default. A caller that asks for
   // a specific zone gets it, so a traveller's countdown is not silently on Cairo time.
@@ -80,6 +81,9 @@ export async function GET(request: NextRequest) {
   if (!/^\d{1,2}$/.test(method) || Number(method) < 0 || Number(method) > 99) {
     return NextResponse.json({ error: 'Invalid calculation method.' }, { status: 400 });
   }
+  if (school !== '0' && school !== '1') {
+    return NextResponse.json({ error: 'Invalid Asr school.' }, { status: 400 });
+  }
   if (requestedTimeZone && !timeZone) {
     return NextResponse.json({ error: 'Invalid timezone.' }, { status: 400 });
   }
@@ -114,6 +118,7 @@ export async function GET(request: NextRequest) {
     : null;
   const endpointPath = upstreamDate ? `${endpoint}/${upstreamDate}` : endpoint;
   const params = new URLSearchParams({ method });
+  if (school === '1') params.set('school', '1');
   if (timeZone) params.set('timezonestring', timeZone);
   if (city) {
     params.set('city', city);
