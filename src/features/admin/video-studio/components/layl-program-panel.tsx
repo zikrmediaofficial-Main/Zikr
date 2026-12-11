@@ -238,9 +238,9 @@ export default function LaylProgramPanel() {
         </aside>
       </div>
 
-      {error && <p role="alert" className="rounded-xl border border-red-400/25 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
-      {warning && <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-amber-100">{warning}</p>}
-      {message && <p role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3 text-sm text-emerald-200">{message}</p>}
+      {error && <p role="alert" className="rounded-xl border border-red-400/25 bg-red-400/10 p-3 text-sm text-brand-cream/85">{error}</p>}
+      {warning && <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-brand-cream/85">{warning}</p>}
+      {message && <p role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3 text-sm text-brand-cream/85">{message}</p>}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-brand-gold/15 pt-4 text-xs text-brand-cream/50">
         <Link href="/admin/video/requests" className="text-brand-gold underline underline-offset-4">مراجعة طابور الفيديو</Link>

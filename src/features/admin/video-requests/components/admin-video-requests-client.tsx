@@ -128,8 +128,8 @@ function VideoTechnicalQaPanel({ content, errorText }: { content: unknown; error
           <p className="mt-1 text-[11px] text-brand-cream/35">{qa.engine} · {qa.version}</p>
         </div>
         <span className={approved
-          ? "rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-xs text-emerald-200"
-          : "rounded-full border border-red-400/25 bg-red-400/10 px-3 py-1 text-xs text-red-200"}>
+          ? "rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-xs text-brand-cream/85"
+          : "rounded-full border border-red-400/25 bg-red-400/10 px-3 py-1 text-xs text-brand-cream/85"}>
           {approved ? "اجتاز الفحص الآلي" : "الفحص غير مكتمل أو مرفوض"}
         </span>
       </div>
@@ -740,8 +740,8 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/admin/video/studio" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/20">استوديو إنشاء الفيديو</Link>
-          <Link href="/admin/social" className="rounded-xl border border-emerald-400/20 px-4 py-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-400/10">مركز النشر</Link>
-          <Link href={reviewOnly ? "/admin/video/requests" : "/admin/video/review"} className="rounded-xl border border-amber-400/20 px-4 py-2 text-sm font-semibold text-amber-200 hover:bg-amber-400/10">
+          <Link href="/admin/social" className="rounded-xl border border-emerald-400/20 px-4 py-2 text-sm font-semibold text-brand-cream/85 hover:bg-emerald-400/10">مركز النشر</Link>
+          <Link href={reviewOnly ? "/admin/video/requests" : "/admin/video/review"} className="rounded-xl border border-amber-400/20 px-4 py-2 text-sm font-semibold text-brand-cream/85 hover:bg-amber-400/10">
             {reviewOnly ? "كل طلبات الفيديو" : "طلبات تحتاج مراجعة"}
           </Link>
           <Button variant="outline" onClick={() => void load()} disabled={loading}>تحديث</Button>
@@ -768,8 +768,8 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
 
       <PurgeGeneratedVideosControl onCompleted={load} />
 
-      {error && <div role="alert" className="whitespace-pre-wrap break-words rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-200">{error}</div>}
-      {message && <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-emerald-200">{message}</div>}
+      {error && <div role="alert" className="whitespace-pre-wrap break-words rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/85">{error}</div>}
+      {message && <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-brand-cream/85">{message}</div>}
 
       <section id="queue" className="grid grid-cols-2 gap-3 md:grid-cols-6 scroll-mt-24">
         <button type="button" onClick={() => applyFilter("review")} className={`rounded-2xl border p-4 text-right transition ${filter === "review" ? "border-brand-gold/40 bg-brand-gold/10" : "border-brand-gold/10 bg-black/15"}`}>
@@ -988,11 +988,11 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                 </div>
               </div>
               {request.error_message && (
-                <div className="mt-4 rounded-xl border border-red-500/15 bg-red-500/5 p-3 text-xs leading-6 text-red-200">
+                <div className="mt-4 rounded-xl border border-red-500/15 bg-red-500/5 p-3 text-xs leading-6 text-brand-cream/85">
                   <div>{request.error_message}</div>
                   {request.error_details && <pre className="mt-2 whitespace-pre-wrap break-words text-red-200/70">{request.error_details}</pre>}
                   {getDuplicateCanonicalRequestId(request) && (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/15 bg-amber-300/5 p-3 text-amber-100/85">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300/15 bg-amber-300/5 p-3 text-brand-cream/85">
                       <span>هذا رندر مكرر؛ لم يُنشر كعنصر مستقل. افتح الطلب الأصلي لمراجعة النسخة المعتمدة بدل إعادة نشر نسخة مكررة.</span>
                       <Button variant="outline" disabled={busyId !== null} onClick={() => void openDetails(getDuplicateCanonicalRequestId(request)!)}>فتح الطلب الأصلي للمراجعة</Button>
                     </div>
@@ -1010,7 +1010,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
           <p className="mt-2 text-sm leading-7 text-brand-cream/50">الـworker يرفض الفيديو قبل اكتماله إذا فشل أي فحص أساسي.</p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {["مطابقة النص مع المصدر", "وجود مسار صوتي", "التأكد من عدم صمت الصوت", "الدقة والترميز الصحيح", "صلاحية ملف MP4", "نجاح رفع التخزين"].map(item => (
-              <div key={item} className="rounded-xl border border-emerald-500/15 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-200/80">✓ {item}</div>
+              <div key={item} className="rounded-xl border border-emerald-500/15 bg-emerald-500/5 px-3 py-2 text-xs text-brand-cream/85">✓ {item}</div>
             ))}
           </div>
         </Card>
@@ -1082,7 +1082,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                       : "سجل اعتماد الفيديو العام مكتمل؛ سيُعاد التحقق من المصدر والوسائط قبل النشر."}
                   </div>
                 ) : isKidsVideoContent(details.content) ? (
-                  <div role="alert" className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-sm leading-7 text-amber-100/80">
+                  <div role="alert" className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-sm leading-7 text-brand-cream/85">
                     فيديو الأطفال ينتظر اجتياز فحوص الجودة الآلية الخمسة وفحص أمان الأطفال وبيانات السلسلة وبصمة المصدر. لن يظهر زر اعتماد يدوي؛ سيُنشر فقط بعد نجاح الفحوص تلقائيًا.
                   </div>
                 ) : (
