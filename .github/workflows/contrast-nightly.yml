@@ -67,7 +67,7 @@ jobs:
       # pushes, and a bot that cannot push is a bot whose numbers never arrive. The
       # pull-request gate downloads the newest one.
       - name: Publish the baseline
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: contrast-baseline
           path: /tmp/contrast-baseline.json
