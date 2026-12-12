@@ -166,7 +166,16 @@ for (const path of PAGES) {
   // step reported it as unmeasured and passed. One retry after the page settles, then it is a real
   // failure: a gate that dies on flake gets bypassed, and a gate that hides it protects nothing.
   const loadPage = async () => {
-    await page.goto(url, { waitUntil: "load", timeout: 60_000 });
+    const response = await page.goto(url, { waitUntil: "load", timeout: 60_000 });
+    // A refusal is not a page. On 2026-12-12 the sweep was met with 429s and bot challenges on
+    // 6,718 requests in one hour, and a sweep that measures the refusal page reports a number for
+    // a document the visitor never sees. It is unmeasured, and it says why.
+    if (response && response.status() >= 400) {
+      const refusal = new Error(`the host refused the page: HTTP ${response.status()}`);
+      refusal.refused = true;
+      refusal.status = response.status();
+      throw refusal;
+    }
     // Client-rendered sections (the video grid) mount after load. Not networkidle: a page holding
     // one analytics connection open makes that wait its full thirty-second timeout.
     await page.waitForLoadState("domcontentloaded").catch(() => {});
@@ -204,6 +213,9 @@ for (const path of PAGES) {
       break;
     } catch (error) {
       lastError = error;
+      // A refusal is not a flake: retrying a 429 three times is how a sweep becomes the load
+      // that produced the 429. One attempt, then it is recorded as refused.
+      if (error.refused) break;
       if (attempt === 3) break;
       console.warn(`[contrast] ${path}: ${error.message}; settling the page and retrying (${attempt} of 2 retries)`);
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
@@ -213,9 +225,14 @@ for (const path of PAGES) {
   if (!stamped) {
     // Two retries and still unreadable: record it, name it, and let the verdict decide
     // whether a flake is a flake or the net losing sight of a page it needs.
-    unmeasured.push({ path, error: lastError?.message ?? "the page could not be read" });
-    perPage.push({ path, elements: 0, below: 0, unmeasured: true, error: lastError?.message ?? null });
-    console.warn(`[contrast] ${path}: unmeasured after three attempts (${lastError?.message ?? "no measurement"})`);
+    const reason = lastError?.message ?? "the page could not be read";
+    unmeasured.push({ path, error: reason, ...(lastError?.refused ? { refused: true, status: lastError.status } : {}) });
+    perPage.push({ path, elements: 0, below: 0, unmeasured: true, refused: Boolean(lastError?.refused), error: reason });
+    console.warn(
+      lastError?.refused
+        ? `[contrast] ${path}: refused by the host (${reason}); not measured`
+        : `[contrast] ${path}: unmeasured after three attempts (${reason})`,
+    );
     continue;
   }
 
