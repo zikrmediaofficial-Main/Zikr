@@ -645,11 +645,66 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     visibleSelectable.some(item => item.id === id)
   ).length;
   const publishedVideos = items.filter(item => item.status === "published" && isVideoQueueItem(item));
+  // A film that published to YouTube and never asked Facebook can be claimed from
+  // here. The publisher refuses anything that already has a live Facebook result,
+  // so the count only offers rows that are genuinely missing from the Page.
+  const liveResult = (item: QueueItem, platform: string) => {
+    const results = (item.metadata?.platformResults ?? {}) as Record<string, { ok?: boolean; remoteId?: string } | undefined>;
+    const result = results[platform];
+    return result?.ok === true && typeof result.remoteId === "string" && result.remoteId.trim().length > 0;
+  };
+  const claimableForFacebook = items.filter(item =>
+    item.status === "published" &&
+    isVideoQueueItem(item) &&
+    liveResult(item, "youtube") &&
+    !liveResult(item, "facebook") &&
+    !liveResult(item, "facebook_reels")
+  );
+  const selectedClaimableCount = selected.filter(id => claimableForFacebook.some(item => item.id === id)).length;
   // Before the first queue response lands every count here is unknown, not zero.
   // A zero would read as "nothing is waiting" or "nothing was published", which
   // is the one thing this panel must never say while it does not know yet.
   const countOrPending = (value: number) =>
     loading ? "…" : value.toLocaleString("ar-EG-u-nu-latn");
+
+  const claimFacebook = useCallback(async () => {
+    const ids = selected.filter(id => claimableForFacebook.some(item => item.id === id));
+    if (!ids.length) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "claim_facebook", ids }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        nextPath?: string;
+        claimed?: Array<{ id: string; platform: string }>;
+        refused?: Array<{ id: string; reason: string }>;
+        failed?: Array<{ id: string }>;
+        workerDispatched?: boolean;
+        auditRecorded?: boolean;
+      };
+      if (payload.error === "step_up_required" && redirectToAdminStepUp(payload.nextPath)) return;
+      if (!response.ok) throw new Error(payload.error || "تعذر إضافة المنشور إلى فيسبوك.");
+      setMessage(
+        "أُضيف " + (payload.claimed?.length ?? 0) + " منشورًا إلى فيسبوك" +
+          (payload.workerDispatched ? " وبُدئ العامل فورًا" : " وسيُنشر في الدورة القادمة") +
+          "." +
+          ((payload.refused?.length ?? 0) > 0 ? " تُرك " + payload.refused!.length + " بلا تغيير لأن لها منشورًا على فيسبوك بالفعل أو لا تحقق الشرط." : "") +
+          (payload.auditRecorded === false ? " تحذير: تعذر حفظ سجل التدقيق." : ""),
+      );
+      if (payload.refused?.length) setError(payload.refused.map(entry => entry.id + ": " + entry.reason).join("\n"));
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "تعذر إضافة المنشور إلى فيسبوك.");
+    } finally {
+      setBusy(false);
+    }
+  }, [claimableForFacebook, load, selected]);
 
   const runAction = useCallback(
     async (action: "retry" | "retry_all_failed" | "delete" | "delete_failed" | "publish_now") => {
@@ -1611,6 +1666,13 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               onClick={() => void runAction("publish_now")}
             >
               نشر المحدد الآن ({selectedPublishNowCount})
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!selectedClaimableCount || busy}
+              onClick={() => void claimFacebook()}
+            >
+              أضف المحدد إلى فيسبوك ({selectedClaimableCount})
             </Button>
             <Button
               variant="outline"

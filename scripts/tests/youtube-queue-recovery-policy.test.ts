@@ -121,11 +121,29 @@ assert.match(recoveryService, /buildYouTubeQueueRecoveryFilter\(item, publishAft
 assert.match(recoveryService, /if \(!filter\) continue/);
 
 const adminRoute = readFileSync("src/app/api/admin/social/route.ts", "utf8");
-assert.match(
-  adminRoute,
-  /\["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue", "disconnect_tiktok"\][\s\S]*?requireAdminStepUpApi\("social\.publish"/,
-  "YouTube queue recovery must remain behind the social.publish MFA step-up gate",
-);
+// The gate is a set, not a fixed sentence: assert that each required action is
+// in it, so adding a thirteenth action does not fail the test that protects the
+// other twelve, while removing one of them still does.
+const stepUpStart = adminRoute.indexOf('if (["retry"');
+const stepUpEnd = adminRoute.indexOf("const ids", stepUpStart);
+const stepUpBlock = stepUpStart >= 0 && stepUpEnd > stepUpStart ? adminRoute.slice(stepUpStart, stepUpEnd) : "";
+assert.ok(stepUpStart >= 0 && stepUpEnd > stepUpStart, "the social.publish step-up gate must exist");
+for (const gatedAction of [
+  "retry",
+  "retry_all_failed",
+  "run_worker",
+  "publish_now",
+  "delete_published",
+  "adopt_server_facebook_token",
+  "release_auth_blocked_queue",
+  "disconnect_tiktok",
+]) {
+  assert.ok(
+    stepUpBlock.includes('"' + gatedAction + '"'),
+    "YouTube queue recovery must remain behind the social.publish MFA step-up gate: " + gatedAction + " is missing",
+  );
+}
+assert.match(stepUpBlock, /requireAdminStepUpApi\("social\.publish"/, "the step-up gate must call requireAdminStepUpApi for social.publish");
 const releaseStart = adminRoute.indexOf('if (action === "release_auth_blocked_queue")');
 const releaseEnd = adminRoute.indexOf("\n    if (action ===", releaseStart + 10);
 const releaseBranch = adminRoute.slice(releaseStart, releaseEnd > releaseStart ? releaseEnd : undefined);

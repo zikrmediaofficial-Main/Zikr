@@ -23,6 +23,7 @@ import { inspectVideoQueueItemExternalApproval, isVideoContentType, type VideoPu
 import { buildKidsCatalogDeletionSyncPatch } from "@/features/social/services/kids-social-catalog-reconciliation";
 import { deleteSocialPlatformPost, type SocialDeletionPlatform } from "@/features/social/services/social-deletion";
 import { claimSocialQueuePlatformDeletion, patchSocialQueueMetadataWithCas } from "@/features/social/services/social-queue-metadata";
+import { planFacebookClaim } from "@/features/social/services/facebook-claim";
 import { hasSocialPlatformResultLedger, isSocialPlatformDeliveryActive, isSocialPlatformDeletionCurrent } from "@/features/social/services/social-deletion-visibility";
 import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, getEnabledSocialPlatforms, getLocalSocialQueueDeletionBlockers, getManualReconciliationPlatforms, getRetryableSocialPlatforms, isAuthBlocked, normalizeSocialPlatformResults, parseRequestedSocialPlatforms, type SocialPlatform } from "@/features/social/services/platform-availability";
 
@@ -73,6 +74,15 @@ type QueueItem = {
 };
 
 const retryableStatuses = new Set(["failed", "partial"]);
+
+type FacebookClaimRow = {
+  id: string;
+  content_type: string;
+  title: string | null;
+  target_platforms: string[] | null;
+  status: string;
+  metadata: Record<string, unknown> | null;
+};
 
 function successfulPlatforms(
   metadata: Record<string, unknown> | null | undefined,
@@ -498,7 +508,7 @@ export async function POST(request: NextRequest) {
       }
     }
     const confirmedNoRemotePublication = body.confirmedNoRemotePublication === true;
-    if (["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue", "disconnect_tiktok"].includes(action)) {
+    if (["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue", "disconnect_tiktok", "claim_facebook"].includes(action)) {
       const executionAuth = await requireAdminStepUpApi("social.publish", "/admin/social");
       if (!executionAuth.ok) {
         return NextResponse.json(
@@ -731,6 +741,93 @@ export async function POST(request: NextRequest) {
     if (ids.length > 200) {
       return NextResponse.json({ error: "يمكن تنفيذ الإجراء على 200 عنصر كحد أقصى في المرة الواحدة." }, { status: 400 });
     }
+    if (action === "claim_facebook") {
+      // Repair for rows that published to YouTube and never asked Facebook. It
+      // adds the Facebook surface to the row that already published, so the film
+      // is not uploaded to YouTube a second time, and it refuses any row that
+      // already has a live Facebook result rather than risking a duplicate reel.
+      if (ids.length === 0) {
+        return NextResponse.json(
+          { error: "no_rows_selected" },
+          { status: 400, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      const rows = await supabaseServerAdminRequest<FacebookClaimRow[]>(
+        "/rest/v1/social_publish_queue?id=in.(" + ids.map(id => encodeURIComponent(id)).join(",") +
+          ")&select=id,content_type,title,target_platforms,status,metadata&limit=100",
+      );
+      const claimed: Array<{ id: string; platform: string; title: string | null }> = [];
+      const refused: Array<{ id: string; reason: string; detail?: string }> = [];
+      const failed: Array<{ id: string; reason: string }> = [];
+      const seen = new Set((rows ?? []).map(row => row.id));
+      for (const id of ids) if (!seen.has(id)) refused.push({ id, reason: "row_not_found" });
+      for (const row of rows ?? []) {
+        const plan = planFacebookClaim({
+          contentType: row.content_type,
+          metadata: row.metadata ?? null,
+          targetPlatforms: row.target_platforms ?? [],
+        });
+        if (!plan.ok) {
+          refused.push({ id: row.id, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) });
+          continue;
+        }
+        const now = new Date().toISOString();
+        try {
+          await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+            body: JSON.stringify({
+              target_platforms: plan.targets,
+              status: "queued",
+              scheduled_at: now,
+              error_message: null,
+              metadata: {
+                ...(row.metadata ?? {}),
+                facebookClaim: {
+                  at: now,
+                  platform: plan.platform,
+                  addedFrom: row.target_platforms ?? [],
+                  addedTo: plan.targets,
+                },
+                nextRetryAt: null,
+                unavailablePlatforms: [],
+                authBlocked: false,
+              },
+            }),
+          });
+          claimed.push({ id: row.id, platform: plan.platform, title: row.title });
+        } catch (error) {
+          console.error("[api/admin/social] facebook claim update failed:", error);
+          failed.push({ id: row.id, reason: "queue_update_failed" });
+        }
+      }
+      let workerDispatched = false;
+      if (claimed.length > 0) {
+        try {
+          await triggerSocialWorker();
+          workerDispatched = true;
+        } catch (error) {
+          console.error("[api/admin/social] facebook claim rows were saved but immediate worker dispatch failed:", error);
+        }
+      }
+      const auditRecorded = await recordSocialAuditEvent({
+        action: "social.facebook.claim",
+        permission: "social.publish",
+        resourceType: "social_publish_queue",
+        metadata: {
+          requested: ids.length,
+          claimed: claimed.map(row => row.id),
+          refused: refused.map(row => row.id + ":" + row.reason),
+          failed: failed.map(row => row.id),
+          workerDispatched,
+        },
+      });
+      return NextResponse.json(
+        { ok: failed.length === 0, claimed, refused, failed, workerDispatched, auditRecorded },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
     if (["retry", "retry_all_failed", "delete", "delete_failed", "publish_now", "delete_published"].includes(action) && ids.length === 0)
       return NextResponse.json(
         { error: "حدد عملية فاشلة أولًا." },
