@@ -370,12 +370,18 @@ if (!socialWorkflow.includes("workflow_run:") ||
     !socialWorkflow.includes("workflow_dispatch:")) {
   failures.push("social publisher must run after successful video or written-content generation and support explicit manual dispatch");
 }
-if (!socialWorkflow.includes("\n  schedule:") ||
-    !socialWorkflow.includes('cron: "7,22,37,52 * * * *"') ||
-    !socialWorkflow.includes("github.event_name == 'schedule'") ||
+// One scheduler owns every recurring start. The publisher's own crons are gone, so what has to be
+// true now is that the watchdog covers this workflow and that the dispatch the watchdog sends
+// carries the operation its job condition requires: a dispatch without it is accepted and then
+// skipped, which stops the drain without failing anything.
+const watchdogSource = readFileSync("scripts/check-workflow-heartbeats.mjs", "utf8");
+if (socialWorkflow.includes("\n  schedule:") ||
+    socialWorkflow.includes("github.event_name == 'schedule'") ||
     socialWorkflow.includes("\n  push:") ||
-    socialWorkflow.includes("if: false")) {
-  failures.push("social publisher must retry its bounded post-launch queue every 15 minutes on main, without push triggers or a kill switch");
+    socialWorkflow.includes("if: false") ||
+    !watchdogSource.includes("publish-social.yml") ||
+    !watchdogSource.includes('inputs: { operation: "publish_queue" }')) {
+  failures.push("the social publisher must keep a bounded retry drain through the scheduler watchdog, with the operation its job condition requires, and no cron or push trigger of its own");
 }
 for (const expected of [
   'SOCIAL_PUBLISH_ENABLED: "true"',
