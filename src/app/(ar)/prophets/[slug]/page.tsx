@@ -12,6 +12,7 @@ import {
   getProphetBySlug,
   getProphets,
 } from "@/features/prophets/services/prophets";
+import { sectionTypeLabel } from "@/features/seerah/section-labels";
 import { pageMetadata } from "@/lib/site";
 import { getRequestLocale } from "@/lib/i18n/server";
 
@@ -22,17 +23,6 @@ const LEGACY_PROPHET_SLUG_REDIRECTS: Record<string, string> = {
   zakariyya: "zakariya",
 };
 
-const SECTION_TYPE_LABELS: Record<string, string> = {
-  story: "القصة",
-  stories: "القصة",
-  miracles: "المعجزة",
-  biography: "السيرة",
-  miracle: "المعجزة",
-  lesson: "الدروس والعبر",
-  teachings: "الدروس والعبر",
-  context: "السياق",
-  legacy: "ملاحظات ومراجع",
-};
 
 export async function generateStaticParams() {
   const prophets = await getProphets();
@@ -94,12 +84,6 @@ export default async function ProphetDetailPage({
   if (!prophet) notFound();
 
   const references = getContentReferences(prophet.metadata);
-  const storyStatus =
-    typeof prophet.metadata?.content_status === "string"
-      ? prophet.metadata.content_status
-      : prophet.sections.length > 0
-        ? "published"
-        : "summary_only";
 
   return (
     <DetailShell
@@ -146,36 +130,12 @@ export default async function ProphetDetailPage({
             </section>
           )}
 
-          <section
-            aria-labelledby="content-status"
-            className="rounded-2xl border border-brand-gold/15 bg-white/70 p-5"
-          >
-            <h2 id="content-status" className="text-base font-bold text-brand-gold">
-              {t(isEnglish ? "en" : "ar", "prophets.page.content-status")}
-            </h2>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs text-brand-emeraldDeep/70">
-              <span className="rounded-full border border-brand-gold/15 px-3 py-1">
-                {storyStatus === "published"
-                  ? (t(isEnglish ? "en" : "ar", "prophets.page.story-content-available"))
-                  : storyStatus === "summary_only"
-                    ? (t(isEnglish ? "en" : "ar", "prophets.page.only-the-profile-is-currently-available"))
-                    : (t(isEnglish ? "en" : "ar", "prophets.page.content-follows-the-publishing-and-review"))
-                }
-              </span>
-              <span className="rounded-full border border-brand-gold/15 px-3 py-1">
-                {t(isEnglish ? "en" : "ar", "prophets.page.sources-and-references-are-shown-below-whe")}
-              </span>
-            </div>
-          </section>
         {prophet.sections.length > 0 ? (
           <section className="space-y-6" aria-labelledby="prophet-story">
             <div>
               <h2 id="prophet-story" className="text-2xl font-bold text-brand-gold">
                 {t(isEnglish ? "en" : "ar", "prophets.page.story-and-content")}
               </h2>
-              <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/60">
-                {t(isEnglish ? "en" : "ar", "prophets.page.content-is-shown-as-stored-in-the-publishe")}
-              </p>
             </div>
 
             {prophet.sections.map((section, index) => (
@@ -194,12 +154,11 @@ export default async function ProphetDetailPage({
                         {isEnglish ? section.titleEn : section.titleAr}
                       </h3>
 
-                      {section.sectionType &&
-                        SECTION_TYPE_LABELS[section.sectionType] && (
-                          <span className="rounded-full border border-brand-gold/15 px-2 py-0.5 text-xs text-brand-gold/55">
-                            {isEnglish ? section.sectionType : SECTION_TYPE_LABELS[section.sectionType]}
-                          </span>
-                        )}
+                      {sectionTypeLabel(section.sectionType, isEnglish) && (
+                        <span className="rounded-full border border-brand-gold/15 px-2 py-0.5 text-xs text-brand-gold/55">
+                          {sectionTypeLabel(section.sectionType, isEnglish)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
