@@ -22,12 +22,13 @@ assert.match(home, /getSectionVisibility/, "Home must consume the persisted admi
 assert.match(home, /getSectionDisplayOrder/, "Home must consume the persisted administrator section order");
 // The hero carries the approved companion pose; the branded illustration is no
 // longer the hero's only visual.
-assert.match(home, /layl\/companion-1024\.png/, "The hero must render the approved companion pose");
+assert.match(home, /layl\/layl-companion-full-1024\.png/, "The hero must render the approved full-body companion pose, feet on the band edge");
+assert.match(home, /layl\/layl-companion-full-512\.png/, "The phone band must use the 512 export, since it renders under 320px");
 // He is the companion: tapping him opens the companion chat.
 assert.match(home, /href="\/spiritual-ai"[\s\S]{0,400}?data-hero-avatar-slot/, "The companion figure must link to the companion chat");
 assert.match(home, /aria-label=\{isEnglish \? .Open the companion chat with Layl/, "The companion link must say what it opens");
 assert.match(home, /h-auto w-full max-w-\[320px\]/, "The phone band sets width only so the 1:1 layer is never cropped");
-assert.match(home, /h-auto w-auto lg:h-\[510px\]/, "The desktop figure is sized once, never cropped");
+assert.match(home, /max-w-none lg:-mb-\[22px\] lg:h-\[560px\]/, "The desktop figure is sized once and dropped 22px so the soles land on the band edge");
 assert.match(home, /grid w-full min-w-0 max-w-6xl grid-cols-1/, "The mobile hero must use one bounded, shrinkable grid column");
 assert.match(home, /w-full min-w-0 text-center lg:text-right/, "Hero copy must shrink within the mobile viewport");
 assert.match(home, /flex w-full min-w-0 flex-col items-stretch/, "Hero actions must stack and fit narrow screens");
