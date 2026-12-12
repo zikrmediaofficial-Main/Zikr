@@ -840,6 +840,12 @@
    ]
   },
   {
+   "path": "/api/admin/social/tiktok/connect",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
    "path": "/api/admin/social/written",
    "methods": [
     "GET",
@@ -1245,6 +1251,19 @@
    "path": "/api/site-settings",
    "methods": [
     "GET"
+   ]
+  },
+  {
+   "path": "/api/social/tiktok/callback",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
+   "path": "/api/social/tiktok/webhook",
+   "methods": [
+    "GET",
+    "POST"
    ]
   },
   {

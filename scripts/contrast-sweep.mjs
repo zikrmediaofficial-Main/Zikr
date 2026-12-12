@@ -199,6 +199,9 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: WIDTH, height: SLICE }, deviceScaleFactor: 1 });
 let page = await context.newPage();
 const ATTEMPTS = 4;
+const SLOW_ATTEMPTS = 2;
+const SLOW_FAILURE_MS = 20_000;
+const PAGE_BUDGET_MS = 90_000;
 const RETRY_BACKOFF_MS = 1_000;
 const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
@@ -269,6 +272,15 @@ for (const path of PAGES) {
     // Client-rendered sections (the video grid) mount after load. Not networkidle: a page holding
     // one analytics connection open makes that wait its full thirty-second timeout.
     await page.waitForLoadState("domcontentloaded").catch(() => {});
+    // Sections marked .cv-auto carry content-visibility: auto, so the browser skips rendering them
+    // until they approach the viewport. A measurement taken through a scroll can therefore catch a
+    // section unrendered: its text reports the colour of whatever is behind it, which reads as a
+    // 1.04:1 failure on text that is perfectly legible on the live page (the homepage heading read
+    // rgb(116,85,26) on white at 6.87:1 when asked directly, and 1.04:1 in the sweep). It also
+    // makes the element count move between runs, which is the 8-and-13 swing on identical bytes.
+    // The reader still gets the optimisation; the instrument renders everything, once, before it
+    // counts anything.
+    await page.addStyleTag({ content: '.cv-auto, [style*="content-visibility"] { content-visibility: visible !important; }' }).catch(() => {});
     await page.waitForTimeout(400);
     // Lazy sections only mount once they are near the viewport, so walk the page down and back
     // before deciding nothing rendered.
@@ -294,9 +306,17 @@ for (const path of PAGES) {
     }
     return stamped;
   };
+  const pageStartedAt = Date.now();
+  const isSlowFailure = (error) => {
+    const message = String(error?.message ?? "");
+    return /timeout/i.test(message) || Date.now() - pageStartedAt > SLOW_FAILURE_MS;
+  };
   let stamped;
   let lastError = null;
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    // The whole point of the retries is a page that might come back; a page that has already
+    // spent the budget is not going to. Stop and record it.
+    if (attempt > 1 && Date.now() - pageStartedAt > PAGE_BUDGET_MS) break;
     try {
       stamped = await loadPage();
       lastError = null;
@@ -307,6 +327,11 @@ for (const path of PAGES) {
       // that produced the 429. One attempt, then it is recorded as refused.
       if (error.refused) break;
       if (attempt === ATTEMPTS) break;
+      // A slow timeout is not the same failure as a fast connection error. Four attempts is
+      // right for a socket that dropped immediately; on a page that burns its whole navigation
+      // timeout, four attempts turned one unreadable page into seven minutes of a deploy step
+      // on 2026-12-12. Slow failures get two attempts, and the wall clock is bounded below.
+      if (isSlowFailure(error) && attempt >= SLOW_ATTEMPTS) break;
       // A fresh page in a fresh context is a fresh connection: reusing the one that just failed
       // keeps whatever the edge did to it, which is what turned one bad socket into a rolled-back
       // deploy. Backoff doubles, so a busy edge gets a moment before the next attempt.
