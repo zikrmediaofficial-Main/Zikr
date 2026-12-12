@@ -18,7 +18,7 @@ export function RamadanClips({ isEnglish, dayIndex }: RamadanClipsProps) {
     <Card className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-xl font-bold text-ink">{isEnglish ? "A clip for every day" : "كليب لكل يوم"}</h2>
+          <h2 className="text-xl font-bold text-ink">{isEnglish ? "The month's plan" : "خطة الشهر"}</h2>
           <p className="text-sm text-ink-soft">
             {isEnglish
               ? "Thirty short clips, one per day, built in the studio from the month's own verses."

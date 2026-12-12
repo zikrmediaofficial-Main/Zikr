@@ -400,9 +400,10 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
 
       {season ? <RamadanNights isEnglish={isEnglish} nights={nights} active={insideLastTen} /> : null}
 
-      {summary ? <RamadanClips isEnglish={isEnglish} dayIndex={summary.dayIndex} /> : null}
 
       <RamadanTawasheeh isEnglish={isEnglish} />
+
+      {summary ? <RamadanClips isEnglish={isEnglish} dayIndex={summary.dayIndex} /> : null}
 
       {season ? (
         <RamadanNotificationsCard
