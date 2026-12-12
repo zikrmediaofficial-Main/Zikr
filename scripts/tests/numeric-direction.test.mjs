@@ -17,20 +17,29 @@ import { fileURLToPath } from "node:url";
  */
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const LIBRARY = readFileSync(join(root, "src/app/(ar)/offline-library/offline-library-client.tsx"), "utf8");
+const FIGURES = readFileSync(join(root, "src/lib/i18n/bidi-figures.ts"), "utf8");
 
 const FSI = "\\u2068";
 const PDI = "\\u2069";
 
-// 1. The figures are isolated, and the helpers that do it are shared rather than inline.
-for (const helper of ["storageFigure", "percentFigure"]) {
+// 1. One module formats every figure, and it isolates them.
+for (const helper of ["storageFigure", "percentFigure", "rangeFigure"]) {
   assert.match(
-    LIBRARY,
+    FIGURES,
     new RegExp("export function " + helper + "\\("),
-    helper + " must be an exported helper so every page formats the same way",
+    helper + " must live in the shared bidi-figures module so every page formats the same way",
   );
 }
-assert.match(LIBRARY, /"\\u2068"/, "storageFigure must isolate the figure with FSI");
-assert.match(LIBRARY, /"\\u2069"/, "storageFigure must close the isolation with PDI");
+assert.match(FIGURES, /\\u2068/, "the figures must be isolated with FSI");
+assert.match(FIGURES, /\\u2069/, "the isolation must be closed with PDI");
+
+// 2. A page does not own a formatter of its own.
+assert.ok(
+  !/export function storageFigure|export function percentFigure|export function rangeFigure/.test(LIBRARY),
+  "the offline library defines its own figure formatter instead of importing the shared one",
+);
+const MUSHAF = readFileSync(join(root, "src/features/quran/components/mushaf-jump-to-page.tsx"), "utf8");
+assert.match(MUSHAF, /rangeFigure\(/, "the mushaf page range must use the shared range formatter");
 
 // 2. No bare unit or percent sign is written next to a number in the rendered panel.
 assert.ok(

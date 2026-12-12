@@ -6,6 +6,7 @@ import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/components/layout/language-provider';
+import { percentFigure, storageFigure } from '@/lib/i18n/bidi-figures';
 import { QuranFullDownload } from '@/features/quran/components/quran-full-download';
 import {
   fetchOfflineManifest,
@@ -95,24 +96,6 @@ const DATASET_LABELS_EN: Record<string, string> = {
  * The page copy follows the URL tree. The status lines are built at run time with counts
  * in them, so they live here as functions rather than being assembled from fragments.
  */
-/**
- * A measurement that keeps its order inside a right-to-left paragraph.
- *
- * `10280.3 MB` is a number and a unit, one left-to-right run. Two of them in an Arabic
- * sentence were reordered around each other by the bidi algorithm and reached the reader
- * as "MB 10280.3 MB 40.3" with the unit apparently doubled. FSI/PDI isolates each figure
- * so the pair reads the way it was written, in either direction.
- */
-export function storageFigure(megabytes: number, copy: { numberLocale: string; megabyte: string }): string {
-  const value = megabytes.toLocaleString(copy.numberLocale, { maximumFractionDigits: 1 });
-  return "\u2068" + value + " " + copy.megabyte + "\u2069";
-}
-
-/** A percentage sign in the reader's script, isolated so the digits stay in order. */
-export function percentFigure(percent: number, copy: { numberLocale: string; percentSign: string }): string {
-  return "\u2068" + percent.toLocaleString(copy.numberLocale) + copy.percentSign + "\u2069";
-}
-
 const COPY = {
   ar: {
     numberLocale: 'ar-EG',
