@@ -27,7 +27,10 @@
  *
  * Exits 1 when any measured element is below the floor, so it can be a required check.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, unlinkSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
@@ -53,6 +56,46 @@ const BOTTOM_BAND = Number(arg("bottom-band", process.env.SWEEP_BOTTOM_BAND ?? "
 const WIDTH = Number(arg("width", "390"));
 const SLICE = Number(arg("slice", "900"));
 const MIN_ELEMENTS = Number(arg("min-elements", process.env.SWEEP_MIN_ELEMENTS ?? "5"));
+
+// One sweep per host at a time. On 2026-12-12 a deploy sweep and a baseline sweep ran against the
+// same hostname at the same moment while we were diagnosing self-inflicted load; that is exactly
+// the load. A lock file named for the host makes the second one wait instead of adding to it.
+const SWEEP_PAUSE_MS = Number(arg("pause-ms", process.env.SWEEP_PAUSE_MS ?? "250"));
+const LOCK_FILE = join(tmpdir(), `zikr-contrast-${createHash("sha1").update(BASE).digest("hex").slice(0, 12)}.lock`);
+const LOCK_STALE_MS = 20 * 60_000;
+
+function lockIsStale() {
+  try {
+    return Date.now() - statSync(LOCK_FILE).mtimeMs > LOCK_STALE_MS;
+  } catch {
+    return true;
+  }
+}
+
+async function acquireLock() {
+  const deadline = Date.now() + 10 * 60_000;
+  for (;;) {
+    try {
+      writeFileSync(LOCK_FILE, String(process.pid), { flag: "wx" });
+      return true;
+    } catch {
+      if (lockIsStale()) {
+        try { unlinkSync(LOCK_FILE); } catch { /* raced with the other sweep */ }
+        continue;
+      }
+      if (Date.now() > deadline) {
+        console.error(`[contrast] another sweep has been holding ${BASE} for more than ten minutes; not starting a second one`);
+        return false;
+      }
+      console.warn("[contrast] another sweep is running against this host; waiting 15s rather than adding to the load");
+      await new Promise((resolve) => setTimeout(resolve, 15_000));
+    }
+  }
+}
+
+function releaseLock() {
+  try { unlinkSync(LOCK_FILE); } catch { /* already gone */ }
+}
 
 if (!BASE) {
   console.error("[contrast] no base URL. Pass --base or SWEEP_BASE_URL.");
@@ -145,6 +188,10 @@ const IN_VIEW = ({ band, bottomBand }) => {
   }
   return out;
 };
+
+if (!(await acquireLock())) process.exit(3);
+process.on("exit", releaseLock);
+process.on("SIGINT", () => { releaseLock(); process.exit(130); });
 
 const browser = await chromium.launch();
 // axe-core refuses a page created straight off the browser, and a context is what a session
@@ -449,9 +496,14 @@ for (const path of PAGES) {
     console.log(`    disagree: "${item.text}" computed ${item.ratio}:1, pixels ${item.pixelRatio}:1 (ink rgb(${item.ink?.join(",")}) on rgb(${item.bg.join(",")}))`);
   }
   failures += agreed.length;
+
+  // A pause between pages so a sweep is not itself the burst that trips a rate limit. The
+  // default is small: this is pacing, not throttling to a crawl.
+  if (SWEEP_PAUSE_MS > 0) await page.waitForTimeout(SWEEP_PAUSE_MS);
 }
 
 await browser.close();
+releaseLock();
 
 let finalVerdict = null;
 if (JSON_OUT) {
