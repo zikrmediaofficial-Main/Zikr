@@ -165,12 +165,12 @@ export async function AdminPlatformCommandCenter() {
 
   return (
     <div className="space-y-8" dir="rtl">
-      <header className="rounded-3xl border border-brand-gold/15 bg-gradient-to-br from-brand-gold/10 via-black/20 to-black/5 p-6 shadow-2xl shadow-black/10 md:p-8">
+      <header className="rounded-3xl border border-brand-gold/20 bg-paper-raised p-6 shadow-sm md:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs tracking-[0.18em] text-brand-cream/30">مركز إدارة وتشغيل ذِكر</p>
+            <p className="text-xs tracking-[0.18em] text-ink-soft">مركز إدارة وتشغيل ذِكر</p>
             <h1 className="mt-2 text-3xl font-bold text-brand-gold">لوحة العمليات الرئيسية</h1>
-            <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/50">
+            <p className="mt-2 max-w-4xl text-sm leading-7 text-ink-soft">
               مركز واحد لمراقبة التشغيل الداخلي، المحتوى، الذاكرة، المستخدمين، والأمن دون روابط أو مؤشرات للنشر الخارجي.
             </p>
           </div>
@@ -179,13 +179,13 @@ export async function AdminPlatformCommandCenter() {
           </Link>
         </div>
         <div className="mt-6 grid gap-2 border-t border-brand-gold/10 pt-4 sm:grid-cols-3">
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-400/15 bg-emerald-400/5 px-3 py-2.5 text-xs text-brand-cream/85">
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-600/20 bg-paper-sunk px-3 py-2.5 text-xs text-ink">
             <Radio size={15} /> <span>حالة البيانات: {dataStatus}</span>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-brand-gold/10 bg-black/15 px-3 py-2.5 text-xs text-brand-cream/60">
+          <div className="flex items-center gap-2 rounded-xl border border-brand-gold/15 bg-paper-sunk px-3 py-2.5 text-xs text-ink-soft">
             <ShieldCheck size={15} className="text-brand-gold/80" /> <span>الدور: {roleLabels[role] ?? role}</span>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-brand-gold/10 bg-black/15 px-3 py-2.5 text-xs text-brand-cream/60">
+          <div className="flex items-center gap-2 rounded-xl border border-brand-gold/15 bg-paper-sunk px-3 py-2.5 text-xs text-ink-soft">
             <Activity size={15} className="text-sky-300/80" /> <span>{queueTotal.toLocaleString("ar-EG-u-nu-latn")} عنصر في الطوابير · {failedQueueTotal.toLocaleString("ar-EG-u-nu-latn")} فاشل</span>
           </div>
         </div>
