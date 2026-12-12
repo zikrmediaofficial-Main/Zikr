@@ -69,6 +69,7 @@ const toolLinks = [
 
 const supportLinks: FooterLink[] = [
   { href: "/about", ar: "عن المنصة", en: "About ZIKR" },
+  { href: "/about/founder", ar: "عن المؤسس", en: "About the founder" },
   { href: "/platform", ar: "دليل الاستخدام", en: "Platform guide" },
   { href: "/faq", ar: "الأسئلة الشائعة", en: "Frequently asked questions" },
   { href: "/contact", ar: "تواصل معنا", en: "Contact us" },
