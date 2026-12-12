@@ -102,6 +102,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/social/route.ts GET": ["social.manage"],
   "src/app/api/admin/social/route.ts POST": ["social.manage", "social.publish"],
   // Kids queue rows require the same administrator to also hold kids.manage; unknown legacy rows fail closed.
+  "src/app/api/admin/social/tiktok/connect/route.ts GET": ["social.publish"],
   "src/app/api/admin/social/written/route.ts GET": ["social.manage", "kids.manage"],
   // kids.manage is conditional: explicit Kids and auto source selection are checked before dispatch.
   "src/app/api/admin/social/written/route.ts POST": ["social.manage", "social.publish", "kids.manage"],
@@ -179,6 +180,7 @@ const activeSocialHandlers = [
   "GET /api/admin/social/facebook/connect",
   "GET /api/admin/social",
   "POST /api/admin/social",
+  "GET /api/admin/social/tiktok/connect",
   "GET /api/admin/social/written",
   "POST /api/admin/social/written",
   "GET /api/admin/social/youtube/connect",
