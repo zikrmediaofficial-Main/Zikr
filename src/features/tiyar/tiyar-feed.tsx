@@ -169,6 +169,7 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
               className={[
                 "card",
                 `card--${item.kind}`,
+                item.kind === "hadith" && item.isnadKept ? "card--hadith-chain" : "",
                 item.kind === "story" || item.kind === "battle" ? "card--scene" : "",
               ]
                 .filter(Boolean)
@@ -238,7 +239,7 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
 
               <div className="card__ribbon">
                 <span className="card__dot" aria-hidden="true" />
-                {KIND_LABEL[item.kind] ?? item.kind}
+                {item.kind === "hadith" && item.isnadKept ? "حديث بسنده" : (KIND_LABEL[item.kind] ?? item.kind)}
               </div>
 
               <div className="card__body">

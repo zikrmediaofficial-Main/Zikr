@@ -20,6 +20,8 @@ type Base = {
   href?: string;
   external?: boolean;
   scene?: string;
+  /** True when the card shows the stored record whole, chain included. */
+  isnadKept?: boolean;
 };
 
 export type FeedItem =

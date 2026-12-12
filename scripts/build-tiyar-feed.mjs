@@ -133,6 +133,39 @@ for (const marker of MATN_MARKERS) {
  * of each, built once from the 2.1 MB clay PNGs: 25 KB instead of 2.1 MB for the card that
  * shows it, served as a static asset with no image optimizer in the request path.
  */
+/**
+ * Breadth pass. A chain is never trimmed to fit a card, so these cards show the stored
+ * record from its first narrator to its last word, isnad included, and say so on the card.
+ * A record is eligible only when the whole thing quotes the Prophet and fits one screen.
+ */
+const CHAIN_INDICATORS = ["قال رسول الله", "أن رسول الله", "عن النبي", "قال النبي", "عن رسول الله"];
+const chainCards = [];
+for (const row of hadiths) {
+  if (chainCards.length >= 6) break;
+  if (!row.text_ar) continue;
+  const whole = clean(row.text_ar);
+  if (whole.length < 90 || whole.length > 280) continue;
+  const flat = norm(whole);
+  if (!CHAIN_INDICATORS.some((indicator) => flat.includes(norm(indicator)))) continue;
+  const book = books.find((b) => b.id === row.book_id);
+  if (!book) continue;
+  const id = `hadith-chain-${book.slug}-${row.hadith_number}`;
+  if (chainCards.some((c) => c.id === id)) continue;
+  if (hadithCards.some((c) => c.id === `hadith-${book.slug}-${row.hadith_number}`)) continue;
+  if (chainCards.some((c) => c.title === clean(book.name_ar))) continue;
+  chainCards.push({
+    id,
+    kind: "hadith",
+    family: "word",
+    text: whole,
+    title: clean(book.name_ar),
+    source: `${clean(book.name_ar)} · حديث ${row.hadith_number}`,
+    href: `https://sunnah.com/${book.slug}:${row.hadith_number}`,
+    external: true,
+    isnadKept: true,
+  });
+}
+
 const scenePool = ["set-01", "set-02", "set-03", "set-06", "set-09"];
 
 const storyCards = stories
@@ -208,7 +241,7 @@ const teaserCards = [
 
 /** Editorial interleave: no two consecutive cards share a family. */
 const queues = {
-  word: [...ayahCards.slice(0, 4), ...hadithCards, ...duaCards],
+  word: [...ayahCards.slice(0, 4), ...hadithCards, ...chainCards, ...duaCards],
   tale: [...battleCards, ...storyCards],
   voice: [...recitationCards, ...teaserCards],
   question: [...questionCards],

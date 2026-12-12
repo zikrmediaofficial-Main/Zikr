@@ -170,6 +170,9 @@ body {
 .card--hadith .card__script,
 .card--dua .card__script { font-size: clamp(23px, 6.2vw, 34px); line-height: 1.9; }
 
+/* A record shown whole, chain included, needs a smaller body to stay on one screen. */
+.card--hadith-chain .card__script { font-size: clamp(15px, 4.1vw, 19px); line-height: 1.95; max-width: 36ch; }
+
 /* scene cards */
 .card--scene { color: var(--paper); }
 
