@@ -102,7 +102,7 @@ export default function AndroidReleaseCard() {
           </div>
           <div className="rounded-xl border border-brand-gold/10 bg-black/15 p-4">
             <p className="text-xs text-brand-cream/35">{isEnglish ? "Publication" : "حالة النشر"}</p>
-            <p className="mt-1 text-sm text-emerald-300">{isEnglish ? "Verified stable release" : "إصدار مستقر موثّق"}</p>
+            <p className="mt-1 inline-flex rounded-md bg-emerald-50 px-2 py-0.5 text-sm font-medium text-emerald-800">{isEnglish ? "Verified stable release" : "إصدار مستقر موثّق"}</p>
           </div>
         </div>
       ) : null}

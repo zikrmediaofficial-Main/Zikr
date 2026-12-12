@@ -512,7 +512,7 @@ export default async function HomePage() {
         </section>
 
         <section
-          className="cv-auto border-b border-brand-gold/10 bg-[#0a332b]/45 px-3 py-9 sm:px-4 sm:py-12"
+          className="cv-auto border-b border-brand-gold/10 bg-[#0a332b] px-3 py-9 sm:px-4 sm:py-12"
           aria-labelledby="editorial-heading"
           hidden={!showEditorialLibrary}
           style={{ contentVisibility: 'auto', containIntrinsicSize: '0 560px' }}
@@ -559,7 +559,7 @@ export default async function HomePage() {
         </section>
 
         <section
-          className="cv-auto border-b border-brand-gold/10 bg-[#071d18]/70 px-3 py-9 sm:px-4 sm:py-12"
+          className="cv-auto border-b border-brand-gold/10 bg-[#071d18] px-3 py-9 sm:px-4 sm:py-12"
           aria-labelledby="social-heading"
           hidden={!isSectionVisible('/videos')}
         >

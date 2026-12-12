@@ -269,6 +269,15 @@ for (const path of PAGES) {
     // Client-rendered sections (the video grid) mount after load. Not networkidle: a page holding
     // one analytics connection open makes that wait its full thirty-second timeout.
     await page.waitForLoadState("domcontentloaded").catch(() => {});
+    // Sections marked .cv-auto carry content-visibility: auto, so the browser skips rendering them
+    // until they approach the viewport. A measurement taken through a scroll can therefore catch a
+    // section unrendered: its text reports the colour of whatever is behind it, which reads as a
+    // 1.04:1 failure on text that is perfectly legible on the live page (the homepage heading read
+    // rgb(116,85,26) on white at 6.87:1 when asked directly, and 1.04:1 in the sweep). It also
+    // makes the element count move between runs, which is the 8-and-13 swing on identical bytes.
+    // The reader still gets the optimisation; the instrument renders everything, once, before it
+    // counts anything.
+    await page.addStyleTag({ content: '.cv-auto, [style*="content-visibility"] { content-visibility: visible !important; }' }).catch(() => {});
     await page.waitForTimeout(400);
     // Lazy sections only mount once they are near the viewport, so walk the page down and back
     // before deciding nothing rendered.
