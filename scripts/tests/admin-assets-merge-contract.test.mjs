@@ -97,8 +97,13 @@ assert.doesNotMatch(steps[proof].body, /workers\.dev/, "the proof must not measu
 assert.match(steps[proof].body, /--base https:\/\/zikrmediaofficial\.dpdns\.org/, "the proof must measure the canonical host");
 assert.match(
   readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8"),
-  /ZIKR_CI_SMOKE_TOKEN: \$\{\{ vars\.ZIKR_CI_SMOKE_TOKEN \}\}[\s\S]{0,120}NODE_OPTIONS: --import \.\/scripts\/ci-fetch-header\.mjs/,
-  "the deploy job must send the CI header the canonical host skips on",
+  /ZIKR_CI_SMOKE_TOKEN: \$\{\{ vars\.ZIKR_CI_SMOKE_TOKEN \}\}/,
+  "the deploy job must carry the CI header token the canonical host skips on",
+);
+assert.match(
+  readFileSync("scripts/verify-admin-assets-served.mjs", "utf8"),
+  /import "\.\/ci-fetch-header\.mjs"/,
+  "the asset proof must send the header itself, not rely on a job-level NODE_OPTIONS",
 );
 
 console.log("admin-assets-merge-contract: the admin build's assets reach the public Worker and the deploy proves it");
