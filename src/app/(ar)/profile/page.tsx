@@ -18,7 +18,7 @@ import { getRecitersFromDb } from "@/features/quran/services/quran-server";
 import { getCurrentReminderPreferences } from "@/features/reminders/services/reminder-preferences";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { getRequestLocale } from "@/lib/i18n/server";
-import { localizePath } from "@/lib/i18n/paths";
+import { loginHrefFor } from "@/lib/auth/login-path";
 
 export const metadata: Metadata = pageMetadata({
   title: "الملف الشخصي",
@@ -82,8 +82,7 @@ export default async function ProfilePage({
   // Keep the reader's tree in `next`. A signed-out visitor on /en/profile used to be sent to
   // /auth/login?next=/profile and landed back on the Arabic page after signing in.
   if (!data) {
-    const locale = await getRequestLocale();
-    redirect(`/auth/login?next=${encodeURIComponent(localizePath("/profile", locale))}`);
+    redirect(loginHrefFor("/profile", await getRequestLocale()));
   }
 
   const { user, profile, assignedRole } = data;

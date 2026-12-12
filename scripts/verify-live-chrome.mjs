@@ -161,6 +161,25 @@ try {
     check("English sign-in page declares lang=en", login.lang === "en", `lang=${login.lang} dir=${login.dir} title="${login.title}"`);
   }
 
+  // 3b. The English sign-in route has to exist. It did not: /en/auth/login answered 404, and
+  // the language switcher offered exactly that URL. A guard that only checked the Arabic
+  // route's title would have kept reporting clean.
+  await goto("/en/auth/login");
+  const englishLoginProblem = await pageProblem();
+  const englishLogin = englishLoginProblem ? null : await page.evaluate(() => ({
+    lang: document.documentElement.lang,
+    dir: document.documentElement.dir,
+    title: document.title,
+    text: (document.body.innerText || "").replace(/\s+/g, " ").trim().length,
+  }));
+  if (!englishLogin) {
+    check("/en/auth/login exists and rendered", false, `the page did not render: "${englishLoginProblem}"`);
+  } else {
+    check("/en/auth/login has a form on it", englishLogin.text > 100, `${englishLogin.text} characters of page`);
+    check("/en/auth/login declares lang=en", englishLogin.lang === "en" && englishLogin.dir === "ltr", `lang=${englishLogin.lang} dir=${englishLogin.dir}`);
+    check("/en/auth/login title is English", !ARABIC.test(englishLogin.title), `title "${englishLogin.title}"`);
+  }
+
   // 3c. Nothing may hang past the right edge at phone width without a way to scroll to it.
   // The English header did: its action cluster ended 18px past a 390px viewport, and because
   // the page has no horizontal scroll the Sign in button was simply cut off. Desktop was
@@ -192,8 +211,7 @@ try {
       check(path + " rendered for the overflow check", false, 'the page did not render: "' + overflowProblem + '"');
     } else {
       check(path + " keeps every element inside the phone viewport", overflow.count === 0, overflow.count + " past " + overflow.vw + "px: " + overflow.offenders.join(", "));
-    }
-  }
+    }  }
 
   // 4. A search that cannot match anything must say so instead of rendering a blank page.
   await goto("/search?q=zzzqqqxx");

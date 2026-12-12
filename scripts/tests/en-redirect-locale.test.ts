@@ -15,11 +15,19 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (path: string) => readFileSync(join(root, "src", "app", "(ar)", path), "utf8");
 
 const profile = read("profile/page.tsx");
-assert.match(profile, /localizePath\("\/profile", locale\)/, "the profile sign-in redirect must keep the reader's locale in next");
+assert.match(profile, /loginHrefFor\("\/profile", await getRequestLocale\(\)\)/, "the profile sign-in redirect must use the one sign-in path helper");
 assert.doesNotMatch(profile, /redirect\("\/auth\/login\?next=\/profile"\)/, "the profile sign-in redirect must not hardcode the Arabic path");
 
 const youtube = read("youtube/page.tsx");
 assert.match(youtube, /localizePath\('\/videos', locale\)/, "the youtube redirect must keep the reader's locale");
 assert.doesNotMatch(youtube, /^\s*redirect\('\/videos'\);$/m, "the youtube redirect must not hardcode the Arabic path");
+
+// Every entry point builds the sign-in URL from the same helper, so two of them cannot
+// disagree about where an English reader signs in.
+for (const file of ["src/components/layout/auth-nav-actions.tsx", "src/components/layout/mobile-nav.tsx", "src/features/favorites/components/favorites-view.tsx"]) {
+  const source = readFileSync(join(root, file), "utf8");
+  assert.match(source, /loginHrefFor\(/, `${file} must build its sign-in link with loginHrefFor`);
+  assert.doesNotMatch(source, /\/auth\/login\?next=/, `${file} must not build the sign-in URL by hand`);
+}
 
 console.log("en-redirect-locale: ok");
