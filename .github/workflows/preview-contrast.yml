@@ -92,10 +92,17 @@ jobs:
       - name: Pages in scope from the diff
         id: scope
         env:
-          GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref || inputs.base_ref || 'main' }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DISPATCH_BASE_REF: ${{ inputs.base_ref }}
         run: |
           set -euo pipefail
-          pages=$(node scripts/touched-pages.mjs --base "origin/${GITHUB_BASE_REF}")
+          # Resolved in the shell rather than in an expression: on a dispatch the pull_request
+          # context is absent, and an empty base turns the diff into "origin/" and fails the step
+          # before any pixel is measured.
+          BASE="${PR_BASE_REF:-${DISPATCH_BASE_REF:-main}}"
+          # The checkout fetches the head only, so the base branch has to be fetched to diff against it.
+          git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+          pages=$(node scripts/touched-pages.mjs --base "origin/${BASE}")
           echo "pages=$pages" >> "$GITHUB_OUTPUT"
           if [ -z "$pages" ]; then
             echo "No routable page changed in this diff; the required sweep has nothing to assert."
