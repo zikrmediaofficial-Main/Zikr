@@ -86,16 +86,16 @@ The project uses Supabase RLS, server-side service-role boundaries, protected OA
 
 ## Release process
 
-Current published Android release: [`v1.1.22`](https://github.com/zikrmediaofficial-Main/Zikr/releases/tag/v1.1.22).
+Current published Android release: [`v1.1.23`](https://github.com/zikrmediaofficial-Main/Zikr/releases/tag/v1.1.23).
 
-- Application version: `1.1.22`
-- Android versionCode: `76`
+- Application version: `1.1.23`
+- Android versionCode: `77`
 - Application ID: `com.zikr.app`
 - Compile / target SDK: `36`
-- Canonical tag: `v1.1.22`
-- Tag target commit: [`c2626041ec86a55e1c730e6ae2b80c2f401ca68c`](https://github.com/zikrmediaofficial-Main/Zikr/commit/c2626041ec86a55e1c730e6ae2b80c2f401ca68c)
-- Download: [Signed APK](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.22/zikr-1.1.22.apk) · [Signed AAB](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.22/zikr-1.1.22.aab) · [Checksums](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.22/sha256sums)
-- Release evidence and provenance: [`docs/releases/1.1.22.md`](./docs/releases/1.1.22.md)
+- Canonical tag: `v1.1.23`
+- Tag target commit: [`c51bf6758ded700b54e7e1f21e1cab17f857cd0b`](https://github.com/zikrmediaofficial-Main/Zikr/commit/c51bf6758ded700b54e7e1f21e1cab17f857cd0b)
+- Download: [Signed APK](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.23/zikr-1.1.23.apk) · [Signed AAB](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.23/zikr-1.1.23.aab) · [Checksums](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.23/sha256sums)
+- Release evidence and provenance: [`docs/releases/1.1.23.md`](./docs/releases/1.1.23.md)
 
 Before preparing the next Android release:
 
@@ -106,7 +106,7 @@ pnpm mobile:check
 
 Production web deployment is controlled through `.github/workflows/release-finalization.yml`. Android release uses one semantic tag (`vX.Y.Z`), CircleCI for the signed build, and GitHub Actions for release-asset verification/publication.
 
-`v1.1.22` was published on 2026-12-11 from this repository. The APK and AAB are signed with the identity pinned in `android/expected-signer-sha256.txt`, which the build workflow checks before it uploads anything. The `v1.1.22` Git tag itself is a lightweight, unsigned tag, and this file says so rather than implying otherwise. See `RELEASE_STATUS.md` for the exact asset sizes and digests.
+`v1.1.23` was published on 2026-12-12 from this repository. The APK and AAB are signed with the identity pinned in `android/expected-signer-sha256.txt`, which the build workflow checks before it uploads anything. The `v1.1.22` Git tag itself is a lightweight, unsigned tag, and this file says so rather than implying otherwise. See `RELEASE_STATUS.md` for the exact asset sizes and digests.
 
 ## Support
 
