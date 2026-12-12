@@ -38,7 +38,7 @@ export function getFavoriteHref(type: string, ref: string): string {
       return first ? "/dua/" + encodeSegment(cleanRef) : "/dua";
     // Retained for legacy URL resolution only; these are not members of the database enum.
     case "article":
-      return first ? "/articles/" + encodeSegment(cleanRef) : "/articles";
+      return first ? "/library/" + encodeSegment(cleanRef) : "/library";
     case "video":
       return first ? "/videos/" + encodeSegment(cleanRef) : "/videos";
     default:

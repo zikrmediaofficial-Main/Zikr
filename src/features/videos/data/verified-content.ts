@@ -79,7 +79,7 @@ export const VERIFIED_VIDEO_CONTENT: VerifiedVideoContent[] = [
     category: 'رسالة عامة',
     summary: 'رسالة توعوية أصلية تشرح ثلاث أسئلة قبل نشر أي نص ديني: ما المصدر؟ ما درجة الثبوت؟ وهل نُقل السياق كاملًا؟',
     learningPoints: ['الانتشار لا يساوي الصحة', 'تمييز النص الديني عن التعليق الشخصي', 'تصحيح الخطأ بوضوح بعد اكتشافه'],
-    sources: [{ label: 'منهج التثبت في ذِكر', url: '/articles/verify-religious-information-before-sharing' }, { label: 'بوابة الحديث — السنة', url: 'https://sunnah.com' }],
+    sources: [{ label: 'منهج التثبت في ذِكر', url: '/library/verify-religious-information-before-sharing' }, { label: 'بوابة الحديث — السنة', url: 'https://sunnah.com' }],
   },
   {
     slug: 'general-digital-worship',
@@ -87,6 +87,6 @@ export const VERIFIED_VIDEO_CONTENT: VerifiedVideoContent[] = [
     category: 'رسالة عامة',
     summary: 'فيديو توعوي أصيل عن تقليل الإشعارات، واختيار ورد واحد، وإبقاء التطبيق وسيلة مساعدة لا بديلًا عن العبادة نفسها.',
     learningPoints: ['تحديد هدف واحد للجلسة', 'تقليل التنبيهات غير الضرورية', 'التمييز بين التعليم والفتوى'],
-    sources: [{ label: 'دليل الاستخدام الهادئ في ذِكر', url: '/articles/digital-discipline-and-worship' }, { label: 'القرآن — طه 14', url: 'https://quran.com/20/14' }],
+    sources: [{ label: 'دليل الاستخدام الهادئ في ذِكر', url: '/library/digital-discipline-and-worship' }, { label: 'القرآن — طه 14', url: 'https://quran.com/20/14' }],
   },
 ];

@@ -71,7 +71,7 @@ const analytics = read('src/components/layout/analytics.tsx');
 const adsense = read('src/components/layout/adsense.tsx');
 const webAdvertisingRuntime = read('src/components/layout/web-advertising-runtime.tsx');
 const adsenseSlot = read('src/components/layout/adsense-slot.tsx');
-const articlePage = read('src/app/(ar)/articles/[slug]/page.tsx');
+const articlePage = read('src/app/(ar)/library/[slug]/page.tsx');
 const envExample = read('.env.example');
 
 if (!/google-adsense-account/.test(webAdvertisingRuntime)) fail('AdSense publisher meta tag is missing from the web-only advertising runtime.');
@@ -150,7 +150,7 @@ if (/googletagmanager\.com/.test(analytics)) {
 }
 
 const runtimeEffects = read("src/components/layout/runtime-effects.tsx");
-if (!runtimeEffects.includes('normalizedPath.startsWith("/articles/")') || !runtimeEffects.includes('ADSENSE_CONFIGURED')) {
+if (!runtimeEffects.includes('normalizedPath.startsWith("/library/")') || !runtimeEffects.includes('ADSENSE_CONFIGURED')) {
   fail('AdSense script loading must be opt-in and restricted to article detail routes.');
 }
 const noindexPaths = [...site.matchAll(/"\/(?:search|qibla|prayer-times|tasbeeh|memorization|wird|zakat|offline-library|settings|favorites|profile|spiritual-ai|radio|youtube|reciters|tawasheeh)"/g)].length;

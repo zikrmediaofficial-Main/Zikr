@@ -6,9 +6,9 @@ import { pageMetadata } from "@/lib/site";
 import { getBattles, getCanonicalBattleSlug } from "@/features/battles/services/battles";
 
 export const metadata: Metadata = pageMetadata({
-  title: "غزوات النبي ﷺ",
+  title: "الغزوات والفتوحات",
   description:
-    "فهرس الغزوات والحملات الواردة في مكتبة ذِكر مع التواريخ والمواقع والمحطات التعليمية المتاحة.",
+    "فهرس واحد للغزوات والفتوحات الواردة في مكتبة ذِكر، مع التواريخ والمواقع والمحطات التعليمية المتاحة.",
   path: "/battles",
 });
 
@@ -25,7 +25,7 @@ export default async function BattlesPage() {
             ﴿ كَمْ مِّن فِئَةٍ قَلِيلَةٍ غَلَبَتْ فِئَةً كَثِيرَةً بِإِذْنِ اللَّهِ ﴾
           </p>
           <h1 className="font-arabic text-5xl font-bold leading-tight text-brand-gold md:text-6xl">
-            غزوات النبي ﷺ
+            الغزوات والفتوحات
           </h1>
           <p className="mx-auto max-w-2xl text-lg leading-8 text-brand-cream/70">
             فهرس زمني للمادة المنشورة، مع التفريق بين السرد التعليمي والمصدر
@@ -45,6 +45,22 @@ export default async function BattlesPage() {
       </section>
 
       <Container className="space-y-8 py-12">
+        <nav aria-label="الغزوات والفتوحات" className="flex flex-wrap gap-2">
+          <Link
+            href="/battles"
+            aria-current="page"
+            className="rounded-full border border-brand-gold bg-brand-gold/15 px-5 py-2 text-sm font-semibold text-brand-gold"
+          >
+            الغزوات
+          </Link>
+          <Link
+            href="/battles/conquests"
+            className="rounded-full border border-brand-cream/15 px-5 py-2 text-sm font-semibold text-brand-cream/70 transition-colors hover:border-brand-gold/40 hover:text-brand-gold"
+          >
+            الفتوحات
+          </Link>
+        </nav>
+
         {battles.length > 0 ? (
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {battles.map((battle, index) => (

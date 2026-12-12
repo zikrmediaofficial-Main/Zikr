@@ -184,7 +184,7 @@ export async function getUpcomingOccasions(
 export function relatedHref(type: string, slug: string): string | null {
   switch (type) {
     case "article":
-      return `/articles/${slug}`;
+      return `/library/${slug}`;
     case "dua":
       return `/dua/${slug}`;
     case "video":

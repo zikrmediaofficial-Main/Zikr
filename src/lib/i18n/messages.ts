@@ -93,6 +93,7 @@ export const messages = {
   "page.page.a-verse-to-keep-close": { ar: "آية للتدبر والعمل", en: "A verse to keep close" },
   "page.page.read-quran": { ar: "اقرأ القرآن", en: "Read Quran" },
   "page.page.open-adhkar": { ar: "افتح الأذكار", en: "Open Adhkar" },
+  ".components.layout.mobile-nav.more": { ar: "المزيد", en: "More" },
   "page.page.the-seven-sections": { ar: "أقسام ذِكر", en: "The seven sections" },
   "page.page.seven-sections-each-with-its-own-path": { ar: "سبعة أقسام، كل واحد له مساره", en: "Seven sections, each with its own path" },
   "page.page.all-sections": { ar: "كل الأقسام", en: "All sections" },

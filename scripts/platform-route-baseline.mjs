@@ -4,7 +4,7 @@
 // The two added are the shared section landing, /sections/[group] and its English mirror.
 // The one added is /tafsir/[juz]: the 30 juz reading pages.
 // Both route discovery and project-integrity checks import this single source of truth.
-export const EXPECTED_PLATFORM_PAGES = 244;
+export const EXPECTED_PLATFORM_PAGES = 242;
 // 92 Next.js route handlers. The last four are the video default rows the studio edits:
 // /api/admin/video/look-defaults, audio-defaults, publish-defaults and
 // automation-defaults, each GET and POST, all guarded by video.manage.

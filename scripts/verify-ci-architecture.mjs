@@ -585,7 +585,7 @@ for (const route of [
 
 const duaPage = read("src/app/(ar)/dua/page.tsx");
 assert.ok(duaPage.includes('{isEnglish ? "Islamic Duas" : "الأدعية الإسلامية"}'), "Dua hero heading must respect the selected language");
-const articlesPage = read("src/app/(ar)/articles/page.tsx");
+const articlesPage = read("src/app/(ar)/library/page.tsx");
 assert.ok(articlesPage.includes('{isEnglish ? "Islamic Articles" : "المقالات الإسلامية"}'), "Articles hero heading must respect the selected language");
 assert.ok(productionSmoke.includes("sort((left, right) => right.length - left.length)"), "Production smoke must select substantive content over a streamed loading fallback");
 assert.ok(productionSmoke.includes("return extractText(withoutNonContent);"), "Production smoke must account for streamed content emitted outside the first main block");
