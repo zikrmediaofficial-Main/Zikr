@@ -10,7 +10,7 @@ function jsonResponse(body, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
 }
 
-const WORKER = "https://zikrmediaofficial.dpdns.org";
+const WORKER = "https://zikr.mediaofficial.workers.dev";
 
 // `triggeredBy` mirrors production: the newest deployment is a secret update that carries no
 // workers/tag annotation at all, because opennextjs-cloudflare cannot forward --tag.
