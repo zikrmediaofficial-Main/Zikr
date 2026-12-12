@@ -4,18 +4,26 @@ import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
-import { getAdminAnalytics } from "@/features/admin/services/analytics";
+import { getAdminAnalytics, resolveAnalyticsRange } from "@/features/admin/services/analytics";
 import { AnalyticsDashboard } from "./analytics-dashboard";
 import { TrafficRevenuePanel } from "@/features/admin/components/traffic-revenue-panel";
 
 export const metadata: Metadata = { title: "تحليلات المنصة | إدارة ذِكر" };
 
-export default async function AnalyticsPage() {
+export default async function AnalyticsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ range?: string }>;
+}) {
   const admin = await requireAdminPermission("analytics.read");
+  // The window is the page's, not the service's: one switch, honoured by every
+  // section that reads it, instead of a different fixed period per block.
+  const params = searchParams ? await searchParams : {};
+  const rangeDays = resolveAnalyticsRange(params.range);
   const canManageYouTubeConnection =
     hasAdminPermission(admin.role, "social.manage") &&
     hasAdminPermission(admin.role, "social.publish");
-  const data = await getAdminAnalytics();
+  const data = await getAdminAnalytics(rangeDays);
   const visibleData = {
     ...data,
     topArticles: data.topArticles.filter((article) => article.views > 0),
@@ -28,7 +36,7 @@ export default async function AnalyticsPage() {
         <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/65">راقب نشاط فريق الإدارة، زيارات صفحات اللوحة، وأداء المحتوى من مكان واحد. الأرقام غير المتاحة تبقى واضحة ولا تتحول إلى أصفار مصطنعة.</p>
       </header>
       <div className="min-w-0 overflow-x-auto grid-cols-2">
-        <AnalyticsDashboard data={visibleData} />
+        <AnalyticsDashboard data={visibleData} rangeDays={rangeDays} />
       </div>
       <TrafficRevenuePanel canManageYouTubeConnection={canManageYouTubeConnection} />
     </Container>

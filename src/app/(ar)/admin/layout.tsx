@@ -46,7 +46,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     .filter((group) => group.items.length > 0);
 
   return (
-    <div className="flex min-h-screen bg-brand-emeraldDeep" dir="rtl">
+    <div className="admin-surface flex min-h-screen bg-brand-emeraldDeep" dir="rtl">
       <AdminPageViewTracker />
       <AdminSidebar groups={visibleGroups} />
       <div className="flex min-w-0 flex-1 flex-col">

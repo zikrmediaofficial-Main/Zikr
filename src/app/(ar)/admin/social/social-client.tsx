@@ -6,6 +6,7 @@ import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
+import { ConnectionCard } from "@/features/admin/components/connection-card";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 import type {
   SocialPublishQueueItem,
@@ -763,18 +764,10 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               مكان واحد لحالة الاتصال، ومتابعة العناصر، ومعالجة الأعطال دون تكرار المنشورات الناجحة.
             </p>
           </div>
+          {/* Connection actions live on the connection cards below, next to the state
+              they change. This row is navigation and page-level actions only, so the
+              same button never appears twice with two different labels. */}
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            <Button variant="outline" disabled={busy} onClick={() => void connectYouTube()}>
-              إعادة تفويض YouTube للرفع والتحليلات
-            </Button>
-            <Button variant="outline" disabled={busy || !canPublish} onClick={() => void connectFacebook()}>
-              ربط Facebook عبر OAuth — يتطلب social.publish وMFA
-            </Button>
-            {health.facebookEnvironmentTokenConfigured && (
-              <Button disabled={busy || !canPublish} onClick={() => void adoptServerToken()}>
-                اعتماد توكن الخادم
-              </Button>
-            )}
             {canReviewVideos && (
               <>
                 <Link
@@ -887,49 +880,100 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       {activeView === "overview" && (
         <>
       <section className="grid gap-3 md:grid-cols-2">
-        <Card className="space-y-3 border-red-500/10 bg-gradient-to-br from-red-500/5 via-black/10 to-black/20">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-xs text-brand-cream/50">YouTube</div>
-            <span className={`text-xs ${health.youtubeConnectionStatus === "connected" ? "text-emerald-300" : "text-amber-200/80"}`}>
-              {health.youtubeConnectionStatus === "connected" ? "متصل" : health.youtubeConnectionStatus === "public_data_only" ? "قراءة عامة فقط" : health.youtubeConnectionStatus === "reauthorization_required" ? "يحتاج إعادة تفويض" : health.youtubeConnectionStatus === "permission_missing" ? "صلاحية قراءة القناة ناقصة" : health.youtubeConnectionStatus === "channel_selection_required" ? "اختيار القناة مطلوب" : health.youtubeConnectionStatus === "channel_not_found" ? "القناة المحددة غير موجودة" : health.youtubeConfigured ? "لم يُختبر الاتصال" : "غير مضبوط"}
-            </span>
-          </div>
-          <p className="text-sm font-semibold text-brand-cream/85">{health.youtubeChannelName || (health.youtubeConfigured ? "قناة YouTube — يلزم الاختبار" : "بيانات YouTube غير مكتملة")}</p>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-xl border border-red-400/10 bg-black/15 p-2.5">
-              <p className="text-[10px] text-brand-cream/40">المشتركون</p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-brand-cream">{health.youtubeSubscribers?.toLocaleString("ar-EG") ?? "غير متاح"}</p>
-            </div>
-            <div className="rounded-xl border border-red-400/10 bg-black/15 p-2.5">
-              <p className="text-[10px] text-brand-cream/40">المشاهدات</p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-brand-cream">{health.youtubeTotalViews?.toLocaleString("ar-EG") ?? "غير متاح"}</p>
-            </div>
-            <div className="rounded-xl border border-red-400/10 bg-black/15 p-2.5">
-              <p className="text-[10px] text-brand-cream/40">الفيديوهات</p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-brand-cream">{health.youtubeVideoCount?.toLocaleString("ar-EG") ?? "غير متاح"}</p>
-            </div>
-          </div>
-          {health.youtubeConnectionMessage && <p className="text-xs leading-5 text-brand-cream/55">{health.youtubeConnectionMessage}</p>}
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-brand-cream/40">
-            <span>مصدر البيانات: {health.youtubeReadSource === "oauth" ? "اتصال OAuth موثّق" : health.youtubeReadSource === "api_key" ? "بيانات عامة عبر API" : "غير متاح"}</span>
-            <span>آخر تحقق: {health.youtubeLastCheckedAt ? new Date(health.youtubeLastCheckedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }) : "لم يتم بعد"}</span>
-            <span>الرفع التلقائي: {health.youtubeUploadReady ? "جاهز" : "غير جاهز"}</span>
-          </div>
-          {health.youtubeConnectionStatus === "connected" && !health.youtubeUploadReady && <p className="text-xs leading-5 text-amber-200/80">قراءة القناة متاحة، لكن صلاحية الرفع أو إعداد النشر غير مكتمل. أعد ربط YouTube أو راجع إعداد النشر قبل تحرير العناصر المحجوبة.</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => void connectYouTube()}>
-              ربط YouTube للنشر والإحصاءات
-            </Button>
-            <Button variant="outline" size="sm" disabled={busy || !health.youtubeConfigured} onClick={() => void testYouTube()}>
-              اختبار اتصال YouTube
-            </Button>
-          </div>
-        </Card>
-        <Card className="space-y-3">
-          <div className="text-xs text-brand-cream/50">Facebook</div>
-          <div className="mt-1 font-semibold">
-            {health.facebookConnectionStatus === "reauthorization_required"
-              ? "التوكن منتهي أو مرفوض — يحتاج إعادة ربط"
+        <ConnectionCard
+          platform="YouTube"
+          platformNote="الرفع والتقارير"
+          state={
+            health.youtubeConnectionStatus === "connected"
+              ? health.youtubeUploadReady
+                ? "connected"
+                : "degraded"
+              : health.youtubeConnectionStatus === "public_data_only"
+                ? "degraded"
+                : health.youtubeConnectionStatus === "reauthorization_required" ||
+                    health.youtubeConnectionStatus === "permission_missing" ||
+                    health.youtubeConnectionStatus === "channel_not_found" ||
+                    health.youtubeConnectionStatus === "channel_selection_required"
+                  ? "action_required"
+                  : health.youtubeConfigured
+                    ? "unknown"
+                    : "not_configured"
+          }
+          stateLabel={
+            health.youtubeConnectionStatus === "connected"
+              ? "متصل"
+              : health.youtubeConnectionStatus === "public_data_only"
+                ? "قراءة عامة فقط"
+                : health.youtubeConnectionStatus === "reauthorization_required"
+                  ? "يحتاج إعادة تفويض"
+                  : health.youtubeConnectionStatus === "permission_missing"
+                    ? "صلاحية قراءة القناة ناقصة"
+                    : health.youtubeConnectionStatus === "channel_selection_required"
+                      ? "اختيار القناة مطلوب"
+                      : health.youtubeConnectionStatus === "channel_not_found"
+                        ? "القناة المحددة غير موجودة"
+                        : health.youtubeConfigured
+                          ? "لم يُختبر الاتصال"
+                          : "غير مضبوط"
+          }
+          identity={health.youtubeChannelName || (health.youtubeConfigured ? "قناة YouTube — يلزم الاختبار" : "بيانات YouTube غير مكتملة")}
+          identityNote={health.youtubeChannelId ? "معرّف القناة: " + health.youtubeChannelId : undefined}
+          message={[
+            health.youtubeConnectionMessage,
+            health.youtubeConnectionStatus === "connected" && !health.youtubeUploadReady
+              ? "قراءة القناة متاحة، لكن صلاحية الرفع أو إعداد النشر غير مكتمل. أعد ربط YouTube أو راجع إعداد النشر قبل تحرير العناصر المحجوبة."
+              : null,
+            "مصدر البيانات: " +
+              (health.youtubeReadSource === "oauth"
+                ? "اتصال OAuth موثّق"
+                : health.youtubeReadSource === "api_key"
+                  ? "بيانات عامة عبر API"
+                  : "غير متاح") +
+              " · آخر تحقق: " +
+              (health.youtubeLastCheckedAt
+                ? new Date(health.youtubeLastCheckedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
+                : "لم يتم بعد") +
+              " · الرفع التلقائي: " +
+              (health.youtubeUploadReady ? "جاهز" : "غير جاهز"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          facts={[
+            { label: "المشتركون", value: health.youtubeSubscribers?.toLocaleString("ar-EG") ?? "غير متاح" },
+            { label: "المشاهدات", value: health.youtubeTotalViews?.toLocaleString("ar-EG") ?? "غير متاح" },
+            { label: "الفيديوهات", value: health.youtubeVideoCount?.toLocaleString("ar-EG") ?? "غير متاح" },
+          ]}
+          grants="الربط يمنح ثلاث صلاحيات معًا: رفع الفيديو، وقراءة القناة، وقراءة التقارير. لا نطلب صلاحية الحذف. إعادة الربط تستبدل التوكن ولا تستأنف العناصر المحجوبة من تلقاء نفسها."
+          actions={
+            <>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => void connectYouTube()}>
+                {health.youtubeConfigured ? "إعادة تفويض YouTube للرفع والتحليلات" : "ربط YouTube للنشر والإحصاءات"}
+              </Button>
+              <Button variant="outline" size="sm" disabled={busy || !health.youtubeConfigured} onClick={() => void testYouTube()}>
+                اختبار اتصال YouTube
+              </Button>
+            </>
+          }
+        />
+        <ConnectionCard
+          platform="Facebook"
+          platformNote="الصفحة وReels"
+          state={
+            health.facebookConnectionStatus === "connected"
+              ? health.facebookEnabled
+                ? "connected"
+                : "degraded"
+              : health.facebookConnectionStatus === "reauthorization_required" ||
+                  health.facebookConnectionStatus === "permission_error" ||
+                  health.facebookConnectionStatus === "error"
+                ? "action_required"
+                : health.facebookCredentialsConfigured
+                  ? "unknown"
+                  : "not_configured"
+          }
+          stateLabel={
+            health.facebookConnectionStatus === "reauthorization_required"
+              ? "التوكن منتهي أو مرفوض"
               : health.facebookConnectionStatus === "permission_error"
                 ? "الاتصال موجود لكن الصلاحيات ناقصة"
                 : health.facebookConnectionStatus === "error"
@@ -942,36 +986,51 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                         ? "الصفحة غير مربوطة"
                         : !health.facebookEnabled
                           ? "بحاجة إلى إكمال الربط لتفعيل النشر"
-                          : "جارٍ التحقق من الاتصال"}
-          </div>
-          {health.facebookPageName && (
-            <p className="text-xs text-brand-cream/55">الصفحة: {health.facebookPageName}</p>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-blue-400/10 bg-black/15 p-2.5">
-              <p className="text-[10px] text-brand-cream/40">المتابعون</p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-brand-cream">{socialAnalytics?.audience.facebook.followers?.toLocaleString("ar-EG") ?? "غير متاح"}</p>
-            </div>
-            <div className="rounded-xl border border-blue-400/10 bg-black/15 p-2.5">
-              <p className="text-[10px] text-brand-cream/40">إعجابات الصفحة</p>
-              <p className="mt-1 text-sm font-bold tabular-nums text-brand-cream">{socialAnalytics?.audience.facebook.pageLikes?.toLocaleString("ar-EG") ?? "غير متاح"}</p>
-            </div>
-          </div>
-          {health.facebookConnectionMessage && (
-            <div className="space-y-1">
-              <p className="text-xs leading-5 text-brand-cream/55">{health.facebookConnectionMessage}</p>
-              <p className="text-xs leading-5 text-brand-cream/55">إحصاءات Facebook Reels: {health.facebookInsightsPermissionGranted ? "صلاحية read_insights متاحة." : "تحتاج read_insights من Meta ثم إعادة ربط الصفحة؛ النشر الحالي لا يتأثر."}</p>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" disabled={busy || !canPublish} onClick={() => void connectFacebook()}>
-              تجديد الاتصال
-            </Button>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => void testFacebook()}>
-              اختبار الاتصال
-            </Button>
-          </div>
-        </Card>
+                          : "جارٍ التحقق من الاتصال"
+          }
+          identity={health.facebookPageName || (health.facebookCredentialsConfigured ? "صفحة Facebook — بلا اسم مقروء" : "لا توجد صفحة مربوطة")}
+          identityNote={
+            health.facebookTokenSource === "database"
+              ? "التوكن محفوظ في قاعدة البيانات"
+              : health.facebookTokenSource === "environment"
+                ? "التوكن قادم من متغيرات البيئة"
+                : health.facebookTokenSource === "missing"
+                  ? "لا يوجد توكن محفوظ"
+                  : undefined
+          }
+          message={[
+            health.facebookConnectionMessage,
+            "إحصاءات Reels: " +
+              (health.facebookInsightsPermissionGranted
+                ? "صلاحية read_insights متاحة."
+                : "تحتاج read_insights من Meta ثم إعادة ربط الصفحة؛ النشر الحالي لا يتأثر."),
+            health.facebookLastCheckedAt
+              ? "آخر تحقق: " + new Date(health.facebookLastCheckedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
+              : "لم يتم التحقق بعد.",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          facts={[
+            { label: "المتابعون", value: socialAnalytics?.audience.facebook.followers?.toLocaleString("ar-EG") ?? "غير متاح" },
+            { label: "إعجابات الصفحة", value: socialAnalytics?.audience.facebook.pageLikes?.toLocaleString("ar-EG") ?? "غير متاح" },
+          ]}
+          grants="الربط يمنح نشر المنشورات وReels على الصفحة، وقراءة إحصاءاتها عند توفر read_insights. الربط يتطلب صلاحية social.publish وتأكيدًا ثانيًا (MFA)."
+          actions={
+            <>
+              <Button variant="outline" size="sm" disabled={busy || !canPublish} onClick={() => void connectFacebook()}>
+                {health.facebookCredentialsConfigured ? "تجديد الاتصال" : "ربط صفحة Facebook"}
+              </Button>
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => void testFacebook()}>
+                اختبار الاتصال
+              </Button>
+              {health.facebookEnvironmentTokenConfigured && (
+                <Button variant="outline" size="sm" disabled={busy || !canPublish} onClick={() => void adoptServerToken()}>
+                  اعتماد توكن الخادم
+                </Button>
+              )}
+            </>
+          }
+        />
         <div className="grid grid-cols-2 gap-3 md:col-span-2">
         <Card className="border-amber-400/10 bg-amber-400/[0.03]">
           <div className="text-xs text-brand-cream/50">
