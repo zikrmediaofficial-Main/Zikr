@@ -120,7 +120,10 @@ assert.match(
 );
 
 // A video card must carry a real image, and the route must always hand one over.
-assert.match(featuredVideos, /<img/, "the video shelf must render a real image element");
+// It is next/image with `unoptimized`, not a raw tag: pnpm adsense:check fails the
+// gate on any raw img element in application code, and the poster's host comes from
+// the video record, so the optimiser is not asked to fetch it.
+assert.match(featuredVideos, /<Image[\s\S]{0,200}?unoptimized/, "the video shelf must render a real image element, unoptimised");
 assert.match(homeVideosApi, /usableThumbnail\(video\)/, "the home video route must resolve a usable poster");
 
 console.log("Homepage section visibility and discovery contract passed.");
