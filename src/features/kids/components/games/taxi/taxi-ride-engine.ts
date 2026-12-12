@@ -195,6 +195,7 @@ export class TaxiRideEngine {
   private markerPool: THREE.Mesh | null = null;
   private markerGlow: THREE.Sprite | null = null;
   private markerParts: Array<THREE.Mesh | THREE.Sprite> = [];
+  private eyeBias = 0;
   private hazards: Hazard[] = [];
   private readonly shadowTexture: THREE.Texture;
 
@@ -401,13 +402,13 @@ export class TaxiRideEngine {
     };
     glowContext.shadowColor = "rgba(30,24,14,0.55)";
     glowContext.shadowBlur = 16;
-    glowContext.strokeStyle = "rgba(46,36,20,0.72)";
-    glowContext.lineWidth = 19;
+    glowContext.strokeStyle = "rgba(38,29,16,0.88)";
+    glowContext.lineWidth = 26;
     chevron();
     glowContext.shadowColor = "rgba(199,168,107,0.85)";
     glowContext.shadowBlur = 10;
-    glowContext.strokeStyle = "rgba(252,242,216,1)";
-    glowContext.lineWidth = 9;
+    glowContext.strokeStyle = "rgba(255,250,236,1)";
+    glowContext.lineWidth = 12;
     chevron();
     const glowTexture = new THREE.CanvasTexture(glow);
     glowTexture.colorSpace = THREE.SRGBColorSpace;
@@ -432,7 +433,7 @@ export class TaxiRideEngine {
       fog: false,
     });
     const glowSprite = new THREE.Sprite(glowMaterial);
-    glowSprite.scale.set(1.6, 1.6, 1);
+    glowSprite.scale.set(2.1, 2.1, 1);
     glowSprite.renderOrder = 3;
     this.scene.add(glowSprite);
 
@@ -852,7 +853,87 @@ export class TaxiRideEngine {
     this.camera.position.x += (behind.x - this.camera.position.x) * Math.min(1, dt * 7);
     this.camera.position.z += (behind.z - this.camera.position.z) * Math.min(1, dt * 7);
     this.camera.position.y = 4.7 + Math.sin(this.time * 1.6) * 0.05;
-    this.camera.lookAt(targetX, 1.0, targetZ);
+    // A driver picking someone up turns their head to look at them. The camera
+    // does the same on the approach to a stop, and eases back once they are
+    // aboard, so the passenger stays on the kerb where they belong and stays in
+    // the picture at the moment the car draws level. It never applies through a
+    // turn: a yaw bias fighting the player's own steering is worse than a marker
+    // out of shot.
+    const bias = this.eyeBiasFor(dt);
+    if (Math.abs(bias) > 0.001) {
+      const dx = targetX - this.camera.position.x;
+      const dz = targetZ - this.camera.position.z;
+      const turned = Math.atan2(dx, dz) + bias;
+      this.camera.lookAt(
+        this.camera.position.x + Math.sin(turned) * 10,
+        1.0,
+        this.camera.position.z + Math.cos(turned) * 10,
+      );
+    } else {
+      this.camera.lookAt(targetX, 1.0, targetZ);
+    }
+  }
+
+  /**
+   * How far the camera turns its head toward the next passenger, in radians.
+   *
+   * Peak about thirteen degrees, easing in from forty metres, released over
+   * about a second once they are aboard. Clamped, so the street never stops
+   * being the direction the taxi is going.
+   */
+  private eyeBiasFor(dt: number): number {
+    const MAX = 0.23;
+    let desired = 0;
+    const next = this.activeStop ?? this.nextStop();
+    if (next) {
+      const aboard = this.activeStop !== null && this.activeStop.id === next.id;
+      const gap = next.at - this.travelled;
+      const approaching = gap > -6 && gap < 40;
+      if (approaching && !aboard && !this.inTurn()) {
+        const spot = this.route.at(next.at, this.kerbOffset(next.lane, next.at));
+        const toStop = Math.atan2(
+          spot.x - this.camera.position.x,
+          spot.z - this.camera.position.z,
+        );
+        const facing = this.route.at(this.travelled).heading;
+        let delta = toStop - facing;
+        while (delta > Math.PI) delta -= Math.PI * 2;
+        while (delta < -Math.PI) delta += Math.PI * 2;
+        const near = Math.max(0, Math.min(1, (40 - Math.max(0, gap)) / 14));
+        desired = Math.max(-MAX, Math.min(MAX, delta)) * near;
+      }
+    }
+    // Ease out faster than in, so the head comes back round promptly once the
+    // passenger is in the car.
+    const rate = Math.abs(desired) < Math.abs(this.eyeBias) ? 4.5 : 2.2;
+    this.eyeBias += (desired - this.eyeBias) * Math.min(1, dt * rate);
+    return this.eyeBias;
+  }
+
+  /** The next stop the player can still pick up, if it is close enough to matter. */
+  private nextStop(): PassengerStop | null {
+    let best: PassengerStop | null = null;
+    let bestGap = Number.POSITIVE_INFINITY;
+    for (const stop of this.stops) {
+      if (this.servedStop.has(stop.id) || this.missedStop.has(stop.id)) continue;
+      const gap = stop.at - this.travelled;
+      if (gap < -6) continue;
+      if (gap < bestGap) {
+        bestGap = gap;
+        best = stop;
+      }
+    }
+    return best;
+  }
+
+  /** True when the road ahead bends hard enough that the player's aim should win. */
+  private inTurn(): boolean {
+    const here = this.route.at(this.travelled).heading;
+    const ahead = this.route.at(this.travelled + 14).heading;
+    let delta = ahead - here;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    return Math.abs(delta) > 0.25;
   }
 
   /** Metres right of the street's centre line, for a lane on that street. */
