@@ -8,7 +8,9 @@ const disclosure = read("src/components/video/video-rights-disclosure.tsx");
 
 // The disclosure must render on every public video page.
 assert.match(page, /VideoRightsDisclosure/);
-assert.match(page, /<VideoRightsDisclosure \/>/);
+// The rule is that the disclosure is rendered on the page, not the exact props it is handed:
+// the page passes a tone, and pinning the literal tag made a correct page fail.
+assert.match(page, /<VideoRightsDisclosure[\s/>]/);
 
 // Rights statements: own/licensed visuals, own narration, source-locked text.
 assert.match(disclosure, /أصول مجانية مرخّصة/);
