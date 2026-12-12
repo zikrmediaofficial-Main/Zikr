@@ -143,19 +143,19 @@ function getActiveHref(pathname: string, groups: AdminNavGroup[]) {
 
 function GroupHeading({ group, count }: { group: AdminNavGroup; count?: boolean }) {
   return (
-    <div className="mb-2 flex items-center justify-between gap-2 px-3 text-[10px] font-bold tracking-wide text-brand-cream/85" dir="rtl">
+    <div className="mb-2 flex items-center justify-between gap-2 px-3 text-[10px] font-bold tracking-wide text-ink-faint" dir="rtl">
       <span className="inline-flex min-w-0 items-center gap-2">
         <AdminIcon name={group.icon} size={14} />
         <span className="truncate">{group.group}</span>
       </span>
-      {count ? <span className="rounded-full border border-brand-gold/10 px-1.5 py-0.5 text-[9px] text-brand-cream/85">{group.items.length}</span> : null}
+      {count ? <span className="rounded-full border border-brand-gold/10 px-1.5 py-0.5 text-[9px] text-ink-faint">{group.items.length}</span> : null}
     </div>
   );
 }
 
 function NavCaption({ caption, className = "" }: { caption: string; className?: string }) {
   return (
-    <p className={`flex items-center gap-1.5 px-3 pt-3 pb-1 text-[10px] font-semibold tracking-wide text-brand-gold/70 ${className}`} dir="rtl">
+    <p className={`flex items-center gap-1.5 px-3 pt-3 pb-1 text-[10px] font-semibold tracking-wide text-brand-gold ${className}`} dir="rtl">
       <span aria-hidden="true" className="h-px w-3 bg-brand-gold/30" />
       <span className="truncate">{caption}</span>
     </p>
@@ -167,7 +167,7 @@ function NavItemLink({ item, active, compact = false }: { item: AdminNavItem; ac
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`group flex items-center gap-2.5 rounded-xl border text-sm transition-colors ${compact ? "px-2.5 py-2 text-xs" : "px-3 py-2.5"} ${active ? "border-brand-gold/25 bg-brand-gold/15 text-brand-gold" : "border-transparent text-brand-cream/60 hover:border-brand-gold/15 hover:bg-brand-gold/8 hover:text-brand-gold"}`}
+      className={`group flex items-center gap-2.5 rounded-xl border text-sm transition-colors ${compact ? "px-2.5 py-2 text-xs" : "px-3 py-2.5"} ${active ? "border-brand-gold/25 bg-brand-gold/15 text-brand-gold" : "border-transparent text-ink-soft hover:border-brand-gold/15 hover:bg-brand-gold/8 hover:text-brand-gold"}`}
       dir="rtl"
     >
       <AdminIcon name={item.icon} size={compact ? 14 : 16} strokeWidth={active ? 2.2 : 1.8} className="shrink-0" />
@@ -202,24 +202,24 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
   }, []);
 
   return (
-    <aside className="hidden w-72 shrink-0 flex-col border-l border-brand-gold/12 bg-black/35 lg:flex" style={{ backdropFilter: "blur(12px)", minHeight: "calc(100vh - 4rem)", position: "sticky", top: "4rem" }}>
+    <aside className="hidden w-72 shrink-0 flex-col border-l border-brand-gold/12 bg-paper-raised lg:flex" style={{ minHeight: "calc(100vh - 4rem)", position: "sticky", top: "4rem" }}>
       <div className="border-b border-brand-gold/10 px-5 py-5">
         <div className="flex items-center gap-3" dir="rtl">
           <span className="rounded-xl border border-brand-gold/20 bg-brand-gold/10 p-2 text-brand-gold"><LayoutDashboard size={18} aria-hidden="true" /></span>
           <div>
             <p className="text-sm font-bold text-brand-gold">لوحة التحكم الموحدة</p>
-            <p className="mt-1 text-[11px] text-brand-cream/85">مركز إدارة وتشغيل منصة ذِكر</p>
+            <p className="mt-1 text-[11px] text-ink-soft">مركز إدارة وتشغيل منصة ذِكر</p>
           </div>
         </div>
       </div>
       <div className="px-4 pt-4">
         <label className="relative block">
           <span className="sr-only">البحث في أقسام الإدارة</span>
-          <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/85" />
-          <input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث في الأقسام..." aria-keyshortcuts="/" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/85 focus:border-brand-gold/35" />
-          {query ? <button type="button" onClick={() => setQuery("")} aria-label="مسح بحث أقسام الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/85 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : <kbd className="absolute left-2 top-1/2 -translate-y-1/2 rounded border border-brand-gold/15 px-1.5 py-0.5 text-[10px] text-brand-cream/85">/</kbd>}
+          <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint" />
+          <input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث في الأقسام..." aria-keyshortcuts="/" className="w-full rounded-xl border border-brand-gold/10 bg-white py-2.5 pl-10 pr-10 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-brand-gold/35" />
+          {query ? <button type="button" onClick={() => setQuery("")} aria-label="مسح بحث أقسام الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-faint transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : null}
         </label>
-        <p className="mt-2 text-[10px] text-brand-cream/85" aria-live="polite">{query ? `${filteredGroups.reduce((total, group) => total + group.items.length, 0)} نتيجة مطابقة` : "اضغط / للبحث السريع"}</p>
+        <p className="mt-2 text-[10px] text-ink-faint" aria-live="polite">{query ? `${filteredGroups.reduce((total, group) => total + group.items.length, 0)} نتيجة مطابقة` : "اضغط / للبحث السريع"}</p>
       </div>
       <nav className="flex-1 overflow-y-auto p-4" aria-label="التنقل الموحد في لوحة الإدارة">
         {filteredGroups.map((group) => (
@@ -235,9 +235,9 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
             </ul>
           </section>
         ))}
-        {!filteredGroups.length ? <p className="rounded-xl border border-brand-gold/10 p-4 text-center text-xs text-brand-cream/85">لا توجد صفحة مطابقة للبحث.</p> : null}
+        {!filteredGroups.length ? <p className="rounded-xl border border-brand-gold/10 p-4 text-center text-xs text-ink-faint">لا توجد صفحة مطابقة للبحث.</p> : null}
       </nav>
-      <div className="border-t border-brand-gold/10 px-4 py-4 text-center text-[10px] text-brand-cream/85" dir="rtl">صلاحيات حسب الدور · بيانات مباشرة · سجل تدقيق مركزي</div>
+      <div className="border-t border-brand-gold/10 px-4 py-4 text-center text-[10px] text-ink-faint" dir="rtl">صلاحيات حسب الدور · بيانات مباشرة · سجل تدقيق مركزي</div>
     </aside>
   );
 }
@@ -283,17 +283,17 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
   }, []);
 
   return (
-    <nav className="border-b border-brand-gold/15 bg-black/30 lg:hidden" aria-label="التنقل السريع في لوحة الإدارة">
+    <nav className="border-b border-brand-gold/15 bg-paper-raised lg:hidden" aria-label="التنقل السريع في لوحة الإدارة">
       <div className="flex items-center gap-2 px-3 py-2" dir="rtl">
         <button
           type="button"
           onClick={() => setExpanded((value) => !value)}
           aria-expanded={expanded}
           aria-controls="admin-mobile-panel"
-          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-brand-gold/15 bg-black/20 px-3 py-2 text-right text-sm text-brand-cream"
+          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-brand-gold/15 bg-white px-3 py-2 text-right text-sm text-ink"
         >
           <span className="min-w-0 truncate">
-            <span className="text-brand-cream/70">أقسام الإدارة · </span>
+            <span className="text-ink-soft">أقسام الإدارة · </span>
             <span className="font-semibold text-brand-gold">{activeItemLabel}</span>
           </span>
           <span aria-hidden="true" className={"shrink-0 text-brand-gold transition " + (expanded ? "rotate-180" : "")}>
@@ -306,23 +306,23 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
         <div id="admin-mobile-panel" className="space-y-2 px-3 pb-3">
           <label className="relative block">
             <span className="sr-only">البحث في صفحات الإدارة على الهاتف</span>
-            <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/65" />
-            <input ref={mobileSearchInputRef} value={mobileQuery} onChange={(event) => setMobileQuery(event.target.value)} placeholder="ابحث في صفحات الإدارة..." aria-label="البحث في صفحات الإدارة" aria-keyshortcuts="/" autoComplete="off" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/65 focus:border-brand-gold/35" />
-            {mobileQuery ? <button type="button" onClick={() => setMobileQuery("")} aria-label="مسح بحث صفحات الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/70 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : null}
+            <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint" />
+            <input ref={mobileSearchInputRef} value={mobileQuery} onChange={(event) => setMobileQuery(event.target.value)} placeholder="ابحث في صفحات الإدارة..." aria-label="البحث في صفحات الإدارة" aria-keyshortcuts="/" autoComplete="off" className="w-full rounded-xl border border-brand-gold/10 bg-white py-2.5 pl-10 pr-10 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-brand-gold/35" />
+            {mobileQuery ? <button type="button" onClick={() => setMobileQuery("")} aria-label="مسح بحث صفحات الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-faint transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : null}
           </label>
           <div className="flex items-center gap-2" dir="rtl">
             <label className="sr-only" htmlFor="admin-mobile-group">اختيار مجموعة الإدارة</label>
-            <select id="admin-mobile-group" aria-label="اختيار مجموعة الإدارة" value={open ?? ""} onChange={(event) => { setMobileQuery(""); setOpen(event.target.value || null); }} className="min-w-0 flex-1 rounded-xl border border-brand-gold/15 bg-black/30 px-3 py-3 text-sm text-brand-cream outline-none focus:border-brand-gold/40">
+            <select id="admin-mobile-group" aria-label="اختيار مجموعة الإدارة" value={open ?? ""} onChange={(event) => { setMobileQuery(""); setOpen(event.target.value || null); }} className="min-w-0 flex-1 rounded-xl border border-brand-gold/15 bg-white px-3 py-3 text-sm text-ink outline-none focus:border-brand-gold/40">
               <option value="">اختر مجموعة الإدارة</option>
               {groups.map((group) => <option key={group.key} value={group.group}>{group.group} ({group.items.length})</option>)}
             </select>
           </div>
           {mobileQuery.trim() ? (
-            <div className="space-y-3 rounded-xl border border-brand-gold/10 bg-black/20 p-2" role="region" aria-label="نتائج البحث في صفحات الإدارة">
-              {filteredMobileGroups.length ? filteredMobileGroups.map((group) => <section key={group.key}><GroupHeading group={group} /><div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{group.items.map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div></section>) : <p className="px-2 py-3 text-center text-xs text-brand-cream/70" role="status" dir="rtl">لا توجد صفحة مطابقة للبحث.</p>}
+            <div className="space-y-3 rounded-xl border border-brand-gold/10 bg-paper-sunk p-2" role="region" aria-label="نتائج البحث في صفحات الإدارة">
+              {filteredMobileGroups.length ? filteredMobileGroups.map((group) => <section key={group.key}><GroupHeading group={group} /><div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{group.items.map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div></section>) : <p className="px-2 py-3 text-center text-xs text-ink-soft" role="status" dir="rtl">لا توجد صفحة مطابقة للبحث.</p>}
             </div>
           ) : open ? (
-            <div className="rounded-xl border border-brand-gold/10 bg-black/20 p-2">
+            <div className="rounded-xl border border-brand-gold/10 bg-paper-sunk p-2">
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">
                 {(groups.find((group) => group.group === open)?.items ?? []).map((item) => (
                   <Fragment key={item.href}>
