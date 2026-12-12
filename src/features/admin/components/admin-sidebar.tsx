@@ -279,7 +279,7 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
           className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-brand-gold/15 bg-black/20 px-3 py-2 text-right text-sm text-brand-cream"
         >
           <span className="min-w-0 truncate">
-            <span className="text-brand-cream/45">أقسام الإدارة · </span>
+            <span className="text-brand-cream/70">أقسام الإدارة · </span>
             <span className="font-semibold text-brand-gold">{activeItemLabel}</span>
           </span>
           <span aria-hidden="true" className={"shrink-0 text-brand-gold transition " + (expanded ? "rotate-180" : "")}>
@@ -292,9 +292,9 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
         <div id="admin-mobile-panel" className="space-y-2 px-3 pb-3">
           <label className="relative block">
             <span className="sr-only">البحث في صفحات الإدارة على الهاتف</span>
-            <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/35" />
-            <input ref={mobileSearchInputRef} value={mobileQuery} onChange={(event) => setMobileQuery(event.target.value)} placeholder="ابحث في صفحات الإدارة..." aria-label="البحث في صفحات الإدارة" aria-keyshortcuts="/" autoComplete="off" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/30 focus:border-brand-gold/35" />
-            {mobileQuery ? <button type="button" onClick={() => setMobileQuery("")} aria-label="مسح بحث صفحات الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/45 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : null}
+            <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/65" />
+            <input ref={mobileSearchInputRef} value={mobileQuery} onChange={(event) => setMobileQuery(event.target.value)} placeholder="ابحث في صفحات الإدارة..." aria-label="البحث في صفحات الإدارة" aria-keyshortcuts="/" autoComplete="off" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/65 focus:border-brand-gold/35" />
+            {mobileQuery ? <button type="button" onClick={() => setMobileQuery("")} aria-label="مسح بحث صفحات الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/70 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : null}
           </label>
           <div className="flex items-center gap-2" dir="rtl">
             <label className="sr-only" htmlFor="admin-mobile-group">اختيار مجموعة الإدارة</label>
@@ -305,7 +305,7 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
           </div>
           {mobileQuery.trim() ? (
             <div className="space-y-3 rounded-xl border border-brand-gold/10 bg-black/20 p-2" role="region" aria-label="نتائج البحث في صفحات الإدارة">
-              {filteredMobileGroups.length ? filteredMobileGroups.map((group) => <section key={group.key}><GroupHeading group={group} /><div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{group.items.map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div></section>) : <p className="px-2 py-3 text-center text-xs text-brand-cream/45" role="status" dir="rtl">لا توجد صفحة مطابقة للبحث.</p>}
+              {filteredMobileGroups.length ? filteredMobileGroups.map((group) => <section key={group.key}><GroupHeading group={group} /><div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{group.items.map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div></section>) : <p className="px-2 py-3 text-center text-xs text-brand-cream/70" role="status" dir="rtl">لا توجد صفحة مطابقة للبحث.</p>}
             </div>
           ) : open ? (
             <div className="rounded-xl border border-brand-gold/10 bg-black/20 p-2">
