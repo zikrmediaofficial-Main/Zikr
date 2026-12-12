@@ -82,7 +82,10 @@ try {
   await goto("/en/kids/games");
   const english = await page.evaluate(() => {
     const root = document.documentElement;
-    const guide = [...document.querySelectorAll("section")].find((s) => s.querySelector("h2"));
+    // The content guide is the section ContentGuide renders, and it labels itself: matching on
+    // "the first section with an h2" picked the games index instead, which would have passed
+    // this check while the guide underneath it stayed Arabic.
+    const guide = document.querySelector('section[aria-labelledby="content-guide-title"]');
     const heading = guide?.querySelector("h2")?.textContent?.trim() ?? "";
     return { lang: root.lang, dir: root.dir, heading, guideDir: guide?.getAttribute("dir") ?? null, guideLang: guide?.getAttribute("lang") ?? null };
   });
@@ -91,7 +94,11 @@ try {
   check("/en/kids/games guide is not declared Arabic", english.guideLang !== "ar" && english.guideDir !== "rtl", `lang=${english.guideLang} dir=${english.guideDir}`);
 
   // 3. Signing in from an English page lands on an English document that carries the locale.
-  await goto("/en/favorites");
+  // /en/favorites redirects to the login page, and reading the document mid-redirect destroys
+  // the execution context; wait for the login URL to settle first.
+  await page.goto(BASE + "/en/favorites", { waitUntil: "domcontentloaded", timeout: 45_000 });
+  await page.waitForURL(/\/auth\/login/, { timeout: 20_000 }).catch(() => {});
+  await page.waitForTimeout(2500);
   const login = await page.evaluate(() => ({ url: location.href, lang: document.documentElement.lang, dir: document.documentElement.dir, title: document.title }));
   check("sign-in keeps the locale in next", /\/auth\/login\?/.test(login.url) && /next=%2Fen%2F|next=\/en\//.test(login.url), login.url);
   check("English sign-in page declares lang=en", login.lang === "en", `lang=${login.lang} dir=${login.dir} title="${login.title}"`);
