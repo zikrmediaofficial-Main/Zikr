@@ -122,8 +122,24 @@ const NOINDEX_PATHS = new Set([
   "/kids/achievements",
 ]);
 
+/**
+ * A child route that is indexable even though its parent is not.
+ *
+ * The noindex list matches by prefix, so a route move that puts a public page under a
+ * blocked parent silently makes it unindexable and drops it from the sitemap. On
+ * 2026-12-12 the taxonomy moved the poetry page to /tawasheeh/poetry, whose parent
+ * /tawasheeh is on the list, and the page left the index without anything failing: it
+ * still returned 200, and only the sitemap showed it was gone.
+ *
+ * Named explicitly rather than removing the parent from the list, because the parent's
+ * rule may be doing legitimate work and a child needing indexing is not a reason to open
+ * a whole section.
+ */
+const INDEXABLE_CHILD_ROUTES = new Set(["/tawasheeh/poetry"]);
+
 export function isNoindexPath(path: string): boolean {
   const normalized = path.split("?")[0].replace(/\/$/, "") || "/";
+  if (INDEXABLE_CHILD_ROUTES.has(normalized)) return false;
   return Array.from(NOINDEX_PATHS).some(
     blockedPath =>
       normalized === blockedPath || normalized.startsWith(`${blockedPath}/`),
