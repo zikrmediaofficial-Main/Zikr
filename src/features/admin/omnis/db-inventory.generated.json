@@ -1248,6 +1248,18 @@
    ]
   },
   {
+   "path": "/api/social/tiktok/callback",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
+   "path": "/api/social/tiktok/connect",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
    "path": "/api/social/tiktok/webhook",
    "methods": [
     "GET",
