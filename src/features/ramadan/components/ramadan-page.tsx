@@ -11,6 +11,7 @@ import {
   RAMADAN_GOVERNORATES,
   RAMADAN_REGION_LABELS,
   findGovernorate,
+  requireGovernorate,
   governorateName,
   type RamadanRegion,
 } from "@/features/ramadan/data/governorates";
@@ -121,7 +122,7 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
     }
   }, []);
 
-  const governorate = findGovernorate(governorateId) ?? findGovernorate(DEFAULT_GOVERNORATE_ID) ?? RAMADAN_GOVERNORATES[0];
+  const governorate = requireGovernorate(governorateId);
 
   const season = useMemo(() => {
     if (!todayIso) return null;
