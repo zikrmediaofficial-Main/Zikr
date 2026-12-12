@@ -67,7 +67,7 @@ export async function TrafficRevenuePanel({
             <Activity size={13} className="ml-1" /> قراءة تشغيلية مباشرة
           </Badge>
         </div>
-        <div className="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm leading-7 text-amber-100/80">
+        <div className="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm leading-7 text-brand-cream/85">
           الزيارات والأرباح لا تُحسب من فتح الموقع آليًا. أرقام الزيارات لن تظهر إلا بعد ربط تقارير المصدر الحقيقي. لا يستخدم هذا المحرك تحديث الصفحات أو النقرات الاصطناعية.
         </div>
       </header>

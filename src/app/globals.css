@@ -1114,7 +1114,12 @@ footer {
 
 #main-content .kids-room {
   --surface-ink: 18, 33, 28;
-  --surface-gold: 138, 104, 40;
+  /* Gold as type, one step deeper than the adult pages' 116,85,26: the kids room puts
+     gold labels on pale gold and lilac chips, where the old 138,104,40 measured 3.58:1
+     on the hero eyebrow and 3.93:1 on the journey card. Measured against the surfaces
+     this room actually paints: 6.96:1 on paper, 6.26:1 on the gold chip, 5.19:1 on the
+     lilac card, 5.77:1 on the journey gradient. */
+  --surface-gold: 110, 80, 25;
   --kids-teal: #1f7a63;
   --kids-coral: #c9553f;
   --kids-sun: #b07c1e;

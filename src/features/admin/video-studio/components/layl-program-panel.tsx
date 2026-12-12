@@ -130,7 +130,14 @@ export default function LaylProgramPanel() {
   );
 
   return (
-    <Card className="space-y-6 border border-brand-gold/25 bg-gradient-to-br from-[#071a2b] via-[#0c2631] to-[#101e2c] p-4 md:p-6">
+    // on-dark flips --surface-ink back to cream inside this panel. Without it the page-wide
+    // rule that turns cream-on-dark into ink-on-paper wins inside #main-content, and every
+    // label here rendered as dark ink on this navy card: the intro paragraph and the four
+    // chips were invisible on a phone, and the episode titles read as dark olive. Same
+    // contract the kids hero uses. The nested fills are explicit dark values for the same
+    // reason: #main-content rewrites `bg-black/10`+`border` into an opaque paper card, which
+    // turned the unselected episode buttons white under cream text.
+    <Card className="on-dark space-y-6 border border-brand-gold/25 bg-gradient-to-br from-[#071a2b] via-[#0c2631] to-[#101e2c] p-4 md:p-6">
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_180px] md:items-center">
         <div className="space-y-2">
           <p className="text-xs font-semibold tracking-[0.22em] text-brand-gold/75">ZIKR ORIGINAL PROGRAM</p>
@@ -154,7 +161,7 @@ export default function LaylProgramPanel() {
           const selected = episode.number === activeEpisodeNumber;
           const episodeClass = selected
             ? "rounded-xl border border-brand-gold/70 bg-brand-gold/10 p-3 text-right transition"
-            : "rounded-xl border border-brand-gold/15 bg-black/10 p-3 text-right transition hover:bg-brand-gold/5";
+            : "rounded-xl border border-brand-gold/15 bg-[#061322]/55 p-3 text-right transition hover:bg-[#0a2a3c]/70";
           const statusClass = "mt-2 block text-xs " + (
             request?.status === "completed" ? "text-emerald-300"
               : request?.status === "failed" ? "text-red-300" : "text-brand-cream/45"
@@ -178,7 +185,7 @@ export default function LaylProgramPanel() {
             <h3 className="text-xl font-bold text-brand-cream">{activeEpisode.title}</h3>
             <p className="text-sm leading-7 text-brand-cream/65">{activeEpisode.hook}</p>
           </div>
-          <div className="rounded-xl border border-brand-gold/15 bg-black/15 p-3">
+          <div className="rounded-xl border border-brand-gold/15 bg-[#061322]/70 p-3">
             <p className="text-xs font-semibold text-brand-gold">المرجع التحريري</p>
             <a href={activeEpisode.referenceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm text-brand-cream underline decoration-brand-gold/40 underline-offset-4">{activeEpisode.referenceLabel}</a>
             <p className="mt-2 text-xs leading-6 text-brand-cream/45">{activeEpisode.editorialNote}</p>
@@ -195,7 +202,7 @@ export default function LaylProgramPanel() {
         </div>
 
         <aside className="space-y-4">
-          <div className="rounded-xl border border-brand-gold/20 bg-black/15 p-4">
+          <div className="rounded-xl border border-brand-gold/20 bg-[#061322]/70 p-4">
             <h4 className="font-bold text-brand-gold">إعدادات الإنتاج</h4>
             <dl className="mt-3 space-y-3 text-sm">
               <div><dt className="text-xs text-brand-cream/45">الصوت</dt><dd className="mt-1 text-brand-cream">مصري رجالي — Shakir Neural</dd></div>
@@ -209,7 +216,7 @@ export default function LaylProgramPanel() {
             </Button>
             <p className="mt-3 text-xs leading-6 text-brand-cream/45">الصوت مولّد بتقنية Neural باستخدام الصوت المصري Shakir، مش تسجيل بشري حقيقي. الفيديو بيتكوّن محليًا من قالب ليل وحركة الكاميرا والترجمة، من غير مولّد فيديو خارجي. كل يوم أحد بيجهّز النظام الحلقة التالية بعد اكتمال اللي قبلها؛ وتفضل داخل ZIKR للمراجعة من غير نشر تلقائي.</p>
           </div>
-          <div className="rounded-xl border border-brand-gold/15 bg-black/10 p-4">
+          <div className="rounded-xl border border-brand-gold/15 bg-[#061322]/70 p-4">
             <div className="flex items-center justify-between gap-2">
               <h4 className="font-semibold text-brand-cream">حالة الحلقة</h4>
               <button type="button" onClick={() => void loadQueue()} disabled={loadingQueue} className="text-xs text-brand-gold underline underline-offset-4">{loadingQueue ? "تحديث..." : "تحديث"}</button>
@@ -231,9 +238,9 @@ export default function LaylProgramPanel() {
         </aside>
       </div>
 
-      {error && <p role="alert" className="rounded-xl border border-red-400/25 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}
-      {warning && <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-amber-100">{warning}</p>}
-      {message && <p role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3 text-sm text-emerald-200">{message}</p>}
+      {error && <p role="alert" className="rounded-xl border border-red-400/25 bg-red-400/10 p-3 text-sm text-brand-cream/85">{error}</p>}
+      {warning && <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-brand-cream/85">{warning}</p>}
+      {message && <p role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3 text-sm text-brand-cream/85">{message}</p>}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-brand-gold/15 pt-4 text-xs text-brand-cream/50">
         <Link href="/admin/video/requests" className="text-brand-gold underline underline-offset-4">مراجعة طابور الفيديو</Link>

@@ -1,6 +1,6 @@
 {
- "migrationCount": 511,
- "latestMigration": "20261210120000_sync_alexandria_taxi_metadata",
+ "migrationCount": 512,
+ "latestMigration": "20261212020000_hadiths_source_picker_index",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -856,6 +856,34 @@
    "path": "/api/admin/social/youtube/connect",
    "methods": [
     "GET"
+   ]
+  },
+  {
+   "path": "/api/admin/video/audio-defaults",
+   "methods": [
+    "GET",
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/automation-defaults",
+   "methods": [
+    "GET",
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/look-defaults",
+   "methods": [
+    "GET",
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/publish-defaults",
+   "methods": [
+    "GET",
+    "POST"
    ]
   },
   {

@@ -34,6 +34,7 @@ import { resolveSocialPublishCutoff } from "../../src/features/social/services/f
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
+import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -62,6 +63,7 @@ import { getVideoEngineConfig, isVideoAiPlanningEnabled } from "../../src/featur
 import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../../src/features/videos/services/background-job-settings";
 import { getServerEnv } from "../../src/lib/env";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, videoTemplateAssetPath, videoTemplateScene, type VideoTemplateAudience, type VideoTemplateAsset } from "../../src/features/videos/services/template-config";
+import { parseVideoCompositionOverrides } from "../../src/features/videos/services/video-composition";
 import { CURRENT_VIDEO_RENDERER_VERSION, versionedTemplateLabel } from "../../src/features/videos/services/video-template-version";
 import { applyAutomatedVideoTemplateBinding, selectAutomatedVideoTemplate, type VideoTemplateCandidateInput, type VideoTemplateUsage } from "../../src/features/videos/services/video-template-selection";
 import { buildVideoStoryboard, buildVideoStoryboardFilterGraph, type VideoStoryboard, type VideoStoryboardVisualBeat } from "../../src/features/videos/services/video-storyboard";
@@ -99,7 +101,7 @@ import {
 } from "../../src/features/videos/services/video-frame-diversity";
 import { formatTechnicalQaRejection } from "../../src/features/videos/services/video-technical-qa-report";
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
-import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
+import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
 import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
@@ -212,6 +214,24 @@ function getArabicTtsPython() {
   return process.env.ARABIC_TTS_PYTHON?.trim() || "python3";
 }
 
+/**
+ * The operator's saved audio defaults, read once per process. Invalid JSON or a row the
+ * parser rejects falls back to the code defaults rather than failing a run.
+ */
+let videoAudioDefaultsCache: ReturnType<typeof parseVideoAudioDefaults> | undefined;
+function videoAudioDefaults() {
+  if (videoAudioDefaultsCache !== undefined) return videoAudioDefaultsCache;
+  videoAudioDefaultsCache = null;
+  if (process.env.VIDEO_AUDIO_DEFAULTS) {
+    try {
+      videoAudioDefaultsCache = parseVideoAudioDefaults(JSON.parse(process.env.VIDEO_AUDIO_DEFAULTS));
+    } catch {
+      console.warn("[video-worker] VIDEO_AUDIO_DEFAULTS is not valid JSON; the code defaults are used.");
+    }
+  }
+  return videoAudioDefaultsCache;
+}
+
 function narrationProfileForRequest(request: GeneratedRequest) {
   const configured = typeof request.content?.voiceProfile === "string"
     ? request.content.voiceProfile
@@ -222,6 +242,12 @@ function narrationProfileForRequest(request: GeneratedRequest) {
     configured === LAYL_VOICE_PROFILE;
   const isHadyRequest = request.content?.workflow === "hady-program";
 
+  // Precedence: the request's own voice, then the operator's saved default for this
+  // category, then the code default the policy picks. A default never overwrites a
+  // deliberate choice, and the saved value was validated against this same policy.
+  const savedDefault = isLaylRequest || isHadyRequest
+    ? undefined
+    : videoAudioDefaultVoice(videoAudioDefaults(), request.category);
   return selectVideoVoiceProfile({
     category: isLaylRequest || isHadyRequest ? "story" : request.category,
     audience: isLaylRequest || isHadyRequest ? "general" : request.content?.audience,
@@ -229,7 +255,7 @@ function narrationProfileForRequest(request: GeneratedRequest) {
       ? LAYL_VOICE_PROFILE
       : isHadyRequest
         ? configured ?? "documentary_male_msa"
-        : configured,
+        : configured ?? savedDefault,
   });
 }
 
@@ -996,6 +1022,7 @@ function makeAss(
   audience?: unknown,
   openingSeed = "",
   hookStyle: VideoHookStyle = "balanced",
+  hookLine?: string,
 ) {
   const { width, height } = composition;
   const playResX = width;
@@ -1036,7 +1063,7 @@ function makeAss(
   const hookEnd = Math.min(2.4, Math.max(0.8, duration * 0.16));
   const events = [
     "Dialogue: 5,0:00:00.00," + assTimestamp(duration) + ",Badge,,0,0,0,," + badge,
-    "Dialogue: 6,0:00:00.20," + assTimestamp(hookEnd) + ",Hook,,0,0,0,,{\\fad(180,260)}" + assEscape(audienceHook(category, audience, openingSeed, hookStyle)),
+    "Dialogue: 6,0:00:00.20," + assTimestamp(hookEnd) + ",Hook,,0,0,0,,{\\fad(180,260)}" + assEscape(resolveVideoHookLine({ id: openingSeed, category, audience, style: hookStyle, line: hookLine })),
     "Dialogue: 0,0:00:00.12," + assTimestamp(duration) + ",Title,,0,0,0,,{\\fad(220,420)\\an8\\pos(" + composition.bodyX + "," + composition.titleY + ")}" + assEscape(normalizedTitle),
     "Dialogue: 3,0:00:00.00," + assTimestamp(duration) + ",Brand,,0,0,0,,ZIKR • ذِكرٌ",
     ...textEvents,
@@ -1707,7 +1734,12 @@ export async function seedAutomatedVideoRequests(
       const sourceUrl = `https://quran.com/${row.surah_id}/${row.ayah_number}`;
       // Every Quran video takes the next reciter in the verified rotation, so a
       // batch uses different voices and the choice is recorded on the request.
-      const reciter = pickNextQuranReciter(await lastQuranReciterCode());
+      // A pinned reciter in the saved defaults replaces the rotation; otherwise every
+      // Quran video takes the next reciter in the verified list.
+      const pinnedReciterCode = videoAudioDefaultReciterCode(videoAudioDefaults());
+      const reciter = pinnedReciterCode
+        ? resolveQuranVideoReciter(pinnedReciterCode)
+        : pickNextQuranReciter(await lastQuranReciterCode());
       payload = {
         title: fridayProgramEnabled ? `آية الجمعة — سورة ${surahName} — الآية ${row.ayah_number}` : buildQuranVideoTitle({ surahName, surahId: row.surah_id, ayahNumber: row.ayah_number, ayahText: row.text_uthmani || row.text_ar }),
         description: fridayProgramEnabled ? "آية مرتبطة بيوم الجمعة من سورة الجمعة، مع مصدر قرآني مباشر." : `فيديو آلي يعرض آية موثقة من ${surahName} مع تصميم ذِكر ومصدر مباشر.`,
@@ -3051,13 +3083,35 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     });
     const animatedBackground = (isHadyProgram && !aiVideoPath) || Boolean(storyboard);
     throwIfVideoLeaseAborted(signal);
+    // The studio can send a per-video look without pinning a template version, so the
+    // override is read from the request itself and wins over the template's own block.
+    // Without this the panel would accept numbers the render never reads.
+    const requestedComposition = parseVideoCompositionOverrides(request.content?.composition);
+    let lookDefaults: unknown = null;
+    if (process.env.VIDEO_LOOK_DEFAULTS) {
+      try {
+        lookDefaults = JSON.parse(process.env.VIDEO_LOOK_DEFAULTS);
+      } catch {
+        console.warn("[video-worker] VIDEO_LOOK_DEFAULTS is not valid JSON; the renderer preset is used.");
+      }
+    }
+    // Precedence: this video's own block, then the template version's block, then the
+    // operator's saved default. A default never overwrites a deliberate choice.
+    const effectiveComposition =
+      requestedComposition ??
+      boundTemplate?.config.composition ??
+      parseVideoCompositionOverrides(lookDefaults);
+    const compositionTemplate =
+      boundTemplate?.config || effectiveComposition
+        ? { ...(boundTemplate?.config ?? {}), ...(effectiveComposition ? { composition: effectiveComposition } : {}) }
+        : undefined;
     const composition = resolveVideoComposition({
       category: request.category,
       audience: request.content?.audience,
       seed: request.id,
       width,
       height,
-      template: boundTemplate?.config,
+      template: compositionTemplate,
     });
     await writeFile(
       assPath,
@@ -3075,6 +3129,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         request.content?.hookStyle === "question" || request.content?.hookStyle === "reflection" || request.content?.hookStyle === "action"
           ? request.content.hookStyle
           : "balanced",
+        typeof request.content?.hookLine === "string" ? request.content.hookLine : undefined,
       ),
       "utf8",
     );

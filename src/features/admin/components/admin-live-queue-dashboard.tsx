@@ -24,8 +24,8 @@ function isLiveOverview(payload: LiveOverview | { error?: string } | null): payl
 const toneClasses = {
   neutral: "border-brand-gold/10 bg-black/15 text-brand-cream",
   info: "border-sky-400/20 bg-sky-400/[0.06] text-sky-100",
-  warning: "border-amber-400/20 bg-amber-400/[0.06] text-amber-100",
-  danger: "border-red-400/25 bg-red-400/[0.08] text-red-100",
+  warning: "border-amber-400/20 bg-amber-400/[0.06] text-brand-cream/85",
+  danger: "border-red-400/25 bg-red-400/[0.08] text-brand-cream/85",
 } as const;
 
 function formatNumber(value: number) {
@@ -51,7 +51,7 @@ function QueueCard({ title, subtitle, statuses, available }: QueueCardProps) {
       </div>
 
       {!available ? (
-        <div role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100/80">
+        <div role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs leading-6 text-brand-cream/85">
           <WifiOff size={15} /> تعذر قراءة هذا الطابور حالياً. لا تعرض اللوحة صفراً افتراضياً.
         </div>
       ) : (
@@ -155,7 +155,7 @@ export function AdminLiveQueueDashboard() {
         </div>
       </div>
 
-      {error ? <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100/80"><AlertTriangle size={15} className="mt-1 shrink-0" /> {error} سيتم إعادة المحاولة تلقائياً.</div> : null}
+      {error ? <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs leading-6 text-brand-cream/85"><AlertTriangle size={15} className="mt-1 shrink-0" /> {error} سيتم إعادة المحاولة تلقائياً.</div> : null}
       {loading && !data ? <div className="flex items-center gap-2 rounded-xl border border-brand-gold/10 bg-black/15 p-5 text-sm text-brand-cream/55"><LoaderCircle size={17} className="animate-spin" /> جارٍ تحميل حالة الطوابير…</div> : null}
 
       {data ? (

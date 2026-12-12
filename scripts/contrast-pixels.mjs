@@ -35,15 +35,27 @@ export const contrastRatio = (a, b) => {
 export const measureBox = (png, box) => {
   const { x, y, w, h } = box;
   if (x < 0 || y < 0 || x + w > png.width || y + h > png.height) return null;
+  // Read the inside of the box, not its edges. A rounded or inset element does not fill its own
+  // rectangle, so the corners carry the surface behind it and the dominant colour becomes a
+  // mixture of two surfaces. That mixture is what produced "2.05:1" for a black-on-gold button
+  // that is really 9.24:1. The inset is small and capped, so a one-line label is still read.
+  const insetX = Math.min(Math.round(w * 0.2), 6);
+  const insetY = Math.min(Math.round(h * 0.25), 6);
+  const left = x + insetX;
+  const top = y + insetY;
+  const right = x + w - insetX;
+  const bottom = y + h - insetY;
   const counts = new Map();
-  for (let row = y; row < y + h; row++) {
-    for (let col = x; col < x + w; col++) {
+  let total = 0;
+  for (let row = top; row < bottom; row++) {
+    for (let col = left; col < right; col++) {
       const i = (png.width * row + col) << 2;
       const key = (png.data[i] << 16) | (png.data[i + 1] << 8) | png.data[i + 2];
       counts.set(key, (counts.get(key) ?? 0) + 1);
+      total += 1;
     }
   }
-  if (counts.size === 0) return null;
+  if (counts.size === 0 || total === 0) return null;
   let bgKey = 0;
   let bgCount = -1;
   for (const [key, count] of counts) if (count > bgCount) { bgCount = count; bgKey = key; }
@@ -57,7 +69,57 @@ export const measureBox = (png, box) => {
     if (distance > best) { best = distance; fg = candidate; }
   }
   if (!fg) return null;
-  return { fg, bg, ratio: contrastRatio(fg, bg), pixels: bgCount };
+  const coverage = bgCount / total;
+  return { fg, bg, ratio: contrastRatio(fg, bg), pixels: bgCount, coverage, straddles: coverage < 0.5 };
+};
+
+/**
+ * Composite a colour that may carry alpha over an opaque background, in 8-bit sRGB.
+ */
+export const composite = (fg, bg) => {
+  const a = typeof fg[3] === "number" ? fg[3] : 1;
+  return [
+    Math.round(fg[0] * a + bg[0] * (1 - a)),
+    Math.round(fg[1] * a + bg[1] * (1 - a)),
+    Math.round(fg[2] * a + bg[2] * (1 - a)),
+  ];
+};
+
+/**
+ * Measure one element the way a reader sees it: the surface from pixels, the ink from the
+ * browser's own computed colour.
+ *
+ * Why not pixels for the ink: the box is the element's rectangle, and a rounded or inset
+ * element does not fill it. A gold pill with black text on a white card puts white card
+ * pixels in its own box, so "the pixel farthest from the gold" is the card and the method
+ * reports 2.05:1 for a button that is really 9.24:1. That is not a page defect and a gate
+ * that believes it makes work for a human and eventually gets switched off.
+ *
+ * Why not computed styles for the surface: a translucent or gradient layer over another
+ * layer reads as its own declaration, not as what painted. Pixels are the only honest
+ * source for the background, so the background stays pixel-derived and the ink is
+ * composited over it when the colour carries alpha.
+ *
+ * The pure pixel ratio is kept beside it as a second opinion, and reported when the two
+ * disagree.
+ */
+export const measureElement = (png, box, color) => {
+  const pixel = measureBox(png, box);
+  if (!pixel) return null;
+  if (!Array.isArray(color) || color.length < 3 || color.some((value) => typeof value !== "number")) {
+    return { bg: pixel.bg, fg: pixel.fg, ratio: pixel.ratio, pixelRatio: pixel.ratio, ink: null, coverage: pixel.coverage, straddles: pixel.straddles };
+  }
+  const ink = composite(color, pixel.bg);
+  return {
+    bg: pixel.bg,
+    fg: ink,
+    ink,
+    pixelFg: pixel.fg,
+    ratio: contrastRatio(ink, pixel.bg),
+    pixelRatio: pixel.ratio,
+    coverage: pixel.coverage,
+    straddles: pixel.straddles,
+  };
 };
 
 /**
@@ -90,4 +152,35 @@ export const sweepVerdict = ({ askedPages, unmeasured, baselinePages, tolerance 
   }
 
   return { fail: reasons.length > 0, reasons, unmeasured: unread.map((entry) => entry.path), limit };
+};
+
+/**
+ * The exit code the sweep owes its caller.
+ *
+ * This is a function, and it is exported, because the sweep once had the below-floor verdict
+ * written after the artifact and reachable only when no artifact was asked for: a run that
+ * saved its results reported success while it had measured failures. Whether a run is green is
+ * a decision, so the decision lives in one place that a test can pin.
+ */
+export const sweepExitCode = ({ failures = 0, emptyPages = [], verdict = null } = {}) => {
+  if (verdict && verdict.fail) return 1;
+  if (Array.isArray(emptyPages) && emptyPages.length > 0) return 1;
+  if (failures > 0) return 1;
+  return 0;
+};
+
+/**
+ * Can this element be read in the viewport as it stands?
+ *
+ * Two fixed bands paint over a page: the header at the top and the tab bar at the bottom. An
+ * element under either one is measured against the band, not against its own surface, which is
+ * what reported a cream-on-deep-green tab label as the background of every paragraph in the last
+ * 77px of a slice. Such an element is not skipped: the sweep scrolls it above the band and reads
+ * it there, so the bottom of the page is still measured.
+ */
+export const isMeasurableInPlace = ({ top, bottom, viewportHeight, topBand = 0, bottomBand = 0 }) => {
+  if (!Number.isFinite(top) || !Number.isFinite(bottom) || !Number.isFinite(viewportHeight)) return false;
+  if (top < topBand) return false;
+  if (bottom > viewportHeight - bottomBand) return false;
+  return true;
 };

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import {
   isVideoSceneAllowedForAudience,
   resolveDeterministicVideoHook,
+  resolveVideoHookLine,
+  videoHookChoices,
+  isWrittenHookAllowed,
   resolveDeterministicVideoMotion,
   resolveDeterministicVideoScene,
   resolveDeterministicVideoVisualTheme,
@@ -58,3 +61,42 @@ assert.ok(new Set(ids.map((id) => resolveDeterministicVideoVisualTheme({ id, cat
 assert.ok(new Set(ids.map((id) => resolveDeterministicVideoVisualTheme({ id, category: "story", audience: "kids" }))).size >= 8);
 
 console.log("Video creative variation tests passed.");
+
+// The opening line: a chosen line must be one the renderer already knows, and a
+// written line is only for free-message content.
+for (const category of categories) {
+  for (const style of ["balanced", "question", "reflection", "action"] as const) {
+    const choices = videoHookChoices({ category, style });
+    assert.ok(choices.length >= 3, `${category}/${style} must offer opening lines.`);
+    for (const id of ids.slice(0, 8)) {
+      const picked = resolveDeterministicVideoHook({ id, category, style });
+      assert.ok(choices.includes(picked), `${category}/${style} picked a line outside its own list.`);
+    }
+    const chosen = choices[1];
+    assert.equal(
+      resolveVideoHookLine({ id: "x", category, style, line: chosen }),
+      chosen,
+      `${category}/${style} must say the chosen line.`,
+    );
+  }
+}
+
+// A line from another category's list is not accepted for a source-locked one.
+const quranChoices = videoHookChoices({ category: "quran" });
+const otherChoices = videoHookChoices({ category: "other" });
+const foreign = otherChoices.find((line) => !quranChoices.includes(line))!;
+assert.ok(foreign, "Expected a hook line unique to free-message content.");
+assert.notEqual(
+  resolveVideoHookLine({ id: "x", category: "quran", line: foreign }),
+  foreign,
+  "A source-locked category must not accept another category's opening line.",
+);
+
+// Free-message content may write its own, within bounds.
+const written = "ابدأ يومك بخطوة صغيرة تقدر عليها";
+assert.equal(resolveVideoHookLine({ id: "x", category: "other", line: written }), written);
+assert.ok(isWrittenHookAllowed("other", written));
+assert.ok(!isWrittenHookAllowed("other", "قصير"));
+assert.ok(!isWrittenHookAllowed("other", "سطر\nثانٍ طويل بما يكفي للاختبار"));
+assert.ok(!isWrittenHookAllowed("quran", written), "Source-locked categories never accept written lines.");
+assert.notEqual(resolveVideoHookLine({ id: "x", category: "other", line: "قصير" }), "قصير");

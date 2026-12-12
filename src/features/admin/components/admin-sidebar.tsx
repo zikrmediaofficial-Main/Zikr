@@ -143,12 +143,12 @@ function getActiveHref(pathname: string, groups: AdminNavGroup[]) {
 
 function GroupHeading({ group, count }: { group: AdminNavGroup; count?: boolean }) {
   return (
-    <div className="mb-2 flex items-center justify-between gap-2 px-3 text-[10px] font-bold tracking-wide text-brand-gold/55" dir="rtl">
+    <div className="mb-2 flex items-center justify-between gap-2 px-3 text-[10px] font-bold tracking-wide text-brand-cream/85" dir="rtl">
       <span className="inline-flex min-w-0 items-center gap-2">
         <AdminIcon name={group.icon} size={14} />
         <span className="truncate">{group.group}</span>
       </span>
-      {count ? <span className="rounded-full border border-brand-gold/10 px-1.5 py-0.5 text-[9px] text-brand-cream/30">{group.items.length}</span> : null}
+      {count ? <span className="rounded-full border border-brand-gold/10 px-1.5 py-0.5 text-[9px] text-brand-cream/85">{group.items.length}</span> : null}
     </div>
   );
 }
@@ -199,18 +199,18 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
           <span className="rounded-xl border border-brand-gold/20 bg-brand-gold/10 p-2 text-brand-gold"><LayoutDashboard size={18} aria-hidden="true" /></span>
           <div>
             <p className="text-sm font-bold text-brand-gold">لوحة التحكم الموحدة</p>
-            <p className="mt-1 text-[11px] text-brand-cream/40">مركز إدارة وتشغيل منصة ذِكر</p>
+            <p className="mt-1 text-[11px] text-brand-cream/85">مركز إدارة وتشغيل منصة ذِكر</p>
           </div>
         </div>
       </div>
       <div className="px-4 pt-4">
         <label className="relative block">
           <span className="sr-only">البحث في أقسام الإدارة</span>
-          <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/35" />
-          <input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث في الأقسام..." aria-keyshortcuts="/" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/30 focus:border-brand-gold/35" />
-          {query ? <button type="button" onClick={() => setQuery("")} aria-label="مسح بحث أقسام الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/45 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : <kbd className="absolute left-2 top-1/2 -translate-y-1/2 rounded border border-brand-gold/15 px-1.5 py-0.5 text-[10px] text-brand-cream/30">/</kbd>}
+          <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/85" />
+          <input ref={searchInputRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ابحث في الأقسام..." aria-keyshortcuts="/" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/85 focus:border-brand-gold/35" />
+          {query ? <button type="button" onClick={() => setQuery("")} aria-label="مسح بحث أقسام الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/85 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : <kbd className="absolute left-2 top-1/2 -translate-y-1/2 rounded border border-brand-gold/15 px-1.5 py-0.5 text-[10px] text-brand-cream/85">/</kbd>}
         </label>
-        <p className="mt-2 text-[10px] text-brand-cream/25" aria-live="polite">{query ? `${filteredGroups.reduce((total, group) => total + group.items.length, 0)} نتيجة مطابقة` : "اضغط / للبحث السريع"}</p>
+        <p className="mt-2 text-[10px] text-brand-cream/85" aria-live="polite">{query ? `${filteredGroups.reduce((total, group) => total + group.items.length, 0)} نتيجة مطابقة` : "اضغط / للبحث السريع"}</p>
       </div>
       <nav className="flex-1 overflow-y-auto p-4" aria-label="التنقل الموحد في لوحة الإدارة">
         {filteredGroups.map((group) => (
@@ -221,9 +221,9 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
             </ul>
           </section>
         ))}
-        {!filteredGroups.length ? <p className="rounded-xl border border-brand-gold/10 p-4 text-center text-xs text-brand-cream/45">لا توجد صفحة مطابقة للبحث.</p> : null}
+        {!filteredGroups.length ? <p className="rounded-xl border border-brand-gold/10 p-4 text-center text-xs text-brand-cream/85">لا توجد صفحة مطابقة للبحث.</p> : null}
       </nav>
-      <div className="border-t border-brand-gold/10 px-4 py-4 text-center text-[10px] text-brand-cream/25" dir="rtl">صلاحيات حسب الدور · بيانات مباشرة · سجل تدقيق مركزي</div>
+      <div className="border-t border-brand-gold/10 px-4 py-4 text-center text-[10px] text-brand-cream/85" dir="rtl">صلاحيات حسب الدور · بيانات مباشرة · سجل تدقيق مركزي</div>
     </aside>
   );
 }

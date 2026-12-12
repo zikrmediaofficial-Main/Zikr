@@ -153,7 +153,7 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
       </div>
 
       {!ok && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/85">
           تعذر تحميل محتوى الأطفال من Supabase. الأرقام أدناه غير متاحة وليست أصفارًا.
         </div>
       )}
@@ -253,7 +253,7 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
           <p className="text-sm arabic-muted mt-1">اقرأ النص العربي كاملًا، وراجع النص الإنجليزي إن وُجد، ثم حدد القرار. الموافقة تحفظ حالة النشر الحالية ولا تنشر المسودات تلقائيًا؛ أما الرفض فيسحب اعتماد العمر ويحوّل القصة إلى غير منشورة.</p>
         </div>
         {!reviewOk ? (
-          <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100">
+          <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/85">
             تعذر تحميل نصوص القصص للمراجعة؛ لا تعتبر القائمة فارغة ولا تعتمد أي قصة قبل إعادة التحميل.
           </div>
         ) : !canPublish ? (

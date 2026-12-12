@@ -201,8 +201,12 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
         return;
       }
       setMessage(
-        action === "create-version" ? t("تم إنشاء مسودة إصدار جديدة. اختبرها ثم اطلب مراجعتها من مسؤول آخر.", "A new version draft was created. Test it, then request an independent review.") :
-        action === "approve-version" ? t("تم تسجيل المراجعة.", "The review was recorded.") :
+        action === "create-version" ? t("تم إنشاء مسودة إصدار جديدة. اختبرها ثم اعتمدها؛ سيُسجَّل الاعتماد باسمك.", "A new version draft was created. Test it, then approve it; the approval is recorded under your account.") :
+        action === "approve-version"
+          ? payload.selfApproved
+            ? t("تم اعتماد الإصدار وسُجِّل كاعتماد ذاتي لأنك منشئه.", "The version was approved and recorded as a self-approval because you created it.")
+            : t("تم تسجيل المراجعة.", "The review was recorded.")
+          :
         action === "activate-version" ? t("تم التفعيل أو الاسترجاع بنجاح.", "The version was activated or restored.") :
         t("تم إنشاء طلب المعاينة الداخلي. لا يُرسل إلى منصات التواصل.", "An internal preview request was created. It will not be sent to social platforms."),
       );
@@ -244,9 +248,9 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
         </p>
       </header>
 
-      {message && <p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-emerald-200">{message}</p>}
-      {warning && <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-amber-100">{warning}</p>}
-      {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200">{error}</p>}
+      {message && <p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-brand-cream/85">{message}</p>}
+      {warning && <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-brand-cream/85">{warning}</p>}
+      {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-brand-cream/85">{error}</p>}
 
       <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.75fr)]">
         <div className="rounded-2xl border border-brand-gold/15 bg-black/15 p-5">

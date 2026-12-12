@@ -57,12 +57,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-3">
             <div>
               <p className="text-sm font-bold text-brand-gold">مركز إدارة منصة ذِكرٌ</p>
-              <p className="text-[11px] text-brand-cream/40">تنقل موحّد · صلاحيات حسب الدور</p>
+              <p className="text-[11px] text-brand-cream/85">تنقل موحّد · صلاحيات حسب الدور</p>
             </div>
             <div className="flex items-center gap-2">
               <AdminCommandPalette groups={visibleGroups} />
               <div className="hidden rounded-lg border border-brand-gold/10 bg-black/10 px-3 py-1.5 text-right sm:block">
-                <p className="text-[10px] text-brand-cream/30">{profile.email ?? "حساب الإدارة"}</p>
+                <p className="text-[10px] text-brand-cream/85">{profile.email ?? "حساب الإدارة"}</p>
                 <p className="mt-0.5 text-[11px] font-semibold text-brand-gold">{String(role).replaceAll("_", " ")}</p>
               </div>
               <Link href="/" className="hidden rounded-lg border border-brand-gold/25 px-3 py-1.5 text-xs text-brand-gold/80 transition hover:bg-brand-gold/10 sm:inline-flex">

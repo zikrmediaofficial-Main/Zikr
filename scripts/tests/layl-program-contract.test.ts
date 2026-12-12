@@ -52,8 +52,8 @@ for (const episode of LAYL_EPISODES) {
 
 assert.equal(MAX_AUTO_VIDEO_SECONDS, 60, "normal ZIKR automated videos must keep their current 60-second limit");
 assert.ok(Math.abs(resolveRenderDuration(90, 18, 120) - 90.8) < 0.001, "Layl narration should retain its full duration up to 120 seconds");
-assert.throws(() => resolveRenderDuration(120, 18, 120), /120.0s > 120.0s max/, "Layl must reject speech that cannot fit its two-minute ceiling");
-assert.throws(() => resolveRenderDuration(59.3, 20), /59.3s > 60.0s max/, "standard automated videos must remain capped at 60 seconds");
+assert.throws(() => resolveRenderDuration(120, 18, 120), /120\.8 ثانية مع نهايته، والحد الأقصى 120\.0/, "Layl must reject speech that cannot fit its two-minute ceiling");
+assert.throws(() => resolveRenderDuration(59.3, 20), /60\.1 ثانية مع نهايته، والحد الأقصى 60\.0/, "standard automated videos must remain capped at 60 seconds");
 assert.equal(resolveVideoCatalogDuration(90.8, 120), 91, "the internal catalog must preserve the rounded Layl duration");
 assert.throws(() => resolveVideoCatalogDuration(61), /no greater than 60 seconds/, "the catalog must continue rejecting standard videos over 60 seconds");
 
@@ -145,6 +145,14 @@ assert.ok(panel.includes("/api/admin/video-generation"), "Layl must read its act
 assert.ok(panel.includes("/video/templates/layl.svg"), "the admin panel must preview the actual Layl cartoon presenter");
 assert.ok(panel.includes("visualBackground: activeEpisode.visualBackground"), "the admin panel must send the selected episode's visual background");
 assert.ok(studio.includes("<LaylProgramPanel />"), "the Layl program panel must be mounted in the site/mobile admin studio");
+// The panel paints its own navy surface inside #main-content, which maps every
+// cream-on-dark utility to dark ink. Measured on the owner's phone: the intro
+// paragraph and the four chips were invisible, and the episode titles read as dark
+// olive. on-dark is the contract that flips --surface-ink back to cream.
+assert.ok(panel.includes('className="on-dark'), "the Layl panel must declare on-dark so its cream text stays cream on its own dark surface");
+// #main-content rewrites `bg-black/10` + `border` into an opaque paper card, which turned
+// the unselected episode buttons white under cream text on the same phone.
+assert.ok(!/className="[^"]*bg-black\//.test(panel), "the Layl panel must not use a black wash: the paper rules turn it into an opaque white card");
 assert.ok(!panel.includes('contentFormat: "series_episode"'), "general-audience Layl videos must not be misclassified by the Kids audience contract");
 
 console.log("Layl program factory contract tests passed.");

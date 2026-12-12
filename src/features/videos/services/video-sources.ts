@@ -1,4 +1,5 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
+import { quranVideoReciterLabel } from "@/features/videos/services/quran-reciter";
 import { getServerEnv } from "@/lib/env";
 import { PRIMARY_STORY_SOURCES } from "@/features/stories/data/fallback";
 
@@ -80,6 +81,7 @@ const QURAN_BASE = "https://quran.com";
 const HADITH_BASE = "https://sunnah.com";
 const SITE_BASE = getServerEnv().NEXT_PUBLIC_SITE_URL;
 const QURAN_VIDEO_RECITER_CODE = process.env.QURAN_VIDEO_RECITER_CODE?.trim() || "alafasy";
+
 const QURAN_AYAH_AUDIO_RECITER_CODE = process.env.QURAN_AYAH_AUDIO_RECITER_CODE?.trim() || "alafasy";
 const QURAN_AYAH_AUDIO_BASE_URL =
   process.env.QURAN_AYAH_AUDIO_BASE_URL?.trim() || "https://verses.quran.com/Alafasy/mp3";
@@ -141,7 +143,7 @@ async function quranSource(
     category: "quran",
     title: `آية من سورة ${surahName}`,
     text,
-    sourceLabel: `القرآن الكريم — سورة ${surahName}، الآية ${ayahNumber} — تلاوة ${reciter.name_ar || QURAN_VIDEO_RECITER_CODE}`,
+    sourceLabel: `القرآن الكريم — سورة ${surahName}، الآية ${ayahNumber} — ${quranVideoReciterLabel({ configuredCode: QURAN_VIDEO_RECITER_CODE, databaseName: reciter.name_ar, databaseCode: reciter.code })}`,
     sourceUrl: `${QURAN_BASE}/${surahId}/${ayahNumber}`,
     audioUrl: exactAyahAudioUrl,
   };
@@ -265,9 +267,22 @@ export async function listVideoSources(
 ): Promise<VideoSource[]> {
   if (category === "quran") return [];
   if (category === "hadith" || category === "adhkar") {
-    const rows = await supabaseServerAdminRequest<HadithRow[]>(
-      "/rest/v1/hadiths?published=eq.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=created_at.desc&limit=200"
-    );
+    // One source read is one input among several, and the caller already knows how to fall back
+    // to the curated list. On 2026-12-11 this read hit a Postgres statement timeout and the
+    // exception travelled up through seeding and killed the whole video worker before it
+    // processed a single request, for fourteen hours. A slow table must cost a source, not the
+    // run, so the failure is named here and the caller carries on.
+    let rows: HadithRow[] = [];
+    try {
+      rows = await supabaseServerAdminRequest<HadithRow[]>(
+        "/rest/v1/hadiths?published=eq.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=created_at.desc&limit=200"
+      );
+    } catch (error) {
+      console.warn(
+        `[video-sources] ${category} source read failed, falling back to the curated list: ${error instanceof Error ? error.message : String(error)}`
+      );
+      return [];
+    }
     return (rows ?? [])
       .filter(
         row =>

@@ -211,9 +211,11 @@ export async function POST(request: NextRequest) {
         }
       }
       if (version.status !== "draft") return NextResponse.json({ error: "يمكن اعتماد المسودات فقط." }, { status: 409 });
-      if (version.created_by === auth.profile.id) {
-        return NextResponse.json({ error: "يجب أن يراجع الإصدار مسؤول مختلف عن منشئه." }, { status: 409 });
-      }
+      // This project has one admin, so refusing an approval by the author meant no
+      // version could ever be approved. The author may approve, and the record says so:
+      // reviewed_by is still the approving account, and selfApproved travels into the
+      // audit row and the response so the separation is visible rather than assumed.
+      const selfApproval = version.created_by === auth.profile.id;
       const reviewedAt = new Date().toISOString();
       const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
         `/rest/v1/video_template_versions?id=eq.${encodeURIComponent(version.id)}&status=eq.draft`,
@@ -230,11 +232,11 @@ export async function POST(request: NextRequest) {
         permission: "video.manage",
         resourceType: "video_template_versions",
         resourceId: version.id,
-        metadata: { templateId: version.template_id, version: version.version },
+        metadata: { templateId: version.template_id, version: version.version, selfApproved: selfApproval },
         }),
         (auditError) => console.error("[api/admin/video/templates] audit event failed after committed mutation:", auditError),
       );
-      return NextResponse.json({ ok: true, id: version.id, auditRecorded });
+      return NextResponse.json({ ok: true, id: version.id, selfApproved: selfApproval, auditRecorded });
     }
 
     if (body.action === "activate-version") {

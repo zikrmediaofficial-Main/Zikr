@@ -20,6 +20,12 @@ const DISMISS_KEY = 'zikr_install_dismissed';
 export function InstallPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [visible, setVisible] = useState(false);
+  // The phone layout keeps a fixed tab bar at the bottom edge. A banner pinned to the
+  // same edge covered it: at 390px the banner sat at y=747 with the tab bar at y=767, so
+  // the navigation was unreadable and untappable while the offer was up. The bar's own
+  // height decides the offset, measured rather than guessed, because it grows with the
+  // safe-area inset on a notched phone.
+  const [tabBarHeight, setTabBarHeight] = useState(0);
   const { isEnglish, dir } = useLanguage();
   const pathname = usePathname() ?? '';
   // Kids game pages: a fixed banner would cover the controls children are tapping.
@@ -27,6 +33,11 @@ export function InstallPrompt() {
   // The Mushaf page keeps its recitation bar and page buttons at the bottom;
   // a fixed install banner sits on top of them on a phone.
   const onMushafRoute = pathname === '/mushaf' || pathname.startsWith('/mushaf/');
+  // The admin panel scrolls inside its own container, not the body, so the padding this
+  // banner reserves on document.body never moves its content: on a phone it covered the
+  // last card on the dashboard (seen in a screenshot from the owner, 2026-12-12). The panel
+  // is not the place to invite someone to install the consumer app either.
+  const onAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -80,18 +91,55 @@ export function InstallPrompt() {
     try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* storage unavailable */ }
   }, []);
 
-  const shown = visible && !onKidsPlayRoute && !onMushafRoute;
+  const shown = visible && !onKidsPlayRoute && !onMushafRoute && !onAdminRoute;
+
+  useEffect(() => {
+    if (!shown) return;
+    let cancelled = false;
+    let timer = 0;
+    let observer: ResizeObserver | null = null;
+    let bar: HTMLElement | null = null;
+    let attempts = 0;
+    const measure = () => {
+      if (cancelled) return;
+      setTabBarHeight(bar ? Math.round(bar.getBoundingClientRect().height) : 0);
+    };
+    // The tab bar is a sibling that mounts with its own chunk, so the first look can miss
+    // it. Keep looking for two seconds, then settle for whatever is there.
+    const attach = () => {
+      if (cancelled) return;
+      bar = document.querySelector<HTMLElement>('[data-mobile-nav]');
+      if (!bar) {
+        if (attempts++ < 20) timer = window.setTimeout(attach, 100);
+        return;
+      }
+      measure();
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(measure);
+        observer.observe(bar);
+      }
+    };
+    attach();
+    window.addEventListener('resize', measure);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [shown]);
 
   // The banner is fixed to the bottom edge, so without reserved space it covers the last row
-  // of every page. Reserve exactly its height while it is on screen.
+  // of every page. Reserve exactly its height plus whatever the tab bar takes, since the
+  // banner now sits above it.
   useEffect(() => {
     if (!shown) return;
     const previous = document.body.style.paddingBottom;
-    document.body.style.paddingBottom = 'calc(5.5rem + env(safe-area-inset-bottom))';
+    document.body.style.paddingBottom = `calc(5.5rem + ${tabBarHeight}px + env(safe-area-inset-bottom))`;
     return () => {
       document.body.style.paddingBottom = previous;
     };
-  }, [shown]);
+  }, [shown, tabBarHeight]);
 
   if (!shown) return null;
 
@@ -100,7 +148,7 @@ export function InstallPrompt() {
       role="region"
       aria-label={isEnglish ? 'Install app' : 'تثبيت التطبيق'}
       className="fixed left-1/2 z-50 w-[calc(100%-1rem)] max-w-md -translate-x-1/2 sm:w-[calc(100%-2rem)]"
-      style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      style={{ bottom: `calc(${tabBarHeight}px + max(0.75rem, env(safe-area-inset-bottom)))` }}
     >
       <div
         className="flex items-center gap-2.5 rounded-xl border border-brand-gold/40 bg-brand-emeraldDeep/95 px-3 py-2.5 shadow-2xl backdrop-blur-md sm:gap-3 sm:px-4 sm:py-3"

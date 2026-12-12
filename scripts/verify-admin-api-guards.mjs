@@ -116,6 +116,16 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/video-generation/route.ts DELETE": ["video.delete"],
   "src/app/api/admin/video-generation/route.ts PATCH": ["video.manage", "kids.manage", "security.manage"],
   "src/app/api/admin/video-generation/sources/route.ts GET": ["video.manage", "kids.manage"],
+  // The four video default rows (look, audio, publish, automation) are operator settings
+  // for the automatic pipeline; reading and saving them is video.manage and nothing else.
+  "src/app/api/admin/video/audio-defaults/route.ts GET": ["video.manage"],
+  "src/app/api/admin/video/audio-defaults/route.ts POST": ["video.manage"],
+  "src/app/api/admin/video/automation-defaults/route.ts GET": ["video.manage"],
+  "src/app/api/admin/video/automation-defaults/route.ts POST": ["video.manage"],
+  "src/app/api/admin/video/look-defaults/route.ts GET": ["video.manage"],
+  "src/app/api/admin/video/look-defaults/route.ts POST": ["video.manage"],
+  "src/app/api/admin/video/publish-defaults/route.ts GET": ["video.manage"],
+  "src/app/api/admin/video/publish-defaults/route.ts POST": ["video.manage"],
   "src/app/api/admin/video/templates/route.ts GET": ["video.manage", "kids.manage"],
   "src/app/api/admin/video/templates/route.ts POST": ["video.manage", "kids.manage"],
   // Both guards must be present: video.manage is the unconditional step-up

@@ -1,3 +1,8 @@
+import {
+  parseVideoCompositionOverrides,
+  type VideoCompositionOverrides,
+} from "./video-composition";
+
 export const VIDEO_TEMPLATE_ASSETS = [
   "calm",
   "dawn",
@@ -71,6 +76,11 @@ export type VideoTemplateConfig = {
   captionStyle: VideoTemplateCaptionStyle;
   sourceCardStyle: VideoTemplateSourceCardStyle;
   audioPolicy: VideoTemplateAudioPolicy;
+  /**
+   * ضبط الشكل: the look numbers this template draws with, as a base for every
+   * category plus per-category overrides. Absent means the renderer preset.
+   */
+  composition?: VideoCompositionOverrides;
 };
 
 const GENERAL_ASSETS = new Set<VideoTemplateAsset>([
@@ -159,6 +169,14 @@ export function parseVideoTemplateConfig(value: unknown): VideoTemplateConfig | 
   if (sourceCardStyle !== "standard" && sourceCardStyle !== "compact") return null;
   if (audioPolicy !== "allow-tts" && audioPolicy !== "verified-audio-only") return null;
 
+  // A composition block that is present but unreadable fails the whole template:
+  // silently rendering with a half-applied look is worse than rejecting the version.
+  const composition =
+    candidate.composition === undefined
+      ? undefined
+      : parseVideoCompositionOverrides(candidate.composition) ?? null;
+  if (candidate.composition !== undefined && !composition) return null;
+
   return {
     assetKey: candidate.assetKey as VideoTemplateAsset,
     defaultFormat: candidate.defaultFormat,
@@ -169,6 +187,7 @@ export function parseVideoTemplateConfig(value: unknown): VideoTemplateConfig | 
     captionStyle,
     sourceCardStyle,
     audioPolicy,
+    ...(composition ? { composition } : {}),
   };
 }
 

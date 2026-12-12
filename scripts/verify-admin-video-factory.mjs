@@ -327,7 +327,8 @@ if (!templateApi.includes('requireAdminApi("video.manage")')) failures.push("tem
 for (const action of ["create-version", "approve-version", "activate-version", "preview-version"]) {
   if (!templateApi.includes(action)) failures.push(`template registry API action is missing: ${action}`);
 }
-if (!templateApi.includes("created_by === auth.profile.id")) failures.push("template review must require a reviewer different from the author");
+if (!templateApi.includes("created_by === auth.profile.id")) failures.push("template approval must compare the approver with the author");
+if (!templateApi.includes("selfApproved")) failures.push("a template version its author approved must be recorded as a self-approval in the response and the audit row");
 if (!templateApi.includes("skipSocialPublish: true") || !templateApi.includes("templatePreview: true")) failures.push("template previews must be marked internal and excluded from social publishing");
 if (!templateStudio.includes("TemplateStudioClient") || !templateStudio.includes("معاينات الرندر الأخيرة")) failures.push("Admin must render the versioned Template Studio and preview history");
 for (const token of ["parseVideoTemplateConfig", "isVideoTemplateAssetAllowedForAudience", "videoTemplateAssetPath"]) {

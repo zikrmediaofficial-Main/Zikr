@@ -2,6 +2,7 @@ import {
   getStories,
   getStoryBySlug,
 } from "@/features/stories/services/stories";
+import { storyCategoryLabel } from "@/features/stories/types/stories";
 import { DetailShell } from "@/features/sections/components/detail-shell";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -50,17 +51,6 @@ export async function generateMetadata({ params }: StoryPageProps): Promise<Meta
   });
 }
 
-// The stored category is an English slug; an Arabic reader should not meet it raw.
-const STORY_CATEGORY_LABELS: Record<string, string> = {
-  psychological: "نفسي",
-  historical: "تاريخي",
-  quranic: "قرآني",
-  prophetic: "نبوي",
-  moral: "أخلاقي",
-  family: "أسري",
-  children: "للأطفال",
-};
-
 export default async function StoryPage({ params }: StoryPageProps) {
   const { slug } = await params;
   const story = await getStoryBySlug(slug);
@@ -81,7 +71,7 @@ export default async function StoryPage({ params }: StoryPageProps) {
       groupId="know"
       title={story.title}
       subtitle={story.summary}
-      facts={[STORY_CATEGORY_LABELS[story.category] ?? story.category]}
+      facts={[storyCategoryLabel(story.category)]}
     >
       <div className="flex flex-col gap-8">
 

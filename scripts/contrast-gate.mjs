@@ -46,8 +46,10 @@ if (prodPath) {
       path,
       below,
       elements: baseline.elements?.[path] ?? 99,
+      belowPixels: baseline.belowPixels?.[path],
     })),
     axe: baseline.axe ?? {},
+    sections: baseline.sections ?? {},
   };
 } else {
   console.error(`[contrast-gate] no baseline at ${baselinePath} and no --prod sweep`);
@@ -56,8 +58,14 @@ if (prodPath) {
 
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const axeByPath = prod.axe ?? {};
+const sectionsByPath = prod.sections ?? {};
 const regressions = [];
 const unmeasured = [];
+// A baseline that measured a page thinly, or measured a small fraction of what the preview
+// measured, cannot speak for it. That is a gap in the baseline, not a page that got worse and
+// not a page the net failed to read, so it is reported and it does not fail the deploy. The
+// fatal unmeasured list stays for the page the preview itself could not render.
+const baselineGap = [];
 const rows = [];
 
 for (const page of preview.pages) {
@@ -68,11 +76,35 @@ for (const page of preview.pages) {
   // A baseline entry that measured nothing is not a baseline of zero: it is a page the
   // nightly could not see. Comparing against it turned every such page into a regression.
   if (beforeElements < 5) {
-    unmeasured.push(page.path);
+    baselineGap.push(page.path);
     rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
     continue;
   }
   rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
+  // A section that hides itself when its data is empty cannot be measured until there is
+  // content to render, so its first appearance is the first time anyone sees it. The
+  // featured-videos block shipped nine failures that way on 2026-12-11. Once a baseline
+  // records which sections it measured with content, a section that is not in that list and
+  // that arrives already failing is a named regression rather than a surprise in a total.
+  const knownSections = sectionsByPath[page.path];
+  if (Array.isArray(knownSections) && knownSections.length > 0) {
+    const known = new Set(knownSections.map((section) => section.label));
+    const fresh = (page.failingSections ?? []).filter((label) => !known.has(label));
+    if (fresh.length > 0) {
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `section(s) never measured with content are failing: ${fresh.join(", ")}`,
+      });
+      continue;
+    }
+  }
+  // Two instruments that disagree are a finding, not noise to be averaged away.
+  if (typeof page.belowPixels === "number" && typeof page.below === "number" && page.belowPixels !== page.below) {
+    console.log(
+      `  disagree ${page.path}: computed ink ${page.below} below the floor, pure pixels ${page.belowPixels}; ${page.disagreements ?? 0} element(s) in between need a look`,
+    );
+  }
   if (page.elements < 5) {
     // The preview builds without the service-role key, so a page that needs privileged reads
     // renders its empty state there. That is an environment limit, not a regression: report
@@ -87,6 +119,13 @@ for (const page of preview.pages) {
   // A regression can only be claimed on a page the preview rendered as fully as the baseline
   // did. At 70% /en/videos still slipped through (243 elements against 334, 15 below), so the
   // bar is now 95%: anything less comparable is unmeasured.
+  // The mirror of the rule below: a baseline that measured a small fraction of the page cannot
+  // speak for a preview that measured all of it. The committed /en entry held eight elements
+  // against a real measurement of 190, so every honest run read as a regression.
+  if (beforeElements > 0 && page.elements > Math.round(beforeElements * 1.5)) {
+    baselineGap.push(page.path);
+    continue;
+  }
   if (page.elements < Math.round(beforeElements * 0.95)) {
     unmeasured.push(page.path);
     continue;
@@ -111,8 +150,11 @@ const widened = rows.filter((row) => row.afterBelow > row.beforeBelow);
 console.log(`[contrast-gate] ${rows.length} pages compared against production`);
 for (const row of rows.filter((r) => (r.afterBelow > 0 || r.beforeBelow > 0) && !unmeasured.includes(r.path))) {
   const delta = row.afterBelow - row.beforeBelow;
-  const mark = delta > 0 ? "WORSE" : delta < 0 ? "better" : "same";
+  const mark = baselineGap.includes(row.path) ? "gap" : delta > 0 ? "WORSE" : delta < 0 ? "better" : "same";
   console.log(`  ${mark.padEnd(6)} ${row.path}: ${row.beforeBelow} -> ${row.afterBelow} below 4.5:1 (${row.beforeElements} -> ${row.afterElements} elements)`);
+}
+if (baselineGap.length) {
+  console.log(`[contrast-gate] baseline gap, reported and not failed: ${baselineGap.join(", ")}`);
 }
 if (unmeasured.length) {
   console.log(`[contrast-gate] unmeasured on both builds (reported, not passed): ${unmeasured.join(", ")}`);

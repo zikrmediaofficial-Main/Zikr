@@ -33,7 +33,8 @@ const merge = indexOf("Add the admin build's client assets to the public build")
 const adminDeploy = indexOf("Deploy the admin worker");
 const publicBuild = indexOf("Build the public worker without the admin surface");
 const publicDeploy = indexOf("Deploy");
-const proof = indexOf("Prove the admin panel's stylesheets resolve");
+const assetGate = indexOf("Every admin client asset reaches the public asset set");
+const proof = indexOf("Prove every admin client asset is served by the public Worker");
 
 // Order matters: the stash has to happen while the admin build is still on disk, and the
 // merge has to happen before the public bundle is uploaded, or the uploaded assets are
@@ -41,6 +42,8 @@ const proof = indexOf("Prove the admin panel's stylesheets resolve");
 assert.ok(keep < adminDeploy, "the admin build's client assets must be kept before the admin Worker is deployed");
 assert.ok(publicBuild < merge, "the merge must run after the public build, so it lands in the public build's assets");
 assert.ok(merge < publicDeploy, "the merge must run before the public Worker is uploaded");
+assert.ok(merge < assetGate, "the full-asset check has to run after the merge, against the merged set");
+assert.ok(assetGate < publicDeploy, "the full-asset check has to run before the public Worker is uploaded");
 assert.ok(publicDeploy < proof, "the proof has to read the deployed Worker");
 
 // The stash copies the admin build's `_next` tree out of .open-next, because the public
@@ -59,7 +62,7 @@ assert.match(
   "the merge must copy into .open-next/assets/_next with -n, so the public build's own files are never replaced",
 );
 assert.doesNotMatch(steps[merge].body, /cp -a "/, "the merge must never overwrite a file the public build emitted");
-assert.match(steps[merge].body, /exit "\$missing"/, "the merge must fail when an admin stylesheet did not arrive");
+assert.match(steps[merge].body, /exit "\$missing"/, "the merge must fail when a file the admin build emitted did not arrive");
 
 // `-n` keeps the public copy of a name both builds emitted. That is only safe because the
 // name is a content hash, so the merge has to compare the bytes and fail on a difference
@@ -67,10 +70,23 @@ assert.match(steps[merge].body, /exit "\$missing"/, "the merge must fail when an
 assert.match(steps[merge].body, /cmp -s "\$RUNNER_TEMP\/admin-next\//, "the merge must compare a file both builds emitted instead of trusting the name");
 assert.match(steps[merge].body, /different content; -n kept the public copy/, "a same-name-different-content file must fail the merge loudly");
 
-// The deploy check that was missing: a stylesheet the panel actually asks for, fetched back
-// from the deployed Worker.
-assert.match(steps[proof].body, /_next\/static\/css\/\$name/, "the proof must fetch the admin stylesheet by name");
-assert.match(steps[proof].body, /\[ "\$code" = "200" \] \|\| failed=1/, "the proof must fail the deploy on anything but 200");
+// The check that was still missing after the stylesheet proof: a document's <link> and
+// <script> tags list the framework chunks, and the chunk that breaks the page lives in the
+// webpack chunk map and is fetched at runtime. On 2026-12-11 /admin named
+// static/chunks/app/(ar)/layout-77c0477164c81f74.js, the public Worker answered 404, the
+// client threw ChunkLoadError, and the panel rendered the global error boundary while the
+// stylesheet proof passed. So both the merged set and the deployed Worker are asked for
+// every file the admin build emitted, not for one file type.
+assert.match(
+  steps[assetGate].body,
+  /verify-admin-assets-served\.mjs --admin-dir "\$RUNNER_TEMP\/admin-next" --merged \.open-next\/assets\/_next/,
+  "the merged set must be checked against every admin client asset",
+);
+assert.match(
+  steps[proof].body,
+  /verify-admin-assets-served\.mjs --admin-dir "\$RUNNER_TEMP\/admin-next" --base/,
+  "the proof must ask the deployed Worker for every admin client asset, not just the stylesheets",
+);
 assert.match(steps[proof].body, /workers\.dev/, "the proof must not measure the Bot Fight Mode domain, which answers a runner with a challenge");
 
 console.log("admin-assets-merge-contract: the admin build's assets reach the public Worker and the deploy proves it");

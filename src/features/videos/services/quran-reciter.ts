@@ -154,6 +154,40 @@ export function quranAyahAudioUrl(reciter: QuranVideoReciter, surahId: number, a
   return reciter.baseUrl.replace(/\/$/, "") + "/" + file;
 }
 
+/**
+ * The Arabic name for a reciter code, matched without case. Database rows store the
+ * code in lower case ("alafasy") while the catalogue uses the CDN spelling
+ * ("Alafasy"), so a case-sensitive lookup misses and the code itself ends up in an
+ * Arabic sentence. Returns null when the code is not in the verified catalogue.
+ */
+export function quranReciterArabicNameForCode(code: unknown): string | null {
+  const wanted = typeof code === "string" ? code.trim().toLowerCase() : "";
+  if (!wanted) return null;
+  return QURAN_VIDEO_RECITERS.find((reciter) => reciter.code.toLowerCase() === wanted)?.nameAr ?? null;
+}
+
+/**
+ * The attribution line that reaches the on-screen source card and the published caption.
+ * The name is taken from the verified catalogue for the configured code first, because
+ * that is the audio actually attached, then from the catalogue row, then from the
+ * database label. A bare code is never printed: it is a Latin slug such as "alafasy"
+ * and this is an Arabic sentence.
+ */
+export function quranVideoReciterLabel(input: {
+  configuredCode?: string;
+  databaseName?: unknown;
+  databaseCode?: unknown;
+}): string {
+  const name =
+    quranReciterArabicNameForCode(input.configuredCode) ||
+    quranReciterArabicNameForCode(input.databaseCode) ||
+    (typeof input.databaseName === "string"
+      ? input.databaseName.trim().replace(/^تلاوة\s*:?\s*/u, "")
+      : "");
+  const looksLikeCode = /^[a-z0-9_.-]+$/i.test(name) && !/[\u0600-\u06FF]/.test(name);
+  return name && !looksLikeCode ? `تلاوة ${name}` : "تلاوة مرتلة";
+}
+
 export function quranReciterAttribution(reciter: QuranVideoReciter): string {
   return "تلاوة: " + reciter.nameAr;
 }

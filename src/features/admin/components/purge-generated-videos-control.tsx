@@ -151,7 +151,7 @@ export function PurgeGeneratedVideosControl({
             setError("");
             setMessage("");
           }}
-          className="shrink-0 rounded-xl border border-red-400/35 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-200 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+          className="shrink-0 rounded-xl border border-red-400/35 bg-red-500/10 px-4 py-3 text-sm font-semibold text-brand-cream/85 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {expanded ? "إغلاق التصفير" : "مسح الفيديوهات المولّدة"}
         </button>
@@ -205,7 +205,7 @@ export function PurgeGeneratedVideosControl({
               type="button"
               disabled={busy || !scope || confirmation !== CONFIRMATION_PHRASE}
               onClick={() => void purge()}
-              className="rounded-xl border border-red-400/45 bg-red-600/20 px-4 py-3 text-sm font-bold text-red-100 hover:bg-red-600/30 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-xl border border-red-400/45 bg-red-600/20 px-4 py-3 text-sm font-bold text-brand-cream/85 hover:bg-red-600/30 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {busy ? "جارٍ الحذف والتحقق…" : "تأكيد الحذف النهائي"}
             </button>
@@ -231,12 +231,12 @@ export function PurgeGeneratedVideosControl({
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-3 rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-xs leading-6 text-red-100">
+        <p role="alert" className="mt-3 rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-xs leading-6 text-brand-cream/85">
           {error}
         </p>
       )}
       {message && result && (
-        <div role="status" className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs leading-6 text-emerald-100">
+        <div role="status" className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs leading-6 text-brand-cream/85">
           <p className="font-semibold">{message}</p>
           <p className="mt-1">
             النطاق: {result.scope === "files" ? "الملفات فقط" : result.scope === "memory" ? "ذاكرة المشروع فقط" : "الملفات والذاكرة"} · إعادة تشغيل التلقائي: {result.automationResumed ? "تمت إعادة تشغيله" : "ظل متوقفًا كما كان قبل العملية"}

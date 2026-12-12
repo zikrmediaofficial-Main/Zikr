@@ -64,7 +64,16 @@ function DhikrAudioCard() {
           </a>
         )}
       </div>
-      <audio className="mt-4 h-10 w-full" controls preload="metadata" src={choice.webUrl} aria-label={`تشغيل ${choice.label}`} />
+      {choice.webUrl ? (
+        <audio className="mt-4 h-10 w-full" controls preload="metadata" src={choice.webUrl} aria-label={`تشغيل ${choice.label}`} />
+      ) : (
+        /* The fallback choice carries an empty source, and an <audio> with no src still
+           draws a 40px band with nothing in it: on /tasbeeh that was the empty block a
+           reader saw under the dhikr counter. Say what is missing instead. */
+        <p className="mt-4 rounded-xl border border-brand-gold/15 bg-black/10 px-4 py-3 text-sm text-brand-cream/70">
+          لا يتوفر تسجيل صوتي لهذا الذكر الآن. يمكنك العدّ كما هو، وسيظهر التسجيل عند إضافته.
+        </p>
+      )}
       {choice.license && <p className="mt-2 text-[11px] text-brand-cream/45">ترخيص المصدر: {choice.license}</p>}
     </Card>
   );
