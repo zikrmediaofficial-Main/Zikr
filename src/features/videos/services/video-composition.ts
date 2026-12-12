@@ -1,3 +1,5 @@
+import { normalise } from "@/features/quran/utils/quran-tokenise.mjs";
+
 export type VideoCompositionKey = "quran" | "hadith" | "dua" | "adhkar" | "story" | "kids" | "editorial";
 export type VideoCameraPath = "center" | "left-to-right" | "right-to-left" | "top-to-bottom" | "bottom-to-top";
 
@@ -606,8 +608,20 @@ export function planCaptionTimings(
 export function paginateCaptionText(value: string, lineChars: number, linesPerPage: number): string[] {
   const maxChars = Math.max(12, Math.floor(lineChars));
   const pageLines = Math.max(1, Math.floor(linesPerPage));
-  const words = value.trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return [""];
+  const raw = value.trim().split(/\s+/).filter(Boolean);
+  if (!raw.length) return [""];
+  // A token that is nothing but Quranic marks is not a word, and it may not stand on its own:
+  // as its own unit it could start a line or a page with a bare pause mark. It is attached to
+  // the word before it, and its characters are kept, because they are part of the text being
+  // rendered. The rule for what counts as a mark is the shared one in quran-tokenise.mjs.
+  const words: string[] = [];
+  for (const token of raw) {
+    if (words.length > 0 && normalise(token) === "") {
+      words[words.length - 1] = words[words.length - 1] + " " + token;
+    } else {
+      words.push(token);
+    }
+  }
   const lines: string[] = [];
   let line = "";
   for (const word of words) {
