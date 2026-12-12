@@ -36,7 +36,7 @@ const CONTENT_ROUTES: Array<{ pattern: RegExp; contentType: string }> = [
   { pattern: /^\/quran\/([^/]+)\/?$/, contentType: "quran_surah" },
   { pattern: /^\/hadith\/([^/]+)\/([^/]+)\/?$/, contentType: "hadith" },
   { pattern: /^\/hadith\/([^/]+)\/?$/, contentType: "hadith_book" },
-  { pattern: /^\/articles\/([^/]+)\/?$/, contentType: "article" },
+  { pattern: /^\/library\/([^/]+)\/?$/, contentType: "article" },
   { pattern: /^\/dua\/([^/]+)\/?$/, contentType: "dua" },
   { pattern: /^\/videos\/([^/]+)\/?$/, contentType: "video" },
   { pattern: /^\/stories\/([^/]+)\/?$/, contentType: "story" },

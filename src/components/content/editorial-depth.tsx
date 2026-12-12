@@ -295,7 +295,7 @@ const CONTENT: Record<string, EditorialPage> = {
       { title: 'الموسوعة الفقهية الكويتية — وزارة الأوقاف', url: 'https://islam.gov.kw/encyclopedia/' },
     ],
   },
-  '/articles': {
+  '/library': {
     label: 'المحتوى التحريري الأصلي',
     intro:
       'المقالات هي المساحة التي تُظهر القيمة التحريرية المباشرة للمنصة. لذلك نركز فيها على موضوع واضح، ومقدمة تساعد القارئ، وبنية منظمة، ومراجع قابلة للفتح، وبيان صريح عندما يكون الموضوع توعويًا عامًا وليس فتوى. المقالة الجيدة لا تقاس بطولها وحده، بل بمقدار ما تضيفه للقارئ مقارنة بما هو متاح بالفعل على الويب.',
@@ -455,7 +455,7 @@ const CONTENT: Record<string, EditorialPage> = {
       { title: 'Sunnah.com — المصادر الحديثية', url: 'https://sunnah.com/' },
     ],
   },
-  '/conquests': {
+  '/battles/conquests': {
     label: 'الفتوحات والتحولات التاريخية',
     intro:
       'قسم الفتوحات يتعامل مع أحداث واسعة امتدت عبر أزمنة وبلدان مختلفة، ولهذا نحتاج إلى سرد يوضح التسلسل والقيادات والجغرافيا، ويميز بين الوصف التاريخي وبين التقييم الديني أو السياسي الذي قد يختلف باختلاف المدارس والمؤرخين. القيمة الأساسية هي بناء صورة تاريخية منظمة وقابلة للمراجعة.',
@@ -612,7 +612,7 @@ const CONTENT: Record<string, EditorialPage> = {
       { title: 'القرآن الكريم', url: 'https://quran.com/' },
     ],
   },
-  '/poetry': {
+  '/tawasheeh/poetry': {
     label: 'الشعر والأدب العربي',
     intro:
       'الشعر في ذِكرٌ مساحة أدبية لا تختلط بالنصوص الشرعية. نعرض القصيدة بوصفها عملًا أدبيًا، ونوضح اسم الشاعر والمصدر عند توفره، ونفصل الاقتباس الأدبي عن الآيات والأحاديث حتى لا يختلط النوع على القارئ.',
@@ -832,7 +832,7 @@ const PUBLIC_PAGE_LABELS: Record<string, string> = {
   '/library': 'دليل المكتبة والمعرفة',
   '/knowledge': 'دليل التعلم والتحقق',
   '/mushaf': 'دليل المصحف والقراءة',
-  '/memorization': 'دليل الحفظ والمراجعة',
+  '/wird/memorization': 'دليل الحفظ والمراجعة',
   '/prayer-times': 'دليل مواقيت الصلاة',
   '/qibla': 'دليل القبلة والأدوات',
   '/tasbeeh': 'دليل التسبيح والعداد',
@@ -858,7 +858,7 @@ function getGenericEditorialPage(pathname: string): EditorialPage | null {
   // Utility pages render a dedicated guide through EditorialUtilityDepth.
   // Do not stack a second generic editorial guide above those instructions.
   const dedicatedUtilityGuideRoutes = new Set([
-    '/prayer-times', '/qibla', '/tasbeeh', '/memorization', '/wird',
+    '/prayer-times', '/qibla', '/tasbeeh', '/wird/memorization', '/wird',
     '/zakat', '/spiritual-ai', '/radio', '/youtube', '/search', '/offline-library',
   ]);
   if (dedicatedUtilityGuideRoutes.has(normalized)) return null;
@@ -868,7 +868,7 @@ function getGenericEditorialPage(pathname: string): EditorialPage | null {
   // but do not stack a second generic article under a detailed item page.
   const specializedDetailPrefixes = [
     '/quran', '/hadith', '/dua', '/prophets', '/companions', '/scholars',
-    '/articles', '/stories', '/videos', '/kids', '/battles', '/conquests',
+    '/library', '/stories', '/videos', '/kids', '/battles', '/battles/conquests',
     '/reciters', '/content',
   ];
   const staticKidsRoutes = new Set([
@@ -887,7 +887,7 @@ function getGenericEditorialPage(pathname: string): EditorialPage | null {
           normalized.startsWith('/prophets/') ? 'دليل قصة النبي' :
             normalized.startsWith('/companions/') ? 'دليل السيرة والشخصية' :
               normalized.startsWith('/scholars/') ? 'دليل العالم والمؤلفات' :
-                normalized.startsWith('/articles/') ? 'دليل المقالة والمراجع' :
+                normalized.startsWith('/library/') ? 'دليل المقالة والمراجع' :
                   normalized.startsWith('/stories/') ? 'دليل القصة ومصادرها' :
                     normalized.startsWith('/videos/') ? 'دليل المادة المرئية' :
                       normalized.startsWith('/kids/') ? 'دليل محتوى الأطفال' : null);

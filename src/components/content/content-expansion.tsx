@@ -204,7 +204,7 @@ const PAGE_CONTENT: Record<string, Page> = {
       { label: 'مجلة الأزهر — السيرة والتاريخ', href: 'https://azhar.eg/magazine/' },
     ],
   ),
-  '/articles': page(
+  '/library': page(
     'المقالات',
     'مكتبة تحريرية ذات قيمة ومراجع',
     'المقال الجيد يجيب عن سؤال محدد ويضيف تنظيمًا أو تحليلًا أو مسارًا عمليًا، ولا يكتفي بإطالة نص عام. لذلك ينبغي أن تكون المقالات أصلية، ذات عناوين دقيقة، ومصادر معلنة، ولغة مناسبة للقارئ.',
@@ -256,7 +256,7 @@ const PAGE_CONTENT: Record<string, Page> = {
       { label: 'مركز المعرفة', href: '/knowledge' },
     ],
   ),
-  '/conquests': page(
+  '/battles/conquests': page(
     'الفتوحات والتاريخ',
     'اعرض التاريخ دون اختزال أو تهويل',
     'موضوع الفتوحات يجمع بين التاريخ السياسي والعسكري والاجتماعي، ويحتاج إلى مصطلحات دقيقة ومصادر متعددة. يجب أن تميز الصفحة بين الخبر التاريخي والتحليل، وأن تتجنب الأرقام أو القصص غير الموثقة.',
@@ -499,7 +499,7 @@ const PAGE_CONTENT: Record<string, Page> = {
       { label: 'حصن المسلم', href: 'https://sunnah.com/hisn' },
     ],
   ),
-  '/memorization': page(
+  '/wird/memorization': page(
     'حفظ القرآن',
     'خطة حفظ تقوم على التثبيت والمراجعة',
     'الحفظ مهارة تتطور بالتكرار والاستدعاء والمراجعة، ولا يمكن قياسها بعدد الصفحات الجديدة وحده. تساعد الأدوات على تنظيم الخطة وتسجيل التقدم، بينما يظل تصحيح التلاوة على يد معلم مؤهل جزءًا مهمًا من التعلم.',
@@ -604,7 +604,7 @@ const PAGE_CONTENT: Record<string, Page> = {
       { label: 'معايير التحرير والمصادر', href: '/editorial-policy' },
     ],
   ),
-  '/poetry': page(
+  '/tawasheeh/poetry': page(
     'الشعر',
     'اقرأ النص الأدبي مع سياقه ونسبته',
     'الشعر مساحة لغوية وجمالية، وقد يتصل بموضوعات أخلاقية أو تاريخية أو دينية. يجب أن يظهر اسم الشاعر ونسبة النص ومصدره عندما تتوفر البيانات، وأن يظل الأدب متميزًا عن النصوص الشرعية.',
@@ -848,7 +848,7 @@ const DETAIL_CONTENT: Record<string, Page> = {
       { label: 'مركز المعرفة', href: '/knowledge' },
     ],
   ),
-  '/conquests': page(
+  '/battles/conquests': page(
     'صفحة الفتح التاريخي',
     'افهم التحول التاريخي بما يتجاوز المعركة',
     'دراسة الفتوحات تتطلب فهمًا للسياسة والإدارة والمجتمع والاقتصاد والجغرافيا، إلى جانب الرواية العسكرية. لا يصح اختزال التحولات الطويلة في مشهد واحد أو رقم غير موثق.',
@@ -984,7 +984,7 @@ const DETAIL_CONTENT: Record<string, Page> = {
       { label: 'سياسة التحرير', href: '/editorial-policy' },
     ],
   ),
-  '/articles': page(
+  '/library': page(
     'صفحة المقال',
     'اقرأ المقال ثم ارجع إلى مراجعه',
     'الصفحة التفصيلية للمقال تعرض الفكرة كاملة ومراجعها وسياق تحديثها. يجب أن يكون ملخص المقال صادقًا مع النص، وأن لا يكرر العنوان أو يعد بمعلومات لا يحتويها المقال.',
@@ -1082,10 +1082,10 @@ function normalizePath(pathname: string): string {
 // second long guide repeating the same subject immediately underneath it.
 const EXISTING_DEDICATED_GUIDE_ROUTES = new Set([
   '/quran', '/hadith', '/adhkar', '/dua', '/prophets', '/companions',
-  '/scholars', '/stories', '/articles', '/tafsir', '/battles', '/conquests',
-  '/mushaf', '/reciters', '/kids', '/poetry', '/tawasheeh', '/videos',
+  '/scholars', '/stories', '/library', '/tafsir', '/battles', '/battles/conquests',
+  '/mushaf', '/reciters', '/kids', '/tawasheeh/poetry', '/tawasheeh', '/videos',
   '/platform', '/faq', '/about', '/privacy', '/terms', '/prayer-times', '/qibla', '/tasbeeh',
-  '/memorization', '/wird', '/zakat', '/spiritual-ai', '/radio',
+  '/wird/memorization', '/wird', '/zakat', '/spiritual-ai', '/radio',
   '/youtube', '/search', '/offline-library',
   // These Kids subpages already receive the dedicated Kids editorial guide.
   // Avoid repeating a generic activity article after their own page content.

@@ -81,7 +81,17 @@ const nextConfig: NextConfig = {
     { source: '/bookmarks', destination: '/favorites', permanent: false },
     { source: '/auth/signup', destination: '/auth/register', permanent: false },
     { source: '/prayer', destination: '/prayer-times', permanent: true },
-    { source: '/islamic-conquests', destination: '/conquests', permanent: true },
+    // Taxonomy merge (see src/lib/navigation/catalog.ts). Every retired route
+    // answers here before its page is removed, so no URL dies without a target.
+    { source: '/islamic-conquests', destination: '/battles/conquests', permanent: true },
+    { source: '/conquests', destination: '/battles/conquests', permanent: true },
+    { source: '/conquests/:slug', destination: '/battles/:slug', permanent: true },
+    { source: '/plans', destination: '/wird/plan', permanent: true },
+    { source: '/memorization', destination: '/wird/memorization', permanent: true },
+    { source: '/articles', destination: '/library', permanent: true },
+    { source: '/articles/:slug', destination: '/library/:slug', permanent: true },
+    { source: '/content/:slug', destination: '/library/knowledge/:slug', permanent: true },
+    { source: '/poetry', destination: '/tawasheeh/poetry', permanent: true },
     { source: '/battles/qaynuqa', destination: '/battles/banu-qaynuqa', permanent: false },
     { source: '/battles/nadir', destination: '/battles/banu-nadir', permanent: false },
     { source: '/battles/qurayza', destination: '/battles/banu-qurayza', permanent: false },

@@ -37,7 +37,7 @@
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="https" android:host="zikrmediaofficial.dpdns.org" android:pathPrefix="/quran" />
         <data android:scheme="https" android:host="zikrmediaofficial.dpdns.org" android:pathPrefix="/hadith" />
-        <data android:scheme="https" android:host="zikrmediaofficial.dpdns.org" android:pathPrefix="/articles" />
+        <data android:scheme="https" android:host="zikrmediaofficial.dpdns.org" android:pathPrefix="/library" />
         <data android:scheme="https" android:host="zikrmediaofficial.dpdns.org" android:pathPrefix="/dua" />
         <data android:scheme="https" android:host="zikrmediaofficial.dpdns.org" android:pathPrefix="/stories" />
         <data android:scheme="https" android:host="zikrmediaofficial.dpdns.org" android:pathPrefix="/kids" />

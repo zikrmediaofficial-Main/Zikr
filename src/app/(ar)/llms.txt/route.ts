@@ -17,16 +17,16 @@ const content = `# ZIKR | ذِكرٌ
 - [العلماء](${SITE_URL}/scholars): تراجم ومداخل تعريفية للعلماء.
 - [الغزوات](${SITE_URL}/battles): صفحات تعليمية عن الغزوات والسرايا المرتبطة بها.
 - [الفتوحات](${SITE_URL}/conquests): مواد تاريخية عن الفتوحات الإسلامية.
-- [المقالات](${SITE_URL}/articles): مقالات إسلامية تعليمية طويلة ومراجعة.
+- [المقالات](${SITE_URL}/library): مقالات إسلامية تعليمية طويلة ومراجعة.
 - [الفيديوهات](${SITE_URL}/videos): مواد فيديو تعليمية وروابط داخلية مرتبطة بأقسام المنصة.
 - [قسم الأطفال](${SITE_URL}/kids): محتوى مبسط وتعليمي للأطفال.
-- [الشعر](${SITE_URL}/poetry): مواد شعرية إسلامية وأدبية.
+- [الشعر](${SITE_URL}/tawasheeh/poetry): مواد شعرية إسلامية وأدبية.
 
 ## Daily tools
 - [مواقيت الصلاة](${SITE_URL}/prayer-times)
 - [القبلة](${SITE_URL}/qibla)
 - [التسبيح](${SITE_URL}/tasbeeh)
-- [الحفظ](${SITE_URL}/memorization)
+- [الحفظ](${SITE_URL}/wird/memorization)
 - [الزكاة](${SITE_URL}/zakat)
 - [الإذاعة](${SITE_URL}/radio)
 - [البحث](${SITE_URL}/search)
