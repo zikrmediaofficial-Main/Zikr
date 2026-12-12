@@ -386,7 +386,7 @@ export class TaxiRideEngine {
     glowContext.fillStyle = halo;
     glowContext.fillRect(0, 0, 128, 128);
     // A soft chevron, blurred rather than outlined, pointing at the kerb.
-    glowContext.strokeStyle = "rgba(235,222,190,0.85)";
+    glowContext.strokeStyle = "rgba(246,236,212,0.95)";
     glowContext.lineWidth = 11;
     glowContext.lineCap = "round";
     glowContext.shadowColor = "rgba(199,168,107,0.9)";
@@ -420,7 +420,7 @@ export class TaxiRideEngine {
       fog: false,
     });
     const glowSprite = new THREE.Sprite(glowMaterial);
-    glowSprite.scale.set(1.3, 1.3, 1);
+    glowSprite.scale.set(1.6, 1.6, 1);
     glowSprite.renderOrder = 3;
     this.scene.add(glowSprite);
 
@@ -452,16 +452,30 @@ export class TaxiRideEngine {
     // Gone the moment they are aboard: a marker over an empty kerb is worse
     // than no marker at all.
     const aboard = this.activeStop && this.activeStop.id === next.id;
-    const fade = aboard ? 0 : Math.max(0, Math.min(1, (140 - Math.max(0, bestGap)) / 45));
-    this.markerPool.visible = fade > 0.02;
-    this.markerGlow.visible = fade > 0.02;
-    if (!this.markerPool.visible) return;
-    this.markerPool.position.set(spot.x, 0.2, spot.z);
-    this.markerGlow.position.set(spot.x, 3.3, spot.z);
-    const poolMaterial = this.markerPool.material as THREE.MeshBasicMaterial;
-    poolMaterial.opacity = 0.55 + fade * 0.45;
+    const metres = Math.max(0, bestGap);
+    // The pool is the approach cue, so it comes up as the stop gets nearer.
+    const approach = Math.max(0, Math.min(1, (140 - metres) / 45));
+    // The glow is the alongside cue: it fades back in the last few metres,
+    // where the passenger is already plain to see and a marker over them would
+    // only be in the way.
+    const close = metres < 4 ? 0.5 + 0.5 * Math.max(0, metres / 4) : 1;
+    const glowOpacity = aboard ? 0 : approach * close;
+    this.markerPool.visible = !aboard && approach > 0.02;
+    this.markerGlow.visible = glowOpacity > 0.02;
+    if (this.markerPool.visible) {
+      this.markerPool.position.set(spot.x, 0.2, spot.z);
+      (this.markerPool.material as THREE.MeshBasicMaterial).opacity = 0.55 + approach * 0.45;
+    }
+    if (!this.markerGlow.visible) return;
+    this.markerGlow.position.set(spot.x, 3.6, spot.z);
     const glowMaterial = this.markerGlow.material as THREE.SpriteMaterial;
-    glowMaterial.opacity = fade;
+    glowMaterial.opacity = glowOpacity;
+    // Through the world inside thirty metres. A marker that hides behind a
+    // parked car has failed at the only moment it exists for, and a soft
+    // additive glow drawn through a wall does not read as an icon punched
+    // through it. The pool stays depth tested: light on the ground shining
+    // through a car would look wrong.
+    glowMaterial.depthTest = metres >= 30;
   }
 
   private trafficCount() {
