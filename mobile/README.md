@@ -1,6 +1,6 @@
 # ZIKR mobile runtime
 
-This repository keeps one Next.js codebase and runs the production web app inside Capacitor for Android and iOS. The canonical web deployment is `https://zikrmediaofficial.dpdns.org` (Cloudflare Workers; the Vercel project was deleted on 2026-12-09); native shells use that origin so SSR, API routes, Supabase auth callbacks, SEO, sitemap, robots, PWA and Vercel deployment behavior stay intact.
+This repository keeps one Next.js codebase for the website, and the native app is its own product beside it. The APK no longer loads the website: `mobile-shell/` is a self-contained app (its own screens, navigation, type scale and spacing) and `scripts/build-app-pack.mjs` writes the library it reads into `mobile-shell/data/` at build time, so the app opens and reads with no network and no dependency on the site. The canonical web deployment stays `https://zikrmediaofficial.dpdns.org`, and the app keeps a link host for app links and OAuth, but it never fetches a page from it to render.
 
 ## Advertising policy
 
@@ -40,7 +40,9 @@ The root `package.json` includes the Capacitor 7 runtime/platform/plugin package
 
 ## Build sequence
 
-The Capacitor CLI requires `webDir` to contain a root `index.html`. The repository uses Next.js SSR and loads the live canonical origin inside native shells, so `mobile-shell/index.html` is a minimal local fallback entry point—not a static export of the Next.js application. Keep `capacitor.config.json` pointed at this directory; do not point it at `.next`, which is a server build output rather than a Capacitor web-asset bundle.
+The Capacitor CLI requires `webDir` to contain a root `index.html`, and `mobile-shell/` is exactly that: the app itself, not a fallback. `capacitor.config.json` sets `webDir` to it and deliberately sets no `server.url`, because pointing a WebView at production is what made the app a copy of the site. Do not point `webDir` at `.next`, which is a server build output rather than a Capacitor web-asset bundle.
+
+The data pack is generated, not committed: run `node scripts/build-app-pack.mjs` (or `pnpm app:pack`) before `cap sync`, which the Android release workflow already does.
 
 ```bash
 pnpm install --frozen-lockfile

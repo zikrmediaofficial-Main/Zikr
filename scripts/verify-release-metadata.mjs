@@ -79,8 +79,10 @@ const canonicalOrigin = (() => {
   return match ? match[1] : null;
 })();
 if (!canonicalOrigin) fail("src/lib/site.ts must declare CUSTOM_DOMAIN_URL");
-else if (capacitor.server?.url !== canonicalOrigin) {
-  fail(`capacitor.config.json server.url must match the canonical production origin ${canonicalOrigin}`);
+// The native app no longer loads the site: it ships its own screens and data
+// pack, so a server.url is now the failure rather than the requirement.
+else if (capacitor.server?.url) {
+  fail("capacitor.config.json must not set server.url; the app ships its own bundle in mobile-shell");
 }
 
 if (failures.length) {

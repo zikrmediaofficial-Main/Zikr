@@ -3,8 +3,6 @@
   "appName": "ZIKR | ذِكرٌ",
   "webDir": "mobile-shell",
   "server": {
-    "url": "https://zikrmediaofficial.dpdns.org",
-    "cleartext": false,
     "allowNavigation": [
       "zikrmediaofficial.vercel.app",
       "www.islamcan.com",

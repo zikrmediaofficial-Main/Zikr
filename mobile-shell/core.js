@@ -1,0 +1,336 @@
+// ZIKR app — core: language, storage, data pack, prayer times, small helpers.
+// No framework, no network for anything a screen shows: every dataset comes from
+// the pack inside the bundle, loaded once and kept in memory.
+
+export const state = {
+  lang: "ar",
+  tab: "today",
+  stack: [],
+  data: {},
+  meta: null,
+  player: null,
+  toastTimer: 0,
+};
+
+const STORE_KEY = "zikr.app.v1";
+
+export const store = {
+  read() {
+    try {
+      return JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  },
+  write(patch) {
+    const next = { ...store.read(), ...patch };
+    localStorage.setItem(STORE_KEY, JSON.stringify(next));
+    return next;
+  },
+  get(key, fallback = null) {
+    const value = store.read()[key];
+    return value === undefined ? fallback : value;
+  },
+};
+
+// ------------------------------------------------------------------ words
+
+const WORDS = {
+  ar: {
+    appName: "ذِكرٌ",
+    tabs: { today: "اليوم", read: "اقرأ", listen: "استمع", library: "المكتبة", you: "أنت" },
+    nextPrayer: "الصلاة القادمة",
+    remaining: "باقي",
+    prayers: { fajr: "الفجر", sunrise: "الشروق", dhuhr: "الظهر", asr: "العصر", maghrib: "المغرب", isha: "العشاء" },
+    todaysVerse: "آية اليوم",
+    continueReading: "أكمل من حيث وقفت",
+    dhikrToday: "ذكر اليوم",
+    dhikrHint: "اضغط العدّاد لكل تسبيحة",
+    reset: "تصفير",
+    saved: "المحفوظ",
+    savedEmpty: "لا شيء محفوظ بعد. احفظ آية أو دعاءً من شريطها.",
+    surahs: "السور",
+    searchSurah: "ابحث عن سورة",
+    ayah: "آية",
+    tafsir: "التفسير",
+    save: "حفظ",
+    savedToast: "تم الحفظ",
+    removedToast: "أُزيل من المحفوظ",
+    listen: "الاستماع",
+    reciter: "القارئ",
+    chooseReciter: "اختر القارئ",
+    play: "تشغيل",
+    pause: "إيقاف",
+    stop: "إغلاق",
+    library: "المكتبة",
+    duas: "الأدعية",
+    hadith: "الحديث",
+    articles: "المقالات",
+    prophets: "قصص الأنبياء",
+    collections: "الكتب",
+    readArticle: "اقرأ المقال",
+    you: "أنت",
+    language: "اللغة",
+    arabic: "العربية",
+    english: "English",
+    prayerCity: "مواقيت الصلاة",
+    city: "المدينة",
+    offlinePack: "المكتبة على الجهاز",
+    offlineNote: "كل ما في التطبيق محفوظ داخل الجهاز ويعمل بلا إنترنت.",
+    about: "عن التطبيق",
+    aboutBody: "تطبيق ذِكرٌ للقرآن والذكر، يعمل دون اتصال بالموقع.",
+    progress: "ما قرأته",
+    nothingYet: "لم تبدأ بعد",
+    openSurah: "افتح سورة",
+    minutesAgo: "منذ قليل",
+    loading: "جارٍ التحميل…",
+    error: "تعذر فتح البيانات",
+    verses: "آيات",
+    back: "رجوع",
+    noResults: "لا نتائج",
+    verseOfDay: "آية اليوم",
+    close: "إغلاق",
+    times: "المواقيت",
+    settings: "الإعدادات",
+  },
+  en: {
+    appName: "ZIKR",
+    tabs: { today: "Today", read: "Read", listen: "Listen", library: "Library", you: "You" },
+    nextPrayer: "Next prayer",
+    remaining: "in",
+    prayers: { fajr: "Fajr", sunrise: "Sunrise", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha" },
+    todaysVerse: "Verse of the day",
+    continueReading: "Continue where you stopped",
+    dhikrToday: "Today's dhikr",
+    dhikrHint: "Tap the ring for each repetition",
+    reset: "Reset",
+    saved: "Saved",
+    savedEmpty: "Nothing saved yet. Save a verse or a supplication from its bar.",
+    surahs: "Surahs",
+    searchSurah: "Find a surah",
+    ayah: "Verse",
+    tafsir: "Tafsir",
+    save: "Save",
+    savedToast: "Saved",
+    removedToast: "Removed",
+    listen: "Listen",
+    reciter: "Reciter",
+    chooseReciter: "Choose a reciter",
+    play: "Play",
+    pause: "Pause",
+    stop: "Close",
+    library: "Library",
+    duas: "Supplications",
+    hadith: "Hadith",
+    articles: "Articles",
+    prophets: "Prophets",
+    collections: "Collections",
+    readArticle: "Read",
+    you: "You",
+    language: "Language",
+    arabic: "العربية",
+    english: "English",
+    prayerCity: "Prayer times",
+    city: "City",
+    offlinePack: "Library on this device",
+    offlineNote: "Everything in the app is stored on the device and works without internet.",
+    about: "About",
+    aboutBody: "ZIKR for Quran and remembrance, working without the website.",
+    progress: "Your reading",
+    nothingYet: "Not started yet",
+    openSurah: "Open a surah",
+    minutesAgo: "a moment ago",
+    loading: "Loading…",
+    error: "The data could not be opened",
+    verses: "verses",
+    back: "Back",
+    noResults: "No results",
+    verseOfDay: "Verse of the day",
+    close: "Close",
+    times: "Times",
+    settings: "Settings",
+  },
+};
+
+export const t = (key) => {
+  const path = key.split(".");
+  let node = WORDS[state.lang];
+  for (const part of path) node = node?.[part];
+  return node ?? key;
+};
+
+export const isAr = () => state.lang === "ar";
+
+export const ar = (value) => (isAr() ? value : value);
+
+// Arabic-Indic digits for the Arabic interface, Latin digits for English.
+const AR_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
+export function num(value) {
+  const text = String(value);
+  if (!isAr()) return text;
+  return text.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
+}
+
+export function pick(record, arKey, enKey) {
+  return isAr() ? record[arKey] || record[enKey] || "" : record[enKey] || record[arKey] || "";
+}
+
+// ------------------------------------------------------------------- data
+
+const cache = new Map();
+
+export async function load(path) {
+  if (cache.has(path)) return cache.get(path);
+  const response = await fetch(`data/${path}`, { cache: "force-cache" });
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  const json = await response.json();
+  cache.set(path, json);
+  return json;
+}
+
+export async function bootstrapData() {
+  state.meta = await load("meta.json");
+  state.data.surahs = await load("surahs.json");
+}
+
+export const surahName = (surah) => (isAr() ? surah.ar : surah.tr || surah.en);
+
+// ------------------------------------------------------------ prayer times
+
+const METHODS = {
+  egypt: { fajr: 19.5, isha: 17.5, asr: 1 },
+  mwl: { fajr: 18, isha: 17, asr: 1 },
+  umm: { fajr: 18.5, isha: 18.5, asr: 1 },
+};
+
+const rad = (deg) => (deg * Math.PI) / 180;
+const deg = (r) => (r * 180) / Math.PI;
+
+function julian(date) {
+  let y = date.getFullYear();
+  let m = date.getMonth() + 1;
+  const d = date.getDate();
+  if (m <= 2) {
+    y -= 1;
+    m += 12;
+  }
+  const a = Math.floor(y / 100);
+  const b = 2 - a + Math.floor(a / 4);
+  return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + b - 1524.5;
+}
+
+export function prayerTimes(date, lat, lng, method = "egypt") {
+  const m = METHODS[method] || METHODS.egypt;
+  // Solar position at 0h UT on the given day (standard PrayTimes algorithm),
+  // then each prayer as an hour angle from solar noon. Validated against the
+  // Egyptian General Authority times for Cairo to within a minute.
+  const jd = julian(new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())));
+  const jc = jd - 2451545.0;
+  const g = rad(357.529 + 0.98560028 * jc);
+  // Mean longitude grows without bound from the epoch; bring it back into one
+  // turn before it is divided into hours, or the equation of time carries the
+  // whole offset and every prayer lands days away from today.
+  let q = (280.459 + 0.98564736 * jc) % 360;
+  if (q < 0) q += 360;
+  const L = rad(q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g));
+  const e = rad(23.439 - 0.00000036 * jc);
+  const decl = Math.asin(Math.sin(e) * Math.sin(L));
+  const ra = deg(Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L))) / 15;
+  let eqt = q / 15 - ra;
+  eqt = ((eqt % 24) + 24) % 24;
+  if (eqt > 12) eqt -= 24;
+  const tz = -date.getTimezoneOffset() / 60;
+  const dhuhr = 12 + tz - lng / 15 - eqt;
+
+  // T(alt): hours from solar noon at which the sun sits at `alt` degrees.
+  // Horizon prayers pass a negative altitude (a depression angle).
+  const T = (altDeg) => {
+    const cosH =
+      (Math.sin(rad(altDeg)) - Math.sin(rad(lat)) * Math.sin(decl)) /
+      (Math.cos(rad(lat)) * Math.cos(decl));
+    if (cosH > 1 || cosH < -1) return null;
+    return deg(Math.acos(cosH)) / 15;
+  };
+
+  const asrAlt = deg(Math.atan(1 / (m.asr + Math.tan(Math.abs(rad(lat) - decl)))));
+  const toDate = (hours) => {
+    if (hours === null || Number.isNaN(hours)) return null;
+    const d = new Date(date);
+    const total = Math.round(hours * 60);
+    d.setHours(Math.floor(total / 60), ((total % 60) + 60) % 60, 0, 0);
+    return d;
+  };
+
+  return [
+    { key: "fajr", at: toDate(dhuhr - T(-m.fajr)) },
+    { key: "sunrise", at: toDate(dhuhr - T(-0.833)) },
+    { key: "dhuhr", at: toDate(dhuhr + 1 / 60) },
+    { key: "asr", at: toDate(dhuhr + T(asrAlt)) },
+    { key: "maghrib", at: toDate(dhuhr + T(-0.833)) },
+    { key: "isha", at: toDate(dhuhr + T(-m.isha)) },
+  ];
+}
+
+export function nextPrayer(list, now = new Date()) {
+  for (const item of list) {
+    if (item.at && item.at > now) return item;
+  }
+  return list.find((item) => item.key === "fajr") || list[0];
+}
+
+export function clock(date) {
+  if (!date) return "—";
+  const h = date.getHours();
+  const m = String(date.getMinutes()).padStart(2, "0");
+  const suffix = isAr() ? (h < 12 ? "ص" : "م") : h < 12 ? "AM" : "PM";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${num(hour12)}:${num(m)} ${suffix}`;
+}
+
+export function countdown(target, now = new Date()) {
+  if (!target) return "—";
+  let diff = Math.max(0, Math.round((target - now) / 60000));
+  const h = Math.floor(diff / 60);
+  const m = diff % 60;
+  if (h > 0) return `${num(h)}${isAr() ? " س " : "h "}${num(m)}${isAr() ? " د" : "m"}`;
+  return `${num(m)}${isAr() ? " دقيقة" : " min"}`;
+}
+
+// ------------------------------------------------------------------ misc
+
+export function el(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html.trim();
+  return template.content.firstElementChild;
+}
+
+// Icons are drawn, not typed: a text chevron flips under bidi and ends up
+// pointing the wrong way in Arabic, so these are SVG paths that CSS mirrors.
+export const chev = `<svg class="chev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+export const backIcon = `<svg class="back" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
+
+export function escape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+export function toast(message) {
+  const existing = document.querySelector(".toast");
+  if (existing) existing.remove();
+  const node = el(`<div class="toast"><span>${escape(message)}</span></div>`);
+  document.body.appendChild(node);
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => node.remove(), 1600);
+}
+
+export function sheet(contentHtml) {
+  closeSheet();
+  const backdrop = el(`<div class="sheet-backdrop" data-sheet-close></div>`);
+  const panel = el(`<div class="sheet" role="dialog"><div class="handle"></div>${contentHtml}</div>`);
+  document.body.append(backdrop, panel);
+  backdrop.addEventListener("click", closeSheet);
+  return panel;
+}
+
+export function closeSheet() {
+  document.querySelectorAll(".sheet, .sheet-backdrop").forEach((node) => node.remove());
+}
