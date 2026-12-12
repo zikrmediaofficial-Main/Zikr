@@ -1,0 +1,58 @@
+name: db-vacuum-hadiths
+
+# Maintenance, manual only: no push trigger, no schedule.
+#
+# The companion's search reads the whole hadiths table on every question: 23,876 ms cold as
+# a Seq Scan over 36,370 rows / 173 MB, 187 ms warm, while the same filter answered by the
+# GIN index is under 200 ms. The table was rewritten in bulk on 2026-12-11/12 (~35,000 rows),
+# and a rewrite that large leaves the GIN index's pending list full: a scan then walks the
+# pending list and can end up slower than the seq scan, which is exactly what happened when
+# the planner was forced onto the index (47.5 s instead of 34.5 s).
+#
+# This measures the function, vacuums the table, and measures it again, so the cause is
+# either proven or ruled out by the run itself.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-vacuum-hadiths
+  cancel-in-progress: false
+
+jobs:
+  vacuum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+    steps:
+      - name: Measure, vacuum, measure again
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            printf '\n===== %s\n' "$1"
+            jq -n --arg q "$2" '{query:$q}' > /tmp/q.json
+            curl -s --max-time 300 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          ask "vacuum history" "select relname, last_vacuum, last_autovacuum, last_analyze, last_autoanalyze, n_dead_tup from pg_stat_all_tables where relname in ('hadiths','articles','quran_tafsir')"
+          ask "index sizes on hadiths" "select indexrelname, pg_size_pretty(pg_relation_size(indexrelid)) as index_size, idx_scan, idx_tup_read from pg_stat_user_indexes where relname = 'hadiths' order by pg_relation_size(indexrelid) desc"
+          ask "table size" "select pg_size_pretty(pg_total_relation_size('public.hadiths')) as total, pg_size_pretty(pg_relation_size('public.hadiths')) as heap"
+          ask "gin settings" "select current_setting('gin_pending_list_limit') as pending_limit, current_setting('maintenance_work_mem') as maintenance_work_mem"
+          ask "before: function timing" "explain (analyze, costs off, format text) select count(*) from public.search_library('ما هي الغيبة؟', 8)"
+          ask "vacuum analyze hadiths" "vacuum (analyze) public.hadiths"
+          ask "after: vacuum history" "select relname, last_vacuum, last_autovacuum, last_analyze from pg_stat_all_tables where relname = 'hadiths'"
+          ask "after: function timing" "explain (analyze, costs off, format text) select count(*) from public.search_library('ما هي الغيبة؟', 8)"
+          ask "after: ghibah rows" "select count(*) as rows from public.search_library('ما هي الغيبة؟', 8)"
+          ask "after: smoking rows" "select count(*) as rows from public.search_library('ما حكم التدخين؟', 8)"
+          ask "after: witr rows" "select count(*) as rows from public.search_library('ما حكم صلاة الوتر؟', 8)"
+          ask "after: index usage" "select indexrelname, idx_scan, idx_tup_read from pg_stat_user_indexes where relname = 'hadiths' and indexrelname = 'hadiths_searchable_normalized_idx'"
