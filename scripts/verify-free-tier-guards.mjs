@@ -341,6 +341,97 @@ function checkDeadIndexes() {
 }
 
 // ---------------------------------------------------------------------------------------
+// Check 3b - a public read that asks for every column
+//
+// Measured on production, one page of the videos list is 49,695 bytes with the metadata column
+// and 7,313 without it: 85% of the bytes were a JSON blob the list never renders. A prophet row
+// with select=* is 15,202 bytes against 429 for the columns the page uses. Supabase's free plan
+// allows 5 GB of egress a month, and this is where most of it goes.
+// ---------------------------------------------------------------------------------------
+
+function collectSelectStar() {
+  const files = PUBLIC_READ_ROOTS.flatMap((dir) => walk(dir)).filter(isPublicSource);
+  const hits = new Map();
+  for (const file of files) {
+    const lines = read(file).split('\n');
+    lines.forEach((line, index) => {
+      if (!/rest\/v1\/[a-z_]+\?[^"'`]*select=\*/.test(line)) return;
+      if (allowedAt(lines, index, 'select-star')) return;
+      const list = hits.get(file) ?? [];
+      list.push({ line: index + 1, text: line.trim().slice(0, 90) });
+      hits.set(file, list);
+    });
+  }
+  return hits;
+}
+
+function checkSelectStar() {
+  for (const [file, list] of collectSelectStar()) {
+    const { over, max, reason } = ratchet('selectStar', file, list.length);
+    if (over > 0) {
+      const worst = list[list.length - 1];
+      fail(
+        'no-select-star',
+        `${file}:${worst.line} reads every column on a public path (${worst.text}). This file now has ${list.length}, the baseline ` +
+          `allows ${max}${reason ? ` ("${reason}")` : ''}. Name the columns the page renders: on the videos list the metadata column ` +
+          'alone is 42 KB of a 50 KB response, and Supabase free egress is 5 GB a month.',
+      );
+    } else if (list.length > 0) {
+      note(`no-select-star: ${file} keeps ${list.length} baselined select=*${reason ? ` - ${reason}` : ''}`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Check 3c - a data file parsed at Worker startup
+//
+// A static import of a generated JSON file is parsed when the isolate boots, which is the cost
+// the deploy's startup CPU check (error 10021) measures. Dynamic import inside the handler pays
+// it only when the route that needs it runs.
+// ---------------------------------------------------------------------------------------
+
+const STARTUP_JSON_BYTES = 100 * 1024;
+
+function collectStartupImports() {
+  const files = [...walk('src'), ...walk('workers')].filter((file) => isSource(file) && !isTest(file) && !file.includes('/admin/'));
+  const hits = new Map();
+  for (const file of files) {
+    const lines = read(file).split('\n');
+    lines.forEach((line, index) => {
+      const match = /^\s*import\s+(?:[^"']+from\s+)?["']([^"']+\.json)["']/.exec(line);
+      if (!match) return;
+      if (allowedAt(lines, index, 'startup-import')) return;
+      const specifier = match[1].startsWith('@/') ? `src/${match[1].slice(2)}` : match[1];
+      const resolved = specifier.startsWith('src/') ? specifier : join(file, '..', specifier).replace(/\\/g, '/');
+      if (!existsSync(join(root, resolved))) return;
+      const bytes = statSync(join(root, resolved)).size;
+      if (bytes < STARTUP_JSON_BYTES) return;
+      const list = hits.get(file) ?? [];
+      list.push({ line: index + 1, text: `${resolved} (${Math.round(bytes / 1024)} KB)` });
+      hits.set(file, list);
+    });
+  }
+  return hits;
+}
+
+function checkStartupImports() {
+  for (const [file, list] of collectStartupImports()) {
+    const { over, max, reason } = ratchet('startupImports', file, list.length);
+    if (over > 0) {
+      const worst = list[list.length - 1];
+      fail(
+        'no-startup-json',
+        `${file}:${worst.line} imports ${worst.text} at module scope, so it is parsed on every cold start, which is the cost the deploy's ` +
+          `startup CPU check measures (error 10021). This file now has ${list.length}, the baseline allows ${max}${reason ? ` ("${reason}")` : ''}. ` +
+          'Use a dynamic import inside the handler, which is what the Omnis import graph already does.',
+      );
+    } else if (list.length > 0) {
+      note(`no-startup-json: ${file} keeps ${list.length} baselined startup import(s) - ${list.map((hit) => hit.text).join(', ')}${reason ? ` (${reason})` : ''}`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------
 // Check 4 — the index a measured hot query needs still exists
 //
 // Each line below was a measured defect, not a preference. The check reads the final state of
@@ -431,7 +522,7 @@ function checkAssetBudget() {
 
 // ---------------------------------------------------------------------------------------
 
-const COLLECTORS = { perRowWrites: collectPerRowWrites, timeBasedRevalidate: collectRevalidates };
+const COLLECTORS = { perRowWrites: collectPerRowWrites, timeBasedRevalidate: collectRevalidates, selectStar: collectSelectStar, startupImports: collectStartupImports };
 
 if (process.argv.includes('--write-baseline')) {
   // Maintenance path: record what each file has today. Reasons already written are kept; the
@@ -442,9 +533,15 @@ if (process.argv.includes('--write-baseline')) {
         'One row written per loop iteration. Batch by the value being written, or address the set with id=in.(...).',
       timeBasedRevalidate:
         'A time-based revalidate (or force-dynamic) on a public read stops the route being pre-populated and makes every page view a Worker invocation. #139 removed these from the settings, article and video reads; the rest are the remaining backlog.',
+      selectStar:
+        'A public read asking for every column. Measured on production: the videos list is 49,695 bytes with metadata and 7,313 without; a prophet row is 15,202 bytes with select=* and 429 with the columns the page uses. Supabase free egress is 5 GB a month.',
+      startupImports:
+        'A generated data file parsed at Worker startup. Two are baselined: 180 KB and 333 KB of JSON at module scope, which is startup CPU the free plan measures.',
     },
     perRowWrites: {},
     timeBasedRevalidate: {},
+    selectStar: {},
+    startupImports: {},
     reasons: { ...(baseline.reasons ?? {}) },
   };
   for (const [group, collect] of Object.entries(COLLECTORS)) {
@@ -461,13 +558,15 @@ if (process.argv.includes('--write-baseline')) {
 
 checkPerRowMutations();
 checkTimeBasedRevalidate();
+checkSelectStar();
+checkStartupImports();
 checkDeadIndexes();
 checkRequiredIndexes();
 checkAssetBudget();
 
 const report = {
   ok: failures.length === 0,
-  checks: ['no-per-row-writes', 'no-time-based-revalidate', 'no-dead-indexes', 'hot-query-index-contract', 'asset-budget', 'prerender-floor'],
+  checks: ['no-per-row-writes', 'no-time-based-revalidate', 'no-select-star', 'no-startup-json', 'no-dead-indexes', 'hot-query-index-contract', 'asset-budget', 'prerender-floor'],
   failures,
   notes,
 };

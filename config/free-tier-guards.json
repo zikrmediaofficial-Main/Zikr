@@ -1,7 +1,9 @@
 {
   "why": {
     "perRowWrites": "One row written per loop iteration. Batch by the value being written, or address the set with id=in.(...).",
-    "timeBasedRevalidate": "A time-based revalidate (or force-dynamic) on a public read stops the route being pre-populated and makes every page view a Worker invocation. #139 removed these from the settings, article and video reads; the rest are the remaining backlog."
+    "timeBasedRevalidate": "A time-based revalidate (or force-dynamic) on a public read stops the route being pre-populated and makes every page view a Worker invocation. #139 removed these from the settings, article and video reads; the rest are the remaining backlog.",
+    "selectStar": "A public read asking for every column. Measured on production: the videos list is 49,695 bytes with metadata and 7,313 without; a prophet row is 15,202 bytes with select=* and 429 with the columns the page uses. Supabase free egress is 5 GB a month.",
+    "startupImports": "A generated data file parsed at Worker startup. Two are baselined: 180 KB and 333 KB of JSON at module scope, which is startup CPU the free plan measures."
   },
   "perRowWrites": {
     "scripts/jobs/delete-cloudinary-assets.mjs": 1
@@ -83,6 +85,18 @@
     "src/app/en/videos/[slug]/page.tsx": 1,
     "src/app/en/videos/page.tsx": 1,
     "src/app/sitemap.ts": 1
+  },
+  "selectStar": {
+    "src/features/kids/services/kids-content.ts": 2,
+    "src/features/prophets/services/prophets.ts": 2,
+    "src/features/social/integrations/facebook.ts": 1,
+    "src/features/social/services/youtube-public-metrics.ts": 1,
+    "src/features/videos/integrations/youtube.ts": 1,
+    "src/features/videos/services/videos.ts": 1
+  },
+  "startupImports": {
+    "src/features/videos/data/prophet-story-series.ts": 1,
+    "src/lib/content/lessons-data.ts": 1
   },
   "reasons": {
     "scripts/jobs/delete-cloudinary-assets.mjs": "Manual, human-triggered cleanup: a few catalog rows per deleted asset, not a corpus pass."
