@@ -27,7 +27,10 @@
  *
  * Exits 1 when any measured element is below the floor, so it can be a required check.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, unlinkSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { chromium } from "playwright";
 import { PNG } from "pngjs";
@@ -53,6 +56,46 @@ const BOTTOM_BAND = Number(arg("bottom-band", process.env.SWEEP_BOTTOM_BAND ?? "
 const WIDTH = Number(arg("width", "390"));
 const SLICE = Number(arg("slice", "900"));
 const MIN_ELEMENTS = Number(arg("min-elements", process.env.SWEEP_MIN_ELEMENTS ?? "5"));
+
+// One sweep per host at a time. On 2026-12-12 a deploy sweep and a baseline sweep ran against the
+// same hostname at the same moment while we were diagnosing self-inflicted load; that is exactly
+// the load. A lock file named for the host makes the second one wait instead of adding to it.
+const SWEEP_PAUSE_MS = Number(arg("pause-ms", process.env.SWEEP_PAUSE_MS ?? "250"));
+const LOCK_FILE = join(tmpdir(), `zikr-contrast-${createHash("sha1").update(BASE).digest("hex").slice(0, 12)}.lock`);
+const LOCK_STALE_MS = 20 * 60_000;
+
+function lockIsStale() {
+  try {
+    return Date.now() - statSync(LOCK_FILE).mtimeMs > LOCK_STALE_MS;
+  } catch {
+    return true;
+  }
+}
+
+async function acquireLock() {
+  const deadline = Date.now() + 10 * 60_000;
+  for (;;) {
+    try {
+      writeFileSync(LOCK_FILE, String(process.pid), { flag: "wx" });
+      return true;
+    } catch {
+      if (lockIsStale()) {
+        try { unlinkSync(LOCK_FILE); } catch { /* raced with the other sweep */ }
+        continue;
+      }
+      if (Date.now() > deadline) {
+        console.error(`[contrast] another sweep has been holding ${BASE} for more than ten minutes; not starting a second one`);
+        return false;
+      }
+      console.warn("[contrast] another sweep is running against this host; waiting 15s rather than adding to the load");
+      await new Promise((resolve) => setTimeout(resolve, 15_000));
+    }
+  }
+}
+
+function releaseLock() {
+  try { unlinkSync(LOCK_FILE); } catch { /* already gone */ }
+}
 
 if (!BASE) {
   console.error("[contrast] no base URL. Pass --base or SWEEP_BASE_URL.");
@@ -146,6 +189,10 @@ const IN_VIEW = ({ band, bottomBand }) => {
   return out;
 };
 
+if (!(await acquireLock())) process.exit(3);
+process.on("exit", releaseLock);
+process.on("SIGINT", () => { releaseLock(); process.exit(130); });
+
 const browser = await chromium.launch();
 // axe-core refuses a page created straight off the browser, and a context is what a session
 // cookie needs anyway, so the sweep opens one context and one page inside it.
@@ -158,15 +205,65 @@ const emptyPages = [];
 const unmeasured = [];
 const perPage = [];
 
+let lastFetch = null;
+
 for (const path of PAGES) {
   const url = BASE + path;
+  lastFetch = null;
   // A page that navigates under the sweep destroys the execution context mid-evaluate and the
   // whole run dies with "Execution context was destroyed". That happened on the deployed net on
   // 2026-12-11: eleven of sixteen pages measured, the sweep crashed, no file was written, and the
   // step reported it as unmeasured and passed. One retry after the page settles, then it is a real
   // failure: a gate that dies on flake gets bypassed, and a gate that hides it protects nothing.
+  // What the fetch actually answered, kept for the report. "Could not measure" is what sent a
+  // whole night after the wrong cause on 2026-12-12: a page the net cannot read must say what
+  // came back, its status, the few headers that identify a challenge or an edge error, and the
+  // first bytes of the body, so the next reader is not left guessing.
+  const describeFetch = async (response) => {
+    if (!response) return { status: null, note: "no response object: the navigation failed before a document arrived" };
+    const headers = response.headers();
+    let firstBytes = "";
+    try {
+      const body = await response.text();
+      firstBytes = body.replace(/\s+/g, " ").trim().slice(0, 200);
+    } catch {
+      firstBytes = "(body not readable)";
+    }
+    return {
+      status: response.status(),
+      contentType: headers["content-type"] ?? null,
+      server: headers.server ?? null,
+      cfRay: headers["cf-ray"] ?? null,
+      cfMitigated: headers["cf-mitigated"] ?? null,
+      firstBytes,
+    };
+  };
+
   const loadPage = async () => {
-    await page.goto(url, { waitUntil: "load", timeout: 60_000 });
+    let response;
+    try {
+      response = await page.goto(url, { waitUntil: "load", timeout: 60_000 });
+    } catch (error) {
+      lastFetch = { status: null, timedOut: /timeout/i.test(`${error?.name ?? ""} ${error?.message ?? ""}`), note: error?.message ?? "navigation failed" };
+      throw error;
+    }
+    lastFetch = await describeFetch(response);
+    // A refusal is not a page. On 2026-12-12 the sweep was met with 429s and bot challenges on
+    // 6,718 requests in one hour, and a sweep that measures the refusal page reports a number for
+    // a document the visitor never sees. It is unmeasured, and it says why.
+    if (response && response.status() >= 400) {
+      const refusal = new Error(`the host refused the page: HTTP ${response.status()}`);
+      refusal.refused = true;
+      refusal.status = response.status();
+      throw refusal;
+    }
+    // A 200 that is not the page: a challenge or an empty shell. The body is what says which.
+    if (response && lastFetch?.firstBytes && lastFetch.firstBytes.length < 40) {
+      const thin = new Error(`the host answered 200 with a body of ${lastFetch.firstBytes.length} bytes: "${lastFetch.firstBytes}"`);
+      thin.refused = true;
+      thin.status = 200;
+      throw thin;
+    }
     // Client-rendered sections (the video grid) mount after load. Not networkidle: a page holding
     // one analytics connection open makes that wait its full thirty-second timeout.
     await page.waitForLoadState("domcontentloaded").catch(() => {});
@@ -204,6 +301,9 @@ for (const path of PAGES) {
       break;
     } catch (error) {
       lastError = error;
+      // A refusal is not a flake: retrying a 429 three times is how a sweep becomes the load
+      // that produced the 429. One attempt, then it is recorded as refused.
+      if (error.refused) break;
       if (attempt === 3) break;
       console.warn(`[contrast] ${path}: ${error.message}; settling the page and retrying (${attempt} of 2 retries)`);
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
@@ -213,9 +313,19 @@ for (const path of PAGES) {
   if (!stamped) {
     // Two retries and still unreadable: record it, name it, and let the verdict decide
     // whether a flake is a flake or the net losing sight of a page it needs.
-    unmeasured.push({ path, error: lastError?.message ?? "the page could not be read" });
-    perPage.push({ path, elements: 0, below: 0, unmeasured: true, error: lastError?.message ?? null });
-    console.warn(`[contrast] ${path}: unmeasured after three attempts (${lastError?.message ?? "no measurement"})`);
+    const reason = lastError?.message ?? "the page could not be read";
+    unmeasured.push({
+      path,
+      error: reason,
+      fetch: lastFetch ?? null,
+      ...(lastError?.refused ? { refused: true, status: lastError.status } : {}),
+    });
+    perPage.push({ path, elements: 0, below: 0, unmeasured: true, refused: Boolean(lastError?.refused), error: reason, fetch: lastFetch ?? null });
+    console.warn(
+      lastError?.refused
+        ? `[contrast] ${path}: refused by the host (${reason}); not measured`
+        : `[contrast] ${path}: unmeasured after three attempts (${reason})`,
+    );
     continue;
   }
 
@@ -386,9 +496,14 @@ for (const path of PAGES) {
     console.log(`    disagree: "${item.text}" computed ${item.ratio}:1, pixels ${item.pixelRatio}:1 (ink rgb(${item.ink?.join(",")}) on rgb(${item.bg.join(",")}))`);
   }
   failures += agreed.length;
+
+  // A pause between pages so a sweep is not itself the burst that trips a rate limit. The
+  // default is small: this is pacing, not throttling to a crawl.
+  if (SWEEP_PAUSE_MS > 0) await page.waitForTimeout(SWEEP_PAUSE_MS);
 }
 
 await browser.close();
+releaseLock();
 
 let finalVerdict = null;
 if (JSON_OUT) {
