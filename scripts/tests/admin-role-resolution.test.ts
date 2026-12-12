@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hasAdminPermission, resolveAdminRole } from "../../src/features/admin/services/permissions";
+import { hasAdminPermission, resolveAdminRole, resolveAdminRoleState } from "../../src/features/admin/services/permissions";
 import { resolveDestructiveMfaRequirement } from "../../src/features/admin/services/security-policy";
 import { getEditableAdminSettingDefinition } from "../../src/features/admin/config/settings-registry";
 
@@ -8,11 +8,48 @@ assert.equal(resolveAdminRole("admin", null), "admin", "a full admin without a d
 assert.equal(resolveAdminRole("admin", "content_manager"), "content_manager", "a valid delegated assignment must be respected");
 assert.equal(resolveAdminRole("admin", "editor"), "editor");
 assert.equal(resolveAdminRole("admin", "moderator"), "moderator");
-assert.equal(resolveAdminRole("admin", null, true), "user", "an assignment lookup failure must never promote a delegated admin");
+// A failed lookup is "unknown", not "user". The old resolver returned the visitor
+// role, and the guard then redirected to /profile as if access had been decided:
+// a super admin was demoted to a visitor by a transient database error.
+assert.deepEqual(
+  resolveAdminRoleState("admin", null, true),
+  { status: "unresolved", reason: "assignment_lookup_failed" },
+  "an assignment lookup failure must be reported as unresolved, not as the visitor role",
+);
+assert.notEqual(resolveAdminRoleState("admin", "content_manager", true).status, "resolved", "a failed lookup must never resolve to a privilege");
+assert.deepEqual(
+  resolveAdminRoleState("user", "content_manager", true),
+  { status: "resolved", role: "user" },
+  "a non-admin profile flag is a real denial even when the assignment read fails",
+);
 assert.equal(resolveAdminRole("admin", "not-a-role"), "user", "an invalid assignment must fail closed");
 assert.equal(resolveAdminRole("admin", "__proto__"), "user", "inherited object keys are not valid roles");
 assert.equal(resolveAdminRole("user", "content_manager"), "user", "delegated assignments cannot override a non-admin profile flag");
 assert.equal(resolveAdminRole("user", null), "user");
+const adminGuardSource = readFileSync("src/features/admin/services/admin.ts", "utf8");
+assert.ok(
+  adminGuardSource.includes("/access-unavailable?next="),
+  "a role that could not be read must render an explicit unavailable state with a retry, never a lower privilege",
+);
+assert.ok(
+  adminGuardSource.includes("status: 503"),
+  "the API guard must answer 503 when the role could not be read, not 403 as if it were a denial",
+);
+assert.match(
+  adminGuardSource,
+  /access\.status === 'unavailable'[\s\S]{0,400}redirect\(`\/access-unavailable/,
+  "the page guard must branch on the unresolved state before any permission check",
+);
+const profilePage = readFileSync("src/app/(ar)/profile/page.tsx", "utf8");
+assert.ok(
+  profilePage.includes("PROFILE_ERRORS[params.error]"),
+  "error codes must be rendered as sentences; the raw token admin_permission_required is not a message",
+);
+const unavailablePage = readFileSync("src/app/(ar)/access-unavailable/page.tsx", "utf8");
+for (const token of ["إعادة المحاولة", "لم يتغيّر شيء في حسابك", "robots: { index: false, follow: false }"]) {
+  assert.ok(unavailablePage.includes(token), `the unavailable page must explain the state and offer a retry: ${token}`);
+}
+
 assert.equal(hasAdminPermission("support", "users.read"), true);
 assert.equal(hasAdminPermission("support", "audit.read"), false, "support must not inherit audit access from users.read");
 assert.equal(hasAdminPermission("support", "users.roles"), false, "read-only support must not receive role-management controls");
@@ -133,10 +170,17 @@ assert.match(
 const adminService = readFileSync("src/features/admin/services/admin.ts", "utf8");
 const profileService = readFileSync("src/features/profile/services/profile.ts", "utf8");
 assert.match(adminService, /error: assignmentError/, "the assignment query error must be captured");
+// The guard branches on the error before it resolves anything: a failed read is an
+// unresolved state, and the resolver is only asked once the read has succeeded.
 assert.match(
   adminService,
-  /resolveAdminRole\(\s*profile\.role,\s*assignment\?\.role,\s*Boolean\(assignmentError\),\s*\)/,
-  "the role resolver must receive the lookup failure state",
+  /if \(assignmentError\) \{[\s\S]{0,200}status: 'unavailable', reason: 'assignment_lookup_failed'/,
+  "a failed assignment read must return the unavailable state instead of a role",
+);
+assert.match(
+  adminService,
+  /resolveAdminRoleState\(\s*profile\.role,\s*assignment\?\.role,\s*false,?\s*\)/,
+  "the resolver must be asked only after the lookup succeeded",
 );
 assert.match(
   profileService,

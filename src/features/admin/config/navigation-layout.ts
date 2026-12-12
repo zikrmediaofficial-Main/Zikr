@@ -61,7 +61,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
     hrefs: [
       "/admin/video",
       "/admin/video/requests",
-      "/admin/video/review",
       "/admin/video/studio",
       "/admin/video/studio/curated",
       "/admin/video/clips",

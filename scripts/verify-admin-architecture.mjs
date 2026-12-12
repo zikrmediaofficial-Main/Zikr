@@ -43,7 +43,6 @@ const CANONICAL_ARCHITECTURE = {
   "الإنتاج": [
     ["/admin/video", "مركز الفيديو والإنتاج", "video.manage"],
     ["/admin/video/requests", "طلبات الفيديو والطابور", "video.manage"],
-    ["/admin/video/review", "مراجعة الفيديوهات المتوقفة", "video.manage"],
     ["/admin/video/studio", "استوديو الفيديو", "video.manage"],
     ["/admin/video/studio/curated", "المحتوى الموثق للفيديو", "video.manage"],
     ["/admin/video/clips", "مكتبة المقاطع الجاهزة", "video.manage"],
