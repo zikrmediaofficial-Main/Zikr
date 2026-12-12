@@ -328,13 +328,23 @@ function hasProjectVideoCopyForUi(request: VideoGenerationRequest): boolean {
     (retention.state !== "purged" && retention.bucket === "videos" && typeof retention.path === "string" && retention.path.startsWith("automated/"));
 }
 
-type AdminVideoRequestsClientProps = { canManageKids: boolean; canDelete?: boolean; reviewOnly?: boolean };
+type AdminVideoRequestsClientProps = {
+  canManageKids: boolean;
+  canDelete?: boolean;
+  reviewOnly?: boolean;
+  /**
+   * The queue is one list with filters, not a list per route: /review opens this
+   * page with the review filter, and the filter is readable in the URL so a
+   * stalled queue can be linked to instead of described.
+   */
+  initialFilter?: QueueFilter;
+};
 
-export default function AdminVideoRequestsClient({ canManageKids, canDelete = false, reviewOnly = false }: AdminVideoRequestsClientProps) {
+export default function AdminVideoRequestsClient({ canManageKids, canDelete = false, reviewOnly = false, initialFilter }: AdminVideoRequestsClientProps) {
   const [requests, setRequests] = useState<VideoGenerationRequest[]>([]);
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState<number | null>(null);
-  const [filter, setFilter] = useState<QueueFilter>(reviewOnly ? "review" : "all");
+  const [filter, setFilter] = useState<QueueFilter>(initialFilter ?? (reviewOnly ? "review" : "all"));
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [selectedReviewIds, setSelectedReviewIds] = useState<Set<string>>(() => new Set());
   const [batchApprovalChecks, setBatchApprovalChecks] = useState<Record<ApprovalCheckKey, boolean>>({
@@ -433,6 +443,15 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
     setFilter(nextFilter);
     setSelectedIds(new Set());
     setSelectedReviewIds(new Set());
+    // Keep the filter in the URL so the current view survives a refresh and can
+    // be sent to someone. history.replaceState avoids a server round trip and a
+    // re-render of the list the user is already looking at.
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (nextFilter === "all") url.searchParams.delete("filter");
+      else url.searchParams.set("filter", nextFilter);
+      window.history.replaceState(null, "", url.toString());
+    }
   }
 
   function toggleSelected(id: string, checked: boolean) {
@@ -718,8 +737,10 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
 
   return (
     <Container className="space-y-7 py-10 text-right" dir="rtl">
-      <nav aria-label="تنقل استوديو الفيديو" className="sticky top-0 z-20 -mx-2 overflow-x-auto rounded-2xl border border-brand-gold/10 bg-brand-emeraldDeep/95 p-2 backdrop-blur">
-        <div className="flex min-w-max items-center gap-2">
+      <nav aria-label="تنقل استوديو الفيديو" className="sticky top-0 z-20 -mx-2 rounded-2xl border border-brand-gold/10 bg-brand-emeraldDeep/95 p-2 backdrop-blur">
+        {/* Nine links in one row clipped the last one at phone width with nothing to
+            say the row scrolls. They wrap below sm and stay one row above it. */}
+        <div className="flex flex-wrap items-center gap-2 sm:min-w-max sm:flex-nowrap">
           <a href="#queue" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold">الطابور</a>
           <a href="#qa" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">ضبط الجودة</a>
           <a href="#templates" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">القوالب</a>
