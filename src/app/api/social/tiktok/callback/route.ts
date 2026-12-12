@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi } from "@/features/admin/services/admin";
 import {
   exchangeCodeForTokens,
   fetchTikTokDisplayName,
@@ -34,11 +33,10 @@ function page(input: { ok: boolean; title: string; lines: string[] }): NextRespo
  * keeps every platform's credential, so a later publish needs no one present.
  */
 export async function GET(request: Request) {
-  const session = await requireAdminApi("social.publish");
-  if (!session.ok) {
-    return page({ ok: false, title: "لا توجد جلسة إدارة", lines: ["افتح الصفحة من لوحة الإدارة وأنت مسجّل الدخول، ثم أعد المحاولة."] });
-  }
-
+  // This route lives on the public Worker, which is built without the admin
+  // trees, so it cannot import an admin guard. What authorises the exchange is
+  // the signed state below: only a flow started from the admin connect route
+  // (which is guarded) can produce a state this secret signs.
   const url = new URL(request.url);
   const error = url.searchParams.get("error");
   if (error) {
@@ -83,7 +81,7 @@ export async function GET(request: Request) {
   try {
     await saveTikTokCredential(
       { refreshToken: tokens.refresh_token, openId: tokens.open_id, displayName, grantedScopes: scopes },
-      session.profile.id,
+      "admin-social-tiktok",
     );
   } catch (saveError) {
     return page({
