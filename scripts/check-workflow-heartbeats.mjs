@@ -21,7 +21,10 @@ const ref = process.env.WATCHDOG_REF?.trim() || "main";
 export const WATCHDOG_TARGETS = Object.freeze([
   // The publisher runs every five minutes and a due slot may not wait: a gap longer
   // than eight minutes means the scheduler dropped ticks, so dispatch it now.
-  { workflow: "publish-social.yml", name: "Social publisher", maxGapMinutes: 8 },
+  // Its job condition requires operation=publish_queue, so the watchdog supplies it: a dispatch
+  // without it is accepted by the API and then skipped by the job, which is the quietest way to
+  // stop a publisher.
+  { workflow: "publish-social.yml", name: "Social publisher", maxGapMinutes: 8, inputs: { operation: "publish_queue" } },
   { workflow: "auto-publish-android-release.yml", name: "Android release poll", maxGapMinutes: 35 },
   { workflow: "generate-ai-video.yml", name: "AI video worker", maxGapMinutes: 7 * 60 },
   { workflow: "generate-written-content.yml", name: "Site content generator", maxGapMinutes: 7 * 60 },

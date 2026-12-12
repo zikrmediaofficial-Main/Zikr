@@ -108,6 +108,7 @@ if (
 }
 
 const publisher = read(".github/workflows/publish-social.yml");
+const watchdog = read("scripts/check-workflow-heartbeats.mjs");
 const socialConcurrencyGroup = publisher.match(/concurrency:\s*\n\s*group:\s*([^\n]+)/)?.[1]?.trim();
 if (socialConcurrencyGroup !== videoConcurrencyGroup) failures.push("video and social publishing workflows must share one concurrency group");
 if (!publisher.includes("cancel-in-progress: false")) failures.push("social publisher must not cancel an active background worker");
@@ -119,7 +120,16 @@ if (existsSync("src/app/api/internal/video-generation/daily/route.ts")) failures
 if (existsSync("src/app/api/internal/youtube-sync/route.ts")) failures.push("retired /api/internal/youtube-sync endpoint must remain deleted");
 if (adminSocial.includes("SOCIAL_PUBLISHING_RETIRED") || !adminSocial.includes("dispatchGitHubWorkflow(\"publish-social.yml\"")) failures.push("admin social API must dispatch the controlled publisher and must not return HTTP 410");
 if (!publisher.includes("workflow_run:") || !publisher.includes("github.event.workflow_run.conclusion == 'success'")) failures.push("social publisher must run only after a successful video-generation workflow");
-if (!publisher.includes("workflow_dispatch:") || !publisher.includes('cron: "7,22,37,52 * * * *"') || !publisher.includes("github.event_name == 'schedule'") || publisher.includes("\\n  push:")) failures.push("social publishing must combine event-driven publishing with a bounded 15-minute retry drain and must not trigger on source pushes");
+// One scheduler owns every recurring start: the publisher keeps the event trigger and stays
+// dispatchable, but its own crons are gone, and the watchdog's heartbeat is what drains the queue
+// now. A cron here again would put a second timer back on the same rows.
+if (
+  !publisher.includes("workflow_dispatch:") ||
+  publisher.includes('cron: "7,22,37,52 * * * *"') ||
+  publisher.includes("github.event_name == 'schedule'") ||
+  publisher.includes("\\n  push:") ||
+  !watchdog.includes("publish-social.yml")
+) failures.push("social publishing must keep the event trigger and the watchdog-owned retry drain, and must not grow a cron of its own or trigger on source pushes");
 if (!publisher.includes('SOCIAL_PUBLISH_ENABLED: "true"') || !publisher.includes('BACKGROUND_JOB_TARGET: "social"')) failures.push("social publisher must execute the social target behind the explicit enabled flag");
 if (!publisher.includes('SOCIAL_SYNC_INSIGHTS: "false"')) failures.push("publishing runs must not refresh expensive social insights on every dispatch");
 if (!publisher.includes("SOCIAL_PUBLISH_AFTER: \"2026-11-06T20:00:00Z\"")) failures.push("social publisher must exclude the pre-activation queue backlog");
