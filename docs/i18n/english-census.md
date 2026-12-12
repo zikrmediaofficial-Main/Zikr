@@ -1,0 +1,95 @@
+# Arabic on the English tree: the census
+
+The English tree is a mirror: every `/en` page re-renders its Arabic page with the request
+locale set to `en`. So a page is bilingual only if its own copy asks the locale what to say,
+and a route that never asked keeps speaking Arabic to an English reader.
+
+`scripts/verify-en-arabic.mjs` counts the Arabic strings a route serves and fails when the
+count rises above the budget in `scripts/en-arabic-baseline.json`. That answers "did this
+route get worse". It does not answer "what is left, and whose is it". This document and
+`scripts/i18n/census-en-routes.mjs` answer the second question.
+
+## How the numbers were taken
+
+Measured on 13 December 2026 against `main` at `7782f6b`, by rendering the tree locally
+(`next dev`, `:3100`) and running the guard's own extraction over the HTML. Production was
+answering `429` at the time and was 24 commits stale, so it could not be measured.
+
+Local counts are **source counts**. A page whose copy lives in the Supabase `site_content`
+tables renders empty without a database, so a `0` beside a large budget means "not
+measurable here", not "finished". Every row below is read with that in mind.
+
+## The four kinds, and the counts
+
+The reviewed reasons already recorded in the baseline separate the Arabic into four kinds.
+Nothing here is a fresh opinion about intent.
+
+| kind                  | routes | budgeted strings | what it is                                                                              |
+| --------------------- | ------ | ---------------- | --------------------------------------------------------------------------------------- |
+| ours-to-finish        | 31     | 968              | Page copy we wrote. Ours to translate.                                                  |
+| content-stays-ui-owed | 15     | 1,281            | Quran, hadith, poetry, narration stay Arabic; the UI around them is still owed English. |
+| third-party-words     | 1      | 229              | YouTube and Facebook titles as published. Not ours to translate.                        |
+| admin-entered         | 1      | 40               | Competition names an admin typed.                                                       |
+
+A fifth kind exists and is not in the baseline at all: **unbudgeted**. The guard walks only
+static `page.tsx` routes, so every dynamic mirror (`/seerah/[slug]`, `/battles/[slug]`,
+`/library/[slug]`, `/hadith/[book]/[id]`, …) is measured by nothing.
+
+## What is finishable now, and what is not
+
+These routes measured at or near their budget in source, which means the Arabic is in the
+repository and a change to the repository can finish them:
+
+| route       | measured | budget                        |
+| ----------- | -------- | ----------------------------- |
+| /audio      | 148      | 149                           |
+| /seerah     | 0        | 147 (finished in this change) |
+| /battles    | 104      | 103                           |
+| /radio      | 83       | 83                            |
+| /scholars   | 59       | 59                            |
+| /companions | 37       | 38                            |
+
+These measure near zero only because their copy is in the database. They are not finished,
+and a lane cannot finish them by editing code:
+
+| route             | measured | budget |
+| ----------------- | -------- | ------ |
+| /platform         | 0        | 83     |
+| /editorial-policy | 0        | 29     |
+| /privacy          | 0        | 19     |
+| /data-deletion    | 0        | 16     |
+| /library          | 75       | 216    |
+
+## The scale problem
+
+The static routes are the small half of the programme. The record bodies are the rest, and
+they are not the same kind of work:
+
+| section              | Arabic words in the repository |
+| -------------------- | ------------------------------ |
+| articles (151 files) | 95,628                         |
+| dua                  | 11,677                         |
+| conquests            | 9,657                          |
+| stories              | 7,009                          |
+| companions           | 3,411                          |
+| seerah               | 2,951                          |
+| scholars             | 2,799                          |
+| adhkar               | 2,327                          |
+| prophets             | 1,887                          |
+
+The article corpus alone is roughly twenty times every other section combined. Chrome and
+the editorial sections are a finite job that a lane can work through. The article corpus is
+a product decision: either the site is bilingual in its shell and Arabic in its articles, or
+it is bilingual throughout at the cost of a translation programme nobody has scoped.
+
+## Regenerating this
+
+```bash
+pnpm dev --port 3100
+node scripts/i18n/census-en-routes.mjs                       # the table
+node scripts/i18n/census-en-routes.mjs --json                # the same rows as JSON
+node scripts/i18n/census-en-routes.mjs /seerah /battles      # narrow to routes under review
+```
+
+Against a deployed host, add `--base`. The canonical host answers a challenge page unless
+`x-zikr-ci-smoke` is set, which is why the guard runs with `ZIKR_CI_SMOKE_TOKEN` in CI.
