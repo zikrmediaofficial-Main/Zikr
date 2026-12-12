@@ -5,7 +5,9 @@ import { Container } from "@/components/ui/container";
 import { requireAnyAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission, type AdminPermission } from "@/features/admin/services/permissions";
 import { resolveAnalyticsRange } from "@/features/admin/services/analytics";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
+import { ADMIN_TYPE } from "@/features/admin/components/ui/admin-type";
 import { AnalyticsTabs, type AnalyticsTab } from "./analytics-tabs";
 import { PlatformAnalyticsSection } from "./sections/platform";
 import { KidsAnalyticsSection } from "./sections/kids";
@@ -49,6 +51,16 @@ export default async function AnalyticsHubPage({
       {active.key === "platform" ? <PlatformAnalyticsSection role={admin.role} rangeDays={rangeDays} /> : null}
       {active.key === "kids" ? <KidsAnalyticsSection /> : null}
       {active.key === "growth" ? <GrowthAnalyticsSection ok={params.ok} formError={params.error} /> : null}
+
+      {/* الأرقام هنا تُقرأ من إعدادات تُضبط في مكانين آخرين. الرابط موجود ليجد
+          القارئ ما يغيّر الرقم دون أن يدّعي شريط التبويبات أنها تقارير. */}
+      <footer className={`border-t border-brand-gold/10 pt-4 ${ADMIN_TYPE.meta}`}>
+        الأرقام أعلاه تُقاس على إعدادات تُضبط في مكانين، لا في تقارير أخرى:{" "}
+        <Link href="/admin/seo" className="text-brand-gold/80 underline underline-offset-4 hover:text-brand-gold">تحسين الظهور</Link>{" "}
+        لبيانات المشاركة والفهرسة، و{" "}
+        <Link href="/admin/omnis/experience" className="text-brand-gold/80 underline underline-offset-4 hover:text-brand-gold">تجربة الموقع</Link>{" "}
+        لألوان العلامة وتسميات القوائم.
+      </footer>
     </Container>
   );
 }
