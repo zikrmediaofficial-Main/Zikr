@@ -1,6 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
-import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { getAdminSettings } from "@/features/admin/services/platform";
@@ -9,8 +8,6 @@ import { AI_VISUAL_POLICY_TEXT, AI_VISUAL_POLICY_VERSION } from "@/features/vide
 import { getVideoEngineConfig, type VideoProviderName } from "@/features/videos/providers/types";
 import { WORKER_VIDEO_FLAGS } from "@/features/videos/providers/worker-flags";
 import { ProviderHealthSection } from "@/features/videos/components/provider-health-section";
-
-export const dynamic = "force-dynamic";
 
 const PROVIDER_LABELS: Partial<Record<VideoProviderName, string>> = {
   hf_ltx_fast: "Hugging Face · LTX Fast",
@@ -25,8 +22,7 @@ const PROVIDER_LABELS: Partial<Record<VideoProviderName, string>> = {
   hf_custom_5: "Hugging Face · Custom Space 5",
 };
 
-export default async function VideoFactoryVisualsPage({ searchParams }: { searchParams?: Promise<{ spaceError?: string }> }) {
-  const spaceError = (await searchParams)?.spaceError;
+export default async function VisualsPanel({ spaceError }: { spaceError?: string }) {
   const admin = await requireAdminPermission("video.manage");
   const canManageCustomSpaces = hasAdminPermission(admin.role, "system.manage");
   const adminSettings = await getAdminSettings();
@@ -51,16 +47,15 @@ export default async function VideoFactoryVisualsPage({ searchParams }: { search
   const visualProviders = (["hf_ltx_fast", "hf_wan", "comfyui", "free_api", "template", ...config.customSpaces.map((entry) => entry.name)] as VideoProviderName[]);
 
   return (
-    <Container className="space-y-8 py-10 text-right" dir="rtl">
+    <div className="space-y-7 text-right" dir="rtl">
       {spaceError ? (
         <p role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-brand-cream/60">
           {spaceError === "duplicate" ? "لا يمكن إضافة Space نفسها أكثر من مرة." : spaceError === "variant" ? "نوع محول الفيديو غير مدعوم." : "معرّف Space يجب أن يكون بالشكل owner/space. لم يُحفظ أي تغيير."}
         </p>
       ) : null}
       <header className="space-y-2">
-        <Link href="/admin/video" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مصنع الفيديو</Link>
         <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">VIDEO FACTORY / VISUAL PROVIDERS</p>
-        <h1 className="text-3xl font-bold text-brand-gold">سياسة المرئيات ومزوّدات التوليد</h1>
+        <h2 className="text-2xl font-bold text-brand-gold">المرئيات ومزوّدات التوليد</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           لوحة قراءة لإعدادات التشغيل الفعلية من بيئة الخادم. لا تعرض مفاتيح API ولا تسمح بتغييرها من المتصفح؛ تُدار الأسرار من إعدادات بيئة النشر.
         </p>
@@ -198,11 +193,10 @@ export default async function VideoFactoryVisualsPage({ searchParams }: { search
 
       <div className="flex flex-wrap gap-3">
         <Link href="/admin/video/templates" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold">مكتبة القوالب</Link>
-        <Link href="/admin/video/assets" className="rounded-xl border border-amber-400/25 px-4 py-2 text-sm text-amber-200">مراجعة حقوق الأصول</Link>
         <Link href="/admin/video/qa" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">بوابة الجودة</Link>
         <Link href="/admin/automation" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">التحكم في التشغيل</Link>
       </div>
       <ProviderHealthSection />
-    </Container>
+    </div>
   );
 }

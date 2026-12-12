@@ -615,7 +615,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       (auditError) => console.error("[api/admin/videos/[id]/project-copy] audit event failed after media cleanup:", auditError),
     );
 
-    for (const path of ["/admin/video/requests", "/admin/video/review", "/admin/videos", "/videos"]) revalidatePath(path);
+    for (const path of ["/admin/video/requests", "/admin/videos", "/videos"]) revalidatePath(path);
     return NextResponse.json(
       {
         ok: true,

@@ -1,21 +1,17 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { VIDEO_VOICE_PROFILES } from "@/features/videos/services/voice-profiles";
 
-export const dynamic = "force-dynamic";
-
-export default async function VideoFactoryVoicesPage() {
+export default async function VoicesPanel() {
   await requireAdminPermission("video.manage");
   const activeProfile = process.env.ARABIC_TTS_PROFILE || "hadith_male_msa";
   const overrideVoice = process.env.ARABIC_TTS_VOICE || "لا يوجد Override";
 
   return (
-    <Container className="space-y-8 py-10 text-right" dir="rtl">
+    <div className="space-y-7 text-right" dir="rtl">
       <header className="space-y-2">
-        <Link href="/admin/video" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مصنع الفيديو</Link>
         <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">VOICE FACTORY</p>
-        <h1 className="text-3xl font-bold text-brand-gold">مصنع الأصوات</h1>
+        <h2 className="text-2xl font-bold text-brand-gold">الأصوات وملفاتها</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           كل فئة لها مسار صوت مستقل. القرآن لا يستخدم TTS، والحديث يستخدم ملفًا رجاليًا ثابتًا مع فحص النص والمدة والصمت قبل اعتماد الناتج.
         </p>
@@ -61,6 +57,6 @@ export default async function VideoFactoryVoicesPage() {
         <Link href="/admin/audio/tts" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15">إدارة TTS</Link>
         <Link href="/admin/video/qa" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/30 hover:text-brand-gold">فحوصات الجودة</Link>
       </div>
-    </Container>
+    </div>
   );
 }

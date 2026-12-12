@@ -3,7 +3,6 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 import LaylProgramPanel from "@/features/admin/video-studio/components/layl-program-panel";
@@ -1091,7 +1090,7 @@ export default function AdminVideoStudioClient({
 
   return (
     <div style={STUDIO_TOKENS[theme]} data-studio-theme={theme} className="min-h-full" dir="rtl">
-      <Container className="space-y-6 py-8">
+      <div className="space-y-6">
         <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-[11px] uppercase tracking-[0.3em]" style={{ color: "var(--s-ink-faint)" }}>
@@ -2444,7 +2443,7 @@ export default function AdminVideoStudioClient({
             </li>
           </ul>
         </section>
-      </Container>
+      </div>
     </div>
   );
 }
