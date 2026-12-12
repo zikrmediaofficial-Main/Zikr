@@ -439,6 +439,10 @@ async function redirectContractResults() {
   return results;
 }
 
+// The redirect contracts run right after the route burst, in the same ten-second window
+// as the last route, and the rate limiter answers them with its block page: on 1b692ee
+// /profile came back 403 while every paced route passed. Give them their own window.
+await sleep(Number(flag("pause-before-redirects", 12000)));
 const redirects = await redirectContractResults();
 for (const entry of redirects) {
   if (entry.status >= 300 && entry.status < 400 && entry.location === entry.to) continue;
