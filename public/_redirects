@@ -1,0 +1,15 @@
+# Cloudflare evaluates a _redirects file at the edge, before the Worker runs. If this
+# deployment honours it, a surah URL costs no Worker invocation: the redirect is
+# answered by the asset layer with a real 308.
+#
+# The mapping is surah -> the mushaf page that opens it. The Worker currently emits
+# these from src/app/(ar)/quran/[surah]/page.tsx, which is a billed invocation per
+# request (13,430 a day).
+#
+# This file starts with three pairs on purpose. It is a probe: if /quran/1, /quran/2
+# and /quran/3 come back as 308 with the asset layer answering, the rest of the 114
+# follow in the same file. If they do not, the mechanism is not available here and the
+# file comes back out.
+/quran/1 /mushaf/1 308
+/quran/2 /mushaf/2 308
+/quran/3 /mushaf/3 308
