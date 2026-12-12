@@ -205,5 +205,26 @@ check(
   `${SOCIAL_CLIENT}: the TikTok card must describe the one scope the link actually asks for`,
 );
 
+
+// 7. The callback saves the credential under the admin who started the flow.
+//    It used to write the literal "admin-social-tiktok" into a uuid column, so
+//    the first real authorisation ended on "invalid input syntax for type uuid"
+//    and the connection was never stored. The admin id now rides inside the
+//    signed state, which only the guarded connect route can mint.
+const CALLBACK_ROUTE = "src/app/api/social/tiktok/callback/route.ts";
+const callbackRoute = read(CALLBACK_ROUTE);
+check(
+  connectRoute.includes("auth.profile.id") && connectRoute.includes("signState("),
+  `${CONNECT_ROUTE}: the admin id must be signed into the state`,
+);
+check(
+  callbackRoute.includes("connectedBy") && !callbackRoute.includes('"admin-social-tiktok"'),
+  `${CALLBACK_ROUTE}: the credential must be saved under the admin who started the flow, not a literal string`,
+);
+check(
+  callbackRoute.includes("[0-9a-f]{8}-") && callbackRoute.includes("لم يصل معرّف المدير"),
+  `${CALLBACK_ROUTE}: a state without an admin id must be refused with a readable reason`,
+);
+
 assert.deepEqual(failures, [], `social control room:\n  ${failures.join("\n  ")}`);
 console.log("tiktok-admin-surfaces: three faces, per-platform state, one honest delete dialog, no empty slots");

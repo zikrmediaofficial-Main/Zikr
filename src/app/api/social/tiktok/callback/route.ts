@@ -53,8 +53,20 @@ export async function GET(request: Request) {
     return page({ ok: false, title: "TikTok غير مهيأ", lines: ["مفتاح التطبيق أو سره غير مضبوط على العامل."] });
   }
 
-  if (!verifyState(clientSecret, url.searchParams.get("state"))) {
+  const state = url.searchParams.get("state");
+  if (!verifyState(clientSecret, state)) {
     return page({ ok: false, title: "طلب غير موثوق", lines: ["حالة الطلب لا تطابق ما بدأناه هنا، لذلك لم يُحفظ شيء."] });
+  }
+  // The admin id rode inside the signed nonce, so this route records the person
+  // who started the flow without needing an admin session of its own.
+  const nonce = (state ?? "").slice(0, (state ?? "").lastIndexOf("."));
+  const connectedBy = nonce.split(".")[0] ?? "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(connectedBy)) {
+    return page({
+      ok: false,
+      title: "لم يُحفظ الربط",
+      lines: ["لم يصل معرّف المدير الذي بدأ الربط، لذلك لم يُسجَّل شيء. ابدأ الربط من زر البطاقة في لوحة النشر."],
+    });
   }
 
   const code = url.searchParams.get("code");
@@ -81,7 +93,7 @@ export async function GET(request: Request) {
   try {
     await saveTikTokCredential(
       { refreshToken: tokens.refresh_token, openId: tokens.open_id, displayName, grantedScopes: scopes },
-      "admin-social-tiktok",
+      connectedBy,
     );
   } catch (saveError) {
     return page({
