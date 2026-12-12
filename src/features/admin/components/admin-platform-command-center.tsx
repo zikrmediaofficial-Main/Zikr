@@ -291,7 +291,7 @@ export async function AdminPlatformCommandCenter() {
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {queueEntries.map(([key, value]) => (
               <div key={key} className="rounded-xl border border-brand-gold/8 bg-black/10 p-3">
-                <p className="text-[11px] text-brand-cream/35">{queueLabels[key] ?? key}</p>
+                <p className="text-[11px] text-ink-faint">{queueLabels[key] ?? key}</p>
                 <p className="mt-1 text-xl font-bold text-brand-cream">{value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn")}</p>
               </div>
             ))}
@@ -310,12 +310,12 @@ export async function AdminPlatformCommandCenter() {
               <div key={event.id} className="flex items-center justify-between gap-3 rounded-xl border border-brand-gold/8 px-3 py-2.5">
                 <div className="min-w-0">
                   <p className="truncate text-sm text-brand-cream/75">{event.action}</p>
-                  <p className="text-[11px] text-brand-cream/30">{event.permission ?? "—"} · {event.resource_type ?? "system"}</p>
+                  <p className="text-[11px] text-ink-faint">{event.permission ?? "—"} · {event.resource_type ?? "system"}</p>
                 </div>
                 <span className={event.outcome === "success" ? "text-emerald-300" : event.outcome === "denied" ? "text-amber-300" : "text-red-300"}>{outcomeLabels[event.outcome] ?? event.outcome}</span>
               </div>
             ))}
-            {snapshot.audit.length === 0 && <p className="text-sm text-brand-cream/35">{snapshot.unavailable.includes("سجل التدقيق") || snapshot.unavailable.includes("طوابير التشغيل وسجل التدقيق") ? "تعذر قراءة سجل التدقيق؛ لا يمكن تأكيد وجود عمليات حديثة أو عدمها." : "لا توجد عمليات حديثة مسجلة."}</p>}
+            {snapshot.audit.length === 0 && <p className="text-sm text-ink-faint">{snapshot.unavailable.includes("سجل التدقيق") || snapshot.unavailable.includes("طوابير التشغيل وسجل التدقيق") ? "تعذر قراءة سجل التدقيق؛ لا يمكن تأكيد وجود عمليات حديثة أو عدمها." : "لا توجد عمليات حديثة مسجلة."}</p>}
           </div>
         </div>
         ) : (
@@ -363,7 +363,7 @@ export async function AdminPlatformCommandCenter() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-semibold text-brand-cream">{section.title}</h3>
-                  <p className="mt-1 text-xs text-brand-cream/35">{section.description}</p>
+                  <p className="mt-1 text-xs text-ink-faint">{section.description}</p>
                 </div>
                 <span className="rounded-full border border-brand-gold/10 px-2.5 py-1 text-[10px] text-brand-cream/40">
                   {values.length} مؤشر

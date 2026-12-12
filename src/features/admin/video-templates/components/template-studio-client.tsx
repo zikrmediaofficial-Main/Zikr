@@ -241,7 +241,7 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
   return (
     <div className="space-y-8" dir={direction}>
       <header className="space-y-2">
-        <p className="text-xs tracking-[0.2em] text-brand-cream/35">VIDEO FACTORY / VERSIONED TEMPLATE STUDIO</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">VIDEO FACTORY / VERSIONED TEMPLATE STUDIO</p>
         <h1 className="text-3xl font-bold text-brand-gold">{t("استوديو قوالب الفيديو", "Video Template Studio")}</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/60">
           {t("كل تعديل ينشئ إصدارًا جديدًا غير قابل للتعديل. المعاينة تُنفذ بمحرك الفيديو الفعلي وتُحفظ كطلب داخلي مع تعطيل النشر الاجتماعي، ولا يصبح الإصدار نشطًا إلا بعد مراجعة مسؤول آخر.", "Every change creates an immutable version. Previews use the production video renderer and remain internal with social publishing disabled. A version becomes active only after an independent administrator review.")}
@@ -426,7 +426,7 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
                 {preview.video_url ? (
                   <video className="w-full rounded-xl bg-black" controls playsInline preload="metadata" src={preview.video_url} />
                 ) : <p className="text-xs text-brand-cream/45">{preview.error_message || t("المعاينة قيد التجهيز. حدّث القائمة لاحقًا.", "The preview is being prepared. Refresh the list shortly.")}</p>}
-                <p className="text-[10px] text-brand-cream/30" dir="ltr">{preview.id}</p>
+                <p className="text-[10px] text-ink-faint" dir="ltr">{preview.id}</p>
               </article>
             ))}
           </div>

@@ -102,7 +102,7 @@ function VideoTechnicalQaPanel({ content, errorText }: { content: unknown; error
             <dl className="grid grid-cols-2 gap-2 text-[11px] text-brand-cream/60 sm:grid-cols-3">
               {facts.slice(0, 12).map(([key, value]) => (
                 <div key={key} className="rounded-lg border border-brand-gold/10 bg-black/20 px-2 py-1">
-                  <dt className="text-brand-cream/35">{key}</dt>
+                  <dt className="text-ink-faint">{key}</dt>
                   <dd className="mt-0.5 break-all">{value}</dd>
                 </div>
               ))}
@@ -125,7 +125,7 @@ function VideoTechnicalQaPanel({ content, errorText }: { content: unknown; error
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="font-semibold text-brand-gold">تقرير P08 الفني وتنوّع الإطارات</h3>
-          <p className="mt-1 text-[11px] text-brand-cream/35">{qa.engine} · {qa.version}</p>
+          <p className="mt-1 text-[11px] text-ink-faint">{qa.engine} · {qa.version}</p>
         </div>
         <span className={approved
           ? "rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-xs text-brand-cream/85"
@@ -149,7 +149,7 @@ function VideoTechnicalQaPanel({ content, errorText }: { content: unknown; error
           ["إطارات فارغة", qa.blankFrames ?? "—"],
         ].map(([label, value]) => (
           <div key={label} className="rounded-lg border border-brand-cream/10 bg-black/25 p-3">
-            <p className="text-brand-cream/35">{label}</p>
+            <p className="text-ink-faint">{label}</p>
             <p className="mt-1 font-semibold text-brand-cream/85" dir="ltr">{value}</p>
           </div>
         ))}
@@ -755,7 +755,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       </nav>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs tracking-[0.2em] text-brand-cream/30">{reviewOnly ? "مراجعة الفيديو" : "طابور الفيديو"}</p>
+          <p className="text-xs tracking-[0.2em] text-ink-faint">{reviewOnly ? "مراجعة الفيديو" : "طابور الفيديو"}</p>
           <h1 className="mt-2 text-3xl font-bold text-brand-gold">{reviewOnly ? "مراجعة الفيديوهات المتوقفة والجاهزة للنشر" : "طابور توليد الفيديو"}</h1>
           <p className="mt-2 text-sm leading-7 text-brand-cream/50">تابع طلبات التوليد وافتح الفيديو لمراجعته. يمكنك حذف نسخة ZIKR الداخلية في أي مرحلة مع الاحتفاظ بمنشورات YouTube وFacebook وسجلاتها الخارجية، كما يمكنك تحديد عدة فيديوهات جاهزة واعتمادها جماعيًا عبر الفحوص الرسمية.</p>
         </div>
@@ -963,7 +963,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                     </span>
                   </div>
                   <p className="mt-2 text-sm text-brand-cream/55">{request.description || "بدون وصف"}</p>
-                  <div className="mt-2 flex flex-wrap gap-3 text-xs text-brand-cream/35">
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs text-ink-faint">
                     <span>الفئة: {request.category}</span>
                     <span>{new Date(request.created_at).toLocaleString("ar-EG-u-nu-latn")}</span>
                     {request.stale_processing && <span className="text-amber-300">متوقف: تجاوز مهلة العامل</span>}
@@ -1078,12 +1078,12 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
               <Button variant="outline" onClick={() => setDetails(null)}>إغلاق</Button>
             </div>
             <dl className="mt-5 grid gap-4 sm:grid-cols-2 text-sm">
-              <div><dt className="text-brand-cream/35">المعرف</dt><dd className="mt-1 break-all font-mono text-brand-cream/75">{details.id}</dd></div>
-              <div><dt className="text-brand-cream/35">الحالة</dt><dd className="mt-1 text-brand-cream/75">{details.status}</dd></div>
-              <div><dt className="text-brand-cream/35">العنوان</dt><dd className="mt-1 text-brand-cream/75">{details.title}</dd></div>
-              <div><dt className="text-brand-cream/35">التصنيف</dt><dd className="mt-1 text-brand-cream/75">{details.category}</dd></div>
-              <div><dt className="text-brand-cream/35">تاريخ الإنشاء</dt><dd className="mt-1 text-brand-cream/75">{new Date(details.created_at).toLocaleString("ar-EG-u-nu-latn")}</dd></div>
-              <div><dt className="text-brand-cream/35">آخر تحديث</dt><dd className="mt-1 text-brand-cream/75">{new Date(details.updated_at).toLocaleString("ar-EG-u-nu-latn")}</dd></div>
+              <div><dt className="text-ink-faint">المعرف</dt><dd className="mt-1 break-all font-mono text-brand-cream/75">{details.id}</dd></div>
+              <div><dt className="text-ink-faint">الحالة</dt><dd className="mt-1 text-brand-cream/75">{details.status}</dd></div>
+              <div><dt className="text-ink-faint">العنوان</dt><dd className="mt-1 text-brand-cream/75">{details.title}</dd></div>
+              <div><dt className="text-ink-faint">التصنيف</dt><dd className="mt-1 text-brand-cream/75">{details.category}</dd></div>
+              <div><dt className="text-ink-faint">تاريخ الإنشاء</dt><dd className="mt-1 text-brand-cream/75">{new Date(details.created_at).toLocaleString("ar-EG-u-nu-latn")}</dd></div>
+              <div><dt className="text-ink-faint">آخر تحديث</dt><dd className="mt-1 text-brand-cream/75">{new Date(details.updated_at).toLocaleString("ar-EG-u-nu-latn")}</dd></div>
             </dl>
             <VideoTechnicalQaPanel content={details.content} errorText={details.error_details ?? details.error_message ?? null} />
             {details.video_url && (

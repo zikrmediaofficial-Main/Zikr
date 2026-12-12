@@ -63,7 +63,7 @@ export async function TrafficRevenuePanel({
       <header className="rounded-3xl border border-brand-gold/15 bg-gradient-to-br from-brand-gold/10 via-black/20 to-black/5 p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs tracking-[0.16em] text-brand-cream/35">GROWTH / TRAFFIC / MONETIZATION</p>
+            <p className="text-xs tracking-[0.16em] text-ink-faint">GROWTH / TRAFFIC / MONETIZATION</p>
             <h2 id="traffic-revenue-heading" className="mt-2 text-2xl font-bold text-brand-gold">
               محرك الزيارات والإيرادات
             </h2>
@@ -83,7 +83,7 @@ export async function TrafficRevenuePanel({
       <section className="space-y-3" aria-labelledby="growth-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="growth-heading" className="font-bold text-brand-cream">مؤشرات النمو وتحقيق الدخل</h3>
-          <span className="text-xs text-brand-cream/35">
+          <span className="text-xs text-ink-faint">
             آخر قراءة: {new Date(snapshot.generatedAt).toLocaleString("ar-EG-u-nu-latn")}
           </span>
         </div>
@@ -113,7 +113,7 @@ export async function TrafficRevenuePanel({
       <section className="space-y-3" aria-labelledby="ops-trends-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="ops-trends-heading" className="font-bold text-brand-cream">اتجاهات التشغيل — آخر 24 ساعة و7 أيام</h3>
-          <span className="text-[11px] text-brand-cream/35">كل الفترات محسوبة بتوقيت UTC حتى {snapshot.period.end}</span>
+          <span className="text-[11px] text-ink-faint">كل الفترات محسوبة بتوقيت UTC حتى {snapshot.period.end}</span>
         </div>
         <StatGrid>
           <StatCard label="طلبات فيديو خلال 24 ساعة" value={metrics.videoRequested24h} note="تاريخ إنشاء الطلب" period={OPS_PERIOD} icon={Activity} />

@@ -143,7 +143,7 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
           ) : !data.templatePerformance.length ? (
             <div className="p-8 text-center">
               <p className="text-sm text-brand-cream/60">لا توجد قياسات مسجلة بعد.</p>
-              <p className="mt-2 text-xs leading-6 text-brand-cream/35">ستظهر القوالب هنا بعد اكتمال تشغيلات التوليد القادمة.</p>
+              <p className="mt-2 text-xs leading-6 text-ink-faint">ستظهر القوالب هنا بعد اكتمال تشغيلات التوليد القادمة.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -176,7 +176,7 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
                         <td className="px-4 py-4 text-xs tabular-nums text-brand-cream/55">
                           {formatDuration(item.fastestRenderDurationMs)} <span className="px-1 text-brand-cream/25">/</span> {formatDuration(item.slowestRenderDurationMs)}
                         </td>
-                        <td className="px-4 py-4 tabular-nums">{format(item.measuredRenders)} <span className="text-xs text-brand-cream/35">من {format(item.totalRequests)}</span></td>
+                        <td className="px-4 py-4 tabular-nums">{format(item.measuredRenders)} <span className="text-xs text-ink-faint">من {format(item.totalRequests)}</span></td>
                         <td className="px-4 py-4 tabular-nums">{successRate}%</td>
                         <td className="px-5 py-4">
                           <span className="inline-flex items-center gap-1 text-xs text-emerald-200/75"><CheckCircle2 size={14} /> {item.failedRequests ? `${format(item.failedRequests)} فشل` : "مستقر"}</span>
@@ -218,7 +218,7 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
               );
             })}
           </div>
-          <p className="mt-4 text-[11px] leading-5 text-brand-cream/35">
+          <p className="mt-4 text-[11px] leading-5 text-ink-faint">
             الأرقام تخص زيارات صفحات الإدارة المسجلة فقط، وليست زيارات الموقع العامة.
           </p>
         </Card>
@@ -276,7 +276,7 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
                 <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
                   <div className="h-full rounded-full bg-emerald-300/75" style={{ width: String(width) + "%" }} />
                 </div>
-                <p className="mt-2 text-[11px] text-brand-cream/35">
+                <p className="mt-2 text-[11px] text-ink-faint">
                   {item.value === null ? "تعذر قراءة المصدر" : "سجلات قاعدة البيانات"}
                 </p>
               </Card>

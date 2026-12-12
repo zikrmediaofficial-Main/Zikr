@@ -41,7 +41,7 @@ export default async function AdminSourcesPage() {
   return (
     <Container className="py-10 space-y-6" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.2em] text-brand-cream/30">SOURCE GOVERNANCE</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">SOURCE GOVERNANCE</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">مصادر المحتوى</h1>
         <p className="mt-2 text-sm leading-7 text-brand-cream/50">
           جرد المصادر والحقوق ودرجة السلطة قبل اعتماد المحتوى للنشر.
@@ -56,17 +56,17 @@ export default async function AdminSourcesPage() {
 
       <section className="grid gap-3 md:grid-cols-3">
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-          <p className="text-xs text-brand-cream/35">إجمالي المصادر</p>
+          <p className="text-xs text-ink-faint">إجمالي المصادر</p>
           <p className="mt-2 text-3xl font-bold text-brand-gold">{count(sources.length)}</p>
         </div>
         <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/5 p-5">
-          <p className="text-xs text-brand-cream/35">مصادر موثقة</p>
+          <p className="text-xs text-ink-faint">مصادر موثقة</p>
           <p className="mt-2 text-3xl font-bold text-emerald-300">
             {count(sources.filter((source) => source.verified).length)}
           </p>
         </div>
         <div className="rounded-2xl border border-amber-500/15 bg-amber-500/5 p-5">
-          <p className="text-xs text-brand-cream/35">تحتاج مراجعة</p>
+          <p className="text-xs text-ink-faint">تحتاج مراجعة</p>
           <p className="mt-2 text-3xl font-bold text-amber-300">
             {count(sources.filter((source) => !source.verified).length)}
           </p>
@@ -90,7 +90,7 @@ export default async function AdminSourcesPage() {
                 <tr key={source.id} className="border-t border-brand-gold/8 align-top">
                   <td className="px-4 py-3">
                     <div className="font-medium text-brand-cream/85">{source.name_ar || source.name_en || "بدون اسم"}</div>
-                    {source.name_en && <div className="mt-1 text-xs text-brand-cream/35" dir="ltr">{source.name_en}</div>}
+                    {source.name_en && <div className="mt-1 text-xs text-ink-faint" dir="ltr">{source.name_en}</div>}
                   </td>
                   <td className="px-4 py-3 text-brand-cream/45">{source.source_type || "—"}</td>
                   <td className="px-4 py-3 max-w-[280px]">

@@ -54,7 +54,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
         </p>
       ) : null}
       <header className="space-y-2">
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">VIDEO FACTORY / VISUAL PROVIDERS</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">VIDEO FACTORY / VISUAL PROVIDERS</p>
         <h2 className="text-2xl font-bold text-brand-gold">المرئيات ومزوّدات التوليد</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           لوحة قراءة لإعدادات التشغيل الفعلية من بيئة الخادم. لا تعرض مفاتيح API ولا تسمح بتغييرها من المتصفح؛ تُدار الأسرار من إعدادات بيئة النشر.
@@ -97,7 +97,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
                   ? "مسار الرندر المحلي الاحتياطي؛ يعتمد على القوالب والأصول الموجودة داخل المشروع."
                   : "مزوّد مرئي خارجي. ظهور المزوّد في قائمة الأولوية لا يعني أن بيانات اعتماده أو حصته متاحة لحظة التشغيل."}
               </p>
-              <p className="mt-3 text-xs text-brand-cream/35" dir="ltr">
+              <p className="mt-3 text-xs text-ink-faint" dir="ltr">
                 {provider} · {isInOrder ? `Priority #${ordered.indexOf(provider) + 1}` : provider === "template" ? "Fallback" : "Not in priority order"}
               </p>
             </article>
@@ -108,7 +108,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
       <section className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold text-brand-gold">ترتيب المحاولة الحالي</h2>
-          <span className="text-xs text-brand-cream/35">من إعدادات الخادم</span>
+          <span className="text-xs text-ink-faint">من إعدادات الخادم</span>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2" dir="ltr">
           {ordered.map((provider, index) => (
@@ -121,9 +121,9 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
           </span>
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-black/20 p-3"><p className="text-xs text-brand-cream/35">إعادة المحاولة القصوى</p><p className="mt-1 text-lg font-semibold text-brand-cream">{config.maxRetries}</p></div>
-          <div className="rounded-xl bg-black/20 p-3"><p className="text-xs text-brand-cream/35">اعتبار الطلب عالقًا بعد</p><p className="mt-1 text-lg font-semibold text-brand-cream">{config.staleAfterMinutes} دقيقة</p></div>
-          <div className="rounded-xl bg-black/20 p-3"><p className="text-xs text-brand-cream/35">مدة الفيديو الافتراضية</p><p className="mt-1 text-lg font-semibold text-brand-cream">{config.defaultDuration} ثانية</p></div>
+          <div className="rounded-xl bg-black/20 p-3"><p className="text-xs text-ink-faint">إعادة المحاولة القصوى</p><p className="mt-1 text-lg font-semibold text-brand-cream">{config.maxRetries}</p></div>
+          <div className="rounded-xl bg-black/20 p-3"><p className="text-xs text-ink-faint">اعتبار الطلب عالقًا بعد</p><p className="mt-1 text-lg font-semibold text-brand-cream">{config.staleAfterMinutes} دقيقة</p></div>
+          <div className="rounded-xl bg-black/20 p-3"><p className="text-xs text-ink-faint">مدة الفيديو الافتراضية</p><p className="mt-1 text-lg font-semibold text-brand-cream">{config.defaultDuration} ثانية</p></div>
         </div>
       </section>
 

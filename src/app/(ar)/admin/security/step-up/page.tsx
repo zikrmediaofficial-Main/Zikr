@@ -20,7 +20,7 @@ export default async function AdminStepUpPage({ searchParams }: { searchParams: 
   return (
     <Container className="py-16 max-w-xl" dir="rtl">
       <section className="rounded-3xl border border-brand-gold/15 bg-black/20 p-6 md:p-8">
-        <p className="text-xs tracking-[0.2em] text-brand-cream/30">STEP-UP AUTHENTICATION</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">STEP-UP AUTHENTICATION</p>
         <h1 className="mt-2 text-2xl font-bold text-brand-gold">
           {mfaRequired ? "تحقق إضافي مطلوب" : "التحقق الإضافي غير مفعّل"}
         </h1>

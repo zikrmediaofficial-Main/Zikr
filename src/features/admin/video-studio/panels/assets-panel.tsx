@@ -14,7 +14,7 @@ export default async function AssetsPanel() {
   return (
     <div className="space-y-7 text-right" dir="rtl">
       <header className="space-y-3">
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">VIDEO FACTORY / ASSET RIGHTS</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">VIDEO FACTORY / ASSET RIGHTS</p>
         <h2 className="text-2xl font-bold text-brand-gold">الأصول وحقوق الاستخدام</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           هذه الصفحة تعرض سجل الأصول المحلية وبيانات الجمهور والموضوع والمصدر والحقوق. أصول المستودع المحلية هي أعمال أصلية مملوكة لـ ZIKR بتأكيد المالك.
