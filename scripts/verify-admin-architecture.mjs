@@ -44,12 +44,10 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/video/requests", "طلبات الفيديو والطابور", "video.manage"],
     ["/admin/video/studio", "استوديو الفيديو", "video.manage"],
     ["/admin/video/studio/curated", "المحتوى الموثق للفيديو", "video.manage"],
-    ["/admin/video/sources", "مصادر الفيديو", "video.manage"],
-    ["/admin/video/scripts", "نصوص السرد", "video.manage"],
-    ["/admin/video/voices", "الأصوات", "video.manage"],
-    ["/admin/video/visuals", "العناصر المرئية", "video.manage"],
+    ["/admin/video/clips", "مكتبة المقاطع الجاهزة", "video.manage"],
     ["/admin/video/templates", "استوديو القوالب", "video.manage"],
     ["/admin/video/qa", "ضبط الجودة", "video.manage"],
+    ["/admin/video/performance", "أداء الهوك", "video.manage"],
   ],
   "الوسائط والذاكرة": [
     ["/admin/memory", "مكتبة الوسائط والذاكرة", "media.manage"],
@@ -209,12 +207,10 @@ for (const canonicalPath of [
   "src/app/(ar)/admin/video/requests/page.tsx",
   "src/app/(ar)/admin/video/studio/page.tsx",
   "src/app/(ar)/admin/video/studio/curated/page.tsx",
-  "src/app/(ar)/admin/video/sources/page.tsx",
-  "src/app/(ar)/admin/video/scripts/page.tsx",
-  "src/app/(ar)/admin/video/voices/page.tsx",
-  "src/app/(ar)/admin/video/visuals/page.tsx",
+  "src/app/(ar)/admin/video/clips/page.tsx",
   "src/app/(ar)/admin/video/templates/page.tsx",
   "src/app/(ar)/admin/video/qa/page.tsx",
+  "src/app/(ar)/admin/video/performance/page.tsx",
 ]) {
   const page = read(canonicalPath);
   if (/\bredirect\(/.test(page)) failures.push("canonical video route must render directly: " + canonicalPath);

@@ -1,6 +1,4 @@
-import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
-import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import {
   VIDEO_ASSET_RIGHTS_REGISTRY,
@@ -8,21 +6,16 @@ import {
 } from "@/features/videos/services/video-asset-registry";
 import { VIDEO_TEMPLATE_ASSETS } from "@/features/videos/services/template-config";
 
-export const dynamic = "force-dynamic";
-
-export default async function VideoAssetRightsPage() {
+export default async function AssetsPanel() {
   await requireAdminPermission("video.manage");
   const summary = getVideoAssetRightsSummary();
   const assets = VIDEO_TEMPLATE_ASSETS.map((assetKey) => VIDEO_ASSET_RIGHTS_REGISTRY[assetKey]);
 
   return (
-    <Container className="space-y-8 py-10 text-right" dir="rtl">
+    <div className="space-y-7 text-right" dir="rtl">
       <header className="space-y-3">
-        <Link href="/admin/video/visuals" className="text-xs text-brand-gold/60 hover:text-brand-gold">
-          ← العودة إلى سياسة المرئيات
-        </Link>
         <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">VIDEO FACTORY / ASSET RIGHTS</p>
-        <h1 className="text-3xl font-bold text-brand-gold">سجل الأصول المرئية وحقوق الاستخدام</h1>
+        <h2 className="text-2xl font-bold text-brand-gold">الأصول وحقوق الاستخدام</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           هذه الصفحة تعرض سجل الأصول المحلية وبيانات الجمهور والموضوع والمصدر والحقوق. أصول المستودع المحلية هي أعمال أصلية مملوكة لـ ZIKR بتأكيد المالك.
           يسمح بها للمعاينة والنشر العام والاجتماعي. أما الأصول الخارجية أو المولدة (مخزون، تنزيل، Flow، HF) فلا تُستخدم علنًا إلا بعد توثيق الترخيص والدليل والمراجع وتاريخ المراجعة.
@@ -92,6 +85,6 @@ export default async function VideoAssetRightsPage() {
           </article>
         ))}
       </section>
-    </Container>
+    </div>
   );
 }

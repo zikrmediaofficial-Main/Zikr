@@ -130,8 +130,10 @@ const adminSettingsRegistry = readFileSync(
   resolve(process.cwd(), "src/features/admin/config/settings-registry.ts"),
   "utf8",
 );
-const videoVisualsPage = readFileSync(
-  resolve(process.cwd(), "src/app/(ar)/admin/video/visuals/page.tsx"),
+// The custom-space form moved into the studio's visuals panel when the five
+// video doors became panels; the system.manage gate had to move with it.
+const videoVisualsPanel = readFileSync(
+  resolve(process.cwd(), "src/features/admin/video-studio/panels/visuals-panel.tsx"),
   "utf8",
 );
 
@@ -560,11 +562,11 @@ const customSpacesAction = systemActions.match(
 )?.[0] ?? "";
 assert.match(
   customSpacesAction,
-  /requireAdminStepUp\("system\.manage", "\/admin\/video\/visuals"\)/,
+  /requireAdminStepUp\("system\.manage", "\/admin\/video\/studio\?panel=visuals"\)/,
   "custom Hugging Face Space configuration must require system-level permission and MFA step-up",
 );
 assert.match(customSpacesAction, /permission: "system\.manage"/);
-assert.match(videoVisualsPage, /hasAdminPermission\(admin\.role, "system\.manage"\)/);
+assert.match(videoVisualsPanel, /hasAdminPermission\(admin\.role, "system\.manage"\)/);
 
 
 const saveVideoAutomationAction = systemActions.match(

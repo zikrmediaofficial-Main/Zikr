@@ -13,7 +13,8 @@ const facebookPosts = read("src/features/social/services/facebook-public-posts.t
 const mediaRoute = read("src/app/api/admin/media/route.ts");
 const mediaClient = read("src/app/(ar)/admin/media/media-client.tsx");
 
-const videoSourcesPage = read("src/app/(ar)/admin/video/sources/page.tsx");
+// Sources is a panel on the studio page now; the inventory contract moved with it.
+const videoSourcesPage = read("src/features/admin/video-studio/panels/sources-panel.tsx");
 const videoSourcesLogo = read("src/features/admin/video-sources/components/source-logo.tsx");
 const youtubeSocialClient = read("src/app/(ar)/admin/social/social-client.tsx");
 const videoRequestApi = read("src/app/api/admin/videos/route.ts");

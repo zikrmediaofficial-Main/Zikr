@@ -248,12 +248,11 @@ const hub = read("src/app/(ar)/admin/video/page.tsx");
 for (const [href, route] of [
   ["/admin/video/requests", "src/app/(ar)/admin/video/requests/page.tsx"],
   ["/admin/video/studio", "src/app/(ar)/admin/video/studio/page.tsx"],
-  ["/admin/video/sources", "src/app/(ar)/admin/video/sources/page.tsx"],
-  ["/admin/video/scripts", "src/app/(ar)/admin/video/scripts/page.tsx"],
-  ["/admin/video/voices", "src/app/(ar)/admin/video/voices/page.tsx"],
-  ["/admin/video/visuals", "src/app/(ar)/admin/video/visuals/page.tsx"],
+  ["/admin/video/studio/curated", "src/app/(ar)/admin/video/studio/curated/page.tsx"],
+  ["/admin/video/clips", "src/app/(ar)/admin/video/clips/page.tsx"],
   ["/admin/video/templates", "src/app/(ar)/admin/video/templates/page.tsx"],
   ["/admin/video/qa", "src/app/(ar)/admin/video/qa/page.tsx"],
+  ["/admin/video/performance", "src/app/(ar)/admin/video/performance/page.tsx"],
 ]) {
   if (!hub.includes(href)) failures.push(`Canonical Video Hub destination is missing: ${href}`);
   read(route);
@@ -314,6 +313,21 @@ for (const adminPage of [
 const client = read("src/features/admin/video-studio/components/admin-video-studio-client.tsx");
 if (client.includes("SUPABASE_SERVICE_ROLE_KEY") || client.includes("createAdminClient")) failures.push("AI video client must not contain service-role access");
 const studioClientRoute = read("src/app/(ar)/admin/video/studio/page.tsx");
+for (const [panelId, modulePath] of [
+  ["sources", "@/features/admin/video-studio/panels/sources-panel"],
+  ["scripts", "@/features/admin/video-studio/panels/scripts-panel"],
+  ["voices", "@/features/admin/video-studio/panels/voices-panel"],
+  ["visuals", "@/features/admin/video-studio/panels/visuals-panel"],
+  ["assets", "@/features/admin/video-studio/panels/assets-panel"],
+]) {
+  if (!studioClientRoute.includes(modulePath)) {
+    failures.push(`Video Studio must mount the ${panelId} panel from feature ownership: ${modulePath}`);
+  }
+  if (!studioClientRoute.includes(`id: "${panelId}"`)) {
+    failures.push(`Video Studio panel tab is missing its id: ${panelId}`);
+  }
+}
+if (!studioClientRoute.includes('id: "create"')) failures.push("Video Studio must keep the creation panel as the first tab");
 if (!studioClientRoute.includes('@/features/admin/video-studio/components/admin-video-studio-client')) failures.push("Video Studio must import its client from feature ownership");
 if (!canonicalQueue.includes('@/features/admin/video-requests/components/admin-video-requests-client')) failures.push("Video Requests page must import its client from feature ownership");
 if (existsSync("src/app/(ar)/admin/ai-video/ai-video-client.tsx")) failures.push("Legacy AI video client must be moved out of app route folders");
@@ -421,9 +435,9 @@ if (!socialPublishing.includes("hasVideoApprovalForQueueItem(item)") ||
 }
 if (!worker.includes("!isTemplatePreview &&") || !worker.includes("!boundTemplate &&")) failures.push("pinned template renders must not be handed to external video providers");
 for (const [path, destinations] of [
-  ["src/app/(ar)/admin/audio/tts/page.tsx", ["/admin/video/voices", "/admin/video/scripts"]],
-  ["src/app/(ar)/admin/audio/quran/page.tsx", ["/admin/video/voices"]],
-  ["src/app/(ar)/admin/automation/page.tsx", ["/admin/video/voices", "/admin/video/scripts", "/admin/video/qa"]],
+  ["src/app/(ar)/admin/audio/tts/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts"]],
+  ["src/app/(ar)/admin/audio/quran/page.tsx", ["/admin/video/studio?panel=voices"]],
+  ["src/app/(ar)/admin/automation/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts", "/admin/video/qa"]],
 ]) {
   const source = read(path);
   if (source.includes("/admin/video-factory/")) failures.push(`${path} still links into the legacy video-factory tree`);
@@ -439,10 +453,7 @@ for (const route of [
   "/admin/video/requests",
   "/admin/video/studio",
   "/admin/video/studio/curated",
-  "/admin/video/sources",
-  "/admin/video/scripts",
-  "/admin/video/voices",
-  "/admin/video/visuals",
+  "/admin/video/clips",
   "/admin/video/templates",
   "/admin/video/qa",
   "/data-deletion",
