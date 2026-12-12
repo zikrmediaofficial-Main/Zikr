@@ -13,10 +13,11 @@
  * loads - no assets, no retries, no crawling. The quota it spends is the reason it is this
  * small: a guard has to be cheaper than the defect it prevents.
  *
- * The default base is the Worker's own hostname, not the public domain: the public domain
- * sits behind Bot Fight Mode, which answers a runner with a challenge page, and a guard that
- * measures a challenge page reports clean while the site is broken (the nightly contrast job
- * learned that on its first attempt).
+ * The default base is the canonical public host, and every request carries the CI header the
+ * zone's custom ruleset skips on. The workers.dev mirror this used to measure was turned off,
+ * and a guard pointed at a host that no longer serves the app measures a 404: the nightly
+ * contrast job once reported four elements on every page and called them clean. A base that
+ * does not serve the app is a failed check, never a quiet pass.
  *
  *   node scripts/verify-live-chrome.mjs                       # production
  *   node scripts/verify-live-chrome.mjs --base http://localhost:3100
@@ -30,10 +31,23 @@ function arg(name, fallback) {
   return i >= 0 ? process.argv[i + 1] : fallback;
 }
 
-const BASE = (arg("base", process.env.LIVE_BASE_URL ?? "https://zikr.mediaofficial.workers.dev")).replace(/\/$/, "");
+const BASE = (arg("base", process.env.LIVE_BASE_URL ?? "https://zikrmediaofficial.dpdns.org")).replace(/\/$/, "");
 const WIDTH = 390;
 const HEIGHT = 844;
 const ARABIC = /[\u0600-\u06FF]/;
+
+/**
+ * The canonical host is the only host now: the workers.dev mirror was turned off, so the old
+ * default measured a 404 and reported it as a page that did not render (or, worse, as clean).
+ * The zone challenges scripted clients, so every request carries the header its custom
+ * ruleset skips on. Without the token the guard still runs, and fails loudly on the challenge
+ * page rather than pretending to have measured the site.
+ */
+const CI_HEADER = "x-zikr-ci-smoke";
+const CI_TOKEN = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
+if (!CI_TOKEN && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(BASE)) {
+  console.warn(`warn  ZIKR_CI_SMOKE_TOKEN is not set; ${BASE} will answer with a challenge page`);
+}
 
 const failures = [];
 function check(name, ok, detail) {
@@ -42,7 +56,11 @@ function check(name, ok, detail) {
 }
 
 const browser = await chromium.launch();
-const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
+const context = await browser.newContext({
+  viewport: { width: WIDTH, height: HEIGHT },
+  deviceScaleFactor: 1,
+  ...(CI_TOKEN ? { extraHTTPHeaders: { [CI_HEADER]: CI_TOKEN } } : {}),
+});
 const page = await context.newPage();
 
 // The install banner only mounts when the browser offers an install prompt, which a headless

@@ -131,10 +131,11 @@ export default async function HomePage() {
   const showDailyTools = homepageSetting?.showDailyTools !== false;
   const showDailyVerse = homepageSetting?.showDailyVerse !== false && isSectionVisible('/quran');
   const showFeaturedVideos = isSectionVisible('/videos');
-  const homeTitle =
-    !isEnglish && homepageSetting?.title?.trim()
-      ? homepageSetting.title.trim()
-      : 'ذِكرٌ';
+  // The Arabic heading is the brand in Arabic. An English reader gets the brand in Latin:
+  // serving «ذِكرٌ» as the H1 of an English page was the audit's first home-page defect.
+  const homeTitle = isEnglish
+    ? 'ZIKR'
+    : homepageSetting?.title?.trim() || 'ذِكرٌ';
   const homeBody =
     !isEnglish && homepageSetting?.body?.trim()
       ? homepageSetting.body.trim()
