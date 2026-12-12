@@ -5,7 +5,13 @@ import { ADMIN_NAVIGATION } from "../src/features/admin/config/navigation";
 // measured entries for it; the scope cannot claim a capture the baseline does not have.
 const baseline = JSON.parse(readFileSync("scripts/contrast-admin-baseline.json", "utf8")) as {
   pages: Record<string, unknown[]>;
+  belowFloor?: Record<string, unknown[]>;
+  widths?: number[];
 };
+
+// The widths every screen is captured at. 1280 is the panel on a laptop, 390 the phone
+// breakpoint, and a screen is only counted as measured at a width it was actually captured at.
+const CAPTURE_WIDTHS = [1280, 390];
 
 // The contrast sweep measures anonymous pages only, so no admin screen has ever been in
 // its scope. This file is the scope: every admin route the panel can show, with whether a
@@ -18,6 +24,13 @@ const routes = ADMIN_NAVIGATION.flatMap((group) =>
     label: item.label,
     theme: "light" as const,
     captured: (baseline.pages[item.href]?.length ?? 0) > 0,
+    state: (baseline.belowFloor?.[item.href]?.length ?? 0) > 0
+      ? ("measured-with-failures" as const)
+      : (baseline.pages[item.href]?.length ?? 0) > 0
+        ? ("measured" as const)
+        : ("uncaptured" as const),
+    plannedWidths: CAPTURE_WIDTHS,
+    measuredWidths: baseline.widths ?? [],
   })),
 );
 

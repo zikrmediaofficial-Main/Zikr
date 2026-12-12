@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+/**
+ * Turn signed-in admin captures into the contrast baseline.
+ *
+ * Why this exists: every admin route answers the login page to an anonymous visitor, so the
+ * sweep in contrast-sweep.mjs cannot reach one of them. The captures therefore come from a
+ * signed-in browser the agent drives, and this script is the one place that decides what they
+ * mean: it measures each box with the shared contrast-pixels.mjs arithmetic, refuses to record
+ * anything below the floor, and refuses the whole run when the page it was given is not the app.
+ *
+ * Usage:
+ *   node scripts/contrast-admin-capture.mjs --captures captures.jsonl \
+ *     --baseline scripts/contrast-admin-baseline.json --json-out scripts/contrast-admin-captures.json
+ *
+ * captures.jsonl, one JSON object per line:
+ *   { "route": "/admin/health", "width": 1280, "image": "/downloads/x.png", "status": 200,
+ *     "pageTitle": "...", "pageText": "first few hundred characters of the page",
+ *     "boxes": [{ "label": "...", "text": "...", "x": 0, "y": 0, "w": 0, "h": 0 }] }
+ *
+ * A capture is refused, and the run stops, when the page is not the admin app. On 2026-12-12 the
+ * panel answered Cloudflare Error 1027 ("temporarily rate limited") for every route, and a pass
+ * that captured sixty-four identical error pages would have written a defect sweep that measured
+ * Cloudflare instead of the panel. That is what the preflight below is for.
+ */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+
+import { PNG } from "pngjs";
+
+import { measureBox } from "./contrast-pixels.mjs";
+
+function arg(name, fallback) {
+  const index = process.argv.indexOf("--" + name);
+  return index >= 0 ? process.argv[index + 1] : fallback;
+}
+
+const CAPTURES = arg("captures");
+const BASELINE = arg("baseline", "scripts/contrast-admin-baseline.json");
+const JSON_OUT = arg("json-out", "scripts/contrast-admin-captures.json");
+const FLOOR = Number(arg("floor", process.env.ADMIN_CONTRAST_FLOOR ?? "4.5"));
+
+if (!CAPTURES || !existsSync(CAPTURES)) {
+  console.error("[contrast:capture] need --captures pointing at the captures JSONL");
+  process.exit(2);
+}
+
+// A page that is not the app: the rate-limit page, a block page, a login redirect, an error.
+// Matched on the recorded title and text so the check runs before any pixel is trusted.
+const NOT_THE_APP = [
+  /Error 1027/i,
+  /temporarily rate limited/i,
+  /reached their plan limits/i,
+  /Access denied/i,
+  /Attention Required/i,
+  /Just a moment\.\.\./i,
+  /^\s*$/,
+];
+
+const records = readFileSync(CAPTURES, "utf8")
+  .split("\n")
+  .filter((line) => line.trim())
+  .map((line) => JSON.parse(line));
+
+const blocked = [];
+for (const record of records) {
+  const text = `${record.pageTitle ?? ""}\n${record.pageText ?? ""}`;
+  const reason = record.error
+    ? `capture error: ${record.error}`
+    : record.status && record.status !== 200
+      ? `status ${record.status}`
+      : NOT_THE_APP.some((pattern) => pattern.test(text))
+        ? "the page is not the admin app (rate limit, block, login or error page)"
+        : !Array.isArray(record.boxes) || record.boxes.length === 0
+          ? "the page reported no text boxes"
+          : null;
+  if (reason) blocked.push({ route: record.route, width: record.width, reason });
+}
+
+if (blocked.length) {
+  for (const item of blocked) console.error(`[contrast:capture] REFUSED ${item.route} @${item.width}: ${item.reason}`);
+  console.error(
+    `[contrast:capture] stopping: ${blocked.length} of ${records.length} captures are not the panel. ` +
+      "Nothing was written to the baseline. Check that the panel is serving before capturing again.",
+  );
+  process.exit(1);
+}
+
+const existing = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, "utf8")) : { pages: {} };
+const pages = { ...(existing.pages ?? {}) };
+const belowFloor = { ...(existing.belowFloor ?? {}) };
+const summary = [];
+
+for (const record of records) {
+  const image = record.image;
+  if (!image || !existsSync(image)) {
+    console.error(`[contrast:capture] ${record.route}: no image at ${image ?? "(none)"}`);
+    process.exit(1);
+  }
+  const png = PNG.sync.read(readFileSync(image));
+  const passing = [];
+  const failing = [];
+  for (const box of record.boxes) {
+    const sample = measureBox(png, box);
+    if (!sample) continue;
+    const entry = { label: box.label, text: box.text ?? "", ratio: Number(sample.ratio.toFixed(2)), fg: sample.fg, bg: sample.bg, width: record.width };
+    (entry.ratio < FLOOR ? failing : passing).push(entry);
+  }
+  // The baseline may not hold a number below the floor, so a screen with failures records its
+  // passing elements and lists the rest in belowFloor, where they are visible instead of absent.
+  if (passing.length) pages[record.route] = passing;
+  else delete pages[record.route];
+  if (failing.length) belowFloor[record.route] = failing;
+  else delete belowFloor[record.route];
+  summary.push({
+    route: record.route,
+    width: record.width,
+    measured: passing.length + failing.length,
+    belowFloor: failing.length,
+    lowest: passing.length || failing.length ? Math.min(...[...passing, ...failing].map((entry) => entry.ratio)) : null,
+    state: failing.length ? "measured-with-failures" : "clean",
+  });
+  console.log(
+    `[contrast:capture] ${record.route} @${record.width}px: ${passing.length + failing.length} boxes, ` +
+      `${failing.length} below ${FLOOR}:1 ${failing.length ? "(see belowFloor)" : "(clean)"}`,
+  );
+}
+
+writeFileSync(
+  BASELINE,
+  JSON.stringify(
+    {
+      ...existing,
+      floor: FLOOR,
+      note: existing.note,
+      widths: [...new Set(records.map((record) => record.width))].sort((a, b) => a - b),
+      pages,
+      belowFloor,
+    },
+    null,
+    2,
+  ) + "\n",
+);
+
+writeFileSync(
+  JSON_OUT,
+  JSON.stringify(
+    {
+      capturedAt: new Date().toISOString(),
+      floor: FLOOR,
+      note: "What each signed-in capture measured, per route and width. A route that is absent here was not captured; a route whose belowFloor is above zero measured real text under the floor and that text is named in contrast-admin-baseline.json.",
+      screens: summary,
+    },
+    null,
+    2,
+  ) + "\n",
+);
+
+const failing = summary.filter((screen) => screen.belowFloor > 0);
+console.log(`[contrast:capture] ${summary.length} screens: ${summary.length - failing.length} clean, ${failing.length} with text below ${FLOOR}:1`);
