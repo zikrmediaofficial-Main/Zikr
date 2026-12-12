@@ -63,6 +63,14 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 type Filter = "all" | "open" | "done" | "failed";
 
+type ServerStatusCounts = {
+  all: number;
+  open: number;
+  done: number;
+  failed: number;
+  includesHiddenAudience?: boolean;
+};
+
 const FILTERS: Array<{ id: Filter; label: string; statuses?: SavedVideoStatus[] }> = [
   { id: "all", label: "الكل" },
   { id: "open", label: "مسودات قيد العمل", statuses: ["pending", "processing", "retry_wait"] },
@@ -113,6 +121,9 @@ export default function SavedVideosPanel({
 }) {
   const [rows, setRows] = useState<SavedVideoRow[]>([]);
   const [total, setTotal] = useState<number | null>(null);
+  // Whole-queue counts from the server. The chips used to count the loaded page,
+  // which read "all (24)" while the queue held 71 and hid failures past page one.
+  const [statusCounts, setStatusCounts] = useState<ServerStatusCounts | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -130,6 +141,9 @@ export default function SavedVideosPanel({
           if (!response.ok) throw new Error(data.error || "تعذر تحميل الفيديوهات المحفوظة.");
           if (Array.isArray(data.requests)) setRows(data.requests as SavedVideoRow[]);
           if (typeof data.total === "number") setTotal(data.total);
+          if (data.statusCounts && typeof data.statusCounts.all === "number") {
+            setStatusCounts(data.statusCounts as ServerStatusCounts);
+          }
         })
         .catch(cause => {
           if (!signal.aborted)
@@ -148,7 +162,7 @@ export default function SavedVideosPanel({
     return () => controller.abort();
   }, [load, refreshKey, manualTick]);
 
-  const counts = useMemo(() => {
+  const loadedCounts = useMemo(() => {
     const tally: Record<Filter, number> = { all: rows.length, open: 0, done: 0, failed: 0 };
     for (const row of rows) {
       for (const item of FILTERS) {
@@ -157,6 +171,12 @@ export default function SavedVideosPanel({
     }
     return tally;
   }, [rows]);
+  // When the server could not count, the chips count the loaded page and say so,
+  // rather than presenting a page-sized number as the size of the queue.
+  const countsAreLoadedOnly = statusCounts === null;
+  const counts: Record<Filter, number> = statusCounts
+    ? { all: statusCounts.all, open: statusCounts.open, done: statusCounts.done, failed: statusCounts.failed }
+    : loadedCounts;
 
   const visible = useMemo(() => {
     const active = FILTERS.find(item => item.id === filter);
@@ -242,7 +262,7 @@ export default function SavedVideosPanel({
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-            {total !== null ? `${rows.length} من ${total}` : `${rows.length} طلبًا`}
+            {total !== null ? `يعرض ${rows.length} من ${total}` : `${rows.length} طلبًا`}
           </span>
           <button
             type="button"
@@ -278,7 +298,7 @@ export default function SavedVideosPanel({
                 color: active ? "var(--s-accent-strong)" : "var(--s-ink-soft)",
               }}
             >
-              {item.label} ({counts[item.id]})
+              {item.label} ({counts[item.id]}{countsAreLoadedOnly ? "+" : ""})
             </button>
           );
         })}
@@ -298,7 +318,11 @@ export default function SavedVideosPanel({
         <p className="mt-3 text-[12px]" style={{ color: "var(--s-ink-faint)" }}>
           {rows.length === 0
             ? "لا توجد فيديوهات محفوظة بعد. أول طلب ترسله سيظهر هنا."
-            : "لا يوجد فيديو في هذه الحالة."}
+            : total !== null && rows.length < total && (counts[filter] ?? 0) > 0
+              // The chip counts the whole queue but the panel holds one page, so an
+              // empty list here means "not on this page", not "none exist".
+              ? `لا يوجد من هذه الحالة في الصفحة المحمّلة (${rows.length} من ${total}). افتح الطابور الكامل للوصول إلى الباقي.`
+              : "لا يوجد فيديو في هذه الحالة."}
         </p>
       )}
 
