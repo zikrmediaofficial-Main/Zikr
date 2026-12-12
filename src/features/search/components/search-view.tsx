@@ -15,6 +15,31 @@ import type { PublicSearchResult } from '@/features/search/public-search-results
 const SUGGESTIONS = ['الفاتحة', 'الكهف', 'موسى', 'إبراهيم', 'الرحمن'];
 const SUGGESTIONS_EN = ['Al-Fatihah', 'Surah Al-Kahf', 'Prophet Musa', 'Prophet Ibrahim', 'Ar-Rahman'];
 
+/**
+ * The badge on a result, in the reader's language.
+ *
+ * The rows arrive with `labelAr` because the index stores the Arabic label, and the view
+ * rendered it as-is: an English reader got an Arabic badge over every result. The type is
+ * the stable thing, so the badge is chosen by type and the stored label is the fallback
+ * for a type we have not named yet.
+ */
+const TYPE_LABELS_EN: Record<string, string> = {
+  surah: "Surah",
+  ayah: "Verse",
+  hadith: "Hadith",
+  dua: "Dua",
+  story: "Story",
+  article: "Article",
+  content: "Library",
+  prophet: "Prophet",
+  companion: "Companion",
+  scholar: "Scholar",
+};
+
+function resultLabel(result: PublicSearchResult, english: boolean): string {
+  return english ? (TYPE_LABELS_EN[result.type] ?? result.labelAr) : result.labelAr;
+}
+
 const LABELS = {
   ar: {
     title: 'بحث شامل',
@@ -135,12 +160,17 @@ export function SearchView({ query, results }: { query: string; results: PublicS
       {results.length > 0 && (
         <section className="space-y-4" aria-live="polite">
           <p className="text-sm font-bold text-brand-cream/70">{copy.results(results.length)}</p>
+          {isEnglish && (
+            <p className="text-xs leading-6 text-brand-cream/50">
+              Qur&apos;an verses appear in Arabic. Open a verse to read its translation.
+            </p>
+          )}
           <div className="grid gap-3">
             {results.map((result) => (
               <Link key={`${result.type}-${result.id}`} href={result.href}>
                 <Card className="p-5 flex items-center gap-4 hover:border-brand-gold/50 cursor-pointer transition-all">
                   <Badge variant="outline" className="shrink-0 border-brand-gold/60 bg-brand-gold/15 text-xs text-brand-gold">
-                    {result.labelAr}
+                    {resultLabel(result, isEnglish)}
                   </Badge>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-brand-cream truncate">{result.title}</h3>
