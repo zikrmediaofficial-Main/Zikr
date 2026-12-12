@@ -14,11 +14,14 @@
     // prerender at build. These two settings say explicitly what should happen: the
     // asset layer answers a request it has a file for, and extensionless URLs map to
     // the .html file the extraction writes.
-    // A list, not a boolean: the Worker runs first only for the API and the admin
-    // surface, and the asset layer answers everything else. The boolean `false` was
-    // inert here because the public hostname is a Workers Custom Domain, which sends
-    // every request into the Worker; this states the boundary the platform can act on.
-    "run_worker_first": ["/api/*", "/admin/*"],
+    // The list form is refused by @opennextjs/cloudflare at build time: when
+    // run_worker_first is enabled it requires html_handling "none", and it says why -
+    // "Next.js only serves public files at their exact path, other values would allow
+    // bypassing the middleware". With html_handling none, an extensionless URL cannot
+    // map to the .html the extraction writes, so the list form cannot deliver HTML from
+    // the asset layer under this adapter at all. Reverted to the shape that builds; the
+    // serving model itself is the gate and the answer to it is a separate static entry.
+    "run_worker_first": false,
     "html_handling": "auto-trailing-slash"
   },
   // The runtime env needs the project URL under its own name. Code that resolves secrets
