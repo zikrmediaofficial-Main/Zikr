@@ -139,7 +139,7 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
         // Scheduled content is not published yet, and a lastmod in the future is
         // invalid: a crawler that sees one discards lastmod for the whole document.
         .filter((item) => (item.body_ar?.trim().length ?? 0) >= 600 && (!item.published_at || new Date(item.published_at) <= new Date()))
-        .map((item) => route(`/content/${item.slug}`, {
+        .map((item) => route(`/library/knowledge/${item.slug}`, {
           ...(item.published_at ? { lastModified: new Date(item.published_at) } : {}),
           changeFrequency: "monthly",
           priority: 0.6,

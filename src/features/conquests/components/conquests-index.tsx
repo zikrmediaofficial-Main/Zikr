@@ -41,7 +41,7 @@ export async function ConquestsIndex() {
                       {conquest.name_ar}
                     </h2>
                     {conquest.date_hijri && (
-                      <p className="text-xs text-emerald-200">
+                      <p className="text-xs font-medium text-brand-emerald">
                         {conquest.date_hijri}
                       </p>
                     )}

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 import { pageMetadata } from "@/lib/site";
 import {

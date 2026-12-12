@@ -24,7 +24,7 @@ const requiredContracts = [
   ["The Arabic loading shell must not count as completed content", "جاري تحميل المحتوى القرآني"],
   ["Rendered body content must be validated separately", "check.expectedContent && !check.expectedContent.test(extractText(body))"],
   ["A short published dua gets a detail-page production smoke check", 'path: "/dua/zikr-dua-expansion-14"'],
-  ["Published article detail fallback is covered by production smoke", 'path: "/articles/how-to-read-hadith-carefully"'],
+  ["Published article detail fallback is covered by production smoke", 'path: "/library/how-to-read-hadith-carefully"'],
 ];
 
 for (const [description, token] of requiredContracts) {

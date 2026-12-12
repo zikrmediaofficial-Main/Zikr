@@ -133,9 +133,24 @@ export const SITE_CATALOG: CatalogGroup[] = [
 
 export const CATALOG_ITEMS = SITE_CATALOG.flatMap(group => group.items);
 
+// Persist the original section IDs when a public URL moves. They are preference
+// keys, not URLs. Keep the two library shelves independent: the former article
+// index uses "articles"; the former library index still uses "library".
+const SECTION_IDS_BY_ROUTE: Readonly<Record<string, string>> = {
+  '/library': 'articles',
+  '/library/knowledge': 'library',
+  '/battles/conquests': 'conquests',
+  '/wird/memorization': 'memorization',
+  '/wird/plan': 'plans',
+  '/tawasheeh/poetry': 'poetry',
+};
+
 export function getCatalogItemKey(href: string): string {
-  return href.split('/').filter(Boolean).join('-');
+  return SECTION_IDS_BY_ROUTE[href] ?? href.split('/').filter(Boolean).join('-');
 }
+
+// Moved shelves keep their own visibility, even when absent from the top-level tree.
+export const SECTION_SHELF_HREFS = Object.keys(SECTION_IDS_BY_ROUTE).filter((href) => href !== '/library');
 
 export function getCatalogItem(href: string): CatalogItem | undefined {
   return CATALOG_ITEMS.find(item => item.href === href);
