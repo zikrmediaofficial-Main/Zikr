@@ -69,6 +69,24 @@ function createFacadeTexture(): THREE.CanvasTexture {
       }
     }
   }
+  // Balconies above the ground floor live in the texture, not in geometry. At
+  // the distance a car sees an upper storey, a slab edge, a rail and the shadow
+  // under it read the same as the six triangles that used to be there, and this
+  // costs nothing at all. The geometry balconies stay on the bottom three
+  // floors, where the camera passes at eye height and the shadow falls on the
+  // pavement.
+  for (let row = 0; row < 3; row += 1) {
+    const y = 8 + row * 30;
+    context.fillStyle = "rgba(58,50,42,0.30)";
+    context.fillRect(0, y + 21, 128, 3.5);
+    context.fillStyle = "rgba(150,142,130,0.9)";
+    context.fillRect(0, y + 19.5, 128, 1.6);
+    context.fillStyle = "rgba(238,233,222,0.92)";
+    context.fillRect(0, y + 13.5, 128, 1.5);
+    context.fillStyle = "rgba(214,208,196,0.8)";
+    for (let x = 2; x < 128; x += 5) context.fillRect(x, y + 15, 1, 4.5);
+  }
+
   // Ground floor: shops, not windows. A dark shopfront with a sign band over it.
   context.fillStyle = "#4b4a46";
   context.fillRect(0, 104, 128, 24);
@@ -1513,10 +1531,12 @@ export function buildDistrictChunk(
   // a shopfront stays, clutter on a stretch with no shop on it goes.
   const CLUTTER_CAP = 140;
   if (clutterSpots.length > CLUTTER_CAP) {
-    const anchors = [
-      ...awnings.map((a) => ({ x: a.x, z: a.z })),
-      ...signSpots.map((spot) => ({ x: spot.x, z: spot.z })),
-    ];
+    // An awning is a shopfront. A sign is not: a pharmacy sign on a bare stretch
+    // of wall would pull clutter to a place with no shop under it, so signs are
+    // only the fallback when a district has no awnings at all.
+    const anchors = awnings.length
+      ? awnings.map((a) => ({ x: a.x, z: a.z }))
+      : signSpots.map((spot) => ({ x: spot.x, z: spot.z }));
     const distanceToShop = (spot: { x: number; z: number }): number => {
       let best = Number.POSITIVE_INFINITY;
       for (const anchor of anchors) {
