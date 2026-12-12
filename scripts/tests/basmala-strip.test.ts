@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  BASMALA_SKELETON,
+  BASMALA_SKELETONS,
   arabicSkeleton,
   countLeadingBasmalaWords,
   stripLeadingBasmala,
@@ -102,10 +102,18 @@ assert.equal(
   "the words must be in the Basmala's order"
 );
 
+// Rule: a transcript may spell the third word with a plain alef instead of a superscript one, and
+// it is still the Basmala.
+assert.equal(
+  countLeadingBasmalaWords("بسم الله الرحمن الرحيم".split(" ")),
+  4,
+  "a transcript without the superscript alef is still the Basmala"
+);
+
 // Rule: the counter used on a transcript agrees with the stripper, and counts 4 or nothing.
 assert.equal(
   countLeadingBasmalaWords(BASMALA.split(" ")),
-  BASMALA_SKELETON.length
+  BASMALA_SKELETONS.length
 );
 assert.equal(
   countLeadingBasmalaWords([...BASMALA.split(" "), ALIF_LAM_MEEM]),
@@ -115,7 +123,21 @@ assert.equal(countLeadingBasmalaWords(["بِسْمِ", "ٱللَّهِ"]), 0);
 assert.equal(countLeadingBasmalaWords([]), 0);
 
 // Rule: the skeleton is for comparison only, so it keeps the letters and drops the marks.
-assert.equal(arabicSkeleton("ٱلرَّحْمَٰنِ"), "الرحمن");
 assert.equal(arabicSkeleton("اللَّهِ"), "الله");
+
+// Rule: the superscript alef is a letter and is kept as one. Deleting it would make الكتاب and
+// الكتب the same word, which is the one difference a comparison must never lose. This holds even
+// though the two spellings count as one word either way.
+assert.equal(arabicSkeleton("ٱلْكِتَٰبُ"), "الكتاب");
+assert.equal(arabicSkeleton("ٱلْكُتُبُ"), "الكتب");
+assert.notEqual(
+  arabicSkeleton("ٱلْكِتَٰبُ"),
+  arabicSkeleton("ٱلْكُتُبُ"),
+  "the book and the books must not collapse into one skeleton"
+);
+assert.equal(arabicSkeleton("ٱلرَّحْمَٰنِ"), "الرحمان");
+
+// Rule: after alef maqsura the alef is not written, so it is not added.
+assert.equal(arabicSkeleton("مُوسَىٰ"), "موسى");
 
 console.log("basmala strip: rules hold");
