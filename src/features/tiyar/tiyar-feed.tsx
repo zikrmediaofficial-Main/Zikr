@@ -30,6 +30,8 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [playingId, setPlayingId] = useState<string | null>(null);
+  /** Cards whose media may load. Empty until a card is actually on screen. */
+  const [inView, setInView] = useState<Record<string, true>>({});
 
   const streamRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -64,7 +66,29 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
       { root, threshold: [0.6] },
     );
     cards.forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
+
+    /**
+     * Media is not requested until its card is on screen. No rootMargin on purpose: the
+     * point is that a reader who never reaches a card never pays for its image.
+     */
+    const media = new IntersectionObserver(
+      (entries) => {
+        const arrived = entries.filter((entry) => entry.isIntersecting).map((entry) => entry.target.getAttribute("data-card-id"));
+        if (!arrived.length) return;
+        setInView((prev) => {
+          const next = { ...prev };
+          for (const id of arrived) if (id) next[id] = true;
+          return next;
+        });
+      },
+      { root, threshold: 0.01 },
+    );
+    cards.forEach((card) => media.observe(card));
+
+    return () => {
+      observer.disconnect();
+      media.disconnect();
+    };
   }, [visible]);
 
   useEffect(() => {
@@ -152,16 +176,47 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
             >
               {(item.kind === "story" || item.kind === "battle") && (
                 <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className="card__bg" src={item.scene} alt="" aria-hidden="true" />
+                  {inView[item.id] ? (
+                    <picture>
+                      <source
+                        type="image/avif"
+                        srcSet={`${item.scene}-390.avif 390w, ${item.scene}-780.avif 780w`}
+                        sizes="(min-width: 900px) 900px, 100vw"
+                      />
+                      <source
+                        type="image/webp"
+                        srcSet={`${item.scene}-390.webp 390w, ${item.scene}-780.webp 780w`}
+                        sizes="(min-width: 900px) 900px, 100vw"
+                      />
+                      <img
+                        className="card__bg"
+                        src={`${item.scene}-390.webp`}
+                        alt=""
+                        aria-hidden="true"
+                        width={390}
+                        height={693}
+                        decoding="async"
+                      />
+                    </picture>
+                  ) : null}
                   <div className="card__scrim" />
                 </>
               )}
 
               {item.kind === "teaser" && (
                 <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className="card__poster" src={item.poster} alt="" aria-hidden="true" />
+                  {inView[item.id] ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      className="card__poster"
+                      src={item.poster}
+                      alt=""
+                      aria-hidden="true"
+                      width={780}
+                      height={1387}
+                      decoding="async"
+                    />
+                  ) : null}
                   <div className="card__scrim" />
                   <div className="card__badges">
                     <span className="card__badge">{clock(item.teaserSeconds)}</span>

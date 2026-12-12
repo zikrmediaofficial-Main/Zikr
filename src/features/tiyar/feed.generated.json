@@ -1,6 +1,6 @@
 {
   "generatedFrom": "public/offline-content/v1 (ayahs, surahs, duas, hadith, hadith_books, stories, battles)",
-  "generatedAt": "2026-12-12T23:41:13.095Z",
+  "generatedAt": "2026-12-12T23:50:32.746Z",
   "name": "تيار الذكر",
   "items": [
     {
@@ -20,7 +20,7 @@
       "title": "غزوة بدر الكبرى",
       "source": "من السيرة · غزوة موثّقة",
       "href": "/battles/badr",
-      "scene": "/clay-sets/set-06-rock-interior-73bcd2c0.png"
+      "scene": "/tiyar/scene/set-06"
     },
     {
       "id": "ayah-94-6",
@@ -76,7 +76,7 @@
       "title": "غزوة أحد",
       "source": "من السيرة · غزوة موثّقة",
       "href": "/battles/uhud",
-      "scene": "/clay-sets/set-09-night-camp-844a81d7.png"
+      "scene": "/tiyar/scene/set-09"
     },
     {
       "id": "ayah-3-139",
@@ -133,7 +133,7 @@
       "title": "رسالة قبل الفجر",
       "source": "حكاية من مكتبة ذكر",
       "href": "/stories/zikr-story-01",
-      "scene": "/clay-sets/set-01-night-sea-9deb30ef.png"
+      "scene": "/tiyar/scene/set-01"
     },
     {
       "id": "q-prayers-count",
@@ -206,7 +206,7 @@
       "title": "لقطة الشاشة",
       "source": "حكاية من مكتبة ذكر",
       "href": "/stories/zikr-story-03",
-      "scene": "/clay-sets/set-02-town-street-f8fa3beb.png"
+      "scene": "/tiyar/scene/set-02"
     },
     {
       "id": "story-3",
@@ -216,7 +216,7 @@
       "title": "كرسي والدته",
       "source": "حكاية من مكتبة ذكر",
       "href": "/stories/zikr-story-04",
-      "scene": "/clay-sets/set-03-town-gate-fe61aece.png"
+      "scene": "/tiyar/scene/set-03"
     },
     {
       "id": "teaser-friday-dua",
@@ -225,7 +225,7 @@
       "title": "دعاء الجمعة",
       "text": "دعاء الجمعة لليوم والتوفيق",
       "source": "مقطع ٠:١٥ من حلقة ٢:٠٧",
-      "poster": "https://res.cloudinary.com/dcuveyab9/video/upload/so_1.6/v1796942548/auto-friday-dua-2026-12-11-3-5115317f3c1ba64e.jpg",
+      "poster": "https://res.cloudinary.com/dcuveyab9/video/upload/f_auto,q_auto,w_780/so_1.6/v1796942548/auto-friday-dua-2026-12-11-3-5115317f3c1ba64e.jpg",
       "href": "https://www.youtube.com/watch?v=IvZuszCG9Lw",
       "external": true,
       "teaserSeconds": 15,

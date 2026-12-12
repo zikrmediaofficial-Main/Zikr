@@ -128,16 +128,12 @@ for (const marker of MATN_MARKERS) {
   if (hadithCards.length >= 2) break;
 }
 
-const scenePool = [
-  "set-01-night-sea-9deb30ef.png",
-  "set-02-town-street-f8fa3beb.png",
-  "set-03-town-gate-fe61aece.png",
-  "set-05-desert-valley-e7cbe495.png",
-  "set-06-rock-interior-73bcd2c0.png",
-  "set-09-night-camp-844a81d7.png",
-  "set-10-well-palms-e27cca58.png",
-  "set-11-trench-line-88fed223.png",
-];
+/**
+ * Scene ids, not scene files. public/tiyar/scene holds a 390 and a 780 wide AVIF and WebP
+ * of each, built once from the 2.1 MB clay PNGs: 25 KB instead of 2.1 MB for the card that
+ * shows it, served as a static asset with no image optimizer in the request path.
+ */
+const scenePool = ["set-01", "set-02", "set-03", "set-06", "set-09"];
 
 const storyCards = stories
   .filter((s) => s.content && s.content.length > 300)
@@ -152,7 +148,7 @@ const storyCards = stories
       title: clean(s.title),
       source: "حكاية من مكتبة ذكر",
       href: `/stories/${s.slug}`,
-      scene: `/clay-sets/${scenePool[i % scenePool.length]}`,
+      scene: `/tiyar/scene/${scenePool[i % scenePool.length]}`,
     };
   });
 
@@ -167,7 +163,7 @@ const battleCards = battles
     title: clean(b.name_ar),
     source: "من السيرة · غزوة موثّقة",
     href: `/battles/${b.slug}`,
-    scene: `/clay-sets/${scenePool[(i + 4) % scenePool.length]}`,
+    scene: `/tiyar/scene/${scenePool[(i + 3) % scenePool.length]}`,
   }));
 
 const RECITATIONS = [
@@ -202,7 +198,7 @@ const teaserCards = [
     text: "دعاء الجمعة لليوم والتوفيق",
     source: "مقطع ٠:١٥ من حلقة ٢:٠٧",
     poster:
-      "https://res.cloudinary.com/dcuveyab9/video/upload/so_1.6/v1796942548/auto-friday-dua-2026-12-11-3-5115317f3c1ba64e.jpg",
+      "https://res.cloudinary.com/dcuveyab9/video/upload/f_auto,q_auto,w_780/so_1.6/v1796942548/auto-friday-dua-2026-12-11-3-5115317f3c1ba64e.jpg",
     href: "https://www.youtube.com/watch?v=IvZuszCG9Lw",
     external: true,
     teaserSeconds: 15,
