@@ -232,8 +232,15 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
   const pathname = usePathname();
   const activeHref = getActiveHref(pathname, groups);
   const activeGroup = useMemo(() => groups.find((group) => group.items.some((item) => item.href === activeHref)) ?? groups[0], [activeHref, groups]);
+  // Collapsed by default. This used to open on the active group, so on a phone the
+  // first screen of every admin page was a menu instead of the page.
+  const [expanded, setExpanded] = useState(false);
   const [open, setOpen] = useState<string | null>(activeGroup?.group ?? null);
   const [mobileQuery, setMobileQuery] = useState("");
+  const activeItemLabel = useMemo(
+    () => groups.flatMap((group) => group.items).find((item) => item.href === activeHref)?.label ?? "اختر قسمًا",
+    [groups, activeHref],
+  );
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
   const filteredMobileGroups = useMemo(() => {
     if (!mobileQuery.trim()) return [];
@@ -248,40 +255,64 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
       if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (!target || target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      if (!mobileSearchInputRef.current || mobileSearchInputRef.current.getClientRects().length === 0) return;
       event.preventDefault();
-      mobileSearchInputRef.current?.focus();
+      // The field only exists while the panel is open, so open it first and then
+      // focus, still refusing to focus a field that is not on screen.
+      setExpanded(true);
+      window.setTimeout(() => {
+        if (!mobileSearchInputRef.current || mobileSearchInputRef.current.getClientRects().length === 0) return;
+        mobileSearchInputRef.current.focus();
+      }, 0);
     };
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
   return (
-    <nav className="border-b border-brand-gold/15 bg-black/30 px-3 py-2 lg:hidden" aria-label="التنقل السريع في لوحة الإدارة">
-      <div className="px-1 pb-2">
-        <label className="relative block">
-          <span className="sr-only">البحث في صفحات الإدارة على الهاتف</span>
-          <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/85" />
-          <input ref={mobileSearchInputRef} value={mobileQuery} onChange={(event) => setMobileQuery(event.target.value)} placeholder="ابحث في صفحات الإدارة..." aria-label="البحث في صفحات الإدارة" aria-keyshortcuts="/" autoComplete="off" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/85 focus:border-brand-gold/35" />
-          {mobileQuery ? <button type="button" onClick={() => setMobileQuery("")} aria-label="مسح بحث صفحات الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/85 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : null}
-        </label>
+    <nav className="border-b border-brand-gold/15 bg-black/30 lg:hidden" aria-label="التنقل السريع في لوحة الإدارة">
+      <div className="flex items-center gap-2 px-3 py-2" dir="rtl">
+        <button
+          type="button"
+          onClick={() => setExpanded((value) => !value)}
+          aria-expanded={expanded}
+          aria-controls="admin-mobile-panel"
+          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-brand-gold/15 bg-black/20 px-3 py-2 text-right text-sm text-brand-cream"
+        >
+          <span className="min-w-0 truncate">
+            <span className="text-brand-cream/70">أقسام الإدارة · </span>
+            <span className="font-semibold text-brand-gold">{activeItemLabel}</span>
+          </span>
+          <span aria-hidden="true" className={"shrink-0 text-brand-gold transition " + (expanded ? "rotate-180" : "")}>
+            ▾
+          </span>
+        </button>
+        <Link href="/" className="shrink-0 rounded-xl border border-brand-gold/25 px-3 py-2 text-xs text-brand-gold/80 transition hover:bg-brand-gold/5">عرض الموقع</Link>
       </div>
-      <div className="flex items-center gap-2" dir="rtl">
-        <label className="sr-only" htmlFor="admin-mobile-group">اختيار مجموعة الإدارة</label>
-        <select id="admin-mobile-group" aria-label="اختيار مجموعة الإدارة" value={open ?? ""} onChange={(event) => { setMobileQuery(""); setOpen(event.target.value || null); }} className="min-w-0 flex-1 rounded-xl border border-brand-gold/15 bg-black/30 px-3 py-3 text-sm text-brand-cream outline-none focus:border-brand-gold/40">
-          <option value="">اختر مجموعة الإدارة</option>
-          {groups.map((group) => <option key={group.key} value={group.group}>{group.group} ({group.items.length})</option>)}
-        </select>
-        <Link href="/" className="shrink-0 rounded-xl border border-brand-gold/25 px-3 py-3 text-xs text-brand-gold/80 transition hover:bg-brand-gold/5">عرض الموقع</Link>
-      </div>
-      {mobileQuery.trim() ? (
-        <div className="mt-2 space-y-3 rounded-xl border border-brand-gold/10 bg-black/20 p-2" role="region" aria-label="نتائج البحث في صفحات الإدارة">
-          {filteredMobileGroups.length ? filteredMobileGroups.map((group) => <section key={group.key}><GroupHeading group={group} /><div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{group.items.map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div></section>) : <p className="px-2 py-3 text-center text-xs text-brand-cream/85" role="status" dir="rtl">لا توجد صفحة مطابقة للبحث.</p>}
-        </div>
-      ) : open ? (
-        <div className="mt-2 rounded-xl border border-brand-gold/10 bg-black/20 p-2">
-          <div className="mb-2"><GroupHeading group={groups.find((group) => group.group === open) ?? groups[0]} /></div>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{(groups.find((group) => group.group === open)?.items ?? []).map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div>
+      {expanded ? (
+        <div id="admin-mobile-panel" className="space-y-2 px-3 pb-3">
+          <label className="relative block">
+            <span className="sr-only">البحث في صفحات الإدارة على الهاتف</span>
+            <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-brand-cream/65" />
+            <input ref={mobileSearchInputRef} value={mobileQuery} onChange={(event) => setMobileQuery(event.target.value)} placeholder="ابحث في صفحات الإدارة..." aria-label="البحث في صفحات الإدارة" aria-keyshortcuts="/" autoComplete="off" className="w-full rounded-xl border border-brand-gold/10 bg-black/20 py-2.5 pl-10 pr-10 text-sm text-brand-cream outline-none placeholder:text-brand-cream/65 focus:border-brand-gold/35" />
+            {mobileQuery ? <button type="button" onClick={() => setMobileQuery("")} aria-label="مسح بحث صفحات الإدارة" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-brand-cream/70 transition hover:bg-brand-gold/10 hover:text-brand-gold"><X size={14} aria-hidden="true" /></button> : null}
+          </label>
+          <div className="flex items-center gap-2" dir="rtl">
+            <label className="sr-only" htmlFor="admin-mobile-group">اختيار مجموعة الإدارة</label>
+            <select id="admin-mobile-group" aria-label="اختيار مجموعة الإدارة" value={open ?? ""} onChange={(event) => { setMobileQuery(""); setOpen(event.target.value || null); }} className="min-w-0 flex-1 rounded-xl border border-brand-gold/15 bg-black/30 px-3 py-3 text-sm text-brand-cream outline-none focus:border-brand-gold/40">
+              <option value="">اختر مجموعة الإدارة</option>
+              {groups.map((group) => <option key={group.key} value={group.group}>{group.group} ({group.items.length})</option>)}
+            </select>
+          </div>
+          {mobileQuery.trim() ? (
+            <div className="space-y-3 rounded-xl border border-brand-gold/10 bg-black/20 p-2" role="region" aria-label="نتائج البحث في صفحات الإدارة">
+              {filteredMobileGroups.length ? filteredMobileGroups.map((group) => <section key={group.key}><GroupHeading group={group} /><div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{group.items.map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div></section>) : <p className="px-2 py-3 text-center text-xs text-brand-cream/70" role="status" dir="rtl">لا توجد صفحة مطابقة للبحث.</p>}
+            </div>
+          ) : open ? (
+            <div className="rounded-xl border border-brand-gold/10 bg-black/20 p-2">
+              <div className="mb-2"><GroupHeading group={groups.find((group) => group.group === open) ?? groups[0]} /></div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{(groups.find((group) => group.group === open)?.items ?? []).map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </nav>

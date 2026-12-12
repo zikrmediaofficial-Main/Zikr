@@ -97,8 +97,8 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
             </Link>
           ))}
         </div>
-        <p className="text-xs text-brand-cream/40" dir="ltr">
-          Window: last {rangeDays} days from {data.periodStart.slice(0, 10)} · Generated {data.generatedAt.slice(0, 16).replace("T", " ")} UTC · cached up to 30s
+        <p className="text-xs text-brand-cream/40">
+          النطاق: آخر {rangeDays} يومًا من {data.periodStart.slice(0, 10)} · آخر توليد {data.generatedAt.slice(0, 16).replace("T", " ")} بتوقيت UTC · تُخزَّن النتيجة ٣٠ ثانية
         </p>
       </div>
 
