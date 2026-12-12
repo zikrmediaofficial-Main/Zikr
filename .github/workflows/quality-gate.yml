@@ -4,9 +4,12 @@ name: ZIKR Quality Gate
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # Every branch, not only main. On 12 December the pull_request event stopped
+  # firing altogether: two pushes to settings-hub at 00:24 and 00:25 UTC produced
+  # no run, while a hand dispatch on the same commit did. A branch whose gate
+  # never ran must not be able to report a green, and the cost of the duplicate
+  # run when both events do fire is minutes against a regression on main.
   push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
