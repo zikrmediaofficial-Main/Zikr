@@ -464,6 +464,10 @@ export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CitySce
   root.add(ground);
 
   let spawn = { x: 0, z: 0 };
+  // Two districts, not three. The camera looks down the street, so the third
+  // district is almost always the one behind the taxi, and on the straight
+  // Corniche it was the far city that the haze already hides. Dropping it is
+  // the one frame saving that costs nothing anyone can see.
   const streamer = new ChunkStreamer(graph, (id) => {
     const built = buildDistrictChunk(graph, id, { clearAround: { x: spawn.x, z: spawn.z, radius: 14 } });
     root.add(built.group);
@@ -475,7 +479,7 @@ export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CitySce
         built.dispose();
       },
     };
-  });
+  }, { maxResident: 2 });
 
   return {
     update(x: number, z: number) {
@@ -1353,7 +1357,9 @@ export function buildDistrictChunk(
       }
     }
   }
-  if (lots.length) {
+  const solidLots = lots.filter((lot) => !lot.plain);
+  const cardLots = lots.filter((lot) => lot.plain);
+  if (solidLots.length || cardLots.length) {
     const box = new THREE.BoxGeometry(1, 1, 1);
     box.translate(0, 0.5, 0);
     geometries.push(box);
@@ -1362,27 +1368,51 @@ export function buildDistrictChunk(
     textures.push(facade);
     const material = new THREE.MeshLambertMaterial({ map: facade });
     materials.push(material);
-    const mesh = new THREE.InstancedMesh(box, material, lots.length);
     const matrix = new THREE.Matrix4();
     const quat = new THREE.Quaternion();
     const pos = new THREE.Vector3();
     const scale = new THREE.Vector3();
     const colour = new THREE.Color();
     const up = new THREE.Vector3(0, 1, 0);
-    lots.forEach((lot, i) => {
-      pos.set(lot.x, 0, lot.z);
-      quat.setFromAxisAngle(up, -lot.rot);
-      scale.set(lot.w, lot.h, lot.d);
-      matrix.compose(pos, quat, scale);
-      mesh.setMatrixAt(i, matrix);
+    const tint = (i: number, mesh: THREE.InstancedMesh) => {
       colour.setHex(PALETTE[Math.floor(rand() * PALETTE.length)]);
-      const shade = 0.9 + rand() * 0.2;
-      colour.multiplyScalar(shade);
+      colour.multiplyScalar(0.9 + rand() * 0.2);
       mesh.setColorAt(i, colour);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    add(mesh, lots.length * 12);
+    };
+    if (solidLots.length) {
+      const mesh = new THREE.InstancedMesh(box, material, solidLots.length);
+      solidLots.forEach((lot, i) => {
+        pos.set(lot.x, 0, lot.z);
+        quat.setFromAxisAngle(up, -lot.rot);
+        scale.set(lot.w, lot.h, lot.d);
+        matrix.compose(pos, quat, scale);
+        mesh.setMatrixAt(i, matrix);
+        tint(i, mesh);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      add(mesh, solidLots.length * 12);
+    }
+    if (cardLots.length) {
+      // The plain units on a boundary kerb are a skyline, not a building anyone
+      // walks past: one facade card at the front line does the job of a box for
+      // a tenth of the triangles, and it is one extra draw for the whole city.
+      const card = new THREE.PlaneGeometry(1, 1);
+      card.translate(0, 0.5, 0);
+      geometries.push(card);
+      const mesh = new THREE.InstancedMesh(card, material, cardLots.length);
+      cardLots.forEach((lot, i) => {
+        pos.set(lot.x + lot.fx * (lot.d / 2), 0, lot.z + lot.fz * (lot.d / 2));
+        quat.setFromAxisAngle(up, Math.atan2(lot.fx, lot.fz));
+        scale.set(lot.w, lot.h, 1);
+        matrix.compose(pos, quat, scale);
+        mesh.setMatrixAt(i, matrix);
+        tint(i, mesh);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      add(mesh, cardLots.length * 2);
+    }
   }
 
 
@@ -1857,7 +1887,7 @@ export function buildDistrictChunk(
     }
     trunk.computeVertexNormals();
     const fronds = new MeshBuilder();
-    const FRONDS = 8;
+    const FRONDS = 12;
     for (let i = 0; i < FRONDS; i += 1) {
       const angle = (i / FRONDS) * Math.PI * 2 + 0.22;
       const dx = Math.cos(angle);
@@ -1865,9 +1895,9 @@ export function buildDistrictChunk(
       const px = -dz;
       const pz = dx;
       const base = 0.35;
-      const reach = 2.9;
+      const reach = 3.05;
       const drop = 1.45;
-      const wide = 0.42;
+      const wide = 0.54;
       fronds.quadUVs(
         [LEAN + dx * base - px * wide, TRUNK_H, dz * base - pz * wide],
         [LEAN + dx * base + px * wide, TRUNK_H, dz * base + pz * wide],
