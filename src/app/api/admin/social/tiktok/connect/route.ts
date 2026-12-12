@@ -24,7 +24,12 @@ export async function GET(request: Request) {
     );
   }
   const origin = new URL(request.url).origin;
-  const state = signState(clientSecret, newStateNonce());
+  // The admin who pressed the button travels inside the signed state. The
+  // callback lives on the public Worker and has no admin session, so without
+  // this it has no one to record as the person who connected the account, and
+  // the credential save failed on a uuid column the moment a real account was
+  // authorised.
+  const state = signState(clientSecret, `${auth.profile.id}.${newStateNonce()}`);
   const url = buildAuthorizeUrl({
     clientKey,
     redirectUri: tiktokRedirectUri(origin),
