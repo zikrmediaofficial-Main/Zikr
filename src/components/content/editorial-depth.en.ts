@@ -85,7 +85,7 @@ const CONTENT: Record<string, EnglishEditorialPage> = {
       { heading: "Use this section as a study map", paragraphs: ["Start with the scholar's main field, select a representative work and follow the references to a fuller source. Related names and subjects can help you build a reading sequence rather than collecting quotations without context.", "For academic work, record the edition, volume and page of the passage you use. A precise reference is more useful than a copied excerpt with no bibliographic detail."] },
     ],
   },
-  "/articles": {
+  "/library": {
     label: "Original articles and editorial standards",
     intro: "The articles library is intended to provide useful, original material with a clear purpose and a transparent relationship to its sources. This guide explains what makes an article valuable and why originality, structure and references matter more than adding pages for their own sake.",
     sections: [
@@ -125,7 +125,7 @@ const CONTENT: Record<string, EnglishEditorialPage> = {
       { heading: "What readers should take away", paragraphs: ["A useful historical page helps readers identify the event, its setting, the available sources and the points that remain uncertain. It should not reduce a complex event to a slogan or use it as a shortcut to modern political claims.", "Follow the references for a deeper study and compare the chronology with related biographies and events. The goal is informed reading, not memorizing an unsupported summary."] },
     ],
   },
-  "/conquests": {
+  "/battles/conquests": {
     label: "Conquests and historical change",
     intro: "The history of conquests spans different regions, periods and political settings. A careful account needs a clear timeline, geographic context and transparent sourcing, while distinguishing historical description from religious or political judgments that may vary between writers.",
     sections: [
@@ -165,7 +165,7 @@ const CONTENT: Record<string, EnglishEditorialPage> = {
       { heading: "Present religious material carefully", paragraphs: ["Children's religious content should be based on reliable sources and explained in clear language. A simplified story must not invent a religious statement, dialogue or event and then attribute it to a source.", "When material needs a detailed explanation, provide a route for parents and educators to review the source. Accuracy remains important even when the vocabulary is simple."] },
     ],
   },
-  "/poetry": {
+  "/tawasheeh/poetry": {
     label: "Poetry and Arabic literature",
     intro: "Poetry can enrich language and reflection, but literary material needs attribution and respect for copyright. This guide explains how to present poems, distinguish original work from quotation and help readers explore the text without confusing literary interpretation with religious evidence.",
     sections: [
@@ -222,7 +222,7 @@ const PUBLIC_LABELS: Record<string, string> = {
   "/audio": "Audio and recitation guide",
   "/library": "Library and knowledge guide",
   "/knowledge": "Learning and verification guide",
-  "/memorization": "Memorization and review guide",
+  "/wird/memorization": "Memorization and review guide",
   "/prayer-times": "Prayer times guide",
   "/qibla": "Qibla and location tools guide",
   "/tasbeeh": "Digital remembrance counter guide",
@@ -246,7 +246,7 @@ export function getEnglishEditorialPage(pathname: string): EnglishEditorialPage 
           normalized.startsWith("/prophets/") ? "Prophet biography and Quranic context" :
             normalized.startsWith("/companions/") ? "Companion biography and historical sources" :
               normalized.startsWith("/scholars/") ? "Scholar profile and bibliography" :
-                normalized.startsWith("/articles/") ? "Article and references guide" :
+                normalized.startsWith("/library/") ? "Article and references guide" :
                   normalized.startsWith("/stories/") ? "Story and source guide" :
                     normalized.startsWith("/videos/") ? "Video source and learning guide" :
                       normalized.startsWith("/kids/") ? "Children's learning guide" : null);

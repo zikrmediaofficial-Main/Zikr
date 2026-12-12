@@ -7,27 +7,19 @@ import { AuthNavActions } from "./auth-nav-actions";
 import { AuthStateProvider } from "./auth-state-provider";
 import { LanguageToggle } from "./language-toggle";
 import { LanguageAwareNav, type NavLink } from "./language-aware-nav";
-import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";
+import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 
-const PRIMARY_NAVIGATION_HREFS = [
-  "/quran",
-  "/adhkar",
-  "/prayer-times",
-  "/stories",
-  "/audio",
-  "/kids",
-] as const;
-
-const links: NavLink[] = [
-  ...PRIMARY_NAVIGATION_HREFS.map((href) => {
-    const item = getCatalogItem(href);
-    return {
-      href,
-      label: item?.ar ?? href,
-      labelEn: item?.en ?? href,
-      icon: item?.icon,
-    };
-  }),
+// The top bar shows the seven sections, in catalogue order, plus the directory.
+// It used to show five items taken from inside five different sections plus one
+// section, which read as a category row but was a sample of it.
+const links: (NavLink & { groupId?: string })[] = [
+  ...SITE_CATALOG.map((group) => ({
+    href: `/sections/${group.id}`,
+    label: group.ar,
+    labelEn: group.en,
+    icon: group.icon as string,
+    groupId: group.id,
+  })),
   { href: "/sections", label: "كل الأقسام", labelEn: "All sections", icon: "Grid3X3" },
 ];
 
@@ -35,7 +27,7 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
   const isEnglish = locale === "en";
   const hidden = new Set(hiddenHrefs);
   const orderIndex = new Map(sectionOrder.map((key, index) => [key, index]));
-  const visibleLinks = links.filter((link) => !hidden.has(link.href)).map((link) => ({ ...link, label: labelOverrides[link.href]?.ar ?? link.label, labelEn: labelOverrides[link.href]?.en ?? link.labelEn })).sort((a, b) => (orderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (orderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER));
+  const visibleLinks = links.filter((link) => link.groupId ? SITE_CATALOG.find((group) => group.id === link.groupId)?.items.some((item) => !hidden.has(item.href)) : !hidden.has(link.href)).map((link) => ({ ...link, label: labelOverrides[link.href]?.ar ?? link.label, labelEn: labelOverrides[link.href]?.en ?? link.labelEn })).sort((a, b) => (orderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (orderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER));
   // The shell is static (no cookie read), so the account state is not known at
   // render time: undefined means "still unknown" and the auth controls show a
   // skeleton until AuthNavActions resolves the session in the browser. Showing

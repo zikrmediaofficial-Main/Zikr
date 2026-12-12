@@ -7,6 +7,7 @@ import type { Reciter } from '@/features/quran/types/quran';
 import { surahs as FALLBACK_SURAHS } from '@/features/quran/data/fallback';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
+import { useLanguage } from '@/components/layout/language-provider';
 import { QuranAudioPlayer } from '@/features/quran/components/audio-player';
 
 const SURAHS = FALLBACK_SURAHS.map((surah) => ({
@@ -15,6 +16,7 @@ const SURAHS = FALLBACK_SURAHS.map((surah) => ({
 }));
 
 export default function ReciterPage() {
+  const { isEnglish } = useLanguage();
   const params = useParams();
   const slug = typeof params.slug === 'string' ? params.slug : '';
   const [reciter, setReciter] = useState<Reciter | null>(null);
@@ -35,7 +37,7 @@ export default function ReciterPage() {
   }, [slug]);
 
   const shell = (title: string, body: React.ReactNode, subtitle?: string | null, facts: string[] = []) => (
-    <DetailShell groupId="listen" sectionHref="/reciters" sectionLabel="تلاوات القراء" title={title} subtitle={subtitle} facts={facts}>
+    <DetailShell isEnglish={isEnglish} groupId="listen" sectionHref="/reciters" sectionLabel="تلاوات القراء" title={title} subtitle={subtitle} facts={facts}>
       {body}
     </DetailShell>
   );

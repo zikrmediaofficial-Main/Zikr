@@ -242,7 +242,7 @@ const SECTION_HREFS = [
   "/adhkar",
   "/kids",
   "/search",
-  "/memorization",
+  "/wird/memorization",
 ];
 
 export async function generateMetadata(): Promise<Metadata> {

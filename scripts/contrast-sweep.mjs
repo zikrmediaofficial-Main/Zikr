@@ -57,6 +57,23 @@ const WIDTH = Number(arg("width", "390"));
 const SLICE = Number(arg("slice", "900"));
 const MIN_ELEMENTS = Number(arg("min-elements", process.env.SWEEP_MIN_ELEMENTS ?? "5"));
 
+// Extra request headers, `--header name:value`, repeatable or comma separated. The canonical
+// host answers a scripted client with a challenge page unless the request carries the header
+// the zone's custom ruleset skips on, so a sweep of production has to be able to send it.
+const HEADERS = (() => {
+  const out = {};
+  const raw = [];
+  for (let i = 0; i < process.argv.length; i += 1) {
+    if (process.argv[i] === "--header" && process.argv[i + 1]) raw.push(process.argv[i + 1]);
+  }
+  if (process.env.SWEEP_HEADERS) raw.push(...process.env.SWEEP_HEADERS.split(","));
+  for (const item of raw) {
+    const at = item.indexOf(":");
+    if (at > 0) out[item.slice(0, at).trim()] = item.slice(at + 1).trim();
+  }
+  return out;
+})();
+
 // One sweep per host at a time. On 2026-12-12 a deploy sweep and a baseline sweep ran against the
 // same hostname at the same moment while we were diagnosing self-inflicted load; that is exactly
 // the load. A lock file named for the host makes the second one wait instead of adding to it.
@@ -196,7 +213,11 @@ process.on("SIGINT", () => { releaseLock(); process.exit(130); });
 const browser = await chromium.launch();
 // axe-core refuses a page created straight off the browser, and a context is what a session
 // cookie needs anyway, so the sweep opens one context and one page inside it.
-const context = await browser.newContext({ viewport: { width: WIDTH, height: SLICE }, deviceScaleFactor: 1 });
+const context = await browser.newContext({
+  viewport: { width: WIDTH, height: SLICE },
+  deviceScaleFactor: 1,
+  ...(Object.keys(HEADERS).length ? { extraHTTPHeaders: HEADERS } : {}),
+});
 let page = await context.newPage();
 const ATTEMPTS = 4;
 const SLOW_ATTEMPTS = 2;
