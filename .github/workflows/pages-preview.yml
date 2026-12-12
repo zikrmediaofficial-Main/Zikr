@@ -39,7 +39,7 @@ jobs:
           # the build needs the service key too; without it the pages freeze an empty
           # block instead of failing loudly.
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: pnpm build
+        run: pnpm cf:build
       - name: Write the prerendered pages onto the asset layer
         run: node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender.json
       - name: Publish the asset layer to Pages
