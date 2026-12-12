@@ -143,9 +143,16 @@ const nav = {
     const downloadButton = node.querySelector("[data-download]");
     if (downloadButton)
       downloadButton.addEventListener("click", async () => {
+        console.info("[audio] download clicked", player.reciter, player.surah);
         if (player.downloading) return;
         player.downloading = true;
         player.progress = 0;
+        // Stop streaming the same file while it is being fetched to disk: two
+        // transfers of one recording compete for the same link, and the reader
+        // hears the network twice. It resumes from the stored copy when done.
+        player.resumeAfterDownload = player.playing;
+        player.audio.pause();
+        player.playing = false;
         nav.drawPlayer();
         try {
           await downloadSurah(player.reciter, player.surah, (progress) => {
@@ -155,16 +162,21 @@ const nav = {
           player.local = true;
           player.downloading = false;
           player.sub = isAr() ? "من الجهاز" : "on device";
+          if (player.resumeAfterDownload) {
+            player.playing = true;
+            player.resumeAfterDownload = false;
+          }
           toast(isAr() ? "نُزّلت السورة" : "Surah downloaded");
           const local = await objectUrl(player.reciter, player.surah);
           if (local) {
-            const wasPlaying = player.playing;
             player.audio.src = local;
-            if (wasPlaying) player.audio.play().catch(() => {});
+            if (player.playing) player.audio.play().catch(() => {});
           }
         } catch (error) {
           player.downloading = false;
-          toast(isAr() ? "تعذر التنزيل" : "Download failed");
+          // A failed download says why. Silence here reads as "nothing happened".
+          console.error("[audio] download failed", error);
+          toast(`${isAr() ? "تعذر التنزيل" : "Download failed"}: ${String(error?.message || error).slice(0, 60)}`);
         }
         nav.drawPlayer();
       });

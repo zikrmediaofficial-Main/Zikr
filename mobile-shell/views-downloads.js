@@ -6,7 +6,7 @@ import {
 } from "./audio-store.js";
 
 export function bytes(size) {
-  if (!size) return isAr() ? "٠" : "0";
+  if (!size) return isAr() ? "٠ م.ب" : "0 MB";
   const mb = size / 1024 / 1024;
   if (mb < 1) return isAr() ? `${num((size / 1024).toFixed(0))} ك.ب` : `${(size / 1024).toFixed(0)} KB`;
   const text = mb < 10 ? mb.toFixed(1) : mb.toFixed(0);
@@ -16,6 +16,46 @@ export function bytes(size) {
 export async function reciterName(reciters, id) {
   const found = reciters.find((item) => item.id === id);
   return found ? (isAr() ? found.ar : found.en) : "";
+}
+
+// ------------------------------------------------------- before it starts
+// A 1.6 GB queue is a decision about someone's data plan and someone's disk.
+// Both are checked before a byte is fetched, not after.
+
+export function connectionKind() {
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (!connection) return "unknown";
+  if (connection.type) return connection.type;
+  if (connection.effectiveType && /^(slow-)?2g$|^3g$/.test(connection.effectiveType)) return "cellular";
+  return "unknown";
+}
+
+export async function freeSpace() {
+  try {
+    const estimate = await navigator.storage?.estimate?.();
+    if (!estimate) return null;
+    return Math.max(0, (estimate.quota || 0) - (estimate.usage || 0));
+  } catch {
+    return null;
+  }
+}
+
+export async function preflight(neededBytes) {
+  const wifiOnly = store.get("wifiOnly", true);
+  const kind = connectionKind();
+  if (wifiOnly && kind === "cellular") {
+    return { ok: false, reason: isAr() ? "التنزيل موقوف على بيانات الموبايل. شغّل الواي فاي أو اسمح بالتنزيل على البيانات." : "Downloads are set to wifi only. Join wifi or allow mobile data." };
+  }
+  const free = await freeSpace();
+  if (free !== null && neededBytes && free < neededBytes * 1.05) {
+    return {
+      ok: false,
+      reason: isAr()
+        ? `المساحة لا تكفي: تحتاج ${bytes(neededBytes)} والمتاح ${bytes(free)}.`
+        : `Not enough space: needs ${bytes(neededBytes)}, ${bytes(free)} free.`,
+    };
+  }
+  return { ok: true, free, kind };
 }
 
 // --------------------------------------------------------------- the queue
@@ -90,7 +130,7 @@ export async function downloadsScreen(nav) {
 
   const draw = async () => {
     const body = node.querySelector("#dl-body");
-    const [rows, used] = await Promise.all([storedSurahs(), storedSize()]);
+    const [rows, used, free] = await Promise.all([storedSurahs(), storedSize(), freeSpace()]);
     const queue = readQueue();
     const storedSet = new Set(rows.filter((row) => row.reciter === reciter).map((row) => row.surah));
     const progress =
@@ -120,6 +160,11 @@ export async function downloadsScreen(nav) {
             ? "التنزيل من المصدر مباشرة إلى جهازك، ويُكمل من حيث توقف لو أغلقت التطبيق."
             : "Downloaded from the source straight to your device; it resumes where it stopped if you close the app."
         }</p>
+        <label class="row between" style="margin-top:var(--s4);gap:var(--s3)">
+          <span class="lead" style="margin:0">${isAr() ? "على الواي فاي فقط" : "Wifi only"}</span>
+          <input type="checkbox" data-wifi ${store.get("wifiOnly", true) ? "checked" : ""} style="width:24px;height:24px;accent-color:#d8b75b" />
+        </label>
+        <p class="meta">${isAr() ? "المتاح على الجهاز" : "Free on this device"}: ${free === null ? "—" : bytes(free)}</p>
       </div>
 
       <div class="list" id="stored"></div>
@@ -151,6 +196,12 @@ export async function downloadsScreen(nav) {
         draw();
       }),
     );
+    const wifi = body.querySelector("[data-wifi]");
+    if (wifi)
+      wifi.addEventListener("change", () => {
+        store.write({ wifiOnly: wifi.checked });
+        toast(isAr() ? (wifi.checked ? "التنزيل على الواي فاي فقط" : "التنزيل مسموح على البيانات") : wifi.checked ? "Wifi only" : "Mobile data allowed");
+      });
     const delAll = body.querySelector("[data-delete-all]");
     if (delAll)
       delAll.addEventListener("click", async () => {
@@ -160,8 +211,14 @@ export async function downloadsScreen(nav) {
       });
     const all = body.querySelector("[data-download-all]");
     if (all)
-      all.addEventListener("click", () => {
+      all.addEventListener("click", async () => {
         const pending = state.data.surahs.map((surah) => surah.n).filter((n) => !storedSet.has(n));
+        const needed = pending.reduce((sum, n) => sum + Number(sizes[n] || 0), 0);
+        const check = await preflight(needed);
+        if (!check.ok) {
+          toast(check.reason);
+          return;
+        }
         const queue = startQueue(reciter, pending);
         toast(isAr() ? `بدأ تنزيل ${num(pending.length)} سورة` : `Downloading ${pending.length} surahs`);
         draw();
