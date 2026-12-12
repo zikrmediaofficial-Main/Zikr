@@ -54,6 +54,19 @@ jobs:
             if (pages.length === 0) { throw new Error("the baseline names no pages"); }
             process.stdout.write("SWEEP_PAGES=" + pages.join(",") + "\n");
           ' >> "$GITHUB_ENV"
+      # A single fetch from this runner, before the sweep, so the answer to "what does a runner
+      # get from this host" is one step and one second rather than an eighteen-minute sweep.
+      - name: What this runner gets from the host
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          URL="https://zikr.mediaofficial.workers.dev/"
+          echo "GET $URL"
+          curl -sS --max-time 30 -D /tmp/probe.headers -o /tmp/probe.body -w "status=%{http_code} bytes=%{size_download} time=%{time_total}s redirect=%{redirect_url}\n" "$URL" || echo "curl failed: $?"
+          head -8 /tmp/probe.headers || true
+          echo "--- first 200 bytes:"
+          head -c 200 /tmp/probe.body || true
+          echo
       - name: Sweep the live site
         continue-on-error: true
         env:
