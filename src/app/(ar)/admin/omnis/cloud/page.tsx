@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
-import { buildCloudServiceChecks, buildDatabaseConnectionCheck, type ServiceCheck, type ServiceStatus } from "@/features/admin/omnis/cloud-services";
+import { buildCloudServiceChecks, buildDatabaseConnectionCheck, isSupabaseConfigured, type ServiceCheck, type ServiceStatus } from "@/features/admin/omnis/cloud-services";
 import { assertSupabaseConnection } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "مركز الخدمات السحابية | ZIKR OMNIS" };
@@ -27,10 +27,7 @@ export default async function OmnisCloudPage() {
   await requireAdminPermission("system.manage");
   const checks = buildCloudServiceChecks(process.env);
 
-  const configured = Boolean(
-    (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL)?.trim() &&
-      (process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)?.trim(),
-  );
+  const configured = isSupabaseConfigured(process.env);
   let reachable = false;
   let connectionError: string | null = null;
   if (configured) {

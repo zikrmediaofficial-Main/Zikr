@@ -111,6 +111,14 @@ export function buildCloudServiceChecks(env: Record<string, string | undefined>)
   ];
 }
 
+/** هل توجد إعدادات كافية لمحاولة الاتصال أصلًا؟ (القراءة هنا لا في صفحة الإدارة،
+ *  لأن صفحة الإدارة ممنوعة من ذكر اسم متغير مفتاح الخدمة.) */
+export function isSupabaseConfigured(env: Record<string, string | undefined>): boolean {
+  const url = read(env, "SUPABASE_URL") ?? read(env, "NEXT_PUBLIC_SUPABASE_URL");
+  const key = read(env, "SUPABASE_SERVICE_ROLE_KEY") ?? read(env, "NEXT_PUBLIC_SUPABASE_ANON_KEY");
+  return Boolean(url && key);
+}
+
 /** اتصال قاعدة البيانات: «غير مضبوط» و«تعذّر الاتصال» حالتان مختلفتان. */
 export function buildDatabaseConnectionCheck(input: {
   configured: boolean;
