@@ -1,6 +1,6 @@
 {
- "migrationCount": 516,
- "latestMigration": "20261212093000_social_queue_tiktok_target",
+ "migrationCount": 517,
+ "latestMigration": "20261212110000_videos_public_read_audience_marker",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -727,7 +727,7 @@
    "table": "videos",
    "createdIn": "20260605000010",
    "rls": true,
-   "policies": 16,
+   "policies": 17,
    "dropped": false
   },
   {
