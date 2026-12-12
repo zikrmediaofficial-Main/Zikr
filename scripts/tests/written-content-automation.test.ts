@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import {asWrittenRecord,buildPublicKidsWrittenPost,countUniqueWrittenContentReservations,parseWrittenGenerationRequest,buildWrittenArticleBackfillCreatedAtFilter,buildWrittenBackfillQueuePayload,buildWrittenPost,buildWrittenSocialQueuePayload,chooseWrittenSourceKind,shouldBackfillKidsWrittenPost,scheduleKidsBackfillWithinUtcDay,containsKidsPersonalDataSolicitation,createWrittenAutomationKey,createWrittenSocialAutomationKey,isEligibleKidsWrittenPostForPublishing,isKidsAudience,isKidsWrittenPostCandidate,isKidsWrittenSourceReservation,isWrittenPostVisibleToSocialManager,isUnclassifiedKidsSocialQueueItem,isSafeWrittenBackfillSource,normalizeWrittenCategory,validateWrittenArticleBody,WRITTEN_ARTICLE_LIMITS,validateWrittenPostDraft,type CurrentKidsStory,type KidsWrittenQueueRow,type WrittenContentSource,type WrittenPostDraft} from "../../src/features/social/services/written-content";
+import {asWrittenRecord,buildPublicKidsWrittenPost,countUniqueWrittenContentReservations,parseWrittenGenerationRequest,buildWrittenArticleBackfillCreatedAtFilter,buildWrittenBackfillQueuePayload,buildWrittenPost,buildWrittenSocialQueuePayload,writtenPostTargetPlatforms,chooseWrittenSourceKind,shouldBackfillKidsWrittenPost,scheduleKidsBackfillWithinUtcDay,containsKidsPersonalDataSolicitation,createWrittenAutomationKey,createWrittenSocialAutomationKey,isEligibleKidsWrittenPostForPublishing,isKidsAudience,isKidsWrittenPostCandidate,isKidsWrittenSourceReservation,isWrittenPostVisibleToSocialManager,isUnclassifiedKidsSocialQueueItem,isSafeWrittenBackfillSource,normalizeWrittenCategory,validateWrittenArticleBody,WRITTEN_ARTICLE_LIMITS,validateWrittenPostDraft,type CurrentKidsStory,type KidsWrittenQueueRow,type WrittenContentSource,type WrittenPostDraft} from "../../src/features/social/services/written-content";
 assert.deepEqual(asWrittenRecord({ automationPublicationHold: true }), { automationPublicationHold: true }, "object metadata must be preserved for publication-hold checks");
 assert.deepEqual(asWrittenRecord(null), {}, "missing metadata must normalize to an empty record");
 assert.deepEqual(asWrittenRecord(["invalid"]), {}, "array metadata must not be treated as a metadata record");
@@ -147,7 +147,7 @@ assert.equal(validateWrittenArticleBody(longBody+"\n\nقال رسول الله �
 const post=buildWrittenPost(source,draft);assert.ok(post.body.includes(source.sourceText));assert.ok(post.body.includes(source.reference));assert.equal(post.publicPath,source.publicPath);
 assert.ok(buildWrittenPost({...source,kind:"story",quoteRequired:false},draft).body.includes(draft.reflection));
 const socialKey=createWrittenSocialAutomationKey(source.kind,source.id);
-const socialPayload=buildWrittenSocialQueuePayload(source,draft,"article-1",socialKey,"2026-11-10T08:00:00.000Z","2026-11-10T08:10:00.000Z");
+const socialPayload=buildWrittenSocialQueuePayload(source,draft,"article-1",socialKey,"2026-11-10T08:00:00.000Z",["facebook"],"2026-11-10T08:10:00.000Z");
 assert.equal(socialPayload.content_type,"written_post");
 assert.equal(socialPayload.content_id,"article-1");
 assert.deepEqual(socialPayload.target_platforms,["facebook"]);
@@ -155,14 +155,19 @@ assert.equal(socialPayload.video_url,null);
 assert.equal(socialPayload.status,"queued");
 assert.equal(socialPayload.scheduled_at,"2026-11-10T08:10:00.000Z","general social delivery must wait until the separately scheduled site publication window");
 assert.equal(socialPayload.automation_key,socialKey);
+assert.deepEqual(socialPayload.target_platforms, ["facebook"], "a connected page is the one target a written post has");
+assert.deepEqual(writtenPostTargetPlatforms({ facebook: false }), [], "an unauthenticated page yields no target at all");
+assert.deepEqual(writtenPostTargetPlatforms({ facebook: true }), ["facebook"]);
+assert.throws(() => buildWrittenSocialQueuePayload(source, draft, "article-1", socialKey, "2026-11-10T08:00:00.000Z", []), /facebook is its only target and the page connection is not authenticated/, "a row with no target is refused, and the refusal names the platform and the reason");
+assert.throws(() => buildWrittenBackfillQueuePayload({ targetPlatforms: [], articleId: "a", title: "t", body: "b", publicPath: "/articles/a", sourceType: "article", sourceId: "a", automationKey: "k", now: "2026-11-10T08:00:00.000Z", scheduledAt: "2026-11-10T08:00:00.000Z" }), /facebook is its only target/, "the backfill refuses a row with no target too");
 assert.equal(socialPayload.metadata.publicPath,source.publicPath);
 const kidsSource: WrittenContentSource = { ...source, kind: "kids_story", id: "kids-story-1", title: "الكلمة الطيبة", sourceText: "قصة منشورة للأطفال عن الكلمة الطيبة.", reference: "قصة أطفال معتمدة في ZIKR", publicPath: "/kids/story-kind-word", categoryLabel: "قصص الأطفال", sourceVerified: true, quoteRequired: false, ageGroup: "6-8" };
-const kidsPayload = buildWrittenSocialQueuePayload(kidsSource, draft, kidsSource.id, createWrittenSocialAutomationKey(kidsSource.kind, kidsSource.id), "2026-11-10T08:00:00.000Z");
+const kidsPayload = buildWrittenSocialQueuePayload(kidsSource, draft, kidsSource.id, createWrittenSocialAutomationKey(kidsSource.kind, kidsSource.id), "2026-11-10T08:00:00.000Z", ["facebook"]);
 assert.equal(kidsPayload.content_id, kidsSource.id, "Kids written posts must link to the approved kids_content source, not create a public general article");
 const kidsMetadata = kidsPayload.metadata as Record<string, unknown>;
 assert.equal(kidsMetadata.audience, "kids");
 assert.equal(kidsMetadata.kidsContentId, kidsSource.id);
-const backfillKidsPayload = buildWrittenBackfillQueuePayload({
+const backfillKidsPayload = buildWrittenBackfillQueuePayload({ targetPlatforms: ["facebook"],
  articleId: "article-kids-1",
  title: "قصة للأطفال",
  body: "نص مناسب للأطفال",
@@ -179,7 +184,7 @@ assert.equal(backfillKidsPayload.content_id, "123e4567-e89b-12d3-a456-4266141740
 assert.equal(backfillKidsPayload.metadata.audience, "kids", "Kids backfill must retain its audience marker");
 assert.equal(backfillKidsPayload.metadata.kidsContentId, "123e4567-e89b-12d3-a456-426614174000");
 assert.equal(backfillKidsPayload.metadata.ageGroup, "6-8");
-const normalizedKidsBackfillPayload = buildWrittenBackfillQueuePayload({
+const normalizedKidsBackfillPayload = buildWrittenBackfillQueuePayload({ targetPlatforms: ["facebook"],
  articleId: "article-kids-normalized",
  title: "قصة للأطفال",
  body: "نص مناسب للأطفال",
@@ -198,7 +203,7 @@ assert.equal(normalizedKidsBackfillPayload.metadata.audience, "kids",
  "normalized Kids source types must never be emitted as general posts");
 assert.equal(((normalizedKidsBackfillPayload.metadata.source as Record<string, unknown>).type), "kids_story",
  "the persisted source type must use the canonical Kids marker");
-assert.throws(() => buildWrittenBackfillQueuePayload({
+assert.throws(() => buildWrittenBackfillQueuePayload({ targetPlatforms: ["facebook"],
  articleId: "article-kids-normalized-invalid",
  title: "قصة",
  body: "نص",
@@ -209,7 +214,7 @@ assert.throws(() => buildWrittenBackfillQueuePayload({
  now: "2026-11-10T08:00:00.000Z",
  scheduledAt: "2026-11-10T08:05:00.000Z",
 }), /Kids backfill must retain a valid Kids source ID and \/kids\/ public path/);
-const backfillGeneralPayload = buildWrittenBackfillQueuePayload({
+const backfillGeneralPayload = buildWrittenBackfillQueuePayload({ targetPlatforms: ["facebook"],
  articleId: "article-general-1",
  title: "معلومة عامة",
  body: "نص عام",
@@ -222,7 +227,7 @@ const backfillGeneralPayload = buildWrittenBackfillQueuePayload({
 });
 assert.equal(backfillGeneralPayload.content_id, "article-general-1");
 assert.equal("audience" in backfillGeneralPayload.metadata, false, "general backfill must not be mislabeled as Kids");
-assert.throws(() => buildWrittenBackfillQueuePayload({
+assert.throws(() => buildWrittenBackfillQueuePayload({ targetPlatforms: ["facebook"],
  articleId: "article-kids-invalid",
  title: "قصة",
  body: "نص",
@@ -233,7 +238,7 @@ assert.throws(() => buildWrittenBackfillQueuePayload({
  now: "2026-11-10T08:00:00.000Z",
  scheduledAt: "2026-11-10T08:05:00.000Z",
 }), /Kids backfill must retain a valid Kids source ID and \/kids\/ public path/);
-assert.throws(() => buildWrittenBackfillQueuePayload({
+assert.throws(() => buildWrittenBackfillQueuePayload({ targetPlatforms: ["facebook"],
  articleId: "article-kids-invalid-path",
  title: "قصة",
  body: "نص مناسب للأطفال",
@@ -244,7 +249,7 @@ assert.throws(() => buildWrittenBackfillQueuePayload({
  now: "2026-11-10T08:00:00.000Z",
  scheduledAt: "2026-11-10T08:05:00.000Z",
 }), /Kids backfill must retain a valid Kids source ID and \/kids\/ public path/);
-assert.throws(() => buildWrittenBackfillQueuePayload({
+assert.throws(() => buildWrittenBackfillQueuePayload({ targetPlatforms: ["facebook"],
  articleId: "article-kids-unsafe",
  title: "قصة آمنة",
  body: "أرسل رقم هاتفك لي",
@@ -647,7 +652,11 @@ assert.match(worker, /existingMetadata\.automationPublicationHold===true/, "an e
 assert.match(worker, /else if\(result\.status==="duplicate"\)duplicates\+\+;\s*else skipped\+\+;/, "held drafts must be counted as skipped rather than successful duplicates");
 
 assert.match(worker, /socialScheduledAt/);
-assert.match(worker, /buildWrittenSocialQueuePayload\(\s*source,draft,articleId,socialAutomationKey,nowIso,socialScheduledAt/);
+// The rule, not the argument list: the targets come from the live connection, so
+// a row is never created for a platform that cannot publish.
+assert.match(worker, /resolveWrittenPostTargets\(\)/, "the worker must resolve the target platforms from the connection");
+assert.match(worker, /if\(!targetPlatforms\.length\)return \{status:"blocked"/, "with no connected target the worker must not queue the post");
+assert.match(worker, /source,draft,articleId,socialAutomationKey,nowIso,targetPlatforms,socialScheduledAt/, "the resolved targets are what the payload is built with");
 assert.match(writtenFactory, /scheduled_at: scheduledAt/);
 assert.match(worker, /order=created_at\.asc,id\.asc&limit=\$\{pageSize\}&offset=\$\{offset\}/, "Facebook backfill must use stable paged reads instead of revisiting only the first 100 articles");
 assert.match(worker, /automation_key=in\.\(\$\{automationKeyFilter\}\)/, "backfill must batch-check existing automation keys for each page");
@@ -696,7 +705,10 @@ assert.match(writtenPost, /parseWrittenGenerationRequest\(bodyResult\.value\)/, 
 assert.match(writtenWorkflow, /knowledge, kids/);
 assert.match(writtenStudio, /value: "kids", label: "قصص الأطفال المعتمدة"/);
 assert.match(writtenFactory, /content_type:\s*"written_post"/);
-assert.match(writtenFactory, /target_platforms:\s*\["facebook"\]/);
+// The rule again: the target list is the assertion-checked result of the
+// connection, never a literal typed into the payload.
+assert.doesNotMatch(writtenFactory, /target_platforms:\s*\["facebook"\]/, "a written post must not carry a hard-coded target list");
+assert.match(writtenFactory, /target_platforms:\s*assertWrittenPostTargets\(/, "the payload target list is the checked one");
 assert.match(socialPublishing, /checkWrittenPostSourceApproval\(item\)/, "social publishing must revalidate both Kids sources and general written articles before provider delivery");
 const writtenApprovalGateStart = socialPublishing.indexOf("async function checkWrittenPostSourceApproval(");
 const writtenApprovalGate = socialPublishing.slice(writtenApprovalGateStart, socialPublishing.indexOf("\n}", writtenApprovalGateStart));
