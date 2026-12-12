@@ -13,7 +13,7 @@ import { pageMetadata } from '@/lib/site';
 export const metadata = pageMetadata({
   title: 'حفظ القرآن',
   description: 'خطط عملية لحفظ القرآن الكريم ومراجعته مع متابعة التقدم والتسجيل الصوتي للتسميع.',
-  path: '/wird/wird/memorization',
+  path: '/wird/memorization',
   noindex: true,
 });
 

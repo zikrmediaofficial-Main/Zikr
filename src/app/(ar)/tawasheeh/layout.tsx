@@ -10,7 +10,7 @@ export const metadata = pageMetadata({
 
 const tabs = [
   { href: "/tawasheeh", ar: "التواشيح", en: "Tawasheeh" },
-  { href: "/tawasheeh/tawasheeh/poetry", ar: "الشعر الإسلامي", en: "Poetry" },
+  { href: "/tawasheeh/poetry", ar: "الشعر الإسلامي", en: "Poetry" },
 ];
 
 export default function TawasheehLayout({ children }: { children: React.ReactNode }) {
