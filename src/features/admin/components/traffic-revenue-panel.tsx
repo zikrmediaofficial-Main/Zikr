@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/card";
 import { getTrafficRevenueSnapshot } from "@/features/admin/services/traffic-revenue";
 import { getGa4ReportingStatusPresentation, getYoutubeAnalyticsStatusPresentation } from "@/features/admin/services/traffic-revenue-metrics";
 import { StatCard, StatGrid } from "@/features/admin/components/stat-card";
+import { Ga4NoDataNote } from "@/features/admin/components/ga4-no-data-note";
 
 const format = (value: number | null) =>
   value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn");
@@ -49,6 +50,13 @@ export async function TrafficRevenuePanel({
     snapshot.integrations.ga4MeasurementConfigured,
   );
   const youtubeAnalyticsStatus = getYoutubeAnalyticsStatusPresentation(snapshot.youtubeAnalytics.status);
+  // The sentence about the deleted container belongs beside the zeros it explains, and it
+  // should stop appearing once a container is sending again rather than become a stale claim.
+  const ga4IsEmpty =
+    snapshot.ga4Analytics.status === "connected" &&
+    [snapshot.ga4Analytics.activeUsers, snapshot.ga4Analytics.sessions, snapshot.ga4Analytics.pageViews, snapshot.ga4Analytics.events, snapshot.ga4Analytics.keyEvents].every(
+      (value) => value === null || value === 0,
+    );
 
   return (
     <section className="mt-8 space-y-6" dir="rtl" aria-labelledby="traffic-revenue-heading">
@@ -125,6 +133,7 @@ export async function TrafficRevenuePanel({
         {snapshot.ga4Analytics.status === "connected" ? (
           <>
             <p className="text-xs leading-5 text-brand-cream/45">آخر 28 يومًا مكتملة وفق المنطقة الزمنية لخاصية GA4؛ التحديث كل ساعة.</p>
+            {ga4IsEmpty ? <Ga4NoDataNote /> : null}
             <StatGrid>
               <StatCard label="المستخدمون النشطون" value={snapshot.ga4Analytics.activeUsers} note="GA4 Data API" period={GA4_PERIOD} icon={Users} />
               <StatCard label="الجلسات" value={snapshot.ga4Analytics.sessions} note="جلسات الموقع" period={GA4_PERIOD} icon={Activity} />
