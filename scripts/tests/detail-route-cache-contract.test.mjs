@@ -30,6 +30,22 @@ assert.ok(
   "a response that sets a cookie belongs to one reader and must not be stored",
 );
 assert.ok(
+  source.includes('=== "cookie"') && source.includes("vary"),
+  "a Vary that names Cookie ties the response to one reader and must not be stored",
+);
+assert.ok(
+  !source.includes("no-store") || !source.includes('control.includes("no-store")'),
+  "the storage test must not read the app's own cache-control: Next writes private, no-store on every dynamic route, so testing it makes the cache inert while looking careful",
+);
+assert.ok(
+  source.includes("cacheableDetailPath(url.pathname)"),
+  "the four-prefix whitelist must stay the outer gate: a page that is never considered cannot be stored whatever the identity test says",
+);
+assert.ok(
+  source.includes("storable("),
+  "the identity test must be a separate gate after the whitelist, not folded into it",
+);
+assert.ok(
   source.includes("waitUntil") && source.includes(".catch("),
   "the store must be fire-and-forget and failure-tolerant: a refused put must not turn a working render into an error",
 );
