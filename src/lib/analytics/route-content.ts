@@ -31,12 +31,17 @@ const EXCLUDED_PREFIXES = [
   "/p",
 ] as const;
 
-const CONTENT_ROUTES: Array<{ pattern: RegExp; contentType: string }> = [
+const CONTENT_ROUTES: Array<{ pattern: RegExp; contentType: string; refPrefix?: string }> = [
   { pattern: /^\/quran\/([^/]+)\/([^/]+)\/?$/, contentType: "quran_ayah" },
   { pattern: /^\/quran\/([^/]+)\/?$/, contentType: "quran_surah" },
   { pattern: /^\/hadith\/([^/]+)\/([^/]+)\/?$/, contentType: "hadith" },
   { pattern: /^\/hadith\/([^/]+)\/?$/, contentType: "hadith_book" },
-  { pattern: /^\/library\/([^/]+)\/?$/, contentType: "article" },
+  // A route move must not split the same editorial article across analytics types.
+  // The knowledge shelf has its own content and is not an article slug.
+  { pattern: /^\/articles\/([^/]+)\/?$/, contentType: "article" },
+  { pattern: /^\/library\/((?!knowledge\/?$)[^/]+)\/?$/, contentType: "article" },
+  // Preserve the generic analytics identity of the old /content detail routes too.
+  { pattern: /^\/library\/knowledge\/([^/]+)\/?$/, contentType: "content", refPrefix: "content/" },
   { pattern: /^\/dua\/([^/]+)\/?$/, contentType: "dua" },
   { pattern: /^\/videos\/([^/]+)\/?$/, contentType: "video" },
   { pattern: /^\/stories\/([^/]+)\/?$/, contentType: "story" },
@@ -72,6 +77,7 @@ export function describeRoute(pathname: string): ContentRef | null {
     const match = path.match(route.pattern);
     if (!match) continue;
     const ref = match.slice(1).filter(Boolean).join("/");
+    if (route.refPrefix) return { contentType: route.contentType, ref: route.refPrefix + ref };
     return { contentType: route.contentType, ref: ref.length > 0 ? decodeURIComponent(ref) : null };
   }
 
