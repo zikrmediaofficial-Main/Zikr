@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 /**
  * Post-deploy load check: a real browser burst.
  *

@@ -24,7 +24,6 @@ jobs:
       # The canonical hostname challenges scripted clients, so every request the
       # check makes to it carries the header the zone's custom ruleset skips on.
       ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
-      NODE_OPTIONS: --import ./scripts/ci-fetch-header.mjs
     # Measured on 2026-12-11: the sweep costs about 33 seconds a page at 8000px, and the
     # full set is 78 pages, so forty minutes was not enough for the job that must succeed
     # unattended every night.

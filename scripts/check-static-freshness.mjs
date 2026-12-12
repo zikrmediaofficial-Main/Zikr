@@ -12,6 +12,7 @@
  *        node scripts/check-static-freshness.mjs
  */
 import { readFileSync, existsSync } from "node:fs";
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 const CONFIG = process.env.STATIC_PAGES_FILE ?? "scripts/static-pages.json";
 const BASE = (process.env.STATIC_BASE_URL ?? "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");

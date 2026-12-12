@@ -24,6 +24,7 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 function arg(name) {
   const i = process.argv.indexOf(`--${name}`);
