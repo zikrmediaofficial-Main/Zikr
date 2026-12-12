@@ -4,7 +4,7 @@ import { getVideoEngineConfig, isVideoAiPlanningEnabled, parseCustomVideoSpaces 
 
 const providerSource = readFileSync("src/features/videos/providers/hf-space-provider.ts", "utf8");
 const pythonSource = readFileSync("scripts/jobs/hf-space-video.py", "utf8");
-const visualsPageSource = readFileSync("src/app/(ar)/admin/video/visuals/page.tsx", "utf8");
+const visualsPageSource = readFileSync("src/features/admin/video-studio/panels/visuals-panel.tsx", "utf8");
 const environmentExample = readFileSync(".env.example", "utf8");
 assert.match(environmentExample, /^VIDEO_AUTOMATION_DRY_RUN=false$/m, "production example config must not leave video generation in dry-run mode");
 assert.match(environmentExample, /^AUTO_VIDEO_PUBLISH_ENABLED=true$/m, "production example config must enable automated publishing");
