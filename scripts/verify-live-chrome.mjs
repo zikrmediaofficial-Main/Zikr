@@ -47,16 +47,32 @@ const page = await context.newPage();
 
 // The install banner only mounts when the browser offers an install prompt, which a headless
 // run never gets. Hand it a synthetic one so the banner renders and its geometry can be read.
+// The component attaches its listener after hydration, which on a cold production page can
+// take longer than a single dispatch, so keep offering the event until it takes.
 await page.addInitScript(() => {
+  try { window.localStorage.removeItem("zikr_install_dismissed"); } catch {}
   const fire = () => {
-    const event = new Event("beforeinstallprompt");
+    const event = new Event("beforeinstallprompt", { cancelable: true });
     event.prompt = async () => {};
     event.userChoice = Promise.resolve({ outcome: "dismissed" });
     window.dispatchEvent(event);
   };
-  setTimeout(fire, 400);
-  setTimeout(fire, 1200);
+  let tries = 0;
+  const timer = setInterval(() => { fire(); if (++tries > 24) clearInterval(timer); }, 400);
 });
+
+/**
+ * A page that did not render is not a page that failed the check. Cloudflare's "Worker
+ * exceeded resource limits" page and its challenge page both arrive with a 200 and their own
+ * <html lang>, which turned two real checks into nonsense verdicts on the first run
+ * ("lang=en-US dir=" for a page that never loaded). Report it as a page that did not render,
+ * so the job fails with a message someone can act on instead of a false defect.
+ */
+async function pageProblem() {
+  const title = await page.title().catch(() => "");
+  if (/Worker exceeded resource limits|Just a moment|Access denied|Error 10\d\d/i.test(title)) return title;
+  return null;
+}
 
 async function goto(path) {
   await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 45_000 });
@@ -66,21 +82,36 @@ async function goto(path) {
 try {
   // 1. The install banner must sit above the bottom tab bar, not over it.
   await goto("/kids");
+  await page.waitForSelector("[data-install-prompt]", { timeout: 12_000 }).catch(() => {});
   const banner = await page.evaluate(() => {
     const bar = document.querySelector("[data-mobile-nav]");
     const prompt = document.querySelector("[data-install-prompt]");
-    if (!bar || !prompt) return { bar: bar?.getBoundingClientRect().top ?? null, banner: prompt ? prompt.getBoundingClientRect().bottom : null };
-    return { bar: Math.round(bar.getBoundingClientRect().top), banner: Math.round(prompt.getBoundingClientRect().bottom) };
+    const reserved = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+    return {
+      bar: bar ? Math.round(bar.getBoundingClientRect().top) : null,
+      banner: prompt ? Math.round(prompt.getBoundingClientRect().bottom) : null,
+      bannerHeight: prompt ? Math.round(prompt.getBoundingClientRect().height) : null,
+      reserved: Math.round(reserved),
+    };
   });
   if (banner.banner === null || banner.bar === null) {
-    console.log("skip  install banner: not rendered in this run (banner " + banner.banner + ", bar " + banner.bar + ")");
+    // Not a pass: the banner never mounted, so its geometry was not judged. The reserved
+    // space on the body is the component's other half of the contract and is only written
+    // while the banner is up, so there is nothing to read here either.
+    console.log(`skip  install banner: never mounted in this run (tab bar top ${banner.bar}, reserved ${banner.reserved}px)`);
   } else {
     check("install banner clears the tab bar", banner.banner <= banner.bar, `banner bottom ${banner.banner}, tab bar top ${banner.bar}`);
+    check(
+      "the page reserves the banner's height",
+      banner.reserved >= banner.bannerHeight,
+      `body padding-bottom ${banner.reserved}px for a ${banner.bannerHeight}px banner`,
+    );
   }
 
   // 2. An English page must declare English, and its content guide must not be Arabic chrome.
   await goto("/en/kids/games");
-  const english = await page.evaluate(() => {
+  const guideProblem = await pageProblem();
+  const english = guideProblem ? null : await page.evaluate(() => {
     const root = document.documentElement;
     // The content guide is the section ContentGuide renders, and it labels itself: matching on
     // "the first section with an h2" picked the games index instead, which would have passed
@@ -89,9 +120,13 @@ try {
     const heading = guide?.querySelector("h2")?.textContent?.trim() ?? "";
     return { lang: root.lang, dir: root.dir, heading, guideDir: guide?.getAttribute("dir") ?? null, guideLang: guide?.getAttribute("lang") ?? null };
   });
-  check("/en/kids/games declares lang=en", english.lang === "en", `lang=${english.lang} dir=${english.dir}`);
-  check("/en/kids/games guide heading is English", !ARABIC.test(english.heading), `heading "${english.heading}"`);
-  check("/en/kids/games guide is not declared Arabic", english.guideLang !== "ar" && english.guideDir !== "rtl", `lang=${english.guideLang} dir=${english.guideDir}`);
+  if (!english) {
+    check("/en/kids/games rendered", false, `the page did not render: "${guideProblem}"`);
+  } else {
+    check("/en/kids/games declares lang=en", english.lang === "en", `lang=${english.lang} dir=${english.dir}`);
+    check("/en/kids/games guide heading is English", !ARABIC.test(english.heading), `heading "${english.heading}"`);
+    check("/en/kids/games guide is not declared Arabic", english.guideLang !== "ar" && english.guideDir !== "rtl", `lang=${english.guideLang} dir=${english.guideDir}`);
+  }
 
   // 3. Signing in from an English page lands on an English document that carries the locale.
   // /en/favorites redirects to the login page, and reading the document mid-redirect destroys
@@ -99,9 +134,14 @@ try {
   await page.goto(BASE + "/en/favorites", { waitUntil: "domcontentloaded", timeout: 45_000 });
   await page.waitForURL(/\/auth\/login/, { timeout: 20_000 }).catch(() => {});
   await page.waitForTimeout(2500);
-  const login = await page.evaluate(() => ({ url: location.href, lang: document.documentElement.lang, dir: document.documentElement.dir, title: document.title }));
-  check("sign-in keeps the locale in next", /\/auth\/login\?/.test(login.url) && /next=%2Fen%2F|next=\/en\//.test(login.url), login.url);
-  check("English sign-in page declares lang=en", login.lang === "en", `lang=${login.lang} dir=${login.dir} title="${login.title}"`);
+  const loginProblem = await pageProblem();
+  const login = loginProblem ? null : await page.evaluate(() => ({ url: location.href, lang: document.documentElement.lang, dir: document.documentElement.dir, title: document.title }));
+  if (!login) {
+    check("the sign-in page rendered", false, `the page did not render: "${loginProblem}"`);
+  } else {
+    check("sign-in keeps the locale in next", /\/auth\/login\?/.test(login.url) && /next=%2Fen%2F|next=\/en\//.test(login.url), login.url);
+    check("English sign-in page declares lang=en", login.lang === "en", `lang=${login.lang} dir=${login.dir} title="${login.title}"`);
+  }
 
   // 4. A search that cannot match anything must say so instead of rendering a blank page.
   await goto("/search?q=zzzqqqxx");
