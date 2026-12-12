@@ -96,7 +96,11 @@ export function AdminTable<T>({
                       // A machine value stays whole and takes its share of the sideways scroll: a
                       // slug, a permission or an id broken anywhere is unreadable, and in an RTL
                       // block an ellipsis lands at the wrong end of a Latin string.
-                      <span className="block whitespace-nowrap">{column.render(row)}</span>
+                      // bdi gives a Latin machine value its own direction context, so the ellipsis
+                      // lands at the value's own end instead of being decided by the RTL table.
+                      <span dir="ltr" className="block w-[14rem] max-w-full truncate text-start">
+                        <bdi>{column.render(row)}</bdi>
+                      </span>
                     ) : (
                       column.render(row)
                     )}

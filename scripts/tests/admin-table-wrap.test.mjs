@@ -26,8 +26,13 @@ test("a prose cell wraps and a machine cell truncates, and the split is in the t
   );
   assert.match(
     table,
-    /truncates \? \([\s\S]{0,400}whitespace-nowrap/,
-    "a machine value stays on one line instead of breaking mid word",
+    /truncates \? \([\s\S]{0,500}<bdi>/,
+    "a machine value is bidi isolated so its own start is what stays visible",
+  );
+  assert.match(
+    table,
+    /truncate text-start/,
+    "a machine value truncates with an ellipsis at its own end",
   );
 });
 
