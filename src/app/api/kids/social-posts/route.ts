@@ -51,7 +51,7 @@ export async function GET() {
     // cannot continue appearing in the public Kids feed.
     const sources = requireSupabaseRows<CurrentKidsStory>(
       await supabaseServerAdminRequest<unknown>(
-        "/rest/v1/kids_content?id=in.(" + candidateIds.join(",") + ")&type=eq.story&published=eq.true&is_active=eq.true&metadata->>age_appropriate=eq.true&select=id,slug,title_ar,age_group,type,published,is_active,metadata",
+        "/rest/v1/kids_content?id=in.(" + candidateIds.join(",") + ")&type=eq.story&published=eq.true&is_active=eq.true&metadata->>age_appropriate=eq.true&select=id,slug,title_ar,title_en,content_en,age_group,type,published,is_active,metadata",
       ),
       "Kids story visibility query",
     );

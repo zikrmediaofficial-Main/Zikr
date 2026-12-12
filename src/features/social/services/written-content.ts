@@ -357,6 +357,10 @@ export type CurrentKidsStory = {
  id: string;
  slug: string;
  title_ar: string;
+ // Optional: only the public kids feed selects them. Other callers build this shape from
+ // rows that do not carry the English columns, and the post simply falls back to Arabic.
+ title_en?: string | null;
+ content_en?: string | null;
  age_group: string | null;
  type: string;
  published: boolean | null;
@@ -694,6 +698,9 @@ export function buildPublicKidsWrittenPost(
   ageGroup: typeof source.age_group === "string" && source.age_group.trim() ? source.age_group.trim() : null,
   publicPath,
   sourceTitle: sourceTitle || null,
+  sourceSlug: slug || null,
+  sourceTitleEn: typeof source.title_en === "string" && source.title_en.trim() ? source.title_en.trim() : null,
+  sourceBodyEn: typeof source.content_en === "string" && source.content_en.trim() ? source.content_en.trim() : null,
   platforms,
  };
 }
