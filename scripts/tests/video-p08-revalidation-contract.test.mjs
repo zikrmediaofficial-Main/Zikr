@@ -14,8 +14,19 @@ assert.ok(
   "only rows with no verified P08 snapshot may be measured",
 );
 assert.ok(
-  block.includes("createVideoTechnicalQaSnapshot(filePath, row.id, temp)"),
+  block.includes("createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {"),
   "the stored file must be measured with the same P08 gate as a fresh render",
+);
+// The gate a stored film is measured with must be the one the render was screened with. It used to
+// take the defaults, which are the third-party-footage screen with no caption band, so our own
+// captions were read as burned-in lettering and every captioned film failed its own gate.
+assert.ok(
+  block.includes("excludedTextBands: captionBandFromContent(row.content)"),
+  "the stored film is screened with the caption band it recorded, and with no band when it recorded none",
+);
+assert.ok(
+  block.includes("maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS"),
+  "only a long-form film is measured against the long-form duration limit",
 );
 assert.ok(
   block.includes("&status=eq.completed&updated_at=eq."),

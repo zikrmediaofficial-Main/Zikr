@@ -147,8 +147,31 @@ export type QaSnapshot = {
   createdAt: string;
   media: VideoMediaFacts | null;
   report: FrameDiversityReport;
+  /**
+   * The duration envelope this snapshot was measured with. It is not part of the digest, so a
+   * snapshot written before the envelope existed still verifies; a reader may only widen as far
+   * as mediaDurationLimitFor allows, which is why a tampered value cannot open a hole.
+   */
+  envelope?: { maxDurationSeconds: number };
   digest: string;
 };
+
+/** The envelope every ordinary render is measured against. */
+export const MEDIA_MAX_DURATION_SECONDS = 135;
+/**
+ * Long-form films are a product, not a defect: the prophet-story episodes run 231-247 seconds and
+ * are published. A cap written for template shorts rejected them by construction, so a long-form
+ * render is measured against this limit instead, and nothing else is.
+ */
+export const MEDIA_MAX_LONG_FORM_SECONDS = 300;
+
+/** The only widening a snapshot may ask for: exactly the long-form limit, never an arbitrary one. */
+export function mediaDurationLimitFor(envelope: unknown): number {
+  const value = envelope && typeof envelope === "object"
+    ? Number((envelope as { maxDurationSeconds?: unknown }).maxDurationSeconds)
+    : Number.NaN;
+  return value === MEDIA_MAX_LONG_FORM_SECONDS ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS;
+}
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
@@ -213,7 +236,10 @@ export function parseVolumeDetectOutput(output: string): { meanVolumeDb: number;
   return { meanVolumeDb, peakVolumeDb };
 }
 
-export function isVideoMediaFactsValid(value: unknown): value is VideoMediaFacts {
+export function isVideoMediaFactsValid(
+  value: unknown,
+  maxDurationSeconds: number = MEDIA_MAX_DURATION_SECONDS,
+): value is VideoMediaFacts {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const facts = value as Record<string, unknown>;
   return (
@@ -222,7 +248,8 @@ export function isVideoMediaFactsValid(value: unknown): value is VideoMediaFacts
     Number.isInteger(facts.width) && Number(facts.width) >= 720 && Number(facts.width) <= 3840 &&
     Number.isInteger(facts.height) && Number(facts.height) >= 720 && Number(facts.height) <= 3840 &&
     Number.isFinite(facts.frameRate) && Number(facts.frameRate) >= 15 && Number(facts.frameRate) <= 60 &&
-    Number.isFinite(facts.durationSeconds) && Number(facts.durationSeconds) > 0 && Number(facts.durationSeconds) <= 135 &&
+    Number.isFinite(facts.durationSeconds) && Number(facts.durationSeconds) > 0 &&
+      Number(facts.durationSeconds) <= maxDurationSeconds &&
     Number.isSafeInteger(facts.sizeBytes) && Number(facts.sizeBytes) >= 1024 && Number(facts.sizeBytes) <= 50 * 1024 * 1024 &&
     typeof facts.containerFormat === "string" && facts.containerFormat.split(",").some((name) => name === "mp4" || name === "mov") &&
     Number.isFinite(facts.audioMeanVolumeDb) && Number(facts.audioMeanVolumeDb) > -55 &&

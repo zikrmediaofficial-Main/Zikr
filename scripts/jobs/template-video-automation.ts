@@ -36,6 +36,7 @@ import { resolveAutomatedVideoMode } from "../../src/features/videos/services/vi
 import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
+import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -91,6 +92,8 @@ import { evaluateArabicNarrationText } from "../../src/features/videos/services/
 import {
   createQaSnapshot,
   isVideoMediaFactsValid,
+  MEDIA_MAX_DURATION_SECONDS,
+  MEDIA_MAX_LONG_FORM_SECONDS,
   measureFrameDiversity,
   parseVolumeDetectOutput,
   verifyQaSnapshot,
@@ -871,14 +874,29 @@ async function probeMedia(pathname: string, signal?: AbortSignal) {
  * locally rendered MP4 before any Cloudinary write, so invalid files never
  * enter durable media storage or the publishing queue.
  */
+export type TechnicalQaOptions = {
+  /** The screen a render was screened with at render time; the revalidation path passes the same. */
+  visualMode?: TextArtifactMode;
+  excludedTextBands?: readonly ExcludedBand[];
+  /** 135 for ordinary renders, the long-form limit for a long-form film, never more. */
+  maxDurationSeconds?: number;
+};
+
 export async function createVideoTechnicalQaSnapshot(
   videoPath: string,
   canaryId: string,
   tempDirectory: string,
   signal?: AbortSignal,
-  visualMode: TextArtifactMode = "provider",
-  excludedTextBands?: readonly ExcludedBand[],
+  options: TechnicalQaOptions = {},
 ): Promise<QaSnapshot> {
+  const visualMode: TextArtifactMode = options.visualMode ?? "provider";
+  const excludedTextBands = options.excludedTextBands;
+  const maxDurationSeconds = Math.min(
+    MEDIA_MAX_LONG_FORM_SECONDS,
+    Number.isFinite(options.maxDurationSeconds) && Number(options.maxDurationSeconds) > 0
+      ? Number(options.maxDurationSeconds)
+      : MEDIA_MAX_DURATION_SECONDS,
+  );
   throwIfVideoLeaseAborted(signal);
   // A rejection must leave a durable record: the gate runs before any render state is
   // written, so without this the row keeps only a sentence and the review screen reads
@@ -921,11 +939,11 @@ export async function createVideoTechnicalQaSnapshot(
   const detectedMediaDescription = media.videoCodec + "/" + media.audioCodec + " " +
     String(media.width) + "x" + String(media.height) + " at " + String(media.frameRate) + " FPS, " +
     String(media.durationSeconds) + "s and " + String(media.sizeBytes) + " bytes (" + media.containerFormat + ").";
-  if (!isVideoMediaFactsValid(media)) {
+  if (!isVideoMediaFactsValid(media, maxDurationSeconds)) {
     reject(
       "media-facts",
       "P08 technical QA rejected the render: expected MP4/MOV H.264 + AAC, at least 720p, 15–60 FPS, " +
-      "1 KiB–50 MiB, at most 135 seconds, mean audio above -55 dBFS and peak below -0.1 dBFS. Detected " +
+      "1 KiB–50 MiB, at most " + String(maxDurationSeconds) + " seconds, mean audio above -55 dBFS and peak below -0.1 dBFS. Detected " +
       detectedMediaDescription,
       { media },
       ["media facts outside the accepted envelope"],
@@ -999,7 +1017,10 @@ export async function createVideoTechnicalQaSnapshot(
   if (!report.passed) {
     reject("frame-diversity", "P08 visual diversity QA rejected the render: " + report.reasons.join("; "), { report, media }, report.reasons);
   }
-  const snapshot = createQaSnapshot(canaryId, report, new Date().toISOString(), media);
+  const snapshot: QaSnapshot = {
+    ...createQaSnapshot(canaryId, report, new Date().toISOString(), media),
+    envelope: { maxDurationSeconds },
+  };
   if (!verifyQaSnapshot(snapshot)) {
     reject("snapshot", "P08 technical QA could not verify its own versioned SHA-256 snapshot.", { canaryId }, ["snapshot verification failed"]);
   }
@@ -3389,13 +3410,19 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       request.id,
       temp,
       signal,
-      aiVideoPath ? "provider" : "template",
-      captionBand ? [captionBand] : undefined,
+      {
+        visualMode: aiVideoPath ? "provider" : "template",
+        excludedTextBands: captionBand ? [captionBand] : undefined,
+        maxDurationSeconds,
+      },
     );
     request.content = {
       ...request.content,
       videoTechnicalQa,
       videoTechnicalQaStatus: "passed",
+      // The band this render drew its captions into, recorded so a later measurement of the same
+      // file screens it the same way instead of reading our captions as burned-in footage.
+      captionBand: captionBand ?? null,
     };
     const bytes = await readFile(outputPath);
     const storageKey = request.automation_key || request.id;
@@ -4634,9 +4661,11 @@ export async function revalidateLegacyRendersWithP08(
     video_url: string | null;
     updated_at: string | null;
     content: Record<string, unknown> | null;
+    template_version: string | null;
+    category: string | null;
   }>>(
     "/rest/v1/video_generation_requests?status=eq.completed&video_url=not.is.null&content->videoTechnicalQa=is.null" +
-      "&select=id,video_url,updated_at,content&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
+      "&select=id,video_url,updated_at,content,template_version,category&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
   );
   let checked = 0;
   let passed = 0;
@@ -4652,7 +4681,14 @@ export async function revalidateLegacyRendersWithP08(
       const bytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
       const filePath = path.join(temp, "legacy.mp4");
       await writeFile(filePath, bytes);
-      const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp);
+      const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
+        // A stored film is screened the way the render that made it was screened. This used to
+        // default to the third-party-footage screen with no band, so our own captions were read
+        // as burned-in lettering and every captioned film failed its own gate.
+        visualMode: "provider",
+        excludedTextBands: captionBandFromContent(row.content),
+        maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS,
+      });
       const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
         "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
           "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at) +
