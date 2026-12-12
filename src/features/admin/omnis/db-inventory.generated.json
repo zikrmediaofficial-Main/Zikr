@@ -1,6 +1,6 @@
 {
- "migrationCount": 514,
- "latestMigration": "20261212070000_hadiths_book_sort_number_index",
+ "migrationCount": 515,
+ "latestMigration": "20261212083000_tiktok_oauth_provider_allowed",
  "tables": [
   {
    "table": "admin_audit_events",

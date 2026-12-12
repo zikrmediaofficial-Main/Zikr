@@ -7,7 +7,9 @@
 --   "youtube_oauth_credentials_provider_check"  (SQLSTATE 23514)
 -- and the connection was thrown away after a successful OAuth exchange.
 --
--- Widening the list to the providers the code actually writes is the whole fix.
+-- Widening the list to the providers this table actually holds is the whole fix.
+-- Facebook is not one of them: it keeps its page token in social_platform_credentials
+-- (platform = 'facebook'), so this table never sees a facebook row.
 -- Every existing row is 'youtube', so the replacement constraint validates the
 -- table without a rewrite, and the drop/add pair is safe inside one transaction.
 alter table public.youtube_oauth_credentials
