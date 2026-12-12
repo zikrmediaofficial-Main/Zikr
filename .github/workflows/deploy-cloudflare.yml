@@ -792,7 +792,13 @@ jobs:
           LOAD_CHECK_PUBLIC_DOMAIN: https://zikrmediaofficial.dpdns.org
         run: |
           sleep 20
-          node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 6
+          # One tab, one load per route, in order. The zone rate-limits page traffic per IP
+          # at 200 requests per 10 seconds, and a page load pulls its own assets, so a
+          # six-tab burst trips our own limiter and the check reports the limiter instead of
+          # the site: on a68b9cc, 9 of 11 routes passed and /en came back 429 on all six
+          # loads. A rate-limit expression on this plan cannot reference a header, so there
+          # is no way to exempt the runner; the probe stays under the limit instead.
+          node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 1
 
       # Phone-viewport smoke against the live worker: signed out and signed in,
       # 390px, fails on any answer that is not 200, on horizontal overflow, and on a
