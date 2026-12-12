@@ -1,7 +1,6 @@
 {
   "tables": [
     "src/app/(ar)/admin/analytics/analytics-dashboard.tsx",
-    "src/app/(ar)/admin/categories/page.tsx",
     "src/app/(ar)/admin/content/content-console.tsx",
     "src/app/(ar)/admin/editorial/page.tsx",
     "src/app/(ar)/admin/free-tier/page.tsx",
@@ -26,7 +25,6 @@
     "src/app/(ar)/admin/audio/quran/page.tsx",
     "src/app/(ar)/admin/audio/tts/page.tsx",
     "src/app/(ar)/admin/automation/page.tsx",
-    "src/app/(ar)/admin/categories/page.tsx",
     "src/app/(ar)/admin/content/content-console.tsx",
     "src/app/(ar)/admin/editorial/page.tsx",
     "src/app/(ar)/admin/free-tier/page.tsx",

@@ -1345,6 +1345,17 @@ footer {
   --admin-muted: #46564f;
 }
 
+/* A sideways-scrolling table that says so. The two local gradients scroll with the content and
+   cover the scroll shadow when that edge is reached; the two scroll gradients stay at the edges.
+   Only the side with more content shows a shadow, in either direction, with no JavaScript. */
+.admin-table-scroll {
+  background:
+    linear-gradient(to left, var(--paper-sunk, #f3ecdd) 40%, rgba(243, 236, 221, 0)) right center / 28px 100% no-repeat local,
+    linear-gradient(to right, var(--paper-sunk, #f3ecdd) 40%, rgba(243, 236, 221, 0)) left center / 28px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, rgba(18, 33, 28, 0.16), rgba(18, 33, 28, 0)) right center / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 0 50%, rgba(18, 33, 28, 0.16), rgba(18, 33, 28, 0)) left center / 14px 100% no-repeat scroll;
+}
+
 /* The sheet the cards sit on. #main-content turns the layout's dark green root
    into a white page; sunk paper puts the cards back in front of the page and
    matches the reading surface the rest of the site uses. */

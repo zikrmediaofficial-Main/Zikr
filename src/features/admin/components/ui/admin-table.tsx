@@ -45,7 +45,11 @@ export function AdminTable<T>({
   }
 
   return (
-    <div className="min-w-0 overflow-x-auto">
+    // The table scrolls sideways on a narrow screen, and a scroll container that cuts a column
+    // at its edge reads as broken unless it says so. admin-table-scroll paints an edge shadow
+    // that appears only on the side where content continues (the background-attachment trick),
+    // so a reader sees there is more rather than guessing from a half word.
+    <div className="admin-table-scroll min-w-0 overflow-x-auto">
       <table className="w-full min-w-[36rem] border-collapse text-start text-sm">
         {caption ? <caption className={`pb-2 text-start ${ADMIN_TYPE.meta}`}>{caption}</caption> : null}
         <thead>
@@ -76,6 +80,9 @@ export function AdminTable<T>({
           ))}
         </tbody>
       </table>
+      {/* A shadow alone is a hint; a sentence is an instruction. On a phone the table is wider
+          than the screen by design, so it says so once rather than leaving a half word to explain. */}
+      <p className="mt-1 text-[11px] text-ink-faint sm:hidden">اسحب الجدول أفقيًا لعرض بقية الأعمدة.</p>
     </div>
   );
 }
