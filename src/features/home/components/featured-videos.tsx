@@ -81,7 +81,7 @@ export function FeaturedVideos({ isEnglish, dir }: { isEnglish: boolean; dir: "r
             <Link
               key={video.id}
               href={'/videos/' + video.slug}
-              className="group block overflow-hidden rounded-2xl bg-black/25 shadow-[0_12px_32px_rgba(0,0,0,.18)] transition duration-200 hover:-translate-y-0.5 hover:border-brand-gold/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-white/[.05] transition duration-200 hover:-translate-y-0.5 hover:border-brand-gold/40 hover:bg-white/[.08] motion-reduce:transform-none motion-reduce:transition-none"
             >
               <div className="relative aspect-video overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(199,168,107,.22),transparent_35%),linear-gradient(145deg,#10372d,#07140f)]">
                 {thumbnail ? (

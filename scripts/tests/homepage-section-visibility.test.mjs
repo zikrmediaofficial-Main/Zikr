@@ -20,15 +20,22 @@ assert.match(home, /t\(locale, "page\.page\.explore-all-sections"\)/, "Hero must
 assert.match(readFileSync("src/lib/i18n/messages.ts", "utf8"), /"page\.page\.explore-all-sections": \{ ar: "استكشف كل أقسام ذِكر"/, "the hero route copy must stay in the catalogue");
 assert.match(home, /getSectionVisibility/, "Home must consume the persisted administrator visibility settings");
 assert.match(home, /getSectionDisplayOrder/, "Home must consume the persisted administrator section order");
-assert.match(home, /HomeHeroArt/, "Home hero must include its branded illustration (inlined SVG component)");
+// The hero carries the approved companion pose; the branded illustration is no
+// longer the hero's only visual.
+assert.match(home, /layl\/companion-1024\.png/, "The hero must render the approved companion pose");
+// He is the companion: tapping him opens the companion chat.
+assert.match(home, /href="\/spiritual-ai"[\s\S]{0,400}?data-hero-avatar-slot/, "The companion figure must link to the companion chat");
+assert.match(home, /aria-label=\{isEnglish \? .Open the companion chat with Layl/, "The companion link must say what it opens");
+assert.match(home, /h-auto w-\[150px\]/, "The pose frame sets width only so the 1:1 layer is never cropped");
 assert.match(home, /grid w-full min-w-0 max-w-6xl grid-cols-1/, "The mobile hero must use one bounded, shrinkable grid column");
 assert.match(home, /w-full min-w-0 text-center lg:text-right/, "Hero copy must shrink within the mobile viewport");
 assert.match(home, /flex w-full min-w-0 flex-col items-stretch/, "Hero actions must stack and fit narrow screens");
-assert.match(home, /aspect-\[9\/10\]/, "Hero artwork frame must match the SVG source aspect ratio");
-assert.match(home, /relative mx-auto w-full min-w-0 max-w-\[320px\]/, "Hero artwork wrapper must not exceed the available mobile width");
-assert.match(home, /lg:grid-cols-\[minmax\(0,1\.08fr\)_minmax\(300px,0\.92fr\)\]/, "Home hero must use a responsive text and image layout");
-// The frame's shadow is themed: it followed the dark palette, then the light one.
-assert.match(home, /shadow-\[0_28px_90px_rgba\([^\]]+\)\]/, "Home hero illustration must have a dedicated visual frame");
+assert.match(home, /lg:grid-cols-\[minmax\(0,[\d.]+fr\)_minmax\(0,[\d.]+fr\)\]/, "Home hero must use a bounded two-column text and figure layout");
+assert.match(home, /max-w-\[320px\][^"]*sm:max-w-\[400px\]/, "The figure column must not exceed the available mobile width");
+// The hero frame is the avatar slot: the section portrait drops into it when the
+// placement spec lands, and the branded illustration fills it until then.
+assert.match(home, /data-hero-avatar-slot/, "The hero must expose a portrait slot so the avatar can replace the art without a redesign");
+assert.match(home, /data-section-pose-slot/, "Section headers must expose a pose slot so a section portrait drops in without moving the layout");
 // The plan's home order replaced the old quick-action strip with the daily-tools
 // and guided-path card groups, so the assertion follows the groups that exist now.
 assert.match(home, /bySectionOrder\(DAILY_TOOLS\.filter/, "Daily tools must follow the administrator display order");

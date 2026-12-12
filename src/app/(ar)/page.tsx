@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n/messages";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { HomeHeroArt } from '@/features/home/components/home-hero-art';
+import Image from 'next/image';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { Container } from '@/components/ui/container';
 import { getSiteSetting, getSectionVisibility, getSectionDisplayOrder } from '@/features/site-content/services/site-content';
@@ -42,6 +42,15 @@ export const revalidate = false;
  * (a seven-card map, an eight-card link wall, a 32-link footer) and left the
  * first screen without a single concrete word about what the site holds.
  */
+
+const CARD_PAPER =
+  'group flex flex-col rounded-2xl border border-brand-gold/20 bg-white/75 p-4 text-start shadow-[0_1px_0_rgba(255,255,255,.7)_inset,0_12px_32px_-22px_rgba(7,46,42,.35)] transition duration-200 hover:-translate-y-0.5 hover:border-brand-gold/45 hover:shadow-[0_18px_40px_-22px_rgba(7,46,42,.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold motion-reduce:transform-none motion-reduce:transition-none';
+
+const CARD_DARK =
+  'group flex flex-col rounded-2xl border border-white/10 bg-white/[.05] p-4 text-start transition duration-200 hover:-translate-y-0.5 hover:border-brand-gold/40 hover:bg-white/[.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold motion-reduce:transform-none motion-reduce:transition-none';
+
+const CHIP =
+  'flex min-w-0 items-center gap-2 rounded-xl border border-brand-gold/18 bg-white/60 px-3 py-2.5 text-xs font-semibold text-[#3d4a45] transition duration-200 hover:border-brand-gold/45 hover:bg-white hover:text-brand-gold motion-reduce:transition-none';
 
 const DAILY_TOOLS = [
   { href: '/wird', ar: 'الورد اليومي', en: 'Daily Wird', icon: 'Sun', text: 'خطة بسيطة للقراءة والذكر والاستمرارية.', textEn: 'Build a steady reading and remembrance routine.' },
@@ -218,8 +227,8 @@ export default async function HomePage() {
         className="relative overflow-hidden border-b border-brand-gold/15 bg-[radial-gradient(circle_at_50%_6%,rgba(199,168,107,0.30),transparent_38%),radial-gradient(circle_at_10%_46%,rgba(14,75,69,0.10),transparent_30%),linear-gradient(180deg,#fdfaf2_0%,#f8f2e4_55%,#fbf7ef_100%)]"
         aria-label={t(locale, "page.page.home-page")}
       >
-        <Container className="relative z-10 pb-8 pt-8 sm:pb-12 sm:pt-12">
-          <div className="mx-auto grid w-full min-w-0 max-w-6xl grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(300px,0.92fr)]" dir={dir}>
+        <Container className="relative z-10 pb-24 pt-8 sm:pb-20 sm:pt-12 lg:pb-0 lg:pt-10">
+          <div className="mx-auto grid w-full min-w-0 max-w-6xl grid-cols-1 items-end gap-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-6" dir={dir}>
             <div className="w-full min-w-0 text-center lg:text-right">
             <p className="text-xs font-semibold tracking-[0.22em] text-[#74551a]">
               {t(locale, "page.page.zikr-platform")}
@@ -229,13 +238,13 @@ export default async function HomePage() {
               aria-hidden="true"
             />
             <h1
-              className="text-5xl font-bold text-brand-gold sm:text-7xl"
+              className="text-6xl font-bold leading-[1.05] tracking-tight text-brand-gold sm:text-8xl"
               style={{ fontFamily: 'var(--font-amiri), var(--font-noto-arabic)' }}
             >
               {homeTitle}
             </h1>
             <p
-              className="mx-auto mt-4 w-full min-w-0 max-w-3xl break-words text-base leading-8 text-[#3d4a45] sm:text-lg"
+              className="mx-auto mt-5 w-full min-w-0 max-w-xl break-words text-lg leading-9 text-[#3d4a45] sm:text-xl"
               style={{ fontFamily: 'var(--font-amiri), var(--font-noto-arabic)' }}
             >
               {homeBody}
@@ -270,20 +279,31 @@ export default async function HomePage() {
             </form>
             <DualDate locale={isEnglish ? 'en' : 'ar'} className="mt-6" />
             </div>
-            <div className="relative mx-auto w-full min-w-0 max-w-[320px] sm:max-w-[380px] lg:max-w-[440px]">
-              <div
-                aria-hidden="true"
-                className="on-dark relative aspect-[9/10] overflow-hidden rounded-[2rem] border border-brand-gold/20 bg-[#0b251d] shadow-[0_28px_90px_rgba(18,33,28,.22)]"
-              >
-                {/* A real image element (not a CSS background) so the browser discovers and
-                    prioritises the largest visual immediately; dimensions are fixed
-                    by the aspect-ratio box, so there is no layout shift. The frame carries
-                    the illustration alone now: the caption that used to sit on it repeated
-                    the hero sentence word for word. */}
-                <HomeHeroArt />
-                <div className="absolute inset-0" style={{ backgroundImage: "linear-gradient(180deg,rgba(4,18,13,.02),rgba(4,18,13,.4))" }} />
-              </div>
-            </div>
+            {/* The portrait slot. The section pose drops into this frame at the same
+                aspect ratio, so the hero does not need a second redesign when the
+                placement spec lands; until then the branded illustration fills it. */}
+            {/* The host. He is 1:1 with his head anchored at the top, so the frame sets
+                width only and the height follows: no crop, no object-cover, no filter, no
+                hover scale, and never mirrored in RTL. Cream paper ground, so no disc. */}
+            {/* He is the companion, not decoration: tapping him opens the companion
+                chat. A real link with a real label, keyboard reachable, and the pose
+                itself keeps its 1:1 frame with width only. */}
+            <Link
+              href="/spiritual-ai"
+              data-hero-avatar-slot
+              aria-label={isEnglish ? 'Open the companion chat with Layl' : 'افتح شات الرفيق الروحي مع ليل'}
+              className="relative mx-auto flex w-full min-w-0 items-end justify-center max-w-[320px] rounded-2xl sm:max-w-[400px] lg:mx-0 lg:max-w-none lg:justify-start"
+            >
+              <Image
+                src="/video/shows/layl/companion-1024.png"
+                alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
+                width={1024}
+                height={1024}
+                sizes="(max-width: 640px) 180px, 300px"
+                priority
+                className="h-auto w-[140px] sm:w-[220px] lg:w-[360px]"
+              />
+            </Link>
           </div>
         </Container>
       </section>
@@ -293,17 +313,19 @@ export default async function HomePage() {
             (a verse band, a prayer band, and a date card in the hero). One band
             now answers "what does today look like here" in a single screen. */}
         <section
-          className="border-b border-brand-gold/10 bg-[radial-gradient(circle_at_50%_10%,rgba(199,168,107,0.08),transparent_44%)] px-3 py-9 sm:px-4 sm:py-12"
+          className="border-b border-brand-gold/10 bg-[radial-gradient(circle_at_50%_10%,rgba(199,168,107,0.08),transparent_44%)] px-3 py-10 sm:px-4 sm:py-14"
           aria-labelledby="today-heading"
         >
           <Container>
             <div dir={dir}>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#74551a]">
+              <div data-section-pose-slot className="flex items-center gap-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">
                 {t(locale, "page.page.daily-reflection")}
               </p>
-              <h2 id="today-heading" className="mt-2 text-2xl font-bold text-brand-gold">
+              <h2 id="today-heading" className="mt-2 text-2xl font-bold tracking-tight text-brand-gold sm:text-3xl">
                 {t(locale, "home.today")}
               </h2>
+              </div>
             </div>
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] lg:items-start">
               <div className="min-w-0" hidden={!showDailyVerse} dir={dir}>
@@ -341,10 +363,10 @@ export default async function HomePage() {
           <Container>
             <div className="mb-5 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between" dir={dir}>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#74551a]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">
                   {t(locale, "page.page.the-seven-sections")}
                 </p>
-                <h2 id="quick-start-heading" className="mt-2 text-2xl font-bold text-brand-gold">
+                <h2 id="quick-start-heading" className="mt-2 text-2xl font-bold tracking-tight text-brand-gold sm:text-3xl">
                   {t(locale, "page.page.seven-sections-each-with-its-own-path")}
                 </h2>
               </div>
@@ -359,7 +381,7 @@ export default async function HomePage() {
                 return (
                   <div
                     key={group.id}
-                    className="flex flex-col rounded-2xl border border-brand-gold/25 bg-white/65 p-4 shadow-[0_10px_28px_rgba(14,75,69,0.07)] transition hover:border-brand-gold/55 hover:bg-white/85"
+                    className={CARD_PAPER}
                     dir={dir}
                   >
                     <div className="flex items-center gap-3">
@@ -398,17 +420,17 @@ export default async function HomePage() {
 
         {/* 4. Where a newcomer starts. One heading, not three stacked labels. */}
         <section
-          className="cv-auto border-b border-brand-gold/10 bg-brand-emerald/6 px-3 py-9 sm:px-4 sm:py-12"
+          className="cv-auto border-b border-brand-gold/10 bg-brand-emerald/6 px-3 py-10 sm:px-4 sm:py-14"
           aria-labelledby="guided-heading"
           hidden={!showGuidedPaths || visibleGuidedPaths.length === 0}
         >
           <Container>
             <div className="flex items-end justify-between gap-4" dir={dir}>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#74551a]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">
                   {t(locale, "page.page.guided-starts")}
                 </p>
-                <h2 id="guided-heading" className="mt-2 text-2xl font-bold text-brand-gold">
+                <h2 id="guided-heading" className="mt-2 text-2xl font-bold tracking-tight text-brand-gold sm:text-3xl">
                   {t(locale, "page.page.choose-the-next-step-that-fits-you")}
                 </h2>
               </div>
@@ -422,7 +444,7 @@ export default async function HomePage() {
                 <Link
                   key={path.href}
                   href={path.href}
-                  className="group rounded-3xl border border-brand-gold/13 bg-black/12 p-5 transition hover:-translate-y-0.5 hover:border-brand-gold/35"
+                  className={CARD_PAPER}
                   dir={dir}
                 >
                   {(() => {
@@ -448,7 +470,7 @@ export default async function HomePage() {
             the video cards had no images at all. One band now, and every card
             carries a real poster. */}
         <section
-          className="cv-auto border-b border-brand-gold/10 bg-[#0a332b] px-3 py-9 sm:px-4 sm:py-12"
+          className="cv-auto border-b border-brand-gold/10 bg-[#0a332b] px-3 py-10 sm:px-4 sm:py-14"
           aria-labelledby="editorial-heading"
           hidden={!showHighlights}
           style={{ contentVisibility: 'auto', containIntrinsicSize: '0 560px' }}
@@ -456,7 +478,7 @@ export default async function HomePage() {
           <Container>
             <div className="flex items-end justify-between gap-4" dir={dir}>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#cbb98a]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#cbb98a]">
                   {t(locale, "page.page.editorial-library")}
                 </p>
                 <h2 id="editorial-heading" className="mt-2 text-2xl font-bold text-[#e6d7b3]">
@@ -474,7 +496,7 @@ export default async function HomePage() {
                 <Link
                   key={article.slug}
                   href={'/library/' + article.slug}
-                  className="group rounded-2xl bg-black/15 p-4 hover:border-brand-gold/35"
+                  className={CARD_DARK}
                 >
                   <h3 className="line-clamp-2 text-base font-bold text-[#e6d7b3] group-hover:text-brand-gold">
                     {article.title}
@@ -495,12 +517,12 @@ export default async function HomePage() {
         </section>
 
         {/* 6. Seasons, kept but compressed to one row. */}
-        <section className="border-b border-brand-gold/10 px-3 py-7 sm:px-4 sm:py-9" aria-labelledby="seasons-heading">
+        <section className="border-b border-brand-gold/10 px-3 py-10 sm:px-4 sm:py-14" aria-labelledby="seasons-heading">
           <Container>
             <div className="flex flex-wrap items-end justify-between gap-4" dir={dir}>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#74551a]">{t(locale, "page.page.seasons")}</p>
-                <h2 id="seasons-heading" className="mt-2 text-2xl font-bold text-brand-gold">{t(locale, "page.page.ramadan-and-the-islamic-occasions")}</h2>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">{t(locale, "page.page.seasons")}</p>
+                <h2 id="seasons-heading" className="mt-2 text-2xl font-bold tracking-tight text-brand-gold sm:text-3xl">{t(locale, "page.page.ramadan-and-the-islamic-occasions")}</h2>
                 <p className="mt-2 max-w-2xl text-sm leading-7 text-[#3d4a45]">{t(locale, "page.page.dates-for-ramadan-the-last-ten-nights-layl")}</p>
               </div>
               <Link href="/sections#seasons" className="text-sm text-[#74551a] hover:text-brand-gold">{t(locale, "page.page.all-sections")}</Link>
@@ -515,7 +537,7 @@ export default async function HomePage() {
                   <Link
                     key={season.href}
                     href={season.href}
-                    className="group flex min-h-20 items-start gap-3 rounded-2xl border border-brand-gold/15 bg-gradient-to-br from-white/[.035] to-black/25 p-4 transition hover:-translate-y-0.5 hover:border-brand-gold/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
+                    className={CARD_PAPER}
                     dir={dir}
                   >
                     <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold" aria-hidden="true"><SeasonIcon className="h-5 w-5" /></span>
@@ -532,7 +554,7 @@ export default async function HomePage() {
 
         {/* 7. Twelve destinations in one row, replacing the eight-card wall. */}
         <section
-          className="border-b border-brand-gold/10 px-3 py-7 sm:px-4 sm:py-9"
+          className="border-b border-brand-gold/10 px-3 py-10 sm:px-4 sm:py-14"
           aria-labelledby="destinations-heading"
           hidden={!showJourneys || destinations.length === 0}
         >
@@ -552,7 +574,7 @@ export default async function HomePage() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="flex min-w-0 items-center gap-2 rounded-xl border border-brand-gold/12 bg-black/12 px-3 py-2.5 text-xs font-semibold text-[#3d4a45] transition hover:border-brand-gold/40 hover:text-brand-gold"
+                    className={CHIP}
                   >
                     <ItemIcon className="h-4 w-4 shrink-0 text-[#74551a]" aria-hidden="true" />
                     <span className="truncate">{isEnglish ? item.en : item.ar}</span>
@@ -570,17 +592,17 @@ export default async function HomePage() {
 
         {/* 8. The utilities, in one row of five. */}
         <section
-          className="cv-auto border-b border-brand-gold/10 bg-brand-emerald/10 px-3 py-9 sm:px-4 sm:py-12"
+          className="cv-auto border-b border-brand-gold/10 bg-brand-emerald/10 px-3 py-10 sm:px-4 sm:py-14"
           aria-labelledby="tools-heading"
           hidden={!showDailyTools || visibleDailyTools.length === 0}
           style={{ contentVisibility: 'auto', containIntrinsicSize: '0 320px' }}
         >
           <Container>
             <div dir={dir}>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#74551a]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#74551a]">
                 {t(locale, "page.page.daily-tools")}
               </p>
-              <h2 id="tools-heading" className="mt-2 text-2xl font-bold text-brand-gold">
+              <h2 id="tools-heading" className="mt-2 text-2xl font-bold tracking-tight text-brand-gold sm:text-3xl">
                 {t(locale, "page.page.useful-utilities-without-clutter")}
               </h2>
             </div>
@@ -589,7 +611,7 @@ export default async function HomePage() {
                 <Link
                   key={tool.href}
                   href={tool.href}
-                  className="rounded-2xl border border-brand-gold/12 bg-black/15 p-4 hover:border-brand-gold/35"
+                  className={CARD_PAPER}
                   dir={dir}
                 >
                   {(() => {
@@ -606,14 +628,14 @@ export default async function HomePage() {
 
         {/* 9. The official channels, then one app strip. */}
         <section
-          className="cv-auto border-b border-brand-gold/10 bg-[#071d18] px-3 py-9 sm:px-4 sm:py-12"
+          className="cv-auto border-b border-brand-gold/10 bg-[#071d18] px-3 py-10 sm:px-4 sm:py-14"
           aria-labelledby="social-heading"
           hidden={!isSectionVisible('/videos')}
         >
           <Container>
             <div className="flex flex-wrap items-end justify-between gap-4" dir={dir}>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#cbb98a]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#cbb98a]">
                   {t(locale, "page.page.stay-connected")}
                 </p>
                 <h2 id="social-heading" className="mt-2 text-2xl font-bold text-[#e6d7b3]">
@@ -634,7 +656,7 @@ export default async function HomePage() {
                   href={channel.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex min-h-32 flex-col justify-between rounded-2xl bg-black/20 p-4 transition hover:-translate-y-0.5 hover:border-brand-gold/40 hover:bg-brand-gold/[.04]"
+                  className={CARD_DARK}
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-base font-bold text-[#e6d7b3] group-hover:text-brand-gold">{channel.label}</span>
@@ -649,7 +671,7 @@ export default async function HomePage() {
                 </a>
               ))}
               {!socialChannels.length ? (
-                <Link href="/videos" className="col-span-2 rounded-2xl bg-black/20 p-5 text-sm leading-7 text-[#c8c0af] transition hover:border-brand-gold/40 lg:col-span-4">
+                <Link href="/videos" className={CARD_DARK + ' col-span-2 text-sm leading-7 text-[#c8c0af] lg:col-span-4'}>
                   {t(locale, "page.page.browse-zikr-videos-and-media")}
                 </Link>
               ) : null}
