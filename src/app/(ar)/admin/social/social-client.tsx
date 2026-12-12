@@ -1341,7 +1341,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               ? [{ label: "الصلاحيات الممنوحة", value: health.tiktokGrantedScopes.length + " صلاحية" }]
               : []),
           ]}
-          grants="الربط يمنح صلاحية واحدة الآن: user.info.basic لقراءة اسم الحساب وصورته. لا نطلب video.publish ولا أي صلاحية نشر، لأن النشر إلى TikTok غير موصول بعد؛ وحين يُوصل يُطلب في إعادة ربط صريحة. لا نطلب صلاحية الحذف."
+          grants="الربط يطلب user.info.basic لقراءة اسم الحساب وصورته، ويطلب video.publish فقط بعد أن تعتمده TikTok للتطبيق ويُفعَّل الطلب. النشر إلى TikTok مغلق افتراضيًا حتى تتوفر صلاحية النشر ويُفعَّل صراحةً. وما دام التطبيق غير مُدقَّق من TikTok فكل ما يُنشر يظهر لك وحدك (خاص). لا نطلب صلاحية الحذف."
           actions={
             <>
               <Button variant="outline" size="sm" disabled={busy || !canPublish} onClick={() => void connectTikTok()}>

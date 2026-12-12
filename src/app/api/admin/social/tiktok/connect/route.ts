@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { buildAuthorizeUrl, newStateNonce, signState, tiktokRedirectUri } from "@/features/social/services/tiktok-oauth";
-import { TIKTOK_LOGIN_SCOPES } from "@/features/social/services/tiktok-oauth-credentials";
+import { tiktokConnectScopes } from "@/features/social/services/tiktok-oauth-credentials";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   const url = buildAuthorizeUrl({
     clientKey,
     redirectUri: tiktokRedirectUri(origin),
-    scopes: TIKTOK_LOGIN_SCOPES,
+    scopes: tiktokConnectScopes(process.env),
     state,
   });
   return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "no-store" } });

@@ -67,6 +67,10 @@ jobs:
       SOCIAL_PUBLISH_AFTER: "2026-11-06T20:00:00Z"
       FACEBOOK_PUBLISHING_REQUESTED: ${{ vars.FACEBOOK_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_PUBLISHING_REQUESTED: ${{ vars.YOUTUBE_PUBLISHING_ENABLED || 'true' }}
+      # TikTok is OFF unless the repository variable TIKTOK_PUBLISHING_ENABLED is the string true.
+      # Turning it on still needs a stored credential with video.publish, so a half-configured
+      # TikTok never reaches the publisher.
+      TIKTOK_PUBLISHING_REQUESTED: ${{ vars.TIKTOK_PUBLISHING_ENABLED || 'false' }}
       FACEBOOK_GRAPH_API_VERSION: ${{ vars.FACEBOOK_GRAPH_API_VERSION || 'v26.0' }}
       YOUTUBE_UPLOAD_PRIVACY: "public"
 
@@ -105,6 +109,8 @@ jobs:
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
         run: |
           set -euo pipefail
           test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
@@ -192,6 +198,32 @@ jobs:
           fi
           echo "SOCIAL_PUBLISH_YOUTUBE_ENABLED=$youtube_ready" >> "$GITHUB_ENV"
 
+          tiktok_keys_present=false
+          if [[ -n "${TIKTOK_CLIENT_KEY:-}" && -n "${TIKTOK_CLIENT_SECRET:-}" ]]; then tiktok_keys_present=true; fi
+          tiktok_ready=false
+          if [[ "${TIKTOK_PUBLISHING_REQUESTED,,}" == "true" && "$tiktok_keys_present" == "true" ]]; then
+            if ! tiktok_json="$(curl -fsS \
+              -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+              -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+              "$SUPABASE_URL/rest/v1/youtube_oauth_credentials?provider=eq.tiktok&and=(refresh_token.not.is.null,refresh_token.neq.,channel_id.not.is.null,channel_id.neq.)&select=granted_scopes,channel_id&limit=1")"; then
+              echo "::warning::TikTok credential lookup failed; disabling only TikTok publishing for this run." >&2
+              tiktok_json='[]'
+            fi
+            if ! tiktok_ready="$(node -e '
+              let rows;
+              try { rows = JSON.parse(process.argv[1]); } catch {
+                process.stdout.write("false");
+                process.exit(0);
+              }
+              const scopes = Array.isArray(rows?.[0]?.granted_scopes) ? rows[0].granted_scopes : [];
+              process.stdout.write(String(Boolean(rows?.[0]?.channel_id) && scopes.includes("user.info.basic") && scopes.includes("video.publish")));
+            ' "$tiktok_json")"; then
+              echo "::warning::TikTok credential response could not be evaluated; disabling only TikTok publishing for this run." >&2
+              tiktok_ready=false
+            fi
+          fi
+          echo "SOCIAL_PUBLISH_TIKTOK_ENABLED=$tiktok_ready" >> "$GITHUB_ENV"
+
           {
             echo "### Social publishing readiness"
             echo "- Cloudinary credentials ready for provider publishing and media cleanup: $cloudinary_ready"
@@ -203,6 +235,9 @@ jobs:
             echo "- YouTube client secret configured: $youtube_client_secret_present"
             echo "- YouTube OAuth credential and scopes ready: $youtube_scopes_ready"
             echo "- YouTube publishing ready: $youtube_ready"
+            echo "- TikTok publishing requested: $TIKTOK_PUBLISHING_REQUESTED"
+            echo "- TikTok client key and secret configured: $tiktok_keys_present"
+            echo "- TikTok publishing ready (credential with video.publish): $tiktok_ready"
           } >> "$GITHUB_STEP_SUMMARY"
 
           echo "Facebook publishing readiness: $facebook_ready"
@@ -211,6 +246,7 @@ jobs:
           echo "YouTube client secret configured: $youtube_client_secret_present"
           echo "YouTube OAuth credential and scope readiness: $youtube_scopes_ready"
           echo "YouTube upload readiness: $youtube_ready"
+          echo "TikTok publishing readiness: $tiktok_ready (requested: $TIKTOK_PUBLISHING_REQUESTED)"
           if [[ "$cloudinary_ready" != "true" ]]; then
             echo "::warning::Cloudinary is unavailable; external publishing is skipped. The catalog-only Kids reconciliation worker will still run when explicitly enabled."
             echo "SOCIAL_PUBLISH_ENABLED=false" >> "$GITHUB_ENV"
@@ -245,6 +281,8 @@ jobs:
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           ADMIN_QUEUE_ALERT_WEBHOOK_URL: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_URL }}
           ADMIN_QUEUE_ALERT_WEBHOOK_SECRET: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_SECRET }}
           ADMIN_QUEUE_ALERT_EMAIL_TO: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_TO || secrets.ADMIN_QUEUE_ALERT_EMAIL_TO }}

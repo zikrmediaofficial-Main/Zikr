@@ -1308,7 +1308,7 @@ export async function processSocialPublishItem(
     }, claimLease);
     return updated ? "failed" : "deferred";
   }
-  const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? []);
+  const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? [], options.enabledPlatforms ?? getEnabledSocialPlatforms(process.env));
   if (claimedPlatforms.defaulted) {
     item.target_platforms = claimedPlatforms.platforms;
     item.metadata = {

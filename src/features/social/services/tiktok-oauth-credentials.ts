@@ -19,6 +19,18 @@ export const TIKTOK_LOGIN_SCOPES = ["user.info.basic"] as const;
 /** What a publish needs on top of the login scope. Not requested until one exists. */
 export const TIKTOK_PUBLISH_SCOPES = ["video.publish"] as const;
 export const TIKTOK_REQUIRED_SCOPES = TIKTOK_LOGIN_SCOPES;
+
+/**
+ * The scopes the connect route asks TikTok for. Login only by default. video.publish is added
+ * only when TIKTOK_REQUEST_PUBLISH_SCOPE is the literal string "true" on the Worker, which is set
+ * once TikTok has approved the scope for the app: asking for a scope the app does not hold makes
+ * TikTok refuse the whole consent, which would also break the login-only connection that works.
+ */
+export function tiktokConnectScopes(env: Readonly<Record<string, string | undefined>>): readonly string[] {
+  return env.TIKTOK_REQUEST_PUBLISH_SCOPE === "true"
+    ? [...TIKTOK_LOGIN_SCOPES, ...TIKTOK_PUBLISH_SCOPES]
+    : TIKTOK_LOGIN_SCOPES;
+}
 export const TIKTOK_PUBLISH_REQUIRED_SCOPES = ["user.info.basic", "video.publish"] as const;
 
 export type TikTokCredential = {

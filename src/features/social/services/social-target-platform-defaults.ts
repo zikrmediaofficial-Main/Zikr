@@ -85,13 +85,37 @@ export function expandTargetPlatformsForClaim(
   contentType: string,
   metadata: Record<string, unknown> | null,
   stored: readonly SocialPlatform[],
+  enabledPlatforms: readonly SocialPlatform[] = [],
 ): ClaimedTargetPlatforms {
   const justification = readSinglePlatformJustification(metadata);
-  if (stored.length >= 2) return { platforms: [...stored], defaulted: false, justification };
+  if (stored.length >= 2) return withTikTokTarget(contentType, metadata, { platforms: [...stored], defaulted: false, justification }, enabledPlatforms);
   if (justification) return { platforms: [...stored], defaulted: false, justification };
   const defaults = defaultTargetPlatformsFor(contentType, metadata);
   if (defaults.length === 0) return { platforms: [...stored], defaulted: false, justification: null };
   const merged = [...stored];
   for (const platform of defaults) if (!merged.includes(platform)) merged.push(platform);
-  return { platforms: merged, defaulted: merged.length > stored.length, justification: null };
+  return withTikTokTarget(
+    contentType,
+    metadata,
+    { platforms: merged, defaulted: merged.length > stored.length, justification: null },
+    enabledPlatforms,
+  );
+}
+
+/**
+ * TikTok is a target only for a short vertical video, only when the publisher run says TikTok is
+ * enabled (its own env flag, off unless the workflow proved the credential), and never over a row
+ * that carries a written single-platform justification. With the flag off nothing changes.
+ */
+function withTikTokTarget(
+  contentType: string,
+  metadata: Record<string, unknown> | null,
+  claimed: ClaimedTargetPlatforms,
+  enabledPlatforms: readonly SocialPlatform[],
+): ClaimedTargetPlatforms {
+  if (!enabledPlatforms.includes("tiktok")) return claimed;
+  if (claimed.justification) return claimed;
+  if (!isVideoContentType(contentType) || !isShortForm(contentType, metadata)) return claimed;
+  if (claimed.platforms.includes("tiktok")) return claimed;
+  return { ...claimed, platforms: [...claimed.platforms, "tiktok"], defaulted: true };
 }
