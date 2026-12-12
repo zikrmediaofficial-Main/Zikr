@@ -357,6 +357,10 @@ export type CurrentKidsStory = {
  id: string;
  slug: string;
  title_ar: string;
+ // Optional: only the public kids feed selects them. Other callers build this shape from
+ // rows that do not carry the English columns, and the post simply falls back to Arabic.
+ title_en?: string | null;
+ content_en?: string | null;
  age_group: string | null;
  type: string;
  published: boolean | null;
@@ -372,6 +376,13 @@ export type PublicKidsWrittenPost = {
  ageGroup: string | null;
  publicPath: string;
  sourceTitle: string | null;
+ // The story this post was written from, in English. The post row itself is Arabic-only, so an
+ // English reader saw six Arabic cards on /en/kids while the stories behind them already had
+ // published English. These carry that English to the card; the post's own Arabic is untouched
+ // and is still what renders when there is no English to show.
+ sourceSlug: string | null;
+ sourceTitleEn: string | null;
+ sourceBodyEn: string | null;
  platforms: Array<"facebook" | "facebook_reels" | "youtube">;
 };
 
@@ -694,6 +705,9 @@ export function buildPublicKidsWrittenPost(
   ageGroup: typeof source.age_group === "string" && source.age_group.trim() ? source.age_group.trim() : null,
   publicPath,
   sourceTitle: sourceTitle || null,
+  sourceSlug: slug || null,
+  sourceTitleEn: typeof source.title_en === "string" && source.title_en.trim() ? source.title_en.trim() : null,
+  sourceBodyEn: typeof source.content_en === "string" && source.content_en.trim() ? source.content_en.trim() : null,
   platforms,
  };
 }

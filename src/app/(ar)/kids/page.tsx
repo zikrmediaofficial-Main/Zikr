@@ -21,6 +21,9 @@ type KidsWrittenPost = {
   id: string;
   title: string;
   body: string;
+  sourceSlug?: string | null;
+  sourceTitleEn?: string | null;
+  sourceBodyEn?: string | null;
   publishedAt: string;
   ageGroup: string | null;
   publicPath: string;
@@ -360,15 +363,24 @@ export default function KidsPage() {
                 <Link key={item.id} href={item.publicPath} className="block h-full">
                   <Card className="surface-light h-full space-y-3 border-brand-emerald/20 bg-paper-raised p-5 transition hover:border-brand-gold/40">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-bold text-brand-gold">{item.title}</h3>
+                      <h3 className="font-bold text-brand-gold">
+                        {isEnglish ? (item.sourceTitleEn ?? item.title) : item.title}
+                      </h3>
                       {item.ageGroup && (
                         <span className="rounded-full border border-brand-gold/20 px-3 py-1 text-xs text-brand-gold">
                           {t(isEnglish ? "en" : "ar", "kids.page.age")} {item.ageGroup}
                         </span>
                       )}
                     </div>
-                    <p className="whitespace-pre-wrap text-sm leading-7 text-brand-cream/75">{item.body}</p>
-                    {item.sourceTitle && <p className="text-xs text-brand-cream/50">{t(isEnglish ? "en" : "ar", "kids.page.from")}{item.sourceTitle}</p>}
+                    <p className="whitespace-pre-wrap text-sm leading-7 text-brand-cream/75">
+                      {isEnglish ? (item.sourceBodyEn ?? item.body) : item.body}
+                    </p>
+                    {item.sourceTitle && (
+                      <p className="text-xs text-brand-cream/50">
+                        {t(isEnglish ? "en" : "ar", "kids.page.from")}
+                        {isEnglish ? (item.sourceTitleEn ?? item.sourceTitle) : item.sourceTitle}
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-cream/10 pt-3">
                       <span className="text-xs font-bold text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.published-on-2")} {item.platforms.map((platform) => socialPlatformLabel(platform, isEnglish)).join("، ")}</span>
                       <span className="text-xs font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.open-story")}</span>
