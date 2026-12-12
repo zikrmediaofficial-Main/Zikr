@@ -619,13 +619,36 @@ jobs:
             jq -r '.errors[]?.message' /tmp/commit-secret-response.json
             exit 1
           fi
+          # A quota page is not evidence about which commit is deployed. When the account is
+          # over its daily Worker allowance, Cloudflare answers with error 1027: HTTP 429 and an
+          # HTML page, before the Worker runs. On 2026-12-12 that failed three deploys (#264,
+          # #265, #266) that had in fact uploaded and deployed their build, which is a lie in the
+          # other direction and it kept main undelivered for hours. So: a wrong commit from a
+          # health endpoint that answered is a failure; a quota page is a warning, and the deploy
+          # keeps the upload proof from the step above. Zone rules cannot exempt this — the smoke
+          # header's skip rule is already in place and error 1027 still comes back — so there is
+          # nothing to retry and no reason to hold the queue for an allowance that resets.
           served=""
+          quota_blocked=""
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            served=$(curl -sS -m 20 -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" https://zikrmediaofficial.dpdns.org/api/health | jq -r '.commit // ""' || true)
+            code=$(curl -sS -m 20 -o /tmp/health.json -w '%{http_code}' -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" https://zikrmediaofficial.dpdns.org/api/health || echo "000")
+            if [ "$code" = "429" ] || grep -q "1027" /tmp/health.json 2>/dev/null; then
+              quota_blocked="$code"
+              break
+            fi
+            served=$(jq -r '.commit // ""' /tmp/health.json 2>/dev/null || true)
             if [ "$served" = "$GITHUB_SHA" ]; then break; fi
             sleep 6
           done
           echo "worker serves commit: ${served:-<none>} (expected $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
+            echo "::warning::The deploy could not be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), which is the account's daily Worker allowance, not our Worker. The upload and the deploy in the step above succeeded; the served commit stays unverified until the allowance resets."
+            {
+              echo ""
+              echo "**Deploy not verified** — the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself succeeded."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$served" != "$GITHUB_SHA" ]; then
             echo "::error::the public worker is not serving this commit (serves '${served:-none}', built '$GITHUB_SHA'). The deploy step did not reach the Worker."
             exit 1
