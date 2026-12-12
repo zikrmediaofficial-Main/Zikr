@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   BRANCH_TEMPLATES,
+  applyAudioTiming,
   SCENARIO_BRANCHES,
   branchCoverage,
   generateScenario,
@@ -51,7 +52,10 @@ const dhikr = generateScenario({
   subject: "gratitude",
   sourceRef: "adhkar:1",
 }) as Scenario;
-assert.equal(dhikr.scenes.length, 1);
+// One dhikr item plus the end card: the film is complete without padding the item to a length.
+assert.equal(dhikr.scenes.length, 2);
+assert.equal(dhikr.scenes[0].text, "recited");
+assert.equal(dhikr.scenes[1].text, "card");
 assert.ok(dhikr.totalSeconds >= 12);
 
 // Source discipline. Scripture without a reference is refused, and an authored story must declare
@@ -70,6 +74,8 @@ for (const branch of SCENARIO_BRANCHES) {
   const template = BRANCH_TEMPLATES[branch];
   assert.ok(template.beats.length > 0, `${branch} has no beats`);
   assert.ok(template.beats.every((beat) => beat.scenes > 0 && beat.hold.min > 0 && beat.purpose.length > 10));
+  // Every film ends on the lockup card, in the template, so no family can ship without the mark.
+  assert.equal(template.beats[template.beats.length - 1].text, "card", `${branch} does not end on an end card`);
 }
 
 // Coverage is a number per branch, and a thin branch says so instead of being rounded up.
@@ -100,3 +106,23 @@ assert.ok(!("refused" in roomy));
 assert.deepEqual(roomy.warnings, []);
 
 console.log("scenario-system: verse and life-story templates produce different episodes, and the source discipline refuses what it cannot label");
+
+// Audio times the film when it exists, and the template's holds stand when it does not.
+const planned = generateScenario({ id: "quran:94:5-6", branch: "verse", register: "quran", mood: "calm", subject: "hope", sourceRef: "quran:94:5-6" }) as Scenario;
+assert.equal(planned.audioTiming, undefined);
+const timed = applyAudioTiming(planned, { kind: "recitation", durationSeconds: 30, assetRef: "quran:94:5-6" });
+assert.ok(timed.audioTiming);
+const recited = timed.scenes.filter((s) => s.text === "recited");
+assert.equal(recited.reduce((t, s) => t + s.holdSeconds, 0), 30, "the recited scenes must sum to the recitation length");
+assert.ok(timed.totalSeconds < planned.totalSeconds, "a shorter recitation shortens the film");
+assert.ok(timed.scenes.filter((s) => s.text === "card").every((s) => s.holdSeconds === 12 || s.holdSeconds === 17), "cards keep their planned hold");
+
+// A narration times the captions and leaves the recited panels alone.
+const life = generateScenario({ id: "s", branch: "life-story", register: "story", mood: "calm", subject: "patience", sourceRef: null, authorship: "his-own-words" }) as Scenario;
+const narrated = applyAudioTiming(life, { kind: "narration", durationSeconds: 60, assetRef: null });
+const captions = narrated.scenes.filter((s) => s.text === "caption");
+assert.equal(captions.reduce((t, s) => t + s.holdSeconds, 0), 60);
+assert.equal(narrated.totalSeconds, 60 + 12, "the end card keeps its own hold and is not timed by narration");
+
+// No audio leaves the scenario exactly as the template made it.
+assert.deepEqual(applyAudioTiming(planned, null), planned);

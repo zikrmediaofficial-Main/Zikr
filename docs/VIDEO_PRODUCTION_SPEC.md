@@ -178,7 +178,30 @@ Each step says what it consumes, what it can fail on, and what it hands on.
 The last two rows are the honest gaps. They are in the spec because a video without them is not
 finished, and they are not claimed as enforced because nothing checks them.
 
-## 9. What the reference measurement leaves unenforced
+## 9. Style lock: lessons that outlive the code that learned them
+
+These are decisions that took a rendered frame to settle. They belong here because the next agent
+will otherwise repeat them, and a comment inside one module is not a style lock.
+
+- **The brand mark is the reversed one.** The standard mark's deep teal disappears into the night
+  scenes. On any dark field the corner mark is `zikr-mark-reversed.svg`, at 7% of the frame width,
+  top-left. The first attempt used the standard mark at 6% and it read as a smudge.
+- **A plate is not a black screen.** A single flat gradient at 1080p reads as a broken video. Depth
+  comes from three soft layers and nothing sharp: a multi-stop gradient in the mood's axis, a light
+  pool built small and scaled up so its falloff has no edge, and a light vignette with seeded grain.
+  Grain is seeded because a plate's content hash is its identity in the library.
+- **A mood is geometry, not a colour.** Two registers that share a palette must still differ in
+  axis, depth, pool placement and band weight, or the library offers the editor two identical
+  choices under two names.
+- **A caption is a band, not a sticker.** Feathered top and bottom edges over a blurred backdrop,
+  with the text geometry exactly as measured from the reference. A hard-edged rectangle on a
+  photographic frame looks pasted on, whatever its contrast ratio.
+- **The end card carries the lockup and nothing else.** A second wordmark under the lockup reads as
+  a mistake.
+- **Audio times the film when it exists.** The template's holds are a plan; a recitation or narration
+  track replaces the holds of the scenes it covers, and the beats with no audio keep theirs.
+
+## 10. What the reference measurement leaves unenforced
 
 The reference gave numbers the pipeline cannot enforce yet, and they are listed here as gaps rather
 than as rules:

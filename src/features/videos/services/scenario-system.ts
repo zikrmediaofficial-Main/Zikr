@@ -73,8 +73,8 @@ const LIFE_STORY_TEMPLATE: BranchTemplate = {
   beats: [
     { role: "opening", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "the situation, in one sentence, over the place it happens" },
     { role: "body", scenes: 4, text: "caption", hold: NARRATIVE_HOLD, purpose: "the story in beats, one event per scene" },
-    { role: "turn", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "the moment it turns" },
-    { role: "close", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "the lesson, in his own words, labelled as such" },
+    { role: "turn", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "the lesson, in his own words, labelled as such" },
+    { role: "close", scenes: 1, text: "card", hold: NARRATIVE_HOLD, purpose: "the end card: the lockup on the night field, nothing else on it" },
   ],
 };
 
@@ -87,7 +87,8 @@ export const BRANCH_TEMPLATES: Record<ScenarioBranch, BranchTemplate> = {
     beats: [
       { role: "opening", scenes: 1, text: "card", hold: RECITED_HOLD, purpose: "place the video before any text appears" },
       { role: "body", scenes: 2, text: "recited", hold: RECITED_HOLD, purpose: "the hadith text, then its explanation" },
-      { role: "close", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "the book and the narrator, named" },
+      { role: "turn", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "the book and the narrator, named" },
+      { role: "close", scenes: 1, text: "card", hold: NARRATIVE_HOLD, purpose: "the end card: the lockup on the night field" },
     ],
   },
   dua: {
@@ -96,7 +97,7 @@ export const BRANCH_TEMPLATES: Record<ScenarioBranch, BranchTemplate> = {
     beats: [
       { role: "opening", scenes: 1, text: "card", hold: RECITED_HOLD, purpose: "place the video before any text appears" },
       { role: "body", scenes: 1, text: "recited", hold: RECITED_HOLD, purpose: "the dua itself, whole, never split" },
-      { role: "close", scenes: 1, text: "card", hold: NARRATIVE_HOLD, purpose: "close on the scene the video opened with" },
+      { role: "close", scenes: 1, text: "card", hold: NARRATIVE_HOLD, purpose: "the end card: the lockup on the night field" },
     ],
   },
   dhikr: {
@@ -104,6 +105,7 @@ export const BRANCH_TEMPLATES: Record<ScenarioBranch, BranchTemplate> = {
     textSource: "scripture",
     beats: [
       { role: "body", scenes: 1, text: "recited", hold: RECITED_HOLD, purpose: "one dhikr item is the whole video" },
+      { role: "close", scenes: 1, text: "card", hold: NARRATIVE_HOLD, purpose: "the end card: the lockup on the night field" },
     ],
   },
   article: {
@@ -112,7 +114,8 @@ export const BRANCH_TEMPLATES: Record<ScenarioBranch, BranchTemplate> = {
     beats: [
       { role: "opening", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "the question the article answers" },
       { role: "body", scenes: 3, text: "caption", hold: NARRATIVE_HOLD, purpose: "the argument in three beats" },
-      { role: "close", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "what to do about it" },
+      { role: "turn", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "what to do about it" },
+      { role: "close", scenes: 1, text: "card", hold: NARRATIVE_HOLD, purpose: "the end card: the lockup on the night field" },
     ],
   },
   "kids-story": {
@@ -121,7 +124,8 @@ export const BRANCH_TEMPLATES: Record<ScenarioBranch, BranchTemplate> = {
     beats: [
       { role: "opening", scenes: 1, text: "card", hold: NARRATIVE_HOLD, purpose: "the world, in the kids palette" },
       { role: "body", scenes: 4, text: "caption", hold: NARRATIVE_HOLD, purpose: "the story, one event per scene, nobody holy depicted" },
-      { role: "close", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "the lesson for a child" },
+      { role: "turn", scenes: 1, text: "caption", hold: NARRATIVE_HOLD, purpose: "the lesson for a child" },
+      { role: "close", scenes: 1, text: "card", hold: NARRATIVE_HOLD, purpose: "the end card: the lockup on the night field" },
     ],
   },
 };
@@ -162,6 +166,8 @@ export type Scenario = {
   textProvenance: string;
   /** Said at generation time, not discovered on the seventh video that looks like the first. */
   warnings: ScenarioWarning[];
+  /** Present only when a track timed the film; absent means the template's holds stand. */
+  audioTiming?: AudioTiming;
 };
 
 export type ScenarioRefusal = { refused: true; reason: string };
@@ -265,4 +271,61 @@ export function sceneKindForBranch(branch: ScenarioBranch): SceneKind {
     case "life-story": return "story";
     default: return "narration";
   }
+}
+
+/**
+ * Audio is what times a film when it exists.
+ *
+ * A template's holds are a plan, not a decision: once a recitation or a narration track lands, the
+ * scenes it covers are timed by it and the total is the audio's length plus the beats that carry no
+ * audio at all (the opening and closing cards). Without a track the template's holds stand, so a
+ * scenario is always renderable and always honest about which of the two timed it.
+ */
+export type ScenarioAudio = {
+  kind: "recitation" | "narration";
+  durationSeconds: number;
+  /** Where the track lives. Null when the slot is filled by silence to prove the timing. */
+  assetRef: string | null;
+};
+
+export type AudioTiming = {
+  kind: ScenarioAudio["kind"];
+  durationSeconds: number;
+  /** How the audio was spread across the scenes it covers. */
+  spread: "evenly-by-planned-hold";
+  /** The scenes the audio timed. */
+  timedSceneCount: number;
+};
+
+export function applyAudioTiming(scenario: Scenario, audio: ScenarioAudio | null): Scenario {
+  if (!audio || !Number.isFinite(audio.durationSeconds) || audio.durationSeconds <= 0) return scenario;
+  // A recitation times the recited panels; a narration times the captions. Neither touches a card.
+  const treatment = audio.kind === "recitation" ? "recited" : "caption";
+  const timed = scenario.scenes.filter((scene) => scene.text === treatment);
+  if (timed.length === 0) return scenario;
+  const planned = timed.reduce((total, scene) => total + scene.holdSeconds, 0);
+  let assigned = 0;
+  const scenes = scenario.scenes.map((scene) => {
+    if (scene.text !== treatment) return scene;
+    const index = timed.indexOf(scene);
+    // The last timed scene takes the rounding remainder, so the scenes sum to the audio exactly.
+    const holdSeconds =
+      index === timed.length - 1
+        ? Math.round(audio.durationSeconds) - assigned
+        : Math.round((audio.durationSeconds * scene.holdSeconds) / planned);
+    assigned += holdSeconds;
+    return { ...scene, holdSeconds: Math.max(1, holdSeconds) };
+  });
+  const timing: AudioTiming = {
+    kind: audio.kind,
+    durationSeconds: audio.durationSeconds,
+    spread: "evenly-by-planned-hold",
+    timedSceneCount: timed.length,
+  };
+  return {
+    ...scenario,
+    scenes,
+    totalSeconds: scenes.reduce((total, scene) => total + scene.holdSeconds, 0),
+    audioTiming: timing,
+  };
 }
