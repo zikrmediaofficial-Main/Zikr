@@ -150,5 +150,28 @@ check(
   `${ANALYTICS_DASHBOARD}: a TikTok card that only says it has no numbers must not be rendered`,
 );
 
+// 5. A count the queue has not returned yet is unknown, not zero. The panel
+//    used to paint 0 in every tile and chip until /api/admin/social answered, so
+//    a slow load read as "nothing is waiting and nothing was published".
+check(
+  socialClient.includes("const countOrPending = (value: number) =>") &&
+    socialClient.includes('loading ? "…" : value.toLocaleString("ar-EG-u-nu-latn")'),
+  `${SOCIAL_CLIENT}: counts need one pending formatter so a cold load never prints a zero`,
+);
+for (const surface of [
+  "countOrPending(readiness.queuedEligible)",
+  "countOrPending(readiness.approvalPending)",
+  "countOrPending(publishedVideos.length)",
+  "countOrPending(stats.published)",
+  "countOrPending(stats.queued)",
+  "countOrPending(stats.failed)",
+]) {
+  check(socialClient.includes(surface), `${SOCIAL_CLIENT}: ${surface} must render the pending state, not a zero`);
+}
+check(
+  !/\{readiness\.queuedEligible\}|\{readiness\.approvalPending\}|\{stats\.published\}|\{stats\.failed\}/.test(socialClient),
+  `${SOCIAL_CLIENT}: a raw count is rendered again, so it prints 0 before the response lands`,
+);
+
 assert.deepEqual(failures, [], `social control room:\n  ${failures.join("\n  ")}`);
 console.log("tiktok-admin-surfaces: three faces, per-platform state, one honest delete dialog, no empty slots");
