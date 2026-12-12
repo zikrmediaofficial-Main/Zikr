@@ -13,6 +13,8 @@ import {
   listenScreen, libraryScreen, duasScreen, hadithScreen, hadithBookScreen,
   articlesScreen, articleScreen, prophetsScreen, youScreen,
 } from "./views-library.js";
+import { downloadsScreen, downloadSurah, runQueue } from "./views-downloads.js";
+import { isStored, objectUrl, storedSize } from "./audio-store.js";
 
 const TABS = ["today", "read", "listen", "library", "you"];
 const GLYPHS = { today: "◔", read: "❖", listen: "♪", library: "▤", you: "☉" };
@@ -33,6 +35,7 @@ const SCREENS = {
   articles: articlesScreen,
   article: articleScreen,
   prophets: prophetsScreen,
+  downloads: downloadsScreen,
 };
 
 const screenNode = document.getElementById("screen");
@@ -84,9 +87,10 @@ const nav = {
     const meta = state.data.surahs.find((item) => item.n === surah);
     const index = await (await fetch("data/audio.json", { cache: "force-cache" })).json();
     const perSurah = index[surah] || {};
-    const reciter = store.get("reciter", Object.keys(perSurah)[0]);
-    const url = perSurah[reciter] || Object.values(perSurah)[0];
-    if (!url) {
+    const ALAFASY = "f00ef793-1e1f-4adc-b65e-5151d9dd64b3";
+    const reciter = store.get("reciter", perSurah[ALAFASY] ? ALAFASY : Object.keys(perSurah)[0]);
+    const remote = perSurah[reciter] || Object.values(perSurah)[0];
+    if (!remote) {
       toast(isAr() ? "لا يوجد تسجيل لهذه السورة" : "No recording for this surah");
       return;
     }
@@ -100,9 +104,16 @@ const nav = {
       state.player = { audio, title: "", sub: "", playing: false };
     }
     const player = state.player;
-    player.audio.src = url;
+    // A surah already on the phone plays from the phone; otherwise it streams and
+    // the player says so, so the reader knows what the network is doing.
+    const local = await objectUrl(reciter, surah);
+    player.audio.src = local || remote;
+    player.reciter = reciter;
+    player.surah = surah;
+    player.remote = remote;
+    player.local = Boolean(local);
     player.title = isAr() ? meta.ar : meta.tr || meta.en;
-    player.sub = ayah ? `${t("ayah")} ${num(ayah)}` : t("listen");
+    player.sub = `${local ? (isAr() ? "من الجهاز" : "on device") : isAr() ? "بث" : "streaming"}${ayah ? ` · ${t("ayah")} ${num(ayah)}` : ""}`;
     player.playing = true;
     player.audio.play().catch(() => {
       player.playing = false;
@@ -116,9 +127,11 @@ const nav = {
     if (existing) existing.remove();
     const player = state.player;
     if (!player || !player.title) return;
+    const downloadLabel = player.local ? "" : player.downloading ? `${player.progress || 0}%` : "⤓";
     const node = el(`<div class="player">
       <button data-toggle aria-label="${player.playing ? t("pause") : t("play")}">${player.playing ? "❚❚" : "▶"}</button>
       <div class="grow"><div class="title">${escape(player.title)}</div><div class="sub">${escape(player.sub)}</div></div>
+      ${player.local ? "" : `<button data-download aria-label="${isAr() ? "نزّل هذه السورة" : "Download this surah"}">${downloadLabel}</button>`}
       <button data-close-player aria-label="${t("stop")}">✕</button>
     </div>`);
     node.querySelector("[data-toggle]").addEventListener("click", () => {
@@ -127,6 +140,34 @@ const nav = {
       player.playing = !player.playing;
       nav.drawPlayer();
     });
+    const downloadButton = node.querySelector("[data-download]");
+    if (downloadButton)
+      downloadButton.addEventListener("click", async () => {
+        if (player.downloading) return;
+        player.downloading = true;
+        player.progress = 0;
+        nav.drawPlayer();
+        try {
+          await downloadSurah(player.reciter, player.surah, (progress) => {
+            if (progress.total) player.progress = Math.round((progress.received / progress.total) * 100);
+            nav.drawPlayer();
+          });
+          player.local = true;
+          player.downloading = false;
+          player.sub = isAr() ? "من الجهاز" : "on device";
+          toast(isAr() ? "نُزّلت السورة" : "Surah downloaded");
+          const local = await objectUrl(player.reciter, player.surah);
+          if (local) {
+            const wasPlaying = player.playing;
+            player.audio.src = local;
+            if (wasPlaying) player.audio.play().catch(() => {});
+          }
+        } catch (error) {
+          player.downloading = false;
+          toast(isAr() ? "تعذر التنزيل" : "Download failed");
+        }
+        nav.drawPlayer();
+      });
     node.querySelector("[data-close-player]").addEventListener("click", () => {
       player.audio.pause();
       player.audio.src = "";

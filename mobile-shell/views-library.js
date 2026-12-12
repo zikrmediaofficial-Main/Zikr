@@ -28,7 +28,8 @@ function backHeader(title, sub, extra = "") {
 
 export async function listenScreen(nav) {
   const reciters = await load("reciters.json");
-  const current = store.get("reciter", reciters[0]?.id);
+  const ALAFASY = "f00ef793-1e1f-4adc-b65e-5151d9dd64b3";
+  const current = store.get("reciter", reciters.find((r) => r.id === ALAFASY)?.id || reciters[0]?.id);
   const node = el(`<section>${header(t("listen"), t("reciter"))}
     <div class="chips" id="reciters"></div>
     <div class="list" id="surahs"></div></section>`);
@@ -247,6 +248,13 @@ export async function youScreen(nav) {
       </div>
     </button>
 
+    <button class="card" data-downloads style="width:100%;text-align:start">
+      <div class="row between">
+        <div><p class="eyebrow" style="margin:0">${isAr() ? "الاستماع على الجهاز" : "Audio on this device"}</p><p class="lead" style="margin:0">${isAr() ? "ما نزّلته ومساحته" : "what you downloaded, and its size"}</p></div>
+        ${chev}
+      </div>
+    </button>
+
     <button class="card" data-times style="width:100%;text-align:start">
       <div class="row between">
         <div><p class="eyebrow" style="margin:0">${t("prayerCity")}</p><p class="lead" style="margin:0">${escape(isAr() ? store.get("place", { cityAr: "القاهرة" }).cityAr : store.get("place", { cityEn: "Cairo" }).cityEn)}</p></div>
@@ -281,6 +289,7 @@ export async function youScreen(nav) {
     nav.rerender();
   });
   node.querySelector("[data-saved]").addEventListener("click", () => nav.push("saved"));
+  node.querySelector("[data-downloads]").addEventListener("click", () => nav.push("downloads"));
   node.querySelector("[data-times]").addEventListener("click", () => nav.push("times"));
   return node;
 }

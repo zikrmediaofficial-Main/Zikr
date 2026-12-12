@@ -166,6 +166,15 @@ for (const a of audio) {
 }
 bytes.audio = write("audio.json", audioIndex);
 
+// Measured sizes of the Mishary Alafasy recordings, so the app can say what a
+// download will cost before it starts instead of after it fills the phone.
+try {
+  const sizes = JSON.parse(readFileSync("scripts/app-audio-sizes.json", "utf8"));
+  bytes["audio-sizes"] = write("audio-sizes.json", sizes);
+} catch {
+  bytes["audio-sizes"] = write("audio-sizes.json", {});
+}
+
 // --- Library (his rule: the same content) --------------------------------
 const simple = (list, map) => list.map(map);
 bytes.library = {
