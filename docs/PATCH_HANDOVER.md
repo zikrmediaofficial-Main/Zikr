@@ -35,3 +35,30 @@ answer to `0002` was "rebase it", not "make it fit": main had already localised 
 platform page by another route, so a hand resolution would have quietly decided which
 of two localisations survived. The applier can read the tree; only the author knows
 what the patch meant.
+
+## A test asserts the rule, not the shape
+
+Four guards on 2026-12-12 were written to catch a class and ended up asserting a shape:
+
+- a blocklist of internal-pipeline strings, which missed the next wording;
+- an English-route metadata guard that exempted any file it could not parse;
+- a contrast-tokens test that reads the stylesheet, so it cannot see a scoped `!important`;
+- two social tests that pinned the literal argument list of `buildWrittenSocialQueuePayload`,
+  one of them with a regex over the exact call, and both broke the moment the signature grew.
+
+Each of those fails when the code changes and passes when the behaviour is wrong. That is the
+inverse of a guard.
+
+Pin the rule:
+
+- not "the payload takes three arguments", but "the target list is resolved from the connection".
+- not "this function was called", but "no element on this page is below 4.5:1".
+- not "the string does not contain X", but "no pipeline vocabulary reaches a reader".
+
+Ask of every guard: if the behaviour were wrong, would this test fail? If the answer is "only
+if the shape were also wrong", it is not a guard yet.
+
+A related case, because it looks like the opposite and is the same mistake: a test that asserts
+a number a human chose by eye. The contrast gate's own header says a token pair is a hypothesis
+and a rendered row is the evidence. The same holds here: pin what the reader sees, not what the
+stylesheet says.
