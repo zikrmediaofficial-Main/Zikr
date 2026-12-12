@@ -831,3 +831,29 @@ assert.equal(isWrittenPostVisibleToSocialManager({
 }), false, "malformed public paths must fail closed for social-only readers");
 
 console.log("Written-content source-lock, quality, idempotency, website scheduling, Facebook queue, and safe local automation defaults passed.");
+
+// Duplicate-topic guard: the generator fed the site's own published articles back in as sources
+// and produced near-copies of them, so a candidate is now checked against the published corpus
+// before the model writes anything.
+import { findPublishedWrittenOverlap as findWrittenOverlap, writtenTextOverlap as writtenOverlap } from "../../src/features/social/services/written-content";
+const publishedCorpus = [{
+  id: "a1",
+  title: "الأسرة المسلمة والحوار: ركائز التواصل الفعال وبناء الروابط",
+  body: "تعد الأسرة اللبنة الأساسية في بناء المجتمع، وهي الحاضنة الأولى التي يتشكل فيها وعي الفرد وشخصيته. إن نجاح الأسرة في أداء دورها لا يعتمد على فرض الأوامر أو التلقين المباشر، بل يرتكز بشكل جوهري على جودة التواصل بين أفرادها.",
+}];
+assert.equal(
+  findWrittenOverlap({ title: "الأسرة المسلمة والحوار ركائز التواصل الفعال وبناء الروابط", sourceText: "نص مختلف عن موضوع آخر" }, publishedCorpus)?.reason,
+  "same_title",
+  "a candidate that repeats a published title must be rejected before generation",
+);
+assert.equal(
+  findWrittenOverlap({ title: "عنوان جديد تماما", sourceText: publishedCorpus[0].body }, publishedCorpus)?.reason,
+  "overlapping_opening",
+  "a candidate that reproduces a published opening must be rejected even with a different title",
+);
+assert.equal(
+  findWrittenOverlap({ title: "فضل الذكر في القرآن", sourceText: "الذكر عبادة قلبية ولسانية ورد في القرآن الكريم في مواضع كثيرة" }, publishedCorpus),
+  null,
+  "an unrelated topic must not be treated as a duplicate",
+);
+assert.ok(writtenOverlap("نص عربي مختلف تماما عن غيره", publishedCorpus[0].body) < 0.1, "unrelated text must score near zero");
