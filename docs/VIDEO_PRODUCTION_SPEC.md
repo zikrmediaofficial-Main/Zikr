@@ -49,21 +49,69 @@ and the panel placement comes from the preset.
 Source-locked text never gets a free-text field. Quran and hadith text is loaded by reference from
 the mushaf or the collection; a hook line is chosen from the category's own list.
 
-## 3. Shot rhythm
+## 3. The measured reference, and what it changed
+
+The reference is the first prophets' claymation episode, `yunus-claymation-episode-v1.mp4`:
+1080x1920, 24 fps, 230.77 s, h264 with aac, 14 shots.
+
+Shot lengths: 16.46, 14.50, 17.58, 13.79, 11.58, 14.96, 27.00, 12.00, 16.96, 18.00, 14.96, 15.62,
+16.58, and the last hold to the end. Mean 16.5 s, minimum 11.58, maximum 27.00. The cut points were
+measured twice, once from the shot list and once independently by frame differences at 4 fps; the
+two agree within 0.3 s.
+
+Caption block, measured on the 28 of 46 sampled frames that carry one (sampled every 5 s):
 
 | | |
 | --- | --- |
-| Scene hold | 2.5-9 s, 6 s default |
+| Block | y 0.831 to 0.872, 4.1% of frame height |
+| Lines | always 2 |
+| Block height | 80 px at 1920, so about 40 px line height |
+| Text colour | white, luma 244 |
+| Text extent | x 0.154 to 0.845 median, never beyond 0.086 to 0.914 |
+| Panel | soft dark translucent band behind the text |
+
+This overturned two numbers I had written an hour earlier, and the correction matters more than the
+spec did:
+
+- **6 second scenes were wrong.** The reference holds a shot for sixteen seconds on average and
+  never goes below eleven. What is being admired is a long held frame with slow change inside it,
+  not cut rhythm. The spec now has a floor of 1.5 s and **no ceiling**: a scene's length comes from
+  its own audio, and a single dhikr item may be forty seconds and complete.
+- **Mid-frame captions were wrong for narration.** The current presets put the text panel in the
+  middle of the frame, which is right when the text *is* the subject (a verse, a hadith, a dua) and
+  wrong for a narrated story, where the picture carries the subject and the caption sits at the
+  bottom. So there are two treatments, not one: the mid-frame recited panel, and the bottom caption
+  band at y 0.80 to 0.89, two lines, 40 px line height.
+
+| | |
+| --- | --- |
+| Scene floor | 1.5 s; no ceiling |
+| Narrative reference | 11.58 to 27.00 s, mean 16.5 s |
 | Opening | required, at least 1.5 s |
 | Closing | required, at least 1.5 s |
 | Transition | from the element library's transition cards, never typed |
 | Ornament density | at most 2 elements per scene |
 
-A scene holds long enough to be read once and not so long that the frame stops moving. The
-frame-diversity gate (P08) already rejects a render whose adjacent frames are near-duplicates, which
-is why a plate drifts and why a still image is not a scene.
+The frame-diversity gate (P08) already rejects a render whose adjacent frames are near-duplicates,
+which is why a plate drifts and why a still image is not a scene.
 
-## 4. The avatar and the character layer
+## 4. The publishable unit is the scene
+
+A scene is the atom: a clip, its text by reference, its register, its mood, its subject, its
+duration and its provenance. Scenes publish individually and are addressable on their own. Longer
+videos are built afterwards by walking links between scenes that share a subject, a register or a
+mood, and a composition holds scene ids rather than copies, so the same scene sits in several
+compositions without being rendered again.
+
+`src/features/videos/services/scene-graph.ts` holds this: `linkScenes` builds the graph
+deterministically from the closed vocabularies, `scenesForSubject` finds a scene by what it says
+rather than by which section made it, and `assembleComposition` walks a path that stops when the
+links run out instead of padding to a target length.
+
+A single dhikr scene of forty seconds is a complete video. A story episode of four minutes is a
+composition of fourteen scenes. Neither is the rule for the other.
+
+## 5. The avatar and the character layer
 
 A scene is a composition: a character layer over a plate, plus a safe area for text.
 
@@ -73,13 +121,13 @@ A scene is a composition: a character layer over a plate, plus a safe area for t
 - Poses and wardrobe come from the art per section; the face box comes with the layer.
 - Kids is the one world where play and characters belong, and it keeps its own palette.
 
-## 5. Opening and closing
+## 6. Opening and closing
 
 Every video opens with a card from the opening family and closes with a card from the closing
 family, both from the element library in the video's own palette. A video that starts mid-sentence
 or stops without a close reads as unfinished regardless of how good the middle is.
 
-## 6. The pipeline, in order
+## 7. The pipeline, in order
 
 Each step says what it consumes, what it can fail on, and what it hands on.
 
@@ -108,7 +156,7 @@ Each step says what it consumes, what it can fail on, and what it hands on.
 10. **Publish.** Consumes the approved video and its metadata. Fails if the destination refuses it;
     a publish failure leaves the video approved and queued, not lost.
 
-## 7. What the checks are, today
+## 8. What the checks are, today
 
 | Rule | Enforced by |
 | --- | --- |
@@ -125,10 +173,21 @@ Each step says what it consumes, what it can fail on, and what it hands on.
 The last two rows are the honest gaps. They are in the spec because a video without them is not
 finished, and they are not claimed as enforced because nothing checks them.
 
-## 8. What to do when the reference video is identified
+## 9. What the reference measurement leaves unenforced
 
-The numbers above are the presets' own, tightened. When the video he called beautiful is named, the
-work is to measure it and move the numbers to it, not to describe its taste: shot lengths frame by
-frame, type size against the frame width, panel margins, palette, and the time from the first frame
-to the first word. Those measurements replace the corresponding rows in this document, and the
-checks move with them in the same commit.
+The reference gave numbers the pipeline cannot enforce yet, and they are listed here as gaps rather
+than as rules:
+
+- **First word at 0.59 s.** Measured from the audio envelope: the track is at its floor until 0.59 s,
+  then speech starts. Nothing checks that a render starts speaking promptly, and a video with two
+  seconds of black before the first word reads as broken.
+- **Motion inside a shot.** The reference's shots are held but never frozen: per-shot mean frame
+  difference is 1.3 to 4.0 out of 255, with spikes where something moves fast. The P08 gate rejects
+  near-duplicate *adjacent frames*; it does not require that a shot contains motion over its length.
+  A scene that holds sixteen seconds perfectly still would pass P08 and fail the reference.
+- **Palette.** The reference is warm sand and clay under a deep blue sky: dominant colours around
+  #482418, #603018, #003018 and #001830. Nothing in the pipeline compares a render's palette against
+  the approved identity.
+- **Bookends and ornament density**, as before.
+
+Each of these needs a check before it can be called part of the spec.

@@ -3,6 +3,7 @@ import { resolveVideoComposition } from "../../src/features/videos/services/vide
 import {
   SPEC_CHARACTER_ZONE,
   checkCompositionAgainstSpec,
+  captionBlockInSpec,
   panelIntersectsFace,
   shotDurationInSpec,
 } from "../../src/features/videos/services/video-production-spec";
@@ -31,11 +32,18 @@ const faceOnPanel = { x: 0.35, y: quran.panelY + 0.05, width: 0.3, height: 0.18 
 assert.equal(panelIntersectsFace(quran, faceLow), false);
 assert.equal(panelIntersectsFace(quran, faceOnPanel), true);
 
-// A shot holds long enough to read and not so long that it stops moving.
+// Length comes from the content: a forty-second dhikr scene is a complete video, so there is a
+// floor and no ceiling.
 assert.equal(shotDurationInSpec(6), true);
+assert.equal(shotDurationInSpec(40), true);
+assert.equal(shotDurationInSpec(180), true);
 assert.equal(shotDurationInSpec(1), false);
-assert.equal(shotDurationInSpec(20), false);
 assert.equal(shotDurationInSpec(Number.NaN), false);
+
+// The caption block sits where the measured reference puts it, and nowhere else.
+assert.equal(captionBlockInSpec({ top: 0.831, bottom: 0.872, lines: 2 }), true);
+assert.equal(captionBlockInSpec({ top: 0.40, bottom: 0.45, lines: 2 }), false);
+assert.equal(captionBlockInSpec({ top: 0.831, bottom: 0.872, lines: 4 }), false);
 
 // A profile that leaves the band is refused with the rule named, not silently corrected.
 const broken = { ...quran, panelY: 0.75, panelHeight: 0.2 };

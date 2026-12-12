@@ -45,10 +45,43 @@ export const SPEC_GRADE = { contrastMin: 1.06, contrastMax: 1.16, saturationMin:
 export const SPEC_PANEL_OPACITY = { min: 0.55, max: 0.75 } as const;
 
 /**
- * Shot rhythm. A scene holds long enough to be read and not so long that it stops moving.
- * These are the numbers the renderer's own scene durations sit inside.
+ * Shot rhythm, measured on the reference the site's own output is judged against:
+ * yunus-claymation-episode-v1.mp4, 1080x1920, 24 fps, 230.77 s, 14 shots.
+ *
+ * Shot lengths: 16.46, 14.50, 17.58, 13.79, 11.58, 14.96, 27.00, 12.00, 16.96, 18.00, 14.96,
+ * 15.62, 16.58, and the last hold to the end. Mean 16.5 s, minimum 11.58, maximum 27.00. I
+ * re-measured the cut points independently from the file (frame differences at 4 fps) and they
+ * agree with these boundaries to within 0.3 s.
+ *
+ * This is a reference for narrative scenes, not a rule for the library. What the reference shows is
+ * that a held shot with slow change inside the frame is the thing being admired, so the floor is
+ * what matters: nothing under a second and a half. There is no upper bound, because a scene's
+ * length comes from its own audio and a single dhikr item may be forty seconds and complete.
  */
-export const SPEC_SHOT = { minSeconds: 2.5, maxSeconds: 9, defaultSeconds: 6 } as const;
+export const SPEC_SHOT_REFERENCE_NARRATIVE = { minSeconds: 11.58, maxSeconds: 27.0, meanSeconds: 16.5 } as const;
+
+/** No scene is shorter than this, whatever its family. Nothing in the reference is under 11.5 s. */
+export const SPEC_SHOT_FLOOR_SECONDS = 1.5;
+
+/**
+ * Narration captions, measured on the same reference across 28 frames that carry one:
+ * the block sits at y 0.831 to 0.872 of the frame, always two lines, about 80 px of block height at
+ * 1920 (so roughly 40 px line height), white at luma 244, on a soft dark panel. Text spans x 0.154
+ * to 0.845 at the median, and never beyond 0.086 to 0.914.
+ *
+ * This is the caption treatment for the narration families. It is not the verse treatment: in a
+ * verse video the text is the subject and sits in the mid-frame panel, which is a different job.
+ */
+export const SPEC_CAPTION = {
+  minY: 0.80,
+  maxY: 0.89,
+  blockMinY: 0.831,
+  blockMaxY: 0.872,
+  lines: 2,
+  lineHeightPx: 40,
+  minX: 0.08,
+  maxX: 0.92,
+} as const;
 
 /** The opening and the closing are part of the video, not decoration. */
 export const SPEC_BOOKENDS = { requiredOpening: true, requiredClosing: true, minSeconds: 1.5 } as const;
@@ -117,7 +150,17 @@ export function panelIntersectsFace(
   return overlapX && overlapY;
 }
 
-/** Whether a scene duration is inside the shot rhythm the spec allows. */
+/** Whether a scene duration clears the floor. There is no ceiling: length comes from the content. */
 export function shotDurationInSpec(seconds: number): boolean {
-  return Number.isFinite(seconds) && seconds >= SPEC_SHOT.minSeconds && seconds <= SPEC_SHOT.maxSeconds;
+  return Number.isFinite(seconds) && seconds >= SPEC_SHOT_FLOOR_SECONDS;
+}
+
+/** Whether a narration caption block sits where the reference puts it. */
+export function captionBlockInSpec(box: { top: number; bottom: number; lines: number }): boolean {
+  return (
+    box.lines >= 1 &&
+    box.lines <= SPEC_CAPTION.lines &&
+    box.top >= SPEC_CAPTION.minY &&
+    box.bottom <= SPEC_CAPTION.maxY
+  );
 }
