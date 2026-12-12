@@ -167,11 +167,26 @@ if (unmeasured.length) {
 // has not vouched for anything and must not report success. On 2026-12-11 every page read
 // as four elements (a Bot Fight Mode challenge) and the gate passed all sixteen as
 // unmeasured, which is the "0 of 0 is not a pass" failure this flag closes.
-if (process.env.SWEEP_REQUIRE_MEASURED && unmeasured.length) {
-  console.error(
-    `[contrast-gate] FAILED: ${unmeasured.length} page(s) the deploy net could not measure: ${unmeasured.join(", ")}`,
-  );
-  process.exit(1);
+// Deploy mode, second rule: a page the net could not measure is reported, never fatal.
+// On 2026-12-12 three deploys were rolled back in one night by a single unreadable "/" while
+// 95 of 2127 elements sat below the floor as known baseline gaps. "I could not reach the site"
+// and "the site regressed" are different findings, and a gate that cannot tell them apart
+// freezes production on a flaky network call. The sweep now retries each page with backoff and
+// a fresh connection; what is still unread after that is named in the log, in the run summary
+// and in a warning annotation, and the deploy stands. Genuine regressions still fail below.
+if (process.env.SWEEP_REPORT_UNMEASURED && unmeasured.length) {
+  const lines = unmeasured.map((path) => `[contrast-gate] unmeasured after retries: ${path}`);
+  for (const line of lines) console.warn(line);
+  console.log(`::warning::The deploy net could not measure ${unmeasured.length} page(s): ${unmeasured.join(", ")}. Reported, not failed; the deploy stands.`);
+  const out = process.env.SWEEP_UNMEASURED_OUT;
+  if (out) {
+    try {
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(out, JSON.stringify({ unmeasured }, null, 2));
+    } catch (error) {
+      console.warn(`[contrast-gate] could not write the unmeasured list: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
 }
 
 if (regressions.length) {

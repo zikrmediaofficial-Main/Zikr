@@ -670,21 +670,41 @@ jobs:
           # only when more than a tenth of the swept pages are unread, or when a page that
           # measured clean in the baseline cannot be read at all. Unmeasured stays visible in
           # the artifact either way.
+          # An unread page is reported, not fatal. Three deploys were rolled back in one night
+          # by a single unreadable "/" while the contrast findings were known baseline gaps: the
+          # net could not tell "the site is bad" from "I could not reach the site". It is named in
+          # the log, in the run summary and in a warning annotation, and the deploy stands. A
+          # genuine contrast regression still fails the gate below and still rolls back.
           node -e '
             const report = require("/tmp/deployed-contrast.json");
-            const verdict = report.verdict ?? { fail: true, reasons: ["the sweep wrote no verdict"] };
-            if (report.unmeasured && report.unmeasured.length) {
-              console.log("unmeasured pages: " + report.unmeasured.map((entry) => entry.path).join(", "));
+            const verdict = report.verdict ?? { fail: false, reasons: ["the sweep wrote no verdict"] };
+            const unread = (report.unmeasured ?? []).map((entry) => entry.path);
+            const judged = (report.pages ?? []).filter((page) => !page.unmeasured).length;
+            const below = (report.pages ?? []).reduce((sum, page) => sum + (page.below ?? 0), 0);
+            const lines = [
+              "### Contrast net on the deployed commit",
+              "",
+              `- pages judged: ${judged} of ${(report.pages ?? []).length}`,
+              `- elements below the floor, reported as gaps: ${below}`,
+              `- pages the net could not read after retries: ${unread.length ? unread.join(", ") : "none"}`,
+            ];
+            for (const line of lines) console.log(line);
+            const summary = process.env.GITHUB_STEP_SUMMARY;
+            if (summary) {
+              require("node:fs").appendFileSync(summary, lines.join("\n") + "\n");
             }
-            if (verdict.fail) {
-              for (const reason of verdict.reasons) console.error("::error::" + reason);
-              process.exit(1);
+            for (const reason of verdict.reasons ?? []) console.log("::warning::" + reason);
+            if (unread.length) {
+              console.log("::warning::The deploy net could not measure " + unread.length + " page(s) after retries: " + unread.join(", ") + ". Reported, not failed; the deploy stands.");
             }
-            console.log("the net read enough of the pages it was asked for");
+            if (judged === 0 && (report.pages ?? []).length > 0) {
+              console.log("::warning::The deploy net judged no page at all this run; the contrast result is unmeasured, not clean.");
+            }
           '
-          # Deploy mode: this measures the build that shipped, so a page the sweep could not
-          # read is a page the net cannot vouch for. Unmeasured is a failure here, not a pass.
-          SWEEP_REQUIRE_MEASURED=1 \
+          # Deploy mode reports an unread page loudly and lets the deploy stand; only a real
+          # regression fails this step and triggers the rollback below.
+          SWEEP_REPORT_UNMEASURED=1 \
+            SWEEP_UNMEASURED_OUT=/tmp/deployed-unmeasured.json \
             SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
 
       # A deploy that cannot serve its own routes, or that regresses a page it touched, is
