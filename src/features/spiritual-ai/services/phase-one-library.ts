@@ -16,9 +16,38 @@ const opts = { cache: 'no-store', retries: 0, timeoutMs: 1500 } as const;
  * row. A module that needs a database client inside one function should import it inside that
  * function.
  */
+/**
+ * A plain PostgREST read with the anon key, not the Supabase SDK.
+ *
+ * Importing @/lib/supabase/server here cost the public handler 765 KB of startup weight: that
+ * module pulls @supabase/ssr, touches next/headers and rewrites process.env.PATH at module
+ * scope, and the public Worker had never carried it because only the pruned admin tree used
+ * it. The lookups in this file are two GETs against PostgREST with the anon key; they do not
+ * need the SDK. Keeping the SDK out of this module's graph keeps it out of the public handler.
+ */
+async function anonGet(path: string): Promise<unknown> {
+  const { getPublicEnv } = await import('@/lib/env');
+  const env = getPublicEnv();
+  const url = env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) throw new Error('Missing Supabase URL or anon key');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
+  try {
+    const response = await fetch(`${url}${path}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}`, Accept: 'application/json' },
+    });
+    if (!response.ok) throw new Error(`PostgREST ${response.status}`);
+    return (await response.json()) as unknown;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function exactRow(path: string): Promise<Record<string, unknown> | null> {
-  const { supabaseServerAnonRequest } = await import('@/lib/supabase/server');
-  const rows = await supabaseServerAnonRequest<unknown>(path, opts);
+  const rows = await anonGet(path);
   if (!Array.isArray(rows) || rows.length > 1) throw new Error('Invalid exact lookup result');
   if (!rows.length) return null;
   if (!rows[0] || typeof rows[0] !== 'object') throw new Error('Invalid exact lookup row');
