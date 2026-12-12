@@ -105,10 +105,12 @@ export async function SectionLanding({
                 {/* The emerald thobe measures a 0.03 luminance gap against this band, so
                     he would vanish on it. The plate is cream paper, its radius half his
                     rendered width plus 6px, centred on him, and its bottom is clipped by
-                    the band's lower edge so it reads as ground he stands on. */}
+                    the band's lower edge so it reads as ground he stands on. On a phone the plate is
+                    a flat ellipse, not a circle: at a 140px figure a full circle reads as a
+                    pale shape behind him rather than the ground under his feet. */}
                 <span
                   aria-hidden="true"
-                  className="absolute bottom-0 left-1/2 h-[112px] w-[112px] -translate-x-[47%] translate-y-[42%] rounded-full bg-[#FBF7EF] sm:h-[212px] sm:w-[212px]"
+                  className="absolute bottom-0 left-1/2 h-[74px] w-[110px] -translate-x-[47%] translate-y-[42%] rounded-[50%] bg-[#FBF7EF] sm:h-[212px] sm:w-[212px] sm:rounded-full"
                 />
                 <Image
                   src={`/video/shows/layl/${SECTION_POSES[groupId]}-1024.png`}

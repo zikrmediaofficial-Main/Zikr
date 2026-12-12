@@ -284,9 +284,12 @@ export default async function HomePage() {
                 width only and the height follows: no crop, no object-cover, no filter, no
                 hover scale, and never mirrored in RTL. Cream paper ground, so no disc. */}
             {/* He is the companion, not decoration: tapping him opens the companion
-                chat. On desktop he is anchored to the band's bottom edge so his feet
-                land on the line and he fills the column; on a phone the hero cannot
-                hold both the copy and him, so he takes his own band below it. */}
+                chat. The full-body export has 40px of clear canvas under his feet, so at
+                a 560px height that margin is 21.9px: dropping the image 22px past the
+                band's edge puts the soles exactly on the line and the empty margin
+                hangs outside it. No plate, because he now stands rather than bleeds. On
+                a phone the hero cannot hold both the copy and him, so he takes his own
+                band below it. */}
             <Link
               href="/spiritual-ai"
               data-hero-avatar-slot
@@ -294,20 +297,13 @@ export default async function HomePage() {
               className="relative mx-auto hidden w-full min-w-0 items-end justify-start self-stretch lg:flex"
             >
               <Image
-                src="/video/shows/layl/companion-1024.png"
+                src="/video/shows/layl/layl-companion-full-1024.png"
                 alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
                 width={1024}
                 height={1024}
                 sizes="(max-width: 1024px) 0px, 560px"
                 priority
-                className="h-auto w-auto lg:h-[510px]"
-              />
-              {/* The pose is drawn to the canvas edge, so it has no feet to stand on.
-                  He bleeds into the band's lower border instead, and this plate gives
-                  the crop a base so it reads as a ledge he stands behind, not a cut. */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-0 left-[8%] h-12 w-[84%] rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(7,46,42,.30),rgba(7,46,42,0)_70%)]"
+                className="h-auto w-auto max-w-none lg:-mb-[22px] lg:h-[560px]"
               />
             </Link>
           </div>
@@ -645,10 +641,10 @@ export default async function HomePage() {
           className="mx-auto flex w-full max-w-[320px] justify-center rounded-2xl"
         >
           <Image
-            src="/video/shows/layl/companion-1024.png"
+            src="/video/shows/layl/layl-companion-full-512.png"
             alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
-            width={1024}
-            height={1024}
+            width={512}
+            height={512}
             sizes="320px"
             priority
             className="h-auto w-full max-w-[320px]"

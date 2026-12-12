@@ -93,7 +93,7 @@ export function FeaturedVideos({ isEnglish, dir }: { isEnglish: boolean; dir: "r
                     height={270}
                     loading="lazy"
                     decoding="async"
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
                     onError={(event) => {
                       event.currentTarget.style.display = 'none';
                     }}
