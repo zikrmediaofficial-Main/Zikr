@@ -169,13 +169,14 @@ export default async function ArticleDetailPage({
       subtitle={article.summary}
       facts={facts}
     >
-      <div dir={isEnglish ? "ltr" : "rtl"} className="space-y-8">
+      <div dir={locale === "en" ? "ltr" : "rtl"} className="space-y-8">
         {/* Legacy articles carry no contentLocale; their body is Arabic, so the English
             reader still gets the notice instead of an unexplained Arabic page. */}
         {locale === "en" && (article.contentLocale === "ar" || article.contentLocale == null) && (
           <aside
             className="rounded-2xl border border-brand-gold/30 bg-brand-gold/10 p-4 text-sm leading-7 text-brand-emeraldDeep/80"
             role="status"
+            dir="ltr"
           >
             The English translation is not available yet. The original Arabic article is shown below.
           </aside>
