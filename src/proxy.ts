@@ -5,6 +5,7 @@ import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
+import { recordRequestClassSample } from "@/lib/request-class-sample";
 
 const PROTECTED_PREFIXES = ["/profile", "/favorites", "/admin", "/wird", "/memorization"];
 
@@ -47,6 +48,14 @@ function nextWithPathHeader(request: NextRequest) {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // A sampled record of what this request was. It is awaited so the write survives the response,
+  // and it can never throw: instrumentation must not be able to break a page.
+  await recordRequestClassSample({
+    pathname,
+    search: request.nextUrl.search,
+    headers: request.headers,
+  }).catch(() => null);
 
   // Keep every production request on the canonical public origin so browser
   // cookies, OAuth PKCE verifiers, and callbacks share one host.

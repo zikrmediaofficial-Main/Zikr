@@ -1,6 +1,6 @@
 {
- "migrationCount": 512,
- "latestMigration": "20261212020000_hadiths_source_picker_index",
+ "migrationCount": 513,
+ "latestMigration": "20261212033000_request_class_samples",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -546,6 +546,13 @@
    "createdIn": "20260530000200",
    "rls": true,
    "policies": 2,
+   "dropped": false
+  },
+  {
+   "table": "request_class_samples",
+   "createdIn": "20261212033000",
+   "rls": true,
+   "policies": 1,
    "dropped": false
   },
   {
