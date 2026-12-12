@@ -59,14 +59,27 @@ function withCacheHeader(response: Response, state: "hit" | "miss" | "store-fail
 
 /**
  * A response worth storing: a success, and nothing that says it belongs to one reader.
- * The 503 this route answers with carries `private, max-age=0, no-store`, and storing that
- * would hand a failure to the next reader for a day.
+ *
+ * The first version of this tested the app's own `cache-control` and refused anything
+ * marked `private` or `no-store`. That looked like the careful thing to do and it made the
+ * cache inert: Next writes `private, no-cache, no-store, max-age=0, must-revalidate` on
+ * every dynamic route by default, so every detail page failed the test and nothing was
+ * ever stored. Measured on the live Worker after the first deploy: six requests, six
+ * misses, no header, and a cache that was correct and did nothing.
+ *
+ * `private, no-store` on these pages is the framework's default, not a statement that the
+ * page differs per reader. So the test asks the question that actually matters: is there
+ * anything here that ties this response to one reader? A cookie it sets, or a `Vary` that
+ * names Cookie. Two positive answers and nothing else.
+ *
+ * The 503 rule is separate and stays: a failure must never be handed to the next reader.
  */
 function storable(response: Response): boolean {
   if (response.status !== 200) return false;
   if (response.headers.has("set-cookie")) return false;
-  const control = (response.headers.get("cache-control") ?? "").toLowerCase();
-  return !control.includes("private") && !control.includes("no-store");
+  const vary = (response.headers.get("vary") ?? "").toLowerCase();
+  if (vary.split(",").some((value) => value.trim() === "cookie")) return false;
+  return true;
 }
 
 function forStorage(response: Response): Response {
@@ -117,6 +130,8 @@ export default {
     const url = new URL(request.url);
     const allowed = parseAllowedHosts(env.ALLOWED_HOSTS as string | undefined);
     if (!isAllowedHost(url.hostname, allowed)) return NOT_FOUND();
+    // Two independent reasons a reader-specific page cannot be stored: it has to be one of
+    // the four detail prefixes to be considered at all, and then it has to pass storable().
     if (request.method === "GET" && cacheableDetailPath(url.pathname)) {
       return serveDetailWithCache(request, url, env, ctx);
     }
