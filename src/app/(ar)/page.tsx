@@ -8,7 +8,6 @@ import { getArticles } from '@/features/articles/services/articles';
 import { FeaturedVideos } from '@/features/home/components/featured-videos';
 import { HomeInteractive } from '@/features/home/components/home-interactive';
 import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
-import { CARD_TONE_CLASSES, ICON_TONE_CLASSES, toneForGroup } from '@/lib/navigation/tone';
 import { resolveIcon as resolveCatalogIcon } from '@/components/ui/icon-registry';
 import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
@@ -23,6 +22,26 @@ export const metadata: import("next").Metadata = { alternates: { canonical: "/" 
 // back to rendering on the Worker for every request.
 export const dynamic = "force-static";
 export const revalidate = false;
+
+/**
+ * The homepage reads in this order:
+ *
+ *   1. what ZIKR is and the one thing to do next   (hero)
+ *   2. what today looks like here                  (verse + prayer times)
+ *   3. what is inside                              (the seven sections)
+ *   4. where a newcomer starts                     (guided paths)
+ *   5. what is new                                 (articles + videos)
+ *   6. what season it is                           (Ramadan and occasions)
+ *   7. where else people go                        (twelve destinations)
+ *   8. the utilities                               (daily tools)
+ *   9. the official channels, then the app         (social + one app strip)
+ *
+ * Two rules keep it honest: the block order lives here and nowhere else, and
+ * every route that used to be linked from this page still is. The old page put
+ * a 707px Android release panel second, repeated its own navigation three times
+ * (a seven-card map, an eight-card link wall, a 32-link footer) and left the
+ * first screen without a single concrete word about what the site holds.
+ */
 
 const DAILY_TOOLS = [
   { href: '/wird', ar: 'الورد اليومي', en: 'Daily Wird', icon: 'Sun', text: 'خطة بسيطة للقراءة والذكر والاستمرارية.', textEn: 'Build a steady reading and remembrance routine.' },
@@ -57,6 +76,32 @@ const GUIDED_PATHS = [
     textEn: 'Break memorization and review into short sessions you can track and improve.',
     icon: 'Brain',
   },
+] as const;
+
+/**
+ * Twelve destinations, not a link wall.
+ *
+ * The old page carried every group's sub-links in eight coloured cards, which
+ * repeated the seven-section map above it and the footer below it. These twelve
+ * are the deep pages that lost their homepage entry when that wall went, chosen
+ * so nothing that was linked yesterday is missing today: the Mushaf, tafsir,
+ * dua, zakat, the companions, radio, reciters, the two Kids shelves, favourites,
+ * hadith and the video library. Labels and icons come from the catalogue, so
+ * there is no second copy of the site's vocabulary to drift.
+ */
+const DESTINATION_HREFS = [
+  '/mushaf',
+  '/tafsir',
+  '/dua',
+  '/zakat',
+  '/companions',
+  '/radio',
+  '/reciters',
+  '/kids/games',
+  '/kids/adventures',
+  '/favorites',
+  '/hadith',
+  '/videos',
 ] as const;
 
 function safeSocialUrl(value: string | null | undefined, allowedHosts: readonly string[]): string | null {
@@ -138,7 +183,7 @@ export default async function HomePage() {
   const homeBody =
     !isEnglish && homepageSetting?.body?.trim()
       ? homepageSetting.body.trim()
-      : t(locale, "page.page.a-focused-islamic-knowledge-and-worship-pl");
+      : t(locale, "home.promise");
 
   const visibleDailyTools = bySectionOrder(DAILY_TOOLS.filter((item) => isSectionVisible(item.href)));
   const visibleGuidedPaths = bySectionOrder(GUIDED_PATHS.filter((item) => isSectionVisible(item.href)));
@@ -158,7 +203,13 @@ export default async function HomePage() {
       return aOrder - bOrder;
     });
 
+  const destinations = DESTINATION_HREFS.flatMap((href) => {
+    const item = CATALOG_ITEMS.find((entry) => entry.href === href);
+    return item && isSectionVisible(item.href) ? [item] : [];
+  });
+
   const articles = await withTimeout(getArticles(undefined, 9), []);
+  const showHighlights = (showEditorialLibrary && articles.length > 0) || showFeaturedVideos;
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-brand-emeraldDeep text-brand-cream">
@@ -188,40 +239,35 @@ export default async function HomePage() {
             >
               {homeBody}
             </p>
-            <DualDate locale={isEnglish ? 'en' : 'ar'} className="mt-6" />
-            <form action="/search" method="get" role="search" className="mx-auto mt-7 w-full min-w-0 max-w-3xl" dir={dir}>
+            <div className="mt-5 flex w-full min-w-0 flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <Link href="/wird" className="inline-flex w-full max-w-full justify-center break-words rounded-xl bg-brand-gold px-5 py-3 text-center text-sm font-bold text-brand-emeraldDeep shadow-lg shadow-black/15 transition hover:bg-brand-goldSoft sm:w-auto">
+                {t(locale, "page.page.start-a-daily-routine")}
+              </Link>
+              <Link href="/sections" className="inline-flex w-full max-w-full justify-center break-words rounded-xl border border-brand-gold/30 bg-black/15 px-5 py-3 text-center text-sm font-semibold text-brand-cream transition hover:border-brand-gold/60 hover:text-brand-gold sm:w-auto">
+                {t(locale, "page.page.explore-all-sections")}
+              </Link>
+            </div>
+            <form action="/search" method="get" role="search" className="mx-auto mt-5 w-full min-w-0 max-w-xl" dir={dir}>
               <label htmlFor="home-search" className="sr-only">
                 {t(locale, "page.page.search-zikr")}
               </label>
-              <div className="flex gap-2 rounded-2xl border border-brand-gold/20 bg-black/20 p-1.5 shadow-[0_14px_50px_rgba(0,0,0,0.16)]">
+              <div className="flex gap-2 rounded-2xl border border-brand-gold/20 bg-black/10 p-1.5">
                 <input
                   id="home-search"
                   name="q"
                   type="search"
                   placeholder={t(locale, "page.page.search-quran-hadith-stories")}
-                  className="min-w-0 flex-1 rounded-xl bg-transparent px-4 py-3 text-sm text-brand-cream outline-none placeholder:text-brand-cream/35"
+                  className="min-w-0 flex-1 rounded-xl bg-transparent px-4 py-2.5 text-sm text-brand-cream outline-none placeholder:text-brand-cream/35"
                 />
                 <button
                   type="submit"
-                  className="shrink-0 rounded-xl bg-brand-gold px-5 py-3 text-sm font-bold text-brand-emeraldDeep transition hover:bg-brand-goldSoft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
+                  className="shrink-0 rounded-xl border border-brand-gold/30 px-4 py-2.5 text-sm font-bold text-brand-gold transition hover:bg-brand-gold/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
                 >
                   {t(locale, "page.page.search")}
                 </button>
               </div>
             </form>
-            <div className="mt-5 flex w-full min-w-0 flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <Link href="/sections" className="inline-flex w-full max-w-full justify-center break-words rounded-xl bg-brand-gold px-5 py-3 text-center text-sm font-bold text-brand-emeraldDeep shadow-lg shadow-black/15 transition hover:bg-brand-goldSoft sm:w-auto">
-                {t(locale, "page.page.explore-all-sections")}
-              </Link>
-              <Link href="/wird" className="inline-flex w-full max-w-full justify-center break-words rounded-xl border border-brand-gold/30 bg-black/15 px-5 py-3 text-center text-sm font-semibold text-brand-cream transition hover:border-brand-gold/60 hover:text-brand-gold sm:w-auto">
-                {t(locale, "page.page.start-a-daily-routine")}
-              </Link>
-            </div>
-            <div className="mt-5 flex w-full min-w-0 flex-wrap justify-center gap-2 text-[11px] text-brand-cream/50 lg:justify-start">
-              {[t(locale, "page.page.quran-and-verified-references"), t(locale, "page.page.reading-audio-and-daily-tools"), t(locale, "page.page.a-focused-kids-experience")].map((item) => (
-                <span key={item} className="rounded-full border border-brand-gold/10 bg-black/15 px-3 py-1.5">{item}</span>
-              ))}
-            </div>
+            <DualDate locale={isEnglish ? 'en' : 'ar'} className="mt-6" />
             </div>
             <div className="relative mx-auto w-full min-w-0 max-w-[320px] sm:max-w-[380px] lg:max-w-[440px]">
               <div
@@ -230,59 +276,62 @@ export default async function HomePage() {
               >
                 {/* A real image element (not a CSS background) so the browser discovers and
                     prioritises the largest visual immediately; dimensions are fixed
-                    by the aspect-ratio box, so there is no layout shift. */}
+                    by the aspect-ratio box, so there is no layout shift. The frame carries
+                    the illustration alone now: the caption that used to sit on it repeated
+                    the hero sentence word for word. */}
                 <HomeHeroArt />
                 <div className="absolute inset-0" style={{ backgroundImage: "linear-gradient(180deg,rgba(4,18,13,.02),rgba(4,18,13,.4))" }} />
               </div>
-              <div className="on-dark absolute inset-x-4 bottom-4 rounded-2xl border border-brand-gold/25 bg-[#061610]/85 p-4 shadow-xl backdrop-blur-sm sm:inset-x-6 sm:bottom-6">
-                <p className="text-[10px] font-semibold tracking-[0.2em] text-brand-gold/60">{t(locale, "page.page.a-calmer-way-to-learn")}</p>
-                <p className="mt-2 break-words text-lg font-bold leading-8 text-brand-cream sm:text-xl">{t(locale, "page.page.read-listen-reflect-and-keep-your-daily-pr")}</p>
-                <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-brand-cream/70">
-                  <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{t(locale, "page.page.quran")}</span>
-                  <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{t(locale, "page.page.knowledge")}</span>
-                  <span className="rounded-full border border-brand-gold/20 px-3 py-1.5">{t(locale, "page.page.daily-practice")}</span>
-                </div>
-              </div>
-              <div className="on-dark absolute -top-3 left-5 rounded-xl border border-brand-gold/25 bg-[#0b2b22]/95 px-4 py-2 text-xs font-semibold text-brand-gold shadow-lg sm:left-8">{t(locale, "page.page.explore-at-your-own-pace")}</div>
             </div>
           </div>
         </Container>
       </section>
 
-      <section className="border-b border-brand-gold/10 px-3 py-7 sm:px-4 sm:py-9">
-        <Container className="max-w-5xl">
-          <AndroidReleaseCard />
-        </Container>
-      </section>
-
       <main>
-        <section hidden={!showDailyVerse} className="bg-[radial-gradient(circle_at_50%_10%,rgba(199,168,107,0.08),transparent_44%)] px-3 py-10 sm:px-4 sm:py-14" aria-labelledby="verse-heading">
-          <Container className="mx-auto max-w-4xl text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
-              {t(locale, "page.page.daily-reflection")}
-            </p>
-            <h2 id="verse-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-              {t(locale, "page.page.a-verse-to-keep-close")}
-            </h2>
-            <blockquote className="mt-6 rounded-3xl border border-brand-gold/12 bg-black/15 p-6 sm:p-10" dir="rtl">
-              <p className="text-xl font-bold leading-loose text-brand-cream sm:text-3xl" style={{ fontFamily: 'var(--font-amiri)' }}>
-                “{dailyVerse}”
+        {/* 2. Today: the verse and the prayer times were three separate blocks
+            (a verse band, a prayer band, and a date card in the hero). One band
+            now answers "what does today look like here" in a single screen. */}
+        <section
+          className="border-b border-brand-gold/10 bg-[radial-gradient(circle_at_50%_10%,rgba(199,168,107,0.08),transparent_44%)] px-3 py-9 sm:px-4 sm:py-12"
+          aria-labelledby="today-heading"
+        >
+          <Container>
+            <div dir={dir}>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
+                {t(locale, "page.page.daily-reflection")}
               </p>
-              <cite className="mt-4 block text-sm not-italic text-brand-gold/55">
-                Surah Al-Isra — Verse 9
-              </cite>
-            </blockquote>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link href="/quran" className="rounded-xl bg-brand-gold px-6 py-3 text-sm font-bold text-brand-emeraldDeep hover:bg-brand-goldSoft">
-                {t(locale, "page.page.read-quran")}
-              </Link>
-              <Link href="/adhkar" className="rounded-xl border border-brand-gold/25 px-6 py-3 text-sm text-brand-cream/75 hover:border-brand-gold hover:text-brand-gold">
-                {t(locale, "page.page.open-adhkar")}
-              </Link>
+              <h2 id="today-heading" className="mt-2 text-2xl font-bold text-brand-gold">
+                {t(locale, "home.today")}
+              </h2>
+            </div>
+            <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] lg:items-start">
+              <div hidden={!showDailyVerse} dir={dir}>
+                <blockquote className="rounded-3xl border border-brand-gold/12 bg-black/15 p-6 text-center sm:p-8" dir="rtl">
+                  <p className="text-xl font-bold leading-loose text-brand-cream sm:text-2xl" style={{ fontFamily: 'var(--font-amiri)' }}>
+                    “{dailyVerse}”
+                  </p>
+                  <cite className="mt-4 block text-sm not-italic text-brand-gold/55">
+                    {t(locale, "home.verse-cite")}
+                  </cite>
+                </blockquote>
+                <div className="mt-4 flex flex-wrap justify-center gap-3">
+                  <Link href="/quran" className="rounded-xl bg-brand-gold px-5 py-2.5 text-sm font-bold text-brand-emeraldDeep hover:bg-brand-goldSoft">
+                    {t(locale, "page.page.read-quran")}
+                  </Link>
+                  <Link href="/adhkar" className="rounded-xl border border-brand-gold/25 px-5 py-2.5 text-sm text-brand-cream/75 hover:border-brand-gold hover:text-brand-gold">
+                    {t(locale, "page.page.open-adhkar")}
+                  </Link>
+                </div>
+              </div>
+              <div aria-label={t(locale, "page.page.local-time-and-prayer-times")}>
+                <HomeInteractive locale={locale} showPrayerTimes={showPrayerTimes} compact />
+              </div>
             </div>
           </Container>
         </section>
 
+        {/* 3. What is inside. Each card keeps its three top destinations, so the
+            map still reaches the deep pages it used to reach through the wall. */}
         <section
           className="border-b border-brand-gold/10 px-3 py-8 sm:px-4 sm:py-10"
           aria-labelledby="quick-start-heading"
@@ -303,155 +352,50 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {visibleGroups.map((group) => {
                 const GroupIcon = resolveCatalogIcon(group.icon);
                 return (
-                  <Link
+                  <div
                     key={group.id}
-                    href={`/sections#${group.id}`}
-                    className="group flex min-h-40 flex-col rounded-2xl border border-brand-gold/25 bg-white/65 p-4 shadow-[0_10px_28px_rgba(14,75,69,0.07)] transition hover:border-brand-gold/55 hover:bg-white/85"
+                    className="flex flex-col rounded-2xl border border-brand-gold/25 bg-white/65 p-4 shadow-[0_10px_28px_rgba(14,75,69,0.07)] transition hover:border-brand-gold/55 hover:bg-white/85"
                     dir={dir}
                   >
-                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-brand-gold/30 bg-brand-gold/10 text-[#8a6828]">
-                      <GroupIcon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <h3 className="mt-3 font-bold text-brand-emeraldDeep group-hover:text-[#8a6828]">
-                      {isEnglish ? group.en : group.ar}
-                    </h3>
-                    <p className="mt-1 text-[11px] leading-5 text-brand-emeraldDeep/65">
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-brand-gold/30 bg-brand-gold/10 text-[#8a6828]">
+                        <GroupIcon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <Link href={`/sections#${group.id}`} className="group min-w-0">
+                        <h3 className="font-bold text-brand-emeraldDeep group-hover:text-[#8a6828]">
+                          {isEnglish ? group.en : group.ar}
+                        </h3>
+                        <span className="text-[11px] font-semibold text-[#8a6828]">
+                          {group.items.length} {t(locale, "page.page.paths")}
+                        </span>
+                      </Link>
+                    </div>
+                    <p className="mt-2 line-clamp-2 text-[11px] leading-5 text-brand-emeraldDeep/65">
                       {isEnglish ? group.descriptionEn : group.descriptionAr}
                     </p>
-                    <span className="mt-auto pt-2 text-[11px] font-semibold text-[#8a6828]">
-                      {group.items.length} {t(locale, "page.page.paths")}
-                    </span>
-                  </Link>
+                    <div className="mt-auto flex flex-wrap gap-1.5 pt-3">
+                      {group.items.slice(0, 3).map((item) => (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          className="rounded-lg border border-brand-gold/20 bg-white/60 px-2 py-1 text-[11px] font-semibold text-brand-emeraldDeep/80 transition hover:border-brand-gold/50 hover:text-[#8a6828]"
+                        >
+                          {isEnglish ? item.en : item.ar}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
                 );
               })}
             </div>
           </Container>
         </section>
 
-        <section className="border-b border-brand-gold/10 px-3 py-6 sm:px-4 sm:py-8" aria-label={t(locale, "page.page.local-time-and-prayer-times")}>
-          <Container>
-            <HomeInteractive locale={locale} showPrayerTimes={showPrayerTimes} />
-          </Container>
-        </section>
-
-        <section className="border-b border-brand-gold/10 px-3 py-7 sm:px-4 sm:py-9" aria-labelledby="seasons-heading">
-          <Container>
-            <div className="flex flex-wrap items-end justify-between gap-4" dir={dir}>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">{t(locale, "page.page.seasons")}</p>
-                <h2 id="seasons-heading" className="mt-2 text-2xl font-bold text-brand-gold">{t(locale, "page.page.ramadan-and-the-islamic-occasions")}</h2>
-                <p className="mt-2 max-w-2xl text-sm leading-7 text-[#c8c0af]">{t(locale, "page.page.dates-for-ramadan-the-last-ten-nights-layl")}</p>
-              </div>
-              <Link href="/sections#seasons" className="text-sm text-brand-gold/65 hover:text-brand-gold">{t(locale, "page.page.all-sections")}</Link>
-            </div>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              {[
-                { href: '/ramadan', icon: 'MoonStar', ar: 'رمضان', en: 'Ramadan', textAr: 'العشر الأواخر وليلة القدر وعيد الفطر بمواعيدها.', textEn: 'The last ten nights, Laylat al-Qadr and Eid al-Fitr with their dates.' },
-                { href: '/occasions', icon: 'CalendarDays', ar: 'المناسبات والأعياد', en: 'Occasions and Eids', textAr: 'المناسبات الإسلامية والأعياد المصرية القادمة.', textEn: 'Upcoming Islamic occasions and Egyptian holidays.' },
-              ].map((season) => {
-                const SeasonIcon = resolveIcon(season.icon);
-                return (
-                  <Link
-                    key={season.href}
-                    href={season.href}
-                    className="group flex min-h-24 items-start gap-4 rounded-2xl border border-brand-gold/15 bg-gradient-to-br from-white/[.035] to-black/25 p-4 transition hover:-translate-y-0.5 hover:border-brand-gold/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
-                    dir={dir}
-                  >
-                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold" aria-hidden="true"><SeasonIcon className="h-6 w-6" /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-bold text-brand-cream group-hover:text-brand-gold">{isEnglish ? season.en : season.ar}</span>
-                      <span className="mt-1 block text-[12px] leading-6 text-brand-cream/45">{isEnglish ? season.textEn : season.textAr}</span>
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
-          </Container>
-        </section>
-
-        {showFeaturedVideos ? <FeaturedVideos isEnglish={isEnglish} dir={dir} /> : null}
-
-        <section
-          className="cv-auto border-b border-brand-gold/10 px-3 py-9 sm:px-4 sm:py-12"
-          aria-labelledby="journeys-heading"
-          hidden={!showJourneys || visibleGroups.length === 0}
-        >
-          <Container>
-            <div dir={dir}>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
-                {t(locale, "page.page.organized-journeys")}
-              </p>
-              <h2 id="journeys-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-                {t(locale, "page.page.choose-a-subject-not-a-pile-of-links")}
-              </h2>
-              <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/55">
-                {t(locale, "page.page.all-eight-main-groups-are-visible-here-ope")}
-              </p>
-            </div>
-
-            <div className="mt-6 grid gap-4 lg:grid-cols-2">
-              {visibleGroups.map(group => (
-                <article
-                  key={group.id}
-                  className={"rounded-3xl border p-5 shadow-[0_18px_60px_rgba(0,0,0,0.14)] transition duration-200 hover:-translate-y-0.5 sm:p-6 " + CARD_TONE_CLASSES[toneForGroup(group.id)]}
-                  dir={dir}
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      {(() => {
-                        const GroupIcon = resolveIcon(group.icon);
-                        return <span className={"inline-flex h-11 w-11 items-center justify-center rounded-xl border " + ICON_TONE_CLASSES[toneForGroup(group.id)]} aria-hidden="true"><GroupIcon className="h-6 w-6" /></span>;
-                      })()}
-                      <h3 className="mt-3 text-xl font-bold text-brand-gold">
-                        {isEnglish ? group.en : group.ar}
-                      </h3>
-                      <p className="mt-2 text-sm leading-7 text-brand-cream/55">
-                        {isEnglish ? group.descriptionEn : group.descriptionAr}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-2">
-                      <span className="rounded-full border border-brand-cream/10 px-2.5 py-1 text-[11px] text-brand-cream/55">
-                        {group.items.length} {t(locale, "page.page.paths")}
-                      </span>
-                      <Link
-                        href={'/sections#' + group.id}
-                        className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold/70 hover:border-brand-gold/40 hover:text-brand-gold"
-                      >
-                        {t(locale, "page.page.explore")}
-                      </Link>
-                    </div>
-                  </div>
-                  <div className="mt-5 grid gap-2 sm:grid-cols-3">
-                    {group.items.slice(0, 3).map(item => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className="rounded-2xl border border-brand-gold/10 bg-black/15 p-3 hover:border-brand-gold/30"
-                      >
-                        <div className="flex items-center gap-2">
-                          {(() => {
-                            const ItemIcon = resolveIcon(item.icon);
-                            return <ItemIcon className="h-4 w-4 shrink-0 text-brand-gold/80" aria-hidden="true" />;
-                          })()}
-                          <p className="text-sm font-bold text-brand-cream">{isEnglish ? item.en : item.ar}</p>
-                        </div>
-                        <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-brand-cream/45">
-                          {isEnglish ? item.descriptionEn : item.descriptionAr}
-                        </p>
-                      </Link>
-                    ))}
-                  </div>
-                </article>
-              ))}
-            </div>
-          </Container>
-        </section>
-
-
+        {/* 4. Where a newcomer starts. One heading, not three stacked labels. */}
         <section
           className="cv-auto border-b border-brand-gold/10 bg-brand-emerald/6 px-3 py-9 sm:px-4 sm:py-12"
           aria-labelledby="guided-heading"
@@ -499,10 +443,13 @@ export default async function HomePage() {
           </Container>
         </section>
 
+        {/* 5. What is new: the articles and the video shelf were two bands, and
+            the video cards had no images at all. One band now, and every card
+            carries a real poster. */}
         <section
           className="cv-auto border-b border-brand-gold/10 bg-[#0a332b] px-3 py-9 sm:px-4 sm:py-12"
           aria-labelledby="editorial-heading"
-          hidden={!showEditorialLibrary}
+          hidden={!showHighlights}
           style={{ contentVisibility: 'auto', containIntrinsicSize: '0 560px' }}
         >
           <Container>
@@ -520,32 +467,143 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {showEditorialLibrary ? (
+            <div className="mt-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3" dir={dir}>
               {articles.slice(0, 9).map(article => (
                 <Link
                   key={article.slug}
                   href={'/articles/' + article.slug}
-                  className="group rounded-2xl border border-brand-gold/12 bg-black/15 p-5 hover:border-brand-gold/35"
-                  dir={dir}
+                  className="group rounded-2xl border border-brand-gold/12 bg-black/15 p-4 hover:border-brand-gold/35"
                 >
-                  <span className="text-[10px] uppercase tracking-[0.16em] text-brand-gold/45">
-                    ZIKR EDITORIAL
-                  </span>
-                  <h3 className="mt-3 line-clamp-2 text-lg font-bold text-brand-cream group-hover:text-brand-gold">
+                  <h3 className="line-clamp-2 text-base font-bold text-brand-cream group-hover:text-brand-gold">
                     {article.title}
                   </h3>
-                  <p className="mt-2 line-clamp-3 text-sm leading-7 text-brand-cream/50">
+                  <p className="mt-2 line-clamp-2 text-sm leading-6 text-brand-cream/50">
                     {article.summary}
                   </p>
-                  <span className="mt-4 inline-block text-xs text-brand-gold/60">
+                  <span className="mt-3 inline-block text-xs text-brand-gold/60">
                     {t(locale, "page.page.read-article")}
                   </span>
+                </Link>
+              ))}
+            </div>
+            ) : null}
+
+            {showFeaturedVideos ? <FeaturedVideos isEnglish={isEnglish} dir={dir} /> : null}
+          </Container>
+        </section>
+
+        {/* 6. Seasons, kept but compressed to one row. */}
+        <section className="border-b border-brand-gold/10 px-3 py-7 sm:px-4 sm:py-9" aria-labelledby="seasons-heading">
+          <Container>
+            <div className="flex flex-wrap items-end justify-between gap-4" dir={dir}>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">{t(locale, "page.page.seasons")}</p>
+                <h2 id="seasons-heading" className="mt-2 text-2xl font-bold text-brand-gold">{t(locale, "page.page.ramadan-and-the-islamic-occasions")}</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-7 text-[#3d4a45]">{t(locale, "page.page.dates-for-ramadan-the-last-ten-nights-layl")}</p>
+              </div>
+              <Link href="/sections#seasons" className="text-sm text-brand-gold/65 hover:text-brand-gold">{t(locale, "page.page.all-sections")}</Link>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {[
+                { href: '/ramadan', icon: 'MoonStar', ar: 'رمضان', en: 'Ramadan', textAr: 'العشر الأواخر وليلة القدر وعيد الفطر بمواعيدها.', textEn: 'The last ten nights, Laylat al-Qadr and Eid al-Fitr with their dates.' },
+                { href: '/occasions', icon: 'CalendarDays', ar: 'المناسبات والأعياد', en: 'Occasions and Eids', textAr: 'المناسبات الإسلامية والأعياد المصرية القادمة.', textEn: 'Upcoming Islamic occasions and Egyptian holidays.' },
+              ].map((season) => {
+                const SeasonIcon = resolveIcon(season.icon);
+                return (
+                  <Link
+                    key={season.href}
+                    href={season.href}
+                    className="group flex min-h-20 items-start gap-3 rounded-2xl border border-brand-gold/15 bg-gradient-to-br from-white/[.035] to-black/25 p-4 transition hover:-translate-y-0.5 hover:border-brand-gold/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold"
+                    dir={dir}
+                  >
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold" aria-hidden="true"><SeasonIcon className="h-5 w-5" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-bold text-brand-cream group-hover:text-brand-gold">{isEnglish ? season.en : season.ar}</span>
+                      <span className="mt-1 block text-[12px] leading-6 text-brand-cream/45">{isEnglish ? season.textEn : season.textAr}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </Container>
+        </section>
+
+        {/* 7. Twelve destinations in one row, replacing the eight-card wall. */}
+        <section
+          className="border-b border-brand-gold/10 px-3 py-7 sm:px-4 sm:py-9"
+          aria-labelledby="destinations-heading"
+          hidden={!showJourneys || destinations.length === 0}
+        >
+          <Container>
+            <div className="flex flex-wrap items-end justify-between gap-3" dir={dir}>
+              <h2 id="destinations-heading" className="text-lg font-bold text-brand-gold">
+                {t(locale, "home.destinations")}
+              </h2>
+              <Link href="/sections" className="text-sm text-brand-gold/65 hover:text-brand-gold">
+                {t(locale, "page.page.all-sections")}
+              </Link>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" dir={dir}>
+              {destinations.map((item) => {
+                const ItemIcon = resolveIcon(item.icon);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="flex min-w-0 items-center gap-2 rounded-xl border border-brand-gold/12 bg-black/12 px-3 py-2.5 text-xs font-semibold text-brand-cream/75 transition hover:border-brand-gold/40 hover:text-brand-gold"
+                  >
+                    <ItemIcon className="h-4 w-4 shrink-0 text-brand-gold/70" aria-hidden="true" />
+                    <span className="truncate">{isEnglish ? item.en : item.ar}</span>
+                  </Link>
+                );
+              })}
+            </div>
+            <p className="mt-4 text-xs leading-6 text-brand-cream/35" dir={dir}>
+              {t(locale, "page.page.the-homepage-deliberately-avoids-repeating")}
+              {' · '}
+              {CATALOG_ITEMS.length} {t(locale, "page.page.organized-paths")}
+            </p>
+          </Container>
+        </section>
+
+        {/* 8. The utilities, in one row of five. */}
+        <section
+          className="cv-auto border-b border-brand-gold/10 bg-brand-emerald/10 px-3 py-9 sm:px-4 sm:py-12"
+          aria-labelledby="tools-heading"
+          hidden={!showDailyTools || visibleDailyTools.length === 0}
+          style={{ contentVisibility: 'auto', containIntrinsicSize: '0 320px' }}
+        >
+          <Container>
+            <div dir={dir}>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
+                {t(locale, "page.page.daily-tools")}
+              </p>
+              <h2 id="tools-heading" className="mt-2 text-2xl font-bold text-brand-gold">
+                {t(locale, "page.page.useful-utilities-without-clutter")}
+              </h2>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+              {visibleDailyTools.map(tool => (
+                <Link
+                  key={tool.href}
+                  href={tool.href}
+                  className="rounded-2xl border border-brand-gold/12 bg-black/15 p-4 hover:border-brand-gold/35"
+                  dir={dir}
+                >
+                  {(() => {
+                    const ToolIcon = resolveIcon(tool.icon);
+                    return <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold" aria-hidden="true"><ToolIcon className="h-5 w-5" /></span>;
+                  })()}
+                  <h3 className="mt-3 text-sm font-bold text-brand-gold">{isEnglish ? tool.en : tool.ar}</h3>
+                  <p className="mt-2 line-clamp-3 text-xs leading-6 text-brand-cream/50">{isEnglish ? tool.textEn : tool.text}</p>
                 </Link>
               ))}
             </div>
           </Container>
         </section>
 
+        {/* 9. The official channels, then one app strip. */}
         <section
           className="cv-auto border-b border-brand-gold/10 bg-[#071d18] px-3 py-9 sm:px-4 sm:py-12"
           aria-labelledby="social-heading"
@@ -598,46 +656,11 @@ export default async function HomePage() {
           </Container>
         </section>
 
-        <section
-          className="cv-auto border-b border-brand-gold/10 bg-brand-emerald/10 px-3 py-9 sm:px-4 sm:py-12"
-          aria-labelledby="tools-heading"
-          hidden={!showDailyTools || visibleDailyTools.length === 0}
-          style={{ contentVisibility: 'auto', containIntrinsicSize: '0 420px' }}
-        >
-          <Container>
-            <div dir={dir}>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
-                {t(locale, "page.page.daily-tools")}
-              </p>
-              <h2 id="tools-heading" className="mt-2 text-2xl font-bold text-brand-gold">
-                {t(locale, "page.page.useful-utilities-without-clutter")}
-              </h2>
-            </div>
-            <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-              {visibleDailyTools.map(tool => (
-                <Link
-                  key={tool.href}
-                  href={tool.href}
-                  className="rounded-2xl border border-brand-gold/12 bg-black/15 p-4 hover:border-brand-gold/35"
-                  dir={dir}
-                >
-                  {(() => {
-                    const ToolIcon = resolveIcon(tool.icon);
-                    return <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold" aria-hidden="true"><ToolIcon className="h-5 w-5" /></span>;
-                  })()}
-                  <h3 className="mt-3 font-bold text-brand-gold">{isEnglish ? tool.en : tool.ar}</h3>
-                  <p className="mt-2 text-xs leading-6 text-brand-cream/50">{isEnglish ? tool.textEn : tool.text}</p>
-                </Link>
-              ))}
-            </div>
-            <p className="mt-5 text-xs leading-6 text-brand-cream/35" dir={dir}>
-              {t(locale, "page.page.the-homepage-deliberately-avoids-repeating")}
-              {' · '}
-              {CATALOG_ITEMS.length} {t(locale, "page.page.organized-paths")}
-            </p>
+        <div className="px-3 py-8 sm:px-4 sm:py-10">
+          <Container className="max-w-5xl">
+            <AndroidReleaseCard variant="strip" />
           </Container>
-        </section>
-
+        </div>
       </main>
     </div>
   );

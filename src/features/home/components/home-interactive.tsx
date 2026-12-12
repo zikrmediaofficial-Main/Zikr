@@ -8,7 +8,7 @@ import { OpenStreetMapAttribution } from '@/components/location/openstreetmap-at
 import { getSavedPrayerLocation, persistPrayerLocation, type SavedPrayerLocation } from '@/features/prayer/services/saved-prayer-location';
 
 type Locale = 'ar' | 'en';
-type Props = { locale: Locale; showPrayerTimes?: boolean };
+type Props = { locale: Locale; showPrayerTimes?: boolean; compact?: boolean };
 
 const prayerNames = [
   { key: 'Fajr', ar: 'الفجر', en: 'Fajr' },
@@ -20,6 +20,23 @@ const prayerNames = [
 ] as const;
 type PrayerKey = (typeof prayerNames)[number]['key'];
 type MainPrayerKey = Exclude<PrayerKey, 'Sunrise'>;
+
+/**
+ * The times a first-time visitor sees before choosing anything.
+ *
+ * Until now the panel rendered six dashes until the browser granted a
+ * geolocation prompt, so a visitor who declined (or whose browser blocks it)
+ * met a daily-return widget that looked broken. ZIKR is an Egypt-first Arabic
+ * product, so Cairo is the labelled default: real times on the first paint, one
+ * tap to change, and nothing written to storage until the visitor picks.
+ */
+const DEFAULT_PRAYER_LOCATION = {
+  ar: { city: 'القاهرة', country: 'مصر' },
+  en: { city: 'Cairo', country: 'Egypt' },
+  latitude: 30.0444,
+  longitude: 31.2357,
+  timezone: 'Africa/Cairo',
+} as const;
 
 function toMinutes(value: string): number {
   const match = value.match(/^(\d{1,2}):(\d{2})/);
@@ -91,7 +108,7 @@ function Clock({ locale }: { locale: Locale }) {
   );
 }
 
-function PrayerTimesPanel({ locale }: { locale: Locale }) {
+function PrayerTimesPanel({ locale, compact = false }: { locale: Locale; compact?: boolean }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const [prayerTimes, setPrayerTimes] = useState<PrayerTimes | null>(null);
   const [savedLocation, setSavedLocation] = useState<SavedPrayerLocation | null>(null);
@@ -100,6 +117,7 @@ function PrayerTimesPanel({ locale }: { locale: Locale }) {
   const [loading, setLoading] = useState(false);
   const [visible, setVisible] = useState(false);
   const [ready, setReady] = useState(false);
+  const [usingDefault, setUsingDefault] = useState(false);
   const isEnglish = locale === 'en';
 
   useEffect(() => {
@@ -127,6 +145,7 @@ function PrayerTimesPanel({ locale }: { locale: Locale }) {
   const applyLocation = useCallback(async (location: SavedPrayerLocation, timings: PrayerTimes) => {
     setSavedLocation(location);
     setPrayerTimes(timings);
+    setUsingDefault(false);
     await persistPrayerLocation(location);
   }, []);
 
@@ -189,6 +208,29 @@ function PrayerTimesPanel({ locale }: { locale: Locale }) {
     );
   }, [applyLocation, isEnglish]);
 
+  // Shown immediately, and never persisted: a guess about where the visitor is
+  // must not outlive the visit or look like their own saved city.
+  const loadDefaultCity = useCallback(async () => {
+    const labels = isEnglish ? DEFAULT_PRAYER_LOCATION.en : DEFAULT_PRAYER_LOCATION.ar;
+    setUsingDefault(true);
+    setSavedLocation({
+      city: labels.city,
+      country: labels.country,
+      latitude: DEFAULT_PRAYER_LOCATION.latitude,
+      longitude: DEFAULT_PRAYER_LOCATION.longitude,
+      timezone: DEFAULT_PRAYER_LOCATION.timezone,
+      isDefault: true,
+      updatedAt: new Date().toISOString(),
+    });
+    try {
+      const response = await getPrayerTimes(DEFAULT_PRAYER_LOCATION.latitude, DEFAULT_PRAYER_LOCATION.longitude);
+      if (response?.data?.timings) setPrayerTimes(response.data.timings as PrayerTimes);
+    } catch {
+      // The label stays; the grid shows the loading marks rather than a blank.
+    }
+    setReady(true);
+  }, [isEnglish]);
+
   const loadCity = useCallback(async (city: string) => {
     setLoading(true);
     try {
@@ -215,11 +257,18 @@ function PrayerTimesPanel({ locale }: { locale: Locale }) {
     if (!visible) return;
     let disposed = false;
     void (async () => {
-      const found = await loadSavedLocation();
-      if (!found && !disposed) chooseCurrentLocation();
+      try {
+        const found = await loadSavedLocation();
+        if (!found && !disposed) await loadDefaultCity();
+      } catch {
+        // A storage or network failure must not leave the grid in a loading
+        // state for ever; the panel falls back to its honest empty message.
+      } finally {
+        if (!disposed) setReady(true);
+      }
     })();
     return () => { disposed = true; };
-  }, [chooseCurrentLocation, loadSavedLocation, visible]);
+  }, [loadDefaultCity, loadSavedLocation, visible]);
 
   const submitCity = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -233,7 +282,11 @@ function PrayerTimesPanel({ locale }: { locale: Locale }) {
     : { active: null as MainPrayerKey | null, next: 'Fajr' as MainPrayerKey };
 
   return (
-    <section ref={sectionRef} className="mt-8 border-t border-brand-gold/10 pt-8 text-left" aria-labelledby="prayer-times-heading">
+    <section
+      ref={sectionRef}
+      className={compact ? 'text-left' : 'mt-8 border-t border-brand-gold/10 pt-8 text-left'}
+      aria-labelledby="prayer-times-heading"
+    >
       <div className="mx-auto w-full max-w-7xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div dir={isEnglish ? 'ltr' : 'rtl'}>
@@ -241,14 +294,27 @@ function PrayerTimesPanel({ locale }: { locale: Locale }) {
             <h2 id="prayer-times-heading" className="text-2xl font-bold text-brand-gold">{isEnglish ? "Today's Prayer Times" : 'أوقات الصلاة اليوم'}</h2>
             <p className="mt-1 text-sm text-brand-cream/40">
               {savedLocation ? (
-                <>{savedLocation.city} · {isEnglish ? 'Saved for you' : 'محفوظة لموقعك'}</>
+                <>
+                  {savedLocation.city}
+                  {' · '}
+                  {usingDefault
+                    ? (isEnglish ? 'default city, change it if you are elsewhere' : 'مدينة افتراضية، غيّرها إن كنت في مكان آخر')
+                    : (isEnglish ? 'Saved for you' : 'محفوظة لموقعك')}
+                </>
               ) : ready ? (
                 isEnglish ? 'Choose your city or location' : 'اختر مدينتك أو موقعك'
               ) : loading ? (
                 isEnglish ? 'Loading…' : 'جاري التحميل…'
               ) : null}
             </p>
-            {savedLocation && (
+            {savedLocation && !prayerTimes && ready ? (
+              <p className="mt-1 text-xs text-amber-200/70">
+                {isEnglish
+                  ? "The times did not load. Try a city, or your location."
+                  : 'تعذر تحميل المواقيت الآن. جرّب اسم مدينتك أو موقعك.'}
+              </p>
+            ) : null}
+            {savedLocation && prayerTimes && (
               <OpenStreetMapAttribution
                 locale={locale}
                 className="mt-1 text-[11px] text-brand-cream/35"
@@ -265,7 +331,9 @@ function PrayerTimesPanel({ locale }: { locale: Locale }) {
           {prayerNames.map(({ key, ar, en }) => {
             const active = prayerState.active === key;
             const next = prayerState.next === key;
-            const value = prayerTimes?.[key] ? convertTo12Hour(prayerTimes[key], !isEnglish) : '--:--';
+            const value = prayerTimes?.[key]
+              ? convertTo12Hour(prayerTimes[key], !isEnglish)
+              : (ready ? '--:--' : '···');
             return (
               <div key={key} className={active ? 'min-h-[90px] rounded-2xl border border-brand-gold/60 bg-brand-gold/10 p-3 text-center' : next ? 'min-h-[90px] rounded-2xl border border-brand-gold/30 bg-brand-gold/5 p-3 text-center' : 'min-h-[90px] rounded-2xl border border-brand-gold/10 bg-black/15 p-3 text-center'}>
                 <p className="text-xs text-brand-gold/60" dir={isEnglish ? 'ltr' : 'rtl'}>{isEnglish ? en : ar}</p>
@@ -281,11 +349,11 @@ function PrayerTimesPanel({ locale }: { locale: Locale }) {
   );
 }
 
-export function HomeInteractive({ locale, showPrayerTimes = true }: Props) {
+export function HomeInteractive({ locale, showPrayerTimes = true, compact = false }: Props) {
   return (
     <>
       <Clock locale={locale} />
-      {showPrayerTimes && <PrayerTimesPanel locale={locale} />}
+      {showPrayerTimes && <PrayerTimesPanel locale={locale} compact={compact} />}
     </>
   );
 }
