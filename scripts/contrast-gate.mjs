@@ -76,8 +76,22 @@ for (const page of preview.pages) {
   // A baseline entry that measured nothing is not a baseline of zero: it is a page the
   // nightly could not see. Comparing against it turned every such page into a regression.
   if (beforeElements < 5) {
-    baselineGap.push(page.path);
     rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
+    // Fail closed. A page the reference never measured cannot excuse a failure on the branch:
+    // a page that production does not render, and that arrives carrying elements below the
+    // floor, is a NEW failure rather than a gap in the comparison. Nobody has seen this page
+    // and it is already failing, which is the one case where "we have nothing to compare
+    // against" must not read as "nothing to answer for". A page that is absent and clean is
+    // still only a gap, and is reported as one.
+    if (page.below > 0) {
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `absent from the reference and ${page.below} element(s) below the floor`,
+      });
+    } else {
+      baselineGap.push(page.path);
+    }
     continue;
   }
   rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
