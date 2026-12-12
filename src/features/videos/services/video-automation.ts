@@ -419,12 +419,79 @@ export async function generateAdhkarVideo(
   });
 }
 
+export type YouTubeThumbnailOutcome =
+  | { set: true }
+  | { set: false; error: string };
+
+/**
+ * Give the upload its own cover instead of the frame YouTube picks for it.
+ *
+ * A vertical film gets a letterboxed still as its automatic thumbnail: the film inside a 16:9 box
+ * with bars down both sides. Every video published before this existed carries that. The cover is
+ * already uploaded next to the film, so this is one call with the bytes we have.
+ */
+export async function setYouTubeThumbnail(
+  youtubeId: string,
+  thumbnailUrl: string,
+  accessToken: string,
+): Promise<YouTubeThumbnailOutcome> {
+  try {
+    const imageResponse = await fetch(thumbnailUrl, { signal: AbortSignal.timeout(30_000) });
+    if (!imageResponse.ok) {
+      return { set: false, error: `cover download failed (HTTP ${imageResponse.status})` };
+    }
+    const contentType = imageResponse.headers.get("content-type") ?? "image/jpeg";
+    if (!contentType.startsWith("image/")) {
+      return { set: false, error: `cover is not an image (${contentType})` };
+    }
+    const bytes = await imageResponse.arrayBuffer();
+    if (bytes.byteLength < 1024 || bytes.byteLength > 2 * 1024 * 1024) {
+      return { set: false, error: `cover is ${bytes.byteLength} bytes; YouTube accepts up to 2 MB` };
+    }
+    const response = await fetch(
+      `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(youtubeId)}`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": contentType },
+        body: bytes,
+        signal: AbortSignal.timeout(60_000),
+      },
+    );
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      return { set: false, error: `thumbnails/set failed (HTTP ${response.status}): ${body.slice(0, 300)}` };
+    }
+    return { set: true };
+  } catch (error) {
+    return { set: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Set a cover on a video that is already uploaded, for the backfill. */
+export async function setYouTubeThumbnailForVideo(
+  youtubeId: string,
+  coverUrl: string,
+): Promise<YouTubeThumbnailOutcome> {
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(youtubeId)) return { set: false, error: "not a YouTube video id" };
+  if (!/^https:\/\//.test(coverUrl)) return { set: false, error: "the cover must be an https URL" };
+  try {
+    const accessToken = await getYoutubeAccessToken();
+    return await setYouTubeThumbnail(youtubeId, coverUrl, accessToken);
+  } catch (error) {
+    return { set: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export async function publishToYoutube(
   videoId: string,
   metadata: ReturnType<typeof generateYoutubeMetadata>,
   videoUrl: string,
-  options: { selfDeclaredMadeForKids?: boolean; containsSyntheticMedia?: boolean } = {},
-): Promise<string> {
+  options: {
+    selfDeclaredMadeForKids?: boolean;
+    containsSyntheticMedia?: boolean;
+    thumbnailUrl?: string | null;
+  } = {},
+): Promise<string | { remoteId: string; thumbnail: YouTubeThumbnailOutcome | null }> {
   void videoId;
   const accessToken = await getYoutubeAccessToken();
   const source = assertRemoteVideoUrl(videoUrl, 'YouTube');
@@ -492,7 +559,12 @@ export async function publishToYoutube(
   if (!payload.id) {
     throw new Error('YouTube video upload completed without returning a video ID');
   }
-  return payload.id;
+  const cover = options.thumbnailUrl?.trim();
+  if (!cover) return payload.id;
+  // The upload has already happened, so a cover that fails must not turn into a retry: the retry
+  // would upload the film a second time. It is reported instead, and the backfill picks it up.
+  const thumbnail = await setYouTubeThumbnail(payload.id, cover, accessToken);
+  return { remoteId: payload.id, thumbnail };
 }
 
 type FacebookVideoApiResponse = {
