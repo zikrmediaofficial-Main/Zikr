@@ -3,7 +3,7 @@ import "server-only";
 import { createClient, supabaseServerAnonRequest } from '@/lib/supabase/server';
 import type { Competition } from '@/features/competitions/types';
 import { FALLBACK_COMPETITIONS } from '@/features/competitions/data/fallback';
-import { CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
+import { CATALOG_ITEMS, SECTION_SHELF_HREFS, getCatalogItemKey } from '@/lib/navigation/catalog';
 
 import { withTimeout } from "@/lib/with-timeout";
 export type SiteSettingValue = {
@@ -80,13 +80,18 @@ export async function getSiteSetting(key: string): Promise<SiteSettingValue | nu
   // Homepage/SEO/social settings are explicitly invalidated by the admin save action,
   // so a long cache lifetime removes repeated Supabase reads without delaying edits.
   // Android release metadata remains on a short TTL because CircleCI updates it too.
-  const revalidate = ["seo", "social", "homepage", "section_visibility"].includes(key) ? 86400 : 300;
+  // No time-based revalidate on purpose. A fetch-level revalidate sets the route's
+  // revalidate, and in Next an ISR route is generated on demand rather than
+  // pre-populated at build: that is why "/" carried a 5m revalidate and never
+  // reached the asset layer, despite declaring force-static. These settings change
+  // when an admin saves them or when a publish deploys, and both paths revalidate
+  // the tag below, so a timer adds nothing except a route that cannot be prerendered.
   try {
     const request = supabaseServerAnonRequest<Array<{ value?: unknown }>>(
         `/rest/v1/site_settings?select=value&key=eq.${encodeURIComponent(key)}&limit=1`,
         {
           cache: "force-cache",
-          next: { revalidate, tags: [`site-setting:${key}`] },
+          next: { tags: [`site-setting:${key}`] },
         },
       );
     const rows = await withTimeout(request, [], 4000);
@@ -104,8 +109,8 @@ export async function getSectionVisibility(): Promise<Record<string, boolean>> {
     ? setting.visibility
     : legacySetting ?? {};
   const visibility = Object.fromEntries(
-    CATALOG_ITEMS.map((item) => {
-      const key = getCatalogItemKey(item.href);
+    [...CATALOG_ITEMS.map((item) => item.href), ...SECTION_SHELF_HREFS].map((href) => {
+      const key = getCatalogItemKey(href);
       return [key, typeof stored[key] === "boolean" ? stored[key] : true];
     }),
   );
@@ -122,7 +127,7 @@ export async function getSectionDisplayOrder(): Promise<string[]> {
   const storedOrder = Array.isArray(setting?.order)
     ? setting.order.filter((key): key is string => typeof key === "string")
     : [];
-  const validKeys = new Set(defaultOrder);
+  const validKeys = new Set([...defaultOrder, ...SECTION_SHELF_HREFS.map(getCatalogItemKey)]);
   const uniqueStored = [...new Set(storedOrder)].filter((key) => validKeys.has(key));
   return [...uniqueStored, ...defaultOrder.filter((key) => !uniqueStored.includes(key))];
 }

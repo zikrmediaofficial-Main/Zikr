@@ -34,7 +34,7 @@ export async function VideoWorkerHealthBanner() {
   if (!failed && !stale) return null;
 
   return (
-    <div role="alert" dir="rtl" className="mb-6 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm leading-7 text-red-100">
+    <div role="alert" dir="rtl" className="mb-6 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/85">
       <p className="font-bold">تنبيه: عامل توليد الفيديو متعطل</p>
       <p className="mt-1 text-red-100/80">
         {failed

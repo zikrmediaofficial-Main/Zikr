@@ -5,12 +5,13 @@ import { readBoundedJsonBody } from '@/lib/request/bounded-json-body';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
 import { runPostCommitAudit } from '@/features/admin/services/post-commit-audit';
 import { supabaseServerAdminRequest } from '@/lib/supabase/server';
-import { CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
+import { CATALOG_ITEMS, SECTION_SHELF_HREFS, getCatalogItemKey } from '@/lib/navigation/catalog';
 
 export const dynamic = 'force-dynamic';
 
 const SECTION_KEYS = new Set([
   ...CATALOG_ITEMS.map((item) => getCatalogItemKey(item.href)),
+  ...SECTION_SHELF_HREFS.map(getCatalogItemKey),
   "youtube",
 ]);
 const SETTINGS_KEY = 'section_visibility';
@@ -22,7 +23,7 @@ function defaultOrder(): string[] {
 }
 
 function normalizeOrder(input: unknown): string[] {
-  const valid = new Set(defaultOrder());
+  const valid = new Set([...defaultOrder(), ...SECTION_SHELF_HREFS.map(getCatalogItemKey)]);
   const stored = Array.isArray(input)
     ? input.filter((key): key is string => typeof key === "string" && valid.has(key))
     : [];
@@ -83,8 +84,13 @@ export async function POST(request: Request) {
     const body = bodyResult.value && typeof bodyResult.value === 'object' && !Array.isArray(bodyResult.value)
       ? bodyResult.value as { visibility?: unknown; order?: unknown }
       : {};
-    const visibility = normalizeVisibility(body.visibility);
-    const order = normalizeOrder(body.order);
+    const previous = await readSettings();
+    const submittedVisibility = body.visibility && typeof body.visibility === 'object' && !Array.isArray(body.visibility)
+      ? body.visibility : {};
+    const visibility = normalizeVisibility({ ...previous.visibility, ...submittedVisibility });
+    const presentedKeys = new Set(defaultOrder());
+    const hiddenShelfOrder = previous.order.filter((key) => !presentedKeys.has(key));
+    const order = normalizeOrder(Array.isArray(body.order) ? [...body.order, ...hiddenShelfOrder] : previous.order);
     await supabaseServerAdminRequest('/rest/v1/site_settings?on_conflict=key', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },

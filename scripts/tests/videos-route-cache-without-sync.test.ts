@@ -78,7 +78,15 @@ assert.match(page, /getInternalGeneratedVideos\(60, \{ cacheable: true \}\)/);
 assert.match(page, /getFacebookPublicProfile\(\{ cacheable: true \}\)/);
 assert.match(page, /getFacebookPublishedPosts\(6, \{ cacheable: true \}\)/);
 
-assert.match(videosService, /const PUBLIC_VIDEO_CACHE = \{ cache: "force-cache", next: \{ revalidate: 300 \} \} as const;/);
+// Inverted on 2026-12-12: the timer is the thing that was wrong. A fetch-level
+// revalidate sets the route's revalidate, which makes /videos an ISR route that is
+// generated on demand and can never be pre-populated at build. The cache policy
+// stays opt-in (asserted below); what must not come back is the timer.
+assert.doesNotMatch(
+  videosService,
+  /next: \{ revalidate: \d+ \}/,
+  "a fetch-level revalidate makes the route ISR and keeps it off the asset layer",
+);
 assert.match(videosService, /options\?\.cacheable \? PUBLIC_VIDEO_CACHE : undefined/, "getVideos must stay uncached unless a caller opts in");
 assert.match(fbProfile, /options\?\.cacheable \? PUBLIC_PROFILE_CACHE : undefined/);
 assert.match(fbPosts, /\.\.\.\(options\?\.cacheable \? PUBLIC_POSTS_CACHE : \{\}\)/);

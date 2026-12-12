@@ -33,6 +33,11 @@ export function InstallPrompt() {
   // The Mushaf page keeps its recitation bar and page buttons at the bottom;
   // a fixed install banner sits on top of them on a phone.
   const onMushafRoute = pathname === '/mushaf' || pathname.startsWith('/mushaf/');
+  // The admin panel scrolls inside its own container, not the body, so the padding this
+  // banner reserves on document.body never moves its content: on a phone it covered the
+  // last card on the dashboard (seen in a screenshot from the owner, 2026-12-12). The panel
+  // is not the place to invite someone to install the consumer app either.
+  const onAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -86,7 +91,7 @@ export function InstallPrompt() {
     try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* storage unavailable */ }
   }, []);
 
-  const shown = visible && !onKidsPlayRoute && !onMushafRoute;
+  const shown = visible && !onKidsPlayRoute && !onMushafRoute && !onAdminRoute;
 
   useEffect(() => {
     if (!shown) return;
@@ -141,6 +146,7 @@ export function InstallPrompt() {
   return (
     <div
       role="region"
+      data-install-prompt
       aria-label={isEnglish ? 'Install app' : 'تثبيت التطبيق'}
       className="fixed left-1/2 z-50 w-[calc(100%-1rem)] max-w-md -translate-x-1/2 sm:w-[calc(100%-2rem)]"
       style={{ bottom: `calc(${tabBarHeight}px + max(0.75rem, env(safe-area-inset-bottom)))` }}

@@ -131,7 +131,18 @@ export default async function VideosPage() {
                     </p>
                   </div>
                 </div>
-                {youtubeFeed.channel?.description ? <p className="line-clamp-3 text-sm leading-6 text-brand-cream/60">{youtubeFeed.channel.description}</p> : null}
+                {youtubeFeed.channel?.description ? (
+                  <div className="space-y-1">
+                    {/* The channel's own description is data and stays as published, in the
+                        language the channel wrote it. The label above it is ours, so it
+                        follows the page: an English reader should know what they are
+                        looking at rather than meet an unlabelled Arabic paragraph. */}
+                    <p className="text-xs font-semibold text-brand-cream/45">
+                      {isEnglish ? "Channel description, as published" : "وصف القناة كما هو منشور"}
+                    </p>
+                    <p className="line-clamp-3 text-sm leading-6 text-brand-cream/60">{youtubeFeed.channel.description}</p>
+                  </div>
+                ) : null}
                 <a href={youtubeChannelUrl + (youtubeChannelUrl.includes("?") ? "&" : "?") + "sub_confirmation=1"} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-lg border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/10">
                   {t(locale, "videos.page.subscribe-to-youtube")}
                 </a>

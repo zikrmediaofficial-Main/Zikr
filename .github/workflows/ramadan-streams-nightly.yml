@@ -1,0 +1,44 @@
+name: ZIKR Ramadan streams
+
+# The Ramadan section plays live radio, and one of those streams is a tokenised URL
+# taken from the Cairo station's own player (service.webvideocore.net). That token is
+# issued by the station, so it can change the day they change players, and a broken
+# stream is silence for the listener rather than an error anyone sees.
+#
+# This runs both checks every night: reachability from the server, and whether an
+# audio/video element actually loads the stream. The second one is the one that
+# matters, and it is the one a plain curl cannot tell you.
+#
+# When it fails, the failure names the stream in the log and the job goes red, which
+# is how we learn the day it breaks instead of a listener finding silence.
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ramadan-streams
+  cancel-in-progress: true
+
+jobs:
+  streams:
+    name: Probe every stream the section can play
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prod=false
+      - name: Server reachability
+        run: node scripts/verify-ramadan-streams.mjs
+      - name: Playability in a browser
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/verify-ramadan-streams.mjs --browser

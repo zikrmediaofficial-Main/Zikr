@@ -18,7 +18,12 @@
   // visible to it and the Supabase REST helpers fail with a missing-URL error.
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org",
-    "SUPABASE_URL": "https://zqtssvlvmkzeeyqghqfk.supabase.co"
+    "SUPABASE_URL": "https://zqtssvlvmkzeeyqghqfk.supabase.co",
+    // The admin's runtime env check reads this at request time and the Worker had
+    // no value for it, so the cloud-requirements page reported it missing. It is
+    // the public anon key by design: it already ships in the browser bundle and is
+    // committed in the CI workflows. RLS protects the data, not its secrecy.
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw"
   },
   "observability": {
     "enabled": true

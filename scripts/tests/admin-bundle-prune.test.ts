@@ -35,9 +35,16 @@ assert.ok(
   guardAt < adminDeployAt,
   "the admin bundle assertion must run before the admin deploy: Cloudflare rejects an over-budget bundle after the upload, which is too late to save the release",
 );
+// The admin Worker deploys after the public one since 2026-12-12, so the tree is restored
+// before both. What this assertion protects is unchanged: the public build must run on a
+// restored tree, or the public Worker ships without its routes. The admin build is kept in
+// $RUNNER_TEMP across that restore and deployed from the copy.
+const publicBuildAt = workflow.indexOf("name: Build the public worker without the admin surface");
+const preserveAt = workflow.indexOf("name: Preserve the admin build");
+assert.ok(preserveAt > -1 && preserveAt < restoreAt, "the admin build must be preserved before the tree is restored, or there is nothing to deploy later");
 assert.ok(
-  restoreAt > adminDeployAt,
-  "the tree must be restored after the admin deploy and before the public build, or the public worker ships without its routes",
+  restoreAt < publicBuildAt,
+  "the tree must be restored before the public build, or the public worker ships without its routes",
 );
 
 // The prune reports what it would remove and keeps the admin surface.

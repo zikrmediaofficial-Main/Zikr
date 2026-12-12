@@ -22,10 +22,10 @@ const SUPPLEMENTAL_ROUTE_URL = '/offline-content/v2/routes.json';
 const PUBLIC_LIBRARY_ROUTES = [
   '/', '/mushaf', '/quran', '/hadith', '/stories', '/adhkar', '/dua', '/duas',
   '/prayer-times', '/qibla', '/tasbeeh', '/audio', '/library', '/knowledge', '/sections',
-  '/prophets', '/companions', '/scholars', '/articles', '/videos', '/kids',
+  '/prophets', '/companions', '/scholars', '/library', '/videos', '/kids',
   '/kids/games', '/kids/adventures', '/kids/audio', '/kids/puzzle', '/kids/videos',
-  '/battles', '/conquests', '/tafsir', '/tawasheeh', '/radio', '/reciters',
-  '/poetry', '/memorization', '/wird', '/zakat', '/spiritual-ai',
+  '/battles', '/battles/conquests', '/tafsir', '/tawasheeh', '/radio', '/reciters',
+  '/tawasheeh/poetry', '/wird/memorization', '/wird', '/zakat', '/spiritual-ai',
   '/competitions', '/youtube', '/offline-library', '/about', '/contact',
   '/platform', '/faq', '/privacy', '/terms', '/editorial-policy',
 ] as const;
@@ -232,13 +232,13 @@ const QUICK_LINKS = {
   ar: [
     ['/mushaf', 'المصحف'], ['/quran', 'القرآن'], ['/hadith', 'الحديث'], ['/adhkar', 'الأذكار'],
     ['/dua', 'الأدعية'], ['/prophets', 'الأنبياء'], ['/companions', 'الصحابة'], ['/scholars', 'العلماء'],
-    ['/articles', 'المقالات'], ['/stories', 'القصص'], ['/battles', 'الغزوات'], ['/conquests', 'الفتوحات'],
+    ['/library', 'المقالات'], ['/stories', 'القصص'], ['/battles', 'الغزوات'], ['/battles/conquests', 'الفتوحات'],
     ['/kids', 'الأطفال'], ['/videos', 'الفيديوهات'], ['/tafsir', 'التفسير'], ['/reciters', 'القراء'],
   ],
   en: [
     ['/mushaf', 'Mushaf'], ['/quran', 'Quran'], ['/hadith', 'Hadith'], ['/adhkar', 'Remembrance'],
     ['/dua', 'Supplications'], ['/prophets', 'Prophets'], ['/companions', 'Companions'], ['/scholars', 'Scholars'],
-    ['/articles', 'Articles'], ['/stories', 'Stories'], ['/battles', 'Battles'], ['/conquests', 'Conquests'],
+    ['/library', 'Articles'], ['/stories', 'Stories'], ['/battles', 'Battles'], ['/battles/conquests', 'Conquests'],
     ['/kids', 'Kids'], ['/videos', 'Videos'], ['/tafsir', 'Tafsir'], ['/reciters', 'Reciters'],
   ],
 } as const;

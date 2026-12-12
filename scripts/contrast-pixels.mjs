@@ -153,3 +153,34 @@ export const sweepVerdict = ({ askedPages, unmeasured, baselinePages, tolerance 
 
   return { fail: reasons.length > 0, reasons, unmeasured: unread.map((entry) => entry.path), limit };
 };
+
+/**
+ * The exit code the sweep owes its caller.
+ *
+ * This is a function, and it is exported, because the sweep once had the below-floor verdict
+ * written after the artifact and reachable only when no artifact was asked for: a run that
+ * saved its results reported success while it had measured failures. Whether a run is green is
+ * a decision, so the decision lives in one place that a test can pin.
+ */
+export const sweepExitCode = ({ failures = 0, emptyPages = [], verdict = null } = {}) => {
+  if (verdict && verdict.fail) return 1;
+  if (Array.isArray(emptyPages) && emptyPages.length > 0) return 1;
+  if (failures > 0) return 1;
+  return 0;
+};
+
+/**
+ * Can this element be read in the viewport as it stands?
+ *
+ * Two fixed bands paint over a page: the header at the top and the tab bar at the bottom. An
+ * element under either one is measured against the band, not against its own surface, which is
+ * what reported a cream-on-deep-green tab label as the background of every paragraph in the last
+ * 77px of a slice. Such an element is not skipped: the sweep scrolls it above the band and reads
+ * it there, so the bottom of the page is still measured.
+ */
+export const isMeasurableInPlace = ({ top, bottom, viewportHeight, topBand = 0, bottomBand = 0 }) => {
+  if (!Number.isFinite(top) || !Number.isFinite(bottom) || !Number.isFinite(viewportHeight)) return false;
+  if (top < topBand) return false;
+  if (bottom > viewportHeight - bottomBand) return false;
+  return true;
+};

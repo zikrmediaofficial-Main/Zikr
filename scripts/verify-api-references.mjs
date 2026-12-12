@@ -1,0 +1,81 @@
+// Fails when a page or component calls an /api path that has no route handler.
+//
+// This exists because a taxonomy change can move pages without moving API
+// routes: during the 2026 site restructure a bulk path rewrite turned a
+// dashboard's fetch("/api/plans/active") into fetch("/api/wird/plan/active"),
+// which no route answers. Every route check passed, because the route was
+// still there at its old path — the page just fetched nothing, silently.
+//
+// Run: node scripts/verify-api-references.mjs
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const root = process.cwd();
+const apiRoot = join(root, 'src', 'app', 'api');
+const failures = [];
+
+function walk(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, out);
+    else out.push(full);
+  }
+  return out;
+}
+
+// Every directory under src/app/api that holds a route handler is one endpoint.
+const endpointDirs = walk(apiRoot)
+  .filter((file) => /route\.(ts|js|tsx)$/.test(file))
+  .map((file) => relative(apiRoot, file).split(/[\\/]/).slice(0, -1));
+
+function segmentMatches(part, value) {
+  if (/^\[\[\.\.\..+\]\]$/.test(part)) return true;
+  if (/^\[\.\.\..+\]$/.test(part)) return true;
+  if (/^\[.+\]$/.test(part)) return value !== undefined && value !== '';
+  return part === value;
+}
+
+function matchesEndpoint(segments, isPrefix) {
+  return endpointDirs.some((endpoint) => {
+    if (isPrefix) {
+      // A template literal is only checked as far as its static prefix, so any
+      // endpoint that continues those segments is a match.
+      if (segments.length > endpoint.length) return false;
+    } else if (endpoint.length !== segments.length) {
+      return false;
+    }
+    return segments.every((value, index) => segmentMatches(endpoint[index], value));
+  });
+}
+
+const sourceFiles = walk(join(root, 'src')).filter((file) => /\.(tsx?|mjs)$/.test(file));
+const seen = new Set();
+
+for (const file of sourceFiles) {
+  const text = readFileSync(file, 'utf8');
+  for (const match of text.matchAll(/["'`](\/api\/[A-Za-z0-9\-_/[\]$.{}:]*)/g)) {
+    // A template literal is checked up to its first interpolation: a prefix that
+    // matches an endpoint directory is enough, the rest is a parameter value.
+    const raw = match[1];
+    // A template literal or a trailing slash means the rest is built at runtime
+    // ("/api/videos/" + id + "/like"), so only the static prefix is checked.
+    const isPrefix = raw.includes('${') || raw.includes('/"') === false && raw.endsWith('/');
+    const literal = raw.split('${')[0].split('?')[0].split('#')[0];
+    const segments = literal.split('/').filter(Boolean).slice(1);
+    if (segments.length === 0) continue;
+    const key = literal + ' :: ' + relative(root, file);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!matchesEndpoint(segments, isPrefix)) {
+      failures.push(`${relative(root, file)} calls ${literal}, which has no route handler under src/app/api`);
+    }
+  }
+}
+
+if (failures.length) {
+  console.error('API reference check failed:');
+  for (const failure of failures) console.error('  - ' + failure);
+  process.exit(1);
+}
+console.log(`API reference check passed: ${seen.size} call sites resolve to a route handler.`);

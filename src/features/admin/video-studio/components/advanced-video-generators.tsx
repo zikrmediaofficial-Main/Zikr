@@ -47,7 +47,7 @@ async function submitRequest(
 
 function Result({ status }: { status: Status }) {
   return <div aria-live="polite" className="space-y-2">
-    {status.error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-100">{status.error}</p>}
+    {status.error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm text-brand-cream/85">{status.error}</p>}
     {status.message && <p role="status" className="rounded-lg border border-brand-gold/20 bg-brand-gold/5 p-3 text-sm text-brand-cream">{status.message}</p>}
   </div>;
 }

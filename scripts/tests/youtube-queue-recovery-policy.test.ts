@@ -123,7 +123,7 @@ assert.match(recoveryService, /if \(!filter\) continue/);
 const adminRoute = readFileSync("src/app/api/admin/social/route.ts", "utf8");
 assert.match(
   adminRoute,
-  /\["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue"\][\s\S]*?requireAdminStepUpApi\("social\.publish"/,
+  /\["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue", "disconnect_tiktok"\][\s\S]*?requireAdminStepUpApi\("social\.publish"/,
   "YouTube queue recovery must remain behind the social.publish MFA step-up gate",
 );
 const releaseStart = adminRoute.indexOf('if (action === "release_auth_blocked_queue")');

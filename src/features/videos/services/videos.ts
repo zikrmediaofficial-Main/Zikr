@@ -47,7 +47,13 @@ export async function getVideoCategories(): Promise<VideoCategory[]> {
  * be revalidated instead of rendered per visitor; every other caller keeps the
  * uncached default, including /api/home-videos and the admin surfaces.
  */
-const PUBLIC_VIDEO_CACHE = { cache: "force-cache", next: { revalidate: 300 } } as const;
+// No revalidate at all, for the same reason the settings and article reads have
+// none: a fetch-level revalidate sets the route's revalidate, and an ISR route is
+// generated on demand instead of being pre-populated at build, so /videos could
+// never reach the asset layer. The REST helper's option type does not carry `next`
+// tags, so this entry is simply cached until the next deploy, and a publish is a
+// deploy.
+const PUBLIC_VIDEO_CACHE = { cache: "force-cache" } as const;
 
 export async function getVideos(
   categoryId?: string,

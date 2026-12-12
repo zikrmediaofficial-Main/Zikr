@@ -3,7 +3,7 @@ import { arabicDigits, generatePlan } from '@/lib/plans/generate';
 /**
  * A seven-day worship plan, built by the site's own plan engine rather than by a
  * model: the daily Quran portion comes from generatePlan (the same engine behind
- * /plans), and each day is paired with one section that already exists.
+ * /wird/plan), and each day is paired with one section that already exists.
  *
  * Two rules hold this file together:
  * 1. Nothing here is a ruling. It says what to read, listen to or remember, and
@@ -44,7 +44,7 @@ const BY_WEEKDAY: Record<number, { label: string; href: string }> = {
   3: { label: 'درس واحد في الفقه', href: '/lessons' },
   4: { label: 'استماع لسورة من مكتبة الصوت', href: '/audio' },
   5: { label: 'سورة الكهف', href: '/quran/18' },
-  6: { label: 'مراجعة ما قرأته هذا الأسبوع', href: '/plans' },
+  6: { label: 'مراجعة ما قرأته هذا الأسبوع', href: '/wird/plan' },
 };
 
 /** ISO date of "today" in the visitor's zone (Cairo), so the week starts on the right day. */

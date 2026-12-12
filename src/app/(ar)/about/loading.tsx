@@ -1,5 +1,6 @@
 import { PageSkeleton } from '@/components/ui/page-skeleton';
 
 export default function Loading() {
-  return <PageSkeleton title="عن المنصة" cards={6} variant="detail" />;
+  // This fallback also wraps /about/founder, so it must not supply a page heading.
+  return <PageSkeleton cards={6} variant="detail" />;
 }
