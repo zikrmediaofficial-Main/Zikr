@@ -996,11 +996,11 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     );
   }
 
-  const remoteDeletePlatforms = useMemo(() => {
-    const platforms = new Set<string>(REMOTE_DELETE_PLATFORMS);
-    if (health.youtubeDeleteReady) platforms.add("youtube");
-    return platforms;
-  }, [health.youtubeDeleteReady]);
+  // Plain value, not a memo: the React Compiler cannot preserve this one and the
+  // set is three items. YouTube joins it only when the stored grant proves the
+  // delete scope.
+  const remoteDeletePlatforms = new Set<string>(REMOTE_DELETE_PLATFORMS);
+  if (health.youtubeDeleteReady) remoteDeletePlatforms.add("youtube");
 
   const tiktokLinked =
     health.tiktokConnectionStatus === "connected" || health.tiktokConnectionStatus === "degraded";
