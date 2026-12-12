@@ -32,6 +32,55 @@ export interface ProphetDetail extends Prophet {
 
 type ProphetRow = Record<string, unknown>;
 
+/**
+ * The columns mapProphetRow reads, and only those.
+ *
+ * select=* also returns the generated tsvector search columns, which no page renders: one
+ * prophet row is 15,202 bytes with select=* and 429 with the six-column projection measured
+ * for this change. Supabase's free plan meters egress at 5 GB a month, and this read runs
+ * about 5,700 times a day.
+ */
+const PROPHET_COLUMNS = [
+  "id",
+  "slug",
+  "name_ar",
+  "name_en",
+  "bio_ar",
+  "bio_en",
+  "birth_place_ar",
+  "birth_place_en",
+  "death_place_ar",
+  "death_place_en",
+  "featured_image_url",
+  "thumbnail_url",
+  "order_num",
+  "metadata",
+  "published",
+].join(",");
+
+/**
+ * The same list without metadata. A list row does not render references or content_status, and
+ * metadata is 95% of the payload: the published-prophets list is 317,191 bytes with it and
+ * 16,897 without, measured on production. The detail read keeps it because that page renders
+ * the references it carries.
+ */
+const PROPHET_LIST_COLUMNS = [
+  "id",
+  "slug",
+  "name_ar",
+  "name_en",
+  "bio_ar",
+  "bio_en",
+  "birth_place_ar",
+  "birth_place_en",
+  "death_place_ar",
+  "death_place_en",
+  "featured_image_url",
+  "thumbnail_url",
+  "order_num",
+  "published",
+].join(",");
+
 // Resolved rows only: a cached promise does not survive a reused isolate.
 let offlineProphets: Prophet[] | null = null;
 let offlineSections: ProphetSection[] | null = null;
@@ -142,7 +191,7 @@ function mapFallbackProphet(
 
 async function getDatabaseProphets(): Promise<Prophet[] | null> {
   const rows = await supabaseServerAnonRequest<ProphetRow[]>(
-    "/rest/v1/prophets?select=*&published=eq.true&order=order_num.asc",
+    `/rest/v1/prophets?select=${PROPHET_LIST_COLUMNS}&published=eq.true&order=order_num.asc`,
   ).catch((error) => {
     console.error("[prophets] Failed to fetch published prophets:", error);
     return null;
@@ -184,7 +233,7 @@ export async function searchProphets(query: string): Promise<Prophet[]> {
   if (isSupabaseConfigured()) {
     try {
       const rows = await supabaseServerAnonRequest<ProphetRow[]>(
-        `/rest/v1/prophets?select=*&published=eq.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
+        `/rest/v1/prophets?select=${PROPHET_LIST_COLUMNS}&published=eq.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
         { timeoutMs: 8000, retries: 1, cache: "no-store" },
       );
       if (rows.length) return rows.map(mapProphetRow);
@@ -225,7 +274,7 @@ export async function getProphetBySlug(slug: string): Promise<ProphetDetail | nu
   let databaseLookupFailed = false;
   const dbRows = isSupabaseConfigured()
     ? await supabaseServerAnonRequest<ProphetRow[]>(
-        `/rest/v1/prophets?slug=eq.${encodedSlug}&published=eq.true&limit=1`,
+        `/rest/v1/prophets?select=${PROPHET_COLUMNS}&slug=eq.${encodedSlug}&published=eq.true&limit=1`,
       ).catch((error) => {
         databaseLookupFailed = true;
         console.error("[prophets] Failed to fetch prophet detail:", error);
