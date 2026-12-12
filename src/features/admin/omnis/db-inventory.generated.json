@@ -1,6 +1,6 @@
 {
- "migrationCount": 518,
- "latestMigration": "20261212130000_library_search_uses_the_index",
+ "migrationCount": 519,
+ "latestMigration": "20261212140000_library_search_off_the_seq_scan",
  "tables": [
   {
    "table": "admin_audit_events",

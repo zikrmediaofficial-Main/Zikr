@@ -25,7 +25,7 @@ jobs:
       # that is how a tf-idf body was applied and silently replaced by the ts_rank one in the
       # same run. The assert step below exists because of it.
       MIGRATIONS: >-
-        supabase/migrations/20261212130000_library_search_uses_the_index.sql
+        supabase/migrations/20261212140000_library_search_off_the_seq_scan.sql
     steps:
       - uses: actions/checkout@v7
 
