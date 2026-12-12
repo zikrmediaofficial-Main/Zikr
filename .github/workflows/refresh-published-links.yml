@@ -55,10 +55,13 @@ jobs:
       REFRESH_LINK_QUOTA_UNITS: ${{ inputs.quota_units }}
       REFRESH_LINK_DRY_RUN: ${{ inputs.mode == 'dry_run' }}
     steps:
-      - name: Checkout exact main revision
+      # The code under test is the code at the dispatched ref, so a dry run can verify a fix
+      # before it lands. Anything that writes is already restricted to main by the job condition
+      # above, so this cannot run unreviewed code with the ability to rewrite a description.
+      - name: Checkout the dispatched revision
         uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
 
       - name: Require typed confirmation before rewriting published descriptions
         if: inputs.mode == 'apply'
