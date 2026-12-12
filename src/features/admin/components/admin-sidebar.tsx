@@ -256,9 +256,13 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
       const target = event.target as HTMLElement | null;
       if (!target || target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
       event.preventDefault();
-      // The search field only exists while the panel is open.
+      // The field only exists while the panel is open, so open it first and then
+      // focus, still refusing to focus a field that is not on screen.
       setExpanded(true);
-      window.setTimeout(() => mobileSearchInputRef.current?.focus(), 0);
+      window.setTimeout(() => {
+        if (!mobileSearchInputRef.current || mobileSearchInputRef.current.getClientRects().length === 0) return;
+        mobileSearchInputRef.current.focus();
+      }, 0);
     };
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
