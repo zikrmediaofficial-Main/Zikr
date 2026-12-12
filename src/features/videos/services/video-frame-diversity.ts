@@ -153,6 +153,12 @@ export type QaSnapshot = {
    * as mediaDurationLimitFor allows, which is why a tampered value cannot open a hole.
    */
   envelope?: { maxDurationSeconds: number };
+  /**
+   * Which text screen measured this render: the negative screen for third-party footage, or the
+   * positive caption-band assertion for our own art. Recorded so a later reader can tell which
+   * question was asked rather than assuming the stricter one was.
+   */
+  textScreen?: "provider-negative" | "own-caption-positive";
   digest: string;
 };
 

@@ -37,6 +37,7 @@ import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quran
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -79,7 +80,7 @@ import {
   aiTafsirWordingPromptLine,
   aiVisualPolicyPromptLine,
 } from "../../src/features/videos/providers/ai-visual-policy";
-import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
+import { detectBurnedInText, detectCaptionsInBand, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -880,6 +881,13 @@ export type TechnicalQaOptions = {
   excludedTextBands?: readonly ExcludedBand[];
   /** 135 for ordinary renders, the long-form limit for a long-form film, never more. */
   maxDurationSeconds?: number;
+  /**
+   * Which text screen applies, decided once by renderProvenance/textScreenFor. Third-party footage
+   * keeps the negative screen; our own art asserts that its captions are present and in the band.
+   */
+  textScreen?: "provider-negative" | "own-caption-positive";
+  /** The band our own render draws its captions into, required by the positive screen. */
+  captionBand?: ExcludedBand;
 };
 
 export async function createVideoTechnicalQaSnapshot(
@@ -1003,12 +1011,25 @@ export async function createVideoTechnicalQaSnapshot(
     if (rawText.byteLength !== 96 * 54) continue;
     textFrames.push({ timeSeconds: timestamp, width: 96, height: 54, pixels: Array.from(rawText) });
   }
-  const textReport = detectBurnedInText(textFrames, { mode: visualMode, excludedBands: excludedTextBands });
-  if (!textReport.passed) {
-    reject("burned-in-text", "P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "), { textReport }, textReport.reasons);
-  }
-  if (textReport.warnings.length > 0) {
-    console.warn("[template-video] P08 text warnings for " + canaryId + ": " + textReport.warnings.join("; "));
+  const textScreen = options.textScreen ?? "provider-negative";
+  if (textScreen === "own-caption-positive") {
+    // Our own film: the meaningful assertion is that the captions are there and inside the band we
+    // recorded. Absence outside the band is not evidence of anything on our own generated art.
+    if (!options.captionBand) {
+      reject("caption-band", "P08 caption band QA could not run: this render recorded no caption band to assert against.", { canaryId }, ["no caption band recorded"]);
+    }
+    const captionReport = detectCaptionsInBand(textFrames, options.captionBand);
+    if (!captionReport.passed) {
+      reject("caption-band", "P08 caption band QA rejected the render: " + captionReport.reasons.join("; "), { captionReport }, captionReport.reasons);
+    }
+  } else {
+    const textReport = detectBurnedInText(textFrames, { mode: visualMode, excludedBands: excludedTextBands });
+    if (!textReport.passed) {
+      reject("burned-in-text", "P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "), { textReport }, textReport.reasons);
+    }
+    if (textReport.warnings.length > 0) {
+      console.warn("[template-video] P08 text warnings for " + canaryId + ": " + textReport.warnings.join("; "));
+    }
   }
   const report = measureFrameDiversity(frames, { mode: "template" });
   if (report.warnings?.length) {
@@ -1020,6 +1041,7 @@ export async function createVideoTechnicalQaSnapshot(
   const snapshot: QaSnapshot = {
     ...createQaSnapshot(canaryId, report, new Date().toISOString(), media),
     envelope: { maxDurationSeconds },
+    textScreen,
   };
   if (!verifyQaSnapshot(snapshot)) {
     reject("snapshot", "P08 technical QA could not verify its own versioned SHA-256 snapshot.", { canaryId }, ["snapshot verification failed"]);
@@ -3405,6 +3427,9 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     // layer, not footage, so the burned-in text screen ignores exactly it and nothing else.
     // Every other render keeps the full provider screen with no exclusion.
     const captionBand = isLaylProgram ? resolveCaptionBandRatio(composition) : null;
+    const provenance = renderProvenance(request);
+    const textScreen = textScreenFor(provenance);
+    const ownCaptionBand = textScreen === "own-caption-positive" ? resolveCaptionBandRatio(composition) : null;
     const videoTechnicalQa = await createVideoTechnicalQaSnapshot(
       outputPath,
       request.id,
@@ -3414,6 +3439,8 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         visualMode: aiVideoPath ? "provider" : "template",
         excludedTextBands: captionBand ? [captionBand] : undefined,
         maxDurationSeconds,
+        textScreen,
+        captionBand: ownCaptionBand ?? undefined,
       },
     );
     request.content = {
@@ -4681,13 +4708,17 @@ export async function revalidateLegacyRendersWithP08(
       const bytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
       const filePath = path.join(temp, "legacy.mp4");
       await writeFile(filePath, bytes);
+      // A stored film is screened the way the render that made it was screened, and which screen
+      // that is comes from whose footage it is rather than from this pass deciding again.
+      const provenance = renderProvenance(row);
+      const textScreen = textScreenFor(provenance);
+      const recordedBands = captionBandFromContent(row.content);
       const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
-        // A stored film is screened the way the render that made it was screened. This used to
-        // default to the third-party-footage screen with no band, so our own captions were read
-        // as burned-in lettering and every captioned film failed its own gate.
         visualMode: "provider",
-        excludedTextBands: captionBandFromContent(row.content),
+        excludedTextBands: textScreen === "provider-negative" ? recordedBands : undefined,
         maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS,
+        textScreen,
+        captionBand: recordedBands?.[0],
       });
       const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
         "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +

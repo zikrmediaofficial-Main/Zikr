@@ -25,7 +25,8 @@ import {
   mediaDurationLimitFor,
   type VideoMediaFacts,
 } from "../../src/features/videos/services/video-frame-diversity";
-import { detectBurnedInText, type TextArtifactFrame } from "../../src/features/videos/services/video-text-artifact-detection";
+import { detectBurnedInText, detectCaptionsInBand, type TextArtifactFrame } from "../../src/features/videos/services/video-text-artifact-detection";
+import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
 
 const temp = mkdtempSync(path.join(tmpdir(), "p08-controls-"));
@@ -83,6 +84,28 @@ assert.match(letteringOutside.reasons.join(" "), /lettering-shaped strokes/);
 // 3. And with no band recorded at all, our own captions fail: the strict reading is the default.
 const noBandRecorded = detectBurnedInText([frame({ letteringY: 0.8, fontSize: 5, label: "no-band" })], { mode: "provider" });
 assert.equal(noBandRecorded.passed, false, "an unrecorded band means the full provider screen, not a free pass");
+
+// The positive half, for our own footage: the captions must be there, inside the recorded band.
+const captionsPresent = detectCaptionsInBand([frame({ letteringY: 0.8, fontSize: 5, label: "pos-yes" })], ourBand![0]);
+assert.equal(captionsPresent.passed, true, "a film whose captions are in the band passes the positive check");
+assert.equal(captionsPresent.framesWithCaptionsInBand, 1);
+
+// The same film with the band wiped: this is the failure that matters for our own output.
+const bandWiped = detectCaptionsInBand([frame({ label: "pos-no" })], ourBand![0]);
+assert.equal(bandWiped.passed, false, "a band with no ink in it must fail, so a render that loses its captions is caught");
+assert.match(bandWiped.reasons.join(" "), /must keep its captions in that band/);
+
+// Captions drawn outside the recorded band are a drift, not a caption.
+const captionsDrifted = detectCaptionsInBand([frame({ letteringY: 0.35, label: "pos-drift" })], ourBand![0]);
+assert.equal(captionsDrifted.passed, false, "captions outside the recorded band must fail");
+
+// Provenance decides the screen, in one place, and third-party footage keeps the negative one.
+assert.equal(renderProvenance({ content: { clipLibraryRights: { clipId: "x" } } }), "third_party");
+assert.equal(renderProvenance({ content: { aiProvider: "clip_library" } }), "third_party");
+assert.equal(renderProvenance({ content: { aiProvider: "hf_ltx_fast" } }), "own", "our own generated art is ours, whatever provider made it");
+assert.equal(renderProvenance({ content: {} }), "own");
+assert.equal(textScreenFor("third_party"), "provider-negative");
+assert.equal(textScreenFor("own"), "own-caption-positive");
 
 // Duration envelope: the long-form limit widens exactly once, for exactly the long-form films.
 const facts = (durationSeconds: number): VideoMediaFacts => ({

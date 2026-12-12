@@ -20,9 +20,19 @@ assert.ok(
 // The gate a stored film is measured with must be the one the render was screened with. It used to
 // take the defaults, which are the third-party-footage screen with no caption band, so our own
 // captions were read as burned-in lettering and every captioned film failed its own gate.
+// Which screen applies comes from whose footage it is, decided once in renderProvenance, and the
+// positive caption assertion for our own art is what keeps the screen meaningful on our output.
 assert.ok(
-  block.includes("excludedTextBands: captionBandFromContent(row.content)"),
-  "the stored film is screened with the caption band it recorded, and with no band when it recorded none",
+  block.includes("renderProvenance(row)") && block.includes("textScreenFor(provenance)"),
+  "the stored film is screened by the provenance rule rather than by this pass deciding again",
+);
+assert.ok(
+  block.includes('excludedTextBands: textScreen === "provider-negative" ? recordedBands : undefined'),
+  "third-party footage keeps the negative screen, and our own art is not screened negatively",
+);
+assert.ok(
+  block.includes("captionBand: recordedBands?.[0]"),
+  "our own film must declare the band its captions were asserted against",
 );
 assert.ok(
   block.includes("maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS"),
