@@ -23,3 +23,11 @@ Quantities and dates are Arabic-Indic (`toLocaleString("ar-EG")`).
 Ayah, surah and hadith numbers stay in Latin digits, because they are references a reader may type or match, and because the same labels are published to YouTube. This is a decision, not an oversight: do not change reference numbers to Arabic-Indic digits, and do not introduce Latin digits into counters or dates.
 
 The video studio's description label, `quranAyahLabel`, the public ayah page title and the automation descriptions all follow this rule.
+
+## Running a test file directly
+
+Most test files run with `tsx scripts/tests/<file>.test.ts`, and the `.mjs` ones with `node scripts/tests/<file>.test.mjs`.
+
+A test that imports a server-only module fails on import, not on an assertion, with "This module cannot be imported from a Client Component module". Run it the way the repository runs those: `node --conditions=react-server --import tsx scripts/tests/<file>.test.ts`. `youtube-oauth-actor` and `youtube-oauth-credentials` both need this, and the error message does not say so.
+
+A test file that is on disk but absent from the `test` script runs nowhere, so a stale assertion in it stays invisible. If you add a test, wire it in the same commit.
