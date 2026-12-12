@@ -145,10 +145,10 @@
       "path": "/admin/search"
     },
     {
-      "path": "/admin/sections"
+      "path": "/admin/secrets"
     },
     {
-      "path": "/admin/secrets"
+      "path": "/admin/sections"
     },
     {
       "path": "/admin/security"
@@ -299,6 +299,9 @@
     },
     {
       "path": "/en/audio"
+    },
+    {
+      "path": "/en/auth/login"
     },
     {
       "path": "/en/battles"

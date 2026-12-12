@@ -33,15 +33,162 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "How to use ZIKR",
     description: "A short guide to reading, listening, saving and searching across ZIKR.",
   },
-  "/spiritual-ai": {
-    title: "Spiritual Companion",
-    description:
-      "An assistant that answers your questions of faith from the ZIKR library, shows the sources it used, and never issues a binding ruling.",
-  },
   "/terms": {
     title: "Terms of use",
     description: "The terms that govern the use of the ZIKR app and website.",
   },
+  "/audio": {
+    title: "Audio Library",
+    description: "One library for the adhan, dhikr, salawat and audio reminders on ZIKR.",
+  },
+  "/battles": {
+    title: "The Prophet's Battles",
+    description:
+      "An index of the battles and campaigns in the ZIKR library, with their dates, places and the teaching material available.",
+  },
+  "/companions": {
+    title: "The Companions",
+    description: "Biographies of the Prophet's companions, published on ZIKR after review.",
+  },
+  "/competitions": {
+    title: "Islamic Competitions",
+    description: "Quran and Islamic competitions on ZIKR.",
+  },
+  "/conquests": {
+    title: "Islamic Conquests",
+    description:
+      "An index of the conquests and historical campaigns in the ZIKR library, with their dates, places, leaders and the teaching content available.",
+  },
+  "/data-deletion": {
+    title: "Data Deletion",
+    description: "How to ask ZIKR to delete the data linked to your use of Facebook.",
+  },
+  "/editorial-policy": {
+    title: "Editorial and Sourcing Standards",
+    description:
+      "How ZIKR chooses Islamic content, shows its sources, corrects mistakes, and keeps general teaching apart from fatwa.",
+  },
+  "/favorites": {
+    title: "Favorites",
+    description: "The content you have saved on ZIKR.",
+  },
+  "/knowledge": {
+    title: "Knowledge Centre",
+    description: "A practical guide to ZIKR's content, its sources, and how to use and check it.",
+  },
+  "/lessons": {
+    title: "Lessons",
+    description:
+      "Tajwid and fiqh lessons from the start: a rule, an example from the Quran, and a short exercise after each lesson.",
+  },
+  "/library": {
+    title: "Islamic Library",
+    description:
+      "ZIKR's library for reading, learning and search, showing content only once it is approved.",
+  },
+  "/memorization": {
+    title: "Quran Memorisation",
+    description:
+      "Practical plans for memorising and revising the Quran, with progress tracking and recorded recitation.",
+  },
+  "/mushaf": {
+    title: "The Quran",
+    description:
+      "The complete Quran: 114 surahs and 6,236 verses, with surah browsing, tafsir and recitations.",
+  },
+  "/plans": {
+    title: "Memorisation, Daily Portion and Completion Plans",
+    description:
+      "One plan sets your goal and your pace, and gives you each day's portion: memorising a juz or a surah, a daily portion, or a full reading.",
+  },
+  "/privacy": {
+    title: "Privacy Policy",
+    description:
+      "ZIKR's privacy policy: how data, accounts, cookies, advertising and third-party services are handled.",
+  },
+  "/scholars": {
+    title: "Scholars and Preachers",
+    description: "Profiles of major Islamic scholars, with references and links you can check.",
+  },
+  "/sections": {
+    title: "ZIKR Sections Guide",
+    description: "A structured, searchable map of every section on ZIKR.",
+  },
+  "/seerah": {
+    title: "The Prophet's Biography",
+    description:
+      "The Prophetic biography in 22 connected stages, from birth to death, covering Mecca and Medina, sourced to Ibn Hisham.",
+  },
+  "/stories": {
+    title: "Islamic Stories",
+    description:
+      "Stories of the prophets and companions, and documentaries on Islamic history, in a library you can watch and read.",
+  },
+  "/tafsir": {
+    title: "Quran Tafsir",
+    description: "The tafsir sources actually available in ZIKR's Quran service.",
+  },
+  "/wird": {
+    title: "Daily Portion and Quran Completion",
+    description:
+      "Set your daily portion of verses and follow your progress through the Quran, with a consistency counter. Works fully offline.",
+  },
+  "/zakat": {
+    title: "Zakat and the Annual Reminder",
+    description:
+      "Work out the zakat on your wealth and set a yearly reminder for when it falls due. Works offline.",
+  },
+  "/kids/achievements": {
+    title: "Kids Achievements",
+    description: "Stars, badges and a local leaderboard that encourage children to learn and remember.",
+  },
+  "/kids/audio": {
+    title: "Kids Audio",
+    description: "Stories, songs and audio dhikr for children, with safe local recording.",
+  },
+  "/kids/progress": {
+    title: "Kids Game Progress",
+    description: "Track levels, scores and badges in ZIKR Kids.",
+  },
+  "/kids/videos": {
+    title: "ZIKR Kids Videos",
+    description: "Safe, child-focused educational video stories in ZIKR Kids.",
+  },
+  "/duas": {
+    title: "Islamic Duas",
+    description: "The collection of narrated Islamic supplications on ZIKR.",
+  },
+  "/auth/login": {
+    title: "Sign in",
+    description: "Sign in to or create an account on ZIKR.",
+  },
+  "/profile": {
+    title: "Your Profile",
+    description: "Manage your account details and reading preferences on ZIKR.",
+  },
+  "/adhkar": { title: "Adhkar Guide", description: "The adhkar on ZIKR, arranged by occasion, with the sources behind them." },
+  "/articles": { title: "Islamic Articles", description: "Editorial articles on Islamic topics, shown with their sources." },
+  "/contact": { title: "Contact us", description: "How to reach ZIKR, and how to send a correction or a question." },
+  "/dua": { title: "Islamic Duas", description: "Supplications from the Quran and the Sunnah, with their sources." },
+  "/faq": { title: "Frequently asked questions", description: "Answers to the questions ZIKR is asked most." },
+  "/kids": { title: "ZIKR Kids", description: "Stories, games and learning content for children, without comparison or pressure." },
+  "/kids/adventures": { title: "Kids Adventures", description: "Short adventures that teach a child one value at a time." },
+  "/kids/parent-dashboard": { title: "Parent Dashboard", description: "Follow a child's progress in ZIKR Kids without comparison or punishment." },
+  "/kids/puzzle": { title: "Kids Puzzles", description: "Ordering puzzles for children: the pillars of Islam, wudu, the caliphs and more." },
+  "/occasions": { title: "Islamic Occasions", description: "Islamic dates and occasions through the year, with their sources." },
+  "/poetry": { title: "Poetry", description: "Arabic poetry selected and shown with its attribution." },
+  "/prayer-times": { title: "Prayer Times", description: "Prayer times calculated for your city, with the calculation method you choose." },
+  "/qibla": { title: "Qibla Direction", description: "The qibla direction from where you are, with the method explained." },
+  "/radio": { title: "Radio", description: "Quran recitation streams you can listen to without downloading anything." },
+  "/ramadan": { title: "Ramadan", description: "Ramadan tools and content: the khatmah plan, reminders and supplications." },
+  "/reciters": { title: "Reciters", description: "The reciters whose recitations ZIKR streams, and what is available for each." },
+  "/search": { title: "Search", description: "Search the Quran, hadith, supplications and articles in one place." },
+  "/settings": { title: "Settings", description: "Your reading, language, prayer and notification settings on ZIKR." },
+  "/spiritual-ai": { title: "Spiritual Companion", description: "A companion for questions and reflection that shows its sources and never issues a fatwa." },
+  "/tasbeeh": { title: "Tasbih Counter", description: "A dhikr counter that keeps your count on your device." },
+  "/tawasheeh": { title: "Tawasheeh", description: "Anasheed and spoken pieces, shown with their attribution." },
+  "/topics": { title: "Topics", description: "Browse ZIKR by topic across the Quran, hadith, articles and stories." },
+  "/youtube": { title: "Videos and social channels", description: "ZIKR's official video channels and the latest published videos." },
 };
 
 const ARABIC = /[\u0600-\u06FF]/;

@@ -1,0 +1,198 @@
+{
+  "/": {
+    "budget": 2,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/about": {
+    "budget": 72,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/adhkar": {
+    "budget": 10,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/articles": {
+    "budget": 75,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/audio": {
+    "budget": 149,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/battles": {
+    "budget": 103,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/companions": {
+    "budget": 38,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/competitions": {
+    "budget": 40,
+    "reason": "a competition's name and description are entered by an admin and are the competition's real name"
+  },
+  "/conquests": {
+    "budget": 126,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/contact": {
+    "budget": 22,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/data-deletion": {
+    "budget": 16,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/editorial-policy": {
+    "budget": 29,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/faq": {
+    "budget": 30,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/favorites": {
+    "budget": 3,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/kids/achievements": {
+    "budget": 63,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/kids/adventures": {
+    "budget": 19,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/kids/audio": {
+    "budget": 93,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/kids/games": {
+    "budget": 8,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/kids/parent-dashboard": {
+    "budget": 52,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/kids/progress": {
+    "budget": 10,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/kids/puzzle": {
+    "budget": 22,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/kids/videos": {
+    "budget": 1,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/knowledge": {
+    "budget": 39,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/lessons": {
+    "budget": 11,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/library": {
+    "budget": 216,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/memorization": {
+    "budget": 57,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/mushaf": {
+    "budget": 104,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/occasions": {
+    "budget": 28,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/offline-library": {
+    "budget": 1,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/plans": {
+    "budget": 37,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/platform": {
+    "budget": 83,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/poetry": {
+    "budget": 97,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/privacy": {
+    "budget": 19,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/qibla": {
+    "budget": 26,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/radio": {
+    "budget": 83,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/reciters": {
+    "budget": 3,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/scholars": {
+    "budget": 59,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/sections": {
+    "budget": 1,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/seerah": {
+    "budget": 147,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/settings": {
+    "budget": 33,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/spiritual-ai": {
+    "budget": 17,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/stories": {
+    "budget": 120,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/tafsir": {
+    "budget": 171,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/tasbeeh": {
+    "budget": 53,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/tawasheeh": {
+    "budget": 7,
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+  },
+  "/terms": {
+    "budget": 29,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/videos": {
+    "budget": 229,
+    "reason": "the YouTube and Facebook post titles and the channel's own description are as published; writing English titles would put words in someone else's mouth"
+  },
+  "/wird": {
+    "budget": 6,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  },
+  "/zakat": {
+    "budget": 6,
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+  }
+}

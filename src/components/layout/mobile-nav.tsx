@@ -11,6 +11,7 @@ import { logoutAction } from "@/app/(ar)/auth/actions";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { isKidsPlayRoute } from "@/lib/navigation/kids-routes";
 import { useLanguage } from "./language-provider";
+import { loginHrefFor } from "@/lib/auth/login-path";
 import { useAuthState } from "./auth-state-provider";
 
 type MobileNavProps = { hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; inApp?: boolean };
@@ -270,7 +271,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                     </form>
                   </div>
                 ) : (
-                  <Link href={isEnglish ? `/auth/login?next=${encodeURIComponent(pathname ?? "/")}` : "/auth/login"} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
+                  <Link href={loginHrefFor(pathname)} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
                     <ICON_REGISTRY.LogIn className="h-5 w-5" aria-hidden="true" />
                     {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.sign-in")}
                   </Link>
