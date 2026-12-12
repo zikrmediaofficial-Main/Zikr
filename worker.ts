@@ -22,10 +22,104 @@ const NOT_FOUND = () =>
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
   });
 
+/**
+ * The two detail routes are the expensive ones and they are the ones a scraper asks for
+ * repeatedly: 1,245 requests to /hadith/* in half an hour, `cacheStatus: none` on every
+ * single one, and 36,370 hadith pages behind them. Nothing on this zone can cache a Worker
+ * response — the request is routed to the Worker before any zone cache rule applies — so
+ * the cache has to live here, in front of the render.
+ *
+ * Measured before this: a detail render costs 0.2 to 0.36 s per database read, two or three
+ * reads per page, plus the module graph; a cache hit costs a lookup. The request allowance
+ * is not the constraint (19,640 of 100,000 that day), the CPU line is, and this converts
+ * the constraint we have into the one we do not.
+ */
+const CACHEABLE_ROOTS = ["/hadith/", "/en/hadith/", "/dua/", "/en/dua/"];
+const CACHE_TTL_SECONDS = 86400;
+
+/**
+ * Detail pages only: /hadith/<book>/<number> and /dua/<slug>, in both trees. A collection
+ * page has one segment after the root and is left alone until it is measured the same way.
+ */
+function cacheableDetailPath(pathname: string): boolean {
+  for (const root of CACHEABLE_ROOTS) {
+    if (!pathname.startsWith(root)) continue;
+    const rest = pathname.slice(root.length).split("/").filter(Boolean);
+    const isAyahDetail = root.includes("hadith") ? rest.length === 2 : rest.length === 1;
+    if (isAyahDetail) return true;
+  }
+  return false;
+}
+
+function withCacheHeader(response: Response, state: "hit" | "miss" | "store-failed"): Response {
+  const headers = new Headers(response.headers);
+  headers.set("x-zikr-cache", state);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+/**
+ * A response worth storing: a success, and nothing that says it belongs to one reader.
+ * The 503 this route answers with carries `private, max-age=0, no-store`, and storing that
+ * would hand a failure to the next reader for a day.
+ */
+function storable(response: Response): boolean {
+  if (response.status !== 200) return false;
+  if (response.headers.has("set-cookie")) return false;
+  const control = (response.headers.get("cache-control") ?? "").toLowerCase();
+  return !control.includes("private") && !control.includes("no-store");
+}
+
+function forStorage(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.delete("set-cookie");
+  headers.delete("age");
+  headers.set("cache-control", `public, max-age=${CACHE_TTL_SECONDS}`);
+  headers.set("x-zikr-cache", "miss");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+async function serveDetailWithCache(
+  request: Request,
+  url: URL,
+  env: Record<string, unknown>,
+  ctx: ExecutionContext,
+): Promise<Response> {
+  const cache = caches.default;
+  // The key is the full URL: the English tree is a different pathname and the query string
+  // is part of what renders, so neither can be dropped without serving the wrong HTML.
+  const key = new Request(url.toString(), { method: "GET" });
+  const handler = (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch;
+
+  try {
+    const hit = await cache.match(key);
+    if (hit) return withCacheHeader(hit, "hit");
+  } catch {
+    // A cache that cannot be read is not a reason to fail a page.
+  }
+
+  const response = await handler(request, env, ctx);
+  if (!storable(response)) return response;
+
+  // The body can only be read once: store a copy and hand the original to the reader.
+  const copy = response.clone();
+  ctx.waitUntil(
+    cache
+      .put(key, forStorage(copy))
+      .catch(() => {
+        // A refused put leaves the page unrendered nowhere and the reader unaffected.
+      }),
+  );
+  return withCacheHeader(response, "miss");
+}
+
 export default {
   async fetch(request: Request, env: Record<string, unknown>, ctx: ExecutionContext) {
+    const url = new URL(request.url);
     const allowed = parseAllowedHosts(env.ALLOWED_HOSTS as string | undefined);
-    if (!isAllowedHost(new URL(request.url).hostname, allowed)) return NOT_FOUND();
+    if (!isAllowedHost(url.hostname, allowed)) return NOT_FOUND();
+    if (request.method === "GET" && cacheableDetailPath(url.pathname)) {
+      return serveDetailWithCache(request, url, env, ctx);
+    }
     return (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, env, ctx);
   },
   async scheduled(controller: ScheduledController, env: Record<string, unknown>, ctx: ExecutionContext) {
