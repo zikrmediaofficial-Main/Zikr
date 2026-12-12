@@ -1,102 +1,65 @@
-'use client';
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
+import { getRequestLocale } from "@/lib/i18n/server";
+import { getRecitersFromDb } from "@/features/quran/services/quran-server";
+import { reciters as FALLBACK_RECITERS } from "@/features/quran/data/fallback";
+import type { Reciter } from "@/features/quran/types/quran";
+import { ReciterDetail } from "@/features/quran/components/reciter-detail";
 
-import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { getQuranReciters } from '@/features/quran/services/quran-client';
-import type { Reciter } from '@/features/quran/types/quran';
-import { surahs as FALLBACK_SURAHS } from '@/features/quran/data/fallback';
-import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
-import { useLanguage } from '@/components/layout/language-provider';
-import { QuranAudioPlayer } from '@/features/quran/components/audio-player';
+export const dynamic = "force-dynamic";
 
-const SURAHS = FALLBACK_SURAHS.map((surah) => ({
-  number: surah.id,
-  nameAr: surah.nameAr,
-}));
+type Params = { slug: string };
 
-export default function ReciterPage() {
-  const { isEnglish } = useLanguage();
-  const params = useParams();
-  const slug = typeof params.slug === 'string' ? params.slug : '';
-  const [reciter, setReciter] = useState<Reciter | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [currentSurah, setCurrentSurah] = useState<number | null>(null);
-  const [search, setSearch] = useState('');
+async function findReciter(slug: string): Promise<Reciter | null> {
+  const rows =
+    (await getRecitersFromDb()) ??
+    FALLBACK_RECITERS.map((reciter) => ({
+      id: reciter.id,
+      nameAr: reciter.nameAr,
+      nameEn: reciter.nameEn,
+      code: reciter.code,
+      baseUrlTemplate: reciter.baseUrlTemplate,
+      type: reciter.type,
+    }));
+  return rows.find((row) => row.id === slug || row.code === slug) ?? null;
+}
 
-  useEffect(() => {
-    let active = true;
-    getQuranReciters().then((rows) => {
-      if (!active) return;
-      setReciter(rows.find((r) => r.id === slug || r.code === slug) ?? null);
-      setLoading(false);
-    }).catch(() => {
-      if (active) setLoading(false);
-    });
-    return () => { active = false; };
-  }, [slug]);
-
-  const shell = (title: string, body: React.ReactNode, subtitle?: string | null, facts: string[] = []) => (
-    <DetailShell isEnglish={isEnglish} groupId="listen" sectionHref="/reciters" sectionLabel="تلاوات القراء" title={title} subtitle={subtitle} facts={facts}>
-      {body}
-    </DetailShell>
-  );
-
-  if (loading) {
-    return shell("جاري تحميل بيانات القارئ", <DetailCard className="text-center text-brand-emeraldDeep/70">لحظة من فضلك.</DetailCard>);
-  }
+/**
+ * The server shell for a reciter page.
+ *
+ * The route used to be the client component, and a client component cannot export
+ * generateMetadata, so /reciters/[slug] had no title mechanism in either tree and the English
+ * mirror served the generic site title. A path key cannot cover a dynamic route, so the title
+ * comes from the record the shell reads here.
+ */
+export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
+  const { slug } = await params;
+  const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
+  const path = `/reciters/${encodeURIComponent(slug)}`;
+  const reciter = await findReciter(slug);
 
   if (!reciter) {
-    return shell(
-      "القارئ غير موجود",
-      <DetailCard className="space-y-4 text-center">
-        <p className="text-brand-emeraldDeep/75">لم يتم العثور على القارئ المطلوب.</p>
-        <Link href="/reciters" className="inline-flex rounded-full border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-[#8a6828] hover:bg-brand-gold/10">
-          العودة للقراء
-        </Link>
-      </DetailCard>,
-    );
+    return pageMetadata({
+      title: isEnglish ? "Reciter not found" : "القارئ غير موجود",
+      description: isEnglish
+        ? "This reciter is not in the ZIKR audio library."
+        : "هذا القارئ غير موجود في مكتبة ذِكر الصوتية.",
+      path,
+      noindex: true,
+    });
   }
 
-  const filtered = SURAHS.filter((s) => s.nameAr.includes(search));
-  return shell(
-    reciter.nameAr,
-    <div className="space-y-6">
-      {currentSurah && (
-        <QuranAudioPlayer surahId={currentSurah} initialReciterId={reciter.id} />
-      )}
+  const name = (isEnglish ? reciter.nameEn || reciter.nameAr : reciter.nameAr).trim();
+  return pageMetadata({
+    title: name,
+    description: isEnglish
+      ? `Recitations by ${name} from the ZIKR audio library, with surah selection and playback.`
+      : `تلاوات ${name} من مكتبة ذِكر الصوتية، مع اختيار السورة والاستماع.`,
+    path,
+  });
+}
 
-      <input
-        type="text"
-        placeholder="ابحث عن سورة..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="w-full rounded-xl border border-brand-gold/30 bg-white/80 p-3 text-brand-emeraldDeep placeholder:text-brand-emeraldDeep/40 focus:border-brand-gold focus:outline-none"
-        dir="rtl"
-      />
-
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-        {filtered.map((surah) => (
-          <button
-            key={surah.number}
-            onClick={() => setCurrentSurah(surah.number)}
-            className={`rounded-xl border p-3 text-center text-sm transition-all hover:border-brand-gold/70 hover:bg-brand-gold/10 ${
-              currentSurah === surah.number
-                ? 'border-brand-gold bg-brand-gold/15 font-bold text-[#8a6828]'
-                : 'border-brand-gold/25 bg-white/70 text-brand-emeraldDeep'
-            }`}
-          >
-            <span className="mb-1 block text-xs text-brand-emeraldDeep/45">{surah.number}</span>
-            {surah.nameAr}
-          </button>
-        ))}
-      </section>
-
-      <p className="text-center text-xs text-brand-emeraldDeep/55">
-        التلاوات المتاحة عبر مكتبة الصوت الداخلية لمنصة ذِكر. يُعرض المصدر الأصلي في بيانات التسجيل عند توفره.
-      </p>
-    </div>,
-    reciter.nameEn,
-    [reciter.type === 'surah' ? 'تلاوة كاملة' : 'تلاوة مقطعية'],
-  );
+export default function ReciterRoute() {
+  return <ReciterDetail />;
 }
