@@ -1320,7 +1320,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                   ? "غير مربوط"
                   : "الحالة غير معروفة"
           }
-          identity={health.tiktokDisplayName || "لا يوجد حساب TikTok مربوط"}
+          identity={health.tiktokDisplayName || (health.tiktokOpenId ? "حساب TikTok مربوط" : "لا يوجد حساب TikTok مربوط")}
           identityNote={
             health.tiktokOpenId
               ? "معرّف الحساب: " + health.tiktokOpenId

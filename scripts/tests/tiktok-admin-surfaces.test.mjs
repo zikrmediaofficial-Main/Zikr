@@ -226,5 +226,21 @@ check(
   `${CALLBACK_ROUTE}: a state without an admin id must be refused with a readable reason`,
 );
 
+
+// 8. A connected card must not say no account is linked. The user-info call
+//    asked for fields the login scope does not cover, TikTok rejected it, the
+//    display name came back null, and a stored connection rendered as
+//    "لا يوجد حساب TikTok مربوط" under a "متصل" state label.
+const TIKTOK_OAUTH = "src/features/social/services/tiktok-oauth.ts";
+const tiktokOauth = read(TIKTOK_OAUTH);
+check(
+  tiktokOauth.includes("fields=open_id,display_name") && !tiktokOauth.includes("username,avatar_url"),
+  `${TIKTOK_OAUTH}: user info must ask only for the fields user.info.basic covers`,
+);
+check(
+  socialClient.includes('health.tiktokOpenId ? "حساب TikTok مربوط"'),
+  `${SOCIAL_CLIENT}: a connection without a display name must still read as connected`,
+);
+
 assert.deepEqual(failures, [], `social control room:\n  ${failures.join("\n  ")}`);
 console.log("tiktok-admin-surfaces: three faces, per-platform state, one honest delete dialog, no empty slots");
