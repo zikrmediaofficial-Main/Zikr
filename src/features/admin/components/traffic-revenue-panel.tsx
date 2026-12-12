@@ -60,7 +60,7 @@ export async function TrafficRevenuePanel({
 
   return (
     <section className="mt-8 space-y-6" dir="rtl" aria-labelledby="traffic-revenue-heading">
-      <header className="rounded-3xl border border-brand-gold/15 bg-gradient-to-br from-brand-gold/10 via-black/20 to-black/5 p-5 sm:p-7">
+      <header className="rounded-3xl border border-brand-gold/20 bg-paper-raised p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs tracking-[0.16em] text-ink-faint">GROWTH / TRAFFIC / MONETIZATION</p>

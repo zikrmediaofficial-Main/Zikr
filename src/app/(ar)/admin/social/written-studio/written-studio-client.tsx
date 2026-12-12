@@ -139,7 +139,7 @@ export default function WrittenStudioClient({ canManageKids }: { canManageKids: 
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-7 px-4 py-8 text-right" dir="rtl">
-      <header className="space-y-3 rounded-3xl border border-brand-gold/15 bg-gradient-to-br from-brand-gold/10 via-black/20 to-black/5 p-6 md:p-8">
+      <header className="space-y-3 rounded-3xl border border-brand-gold/20 bg-paper-raised p-6 md:p-8">
         <p className="text-xs font-semibold tracking-[0.18em] text-brand-cream/45">SOCIAL / WRITTEN CONTENT</p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

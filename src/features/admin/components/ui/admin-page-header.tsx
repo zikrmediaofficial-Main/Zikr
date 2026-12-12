@@ -21,7 +21,7 @@ export function AdminPageHeader({
   back?: { href: string; label: string };
 }) {
   return (
-    <header className="rounded-3xl border border-brand-gold/15 bg-gradient-to-br from-brand-gold/10 via-black/20 to-black/5 p-6 md:p-8">
+    <header className="rounded-3xl border border-brand-gold/20 bg-paper-raised p-6 md:p-8">
       {back ? (
         <a href={back.href} className="text-xs text-brand-gold/70 underline-offset-4 hover:underline">
           ← {back.label}
