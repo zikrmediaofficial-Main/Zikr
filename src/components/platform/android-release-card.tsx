@@ -19,7 +19,7 @@ type AppVersion = {
 export default function AndroidReleaseCard() {
   const { isEnglish } = useLanguage();
   const [release, setRelease] = useState<AppVersion | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [inApp, setInApp] = useState(false);
   // The version block is fetched in the browser. Rendering it before hydration
   // finishes would make the first client render differ from the server HTML
@@ -32,12 +32,12 @@ export default function AndroidReleaseCard() {
     let mounted = true;
     fetch("/api/app-version", { cache: "no-store" })
       .then(async response => {
-        const data = (await response.json()) as AppVersion & { error?: string };
-        if (!response.ok) throw new Error(data.error || "تعذر جلب الإصدار");
+        if (!response.ok) throw new Error("Android release unavailable");
+        const data = (await response.json()) as AppVersion;
         if (mounted) setRelease(data);
       })
-      .catch(err => {
-        if (mounted) setError(err instanceof Error ? err.message : "تعذر جلب الإصدار");
+      .catch(() => {
+        if (mounted) setLoadFailed(true);
       });
     return () => {
       mounted = false;
@@ -61,7 +61,7 @@ export default function AndroidReleaseCard() {
       <p className="text-brand-cream/70 leading-7">
         {isEnglish
           ? "Downloads always point to the latest stable release after signature, source-commit and SHA-256 verification. APK is for direct installation; AAB is for store distribution."
-          : "يتم توجيه التنزيل تلقائيًا إلى أحدث إصدار مستقر بعد التحقق من التوقيع وCommit المصدر وبصمات SHA-256. ملف APK للتثبيت المباشر، وAAB للنشر عبر المتاجر."}
+          : "يتم توجيه التنزيل تلقائيًا إلى أحدث إصدار مستقر بعد التحقق من التوقيع ومعرّف نسخة الشفرة المصدرية وبصمات SHA-256. ملف APK للتثبيت المباشر، وAAB للنشر عبر المتاجر."}
       </p>
 
       {/* The app identity changed on 2026-12-10: the original keystore is gone and the owner
@@ -143,8 +143,10 @@ export default function AndroidReleaseCard() {
         </a>
       ) : null}
 
-      {error ? (
-        <p className="text-sm text-amber-200/80">{error}</p>
+      {loadFailed ? (
+        <p className="text-sm text-amber-200/80">
+          {isEnglish ? "Could not load the Android release details." : "تعذّر تحميل تفاصيل إصدار Android."}
+        </p>
       ) : (
         <p className="text-xs text-brand-cream/50">
           {isEnglish
