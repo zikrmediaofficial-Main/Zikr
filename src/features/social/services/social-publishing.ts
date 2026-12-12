@@ -596,7 +596,9 @@ async function getYouTubeVideoDisclosure(item: SocialPublishQueueItem): Promise<
   });
 }
 
-async function publishYoutubeItem(item: SocialPublishQueueItem): Promise<string | null> {
+async function publishYoutubeItem(
+  item: SocialPublishQueueItem,
+): Promise<string | { remoteId: string; thumbnail: { set: boolean; error?: string } | null } | null> {
   if (!item.video_url) throw new Error("YouTube publishing requires video_url");
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "youtube");
   const env = getServerEnv();
@@ -605,6 +607,11 @@ async function publishYoutubeItem(item: SocialPublishQueueItem): Promise<string 
     throw new Error("YouTube OAuth is not configured: YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET and a stored credential with youtube.upload, youtube.readonly and yt-analytics.readonly scopes are required.");
   }
   const disclosure = await getYouTubeVideoDisclosure(item);
+  const cover = typeof item.image_url === "string" && item.image_url.trim()
+    ? item.image_url.trim()
+    : typeof (item.metadata as Record<string, unknown> | undefined)?.coverUrl === "string"
+      ? String((item.metadata as Record<string, unknown>).coverUrl).trim()
+      : null;
   return publishToYoutube(
     item.id,
     {
@@ -619,7 +626,7 @@ async function publishYoutubeItem(item: SocialPublishQueueItem): Promise<string 
       isShort: item.metadata?.videoFormat !== "horizontal",
     },
     mediaUrl,
-    disclosure,
+    { ...disclosure, thumbnailUrl: cover },
   );
 }
 
@@ -684,6 +691,9 @@ async function publishPlatform(
     const videoId = publication && typeof publication === "object" && "videoId" in publication
       ? publication.videoId
       : undefined;
+    const thumbnailOutcome = publication && typeof publication === "object" && "thumbnail" in publication
+      ? (publication as { thumbnail: { set: boolean; error?: string } | null }).thumbnail
+      : null;
 
     if (!remoteId) {
       throw new Error(
@@ -691,7 +701,17 @@ async function publishPlatform(
       );
     }
 
-    return { platform, ok: true, remoteId, ...(videoId ? { videoId } : {}) };
+    return {
+      platform,
+      ok: true,
+      remoteId,
+      ...(videoId ? { videoId } : {}),
+      ...(thumbnailOutcome
+        ? thumbnailOutcome.set
+          ? { thumbnailSet: true }
+          : { thumbnailSet: false, thumbnailError: thumbnailOutcome.error ?? "the cover was not set" }
+        : {}),
+    };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
