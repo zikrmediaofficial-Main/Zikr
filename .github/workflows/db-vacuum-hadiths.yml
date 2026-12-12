@@ -55,4 +55,13 @@ jobs:
           ask "after: ghibah rows" "select count(*) as rows from public.search_library('ما هي الغيبة؟', 8)"
           ask "after: smoking rows" "select count(*) as rows from public.search_library('ما حكم التدخين؟', 8)"
           ask "after: witr rows" "select count(*) as rows from public.search_library('ما حكم صلاة الوتر؟', 8)"
+          # The vacuum did not fix it and the GIN index shows no new scans, so the planner is
+          # not choosing it. The next question is the estimate it makes for the tsquery.
+          TSQ="to_tsquery('simple','الغيبة | هي')"
+          ask "estimate before stats" "explain (analyze, costs on, format text) select to_jsonb(t) as row_data, ts_rank(t.searchable_normalized, $TSQ, 1) as rank from public.hadiths t where t.searchable_normalized @@ $TSQ and t.published and coalesce(t.grade_ar,'') <> '' and t.grade_ar not like 'غير مذكور%' order by 2 desc limit 8"
+          ask "column statistics" "select attname, null_frac, n_distinct, array_length(most_common_elems,1) as mcelem_count from pg_stats where schemaname='public' and tablename='hadiths' and attname='searchable_normalized'"
+          ask "raise statistics" "alter table public.hadiths alter column searchable_normalized set statistics 1000"
+          ask "analyze hadiths" "analyze public.hadiths"
+          ask "estimate after stats" "explain (analyze, costs on, format text) select to_jsonb(t) as row_data, ts_rank(t.searchable_normalized, $TSQ, 1) as rank from public.hadiths t where t.searchable_normalized @@ $TSQ and t.published and coalesce(t.grade_ar,'') <> '' and t.grade_ar not like 'غير مذكور%' order by 2 desc limit 8"
+          ask "after stats: function timing" "explain (analyze, costs off, format text) select count(*) from public.search_library('ما هي الغيبة؟', 8)"
           ask "after: index usage" "select indexrelname, idx_scan, idx_tup_read from pg_stat_user_indexes where relname = 'hadiths' and indexrelname = 'hadiths_searchable_normalized_idx'"
