@@ -315,7 +315,7 @@ jobs:
             # workers_dev off and the routes living on the zone, wrangler reports
             # "Uploaded zikr" instead, and that line is the same proof: the script
             # reached Cloudflare and the upload finished.
-            if [ "$deploy_status" -eq 0 ] && grep -qE "Deployed zikr|Uploaded zikr" /tmp/wrangler-deploy.log; then
+            if [ "$deploy_status" -eq 0 ] && { grep -q "Deployed zikr" /tmp/wrangler-deploy.log || grep -q "Uploaded zikr" /tmp/wrangler-deploy.log; }; then
               break
             fi
             if grep -qi "startup exceeded CPU time limit\|startup limits" /tmp/wrangler-deploy.log && [ "$attempt" -lt "$max_attempts" ]; then
