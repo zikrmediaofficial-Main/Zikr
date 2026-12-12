@@ -80,4 +80,23 @@ assert.equal(byBranch["life-story"].thin, true);
 assert.equal(byBranch.dhikr.content, 0);
 assert.match(byBranch.dhikr.note, /cannot generate/);
 
+// The guard says it at generation time: a branch that cannot fill its template without repeating
+// scenes warns instead of quietly producing the seventh video that looks like the first.
+const crowded = generateScenario(
+  { id: "quran:2:1", branch: "verse", register: "quran", mood: "calm", subject: "patience", sourceRef: "quran:2:1" },
+  { distinctScenesForRegister: 2 },
+);
+assert.ok(!("refused" in crowded));
+assert.equal(crowded.warnings.length, 1);
+assert.equal(crowded.warnings[0].code, "repetition-risk");
+assert.match(crowded.warnings[0].detail, /repeats 3/);
+
+// A library with enough scenes produces no warning, so the guard does not cry wolf.
+const roomy = generateScenario(
+  { id: "quran:2:2", branch: "verse", register: "quran", mood: "calm", subject: "patience", sourceRef: "quran:2:2" },
+  { distinctScenesForRegister: 40 },
+);
+assert.ok(!("refused" in roomy));
+assert.deepEqual(roomy.warnings, []);
+
 console.log("scenario-system: verse and life-story templates produce different episodes, and the source discipline refuses what it cannot label");

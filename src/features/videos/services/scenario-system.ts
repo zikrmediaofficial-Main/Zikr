@@ -148,6 +148,11 @@ export type ScenarioScene = {
   purpose: string;
 };
 
+export type ScenarioWarning = {
+  code: "repetition-risk";
+  detail: string;
+};
+
 export type Scenario = {
   contentId: string;
   branch: ScenarioBranch;
@@ -155,6 +160,8 @@ export type Scenario = {
   totalSeconds: number;
   /** The line a reviewer checks: where the text came from. */
   textProvenance: string;
+  /** Said at generation time, not discovered on the seventh video that looks like the first. */
+  warnings: ScenarioWarning[];
 };
 
 export type ScenarioRefusal = { refused: true; reason: string };
@@ -164,7 +171,11 @@ export type ScenarioRefusal = { refused: true; reason: string };
  * total is whatever the beats add up to: a scenario's length is a consequence of its shape, never a
  * target it is stretched to meet.
  */
-export function generateScenario(content: ScenarioContent): Scenario | ScenarioRefusal {
+export function generateScenario(
+  content: ScenarioContent,
+  /** How many distinct scenes the library can actually offer this register and mood. */
+  library?: { distinctScenesForRegister: number },
+): Scenario | ScenarioRefusal {
   const template = BRANCH_TEMPLATES[content.branch];
   if (!template) return { refused: true, reason: `no template for branch ${content.branch}` };
 
@@ -203,12 +214,23 @@ export function generateScenario(content: ScenarioContent): Scenario | ScenarioR
       : content.authorship === "sourced"
         ? `sourced: ${content.sourceRef}`
         : "his own words, labelled as such on screen";
+  const warnings: ScenarioWarning[] = [];
+  const available = library?.distinctScenesForRegister;
+  if (typeof available === "number" && available < scenes.length) {
+    warnings.push({
+      code: "repetition-risk",
+      detail:
+        `${content.branch} needs ${scenes.length} distinct scenes for its template and the library holds ${available} ` +
+        `for this register, so this scenario repeats ${scenes.length - available}. It will look like the video before it.`,
+    });
+  }
   return {
     contentId: content.id,
     branch: content.branch,
     scenes,
     totalSeconds: scenes.reduce((total, scene) => total + scene.holdSeconds, 0),
     textProvenance,
+    warnings,
   };
 }
 
