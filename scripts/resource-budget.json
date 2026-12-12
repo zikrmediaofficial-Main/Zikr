@@ -25,9 +25,9 @@
   "usage": {
     "supabaseRowsPerDay": 2000000,
     "supabaseBytesPerDay": 1073741824,
-    "cloudflareRequestsPerDay": 100000,
     "cloudinaryBandwidthBytesPerDay": 26843545600,
     "cloudinaryStorageBytes": 26843545600,
-    "why": "Free-tier headroom, set below the plan limit rather than at it so the daily check fails while there is still room to act. Cloudflare free is 100,000 requests/day; Cloudinary free is 25 GB bandwidth and 25 GB storage. Supabase row and byte figures are the measured rolling volume of this project with headroom, not a published quota."
+    "why": "Free-tier headroom, set below the plan limit rather than at it so the daily check fails while there is still room to act. The metered Cloudflare number is WORKER INVOCATIONS: 100,000/day on Workers Free (\"Requests: 100,000/day\"), and \"Requests to static assets are free and unlimited\", so the zone's total request count is not the number that is spent. On 2026-12-12 the zone served 190,095 requests while the Workers took 128,296 invocations, of which 122,715 were the public Worker. Comparing zone requests to the Workers allowance is the wrong unit and this key exists so that mistake cannot be made twice. Cloudinary free is 25 GB bandwidth and 25 GB storage. Supabase row figures are the measured rolling volume of this project with headroom, not a published quota.",
+    "cloudflareWorkerInvocationsPerDay": 100000
   }
 }

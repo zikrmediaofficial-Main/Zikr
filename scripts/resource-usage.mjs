@@ -106,9 +106,41 @@ async function cloudflare() {
     cached: last.sum.cachedRequests,
     bytes: last.sum.bytes,
   };
-  if (requests > BUDGET.cloudflareRequestsPerDay) {
-    result.findings.push(`cloudflare: ${requests} requests on ${last.dimensions.date} over ${BUDGET.cloudflareRequestsPerDay}`);
+  // The zone's request total is context, not the metered number: static assets are free and
+  // unlimited, so the allowance is spent on Worker invocations. Read those separately.
+  const invocations = await workerInvocations(token, since);
+  result.sources.cloudflare.zoneRequests = requests;
+  result.sources.cloudflare.workerInvocations = invocations;
+  if (invocations == null) {
+    console.log("cloudflare  worker invocations not measured: the account counter did not answer");
+  } else {
+    console.log(`cloudflare  ${invocations} worker invocations since ${since} (metered; allowance ${BUDGET.cloudflareWorkerInvocationsPerDay}/day)`);
+    if (invocations > BUDGET.cloudflareWorkerInvocationsPerDay) {
+      result.findings.push(
+        `cloudflare: ${invocations} worker invocations over the ${BUDGET.cloudflareWorkerInvocationsPerDay}/day free allowance`,
+      );
+    }
   }
+}
+
+/** Metered Worker invocations, the number the free allowance is actually spent on. */
+async function workerInvocations(token, since) {
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+  if (!account) return null;
+  const until = new Date().toISOString().slice(0, 19) + "Z";
+  const query = `query($account:String!,$since:Time!,$until:Time!){
+    viewer{ accounts(filter:{accountTag:$account}){
+      workersInvocationsAdaptive(limit:100, filter:{datetime_geq:$since, datetime_leq:$until}){ sum{requests} } } }
+  }`;
+  const res = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ query, variables: { account, since, until } }),
+  });
+  const body = await res.json();
+  if (!res.ok || body.errors?.length) return null;
+  const rows = body.data?.viewer?.accounts?.[0]?.workersInvocationsAdaptive ?? [];
+  return rows.reduce((sum, r) => sum + (r.sum?.requests ?? 0), 0);
 }
 
 async function cloudinary() {
