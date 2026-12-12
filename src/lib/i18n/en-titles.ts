@@ -115,7 +115,8 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     description: "Profiles of major Islamic scholars, with references and links you can check.",
   },
   "/sections": {
-    title: "ZIKR Sections Guide",
+    // The title template appends "| ZIKR", so naming the brand here too shows it twice.
+    title: "Sections Guide",
     description: "A structured, searchable map of every section on ZIKR.",
   },
   "/seerah": {
