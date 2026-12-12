@@ -1248,6 +1248,13 @@
    ]
   },
   {
+   "path": "/api/social/tiktok/webhook",
+   "methods": [
+    "GET",
+    "POST"
+   ]
+  },
+  {
    "path": "/api/storage/presign",
    "methods": [
     "POST",
