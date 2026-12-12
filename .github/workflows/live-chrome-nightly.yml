@@ -40,10 +40,19 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --prod=false
       - run: npx playwright install --with-deps chromium
-      # The Worker's own hostname, not the public domain: the public domain sits behind Bot
-      # Fight Mode and answers a runner with a challenge page, which is how the nightly
-      # contrast job once measured four elements on every page and called them clean.
+      # The canonical host, with the header the zone's custom ruleset skips on. The
+      # workers.dev mirror this used to measure is off, and a guard pointed at a host that no
+      # longer serves the app measures a 404 and calls it clean.
       - name: Check the live site
         env:
           LIVE_BASE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
         run: node scripts/verify-live-chrome.mjs
+      # Arabic on an English route is a reviewed decision. The budget per route lives in
+      # scripts/en-arabic-baseline.json with a reason, and it only ratchets down: a page that
+      # gains Arabic fails here, and a page that loses Arabic reports its budget so the fix
+      # can lower it in the same pull request.
+      - name: Arabic on English routes
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
+        run: node scripts/verify-en-arabic.mjs

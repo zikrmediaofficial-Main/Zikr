@@ -21,6 +21,16 @@ const arDir = join(appDir, "(ar)");
 const enDir = join(appDir, "en");
 const EXCLUDED_TOP_LEVEL = new Set(["admin", "api", "auth", "en"]);
 
+/**
+ * The one English page that is not a generated mirror.
+ *
+ * /auth is Arabic-only in the generated set, but an English reader needs a sign-in URL in
+ * their own tree: the language switcher on /auth/login produces /en/auth/login by
+ * localising the route, and that URL answered 404. The file is hand-written, so the
+ * generator must neither rewrite it nor delete it as stale.
+ */
+const HANDWRITTEN = new Set([join(enDir, "auth", "login", "page.tsx")]);
+
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
@@ -99,7 +109,7 @@ for (const [file, contents] of wanted) {
 // Remove mirrors whose Arabic route no longer exists.
 if (existsSync(enDir)) {
   for (const file of walk(enDir)) {
-    if (wanted.has(file)) continue;
+    if (wanted.has(file) || HANDWRITTEN.has(file)) continue;
     if (check) {
       problems.push(`${relative(root, file)} (stale)`);
       continue;

@@ -1,10 +1,11 @@
 // Deliberately maintained when canonical platform route files are added or retired.
-// 241 pages = the 158 Arabic-tree routes plus their 83 generated English mirrors under /en.
+// 245 pages = the 158 Arabic-tree routes plus their 84 generated English mirrors under /en.
+// The one added is /en/auth/login: the English sign-in route the language switcher links to.
 // The two added are /seerah and /seerah/[slug] with their English mirrors.
 // The two added are the shared section landing, /sections/[group] and its English mirror.
 // The one added is /tafsir/[juz]: the 30 juz reading pages.
 // Both route discovery and project-integrity checks import this single source of truth.
-export const EXPECTED_PLATFORM_PAGES = 244;
+export const EXPECTED_PLATFORM_PAGES = 245;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
