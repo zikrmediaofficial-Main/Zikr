@@ -138,7 +138,13 @@ if (!rendererVersion.includes('CURRENT_VIDEO_RENDERER_VERSION = "2026-11-21-visu
 const audioCaptionPolicy = read("src/features/videos/services/video-audio-policy.ts");
 for (const token of [
   "approved-request-source-text",
-  "sourceTokens.some((token, index) => token !== reconstructedTokens[index])",
+  // The contract used to read `sourceTokens.some((token, index) => token !==
+  // reconstructedTokens[index])`, a token-list comparison. Pagination now groups a
+  // mark-only token with the word before it, so the two token lists are allowed to
+  // differ in shape, and the policy compares the whole approved text instead. That is
+  // the stronger check (it catches a lost, doubled or reordered character, not only a
+  // lost word), so this reads the comparison that exists rather than the one it replaced.
+  "if (sourceText !== reconstructedText)",
   "planCaptionTimings(pages, input.audioDurationSeconds)",
   "cue.end > input.audioDurationSeconds + 0.001",
   "quranTtsAllowed: false",
