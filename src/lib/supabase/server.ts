@@ -42,6 +42,14 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+// A database that accepts the connection and then says nothing used to hold the
+// request open until the platform killed it: on 2026-12-12 the REST API answered
+// nothing at all, and /ramadan waited past sixty seconds on every attempt and was
+// still waiting when the deploy sweep gave up. Eight seconds is longer than any
+// healthy read of this catalogue and far shorter than a page budget, so a silent
+// database now fails the read and the page renders its empty state instead.
+const ADMIN_FETCH_TIMEOUT_MS = 8_000;
+
 export function createAdminClient() {
   const { url, serviceKey } = getSupabaseConfig();
   if (!serviceKey) {
@@ -52,6 +60,15 @@ export function createAdminClient() {
   return createServerClient(url, serviceKey, {
     cookies: { getAll: () => [], setAll: () => {} },
     auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+        fetch(input, {
+          ...init,
+          signal: init?.signal
+            ? AbortSignal.any([init.signal, AbortSignal.timeout(ADMIN_FETCH_TIMEOUT_MS)])
+            : AbortSignal.timeout(ADMIN_FETCH_TIMEOUT_MS),
+        }),
+    },
   });
 }
 
