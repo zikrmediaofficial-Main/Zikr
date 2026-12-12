@@ -402,6 +402,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       reauthorization_required: "رفض Meta التوكن الحالي. اربط صفحة Facebook من جديد.",
       admin_session_missing: "انتهت جلسة الإدارة أثناء الرجوع من Facebook. سجّل الدخول وافتح مركز النشر مرة أخرى.",
       missing_code: "لم يُرجع Facebook رمز التفويض المطلوب. أعد الربط.",
+      app_secret_invalid: "رفضت Meta السرّ الخاص بالتطبيق (App Secret): «Error validating client secret». السرّ المحفوظ في بيئة التشغيل لا يطابق التطبيق 4638497193056423. صحّح FACEBOOK_APP_SECRET على عامل zikr-admin ثم أعد الربط؛ لا علاقة للأمر بعنوان العودة أو بالصلاحيات.",
       oauth_failed: "فشل تفويض Facebook. تحقق من إعدادات تطبيق Meta وحاول مرة أخرى.",
     };
     const facebookNotice = facebookMessages[facebookStatus] || "تعذر استكمال ربط Facebook.";
