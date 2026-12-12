@@ -6,6 +6,8 @@ import type { PrayerTimes } from '@/lib/types/prayer';
 import { resolveLocationLabel } from '@/lib/location/reverse-geocode';
 import { OpenStreetMapAttribution } from '@/components/location/openstreetmap-attribution';
 import { getSavedPrayerLocation, persistPrayerLocation, type SavedPrayerLocation } from '@/features/prayer/services/saved-prayer-location';
+import { resolveIcon } from '@/components/ui/icon-registry';
+import { LocaleLink } from '@/components/layout/locale-link';
 
 type Locale = 'ar' | 'en';
 type Props = { locale: Locale; showPrayerTimes?: boolean; compact?: boolean };
@@ -309,5 +311,148 @@ export function HomeInteractive({ locale, showPrayerTimes = true, compact = fals
       <Clock locale={locale} />
       {showPrayerTimes && <PrayerTimesPanel locale={locale} compact={compact} />}
     </>
+  );
+}
+
+
+/**
+ * The essentials strip: the four things a reader opens the site for, in one row.
+ *
+ * Every number here is real or absent. The next prayer and its countdown come from
+ * the same saved location and the same service the prayer panel uses; when there is
+ * no saved location yet, or the lookup fails, the tile says so and links to the page
+ * that fixes it rather than showing a plausible time.
+ */
+export function HomeEssentials({ locale }: { locale: Locale }) {
+  const isEnglish = locale === 'en';
+  const [timings, setTimings] = useState<PrayerTimes | null>(null);
+  const [city, setCity] = useState<string | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'nolocation' | 'failed'>('loading');
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNow(new Date());
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const location = await getSavedPrayerLocation();
+      if (cancelled) return;
+      if (!location) {
+        setState('nolocation');
+        return;
+      }
+      setCity(location.city);
+      // A lookup that never answers must not sit on "Loading…" forever: after eight
+      // seconds the tile says the times did not load and links to the page that can.
+      const timeout = new Promise<'timeout'>(resolve => setTimeout(() => resolve('timeout'), 8000));
+      try {
+        const response = await Promise.race([getPrayerTimes(location.latitude, location.longitude), timeout]);
+        if (response === 'timeout') {
+          if (!cancelled) setState('failed');
+          return;
+        }
+        if (cancelled) return;
+        if (response?.data?.timings) {
+          setTimings(response.data.timings as PrayerTimes);
+          setState('ready');
+        } else {
+          setState('failed');
+        }
+      } catch {
+        if (!cancelled) setState('failed');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const next = timings && now ? getPrayerState(timings, now) : null;
+  const nextKey = next?.next ?? null;
+  const nextLabel = nextKey ? prayerNames.find(p => p.key === nextKey) : null;
+  const nextTime = timings && nextKey ? timings[nextKey] : null;
+  const countdown = (() => {
+    if (!timings || !now || !nextKey) return null;
+    const minutesNow = getMinutesOfDayInTimeZone(now, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    let delta = toMinutes(timings[nextKey]) - minutesNow;
+    if (delta <= 0) delta += 24 * 60;
+    const h = Math.floor(delta / 60);
+    const m = delta % 60;
+    return h > 0 ? `${h}:${String(m).padStart(2, '0')}` : `${m}`;
+  })();
+
+  const tiles = [
+    {
+      key: 'prayer',
+      icon: 'MoonStar',
+      title: isEnglish ? 'Next prayer' : 'الصلاة القادمة',
+      value:
+        state === 'ready' && nextLabel && nextTime
+          ? `${isEnglish ? nextLabel.en : nextLabel.ar} · ${convertTo12Hour(nextTime, !isEnglish)}`
+          : state === 'loading'
+            ? (isEnglish ? 'Loading…' : 'جاري التحميل…')
+            : state === 'nolocation'
+              ? (isEnglish ? 'Choose your city' : 'اختر مدينتك')
+              : (isEnglish ? 'Times did not load' : 'تعذر تحميل المواقيت'),
+      meta:
+        state === 'ready' && countdown
+          ? (isEnglish ? `in ${countdown}` : `بعد ${countdown}`)
+          : city
+            ? city
+            : (isEnglish ? 'Prayer times' : 'مواقيت الصلاة'),
+      href: '/prayer-times',
+    },
+    {
+      key: 'wird',
+      icon: 'BookOpen',
+      title: isEnglish ? 'Your daily wird' : 'وردك اليومي',
+      value: isEnglish ? 'Start or continue' : 'ابدأ أو تابع',
+      meta: isEnglish ? 'A short daily portion' : 'جزء يومي قصير',
+      href: '/wird',
+    },
+    {
+      key: 'tasbeeh',
+      icon: 'CircleDot',
+      title: isEnglish ? 'Tasbih' : 'التسبيح',
+      value: isEnglish ? 'Count' : 'عدّ',
+      meta: isEnglish ? 'Kept on this device' : 'محفوظ على جهازك',
+      href: '/tasbeeh',
+    },
+    {
+      key: 'qibla',
+      icon: 'Navigation',
+      title: isEnglish ? 'Qibla' : 'القبلة',
+      value: isEnglish ? 'Find direction' : 'حدد الاتجاه',
+      meta: isEnglish ? 'From your device' : 'من جهازك',
+      href: '/qibla',
+    },
+  ] as const;
+
+  return (
+    <section aria-label={isEnglish ? 'The essentials' : 'الأساسيات'} className="border-b border-brand-gold/15 px-3 py-6 sm:px-4 sm:py-7">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        {tiles.map(tile => {
+          const Icon = resolveIcon(tile.icon);
+          return (
+            <LocaleLink
+              key={tile.key}
+              href={tile.href}
+              className="group flex min-h-[92px] flex-col justify-between rounded-2xl border border-brand-gold/20 bg-white/70 p-3.5 text-start shadow-[0_1px_0_rgba(255,255,255,.7)_inset,0_10px_28px_-22px_rgba(7,46,42,.35)] transition duration-200 hover:-translate-y-0.5 hover:border-brand-gold/45 motion-reduce:transform-none motion-reduce:transition-none"
+            >
+              <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#74551a]">
+                <Icon className="h-4 w-4 shrink-0 text-[#8a6828]" aria-hidden="true" />
+                {tile.title}
+              </span>
+              <span className="mt-2 block text-sm font-bold text-[#12211c] tabular-nums">{tile.value}</span>
+              <span className="mt-1 block text-[11px] text-[#3d4a45]">{tile.meta}</span>
+            </LocaleLink>
+          );
+        })}
+      </div>
+    </section>
   );
 }

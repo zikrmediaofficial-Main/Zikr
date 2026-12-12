@@ -6,7 +6,7 @@ import { Container } from '@/components/ui/container';
 import { getSiteSetting, getSectionVisibility, getSectionDisplayOrder } from '@/features/site-content/services/site-content';
 import { getArticles } from '@/features/articles/services/articles';
 import { FeaturedVideos } from '@/features/home/components/featured-videos';
-import { HomeInteractive } from '@/features/home/components/home-interactive';
+import { HomeInteractive, HomeEssentials } from '@/features/home/components/home-interactive';
 import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
 import { resolveIcon as resolveCatalogIcon } from '@/components/ui/icon-registry';
 import type { LucideIcon } from 'lucide-react';
@@ -226,7 +226,7 @@ export default async function HomePage() {
         className="relative overflow-hidden border-b border-brand-gold/15 bg-[radial-gradient(circle_at_50%_6%,rgba(199,168,107,0.30),transparent_38%),radial-gradient(circle_at_10%_46%,rgba(14,75,69,0.10),transparent_30%),linear-gradient(180deg,#fdfaf2_0%,#f8f2e4_55%,#fbf7ef_100%)]"
         aria-label={t(locale, "page.page.home-page")}
       >
-        <Container className="relative z-10 pb-24 pt-8 sm:pb-20 sm:pt-12 lg:pb-0 lg:pt-10">
+        <Container className="relative z-10 pb-8 pt-8 sm:pb-10 sm:pt-12 lg:pb-0 lg:pt-10">
           <div className="mx-auto grid w-full min-w-0 max-w-6xl grid-cols-1 items-end gap-6 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:gap-6" dir={dir}>
             <div className="w-full min-w-0 text-center lg:text-right">
             <p className="text-xs font-semibold tracking-[0.22em] text-[#74551a]">
@@ -314,26 +314,8 @@ export default async function HomePage() {
         </Container>
       </section>
 
-      {/* The companion gets his own band on a phone: the hero cannot hold the copy,
-          the search and a full figure above the tab bar without shrinking him into a
-          sliver. Full width, cream ground, no disc. */}
-      <section className="lg:hidden bg-[linear-gradient(180deg,#f8f2e4_0%,#fbf7ef_100%)] px-4 pb-8 pt-2">
-        <Link
-          href="/spiritual-ai"
-          aria-label={isEnglish ? 'Open the companion chat with Layl' : 'افتح شات الرفيق الروحي مع ليل'}
-          className="mx-auto flex w-full max-w-[320px] justify-center rounded-2xl"
-        >
-          <Image
-            src="/video/shows/layl/companion-1024.png"
-            alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
-            width={1024}
-            height={1024}
-            sizes="320px"
-            priority
-            className="h-auto w-full max-w-[320px]"
-          />
-        </Link>
-      </section>
+
+      <HomeEssentials locale={isEnglish ? 'en' : 'ar'} />
 
       <main>
         {/* 2. Today: the verse and the prayer times were three separate blocks
@@ -652,6 +634,27 @@ export default async function HomePage() {
             </div>
           </Container>
         </section>
+
+      {/* The companion gets his own band on a phone: the hero cannot hold the copy,
+          the search and a full figure above the tab bar without shrinking him into a
+          sliver. Full width, cream ground, no disc. */}
+      <section className="lg:hidden bg-[linear-gradient(180deg,#f8f2e4_0%,#fbf7ef_100%)] px-4 pb-8 pt-2">
+        <Link
+          href="/spiritual-ai"
+          aria-label={isEnglish ? 'Open the companion chat with Layl' : 'افتح شات الرفيق الروحي مع ليل'}
+          className="mx-auto flex w-full max-w-[320px] justify-center rounded-2xl"
+        >
+          <Image
+            src="/video/shows/layl/companion-1024.png"
+            alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
+            width={1024}
+            height={1024}
+            sizes="320px"
+            priority
+            className="h-auto w-full max-w-[320px]"
+          />
+        </Link>
+      </section>
 
         {/* 9. The official channels, then one app strip. */}
         <section
