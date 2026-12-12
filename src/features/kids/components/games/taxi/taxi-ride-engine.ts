@@ -83,6 +83,30 @@ const TOUR: DistrictId[] = [
   "montazah",
 ];
 
+/**
+ * The two ends of a district's sea front, west first, or nothing when the
+ * district has no Corniche edge.
+ */
+function coastEnds(graph: CityGraph, district: DistrictId): number[] {
+  const ids = graph.edges
+    .filter((e) => e.street === "corniche" && e.district === district)
+    .flatMap((e) => [e.a, e.b]);
+  if (!ids.length) return [];
+  const unique = [...new Set(ids)].map((id) => ({ id, x: graph.nodes[id].x }));
+  unique.sort((left, right) => left.x - right.x);
+  const west = unique[0].id;
+  const east = unique[unique.length - 1].id;
+  return west === east ? [] : [west, east];
+}
+
+/**
+ * Districts the tour drives along the sea front. A tour that never touches the
+ * Corniche throws away the one thing that says Alexandria rather than any city
+ * with yellow taxis, so the route takes the coast road end to end through
+ * Manshiya before turning inland again.
+ */
+const SEA_LEG: DistrictId[] = ["manshiya"];
+
 export function tourRoute(graph: CityGraph, metres: number): Route {
   let from = graph.districtNodes[TOUR[0]][0];
   const nodes: number[] = [from];
@@ -90,9 +114,30 @@ export function tourRoute(graph: CityGraph, metres: number): Route {
   let total = 0;
   let leg = 1;
   let guard = 0;
-  while (total < metres && guard < 60) {
+  // A leg is either a district, where the far node is chosen, or an explicit
+  // node on the sea front.
+  const stops: Array<DistrictId | number> = [];
+  for (const district of TOUR) {
+    const ends = SEA_LEG.includes(district) ? coastEnds(graph, district) : [];
+    if (ends.length === 2) stops.push(ends[0], ends[1]);
+    else stops.push(district);
+  }
+  while (total < metres && guard < 80) {
     guard += 1;
-    const target = TOUR[leg % TOUR.length];
+    const stop = stops[leg % stops.length];
+    if (typeof stop === "number") {
+      const found = stop === from ? null : routeBetween(graph, from, stop);
+      if (found && found.metres >= 20) {
+        nodes.pop();
+        nodes.push(...found.nodes);
+        edges.push(...found.edges);
+        total += found.metres;
+        from = nodes[nodes.length - 1];
+      }
+      leg += 1;
+      continue;
+    }
+    const target = stop;
     const candidates = graph.districtNodes[target];
     const here = graph.nodes[from];
     let best = candidates[0];

@@ -9,6 +9,41 @@ import { ChunkStreamer } from "./city-stream";
  * instance colour comes through, the windows are dark, every floor has a sill
  * line, and the bottom eighth is grime, which every street in Alexandria has.
  */
+/**
+ * One palm frond, on a transparent card: a rib with leaflets either side, pale
+ * at the tip. Eight of these on a bent trunk is the silhouette everyone knows.
+ */
+function createFrondTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+  context.clearRect(0, 0, 64, 64);
+  for (let i = 0; i < 16; i += 1) {
+    const x = 6 + i * 3.4;
+    const spread = 26 * Math.sin((Math.PI * (x - 4)) / 60);
+    context.strokeStyle = i % 2 === 0 ? "#3d7a3c" : "#4c8f45";
+    context.lineWidth = 2.2;
+    context.beginPath();
+    context.moveTo(x, 32);
+    context.lineTo(x + 9, 32 - spread);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(x, 32);
+    context.lineTo(x + 9, 32 + spread);
+    context.stroke();
+  }
+  context.strokeStyle = "#5b8a3e";
+  context.lineWidth = 2.6;
+  context.beginPath();
+  context.moveTo(2, 32);
+  context.lineTo(62, 32);
+  context.stroke();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function createFacadeTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
@@ -1808,13 +1843,54 @@ export function buildDistrictChunk(
 
   // --- palms on the sea front ----------------------------------------------
   if (district.box.z0 === 0) {
-    const trunk = new THREE.CylinderGeometry(0.24, 0.34, 6.4, 5);
-    trunk.translate(0, 3.2, 0);
-    const crown = new THREE.ConeGeometry(2.1, 2.6, 7, 1, true);
-    crown.translate(0, 7.1, 0);
+    // A palm is a silhouette: a trunk that leans and a crown of drooping fronds.
+    // A cone on a pole reads as a placeholder next to a building with shutters,
+    // so the trunk bends and the crown is eight frond cards.
+    const TRUNK_H = 7.4;
+    const LEAN = 1.15;
+    const trunk = new THREE.CylinderGeometry(0.2, 0.32, TRUNK_H, 5, 2, true);
+    trunk.translate(0, TRUNK_H / 2, 0);
+    const trunkPositions = trunk.getAttribute("position");
+    for (let i = 0; i < trunkPositions.count; i += 1) {
+      const t = trunkPositions.getY(i) / TRUNK_H;
+      trunkPositions.setX(i, trunkPositions.getX(i) + LEAN * t * t);
+    }
+    trunk.computeVertexNormals();
+    const fronds = new MeshBuilder();
+    const FRONDS = 8;
+    for (let i = 0; i < FRONDS; i += 1) {
+      const angle = (i / FRONDS) * Math.PI * 2 + 0.22;
+      const dx = Math.cos(angle);
+      const dz = Math.sin(angle);
+      const px = -dz;
+      const pz = dx;
+      const base = 0.35;
+      const reach = 2.9;
+      const drop = 1.45;
+      const wide = 0.42;
+      fronds.quadUVs(
+        [LEAN + dx * base - px * wide, TRUNK_H, dz * base - pz * wide],
+        [LEAN + dx * base + px * wide, TRUNK_H, dz * base + pz * wide],
+        [LEAN + dx * reach + px * wide * 0.55, TRUNK_H - drop, dz * reach + pz * wide * 0.55],
+        [LEAN + dx * reach - px * wide * 0.55, TRUNK_H - drop, dz * reach - pz * wide * 0.55],
+        [0, 1, 0],
+        [0, 0],
+        [0, 1],
+        [1, 1],
+        [1, 0],
+      );
+    }
+    const crown = fronds.geometry();
     geometries.push(trunk, crown);
     const trunkMaterial = new THREE.MeshLambertMaterial({ color: 0x8a6a44 });
-    const crownMaterial = new THREE.MeshLambertMaterial({ color: 0x2f6f3f, side: THREE.DoubleSide });
+    const frondTexture = createFrondTexture();
+    textures.push(frondTexture);
+    const crownMaterial = new THREE.MeshLambertMaterial({
+      map: frondTexture,
+      transparent: true,
+      alphaTest: 0.3,
+      side: THREE.DoubleSide,
+    });
     materials.push(trunkMaterial, crownMaterial);
     const spots: Array<{ x: number; z: number }> = [];
     for (let x = district.box.x0 + 20; x < district.box.x1 - 10; x += 26) {
@@ -1825,7 +1901,13 @@ export function buildDistrictChunk(
       const crownMesh = new THREE.InstancedMesh(crown, crownMaterial, spots.length);
       const matrix = new THREE.Matrix4();
       spots.forEach((s, i) => {
-        matrix.makeTranslation(s.x, 0, s.z);
+        // Each palm leans its own way, so the row is not a fence of clones.
+        const lean = (rand() - 0.5) * 0.5;
+        const scale = 0.86 + rand() * 0.3;
+        matrix.makeRotationY(rand() * Math.PI * 2);
+        matrix.multiply(new THREE.Matrix4().makeRotationZ(lean));
+        matrix.scale(new THREE.Vector3(scale, scale, scale));
+        matrix.setPosition(s.x, 0, s.z);
         trunkMesh.setMatrixAt(i, matrix);
         crownMesh.setMatrixAt(i, matrix);
       });
