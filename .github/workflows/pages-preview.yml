@@ -19,9 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     environment: production
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: c5e28f5162f5ab81b66d765d0f19047d
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -40,6 +37,9 @@ jobs:
       - name: Write the prerendered pages onto the asset layer
         run: node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender.json
       - name: Publish the asset layer to Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c5e28f5162f5ab81b66d765d0f19047d
         run: |
           npx wrangler pages deploy .open-next/assets \
             --project-name=zikr-static \
