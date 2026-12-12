@@ -311,7 +311,11 @@ jobs:
             set -e
             # The log line is the proof the script reached Cloudflare, not just that the
             # command exited zero.
-            if [ "$deploy_status" -eq 0 ] && grep -q "Deployed zikr" /tmp/wrangler-deploy.log; then
+            # "Deployed zikr triggers" only prints when the config carries routes. With
+            # workers_dev off and the routes living on the zone, wrangler reports
+            # "Uploaded zikr" instead, and that line is the same proof: the script
+            # reached Cloudflare and the upload finished.
+            if [ "$deploy_status" -eq 0 ] && grep -qE "Deployed zikr|Uploaded zikr" /tmp/wrangler-deploy.log; then
               break
             fi
             if grep -qi "startup exceeded CPU time limit\|startup limits" /tmp/wrangler-deploy.log && [ "$attempt" -lt "$max_attempts" ]; then
