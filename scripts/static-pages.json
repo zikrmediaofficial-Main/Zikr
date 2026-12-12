@@ -2,7 +2,10 @@
   "note": "Routes whose prerendered HTML is published as a static asset so the asset layer answers them before the Worker. A route here is frozen until the next deploy, so a page whose content moves on its own does not belong. Each prefix carries how new content reaches it and the check that catches a page disagreeing with its own row.",
   "pages": [
     "/kids",
-    "/about"
+    "/about",
+    "/",
+    "/prayer-times",
+    "/adhkar"
   ],
   "prefixes": [
     "/mushaf/",
@@ -27,6 +30,8 @@
     }
   ],
   "excluded": {
-    "/kids/": "Not published: /kids/[slug] is a client component with force-dynamic, so its build output is a shell and its content arrives from an API at runtime. Publishing it would serve an empty page as if it were the story."
+    "/kids/": "Not published: /kids/[slug] is a client component with force-dynamic, so its build output is a shell and its content arrives from an API at runtime. Publishing it would serve an empty page as if it were the story.",
+    "/sections": "Not published: the route reads searchParams and the database (section visibility and display order), so the build marks it dynamic (ƒ) and there is no prerendered HTML to publish.",
+    "/auth/login": "Not published: the route reads searchParams for the next param, so the build marks it dynamic (ƒ) and there is no prerendered HTML. /auth/forgot, /auth/register and /auth/reset are static and can be."
   }
 }
