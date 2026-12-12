@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addedDependencies, codeFindings } from "../resource-gate.mjs";
+import { addedDependencies, codeFindings, routeDeclarationFindings } from "../resource-gate.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "resource-gate-"));
 const write = (name, body) => {
@@ -43,11 +43,27 @@ for (const bound of ['.limit(50)', '.range(0, 49)', '.single()']) {
   assert.equal(findingsFor(`bounded-${bound.replace(/\W/g, "")}.ts`, body, 3).length, 0, `${bound} must pass`);
 }
 
-// 3. Polling under the floor fails; at the floor it passes.
+// 3. Polling under the floor fails on the floor rule; at the floor it still has to be gated.
 const fast = findingsFor("fast.ts", "setInterval(() => refresh(), 5000);", 1);
-assert.equal(fast.length, 1);
-assert.equal(fast[0].rule, "database/poll-floor");
-assert.equal(findingsFor("slow.ts", "setInterval(() => refresh(), 60000);", 1).length, 0);
+assert.deepEqual(
+  fast.map((f) => f.rule).sort(),
+  ["client/poll-not-visibility-gated", "database/poll-floor"],
+  "a fast ungated poll breaks both rules",
+);
+const slow = findingsFor("slow.ts", "setInterval(() => refresh(), 60000);", 1);
+assert.equal(slow.length, 1, "at the floor the only remaining rule is the visibility gate");
+assert.equal(slow[0].rule, "client/poll-not-visibility-gated");
+const gated = findingsFor(
+  "gated.ts",
+  [
+    "document.addEventListener('visibilitychange', () => {",
+    "  if (document.hidden) return;",
+    "  setInterval(() => refresh(), 60000);",
+    "});",
+  ].join("\n"),
+  3,
+);
+assert.equal(gated.length, 0, "a visibility-gated poll passes");
 
 // 4. A write inside a loop fails; the batched form passes.
 const loop = findingsFor(
@@ -79,3 +95,31 @@ assert.ok(Array.isArray(added), "the dependency diff must return a list");
 console.log(
   `resource gate: 3 code rules catch their shape and pass the bounded form; real diff against origin/main adds ${added.length} dependency`,
 );
+
+// 7. An explicit prefetch is a finding; the default and prefetch={false} are not.
+const prefetched = findingsFor("feed.tsx", 'const a = <Link href="/x" prefetch>go</Link>;', 1);
+assert.equal(prefetched.length, 1);
+assert.equal(prefetched[0].rule, "client/prefetch-beyond-viewport");
+assert.equal(findingsFor("feed2.tsx", 'const a = <Link href="/x" prefetch={false}>go</Link>;', 1).length, 0);
+assert.equal(findingsFor("feed3.tsx", 'const a = <Link href="/x">go</Link>;', 1).length, 0);
+
+// 8. A new route has to declare a cache policy and a per-view cost.
+const bare = routeDeclarationFindings("src/app/(ar)/new/page.tsx", "export default function Page() { return null; }");
+assert.deepEqual(bare.map((f) => f.rule).sort(), ["route/undeclared-cache", "route/undeclared-cost"]);
+const declared = routeDeclarationFindings(
+  "src/app/(ar)/new/page.tsx",
+  [
+    "// resource-gate: cost requests=2 bytes=48000",
+    "export const revalidate = 3600;",
+    "export default function Page() { return null; }",
+  ].join("\n"),
+);
+assert.equal(declared.length, 0, "a declared route with a cost inside the budget passes");
+const expensive = routeDeclarationFindings(
+  "src/app/(ar)/heavy/page.tsx",
+  ["// resource-gate: cost requests=9 bytes=900000", "export const revalidate = 60;"].join("\n"),
+);
+assert.equal(expensive.length, 2);
+assert.equal(expensive[0].rule, "route/cost-over-budget");
+
+console.log("resource gate: 4 code rules and 2 route declarations catch their shape and pass the bounded form");

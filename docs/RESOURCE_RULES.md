@@ -9,7 +9,7 @@ Enforcement has three parts, and they are not interchangeable:
 
 | Where | What | Blocks? |
 | --- | --- | --- |
-| `scripts/resource-gate.mjs` in the Quality Gate | unbounded reads, polling under the floor, writes in a loop, dependency weight from the npm registry | yes, the job goes red |
+| `scripts/resource-gate.mjs` in the Quality Gate | unbounded reads, polling under the floor, writes in a loop, prefetch beyond the viewport, timers with no visibility gate, an undeclared cache policy or per-view cost on a new route, dependency weight from the npm registry | yes, the job goes red |
 | `.github/pull_request_template.md` | the same five rules as boxes a human fills with numbers before approving | no, it is what a reviewer reads |
 | `scripts/resource-usage.mjs` daily | Supabase row volume, Cloudflare requests, Cloudinary storage and bandwidth, from the providers | yes, on a ceiling |
 
@@ -93,11 +93,68 @@ filter within its chain, a `setInterval` under 60 seconds, and an insert/upsert/
 a loop. Existing surfaces are fixed as they are touched, which is why the rule reads the diff and
 not the whole tree: a gate that fails on code the author never edited is a gate people turn off.
 
+
+## 6. Nothing consumes for nothing
+
+The user's requirement, in his words: make sure this is enforced before anything can consume
+anything for nothing.
+
+**Incident, 2026-12-12.** The Workers free allowance of 100,000 invocations a day ran out at about
+19:24Z and every uncached route answered Error 1027 until midnight UTC. That took the admin panel
+and the public site's login and dynamic pages with it, while cached pages kept answering 200 and
+looked fine. The account had spent 128,323 invocations by then. The dashboard counter had crossed
+100,000 at 10:50Z, five and a half hours earlier, and read healthy the entire time.
+
+What the measurement showed, and why each rule below follows from it:
+
+- 122,715 of the 128,323 were the public Worker; the admin took 5,323, which is 4.1%. On the three
+  days earlier in the week when the site went dark, the admin took 115, 41 and 20 requests against
+  130,000 a day. The admin was never the cause, so a rule aimed at it would have missed.
+- What reached the Worker were content pages: `/quran/*` 9,575, `/kids*` 5,082, `/sections*` 4,350,
+  `/dua*` 3,779, `/library/*` 3,733, `/scholars` and `/companions` and `/prophets` 3,548,
+  `/battles*` 3,035, `/videos*` 1,965, `/mushaf/*` 2,490, plus a 20,139 long tail. Every one of
+  them is a page that renders through the Worker on a cache miss.
+- One Android phone in Alexandria spent 12,769 requests in two hours, about 1.8 a second, because
+  the offline pack could never complete and the client retried it every sixty seconds. Sustained,
+  that single reader spends about 150,000 invocations a day, on their own battery and data.
+
+**6a. A new route declares its cache policy.** A page or a route handler that renders through the
+Worker with no cache policy costs an invocation per view, and the person adding it should say so
+out loud rather than discover it at the end of the day. The gate requires one of
+`export const revalidate = <seconds>`, `export const dynamic = "force-static"`, a `Cache-Control`
+header, or `// resource-gate: cache <policy> <why>`, on any `page.tsx` or `route.ts` the pull
+request adds.
+
+**6b. No prefetch beyond what is on screen.** Next already prefetches what is in the viewport. An
+explicit `prefetch` pulls routes the reader may never reach, and each one is an invocation. The gate
+fails an added `prefetch` prop that is not `prefetch={false}` and any `router.prefetch(`, unless the
+line carries `// resource-gate: visible <why it is on screen>`.
+
+**6c. No polling that is not visibility gated.** A tab nobody is looking at should not be polling.
+The gate fails an added `setInterval` that has no `document.visibilityState`, `document.hidden`,
+`visibilitychange` or `useDocumentVisibility` in the block around it, unless it carries
+`// resource-gate: visible <why it must run in the background>`. This is a second rule next to the
+60-second floor, not a replacement: the floor catches a fast poll, this catches a poll that never
+stops.
+
+**6d. A new route declares its per-view cost, in requests and bytes.** `// resource-gate: cost
+requests=<n> bytes=<n>` on the route file. The gate checks that the declaration exists and that both
+numbers fit `route.maxRequestsPerView` and `route.maxBytesPerView`. It does not measure them: a
+per-pull-request measurement without a build would be an invented number, which is the mistake this
+file exists to avoid. The measured comparison is the daily job's, below.
+
+Every failure names the rule and the file, and says what to do rather than only what is wrong. A
+gate that says what to do gets fixed; a gate that prints a count gets ignored.
+
 ## What this does not cover yet
 
 - Worker CPU time and startup are sampled by `startup-lab` and printed by the deploy, not gated on
   every pull request. Wiring `scripts/resource-gate.mjs bundle` into a pull-request build is the
   next step, and it needs a baseline recorded from main.
 - Android and iOS build size is not measured at all.
-- The daily job records a number; it does not yet say which route spent it. Attribution per route
-  needs the zone's request logs, not the daily totals.
+- The daily job records a number; it does not yet compare a route's declared per-view cost against
+  what that route actually spent. The data exists (the zone's `httpRequestsAdaptiveGroups` groups by
+  `clientRequestPath`, and that is how the 12 December split was measured), but mapping a route file
+  to its URL is not automatic yet, so 6d checks the declaration and the budget, not the reality.
+- The offline-pack retry loop that one device spent 12,769 requests in two hours on is fixed in the
+  client, not by this gate. The gate's 6c rule stops the next one being written.

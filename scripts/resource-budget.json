@@ -29,5 +29,10 @@
     "cloudinaryStorageBytes": 26843545600,
     "why": "Free-tier headroom, set below the plan limit rather than at it so the daily check fails while there is still room to act. The metered Cloudflare number is WORKER INVOCATIONS: 100,000/day on Workers Free (\"Requests: 100,000/day\"), and \"Requests to static assets are free and unlimited\", so the zone's total request count is not the number that is spent. On 2026-12-12 the zone served 190,095 requests while the Workers took 128,296 invocations, of which 122,715 were the public Worker. Comparing zone requests to the Workers allowance is the wrong unit and this key exists so that mistake cannot be made twice. Cloudinary free is 25 GB bandwidth and 25 GB storage. Supabase row figures are the measured rolling volume of this project with headroom, not a published quota.",
     "cloudflareWorkerInvocationsPerDay": 100000
+  },
+  "route": {
+    "maxRequestsPerView": 4,
+    "maxBytesPerView": 262144,
+    "why": "A page that costs N requests per view costs N invocations every time a crawler walks it. On 2026-12-12 /quran/* alone reached the Worker 9,575 times in nineteen hours and /kids* 5,082, so 4 requests per view is the point where a crawl of 5,000 URLs becomes 20,000 invocations. 256 KB is the point where a page view is also a bandwidth decision, not only a request one."
   }
 }

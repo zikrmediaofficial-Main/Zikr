@@ -6,8 +6,14 @@
  * found where they exist, and the development stays current and organised. Four of those are
  * measurable on a pull request and two are not, and this file is honest about which is which:
  *
- *   code    unbounded reads, polling under the floor, and write-per-row loops in the diff.
- *           Real: it reads the code that is being added. No estimate involved.
+ *   code    unbounded reads, polling under the floor, write-per-row loops, a prefetch beyond
+ *           the viewport, and a timer with no visibility gate, in the diff. Real: it reads the
+ *           code that is being added. No estimate involved.
+ *   route   a new page or route handler must declare its cache policy and its per-view cost
+ *           (requests and bytes), and the cost has to fit the budget. Real for the declaration
+ *           and the budget; the measured comparison against the declaration runs in
+ *           scripts/resource-usage.mjs, because a per-pull-request measurement would be an
+ *           invented number.
  *   deps    the weight of every dependency the pull request adds, read from the npm registry's
  *           own unpackedSize, plus the count of them. Real: it is the registry's number.
  *   bundle  handler bytes and worker startup time against a recorded baseline. Real, but it
@@ -40,6 +46,18 @@ const SKIP = [
 ];
 
 const WRITE_CALL = /\.(insert|upsert|update|delete)\s*\(/;
+/** A page or a route handler: the surfaces that cost an invocation per view. */
+const ROUTE_FILE = /^src\/app\/.*\/(page|route)\.(ts|tsx|js|jsx)$/;
+/** A declared cache policy: ISR, a forced static render, a Cache-Control header, or the marker. */
+const CACHE_DECL =
+  /export\s+const\s+(revalidate\s*=\s*\d+|dynamic\s*=\s*["'](?:force-static|force-dynamic|error)["'])|cache-control|resource-gate:\s*cache\b/i;
+/** A declared per-view cost: `// resource-gate: cost requests=2 bytes=48000`. */
+const COST_DECL = /resource-gate:\s*cost\s+requests=(\d+)\s+bytes=(\d+)/i;
+/** A prefetch beyond what is on screen. */
+const PREFETCH =
+  /(?:<Link[^>]*\sprefetch(?=[\s>])|<Link[^>]*\sprefetch=\{(?!false\})[^}]*\}|router\.prefetch\s*\()/;
+/** A visibility gate around a timer. */
+const VISIBILITY = /document\.(?:visibilityState|hidden)|visibilitychange|useDocumentVisibility|resource-gate:\s*visible\b/i;
 const BOUND = /\.(limit|range|single|maybeSingle|csv)\s*\(|count:\s*["']exact["']|head:\s*true|\.eq\(\s*["']id["']/;
 const EXEMPT = /resource-gate:\s*(bounded|batched|allowed)\b/i;
 
@@ -144,6 +162,117 @@ export function codeFindings(cwd, added) {
           detail: "a write inside a loop: batch it into one statement, or `// resource-gate: batched <reason>`",
         });
       }
+    }
+
+    // Rule: a prefetch beyond what is on screen. Next prefetches what is in the viewport on its
+    // own; an explicit prefetch pulls routes the reader may never reach, and each one is an
+    // invocation on a Worker that is billed per request.
+    if (PREFETCH.test(l.text)) {
+      findings.push({
+        rule: "client/prefetch-beyond-viewport",
+        file: l.file,
+        line: l.line,
+        detail:
+          "explicit prefetch: keep Next's in-viewport default, or pass prefetch={false}, or `// resource-gate: visible <why this is on screen>`",
+      });
+    }
+
+    // Rule: a timer with no visibility gate. A tab nobody is looking at should not be polling;
+    // the admin panel's own polls were 4.1% of a 128,000-invocation day while nobody was there.
+    if (/setInterval\s*\(/.test(l.text)) {
+      const near = [...ctx.back, ...ctx.forward].join("\n");
+      if (!VISIBILITY.test(near)) {
+        findings.push({
+          rule: "client/poll-not-visibility-gated",
+          file: l.file,
+          line: l.line,
+          detail:
+            "setInterval with no visibility gate: skip the tick when document.hidden, or `// resource-gate: visible <why it must run in the background>`",
+        });
+      }
+    }
+  }
+  return findings;
+}
+
+/**
+ * A new page or route handler has to say out loud what it costs, because the alternative is
+ * finding out at the end of the day when the allowance is gone. Two declarations are required
+ * on a file this pull request adds, and both are read from the file, not from the diff:
+ *
+ *   export const revalidate = 3600;                    (or force-static, or a Cache-Control)
+ *   // resource-gate: cost requests=2 bytes=48000
+ *
+ * The numbers are checked against the budget here. They are checked against the provider's own
+ * counters by scripts/resource-usage.mjs, which is the only place a measured number exists.
+ */
+export function routeFindings(cwd, added, base) {
+  const seen = new Set();
+  const findings = [];
+  for (const l of added) {
+    if (!ROUTE_FILE.test(l.file) || seen.has(l.file)) continue;
+    seen.add(l.file);
+    // Only files this pull request adds. Existing surfaces are fixed as they are touched.
+    try {
+      // Quiet on purpose: "not a valid object name" is the expected answer for a new file, and
+      // printing it for every added route would bury the findings that matter.
+      execFileSync("git", ["cat-file", "-e", `${base}:${l.file}`], {
+        cwd,
+        stdio: ["ignore", "ignore", "ignore"],
+      });
+      continue;
+    } catch {
+      /* not in the base: this pull request adds it */
+    }
+    const path = `${cwd}/${l.file}`;
+    if (!existsSync(path)) continue;
+    findings.push(...routeDeclarationFindings(l.file, readFileSync(path, "utf8")));
+  }
+  return findings;
+}
+
+/** The declaration checks themselves, on a file body. Pure, so the tests can drive it. */
+export function routeDeclarationFindings(file, body) {
+  const findings = [];
+  {
+    if (!CACHE_DECL.test(body)) {
+      findings.push({
+        rule: "route/undeclared-cache",
+        file: file,
+        line: 1,
+        detail:
+          "new route with no cache policy: add `export const revalidate = <seconds>`, a Cache-Control header, or `// resource-gate: cache <policy> <why>`",
+      });
+    }
+    const cost = COST_DECL.exec(body);
+    if (!cost) {
+      findings.push({
+        rule: "route/undeclared-cost",
+        file: file,
+        line: 1,
+        detail:
+          "new route with no declared cost: add `// resource-gate: cost requests=<n> bytes=<n>`, the number a single view spends",
+      });
+      return findings;
+    }
+    const requests = Number(cost[1]);
+    const bytes = Number(cost[2]);
+    const budget = BUDGET.route;
+    if (requests > budget.maxRequestsPerView) {
+      findings.push({
+        rule: "route/cost-over-budget",
+        file: file,
+        line: 1,
+        detail: `declares ${requests} requests per view, ceiling ${budget.maxRequestsPerView}`,
+      });
+    }
+    if (bytes > budget.maxBytesPerView) {
+      findings.push({
+        rule: "route/cost-over-budget",
+        file: file,
+        line: 1,
+        detail: `declares ${bytes} bytes per view, ceiling ${budget.maxBytesPerView}`,
+      });
     }
   }
   return findings;
@@ -297,13 +426,21 @@ if (isMain) {
   const [mode = "all", arg] = process.argv.slice(2);
   const cwd = process.cwd();
   const base = process.env.RESOURCE_GATE_BASE ?? "origin/main";
-  if (mode === "code") report(codeFindings(cwd, addedLines(cwd, base)), "code");
+  if (mode === "code") {
+    const added = addedLines(cwd, base);
+    report([...codeFindings(cwd, added), ...routeFindings(cwd, added, base)], "code and route");
+  }
   else if (mode === "deps") report(await runDeps(cwd, base), "deps");
   else if (mode === "bundle") {
     const startup = process.env.RESOURCE_GATE_STARTUP_MS ? Number(process.env.RESOURCE_GATE_STARTUP_MS) : null;
     report(runBundle(cwd, arg ?? ".open-next", startup), "bundle");
   } else if (mode === "all") {
-    const findings = [...codeFindings(cwd, addedLines(cwd, base)), ...(await runDeps(cwd, base))];
+    const added = addedLines(cwd, base);
+    const findings = [
+      ...codeFindings(cwd, added),
+      ...routeFindings(cwd, added, base),
+      ...(await runDeps(cwd, base)),
+    ];
     report(findings, "code and deps");
   } else {
     console.error(`unknown mode ${mode}: use code, deps, bundle or all`);
