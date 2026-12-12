@@ -55,6 +55,12 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
       tone: "warning",
     },
   ];
+  // A metric we could not read does not get a card. The owner's rule: if the
+  // number is unavailable, remove the field, because a card that exists only to
+  // say it has nothing is worse than a card that is not there.
+  const availableMetrics = metrics.filter(
+    (metric) => metric.value !== null && !Number.isNaN(metric.value),
+  );
 
   return (
     <div className="space-y-7" dir="rtl">
@@ -97,14 +103,14 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
             </Link>
           ))}
         </div>
-        <p className="text-xs text-brand-cream/40" dir="ltr">
-          Window: last {rangeDays} days from {data.periodStart.slice(0, 10)} · Generated {data.generatedAt.slice(0, 16).replace("T", " ")} UTC · cached up to 30s
+        <p className="text-xs text-brand-cream/40">
+          النطاق: آخر {rangeDays} يومًا من {data.periodStart.slice(0, 10)} · آخر توليد {data.generatedAt.slice(0, 16).replace("T", " ")} بتوقيت UTC · تُخزَّن النتيجة ٣٠ ثانية
         </p>
       </div>
 
       <section className="space-y-2" aria-label="مؤشرات المنصة">
         <StatGrid>
-          {metrics.map(({ label, value, note, period, icon, tone }) => (
+          {availableMetrics.map(({ label, value, note, period, icon, tone }) => (
             <StatCard
               key={label}
               label={label}

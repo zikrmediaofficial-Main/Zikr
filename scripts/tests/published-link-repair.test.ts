@@ -48,3 +48,30 @@ for (const bad of ["", "zikrmediaofficial.dpdns.org", "https://zikrmediaofficial
 }
 
 console.log("published-link-repair tests passed");
+
+// The row is the caption source. A video that is already correct still leaves a
+// stale row behind, and the next publish from that row prints the old caption.
+{
+  const { rowNeedsReconcile } = await import("../../src/features/social/services/published-link-repair");
+  assert.equal(
+    rowNeedsReconcile(
+      "نص\n\nhttps://zikrmediaofficial.vercel.app/stories",
+      "نص\n\nhttps://zikrmediaofficial.dpdns.org/stories",
+    ),
+    true,
+    "a row still holding the retired host is reconciled to the live description",
+  );
+  assert.equal(
+    rowNeedsReconcile("نص\n\n" + origin + "/stories", "نص\n\n" + origin + "/stories\n"),
+    false,
+    "a trailing newline the provider strips is not a difference worth a write",
+  );
+  assert.equal(
+    rowNeedsReconcile("نص  \n" + origin, "نص\n" + origin),
+    false,
+    "trailing spaces are not drift",
+  );
+  assert.equal(rowNeedsReconcile(null, "نص"), true, "an empty row body is reconciled");
+  assert.equal(rowNeedsReconcile("نص", null), true, "a row body with no live description is reconciled");
+  assert.equal(rowNeedsReconcile("نص", "نص"), false, "an aligned row is left alone");
+}

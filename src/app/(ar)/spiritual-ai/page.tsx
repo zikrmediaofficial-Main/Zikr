@@ -3,6 +3,8 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/components/layout/language-provider';
+import { companionCopy } from '@/features/spiritual-ai/copy';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { recordAnswerRatingAction, sendChatMessage, type ChatResult } from './actions';
 import {
@@ -21,37 +23,12 @@ import {
   type AnswerRating,
 } from '@/features/spiritual-ai/services/answer-log';
 
-const QUICK_PROMPTS = [
-  'أشعر بالحزن والضيق هذه الأيام ولا أعرف ماذا أفعل',
-  'ما حكم الإسلام في الربا والقروض البنكية بالفائدة؟',
-  'عندي قلق شديد من المستقبل وأفكاري لا تهدأ',
-  'أذنبت كثيرًا وأريد التوبة، كيف أبدأ؟',
-  'أحتاج أدعية وأذكار لتيسير الرزق',
-  'ما حكم الغيبة والنميمة في الإسلام؟',
-  'أريد شرحًا مبسطًا لحديث أو آية مع مصدرها',
-  'ما قصة غزوة بدر وما أهم دروسها؟',
-  'اعمل لي خطة عبادة أسبوعية',
-];
-
-const TYPE_BADGE: Record<string, { label: string; color: string }> = {
-  fatwa:    { label: 'فتوى شرعية',      color: 'bg-amber-100 text-amber-900 border-amber-400' },
-  spiritual:{ label: 'إرشاد روحاني',    color: 'bg-emerald-100 text-emerald-900 border-emerald-400' },
-  dhikr:    { label: 'أذكار ودعاء',     color: 'bg-sky-100 text-sky-900 border-sky-400' },
-  general:  { label: 'معلومة إسلامية',  color: 'bg-violet-100 text-violet-900 border-violet-400' },
-  plan:     { label: 'خطة عبادة أسبوعية', color: 'bg-teal-100 text-teal-900 border-teal-400' },
-};
-
-/** Why the model did not compose an answer, in the reader's words. */
-const MODEL_ERROR_LABEL: Record<string, string> = {
-  no_key: 'مفتاح النموذج مش متسجل على السيرفر',
-  quota: 'حد استخدام النموذج خلص',
-  unavailable: 'النموذج مش متاح دلوقتي',
-  auth: 'مفتاح النموذج مرفوض',
-  model: 'اسم النموذج مش موجود',
-  timeout: 'النموذج خد وقت أطول من المسموح',
-  empty: 'النموذج رجع رد فاضي',
-  uncited: 'الإجابة ماجابتش أي مرجع من المصادر',
-  unknown: 'خطأ غير معروف',
+const TYPE_BADGE_COLOR: Record<string, string> = {
+  fatwa: 'bg-amber-100 text-amber-900 border-amber-400',
+  spiritual: 'bg-emerald-100 text-emerald-900 border-emerald-400',
+  dhikr: 'bg-sky-100 text-sky-900 border-sky-400',
+  general: 'bg-violet-100 text-violet-900 border-violet-400',
+  plan: 'bg-teal-100 text-teal-900 border-teal-400',
 };
 
 function answerLayers(content: string, layers?: { summary: string; step?: string }) {
@@ -85,6 +62,9 @@ const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 const toArabicDigits = (value: number) => String(value).split('').map((d) => AR_DIGITS[Number(d)] ?? d).join('');
 
 export default function SpiritualAIPage() {
+  const { locale } = useLanguage();
+  const copy = companionCopy(locale);
+  const countLabel = (value: number) => (locale === 'en' ? String(value) : toArabicDigits(value));
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
@@ -171,7 +151,7 @@ export default function SpiritualAIPage() {
 
   const saveCurrentChat = () => {
     if (messages.length === 0) return;
-    const name = saveName.trim() || `محادثة ${toArabicDigits(savedChats.length + 1)}`;
+    const name = saveName.trim() || copy.defaultChatName(countLabel(savedChats.length + 1));
     persistChats([
       { id: String(Date.now()), name, createdAt: new Date().toISOString(), messages },
       ...savedChats,
@@ -200,13 +180,13 @@ export default function SpiritualAIPage() {
       const outcome = await shareConversationImage({ title: name, turns: turnsForImage(list) }, name);
       setShareNote(
         outcome === 'shared'
-          ? 'اتجهّزت الصورة واتفتح اختيار المشاركة.'
+          ? copy.shareNoteShared
           : outcome === 'downloaded'
-            ? 'اتجهّزت الصورة واتنزلت على الجهاز.'
-            : 'مش قادر أجهّز الصورة على المتصفح ده.',
+            ? copy.shareNoteDownloaded
+            : copy.shareNoteFailed,
       );
     } catch {
-      setShareNote('مش قادر أجهّز الصورة على المتصفح ده.');
+      setShareNote(copy.shareNoteFailed);
     } finally {
       setSharing(false);
     }
@@ -301,7 +281,7 @@ export default function SpiritualAIPage() {
           ...prev,
           {
             role: 'assistant',
-            content: 'تعذر الوصول إلى خدمة الإجابة الآن. حاول مرة أخرى، ويمكنك تصفح مصادر القرآن والحديث في مكتبة ZIKR مباشرة.',
+            content: copy.serviceError,
           },
         ]);
       }
@@ -322,11 +302,11 @@ export default function SpiritualAIPage() {
       <div className="border-b border-brand-gold/20 bg-black/40 backdrop-blur-sm sticky top-0 z-10">
         <Container className="py-4 flex items-center gap-4">
           <div className="w-10 h-10 rounded-full bg-brand-gold/20 border border-brand-gold/40 flex items-center justify-center text-brand-gold font-bold text-lg select-none">
-            ر
+            {copy.avatarLetter}
           </div>
           <div>
-            <h1 className="text-lg font-bold text-brand-gold">الرفيق الروحاني</h1>
-            <p className="text-xs text-brand-cream/50">مساعدك الإسلامي — فتاوى · إرشاد روحاني · أذكار</p>
+            <h1 className="text-lg font-bold text-brand-gold">{copy.title}</h1>
+            <p className="text-xs text-brand-cream/50">{copy.subtitle}</p>
           </div>
         </Container>
       </div>
@@ -345,17 +325,17 @@ export default function SpiritualAIPage() {
                     onClick={() => setSaveMode(true)}
                     className="rounded-full border border-brand-gold/25 bg-brand-gold/10 px-3 py-1 text-xs text-brand-gold transition hover:bg-brand-gold/20"
                   >
-                    احفظ المحادثة
+                    {copy.saveChat}
                   </button>
                 )}
                 {messages.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => shareChatAsImage(messages, 'محادثة الرفيق الروحاني')}
+                    onClick={() => shareChatAsImage(messages, copy.chatTitleForImage)}
                     disabled={sharing}
                     className="rounded-full border border-brand-gold/25 bg-brand-gold/10 px-3 py-1 text-xs text-brand-gold transition hover:bg-brand-gold/20 disabled:opacity-50"
                   >
-                    {sharing ? 'بجهّز الصورة…' : 'مشاركة كصورة'}
+                    {sharing ? copy.shareImageBusy : copy.shareImage}
                   </button>
                 )}
                 {shareNote && (
@@ -368,7 +348,7 @@ export default function SpiritualAIPage() {
                     aria-expanded={savedOpen}
                     className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-brand-cream/70 transition hover:border-brand-gold/40 hover:text-brand-gold"
                   >
-                    المحادثات المحفوظة ({toArabicDigits(savedChats.length)})
+                    {copy.savedChats(countLabel(savedChats.length))}
                   </button>
                 )}
               </div>
@@ -378,8 +358,8 @@ export default function SpiritualAIPage() {
                   <input
                     value={saveName}
                     onChange={(event) => setSaveName(event.target.value)}
-                    placeholder="اسم المحادثة"
-                    aria-label="اسم المحادثة"
+                    placeholder={copy.saveNamePlaceholder}
+                    aria-label={copy.saveNamePlaceholder}
                     className="min-w-0 flex-1 rounded-lg border border-brand-gold/25 bg-black/30 px-3 py-2 text-sm text-brand-cream placeholder:text-brand-cream/30 focus:border-brand-gold/60 focus:outline-none"
                   />
                   <button
@@ -387,7 +367,7 @@ export default function SpiritualAIPage() {
                     onClick={saveCurrentChat}
                     className="rounded-lg bg-brand-gold/20 px-3 py-2 text-xs text-brand-gold transition hover:bg-brand-gold/30"
                   >
-                    حفظ
+                    {copy.save}
                   </button>
                   <button
                     type="button"
@@ -397,7 +377,7 @@ export default function SpiritualAIPage() {
                     }}
                     className="rounded-lg px-3 py-2 text-xs text-brand-cream/50 transition hover:text-brand-cream/80"
                   >
-                    إلغاء
+                    {copy.cancel}
                   </button>
                 </div>
               )}
@@ -407,12 +387,12 @@ export default function SpiritualAIPage() {
                   <input
                     value={savedQuery}
                     onChange={(event) => setSavedQuery(event.target.value)}
-                    placeholder="ابحث في المحادثات المحفوظة"
-                    aria-label="بحث في المحادثات المحفوظة"
+                    placeholder={copy.searchSavedPlaceholder}
+                    aria-label={copy.searchSavedPlaceholder}
                     className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-brand-cream placeholder:text-brand-cream/30 focus:border-brand-gold/50 focus:outline-none"
                   />
                   {visibleChats.length === 0 ? (
-                    <p className="py-2 text-center text-xs text-brand-cream/40">مفيش محادثة بالاسم أو الكلمة دي.</p>
+                    <p className="py-2 text-center text-xs text-brand-cream/40">{copy.noSavedMatch}</p>
                   ) : (
                     <ul className="divide-y divide-white/5">
                       {visibleChats.map((chat) => (
@@ -424,7 +404,7 @@ export default function SpiritualAIPage() {
                           >
                             <span className="block truncate text-sm text-brand-cream/80">{chat.name}</span>
                             <span className="block text-[11px] text-brand-cream/35">
-                              {toArabicDigits(chat.messages.length)} رسالة ·{' '}
+                              {copy.messageCount(countLabel(chat.messages.length))} ·{' '}
                               {new Date(chat.createdAt).toLocaleDateString('ar-EG')}
                             </span>
                           </button>
@@ -432,18 +412,18 @@ export default function SpiritualAIPage() {
                             type="button"
                             onClick={() => shareChatAsImage(chat.messages, chat.name)}
                             disabled={sharing}
-                            aria-label={`شارك محادثة ${chat.name} كصورة`}
+                            aria-label={copy.shareChatAria(chat.name)}
                             className="shrink-0 rounded-lg px-2 py-1 text-[11px] text-brand-gold/70 transition hover:text-brand-gold disabled:opacity-50"
                           >
-                            صورة
+                            {copy.shareChatShort}
                           </button>
                           <button
                             type="button"
                             onClick={() => deleteSavedChat(chat.id)}
-                            aria-label={`احذف محادثة ${chat.name}`}
+                            aria-label={copy.deleteChat(chat.name)}
                             className="shrink-0 rounded-lg px-2 py-1 text-[11px] text-brand-cream/35 transition hover:text-red-300"
                           >
-                            حذف
+                            {copy.delete}
                           </button>
                         </li>
                       ))}
@@ -458,10 +438,10 @@ export default function SpiritualAIPage() {
           {messages.length === 0 && (
             <div className="space-y-8">
               <p className="text-center text-brand-cream/60 leading-8 pt-6 max-w-lg mx-auto">
-                اسألني في القرآن والتفسير والحديث والسيرة والفقه والأخلاق والأذكار وقصص الأنبياء والغزوات والفتوحات، وسأبحث أولًا في مكتبة ZIKR وأعرض المصادر المتاحة بوضوح.
+                {copy.intro}
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
-                {QUICK_PROMPTS.map((p) => (
+                {copy.chips.map((p) => (
                   <button
                     key={p}
                     onClick={() => handleSend(p)}
@@ -486,19 +466,19 @@ export default function SpiritualAIPage() {
                 /* Assistant bubble */
                 <div className="max-w-[88%] w-full space-y-3">
                   <div className="flex flex-wrap items-center justify-end gap-2">
-                    {msg.result?.type && TYPE_BADGE[msg.result.type] && (
-                      <span className={`text-xs px-3 py-0.5 rounded-full border ${TYPE_BADGE[msg.result.type].color}`}>
-                        {TYPE_BADGE[msg.result.type].label}
+                    {msg.result?.type && TYPE_BADGE_COLOR[msg.result.type] && (
+                      <span className={`text-xs px-3 py-0.5 rounded-full border ${TYPE_BADGE_COLOR[msg.result.type]}`}>
+                        {copy.badges[msg.result.type] ?? msg.result.type}
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={() => speakAnswer(i, msg)}
                       aria-pressed={speakingIndex === i}
-                      aria-label={speakingIndex === i ? 'إيقاف القراءة الصوتية' : 'اسمع الإجابة بصوت الجهاز'}
+                      aria-label={speakingIndex === i ? copy.stopSpeakingAria : copy.speakAria}
                       className="rounded-full border border-brand-gold/25 bg-brand-gold/10 px-3 py-0.5 text-xs text-brand-gold transition hover:bg-brand-gold/20"
                     >
-                      {speakingIndex === i ? 'إيقاف الصوت' : 'اسمع الإجابة'}
+                      {speakingIndex === i ? copy.stopSpeaking : copy.speakAnswer}
                     </button>
                   </div>
 
@@ -508,7 +488,7 @@ export default function SpiritualAIPage() {
                       <>
                         {summary && (
                           <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
-                            <p className="text-xs font-bold text-amber-800">الخلاصة</p>
+                            <p className="text-xs font-bold text-amber-800">{copy.summaryHeading}</p>
                             <p className="mt-1 text-[15px] font-bold leading-7 text-stone-900">{summary}</p>
                           </div>
                         )}
@@ -523,7 +503,7 @@ export default function SpiritualAIPage() {
 
                   {/* Evidence */}
                   {((msg.result?.verses?.length ?? 0) > 0 || (msg.result?.citations?.length ?? 0) > 0) && (
-                    <p className="text-[11px] font-bold text-brand-gold">الدليل</p>
+                    <p className="text-[11px] font-bold text-brand-gold">{copy.evidenceHeading}</p>
                   )}
 
                   {/* Quran verses */}
@@ -541,7 +521,7 @@ export default function SpiritualAIPage() {
                   {/* Dhikr suggestions */}
                   {msg.result?.dhikr && msg.result.dhikr.length > 0 && (
                     <div className="border border-emerald-500/20 bg-emerald-950/20 rounded-xl px-4 py-3 space-y-2">
-                      <p className="text-xs text-emerald-400/70">أذكار مقترحة</p>
+                      <p className="text-xs text-emerald-400/70">{copy.dhikrHeading}</p>
                       {msg.result.dhikr.map((d, di) => (
                         <p key={di} className="text-emerald-300/80 leading-7 text-sm">{d}</p>
                       ))}
@@ -552,10 +532,10 @@ export default function SpiritualAIPage() {
                   {(msg.result?.citations?.length || msg.result?.scholarNotice) && (
                     <div className="rounded-xl border border-brand-gold/15 bg-black/25 px-4 py-3 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs text-brand-gold/80">المراجع والثقة</p>
+                        <p className="text-xs text-brand-gold/80">{copy.referencesHeading}</p>
                         {msg.result?.confidence && (
                           <span className="rounded-full border border-brand-gold/40 bg-brand-gold/15 px-3 py-0.5 text-[11px] font-bold text-stone-800">
-                            الثقة: {msg.result.confidence === 'medium' ? 'متوسطة' : msg.result.confidence === 'high' ? 'عالية' : 'منخفضة'}
+                            {copy.confidence(msg.result.confidence)}
                           </span>
                         )}
                       </div>
@@ -570,7 +550,7 @@ export default function SpiritualAIPage() {
                               ) : citation.reference}
                               <span className="block text-brand-cream/35 line-clamp-2">{citation.source}</span>
                               <span className="block text-[10px] text-brand-cream/25">
-                                {citation.authority === 'primary' ? 'مصدر أصلي/نصي' : citation.authority === 'site' ? 'محتوى ZIKR' : 'مصدر مساعد'}
+                                {citation.authority === 'primary' ? copy.authorityPrimary : citation.authority === 'site' ? copy.authoritySite : copy.authorityFallback}
                               </span>
                             </li>
                           ))}
@@ -592,9 +572,9 @@ export default function SpiritualAIPage() {
 
                   {msg.result?.plan && msg.result.plan.days.length > 0 && (
                     <div className="overflow-hidden rounded-xl border border-teal-300 bg-teal-50">
-                      <p className="border-b border-teal-200 px-4 py-2 text-sm font-bold text-teal-900">خطة الأسبوع</p>
+                      <p className="border-b border-teal-200 px-4 py-2 text-sm font-bold text-teal-900">{copy.planHeading}</p>
                       <p className="border-b border-teal-200 px-4 py-2.5 text-sm text-stone-800">
-                        كل يوم:{' '}
+                        {copy.planDaily}{' '}
                         <Link href={msg.result.plan.daily.href} className="font-bold text-emerald-900 underline decoration-emerald-400">
                           {msg.result.plan.daily.label}
                         </Link>
@@ -622,17 +602,17 @@ export default function SpiritualAIPage() {
 
                   {msg.result?.layers?.step && (
                     <div className="rounded-xl border border-emerald-700/30 bg-emerald-50 px-4 py-3">
-                      <p className="text-[11px] font-bold text-emerald-800">خطوة النهاردة</p>
+                      <p className="text-[11px] font-bold text-emerald-800">{copy.stepHeading}</p>
                       <p className="mt-1 text-sm leading-7 text-stone-800">{msg.result.layers.step}</p>
                     </div>
                   )}
 
                   {msg.logId && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm text-brand-cream/50">الإجابة دي:</span>
+                      <span className="text-sm text-brand-cream/50">{copy.ratePrompt}</span>
                       {([
-                        { value: 'useful' as AnswerRating, label: 'مفيد' },
-                        { value: 'not-useful' as AnswerRating, label: 'مش مفيد' },
+                        { value: 'useful' as AnswerRating, label: copy.logRatingUseful },
+                        { value: 'not-useful' as AnswerRating, label: copy.logRatingUnhelpful },
                       ]).map((option) => {
                         const chosen = answerLog.find((entry) => entry.id === msg.logId)?.rating === option.value;
                         return (
@@ -689,27 +669,27 @@ export default function SpiritualAIPage() {
           {logOpen && (
             <div className="space-y-3 rounded-xl border border-brand-gold/25 bg-white/[0.04] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-brand-gold">سجل الإجابات ({answerLog.length})</p>
+                  <p className="text-sm font-bold text-brand-gold">{copy.logTitle(answerLog.length)}</p>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setLogUnhelpfulOnly((value) => !value)}
                       className="rounded-full border border-brand-gold/30 px-3 py-1 text-sm text-brand-cream/70"
                     >
-                      {logUnhelpfulOnly ? 'كل الإجابات' : 'اللي مش مفيد بس'}
+                      {logUnhelpfulOnly ? copy.logAll : copy.logUnhelpfulOnly}
                     </button>
                     <button
                       type="button"
                       onClick={() => setAnswerLog(clearAnswerLog())}
                       className="rounded-full border border-white/15 px-3 py-1 text-sm text-brand-cream/50"
                     >
-                      مسح
+                      {copy.logClear}
                     </button>
                   </div>
                 </div>
                 {visibleLog.length === 0 ? (
                   <p className="text-sm leading-7 text-brand-cream/55">
-                    {answerLog.length === 0 ? 'مفيش إجابات محفوظة لسه. كل إجابة بتتسجل هنا لما تسأل.' : 'مفيش إجابة متقيّمة «مش مفيد».'}
+                    {answerLog.length === 0 ? copy.logEmpty : copy.logEmptyUnhelpful}
                   </p>
                 ) : (
                   <ul className="max-h-[30vh] space-y-2 overflow-y-auto">
@@ -718,12 +698,19 @@ export default function SpiritualAIPage() {
                         <p className="text-sm font-bold leading-6 text-brand-cream">{entry.question}</p>
                         <p className="mt-1 text-sm leading-6 text-brand-cream/60">{entry.summary}</p>
                         <p className="mt-1 text-sm text-brand-cream/45">
-                          {TYPE_BADGE[entry.type]?.label ?? entry.type} · {entry.sources.length} مرجع ·{' '}
-                          {entry.rating === 'useful' ? 'مفيد' : entry.rating === 'not-useful' ? 'مش مفيد' : 'بلا تقييم'}
+                          {copy.logEntryMeta(
+                            copy.badges[entry.type] ?? entry.type,
+                            entry.sources.length,
+                            entry.rating === 'useful'
+                              ? copy.logRatingUseful
+                              : entry.rating === 'not-useful'
+                                ? copy.logRatingUnhelpful
+                                : copy.logRatingNone,
+                          )}
                         </p>
                         {entry.modelError && (
                           <p className="mt-1 text-sm text-amber-300/80">
-                            الإجابة دي من المصادر بس: {MODEL_ERROR_LABEL[entry.modelError] ?? entry.modelError}
+                            {copy.logFromSourcesOnly}{copy.modelErrors[entry.modelError] ?? entry.modelError}
                           </p>
                         )}
                       </li>
@@ -738,7 +725,7 @@ export default function SpiritualAIPage() {
                 onClick={() => setMessages([])}
                 className="text-sm text-brand-cream/40 hover:text-brand-cream/70 transition-colors"
               >
-                بدء محادثة جديدة
+                {copy.newChat}
               </button>
             ) : (
               <span />
@@ -754,7 +741,7 @@ export default function SpiritualAIPage() {
                     : 'border-brand-gold/25 text-brand-cream/55 hover:text-brand-cream'
                 }`}
               >
-                اسمع واقرا{listenAndRead ? ' · شغال' : ''}
+                {copy.listenAndRead}{listenAndRead ? copy.listenAndReadOn : ''}
               </button>
               <button
                 type="button"
@@ -762,7 +749,7 @@ export default function SpiritualAIPage() {
                 aria-expanded={logOpen}
                 className="text-sm text-brand-cream/50 hover:text-brand-cream/80 transition-colors"
               >
-                سجل الإجابات{answerLog.length > 0 ? ` (${answerLog.length})` : ''}
+                {copy.logToggle}{answerLog.length > 0 ? ` (${answerLog.length})` : ''}
               </button>
             </div>
           </div>
@@ -777,23 +764,23 @@ export default function SpiritualAIPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="اكتب سؤالك أو ما تشعر به..."
+              placeholder={copy.composerPlaceholder}
               rows={1}
               disabled={isPending}
-              aria-label="رسالتك للرفيق الروحاني"
+              aria-label={copy.composerAria}
               className="flex-1 resize-none rounded-xl border border-brand-gold/25 bg-white/5 px-4 py-3 text-brand-cream placeholder:text-brand-cream/30 focus:outline-none focus:border-brand-gold/60 leading-7 max-h-36 overflow-y-auto"
             />
             <Button
               onClick={() => handleSend()}
               disabled={!input.trim() || isPending}
               className="shrink-0"
-              aria-label="إرسال الرسالة"
+              aria-label={copy.sendAria}
             >
-              {isPending ? '...' : 'إرسال'}
+              {isPending ? '...' : copy.send}
             </Button>
           </div>
           <p className="text-xs text-brand-cream/20 text-center">
-            الإجابات مبنية على المصادر المسترجعة من ZIKR وليست بديلًا عن الفتوى الرسمية أو العالم المتخصص
+            {copy.disclaimer}
           </p>
         </Container>
       </div>

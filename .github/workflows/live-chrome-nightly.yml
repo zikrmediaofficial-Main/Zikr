@@ -1,0 +1,58 @@
+name: ZIKR Live Chrome Guard
+
+# Four defects shipped on this site that no test could see, because each one only exists in a
+# rendered page: an install banner over the bottom tab bar, Arabic chrome under an English
+# heading, a sign-in page declared Arabic while showing English, and a search page that
+# answered 200 with nothing on it. The deploy-time contrast sweep catches none of them, and a
+# check that only runs when a deploy touches a page is not a guard for a page nobody touched.
+#
+# One browser session, four page loads, once a day. The quota is the thing being protected,
+# so the guard has to cost less than the defect it prevents: no crawling, no retries, no
+# assets. It fails this job and nothing else - never the deploy.
+on:
+  schedule:
+    # 03:37 UTC, away from the contrast baseline at 02:17 and from the deploy hours.
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-chrome-guard
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Four checks against the live site
+    runs-on: ubuntu-latest
+    env:
+      # The canonical hostname challenges scripted clients, so every request the
+      # check makes to it carries the header the zone's custom ruleset skips on.
+      ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prod=false
+      - run: npx playwright install --with-deps chromium
+      # The canonical host, with the header the zone's custom ruleset skips on. The
+      # workers.dev mirror this used to measure is off, and a guard pointed at a host that no
+      # longer serves the app measures a 404 and calls it clean.
+      - name: Check the live site
+        env:
+          LIVE_BASE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
+        run: node scripts/verify-live-chrome.mjs
+      # Arabic on an English route is a reviewed decision. The budget per route lives in
+      # scripts/en-arabic-baseline.json with a reason, and it only ratchets down: a page that
+      # gains Arabic fails here, and a page that loses Arabic reports its budget so the fix
+      # can lower it in the same pull request.
+      - name: Arabic on English routes
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
+        run: node scripts/verify-en-arabic.mjs

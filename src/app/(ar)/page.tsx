@@ -27,7 +27,7 @@ export const revalidate = false;
 const DAILY_TOOLS = [
   { href: '/wird', ar: 'الورد اليومي', en: 'Daily Wird', icon: 'Sun', text: 'خطة بسيطة للقراءة والذكر والاستمرارية.', textEn: 'Build a steady reading and remembrance routine.' },
   { href: '/qibla', ar: 'القبلة', en: 'Qibla', icon: 'Navigation', text: 'حدد اتجاه القبلة من جهازك.', textEn: 'Find the Qibla direction using your device.' },
-  { href: '/memorization', ar: 'الحفظ', en: 'Memorization', icon: 'Brain', text: 'قسّم الحفظ والمراجعة إلى جلسات قابلة للمتابعة.', textEn: 'Organize memorization and revision into trackable sessions.' },
+  { href: '/wird/memorization', ar: 'الحفظ', en: 'Memorization', icon: 'Brain', text: 'قسّم الحفظ والمراجعة إلى جلسات قابلة للمتابعة.', textEn: 'Organize memorization and revision into trackable sessions.' },
   { href: '/tasbeeh', ar: 'التسبيح', en: 'Tasbeeh', icon: 'CircleDot', text: 'عداد بسيط للذكر مع حفظ التقدم على جهازك.', textEn: 'A simple remembrance counter that keeps your progress on this device.' },
   { href: '/offline-library', ar: 'المكتبة بلا إنترنت', en: 'Offline Library', icon: 'Download', text: 'ارجع للمحتوى المحفوظ عند ضعف الاتصال.', textEn: 'Return to saved resources when your connection is limited.' },
 ] as const;
@@ -50,7 +50,7 @@ const GUIDED_PATHS = [
     icon: 'Sparkles',
   },
   {
-    href: '/memorization',
+    href: '/wird/memorization',
     ar: 'ابنِ خطة حفظ',
     en: 'Build a memorization plan',
     textAr: 'قسّم الحفظ والمراجعة إلى جلسات قصيرة يمكن متابعتها وتطويرها.',
@@ -127,14 +127,15 @@ export default async function HomePage() {
   const showQuickStart = homepageSetting?.showQuickStart !== false;
   const showJourneys = homepageSetting?.showJourneys !== false;
   const showGuidedPaths = homepageSetting?.showGuidedPaths !== false;
-  const showEditorialLibrary = homepageSetting?.showEditorialLibrary !== false && isSectionVisible('/articles');
+  const showEditorialLibrary = homepageSetting?.showEditorialLibrary !== false && isSectionVisible('/library');
   const showDailyTools = homepageSetting?.showDailyTools !== false;
   const showDailyVerse = homepageSetting?.showDailyVerse !== false && isSectionVisible('/quran');
   const showFeaturedVideos = isSectionVisible('/videos');
-  const homeTitle =
-    !isEnglish && homepageSetting?.title?.trim()
-      ? homepageSetting.title.trim()
-      : 'ذِكرٌ';
+  // The Arabic heading is the brand in Arabic. An English reader gets the brand in Latin:
+  // serving «ذِكرٌ» as the H1 of an English page was the audit's first home-page defect.
+  const homeTitle = isEnglish
+    ? 'ZIKR'
+    : homepageSetting?.title?.trim() || 'ذِكرٌ';
   const homeBody =
     !isEnglish && homepageSetting?.body?.trim()
       ? homepageSetting.body.trim()
@@ -344,7 +345,7 @@ export default async function HomePage() {
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">{t(locale, "page.page.seasons")}</p>
                 <h2 id="seasons-heading" className="mt-2 text-2xl font-bold text-brand-gold">{t(locale, "page.page.ramadan-and-the-islamic-occasions")}</h2>
-                <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-cream/55">{t(locale, "page.page.dates-for-ramadan-the-last-ten-nights-layl")}</p>
+                <p className="mt-2 max-w-2xl text-sm leading-7 text-[#c8c0af]">{t(locale, "page.page.dates-for-ramadan-the-last-ten-nights-layl")}</p>
               </div>
               <Link href="/sections#seasons" className="text-sm text-brand-gold/65 hover:text-brand-gold">{t(locale, "page.page.all-sections")}</Link>
             </div>
@@ -500,7 +501,7 @@ export default async function HomePage() {
         </section>
 
         <section
-          className="cv-auto border-b border-brand-gold/10 bg-[#0a332b]/45 px-3 py-9 sm:px-4 sm:py-12"
+          className="cv-auto border-b border-brand-gold/10 bg-[#0a332b] px-3 py-9 sm:px-4 sm:py-12"
           aria-labelledby="editorial-heading"
           hidden={!showEditorialLibrary}
           style={{ contentVisibility: 'auto', containIntrinsicSize: '0 560px' }}
@@ -511,11 +512,11 @@ export default async function HomePage() {
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/45">
                   {t(locale, "page.page.editorial-library")}
                 </p>
-                <h2 id="editorial-heading" className="mt-2 text-2xl font-bold text-brand-gold">
+                <h2 id="editorial-heading" className="mt-2 text-2xl font-bold text-[#e6d7b3]">
                   {t(locale, "page.page.new-material-to-read-and-revisit")}
                 </h2>
               </div>
-              <Link href="/articles" className="text-sm text-brand-gold/65 hover:text-brand-gold">
+              <Link href="/library" className="text-sm text-brand-gold/65 hover:text-brand-gold">
                 {t(locale, "page.page.open-library")}
               </Link>
             </div>
@@ -524,7 +525,7 @@ export default async function HomePage() {
               {articles.slice(0, 9).map(article => (
                 <Link
                   key={article.slug}
-                  href={'/articles/' + article.slug}
+                  href={'/library/' + article.slug}
                   className="group rounded-2xl border border-brand-gold/12 bg-black/15 p-5 hover:border-brand-gold/35"
                   dir={dir}
                 >
@@ -547,24 +548,24 @@ export default async function HomePage() {
         </section>
 
         <section
-          className="cv-auto border-b border-brand-gold/10 bg-[#071d18]/70 px-3 py-9 sm:px-4 sm:py-12"
+          className="cv-auto border-b border-brand-gold/10 bg-[#071d18] px-3 py-9 sm:px-4 sm:py-12"
           aria-labelledby="social-heading"
           hidden={!isSectionVisible('/videos')}
         >
           <Container>
             <div className="flex flex-wrap items-end justify-between gap-4" dir={dir}>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-gold/50">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#cbb98a]">
                   {t(locale, "page.page.stay-connected")}
                 </p>
-                <h2 id="social-heading" className="mt-2 text-2xl font-bold text-brand-gold">
+                <h2 id="social-heading" className="mt-2 text-2xl font-bold text-[#e6d7b3]">
                   {t(locale, "page.page.follow-zikr-beyond-the-website")}
                 </h2>
-                <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-cream/55">
+                <p className="mt-2 max-w-2xl text-sm leading-7 text-[#c8c0af]">
                   {t(locale, "page.page.choose-an-official-channel-or-open-the-med")}
                 </p>
               </div>
-              <Link href="/videos" className="rounded-xl border border-brand-gold/25 px-4 py-2.5 text-sm font-semibold text-brand-gold transition hover:bg-brand-gold/10">
+              <Link href="/videos" className="rounded-xl border border-brand-gold/25 px-4 py-2.5 text-sm font-semibold text-[#e6d7b3] transition hover:bg-brand-gold/10">
                 {t(locale, "page.page.open-media-hub")}
               </Link>
             </div>

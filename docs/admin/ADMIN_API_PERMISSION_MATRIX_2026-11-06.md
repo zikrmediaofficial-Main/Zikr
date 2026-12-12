@@ -37,6 +37,7 @@
 | PATCH | `/api/admin/video-generation` | `video.manage`; `kids.manage` for Kids approval only; `security.manage` for the owner-only manual override — external publish retry returns HTTP 410 |
 | GET | `/api/admin/video-generation/prophet-candidates` | `video.manage` |
 | GET | `/api/admin/video-generation/sources` | `video.manage`; `kids.manage` for Kids sources |
+| GET | `/api/admin/social/tiktok/connect` | `social.publish` MFA step-up — publishing-capable OAuth |
 | GET | `/api/admin/social/youtube/connect` | `social.manage` + `social.publish` MFA step-up — publishing-capable OAuth |
 | GET | `/api/admin/social/youtube/callback` | `social.manage`, `social.publish` (MFA step-up) — validates upload/read scopes and stores the publishing refresh token |
 | GET | `/api/admin/video/audio-defaults` | `video.manage` |

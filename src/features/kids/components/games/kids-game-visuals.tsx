@@ -9,6 +9,49 @@ const SKY_STARS = Array.from({ length: 18 }, (_, index) => ({
   r: 1.5 + (index % 3),
 }));
 
+/**
+ * The Latin name of every Arabic letter these scenes draw.
+ *
+ * The letter glyph is the thing being taught and stays exactly as it is; an English reader
+ * needs the letter named beside it, which is what the audit found missing on /en/kids/games:
+ * six bare Arabic glyphs under an English heading, with nothing that said what they were.
+ */
+const LETTER_NAMES: Record<string, string> = {
+  "ا": "Alif",
+  "أ": "Alif",
+  "ب": "Ba",
+  "ت": "Ta",
+  "ث": "Tha",
+  "ج": "Jim",
+  "ح": "Ha",
+  "خ": "Kha",
+  "د": "Dal",
+  "ذ": "Dhal",
+  "ر": "Ra",
+  "ز": "Zay",
+  "س": "Sin",
+  "ش": "Shin",
+  "ص": "Sad",
+  "ض": "Dad",
+  "ط": "Taw",
+  "ظ": "Zaw",
+  "ع": "Ayn",
+  "غ": "Ghayn",
+  "ف": "Fa",
+  "ق": "Qaf",
+  "ك": "Kaf",
+  "ل": "Lam",
+  "م": "Mim",
+  "ن": "Nun",
+  "ه": "Ha",
+  "و": "Waw",
+  "ي": "Ya",
+};
+
+function letterName(letter: string) {
+  return LETTER_NAMES[letter] ?? letter;
+}
+
 function Stars({ accent = "#f3c969" }: { accent?: string }) {
   return (
     <g opacity=".65">
@@ -282,7 +325,7 @@ function VerseWorld() {
           strokeLinecap="round"
         />
         {["ن", "و", "ر", "ذ", "ك", "ر"].map((letter, index) => (
-          <g key={letter + index}>
+          <g key={letter + index} role="img" aria-label={`${letter} (${letterName(letter)})`}>
             <rect
               x={180 + index * 135}
               y="170"
@@ -303,6 +346,16 @@ function VerseWorld() {
               fill="#fff4cb"
             >
               {letter}
+            </text>
+            <text
+              x={225 + index * 135}
+              y="288"
+              textAnchor="middle"
+              fontSize="20"
+              fill="#fff4cb"
+              fillOpacity=".8"
+            >
+              {letterName(letter)}
             </text>
           </g>
         ))}
@@ -332,7 +385,7 @@ function QuizWorld() {
             strokeWidth="3"
           />
           {["أ", "ب", "ج", "د"].map((text, index) => (
-            <g key={text}>
+            <g key={text} role="img" aria-label={`${text} (${letterName(text)})`}>
               <rect
                 x={164 + index * 220}
                 y="198"
@@ -350,6 +403,16 @@ function QuizWorld() {
                 fill={index === 1 ? "#071721" : "#dff2ff"}
               >
                 {text}
+              </text>
+              <text
+                x={247 + index * 220}
+                y="288"
+                textAnchor="middle"
+                fontSize="20"
+                fill="#dff2ff"
+                fillOpacity=".8"
+              >
+                {letterName(text)}
               </text>
             </g>
           ))}

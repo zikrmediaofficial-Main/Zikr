@@ -139,8 +139,8 @@ assert.equal(
 );
 
 
-const memorizationActionSource = readFileSync("src/app/(ar)/memorization/actions.ts", "utf8");
-const memorizationRecorderSource = readFileSync("src/app/(ar)/memorization/voice-recorder.tsx", "utf8");
+const memorizationActionSource = readFileSync("src/app/(ar)/wird/memorization/actions.ts", "utf8");
+const memorizationRecorderSource = readFileSync("src/app/(ar)/wird/memorization/voice-recorder.tsx", "utf8");
 const memorizationConstantsSource = readFileSync("src/features/memorization/constants.ts", "utf8");
 const nextConfigSource = readFileSync("next.config.ts", "utf8");
 assert.match(memorizationActionSource, /if \(!hasAudio && !hasTarget && !hasExpected\)/,

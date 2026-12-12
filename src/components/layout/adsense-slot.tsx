@@ -40,7 +40,7 @@ export function AdSenseSlot({ isEnglish }: { isEnglish: boolean }) {
     if (
       !isWebRuntime ||
       !ADSENSE_CONFIGURED ||
-      !pathname?.startsWith("/articles/") ||
+      !pathname?.startsWith("/library/") ||
       !slotRef.current
     )
       return;

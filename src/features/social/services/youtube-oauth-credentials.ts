@@ -181,8 +181,13 @@ export async function getYouTubeRefreshToken(
 
 /**
  * Publishing uses a separately verified credential that explicitly includes
- * youtube.upload as well as channel/analytics read scopes. Analytics continues
- * using the read-only getter above; no video-delete scope is ever accepted.
+ * youtube.upload as well as channel/analytics read scopes.
+ *
+ * youtube.force-ssl is now part of the consent on purpose: the owner asked for
+ * control over what has already been published, and videos.delete needs it. It
+ * is the narrowest scope that allows a delete, so it is accepted here while the
+ * two broader channel scopes stay rejected. The consequence is real and stated
+ * in the panel: the stored refresh token can now delete videos on the channel.
  */
 const YOUTUBE_READ_SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
@@ -194,16 +199,22 @@ const YOUTUBE_UPLOAD_SCOPES = [
   ...YOUTUBE_READ_SCOPES,
 ] as const;
 
-const YOUTUBE_DELETE_CAPABLE_SCOPES = new Set([
+// youtube.force-ssl is the delete scope the owner asked for; the two broader
+// channel scopes stay refused because they grant far more than a video delete.
+const YOUTUBE_OVERBROAD_SCOPES = new Set([
   "https://www.googleapis.com/auth/youtube",
-  "https://www.googleapis.com/auth/youtube.force-ssl",
   "https://www.googleapis.com/auth/youtubepartner",
 ]);
+export const YOUTUBE_DELETE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl";
+
+export function hasYouTubeDeleteScope(scopes: readonly string[]): boolean {
+  return scopes.includes(YOUTUBE_DELETE_SCOPE);
+}
 
 export function hasYouTubeReadScopes(scopes: readonly string[]): boolean {
   return (
     YOUTUBE_READ_SCOPES.every(scope => scopes.includes(scope)) &&
-    !scopes.some(scope => YOUTUBE_DELETE_CAPABLE_SCOPES.has(scope))
+    !scopes.some(scope => YOUTUBE_OVERBROAD_SCOPES.has(scope))
   );
 }
 
@@ -220,8 +231,22 @@ function readVerifiedYouTubeAnalyticsToken(
 export function hasYouTubeUploadScopes(scopes: readonly string[]): boolean {
   return (
     YOUTUBE_UPLOAD_SCOPES.every(scope => scopes.includes(scope)) &&
-    !scopes.some(scope => YOUTUBE_DELETE_CAPABLE_SCOPES.has(scope))
+    !scopes.some(scope => YOUTUBE_OVERBROAD_SCOPES.has(scope))
   );
+}
+
+export async function readStoredYouTubeDeleteScope(): Promise<boolean> {
+  // Reads the grant, not the token: the panel only needs to know whether the
+  // delete control can honestly be offered.
+  try {
+    const rows = await supabaseServerAdminRequest<StoredYouTubeOAuthCredential[]>(
+      "/rest/v1/youtube_oauth_credentials?provider=eq.youtube&select=granted_scopes&limit=1"
+    );
+    const scopes = Array.isArray(rows?.[0]?.granted_scopes) ? rows[0].granted_scopes! : [];
+    return hasYouTubeDeleteScope(scopes);
+  } catch {
+    return false;
+  }
 }
 
 type YouTubeCredentialRequest = <T>(path: string) => Promise<T>;
@@ -243,7 +268,7 @@ export async function readStoredYouTubeUploadRefreshToken(
   const scopes = Array.isArray(row.granted_scopes) ? row.granted_scopes : [];
   if (!hasYouTubeUploadScopes(scopes)) {
     throw new Error(
-      "Stored YouTube OAuth credential is missing the required upload/read scopes or includes a delete-capable scope."
+      "Stored YouTube OAuth credential is missing the required upload/read scopes or includes an over-broad channel scope."
     );
   }
   const token = row.refresh_token;

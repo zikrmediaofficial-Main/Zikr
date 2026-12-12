@@ -63,3 +63,33 @@ export function repairPublishedDescription(input: {
     duplicateLinksRemoved,
   };
 }
+/**
+ * True when a queue row's caption still says something different from the
+ * description already on the video that row published.
+ *
+ * Why it exists: the repair job used to reconcile a row only when it also
+ * changed that video, and skipped a video that was already clean before the row
+ * was touched. So a video repaired by hand kept a stale row, and the next
+ * publish from that row printed the old caption again (SZp0o0zSZVI, 12
+ * December). The row is the caption source; it is reconciled to the video
+ * whether or not the video needed a change.
+ *
+ * Trailing whitespace and the final newline a provider strips are not a
+ * difference worth a write.
+ */
+export function rowNeedsReconcile(
+  rowBody: string | null | undefined,
+  liveDescription: string | null | undefined,
+): boolean {
+  return normalizeCaption(rowBody) !== normalizeCaption(liveDescription);
+}
+
+function normalizeCaption(value: string | null | undefined): string {
+  return (value ?? "")
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+$/g, ""))
+    .join("\n")
+    .replace(/\n+$/g, "")
+    .trim();
+}

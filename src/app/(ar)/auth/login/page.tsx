@@ -1,8 +1,10 @@
+import { DocumentLocale } from "@/components/layout/document-locale";
 import { LoginPage } from "@/features/auth/components/login-page";
 import { LanguageProvider } from "@/components/layout/language-provider";
 import { PRODUCTION_URL } from "@/lib/site";
 import { isEnglishPath } from "@/lib/i18n/paths";
 import { headers } from "next/headers";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 type LoginPageProps = {
@@ -18,6 +20,25 @@ type LoginPageProps = {
  * reader who follows "Sign in" from /en/favorites gets an English form and lands back on
  * /en/favorites afterwards, instead of an Arabic form on the way to an English page.
  */
+/**
+ * The login page sits in the Arabic tree, so its metadata comes from the auth layout and
+ * said «الحساب» even when the form inside was English: an English sign-in page with an
+ * Arabic tab title. Read the same next/lang the form reads and answer in that language.
+ */
+export async function generateMetadata({ searchParams }: LoginPageProps): Promise<Metadata> {
+  const params = searchParams ? await searchParams : {};
+  const lang = typeof params.lang === "string" ? params.lang : null;
+  const next = typeof params.next === "string" ? params.next : null;
+  const english = lang === "en" || (lang === null && isEnglishPath(next));
+  if (!english) {
+    return { title: "الحساب", description: "تسجيل الدخول وإنشاء حساب في منصة ZIKR." };
+  }
+  return {
+    title: "Sign in",
+    description: "Sign in to or create an account on ZIKR.",
+  };
+}
+
 export default async function Page({ searchParams }: LoginPageProps) {
   const params = searchParams ? await searchParams : {};
   const requestHeaders = await headers();
@@ -49,6 +70,7 @@ export default async function Page({ searchParams }: LoginPageProps) {
 
   return (
     <LanguageProvider overrideLocale="en">
+      <DocumentLocale locale="en" />
       <LoginPage />
     </LanguageProvider>
   );

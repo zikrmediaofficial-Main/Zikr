@@ -306,7 +306,9 @@ const canonicalOrigin = (() => {
   return match ? match[1] : null;
 })();
 if (!canonicalOrigin) failures.push('src/lib/site.ts must declare CUSTOM_DOMAIN_URL');
-else if (capacitorConfig.server?.url !== canonicalOrigin) failures.push(`Capacitor server URL drift detected: expected ${canonicalOrigin}`);
+// The native app ships its own bundle and must not load the website; a server.url
+// here is the drift now, not the absence of one.
+else if (capacitorConfig.server?.url) failures.push("Capacitor server URL must be absent: the app ships its own bundle in mobile-shell, not the site");
 
 const androidManifest = read('android/app/src/main/AndroidManifest.xml');
 for (const token of [

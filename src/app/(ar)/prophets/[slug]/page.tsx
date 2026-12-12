@@ -138,7 +138,7 @@ export default async function ProphetDetailPage({
               className="rounded-2xl border border-brand-gold/20 bg-brand-gold/5 p-6"
             >
               <h2 id="prophet-summary" className="text-lg font-bold text-brand-gold">
-                نبذة
+                {t(isEnglish ? "en" : "ar", "prophets.page.profile")}
               </h2>
               <p className="mt-3 text-base leading-9 text-brand-emeraldDeep/85">
                 {isEnglish ? prophet.bioEn : prophet.bioAr}

@@ -1,21 +1,24 @@
 import { t } from "@/lib/i18n/messages";
-import { LocaleLink as Link } from "@/components/layout/locale-link";
 import type { Metadata } from "next";
-import { Container } from "@/components/ui/container";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { pageMetadata } from "@/lib/site";
 import { getUpcomingOccasionsState, relatedHref } from "@/features/occasions/services/occasions";
+import { RamadanPage } from "@/features/ramadan/components/ramadan-page";
 
-// Static content: nothing here depends on the visitor, so it prerenders at build.
-// The season rows come from the occasions catalogue, which is read through the admin
-// Supabase client. The build has no service-role key, so prerendering this page baked an
-// empty season and told visitors nothing was scheduled. Read it at request time instead.
+// The section is the reader's own month: the governorate, the khatmah progress and
+// the timings all come from the device, and the season rows come from the occasions
+// catalogue, which is read through the admin Supabase client. The build has no
+// service-role key, so prerendering this page baked an empty season and told
+// visitors nothing was scheduled. Read it at request time instead.
 export const dynamic = "force-dynamic";
 
 /**
- * The Ramadan season page is the occasions catalogue seen through one lens: the same rows,
- * the same resolved dates and the same linked material, grouped in the order a reader meets
- * them. It adds no claims of its own beyond the dates, so nothing here needs separate review.
+ * The Ramadan section.
+ *
+ * The season rows are the occasions catalogue seen through one lens: the same
+ * rows, the same resolved dates and the same linked material, grouped in the order
+ * a reader meets them. Everything else on the page is the reader's own: their
+ * governorate's times, their khatmah marks, the station that plays while they read.
  */
 const SEASON_SLUGS = [
   "mid-shaban",
@@ -42,111 +45,39 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-function dateLabel(isoDate: string, isEnglish: boolean): string {
-  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString(isEnglish ? "en-GB" : "ar-EG", {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-
-function awayLabel(days: number, isEnglish: boolean): string {
-  if (days === 0) return t(isEnglish ? "en" : "ar", "ramadan.page.today");
-  if (days === 1) return t(isEnglish ? "en" : "ar", "ramadan.page.tomorrow");
-  return isEnglish ? `In ${days} days` : `بعد ${days} يومًا`;
-}
-
-export default async function RamadanPage() {
+export default async function RamadanRoute() {
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
   const catalogue = await getUpcomingOccasionsState();
   const occasions = catalogue.ok ? catalogue.occasions : [];
-  const bySlug = new Map(occasions.map(occasion => [occasion.slug, occasion]));
-  const season = SEASON_SLUGS.map(slug => bySlug.get(slug)).filter(
+  const bySlug = new Map(occasions.map((occasion) => [occasion.slug, occasion]));
+  const season = SEASON_SLUGS.map((slug) => bySlug.get(slug)).filter(
     (occasion): occasion is NonNullable<typeof occasion> => Boolean(occasion),
   );
   const ramadan = bySlug.get("ramadan");
 
+  const seasonRows = season.map((occasion) => ({
+    id: occasion.id,
+    slug: occasion.slug,
+    titleAr: occasion.titleAr,
+    titleEn: occasion.titleEn ?? "",
+    date: occasion.date,
+    daysAway: occasion.daysAway,
+    links: occasion.related
+      .map((relation) => {
+        const href = relatedHref(relation.type, relation.slug);
+        if (!href) return null;
+        const label = TYPE_LABELS[relation.type]?.[isEnglish ? "en" : "ar"] ?? relation.type;
+        return { label, href };
+      })
+      .filter((link): link is { label: string; href: string } => Boolean(link)),
+  }));
+
   return (
-    <Container className="py-12 space-y-8 max-w-4xl" dir={isEnglish ? "ltr" : "rtl"}>
-      <header className="space-y-3 text-center">
-        <h1 className="text-3xl font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "ramadan.page.ramadan")}</h1>
-        {ramadan ? (
-          <p className="text-sm leading-7 text-brand-cream/70">
-            {isEnglish
-              ? `Ramadan begins on ${dateLabel(ramadan.date, true)}, ${awayLabel(ramadan.daysAway, true).toLowerCase()}. Dates follow the Umm al-Qura calendar and may shift with the sighting.`
-              : `يبدأ رمضان في ${dateLabel(ramadan.date, false)}، ${awayLabel(ramadan.daysAway, false)}. التواريخ على تقويم أم القرى وقد تتغير بحسب الرؤية.`}
-          </p>
-        ) : !catalogue.ok ? (
-          <p className="text-sm leading-7 text-brand-cream/70">
-            {t(isEnglish ? "en" : "ar", "ramadan.page.the-ramadan-dates-could-not-be-loaded-just")}
-          </p>
-        ) : (
-          <p className="text-sm leading-7 text-brand-cream/70">
-            {t(isEnglish ? "en" : "ar", "ramadan.page.the-ramadan-dates-for-this-year-are-not-pu")}
-          </p>
-        )}
-      </header>
-
-      {!catalogue.ok ? (
-        <p className="rounded-3xl border border-brand-gold/15 bg-black/20 p-6 text-center text-sm text-brand-cream/60">
-          {t(isEnglish ? "en" : "ar", "ramadan.page.the-season-schedule-could-not-be-loaded-ju")}
-        </p>
-      ) : season.length === 0 ? (
-        <p className="rounded-3xl border border-brand-gold/15 bg-black/20 p-6 text-center text-sm text-brand-cream/60">
-          {t(isEnglish ? "en" : "ar", "ramadan.page.nothing-is-scheduled-yet")}
-        </p>
-      ) : (
-        <ul className="space-y-4">
-          {season.map(occasion => (
-            <li
-              key={occasion.id}
-              id={occasion.slug}
-              className="scroll-mt-24 rounded-3xl border border-brand-gold/15 bg-black/20 p-5"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-xl font-bold text-brand-gold">
-                  {isEnglish ? occasion.titleEn || occasion.titleAr : occasion.titleAr}
-                </h2>
-                <p className="text-xs text-brand-cream/50">
-                  {dateLabel(occasion.date, isEnglish)} · {awayLabel(occasion.daysAway, isEnglish)}
-                </p>
-              </div>
-
-              {occasion.descriptionAr ? (
-                <p className="mt-2 text-sm leading-7 text-brand-cream/70">{occasion.descriptionAr}</p>
-              ) : null}
-
-              {occasion.related.length > 0 ? (
-                <ul className="mt-3 flex flex-wrap gap-2">
-                  {occasion.related.map(relation => {
-                    const href = relatedHref(relation.type, relation.slug);
-                    if (!href) return null;
-                    const label = TYPE_LABELS[relation.type]?.[isEnglish ? "en" : "ar"] ?? relation.type;
-                    return (
-                      <li key={`${relation.type}-${relation.slug}`}>
-                        <Link
-                          href={href}
-                          className="rounded-full border border-brand-gold/25 px-3 py-1 text-xs text-brand-gold hover:bg-brand-gold/10"
-                        >
-                          {label}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <p className="text-center text-xs text-brand-cream/40">
-        <Link className="text-brand-gold" href="/occasions">
-          {t(isEnglish ? "en" : "ar", "ramadan.page.all-occasions-and-holidays")}
-        </Link>
-      </p>
-    </Container>
+    <RamadanPage
+      ramadanStartDate={ramadan?.date ?? null}
+      seasonRows={seasonRows}
+      seasonError={!catalogue.ok}
+    />
   );
 }
