@@ -84,7 +84,7 @@ export function DetailShell({
       <header className="hero-dark border-b border-brand-gold/20 bg-[#0E4B45] text-[#f7f1e3]">
         <Container className="max-w-4xl">
           <div className="py-8 sm:py-10">
-            <p className="text-[11px] font-semibold tracking-[0.16em] text-brand-gold/75">
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-brand-gold">
               <Link href={sectionHrefResolved} className="hover:text-brand-gold">
                 {sectionLabel}
               </Link>
