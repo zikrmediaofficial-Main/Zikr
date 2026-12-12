@@ -20,6 +20,7 @@ import { getServerEnv } from "@/lib/env";
 import { canonicalPublicOrigin } from "@/lib/site";
 import { withPublicUrl } from "@/features/social/services/publish-link";
 import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
+import { describeCaptionDrift } from "@/features/social/services/published-caption-drift";
 import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtube-video-disclosure";
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
@@ -620,6 +621,59 @@ async function getYouTubeVideoDisclosure(item: SocialPublishQueueItem): Promise<
   });
 }
 
+/**
+ * The video this row published before, if it published one. A row that has never
+ * published has no description to compare against, so it is never checked.
+ */
+function priorPublishedYoutubeId(metadata: Record<string, unknown> | null): string | null {
+  const results = normalizeSocialPlatformResults(metadata?.platformResults);
+  const youtube = results.youtube as Record<string, unknown> | undefined;
+  const remoteId = youtube?.remoteId;
+  return typeof remoteId === "string" && remoteId.trim() ? remoteId.trim() : null;
+}
+
+/**
+ * The description already on a published video, or null when it cannot be read.
+ *
+ * A guard that cannot read must not block every publish in the queue, so an
+ * unreadable description is reported and the publish continues: the case this
+ * exists for is a stale row overwriting a corrected caption, not a provider
+ * outage.
+ */
+async function readPublishedYoutubeDescription(
+  videoId: string,
+  clientId: string,
+  clientSecret: string,
+  refreshToken: string,
+): Promise<string | null> {
+  try {
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+    if (!tokenResponse.ok) return null;
+    const token = (await tokenResponse.json()) as { access_token?: string };
+    if (!token.access_token) return null;
+    const response = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${encodeURIComponent(videoId)}`,
+      { headers: { Authorization: `Bearer ${token.access_token}` } },
+    );
+    if (!response.ok) return null;
+    const body = (await response.json()) as { items?: Array<{ snippet?: { description?: string } }> };
+    const description = body.items?.[0]?.snippet?.description;
+    return typeof description === "string" ? description : null;
+  } catch (error) {
+    console.error("[social-publishing] Could not read the published caption for drift check:", videoId, error);
+    return null;
+  }
+}
+
 async function publishYoutubeItem(
   item: SocialPublishQueueItem,
 ): Promise<string | { remoteId: string; thumbnail: { set: boolean; error?: string } | null } | null> {
@@ -629,6 +683,20 @@ async function publishYoutubeItem(
   const refreshToken = await getYouTubeUploadRefreshToken();
   if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !refreshToken) {
     throw new Error("YouTube OAuth is not configured: YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET and a stored credential with youtube.upload, youtube.readonly and yt-analytics.readonly scopes are required.");
+  }
+  const caption = withPublicUrl(item.body, publicUrl(item));
+  const priorVideoId = priorPublishedYoutubeId(item.metadata);
+  if (priorVideoId) {
+    const liveDescription = await readPublishedYoutubeDescription(
+      priorVideoId,
+      env.YOUTUBE_CLIENT_ID,
+      env.YOUTUBE_CLIENT_SECRET,
+      refreshToken,
+    );
+    if (liveDescription !== null) {
+      const drift = describeCaptionDrift(caption, liveDescription);
+      if (drift.drift) throw new Error(drift.message);
+    }
   }
   const disclosure = await getYouTubeVideoDisclosure(item);
   const cover = typeof item.image_url === "string" && item.image_url.trim()
@@ -642,7 +710,7 @@ async function publishYoutubeItem(
     item.id,
     {
       title: item.title,
-      description: withPublicUrl(item.body, publicUrl(item)),
+      description: caption,
       tags: [
         "zikr",
         "islamic",
