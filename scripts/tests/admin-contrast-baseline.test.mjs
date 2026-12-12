@@ -48,6 +48,37 @@ const themeAttributeUsers = ["src/app", "src/features/admin", "src/components"]
     return out;
   });
 assert.deepEqual(themeAttributeUsers, [], "a data-theme attribute means a second theme exists and the baseline must be re-measured");
+
+// The scope is the answer to "which admin screens are measured?": every route the panel
+// can show, with the ones actually measured marked. A screen cannot be quietly omitted,
+// and the scope cannot claim a capture the baseline does not hold.
+const scope = JSON.parse(read("scripts/contrast-admin-scope.json"));
+assert.equal(scope.theme, "light", "the scope must declare the theme it measured");
+const navigationSource = read("src/features/admin/config/navigation.ts");
+const navigationHrefs = [...navigationSource.matchAll(/href:\s*"([^"]+)"/g)].map((match) => match[1]);
+assert.deepEqual(
+  scope.routes.map((route) => route.href).sort(),
+  [...new Set(navigationHrefs)].sort(),
+  "the contrast scope must name every admin route and nothing else; regenerate with scripts/generate-admin-contrast-scope.ts",
+);
+for (const route of scope.routes) {
+  assert.equal(route.theme, "light", `${route.href} must record the theme it was measured in`);
+  const measuredEntries = baseline.pages[route.href];
+  if (route.captured) {
+    assert.ok(
+      Array.isArray(measuredEntries) && measuredEntries.length > 0,
+      `${route.href} is marked captured but the baseline holds no measurement for it`,
+    );
+  } else if (measuredEntries) {
+    assert.fail(`${route.href} has measurements in the baseline but is marked uncaptured`);
+  }
+}
+assert.equal(
+  scope.measured,
+  scope.routes.filter((route) => route.captured).length,
+  "the scope's measured count must match its own rows",
+);
+assert.ok(scope.measured >= 1, "at least one admin screen must be measured; the scope is not a plan without a first capture");
 assert.ok(baseline.pages && Object.keys(baseline.pages).length > 0, "the admin baseline must name at least one screen");
 
 const health = baseline.pages["/admin/health"];

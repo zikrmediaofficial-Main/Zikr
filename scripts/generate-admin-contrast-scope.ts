@@ -1,0 +1,33 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { ADMIN_NAVIGATION } from "../src/features/admin/config/navigation";
+
+// A screen counts as measured only when scripts/contrast-admin-baseline.json holds
+// measured entries for it; the scope cannot claim a capture the baseline does not have.
+const baseline = JSON.parse(readFileSync("scripts/contrast-admin-baseline.json", "utf8")) as {
+  pages: Record<string, unknown[]>;
+};
+
+// The contrast sweep measures anonymous pages only, so no admin screen has ever been in
+// its scope. This file is the scope: every admin route the panel can show, with whether a
+// signed-in screenshot has been measured yet. A screen cannot be quietly left out, and a
+// screen marked captured must appear in the baseline.
+const routes = ADMIN_NAVIGATION.flatMap((group) =>
+  group.items.map((item) => ({
+    href: item.href,
+    section: group.label,
+    label: item.label,
+    theme: "light" as const,
+    captured: (baseline.pages[item.href]?.length ?? 0) > 0,
+  })),
+);
+
+const scope = {
+  theme: "light",
+  note:
+    "The admin has one theme, not two: globals.css declares color-scheme: light, .admin-surface paints on --paper-sunk, there is no prefers-color-scheme rule and no data-theme attribute under src, and the admin chrome has no theme control. A signed-in screenshot is required per screen because every admin route answers the login page to an anonymous visitor, so contrast-sweep.mjs cannot reach them; scripts/contrast-admin-check.mjs measures a screenshot plus the boxes the page reported.",
+  measured: routes.filter((route) => route.captured).length,
+  routes,
+};
+
+writeFileSync("scripts/contrast-admin-scope.json", JSON.stringify(scope, null, 2) + "\n");
+console.log(`scope: ${routes.length} admin screens, ${routes.filter((route) => route.captured).length} measured`);
