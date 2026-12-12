@@ -11,6 +11,8 @@ import { getFacebookPageCredentials } from "@/features/social/services/facebook-
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
+import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
+import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
 import {
   buildDueSocialQueueClaimFilter,
@@ -140,6 +142,14 @@ async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promi
   if (item.metadata?.sourceMediaMissing === true) return false;
   if (!isVideoContentType(item.content_type)) return true;
   if (!item.content_id || !item.video_url) return false;
+  const manual = await verifyManualEpisodeApproval(item.metadata ?? null, item.video_url);
+  if (manual.ok) {
+    console.log("[social-publishing] Handmade episode approved for publishing by", manual.approval.approver, "at", manual.approval.approvedAt, "item", item.id);
+    return true;
+  }
+  if (item.metadata?.manualEpisodeApproval !== undefined) {
+    console.error("[social-publishing] Manual episode approval rejected:", manual.ok ? "ok" : manual.reason, "item", item.id);
+  }
   try {
     const rows = await supabaseServerAdminRequest<Array<{ status: string; category: string; video_url: string | null; source_hash: string | null; content_hash: string | null; template_version: string | null; content: unknown }>>(
       '/rest/v1/video_generation_requests?id=eq.' + encodeURIComponent(item.content_id) + '&select=status,category,video_url,source_hash,content_hash,template_version,content&limit=1',
@@ -612,6 +622,8 @@ async function publishYoutubeItem(
     : typeof (item.metadata as Record<string, unknown> | undefined)?.coverUrl === "string"
       ? String((item.metadata as Record<string, unknown>).coverUrl).trim()
       : null;
+  const manualApproval = readManualEpisodeApproval(item.metadata ?? null);
+  const requestedPrivacy = manualApproval.ok ? manualApproval.approval.privacyStatus ?? undefined : undefined;
   return publishToYoutube(
     item.id,
     {
@@ -626,7 +638,11 @@ async function publishYoutubeItem(
       isShort: item.metadata?.videoFormat !== "horizontal",
     },
     mediaUrl,
-    { ...disclosure, thumbnailUrl: cover },
+    {
+      ...disclosure,
+      thumbnailUrl: cover,
+      privacyStatus: requestedPrivacy,
+    },
   );
 }
 
@@ -1203,6 +1219,18 @@ export async function processSocialPublishItem(
       },
     }, claimLease);
     return updated ? "failed" : "deferred";
+  }
+  const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? []);
+  if (claimedPlatforms.defaulted) {
+    item.target_platforms = claimedPlatforms.platforms;
+    item.metadata = {
+      ...(item.metadata ?? {}),
+      [TARGET_PLATFORMS_DEFAULTED_KEY]: {
+        at: new Date().toISOString(),
+        from: targetValidation.platforms,
+        to: claimedPlatforms.platforms,
+      },
+    };
   }
   if (!(await hasVideoApprovalForQueueItem(item))) {
     const updated = await markQueueItem(item.id, "queued", {

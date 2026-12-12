@@ -197,7 +197,9 @@ const browser = await chromium.launch();
 // axe-core refuses a page created straight off the browser, and a context is what a session
 // cookie needs anyway, so the sweep opens one context and one page inside it.
 const context = await browser.newContext({ viewport: { width: WIDTH, height: SLICE }, deviceScaleFactor: 1 });
-const page = await context.newPage();
+let page = await context.newPage();
+const ATTEMPTS = 4;
+const RETRY_BACKOFF_MS = 1_000;
 const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
 let measured = 0;
@@ -294,7 +296,7 @@ for (const path of PAGES) {
   };
   let stamped;
   let lastError = null;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     try {
       stamped = await loadPage();
       lastError = null;
@@ -304,10 +306,15 @@ for (const path of PAGES) {
       // A refusal is not a flake: retrying a 429 three times is how a sweep becomes the load
       // that produced the 429. One attempt, then it is recorded as refused.
       if (error.refused) break;
-      if (attempt === 3) break;
-      console.warn(`[contrast] ${path}: ${error.message}; settling the page and retrying (${attempt} of 2 retries)`);
-      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
-      await page.waitForTimeout(800);
+      if (attempt === ATTEMPTS) break;
+      // A fresh page in a fresh context is a fresh connection: reusing the one that just failed
+      // keeps whatever the edge did to it, which is what turned one bad socket into a rolled-back
+      // deploy. Backoff doubles, so a busy edge gets a moment before the next attempt.
+      console.warn(`[contrast] ${path}: ${error.message}; retrying on a fresh connection (${attempt} of ${ATTEMPTS - 1} retries)`);
+      const delay = RETRY_BACKOFF_MS * 2 ** (attempt - 1);
+      await page.waitForTimeout(delay);
+      await page.close().catch(() => {});
+      page = await context.newPage();
     }
   }
   if (!stamped) {
@@ -324,7 +331,7 @@ for (const path of PAGES) {
     console.warn(
       lastError?.refused
         ? `[contrast] ${path}: refused by the host (${reason}); not measured`
-        : `[contrast] ${path}: unmeasured after three attempts (${reason})`,
+        : `[contrast] ${path}: unmeasured after ${ATTEMPTS} attempts on fresh connections (${reason})`,
     );
     continue;
   }
