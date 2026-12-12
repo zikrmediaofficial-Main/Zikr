@@ -48,7 +48,7 @@ const base = (
   args.find((arg) => arg.startsWith("http")) ??
   process.env.LOAD_CHECK_BASE_URL ??
   process.env.PRODUCTION_URL ??
-  "https://zikr.mediaofficial.workers.dev"
+  "https://zikrmediaofficial.dpdns.org"
 ).replace(/\/$/, "");
 
 const flag = (name, fallback) => {
