@@ -7,6 +7,8 @@ import { getSiteSetting, getSectionVisibility, getSectionDisplayOrder } from '@/
 import { getArticles } from '@/features/articles/services/articles';
 import { FeaturedVideos } from '@/features/home/components/featured-videos';
 import { HomeInteractive, HomeEssentials } from '@/features/home/components/home-interactive';
+import { HomePersonal } from '@/features/home/components/home-personal';
+import { CARD_PAPER, CARD_DARK, CHIP } from '@/features/home/components/card-grammar';
 import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
 import { resolveIcon as resolveCatalogIcon } from '@/components/ui/icon-registry';
 import type { LucideIcon } from 'lucide-react';
@@ -42,14 +44,6 @@ export const revalidate = false;
  * first screen without a single concrete word about what the site holds.
  */
 
-const CARD_PAPER =
-  'group flex flex-col rounded-2xl border border-brand-gold/20 bg-white/75 p-4 text-start shadow-[0_1px_0_rgba(255,255,255,.7)_inset,0_12px_32px_-22px_rgba(7,46,42,.35)] transition duration-200 hover:-translate-y-0.5 hover:border-brand-gold/45 hover:shadow-[0_18px_40px_-22px_rgba(7,46,42,.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold motion-reduce:transform-none motion-reduce:transition-none';
-
-const CARD_DARK =
-  'group flex flex-col rounded-2xl border border-white/10 bg-white/[.05] p-4 text-start transition duration-200 hover:-translate-y-0.5 hover:border-brand-gold/40 hover:bg-white/[.08] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold motion-reduce:transform-none motion-reduce:transition-none';
-
-const CHIP =
-  'flex min-w-0 items-center gap-2 rounded-xl border border-brand-gold/18 bg-white/60 px-3 py-2.5 text-xs font-semibold text-[#3d4a45] transition duration-200 hover:border-brand-gold/45 hover:bg-white hover:text-brand-gold motion-reduce:transition-none';
 
 const DAILY_TOOLS = [
   { href: '/wird', ar: 'الورد اليومي', en: 'Daily Wird', icon: 'Sun', text: 'خطة بسيطة للقراءة والذكر والاستمرارية.', textEn: 'Build a steady reading and remembrance routine.' },
@@ -318,6 +312,8 @@ export default async function HomePage() {
 
 
       <HomeEssentials locale={isEnglish ? 'en' : 'ar'} />
+
+      <HomePersonal locale={isEnglish ? 'en' : 'ar'} />
 
       <main>
         {/* 2. Today: the verse and the prayer times were three separate blocks
