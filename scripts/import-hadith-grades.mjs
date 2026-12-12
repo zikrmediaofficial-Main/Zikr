@@ -28,6 +28,9 @@ const EDITION_BASE = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editi
 export const PLACEHOLDER_AR = "غير مذكور في سجل المصدر";
 export const PLACEHOLDER_EN = "Not provided in source dataset";
 
+/** Rows per PATCH. Small enough that a set-based update stays far inside the statement timeout. */
+const GRADE_WRITE_CHUNK = 40;
+
 const GRADE_AR = new Map(
   Object.entries({
     "sahih": "صحيح",
@@ -481,7 +484,7 @@ async function apply(book) {
     if (typeof hadith.hadithnumber === "number") byNumber.set(String(hadith.hadithnumber), hadith);
   }
   const rows = await supabaseGetAll(
-    `/hadiths?select=id,hadith_number,text_ar,grade_ar&book_id=eq.${BOOK_IDS[book]}&published=eq.true&order=id.asc`,
+    `/hadiths?select=id,hadith_number,text_ar,grade_ar,grade_en&book_id=eq.${BOOK_IDS[book]}&published=eq.true&order=id.asc`,
   );
   const untranslated = new Set();
   const updates = [];
@@ -507,6 +510,8 @@ async function apply(book) {
     }
     updates.push({
       id: row.id,
+      before_ar: row.grade_ar ?? null,
+      before_en: row.grade_en ?? null,
       grade_ar: formatGrades(source.grades, untranslated),
       grade_en: (source.grades ?? [])
         .filter((entry) => entry?.grade?.trim())
@@ -514,31 +519,45 @@ async function apply(book) {
         .join(" · "),
     });
   }
-  // One small statement per row, eight in flight. A batched statement over hundreds of rows runs
-  // past the database's statement timeout on this table; a single row never does.
+  // One statement per distinct grading, not one per row.
+  //
+  // Until now every row was its own PATCH: 36,150 of them in three days, and the database
+  // paid 678 MB of WAL for them. Each of those updates rewrote eight indexes and none was
+  // ever HOT, so a 4 KB row cost 13.9 KB of WAL. Grouping the rows by the value pair they
+  // are being given turns thousands of single-row transactions into a few dozen set-based
+  // updates, and a row that already holds the value is not written at all, so re-running a
+  // pass that changed nothing writes nothing.
+  const changed = updates.filter(
+    (update) => update.grade_ar !== update.before_ar || update.grade_en !== update.before_en,
+  );
+  const unchanged = updates.length - changed.length;
+  const groups = new Map();
+  for (const update of changed) {
+    const key = JSON.stringify([update.grade_ar, update.grade_en]);
+    const bucket = groups.get(key) ?? [];
+    bucket.push(update.id);
+    groups.set(key, bucket);
+  }
+
   let written = 0;
-  let cursor = 0;
-  const workers = Array.from({ length: 8 }, async () => {
-    for (;;) {
-      const index = cursor;
-      cursor += 1;
-      if (index >= updates.length) return;
-      const update = updates[index];
+  for (const [key, ids] of groups) {
+    const [grade_ar, grade_en] = JSON.parse(key);
+    for (let index = 0; index < ids.length; index += GRADE_WRITE_CHUNK) {
+      const chunk = ids.slice(index, index + GRADE_WRITE_CHUNK);
       for (let attempt = 1; ; attempt += 1) {
         try {
-          await supabasePatch(`/hadiths?id=eq.${update.id}`, { grade_ar: update.grade_ar, grade_en: update.grade_en });
+          await supabasePatch(`/hadiths?id=in.(${chunk.join(",")})`, { grade_ar, grade_en });
           break;
         } catch (error) {
           if (attempt >= 4) throw error;
           await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
         }
       }
-      written += 1;
-      if (written % 500 === 0) console.error(`[${book}] written ${written}/${updates.length}`);
+      written += chunk.length;
+      if (written % 500 < GRADE_WRITE_CHUNK) console.error(`[${book}] written ${written}/${changed.length}`);
     }
-  });
-  await Promise.all(workers);
-  return { book, mode: "per-hadith", written, skipped, untranslated: [...untranslated] };
+  }
+  return { book, mode: "per-hadith", written, unchanged, skipped, untranslated: [...untranslated] };
 }
 
 const reports = [];
