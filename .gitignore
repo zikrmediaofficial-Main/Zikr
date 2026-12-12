@@ -132,3 +132,6 @@ vendor/
 .backups/
 .open-next/
 .wrangler/
+
+# Built by scripts/build-app-pack.mjs into the APK; not a source file.
+mobile-shell/data/

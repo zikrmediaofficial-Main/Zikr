@@ -75,6 +75,12 @@ jobs:
       - name: Install dependencies for the Capacitor copy
         run: pnpm install --frozen-lockfile
 
+      # The app carries its own library: the pack is generated from the public
+      # offline snapshot and copied into the bundle by the Capacitor sync below.
+      # Without this step the app would ship without the Quran and hadith data.
+      - name: Build the in-app data pack
+        run: node scripts/build-app-pack.mjs
+
       - name: Sync the mobile shell and native plugins into the Android project
         # copy is not enough: the Gradle build evaluates capacitor.build.gradle, which reads
         # android/capacitor-cordova-android-plugins/cordova.variables.gradle, and only a sync
