@@ -1,6 +1,6 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
-import { getRequestLocale } from "@/lib/i18n/server";
+import { readRequestLocaleSlot } from "@/lib/i18n/locale-slot";
 
 /**
  * One detail page, on the same system as the section pages.
@@ -15,7 +15,7 @@ import { getRequestLocale } from "@/lib/i18n/server";
  * item (date, place, category). Everything else on the page is the caller's body,
  * on cream paper.
  */
-export async function DetailShell({
+export function DetailShell({
   isEnglish,
   sectionHref,
   sectionLabel,
@@ -42,7 +42,10 @@ export async function DetailShell({
   facts?: string[];
   children: React.ReactNode;
 }) {
-  const english = isEnglish ?? (await getRequestLocale()) === "en";
+  // The locale comes from the per-request slot rather than the server-only reader: this shell is
+  // rendered from client components too, and importing the reader into a client bundle fails the
+  // build. The English tree sets the slot before rendering; a client page passes isEnglish itself.
+  const english = isEnglish ?? readRequestLocaleSlot() === "en";
   const homeHref = english ? "/en" : "/";
   const sectionsHref = english ? "/en/sections" : "/sections";
   const sectionHrefResolved = english ? `/en${sectionHref}` : sectionHref;
