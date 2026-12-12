@@ -4,6 +4,8 @@ import {
   SPEC_CHARACTER_ZONE,
   checkCompositionAgainstSpec,
   captionBlockInSpec,
+  cornerMarkBox,
+  markAvoidsContent,
   panelIntersectsFace,
   shotDurationInSpec,
 } from "../../src/features/videos/services/video-production-spec";
@@ -52,3 +54,17 @@ assert.ok(brokenViolations.some((violation) => violation.rule === "character-zon
 assert.ok(brokenViolations.some((violation) => violation.rule === "text-band"));
 
 console.log("video-production-spec: all seven compositions satisfy the spec, and the spec refuses what leaves it");
+
+// The brand mark is placed by the template and checked, not trusted: it must clear both the caption
+// band and the text panel, or the render fails rather than shipping a mark over the words.
+const mark = cornerMarkBox();
+assert.deepEqual(markAvoidsContent(mark, { caption: { x: 0.11, y: 0.831, width: 0.78, height: 0.05 } }), { ok: true });
+// It clears the recited panel in the preset's own geometry, and would fail if it were placed there.
+assert.equal(markAvoidsContent(mark, { panel: { x: quran.panelX, y: quran.panelY, width: quran.panelWidth, height: quran.panelHeight } }).ok, true);
+assert.equal(
+  markAvoidsContent({ x: quran.panelX, y: quran.panelY, width: 0.06, height: 0.06 }, { panel: { x: quran.panelX, y: quran.panelY, width: quran.panelWidth, height: quran.panelHeight } }).collision,
+  "text panel",
+);
+const bad = markAvoidsContent({ x: 0.1, y: 0.83, width: 0.06, height: 0.06 }, { caption: { x: 0.11, y: 0.831, width: 0.78, height: 0.05 } });
+assert.equal(bad.ok, false);
+assert.equal(bad.collision, "caption band");

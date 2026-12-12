@@ -164,3 +164,43 @@ export function captionBlockInSpec(box: { top: number; bottom: number; lines: nu
     box.bottom <= SPEC_CAPTION.maxY
   );
 }
+
+/**
+ * The brand mark, in the template rather than in each episode, so no film can ship without it.
+ *
+ * The corner mark is the star alone, at 6% of the frame width in the top corner, and it is checked
+ * against the caption band and the text panel rather than trusted: a mark that lands on the words
+ * is worse than no mark, and the failure has to be a failed render rather than a reviewer's catch.
+ */
+export const SPEC_CORNER_MARK = {
+  // The reversed mark, because every field it sits on is dark: the standard mark's deep teal
+  // disappeared into the night scenes, which is the difference between a mark and a decoration.
+  asset: "public/branding/zikr-mark-reversed.svg",
+  widthFraction: 0.07,
+  marginFraction: 0.045,
+  corner: "top-left" as const,
+} as const;
+
+/** The end card carries the full lockup, reversed, on the night field. */
+export const SPEC_END_CARD_MARK = {
+  asset: "public/branding/zikr-logo-lockup-reversed.png",
+  widthFraction: 0.52,
+} as const;
+
+export type FrameBox = { x: number; y: number; width: number; height: number };
+
+/** The mark's box in frame fractions. */
+export function cornerMarkBox(): FrameBox {
+  const size = SPEC_CORNER_MARK.widthFraction;
+  const margin = SPEC_CORNER_MARK.marginFraction;
+  return { x: margin, y: margin, width: size, height: size };
+}
+
+/** Whether the mark is clear of the caption band and of the text panel. */
+export function markAvoidsContent(mark: FrameBox, content: { caption?: FrameBox; panel?: FrameBox }): { ok: boolean; collision?: string } {
+  const overlaps = (a: FrameBox, b: FrameBox) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  if (content.caption && overlaps(mark, content.caption)) return { ok: false, collision: "caption band" };
+  if (content.panel && overlaps(mark, content.panel)) return { ok: false, collision: "text panel" };
+  return { ok: true };
+}
