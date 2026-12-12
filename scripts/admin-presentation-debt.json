@@ -11,7 +11,6 @@
     "src/app/(ar)/admin/media/media-client.tsx",
     "src/app/(ar)/admin/omnis/database/page.tsx",
     "src/app/(ar)/admin/omnis/project/page.tsx",
-    "src/app/(ar)/admin/relations/page.tsx",
     "src/app/(ar)/admin/social/social-client.tsx",
     "src/app/(ar)/admin/sources/page.tsx",
     "src/features/admin/components/kids-content-manager.tsx",
