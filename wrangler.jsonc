@@ -14,7 +14,11 @@
     // prerender at build. These two settings say explicitly what should happen: the
     // asset layer answers a request it has a file for, and extensionless URLs map to
     // the .html file the extraction writes.
-    "run_worker_first": false,
+    // A list, not a boolean: the Worker runs first only for the API and the admin
+    // surface, and the asset layer answers everything else. The boolean `false` was
+    // inert here because the public hostname is a Workers Custom Domain, which sends
+    // every request into the Worker; this states the boundary the platform can act on.
+    "run_worker_first": ["/api/*", "/admin/*"],
     "html_handling": "auto-trailing-slash"
   },
   // The runtime env needs the project URL under its own name. Code that resolves secrets
