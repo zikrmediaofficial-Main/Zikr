@@ -6,6 +6,7 @@ import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/f
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
 import { aggregateHookStyleStats, chooseHookStyle, isHookExperimentEnabled, type HookExperimentInsightRow, type HookExperimentQueueRow, type HookExperimentRequestRow } from "../../src/features/videos/services/hook-experiment";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -2714,7 +2715,19 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
   };
 
   const temp = await mkdtemp(tmpdir() + "/zikr-template-video-");
-  const assPath = temp + "/captions.ass";
+  /**
+ * Where libass looks for caption fonts.
+ *
+ * The repo vendors Scheherazade New under public/fonts because the Quran captions
+ * need a font with the Uthmani glyphs; libass is given that directory and still
+ * finds the system fonts through fontconfig, so the non-Quran captions keep Noto.
+ */
+function resolveCaptionFontDir(): string {
+  const vendored = path.join(process.cwd(), "public", "fonts");
+  return existsSync(vendored) ? vendored : "/usr/share/fonts/truetype/noto";
+}
+
+const assPath = temp + "/captions.ass";
   const outputPath = temp + "/video.mp4";
   const audioPath = temp + "/narration.mp3";
   let aiVideoPath: string | null = null;
@@ -3168,7 +3181,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       "unsharp=5:5:0.25:5:5:0.0",
       "vignette=PI/5",
       ...motionFilters,
-      "subtitles=" + assPath + ":fontsdir=/usr/share/fonts/truetype/noto",
+      "subtitles=" + assPath + ":fontsdir=" + resolveCaptionFontDir(),
       "format=yuv420p",
     ].join(",");
     // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage

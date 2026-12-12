@@ -20,7 +20,7 @@ export const RAMADAN_CLIP_PRESET = {
     assetKey: "lantern-glow",
     defaultFormat: "vertical",
     motion: "slow",
-    fontPreset: "naskh",
+    fontPreset: "uthmani",
     palette: "gold",
     safeArea: "standard",
     captionStyle: "classic",
