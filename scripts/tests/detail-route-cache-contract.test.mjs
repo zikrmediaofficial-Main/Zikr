@@ -46,6 +46,10 @@ assert.ok(
   "the identity test must be a separate gate after the whitelist, not folded into it",
 );
 assert.ok(
+  source.includes("rest.length === 1 || rest.length === 2"),
+  "the hadith collection page (/hadith/<book>) must be cached as well as the hadith detail: it failed on every probe and it was still uncached after the detail routes started hitting",
+);
+assert.ok(
   source.includes("waitUntil") && source.includes(".catch("),
   "the store must be fire-and-forget and failure-tolerant: a refused put must not turn a working render into an error",
 );
