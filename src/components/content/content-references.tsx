@@ -26,11 +26,38 @@ function isReference(value: unknown): value is ContentReference {
   );
 }
 
+/**
+ * The references stored on a page, with the stored duplicates collapsed.
+ *
+ * Every prophet page repeats the same passages many times over: /prophets/musa stores 354
+ * rows for 12 distinct references, nuh 90 for 6, ibrahim 136 for 11. The passages themselves
+ * are right and every row links to a real passage, so nothing a reader follows is false, but
+ * a list of 354 rows where 12 are distinct is unusable, and it buries the two or three
+ * references a reader would actually want.
+ *
+ * The collapse happens here rather than in the stored rows: it fixes all 26 prophet pages at
+ * once, it is reversible, and it cannot damage production data. A row is the same row when it
+ * carries the same link, the same locator and the same title; two rows that differ in any of
+ * those are kept apart, because a different locator is a different passage.
+ */
 export function getContentReferences(metadata: unknown): ContentReference[] {
   if (!metadata || typeof metadata !== "object") return [];
   const references = (metadata as Record<string, unknown>).references;
   if (!Array.isArray(references)) return [];
-  return references.filter(isReference);
+  const seen = new Set<string>();
+  const unique: ContentReference[] = [];
+  for (const reference of references.filter(isReference)) {
+    const key = [
+      reference.url ?? "",
+      reference.locator_ar ?? reference.locator ?? "",
+      reference.title_ar,
+      reference.note_ar ?? "",
+    ].join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(reference);
+  }
+  return unique;
 }
 
 export function ContentReferences({
