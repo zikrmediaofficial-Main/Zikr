@@ -1,6 +1,6 @@
 {
- "migrationCount": 512,
- "latestMigration": "20261212020000_hadiths_source_picker_index",
+ "migrationCount": 513,
+ "latestMigration": "20261212060000_hadiths_book_page_index_and_unread_indexes",
  "tables": [
   {
    "table": "admin_audit_events",
