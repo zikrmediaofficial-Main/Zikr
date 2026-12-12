@@ -83,3 +83,11 @@ same thobe palette; the difference is the eyes, the hands and the head angle.
 2. Decide `/sections/mine`: a pose or deliberately none.
 3. Draw the two missing states: teaching (know) and listening in a band-sized grid pose if the existing one does not hold at 200px.
 4. Only then consider a full-body family for reading and listening, which needs a new render rather than a cut.
+
+## Decisions taken on this inventory (2026-12-13)
+
+- `/sections/mine`: no figure. A utility drawer with a person in it reads as a profile.
+- `/sections/know`: the teaching state gets drawn. One new pose, not a new character.
+- `/spiritual-ai`: the companion appears at avatar scale, fixed at the head of the conversation. Done: 44px on the cream disc, replacing the letter placeholder.
+- The shell keeps the zikr mark. His face is not the product mark.
+- `/audio` now carries the listening pose, and `/sections/listen` and `/sections/kids` carry theirs.
