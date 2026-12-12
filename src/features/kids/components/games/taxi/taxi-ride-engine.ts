@@ -28,6 +28,7 @@ import {
   createShadowTexture,
   createTaxiModel,
 } from "@/features/kids/components/games/taxi/taxi-art";
+import { TaxiAudio } from "@/features/kids/components/games/taxi/taxi-audio";
 import {
   buildCityGraph,
   CITY_DISTRICTS,
@@ -190,6 +191,7 @@ export class TaxiRideEngine {
   private passengerGroups = new Map<number, THREE.Group>();
   private hazardGroups = new Map<number, THREE.Group>();
   private stops: PassengerStop[] = [];
+  private readonly audio = new TaxiAudio();
   private hazards: Hazard[] = [];
   private readonly shadowTexture: THREE.Texture;
 
@@ -374,6 +376,7 @@ export class TaxiRideEngine {
   }
 
   start() {
+    this.audio.resume();
     if (this.started) return;
     this.started = true;
     this.lastFrame = performance.now();
@@ -402,6 +405,7 @@ export class TaxiRideEngine {
 
   setPaused(value: boolean) {
     this.paused = value;
+    this.audio.setPaused(value);
   }
 
   steer(direction: -1 | 1) {
@@ -409,6 +413,7 @@ export class TaxiRideEngine {
     const next = Math.max(0, Math.min(TAXI_LANES - 1, this.lane + direction)) as TaxiLane;
     if (next === this.lane) return;
     this.lane = next;
+    this.audio.horn();
     this.callbacks.onSound("move");
   }
 
@@ -424,6 +429,7 @@ export class TaxiRideEngine {
     this.activeStop = null;
     this.activeDestinationAt = 0;
     this.fareSeconds = 0;
+    this.audio.door();
     this.callbacks.onSound("success");
     const place = this.districtName(stop.destinationAt);
     this.say(
@@ -537,6 +543,7 @@ export class TaxiRideEngine {
         this.say("مرحلة أسرع. خُد بالك من الطريق.", "A faster stage. Keep watching the road.");
       }
       const speed = rideSpeed(this.plan, stage);
+      this.audio.setSpeed(speed / Math.max(1, this.plan.maxSpeed));
       this.travelled += speed * dt;
 
       const district = stageAt(this.travelled, this.plan);
@@ -648,6 +655,7 @@ export class TaxiRideEngine {
     this.activeStop = stop;
     this.activeDestinationAt = stop.destinationAt;
     this.fareStartedAt = this.time;
+    this.audio.door();
     this.callbacks.onSound("success");
     const place = this.districtName(stop.destinationAt);
     this.say(
@@ -760,6 +768,7 @@ export class TaxiRideEngine {
   }
 
   dispose() {
+    this.audio.dispose();
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
     this.resizeObserver?.disconnect();
