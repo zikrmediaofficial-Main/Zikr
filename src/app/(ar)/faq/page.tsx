@@ -93,7 +93,7 @@ const faqs = {
       items: [
         { q: 'Is my data kept?', a: 'We keep only the data needed to run the service. We do not sell your data to any third party. See the privacy policy.' },
         { q: 'Does the site work offline?', a: 'Some pages and files you have already saved can be opened through the offline features, while live data, your account and outside content need a connection. If saved content does not appear, open the site once with a connection and try again.' },
-        { q: 'How do I report a mistake in the content?', a: 'Write to us through the contact page, naming the section and the page where you found it, and we will fix it.' },
+        { q: 'How do I report a mistake in the content?', a: 'Write to us through the contact page, naming the section and the page where you found it, and we will fix it straight away.' },
       ],
     },
     {

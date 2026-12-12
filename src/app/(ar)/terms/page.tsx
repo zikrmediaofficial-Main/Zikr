@@ -88,7 +88,7 @@ const copy = {
       },
       {
         title: '5. Content you send us',
-        body: 'When you send content, a poem or a note, you confirm that you have the right to send it, that it does not infringe anyone else\'s rights, and that it contains no abuse and no personal information that is not needed. You keep your rights in the content you own, and you give the platform limited permission to store it, show it and run the features you asked for, and nothing more.',
+        body: 'When you send content, a poem or a note, you confirm that you have the right to send it, that it does not infringe anyone else\'s rights, and that it contains no abuse and no personal information that is not needed. You keep your rights in the content you own, and you give the platform limited permission to store it, show it and run the features you asked for.',
       },
       {
         title: '6. Advertising and outside services',
