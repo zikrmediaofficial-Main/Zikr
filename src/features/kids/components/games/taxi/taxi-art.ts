@@ -157,8 +157,10 @@ export const TAXI_YELLOW = 0xf2c14e;
 /** The Alexandria taxi: yellow body, cream roof, black wings, a lit sign on top. */
 export function createTaxiModel() {
   const body = new THREE.BoxGeometry(1.9, 0.62, 4.3);
-  const cabin = new THREE.BoxGeometry(1.6, 0.54, 1.95);
-  const glass = new THREE.BoxGeometry(1.68, 0.38, 1.8);
+  // The cabin is the roof band; the glass is longer and wider than it, so the
+  // windows show on all four sides instead of the roof reading as a white box.
+  const cabin = new THREE.BoxGeometry(1.58, 0.44, 1.9);
+  const glass = new THREE.BoxGeometry(1.7, 0.36, 2.06);
   const rearGlass = new THREE.BoxGeometry(1.42, 0.36, 0.1);
   const roofSign = new THREE.BoxGeometry(0.72, 0.22, 0.3);
   const signStripe = new THREE.BoxGeometry(0.74, 0.06, 0.32);
@@ -171,8 +173,8 @@ export function createTaxiModel() {
     { geometry: body, color: TAXI_YELLOW, matrix: at(0, 0.6, 0) },
     { geometry: stripe, color: 0x1d1f22, matrix: at(0.97, 0.72, 0) },
     { geometry: stripe, color: 0x1d1f22, matrix: at(-0.97, 0.72, 0) },
-    { geometry: cabin, color: 0xf7f0dc, matrix: at(0, 1.12, -0.1) },
-    { geometry: glass, color: 0x2f4a55, matrix: at(0, 1.14, -0.1) },
+    { geometry: cabin, color: 0xf7f0dc, matrix: at(0, 1.18, -0.1) },
+    { geometry: glass, color: 0x2f4a55, matrix: at(0, 1.12, -0.1) },
     { geometry: rearGlass, color: 0x24363d, matrix: at(0, 1.14, 0.9) },
     { geometry: roofSign, color: 0xfff4c2, matrix: at(0, 1.5, -0.1) },
     { geometry: signStripe, color: 0x2a6f8f, matrix: at(0, 1.5, -0.1) },
@@ -196,12 +198,16 @@ export function createTaxiModel() {
 
 export function createCarModel(color: number) {
   const body = new THREE.BoxGeometry(1.8, 0.7, 4.1);
+  const skirt = new THREE.BoxGeometry(1.84, 0.22, 4.14);
+  const roof = new THREE.BoxGeometry(1.62, 0.12, 1.8);
   const cabin = new THREE.BoxGeometry(1.66, 0.56, 1.9);
   const glass = new THREE.BoxGeometry(1.56, 0.38, 1.72);
   const wheel = new THREE.CylinderGeometry(0.31, 0.31, 0.22, 8);
   const geometry = mergeParts([
     { geometry: body, color, matrix: at(0, 0.62, 0) },
+    { geometry: skirt, color: 0x24282c, matrix: at(0, 0.3, 0) },
     { geometry: cabin, color, matrix: at(0, 1.1, 0.1) },
+    { geometry: roof, color, matrix: at(0, 1.4, 0.1) },
     { geometry: glass, color: 0x33454d, matrix: at(0, 1.12, 0.1) },
     { geometry: wheel, color: 0x1b1d20, matrix: at(0.82, 0.32, 1.3, [0, 0, Math.PI / 2]) },
     { geometry: wheel, color: 0x1b1d20, matrix: at(-0.82, 0.32, 1.3, [0, 0, Math.PI / 2]) },

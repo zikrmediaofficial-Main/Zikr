@@ -21,6 +21,84 @@ export const TAXI_LANE_WIDTH = 3.5;
 /** Half the road, from the centre line to the kerb. */
 export const TAXI_ROAD_HALF_WIDTH = (TAXI_LANES * TAXI_LANE_WIDTH) / 2;
 
+
+export type RouteStageId = "qaitbay" | "library" | "raml" | "stanley" | "sidi-bishr";
+
+export type RouteStage = {
+  id: RouteStageId;
+  nameAr: string;
+  nameEn: string;
+  /** What a passenger says when they get in. */
+  askAr: string;
+  askEn: string;
+  /** The street plates that stand in this stage, in the order they are passed. */
+  streets: Array<{ ar: string; en: string }>;
+};
+
+/**
+ * The route, west to east, one landmark per stage. The street names are the
+ * ones the owner named; where a street belongs to downtown rather than to the
+ * stage it is drawn in, it is placed with Raml Station, which is where those
+ * streets actually meet.
+ */
+export const ROUTE_STAGES: RouteStage[] = [
+  {
+    id: "qaitbay",
+    nameAr: "قلعة قايتباي",
+    nameEn: "Qaitbay Citadel",
+    askAr: "ودّيني القلعة",
+    askEn: "Take me to the citadel",
+    streets: [{ ar: "طريق الكورنيش", en: "The Corniche" }],
+  },
+  {
+    id: "library",
+    nameAr: "مكتبة الإسكندرية",
+    nameEn: "Bibliotheca Alexandrina",
+    askAr: "ودّيني المكتبة",
+    askEn: "Take me to the library",
+    streets: [{ ar: "صفية زغلول", en: "Safeya Zaghloul" }],
+  },
+  {
+    id: "raml",
+    nameAr: "محطة الرمل",
+    nameEn: "Raml Station",
+    askAr: "ودّيني محطة الرمل",
+    askEn: "Take me to Raml Station",
+    streets: [
+      { ar: "ميدان سعد زغلول", en: "Saad Zaghloul Square" },
+      { ar: "النبي دانيال", en: "Nabi Daniel" },
+    ],
+  },
+  {
+    id: "stanley",
+    nameAr: "كوبري ستانلي",
+    nameEn: "Stanley Bridge",
+    askAr: "ودّيني ستانلي",
+    askEn: "Take me to Stanley",
+    streets: [{ ar: "طريق الكورنيش", en: "The Corniche" }],
+  },
+  {
+    id: "sidi-bishr",
+    nameAr: "سيدي بشر",
+    nameEn: "Sidi Bishr",
+    askAr: "ودّيني سيدي بشر",
+    askEn: "Take me to Sidi Bishr",
+    streets: [{ ar: "طريق الكورنيش", en: "The Corniche" }],
+  },
+];
+
+/** The middle of a stage, where its landmark stands. */
+export function stageCentre(index: number, plan: RidePlan): number {
+  const stage = Math.max(0, Math.min(plan.stageCount - 1, Math.floor(index)));
+  return plan.goalDistance * ((stage + 0.5) / plan.stageCount);
+}
+
+/** The stage a route position belongs to. */
+export function stageAt(distance: number, plan: RidePlan): number {
+  const progress = Math.max(0, Math.min(0.999999, distance / plan.goalDistance));
+  return Math.min(plan.stageCount - 1, Math.floor(progress * plan.stageCount));
+}
+
 export type RidePlan = {
   /** Length of the route in metres. */
   goalDistance: number;
@@ -117,6 +195,10 @@ export type PassengerStop = {
   side: "left" | "right";
   /** Palette index, so two stops in a row never look the same. */
   look: number;
+  /** The stage whose landmark this passenger is going to. */
+  destination: number;
+  /** Route position of that landmark. */
+  destinationAt: number;
 };
 
 export type Hazard = {
@@ -149,7 +231,25 @@ export function passengerStops(plan: RidePlan, seed: number): PassengerStop[] {
   let look = 0;
   while (at < usable && stops.length < 12) {
     const lane = (random() < 0.5 ? 2 : 0) as TaxiLane;
-    stops.push({ id, at, lane, side: lane === 2 ? "right" : "left", look: look % 4 });
+    // A passenger always asks for the next landmark ahead of them, so the ride
+    // has somewhere to go after the pickup instead of ending at the bumper.
+    let destination = plan.stageCount - 1;
+    for (let index = 0; index < plan.stageCount; index += 1) {
+      if (stageCentre(index, plan) > at + 25) {
+        destination = index;
+        break;
+      }
+    }
+    stops.push({
+      id,
+      at,
+      lane,
+      side: lane === 2 ? "right" : "left",
+      look: look % 4,
+      destination,
+      // A stop past the last landmark is going to the end of the Corniche.
+      destinationAt: stageCentre(destination, plan) > at + 25 ? stageCentre(destination, plan) : plan.goalDistance,
+    });
     id += 1;
     look += 1;
     at += plan.passengerSpacing * (0.85 + random() * 0.3);
@@ -211,4 +311,36 @@ export function laneCentre(lane: number): number {
 export function laneForX(x: number): TaxiLane {
   const raw = Math.round(x / TAXI_LANE_WIDTH + (TAXI_LANES - 1) / 2);
   return Math.max(0, Math.min(TAXI_LANES - 1, raw)) as TaxiLane;
+}
+
+/* ------------------------------------------------------------------- fares */
+
+/** What a fare pays before the clock and the combo touch it. */
+export const FARE_BASE = 40;
+/** A close pass of a car in the next lane. */
+export const CLOSE_PASS_BONUS = 8;
+/** Seconds a fare is expected to take; faster than this is pure bonus. */
+export const FARE_PAR_SECONDS = 22;
+
+export type FarePayout = { base: number; bonus: number; multiplier: number; total: number };
+
+/**
+ * A fare pays for speed and for a run of clean deliveries. There is nothing to
+ * answer: the reward is arriving quickly and not crashing.
+ */
+export function farePayout(input: { seconds: number; combo: number }): FarePayout {
+  const seconds = Math.max(0, input.seconds);
+  // Full bonus at par or faster, nothing at twice par.
+  const speed = Math.max(0, Math.min(1, 1 - (seconds - FARE_PAR_SECONDS) / FARE_PAR_SECONDS));
+  const bonus = Math.round(FARE_BASE * 0.8 * speed);
+  const multiplier = 1 + Math.min(4, Math.max(0, Math.floor(input.combo))) * 0.25;
+  return { base: FARE_BASE, bonus, multiplier, total: Math.round((FARE_BASE + bonus) * multiplier) };
+}
+
+/** Three stars is a run that pays well, two is a clean run, one is a finish. */
+export function starsFor(input: { score: number; plan: RidePlan }): number {
+  const par = input.plan.targetPassengers * FARE_BASE * 1.8;
+  if (input.score >= par) return 3;
+  if (input.score >= par * 0.62) return 2;
+  return 1;
 }

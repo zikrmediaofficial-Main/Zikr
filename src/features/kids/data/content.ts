@@ -1343,7 +1343,7 @@ export const kidsContent: KidsItem[] = [
     slug: "alexandria-taxi",
     type: "game",
     age_group: "6-8",
-    content_ar: "سُق في الكورنيش والتقط الركاب وأجب عن أسئلة أدب الطريق.",
+    content_ar: "سُق في الكورنيش، والتقط الركاب، ووصّل كل راكب لمكانه بسرعة.",
     metadata: {
       category: "حركة ومغامرة",
       gameId: "alexandria-taxi",

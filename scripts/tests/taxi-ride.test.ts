@@ -12,6 +12,9 @@ import {
   rideScore,
   rideSpeed,
   rideStage,
+  ROUTE_STAGES,
+  stageAt,
+  stageCentre,
   TAXI_LANES,
   TAXI_LANE_WIDTH,
 } from "../../src/lib/games/taxi-ride";
@@ -109,4 +112,53 @@ test("lanes and the kerbs line up with the 3D road", () => {
   assert.equal(laneForX(3.6), 2);
   assert.equal(laneForX(-40), 0, "a position off the road clamps to the left kerb lane");
   assert.equal(laneForX(40), 2);
+});
+
+test("the route runs west to east, one named landmark per stage", () => {
+  assert.equal(ROUTE_STAGES.length, 5);
+  assert.deepEqual(
+    ROUTE_STAGES.map(stage => stage.id),
+    ["qaitbay", "library", "raml", "stanley", "sidi-bishr"],
+  );
+  const names = new Set(ROUTE_STAGES.map(stage => stage.nameAr));
+  assert.equal(names.size, 5, "no two stages share a landmark");
+  for (const stage of ROUTE_STAGES) {
+    assert.ok(stage.nameAr.length > 2 && stage.nameEn.length > 2);
+    assert.ok(stage.streets.length >= 1, "every stage carries a real street plate");
+    assert.ok(stage.askAr.includes("ودّيني"), "the passenger asks for a place");
+  }
+  const plates = ROUTE_STAGES.flatMap(stage => stage.streets.map(street => street.ar));
+  for (const street of ["طريق الكورنيش", "صفية زغلول", "النبي دانيال", "ميدان سعد زغلول"]) {
+    assert.ok(plates.includes(street), `the owner named ${street} and it has to be in the world`);
+  }
+});
+
+test("stage centres sit inside their stage, and a position maps back to it", () => {
+  for (const difficulty of DIFFICULTIES) {
+    const plan = getRidePlan(difficulty);
+    for (let index = 0; index < plan.stageCount; index += 1) {
+      const centre = stageCentre(index, plan);
+      assert.equal(stageAt(centre, plan), index);
+      assert.ok(centre > (plan.goalDistance * index) / plan.stageCount);
+      assert.ok(centre < (plan.goalDistance * (index + 1)) / plan.stageCount);
+    }
+  }
+});
+
+test("every passenger is going to a landmark ahead of them, inside the route", () => {
+  for (const difficulty of DIFFICULTIES) {
+    const plan = getRidePlan(difficulty);
+    for (const seed of [1, 31, 3939, 5893]) {
+      for (const stop of passengerStops(plan, seed)) {
+        assert.ok(stop.destinationAt > stop.at, "the destination is always ahead of the pickup");
+        assert.ok(stop.destinationAt <= plan.goalDistance);
+        assert.ok(stop.destination >= 0 && stop.destination < plan.stageCount);
+        const centre = stageCentre(stop.destination, plan);
+        assert.ok(
+          stop.destinationAt === centre || stop.destinationAt === plan.goalDistance,
+          "the ride ends at that stage's landmark, or at the end of the Corniche",
+        );
+      }
+    }
+  }
 });
