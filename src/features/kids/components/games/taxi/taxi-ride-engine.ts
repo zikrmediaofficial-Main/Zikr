@@ -192,6 +192,9 @@ export class TaxiRideEngine {
   private hazardGroups = new Map<number, THREE.Group>();
   private stops: PassengerStop[] = [];
   private readonly audio = new TaxiAudio();
+  private markerPool: THREE.Mesh | null = null;
+  private markerGlow: THREE.Sprite | null = null;
+  private markerParts: Array<THREE.Mesh | THREE.Sprite> = [];
   private hazards: Hazard[] = [];
   private readonly shadowTexture: THREE.Texture;
 
@@ -342,7 +345,123 @@ export class TaxiRideEngine {
       this.scene.add(mesh);
       this.cars.push({ mesh, lane: (i % TAXI_LANES) as TaxiLane, route: 0, speed: 10, passed: false });
     }
+    this.buildMarker();
     this.spawnTraffic(true);
+  }
+
+  /**
+   * The stop marker: a pool of light on the kerb and a soft glow above the
+   * passenger's head.
+   *
+   * Two parts, because they answer two moments. The pool makes a stop a place
+   * you can see coming from forty metres. The glow sits high enough to clear the
+   * taxi roof, so when the car is alongside and its own body is between the
+   * camera and the kerb you still know where the passenger is. Both are soft and
+   * additive, in the gold the fare clock and the combo already use, with no
+   * outline and no bobbing: a videogame arrow in a city trying to look like
+   * Alexandria would undo the street.
+   */
+  private buildMarker() {
+    const pool = document.createElement("canvas");
+    pool.width = 128;
+    pool.height = 128;
+    const poolContext = pool.getContext("2d") as CanvasRenderingContext2D;
+    const poolGradient = poolContext.createRadialGradient(64, 64, 4, 64, 64, 62);
+    poolGradient.addColorStop(0, "rgba(199,168,107,0.55)");
+    poolGradient.addColorStop(0.55, "rgba(199,168,107,0.22)");
+    poolGradient.addColorStop(1, "rgba(199,168,107,0)");
+    poolContext.fillStyle = poolGradient;
+    poolContext.fillRect(0, 0, 128, 128);
+    const poolTexture = new THREE.CanvasTexture(pool);
+    poolTexture.colorSpace = THREE.SRGBColorSpace;
+
+    const glow = document.createElement("canvas");
+    glow.width = 128;
+    glow.height = 128;
+    const glowContext = glow.getContext("2d") as CanvasRenderingContext2D;
+    const halo = glowContext.createRadialGradient(64, 64, 2, 64, 64, 60);
+    halo.addColorStop(0, "rgba(230,215,179,0.5)");
+    halo.addColorStop(0.6, "rgba(199,168,107,0.14)");
+    halo.addColorStop(1, "rgba(199,168,107,0)");
+    glowContext.fillStyle = halo;
+    glowContext.fillRect(0, 0, 128, 128);
+    // A soft chevron, blurred rather than outlined, pointing at the kerb.
+    glowContext.strokeStyle = "rgba(235,222,190,0.85)";
+    glowContext.lineWidth = 11;
+    glowContext.lineCap = "round";
+    glowContext.shadowColor = "rgba(199,168,107,0.9)";
+    glowContext.shadowBlur = 14;
+    glowContext.beginPath();
+    glowContext.moveTo(34, 46);
+    glowContext.lineTo(64, 76);
+    glowContext.lineTo(94, 46);
+    glowContext.stroke();
+    const glowTexture = new THREE.CanvasTexture(glow);
+    glowTexture.colorSpace = THREE.SRGBColorSpace;
+
+    const poolMaterial = new THREE.MeshBasicMaterial({
+      map: poolTexture,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    const poolMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.8), poolMaterial);
+    poolMesh.rotation.x = -Math.PI / 2;
+    poolMesh.position.y = 0.2;
+    poolMesh.renderOrder = 2;
+    this.scene.add(poolMesh);
+
+    const glowMaterial = new THREE.SpriteMaterial({
+      map: glowTexture,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    const glowSprite = new THREE.Sprite(glowMaterial);
+    glowSprite.scale.set(1.3, 1.3, 1);
+    glowSprite.renderOrder = 3;
+    this.scene.add(glowSprite);
+
+    this.markerPool = poolMesh;
+    this.markerGlow = glowSprite;
+    this.markerParts = [poolMesh, glowSprite];
+  }
+
+  /** Put the marker on the next stop the player can still pick up. */
+  private updateMarker() {
+    if (!this.markerPool || !this.markerGlow) return;
+    let next: PassengerStop | null = null;
+    let bestGap = Number.POSITIVE_INFINITY;
+    for (const stop of this.stops) {
+      if (this.servedStop.has(stop.id) || this.missedStop.has(stop.id)) continue;
+      const gap = stop.at - this.travelled;
+      if (gap < -4 || gap > 140) continue;
+      if (gap < bestGap) {
+        bestGap = gap;
+        next = stop;
+      }
+    }
+    if (!next) {
+      this.markerPool.visible = false;
+      this.markerGlow.visible = false;
+      return;
+    }
+    const spot = this.route.at(next.at, this.kerbOffset(next.lane, next.at));
+    // Gone the moment they are aboard: a marker over an empty kerb is worse
+    // than no marker at all.
+    const aboard = this.activeStop && this.activeStop.id === next.id;
+    const fade = aboard ? 0 : Math.max(0, Math.min(1, (140 - Math.max(0, bestGap)) / 45));
+    this.markerPool.visible = fade > 0.02;
+    this.markerGlow.visible = fade > 0.02;
+    if (!this.markerPool.visible) return;
+    this.markerPool.position.set(spot.x, 0.2, spot.z);
+    this.markerGlow.position.set(spot.x, 3.3, spot.z);
+    const poolMaterial = this.markerPool.material as THREE.MeshBasicMaterial;
+    poolMaterial.opacity = 0.55 + fade * 0.45;
+    const glowMaterial = this.markerGlow.material as THREE.SpriteMaterial;
+    glowMaterial.opacity = fade;
   }
 
   private trafficCount() {
@@ -565,6 +684,7 @@ export class TaxiRideEngine {
     const width = widthOfStreet(this.graph.edges[here.edge]?.street ?? "street");
     const target = (this.lane - 1) * Math.min(3.4, width / 2 - 2.2);
     this.taxiX += (target - this.taxiX) * Math.min(1, dt * 9);
+    this.updateMarker();
     const cursor = this.route.at(this.travelled, this.taxiX);
     this.taxi.position.set(cursor.x, 0, cursor.z);
     this.taxi.rotation.y = cursor.heading + Math.PI;
@@ -769,6 +889,15 @@ export class TaxiRideEngine {
 
   dispose() {
     this.audio.dispose();
+    for (const part of this.markerParts) {
+      const mesh = part as THREE.Mesh;
+      mesh.geometry?.dispose();
+      const material = (part as THREE.Mesh).material as THREE.Material | undefined;
+      if (material) material.dispose();
+    }
+    this.markerParts = [];
+    this.markerPool = null;
+    this.markerGlow = null;
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
     this.resizeObserver?.disconnect();
