@@ -645,6 +645,11 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     visibleSelectable.some(item => item.id === id)
   ).length;
   const publishedVideos = items.filter(item => item.status === "published" && isVideoQueueItem(item));
+  // Before the first queue response lands every count here is unknown, not zero.
+  // A zero would read as "nothing is waiting" or "nothing was published", which
+  // is the one thing this panel must never say while it does not know yet.
+  const countOrPending = (value: number) =>
+    loading ? "…" : value.toLocaleString("ar-EG-u-nu-latn");
 
   const runAction = useCallback(
     async (action: "retry" | "retry_all_failed" | "delete" | "delete_failed" | "publish_now") => {
@@ -1038,7 +1043,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                   href="/admin/video/review"
                   className="inline-flex items-center justify-center rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-sm font-semibold text-brand-cream/60 hover:bg-amber-400/15"
                 >
-                  مراجعة الفيديوهات الجاهزة للاعتماد ({readiness.approvalPendingWithFile ?? readiness.approvalPending})
+                  مراجعة الفيديوهات الجاهزة للاعتماد ({countOrPending(readiness.approvalPendingWithFile ?? readiness.approvalPending)})
                 </Link>
                 <Link
                   href="/admin/video/requests"
@@ -1052,7 +1057,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               href="/admin/social/written-studio"
               className="inline-flex items-center justify-center rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-3 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15"
             >
-              مصنع المنشورات المكتوبة ({items.filter(item => item.content_type === "written_post" && item.status !== "published").length})
+              مصنع المنشورات المكتوبة ({countOrPending(items.filter(item => item.content_type === "written_post" && item.status !== "published").length)})
             </Link>
             <Button variant="outline" disabled={busy || loading} onClick={() => void load()}>
               تحديث البيانات
@@ -1081,12 +1086,12 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
         <div className="grid gap-3 sm:grid-cols-3">
           <button type="button" onClick={() => setActiveView("publishing")} className="rounded-2xl border border-sky-400/20 bg-sky-400/5 p-4 text-right transition hover:bg-sky-400/10">
             <span className="text-xs text-brand-cream/55">جاهز أو قابل للمحاولة</span>
-            <span className="mt-1 block text-2xl font-bold text-sky-200">{readiness.queuedEligible}</span>
+            <span className="mt-1 block text-2xl font-bold text-sky-200">{countOrPending(readiness.queuedEligible)}</span>
             <span className="mt-1 block text-xs text-brand-cream/40">الطابور الذي يمكن للعامل معالجته</span>
           </button>
           <button type="button" onClick={() => setActiveView("publishing")} className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-right transition hover:bg-amber-400/10">
             <span className="text-xs text-brand-cream/55">موقوف — فحوص الجودة الآلية غير مكتملة</span>
-            <span className="mt-1 block text-2xl font-bold text-amber-200">{readiness.approvalPending}</span>
+            <span className="mt-1 block text-2xl font-bold text-amber-200">{countOrPending(readiness.approvalPending)}</span>
             <span className="mt-1 block text-xs text-brand-cream/40">فحوص الجودة الآلية الخمسة وسلامة محتوى الأطفال وبيانات السلسلة</span>
             {(readiness.approvalPendingNoFile ?? 0) > 0 && (
               <span className="mt-1 block text-xs text-amber-200/80">منها {readiness.approvalPendingNoFile} بدون ملف فيديو (لا يمكن مراجعتها أو اعتمادها)</span>
@@ -1094,7 +1099,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           </button>
           <button type="button" onClick={() => setActiveView("publishing")} className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-right transition hover:bg-emerald-400/10">
             <span className="text-xs text-brand-cream/55">فيديوهات منشورة</span>
-            <span className="mt-1 block text-2xl font-bold text-emerald-200">{publishedVideos.length}</span>
+            <span className="mt-1 block text-2xl font-bold text-emerald-200">{countOrPending(publishedVideos.length)}</span>
             <span className="mt-1 block text-xs text-brand-cream/40">سجل المنشورات والإزالة الفعلية</span>
           </button>
         </div>
@@ -1436,7 +1441,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               {STATUS_LABELS[status]}
             </div>
             <div className="mt-1 text-2xl font-bold text-brand-gold">
-              {items.filter(item => item.status === status).length}
+              {countOrPending(items.filter(item => item.status === status).length)}
             </div>
           </button>
         ))}
@@ -1463,24 +1468,26 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                       : "Facebook"}
                 </span>
                 <span className="text-xs text-brand-cream/40">
-                  {successRate === null
-                    ? "لا توجد نتائج"
-                    : `${successRate}% نجاح`}
+                  {loading
+                    ? "…"
+                    : successRate === null
+                      ? "لا توجد نتائج"
+                      : `${successRate}% نجاح`}
                 </span>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
                 <div>
                   <b className="block text-lg text-emerald-300">
-                    {stats.published}
+                    {countOrPending(stats.published)}
                   </b>
                   نُشر
                 </div>
                 <div>
-                  <b className="block text-lg text-sky-300">{stats.queued}</b>
+                  <b className="block text-lg text-sky-300">{countOrPending(stats.queued)}</b>
                   قيد الانتظار
                 </div>
                 <div>
-                  <b className="block text-lg text-red-300">{stats.failed}</b>
+                  <b className="block text-lg text-red-300">{countOrPending(stats.failed)}</b>
                   فشل
                 </div>
               </div>
@@ -1584,7 +1591,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               onClick={() => setPlatformFilter(value)}
               className={`rounded-full border px-3 py-2 text-xs font-semibold transition ${platformFilter === value ? "border-brand-gold/40 bg-brand-gold/10 text-brand-gold" : "border-brand-gold/10 text-brand-cream/55 hover:border-brand-gold/25"}`}
             >
-              {label} ({value === "all" ? queueOpenItems.length : queueOpenItems.filter(item => item.target_platforms.includes(value)).length})
+              {label} ({countOrPending(value === "all" ? queueOpenItems.length : queueOpenItems.filter(item => item.target_platforms.includes(value)).length)})
             </button>
           ))}
         </div>
@@ -1828,7 +1835,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-2">
               <div className="rounded-xl border border-emerald-400/15 bg-emerald-400/5 p-3">
                 <p className="text-xs text-brand-cream/50">إجمالي المنشور</p>
-                <p className="mt-1 text-2xl font-bold text-emerald-200">{publishedVideos.length}</p>
+                <p className="mt-1 text-2xl font-bold text-emerald-200">{countOrPending(publishedVideos.length)}</p>
               </div>
               <div className="rounded-xl border border-amber-400/15 bg-amber-400/5 p-3">
                 <p className="text-xs leading-5 text-amber-100/75">الحذف منشورًا منشورًا: لا يوجد حذف جماعي للمنشورات، لأن ما يُحذف من منصة لا يعود.</p>
