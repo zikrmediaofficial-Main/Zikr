@@ -379,23 +379,36 @@ export class TaxiRideEngine {
     glow.width = 128;
     glow.height = 128;
     const glowContext = glow.getContext("2d") as CanvasRenderingContext2D;
+    // A glow is a light, and a light needs something dark to land on. Additive
+    // gold vanished over pale pavement, so the chevron carries its own contrast:
+    // a soft dark rim under a bright core, drawn with ordinary alpha. It still
+    // reads as a soft glow rather than an icon, because the rim is blurred and
+    // there is no hard outline anywhere.
     const halo = glowContext.createRadialGradient(64, 64, 2, 64, 64, 60);
-    halo.addColorStop(0, "rgba(230,215,179,0.5)");
-    halo.addColorStop(0.6, "rgba(199,168,107,0.14)");
-    halo.addColorStop(1, "rgba(199,168,107,0)");
+    halo.addColorStop(0, "rgba(58,46,26,0.20)");
+    halo.addColorStop(0.62, "rgba(58,46,26,0.07)");
+    halo.addColorStop(1, "rgba(58,46,26,0)");
     glowContext.fillStyle = halo;
     glowContext.fillRect(0, 0, 128, 128);
-    // A soft chevron, blurred rather than outlined, pointing at the kerb.
-    glowContext.strokeStyle = "rgba(246,236,212,0.95)";
-    glowContext.lineWidth = 11;
     glowContext.lineCap = "round";
-    glowContext.shadowColor = "rgba(199,168,107,0.9)";
-    glowContext.shadowBlur = 14;
-    glowContext.beginPath();
-    glowContext.moveTo(34, 46);
-    glowContext.lineTo(64, 76);
-    glowContext.lineTo(94, 46);
-    glowContext.stroke();
+    glowContext.lineJoin = "round";
+    const chevron = () => {
+      glowContext.beginPath();
+      glowContext.moveTo(34, 44);
+      glowContext.lineTo(64, 74);
+      glowContext.lineTo(94, 44);
+      glowContext.stroke();
+    };
+    glowContext.shadowColor = "rgba(30,24,14,0.55)";
+    glowContext.shadowBlur = 16;
+    glowContext.strokeStyle = "rgba(46,36,20,0.72)";
+    glowContext.lineWidth = 19;
+    chevron();
+    glowContext.shadowColor = "rgba(199,168,107,0.85)";
+    glowContext.shadowBlur = 10;
+    glowContext.strokeStyle = "rgba(252,242,216,1)";
+    glowContext.lineWidth = 9;
+    chevron();
     const glowTexture = new THREE.CanvasTexture(glow);
     glowTexture.colorSpace = THREE.SRGBColorSpace;
 
@@ -416,7 +429,6 @@ export class TaxiRideEngine {
       map: glowTexture,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
       fog: false,
     });
     const glowSprite = new THREE.Sprite(glowMaterial);
