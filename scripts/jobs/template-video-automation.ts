@@ -4472,6 +4472,10 @@ export async function recoverPendingVideoSocialQueueEnqueues(
       socialQueueEnqueueAttemptedAt: claimNow,
       socialQueueEnqueueLastError: null,
     };
+    // The handoff is the other writer on these rows, so it gets the same instrument as the claim:
+    // a slow one is a warning that contention has arrived, and it is the writer that will grow as
+    // more videos are published per hour.
+    const handoffStartedAt = Date.now();
     const claimedRows = await supabaseServerAdminRequest<Array<{
       id: string;
       updated_at: string | null;
@@ -4481,9 +4485,16 @@ export async function recoverPendingVideoSocialQueueEnqueues(
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        retryable: true,
+        retries: 0,
+        timeoutMs: 8000,
         body: JSON.stringify({ status: "processing", content: claimContent, updated_at: buildNextRowVersionUpdatedAt(request.updated_at ?? null) }),
       },
     );
+    const handoffMs = Date.now() - handoffStartedAt;
+    if (handoffMs > CLAIM_SLOW_MS) {
+      console.warn(`[template-video] Slow publish handoff for ${request.id}: ${handoffMs} ms (threshold ${CLAIM_SLOW_MS} ms).`);
+    }
     const claimed = claimedRows?.[0];
     if (!claimed?.id) continue;
     let leaseUpdatedAt = claimed.updated_at?.trim();
