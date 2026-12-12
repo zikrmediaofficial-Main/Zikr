@@ -67,7 +67,9 @@ assert.match(youtubeConnect, /https:\/\/www\.googleapis\.com\/auth\/youtube\.upl
 assert.match(youtubeConnect, /https:\/\/www\.googleapis\.com\/auth\/youtube\.readonly/);
 assert.match(youtubeConnect, /https:\/\/www\.googleapis\.com\/auth\/yt-analytics\.readonly/);
 assert.doesNotMatch(panel, /قراءة فقط|إعادة ربط القراءة/);
-assert.match(page, /requireAdminPermission\("analytics\.read"\)/);
+assert.match(page, /requireAnyAdminPermission\(/);
+assert.match(page, /"analytics\.read"/);
+assert.doesNotMatch(page, /requireAdminPermission\(/);
 assert.match(page, /hasAdminPermission\(admin\.role, "social\.manage"\)/);
 assert.match(page, /hasAdminPermission\(admin\.role, "social\.publish"\)/);
 assert.match(page, /<TrafficRevenuePanel\s+canManageYouTubeConnection=\{canManageYouTubeConnection\}\s*\/>/);
