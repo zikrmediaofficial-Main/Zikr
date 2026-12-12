@@ -69,14 +69,12 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/omnis/push", "حملات الإشعارات", "system.manage"],
     ["/admin/analytics", "تحليلات المنصة", "analytics.read"],
     ["/admin/seo", "تحسين الظهور", "site.metadata.manage"],
-    ["/admin/omnis/growth", "النمو والإيرادات", "system.manage"],
   ],
   "عالم الأطفال": [
     ["/admin/kids", "محتوى الأطفال", "kids.manage"],
     ["/admin/kids/games", "الألعاب", "kids.manage"],
     ["/admin/kids/levels", "المستويات", "kids.manage"],
     ["/admin/kids/assets", "الأصول", "kids.manage"],
-    ["/admin/kids/analytics", "تحليلات الأطفال", "kids.manage"],
   ],
   "التشغيل التقني": [
     ["/admin/omnis/project", "مستكشف المشروع", "system.manage"],

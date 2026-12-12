@@ -66,23 +66,36 @@ for (const token of ["requireAdmin()", "ADMIN_NAVIGATION", "hasAdminPermission",
 
 const navigation = readFileSync("src/features/admin/config/navigation.ts", "utf8");
 const hrefs = [...navigation.matchAll(/href:\s*"([^"]+)"/g)].map((match) => match[1]);
-const expectedActivePageCount = hrefs.length + 1;
-if (pages.length !== expectedActivePageCount) failures.push(`expected ${expectedActivePageCount} active admin pages (${hrefs.length} navigation routes + 1 security step-up page), found ${pages.length}`);
 if (new Set(hrefs).size !== hrefs.length) failures.push("admin navigation contains duplicate hrefs");
 
 // Every canonical admin page must be reachable from the role-filtered navigation.
-// Redirect-only aliases and the deliberate security step-up sub-flow are excluded.
+// A page that redirects is an alias kept for old links, and the security step-up
+// sub-flow is a deliberate branch, so neither is a navigation target. Counting
+// pages instead of navigation entries used to hide a screen that had lost its
+// entry, so the two sides are compared by route rather than by total.
 const redirectOnly = new Set();
 for (const page of pages) {
   const source = readFileSync(page, "utf8");
-  if (/\bredirect\(/.test(source)) redirectOnly.add("/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, ""));
+  // A redirect-only alias renders nothing: it has a redirect() and no markup.
+  // A page that redirects on some condition still renders, so it stays routable.
+  if (/\bredirect\(/.test(source) && !/<[A-Za-z]/.test(source)) redirectOnly.add("/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, ""));
 }
 redirectOnly.add("/admin/security/step-up");
+
+const routablePages = [];
 for (const page of pages) {
   const href = "/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, "");
-  if (!redirectOnly.has(href) && !hrefs.includes(href)) {
+  if (redirectOnly.has(href)) continue;
+  routablePages.push(href);
+  if (!hrefs.includes(href)) {
     failures.push(`${href}: canonical admin page is missing from ADMIN_NAVIGATION`);
   }
+}
+for (const href of hrefs) {
+  if (!routablePages.includes(href)) failures.push(`${href}: navigation target has no page of its own`);
+}
+if (routablePages.length !== hrefs.length) {
+  failures.push(`expected ${hrefs.length} admin pages that render themselves, found ${routablePages.length}`);
 }
 
 

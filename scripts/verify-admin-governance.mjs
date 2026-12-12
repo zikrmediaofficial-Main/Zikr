@@ -21,7 +21,9 @@ const sidebar = read("src/features/admin/components/admin-sidebar.tsx");
 const adminService = read("src/features/admin/services/admin.ts");
 const dashboard = read("src/features/admin/components/admin-platform-command-center.tsx");
 const moduleDirectory = read("src/features/admin/components/admin-module-directory.tsx");
-const analytics = read("src/app/(ar)/admin/analytics/page.tsx");
+// The hub page renders its tabs from section components; the platform tab owns the
+// data shaping that the analytics gates below look for.
+const analytics = read("src/app/(ar)/admin/analytics/sections/platform.tsx");
 const analyticsDashboard = read("src/app/(ar)/admin/analytics/analytics-dashboard.tsx");
 const securityService = read("src/features/admin/services/security.ts");
 const auditService = read("src/features/admin/services/audit.ts");

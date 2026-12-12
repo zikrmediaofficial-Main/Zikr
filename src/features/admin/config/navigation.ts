@@ -95,7 +95,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/omnis/push", label: "حملات الإشعارات", permission: "system.manage", icon: "megaphone" },
       { href: "/admin/analytics", label: "تحليلات المنصة", permission: "analytics.read", icon: "bar-chart-3" },
       { href: "/admin/seo", label: "تحسين الظهور", permission: "site.metadata.manage", icon: "search-check" },
-      { href: "/admin/omnis/growth", label: "النمو والإيرادات", permission: "system.manage", icon: "trending-up" },
     ],
   },
   {
@@ -107,7 +106,6 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
       { href: "/admin/kids/games", label: "الألعاب", permission: "kids.manage", icon: "gamepad-2" },
       { href: "/admin/kids/levels", label: "المستويات", permission: "kids.manage", icon: "layers" },
       { href: "/admin/kids/assets", label: "الأصول", permission: "kids.manage", icon: "image" },
-      { href: "/admin/kids/analytics", label: "تحليلات الأطفال", permission: "kids.manage", icon: "bar-chart-3" },
     ],
   },
   {

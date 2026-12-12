@@ -96,7 +96,6 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/omnis/push",
       "/admin/analytics",
       "/admin/seo",
-      "/admin/omnis/growth",
     ],
     captions: [
       { before: "/admin/social", label: "النشر" },
@@ -107,7 +106,7 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
     key: "kids",
     label: "عالم الأطفال",
     icon: "baby",
-    hrefs: ["/admin/kids", "/admin/kids/games", "/admin/kids/levels", "/admin/kids/assets", "/admin/kids/analytics"],
+    hrefs: ["/admin/kids", "/admin/kids/games", "/admin/kids/levels", "/admin/kids/assets"],
   },
   {
     key: "techops",

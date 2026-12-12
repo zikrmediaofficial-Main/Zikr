@@ -90,7 +90,7 @@ export default async function KidsGamesPage() {
 
       <section className="flex flex-wrap gap-3">
         <Link href="/admin/kids/levels" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold">مراجعة المستويات</Link>
-        <Link href="/admin/kids/analytics" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">تحليلات الألعاب</Link>
+        <Link href="/admin/analytics?tab=kids" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">تحليلات الألعاب</Link>
         <Link href="/admin/kids/assets" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">أصول الألعاب</Link>
       </section>
 
