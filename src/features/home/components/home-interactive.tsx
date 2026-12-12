@@ -21,22 +21,6 @@ const prayerNames = [
 type PrayerKey = (typeof prayerNames)[number]['key'];
 type MainPrayerKey = Exclude<PrayerKey, 'Sunrise'>;
 
-/**
- * The times a first-time visitor sees before choosing anything.
- *
- * Until now the panel rendered six dashes until the browser granted a
- * geolocation prompt, so a visitor who declined (or whose browser blocks it)
- * met a daily-return widget that looked broken. ZIKR is an Egypt-first Arabic
- * product, so Cairo is the labelled default: real times on the first paint, one
- * tap to change, and nothing written to storage until the visitor picks.
- */
-const DEFAULT_PRAYER_LOCATION = {
-  ar: { city: 'القاهرة', country: 'مصر' },
-  en: { city: 'Cairo', country: 'Egypt' },
-  latitude: 30.0444,
-  longitude: 31.2357,
-  timezone: 'Africa/Cairo',
-} as const;
 
 function toMinutes(value: string): number {
   const match = value.match(/^(\d{1,2}):(\d{2})/);
@@ -117,7 +101,6 @@ function PrayerTimesPanel({ locale, compact = false }: { locale: Locale; compact
   const [loading, setLoading] = useState(false);
   const [visible, setVisible] = useState(false);
   const [ready, setReady] = useState(false);
-  const [usingDefault, setUsingDefault] = useState(false);
   const isEnglish = locale === 'en';
 
   useEffect(() => {
@@ -208,28 +191,6 @@ function PrayerTimesPanel({ locale, compact = false }: { locale: Locale; compact
     );
   }, [applyLocation, isEnglish]);
 
-  // Shown immediately, and never persisted: a guess about where the visitor is
-  // must not outlive the visit or look like their own saved city.
-  const loadDefaultCity = useCallback(async () => {
-    const labels = isEnglish ? DEFAULT_PRAYER_LOCATION.en : DEFAULT_PRAYER_LOCATION.ar;
-    setUsingDefault(true);
-    setSavedLocation({
-      city: labels.city,
-      country: labels.country,
-      latitude: DEFAULT_PRAYER_LOCATION.latitude,
-      longitude: DEFAULT_PRAYER_LOCATION.longitude,
-      timezone: DEFAULT_PRAYER_LOCATION.timezone,
-      isDefault: true,
-      updatedAt: new Date().toISOString(),
-    });
-    try {
-      const response = await getPrayerTimes(DEFAULT_PRAYER_LOCATION.latitude, DEFAULT_PRAYER_LOCATION.longitude);
-      if (response?.data?.timings) setPrayerTimes(response.data.timings as PrayerTimes);
-    } catch {
-      // The label stays; the grid shows the loading marks rather than a blank.
-    }
-    setReady(true);
-  }, [isEnglish]);
 
   const loadCity = useCallback(async (city: string) => {
     setLoading(true);
@@ -259,7 +220,7 @@ function PrayerTimesPanel({ locale, compact = false }: { locale: Locale; compact
     void (async () => {
       try {
         const found = await loadSavedLocation();
-        if (!found && !disposed) await loadDefaultCity();
+        if (!found && !disposed) chooseCurrentLocation();
       } catch {
         // A storage or network failure must not leave the grid in a loading
         // state for ever; the panel falls back to its honest empty message.
@@ -268,7 +229,7 @@ function PrayerTimesPanel({ locale, compact = false }: { locale: Locale; compact
       }
     })();
     return () => { disposed = true; };
-  }, [loadDefaultCity, loadSavedLocation, visible]);
+  }, [chooseCurrentLocation, loadSavedLocation, visible]);
 
   const submitCity = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -294,13 +255,7 @@ function PrayerTimesPanel({ locale, compact = false }: { locale: Locale; compact
             <h2 id="prayer-times-heading" className="text-2xl font-bold text-brand-gold">{isEnglish ? "Today's Prayer Times" : 'أوقات الصلاة اليوم'}</h2>
             <p className="mt-1 text-sm text-brand-cream/40">
               {savedLocation ? (
-                <>
-                  {savedLocation.city}
-                  {' · '}
-                  {usingDefault
-                    ? (isEnglish ? 'default city, change it if you are elsewhere' : 'مدينة افتراضية، غيّرها إن كنت في مكان آخر')
-                    : (isEnglish ? 'Saved for you' : 'محفوظة لموقعك')}
-                </>
+                <>{savedLocation.city} · {isEnglish ? 'Saved for you' : 'محفوظة لموقعك'}</>
               ) : ready ? (
                 isEnglish ? 'Choose your city or location' : 'اختر مدينتك أو موقعك'
               ) : loading ? (
