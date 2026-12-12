@@ -184,9 +184,6 @@
       "path": "/admin/video"
     },
     {
-      "path": "/admin/video/assets"
-    },
-    {
       "path": "/admin/video/clips"
     },
     {
@@ -199,15 +196,6 @@
       "path": "/admin/video/requests"
     },
     {
-      "path": "/admin/video/review"
-    },
-    {
-      "path": "/admin/video/scripts"
-    },
-    {
-      "path": "/admin/video/sources"
-    },
-    {
       "path": "/admin/video/studio"
     },
     {
@@ -215,12 +203,6 @@
     },
     {
       "path": "/admin/video/templates"
-    },
-    {
-      "path": "/admin/video/visuals"
-    },
-    {
-      "path": "/admin/video/voices"
     },
     {
       "path": "/audio"

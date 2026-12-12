@@ -286,7 +286,7 @@ const DEFAULT_CUSTOM_SPACE_BY_VARIANT = {
 } as const;
 
 export async function saveCustomVideoSpacesAction(formData: FormData) {
-  const profile = await requireAdminStepUp("system.manage", "/admin/video/visuals");
+  const profile = await requireAdminStepUp("system.manage", "/admin/video/studio?panel=visuals");
   const entries: Array<{ space: string; variant: "wan2_2_fast" | "wan2_2_fast_extended" | "ltx_fast"; enabled: true }> = [];
   const seen = new Set<string>();
   let invalid: "space" | "variant" | "duplicate" | null = null;
@@ -305,7 +305,7 @@ export async function saveCustomVideoSpacesAction(formData: FormData) {
     entries.push({ space, variant, enabled: true });
   }
   // Show a readable message on the page instead of crashing the admin module.
-  if (invalid) redirect("/admin/video/visuals?spaceError=" + invalid);
+  if (invalid) redirect("/admin/video/studio?panel=visuals&spaceError=" + invalid);
 
   await supabaseServerAdminRequest("/rest/v1/admin_settings?on_conflict=key", {
     method: "POST",
@@ -329,5 +329,5 @@ export async function saveCustomVideoSpacesAction(formData: FormData) {
     },
   });
 
-  revalidatePath("/admin/video/visuals");
+  revalidatePath("/admin/video/studio");
 }

@@ -17,6 +17,9 @@ function read(path) {
 const navigationPath = "src/features/admin/config/navigation.ts";
 const navigation = read(navigationPath);
 
+// The spec of record is the seven-section rebuild: اليوم، المحتوى، الإنتاج، النشر والتحليلات،
+// عالم الأطفال، التشغيل التقني، النظام. It replaced the nine-group shape when the sections
+// were rebuilt, so this list is the rebuild's own architecture, not a description of it.
 const CANONICAL_ARCHITECTURE = {
   "اليوم": [
     ["/admin", "لوحة التحكم", "dashboard.view"],
@@ -46,11 +49,6 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/video/studio", "استوديو الفيديو", "video.manage"],
     ["/admin/video/studio/curated", "المحتوى الموثق للفيديو", "video.manage"],
     ["/admin/video/clips", "مكتبة المقاطع الجاهزة", "video.manage"],
-    ["/admin/video/sources", "مصادر الفيديو", "video.manage"],
-    ["/admin/video/scripts", "نصوص السرد", "video.manage"],
-    ["/admin/video/voices", "الأصوات", "video.manage"],
-    ["/admin/video/visuals", "العناصر المرئية", "video.manage"],
-    ["/admin/video/assets", "مراجعة حقوق الأصول", "video.manage"],
     ["/admin/video/templates", "استوديو القوالب", "video.manage"],
     ["/admin/video/qa", "ضبط الجودة", "video.manage"],
     ["/admin/video/performance", "أداء الهوك", "video.manage"],
@@ -222,12 +220,10 @@ for (const canonicalPath of [
   "src/app/(ar)/admin/video/requests/page.tsx",
   "src/app/(ar)/admin/video/studio/page.tsx",
   "src/app/(ar)/admin/video/studio/curated/page.tsx",
-  "src/app/(ar)/admin/video/sources/page.tsx",
-  "src/app/(ar)/admin/video/scripts/page.tsx",
-  "src/app/(ar)/admin/video/voices/page.tsx",
-  "src/app/(ar)/admin/video/visuals/page.tsx",
+  "src/app/(ar)/admin/video/clips/page.tsx",
   "src/app/(ar)/admin/video/templates/page.tsx",
   "src/app/(ar)/admin/video/qa/page.tsx",
+  "src/app/(ar)/admin/video/performance/page.tsx",
 ]) {
   const page = read(canonicalPath);
   if (/\bredirect\(/.test(page)) failures.push("canonical video route must render directly: " + canonicalPath);

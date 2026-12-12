@@ -206,7 +206,7 @@ export default async function AdminAutomationPage() {
             التوليد الداخلي يعمل عبر GitHub Actions. عند تفعيل النشر التلقائي، تُرسل الفيديوهات التي اجتازت فحوص QA فقط إلى المنصات المتصلة والمفعّلة. إيقاف هذا المفتاح يوقف النشر الخارجي مع استمرار التوليد والنشر داخل ZIKR.
           </div>
           <div className="rounded-xl border border-brand-gold/10 bg-black/10 p-4 text-sm leading-7 text-brand-cream/55">
-            جودة الصوت: <Link href="/admin/video/voices" className="text-brand-gold hover:underline">ملفات الأصوات</Link> · ضبط النص: <Link href="/admin/video/scripts" className="text-brand-gold hover:underline">النصوص</Link> · فحوصات ما قبل النشر: <Link href="/admin/video/qa" className="text-brand-gold hover:underline">QA</Link>
+            جودة الصوت: <Link href="/admin/video/studio?panel=voices" className="text-brand-gold hover:underline">ملفات الأصوات</Link> · ضبط النص: <Link href="/admin/video/studio?panel=scripts" className="text-brand-gold hover:underline">النصوص</Link> · فحوصات ما قبل النشر: <Link href="/admin/video/qa" className="text-brand-gold hover:underline">QA</Link>
           </div>
         </div>
 

@@ -1,13 +1,6 @@
-export const dynamic = "force-dynamic";
-
-import type { Metadata } from "next";
-import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { SourceLogo } from "@/features/admin/video-sources/components/source-logo";
-
-export const metadata: Metadata = { title: "مصادر فيديو ZIKR | الأدمن" };
 
 type AgentSource = {
   id: string;
@@ -60,7 +53,7 @@ function typeLabel(value: string): string {
   return labels[value.toLowerCase()] || value;
 }
 
-export default async function VideoFactorySourcesPage() {
+export default async function SourcesPanel() {
   await requireAdminPermission("video.manage");
 
   let sources: AgentSource[] = [];
@@ -79,22 +72,16 @@ export default async function VideoFactorySourcesPage() {
   const needsKeyCount = sources.filter((source) => source.requires_api_key && !source.enabled).length;
 
   return (
-    <Container className="space-y-7 py-10 text-right" dir="rtl">
-      <nav aria-label="تنقل مصادر الفيديو" className="flex flex-wrap gap-2">
-        <Link href="/admin/video" className="rounded-xl border border-brand-gold/15 px-3 py-2 text-sm text-brand-cream/65 hover:text-brand-gold">مصنع الفيديو</Link>
-        <Link href="/admin/video/studio" className="rounded-xl border border-brand-gold/20 px-3 py-2 text-sm text-brand-gold">استوديو الإنشاء</Link>
-        <Link href="/admin/sources" className="rounded-xl border border-brand-gold/15 px-3 py-2 text-sm text-brand-cream/65 hover:text-brand-gold">حوكمة المصادر</Link>
-      </nav>
+    <div className="space-y-7 text-right" dir="rtl">
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs tracking-[0.2em] text-brand-cream/30">VIDEO FACTORY / VERIFIED INPUTS</p>
-          <h1 className="mt-2 text-3xl font-bold text-brand-gold">مصادر بيانات الفيديو</h1>
+          <h2 className="mt-2 text-2xl font-bold text-brand-gold">مصادر بيانات الفيديو</h2>
           <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/55">
             حالة كل مزوّد تُقرأ من سجل الإنتاج. لا تظهر المصادر غير المهيأة على أنها متصلة، ولا يتم تفعيل مصدر يتطلب مفتاح API قبل توفيره والتحقق منه.
           </p>
         </div>
-        <Link href="/admin/video/studio" className="rounded-xl bg-brand-gold px-4 py-2.5 text-sm font-bold text-brand-emeraldDeep">إنشاء فيديو من مصدر موثق</Link>
       </header>
 
       {loadError && <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">{loadError}</div>}
@@ -162,6 +149,6 @@ export default async function VideoFactorySourcesPage() {
       {!loadError && sources.length === 0 && (
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-10 text-center text-sm text-brand-cream/45">لا توجد مصادر مسجلة في قاعدة البيانات.</div>
       )}
-    </Container>
+    </div>
   );
 }

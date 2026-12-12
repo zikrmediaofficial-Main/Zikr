@@ -40,6 +40,14 @@ const retiredAdminRoutes = [
   "src/app/(ar)/admin/control/page.tsx",
   "src/app/(ar)/admin/media/page.tsx",
   "src/app/(ar)/admin/audio/site-audio/page.tsx",
+  // The video studio absorbed these five as panels, and the stalled review is a
+  // filter on the queue. They must not come back as pages: the studio owns them.
+  "src/app/(ar)/admin/video/sources/page.tsx",
+  "src/app/(ar)/admin/video/scripts/page.tsx",
+  "src/app/(ar)/admin/video/voices/page.tsx",
+  "src/app/(ar)/admin/video/visuals/page.tsx",
+  "src/app/(ar)/admin/video/assets/page.tsx",
+  "src/app/(ar)/admin/video/review/page.tsx",
 ];
 for (const retiredPath of retiredAdminRoutes) {
   if (existsSync(retiredPath)) failures.push(`retired admin route must be deleted: ${retiredPath}`);
