@@ -12,6 +12,11 @@ import { Button } from "@/components/ui/button";
  * the local queue record) all read as "delete" while removing different things
  * in different places.
  *
+ * The panel is painted on the admin's light paper, not on a dark card: the
+ * admin remap turns the cream text tokens into ink, so a dark panel renders the
+ * whole dialog invisible. Everything inside uses the same tokens as the rest of
+ * the surface and therefore reads.
+ *
  * So: the dialog names the post, the platform and the date, offers only the
  * deletes that this row can actually perform, and states for each one exactly
  * what disappears and what stays. An option that cannot run says why instead of
@@ -72,7 +77,7 @@ export function DeletePostDialog({
         aria-modal="true"
         aria-labelledby="delete-post-title"
         aria-describedby="delete-post-body"
-        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-gold/20 bg-[#0d1a14] p-4 text-right shadow-2xl sm:p-6"
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-gold/40 bg-[#f6efe0] p-4 text-right shadow-2xl sm:p-6"
         dir="rtl"
       >
         <h2 id="delete-post-title" className="text-lg font-bold text-brand-gold">
@@ -94,10 +99,10 @@ export function DeletePostDialog({
                 key={option.id}
                 className={`block cursor-pointer rounded-2xl border p-3 transition ${
                   option.disabled
-                    ? "cursor-not-allowed border-brand-cream/10 bg-black/20 opacity-70"
+                    ? "cursor-not-allowed border-brand-cream/10 bg-white/50 opacity-70"
                     : isSelected
                       ? "border-red-400/40 bg-red-400/10"
-                      : "border-brand-gold/15 bg-black/20 hover:border-brand-gold/30"
+                      : "border-brand-gold/25 bg-white/70 hover:border-brand-gold/40"
                 }`}
               >
                 <span className="flex items-start gap-2">
