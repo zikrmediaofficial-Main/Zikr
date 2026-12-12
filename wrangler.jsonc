@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "zikr",
-  "main": ".open-next/worker.js",
+  "main": "worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // workers.dev is a second public mirror of the whole site: no zone cache rule and
@@ -35,6 +35,9 @@
   // dynamically reads process.env at run time, so a NEXT_PUBLIC_ build-time value is not
   // visible to it and the Supabase REST helpers fail with a missing-URL error.
   "vars": {
+    // Hosts this Worker answers. Anything else gets a 404 before the app is invoked,
+    // so a workers.dev or pages.dev mirror of the site cannot be crawled. See worker.ts.
+    "ALLOWED_HOSTS": "zikrmediaofficial.dpdns.org,preview.zikrmediaofficial.dpdns.org",
     "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org",
     "SUPABASE_URL": "https://zqtssvlvmkzeeyqghqfk.supabase.co"
   },

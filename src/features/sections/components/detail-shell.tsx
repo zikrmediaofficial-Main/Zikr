@@ -1,5 +1,6 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
+import { readRequestLocaleSlot } from "@/lib/i18n/locale-slot";
 
 /**
  * One detail page, on the same system as the section pages.
@@ -15,7 +16,7 @@ import { Container } from "@/components/ui/container";
  * on cream paper.
  */
 export function DetailShell({
-  isEnglish = false,
+  isEnglish,
   sectionHref,
   sectionLabel,
   groupId,
@@ -24,6 +25,14 @@ export function DetailShell({
   facts = [],
   children,
 }: {
+  /**
+   * Leave it out and the shell reads the language from the request.
+   *
+   * It used to default to Arabic, so a page that forgot the prop rendered an Arabic
+   * breadcrumb on an English route: «الرئيسية › الأقسام» above an English title, with links
+   * back into the Arabic tree. Seven detail pages had forgotten it. A default that is wrong
+   * for half the site is not a default.
+   */
   isEnglish?: boolean;
   sectionHref: string;
   sectionLabel: string;
@@ -33,25 +42,29 @@ export function DetailShell({
   facts?: string[];
   children: React.ReactNode;
 }) {
-  const homeHref = isEnglish ? "/en" : "/";
-  const sectionsHref = isEnglish ? "/en/sections" : "/sections";
-  const sectionHrefResolved = isEnglish ? `/en${sectionHref}` : sectionHref;
+  // The locale comes from the per-request slot rather than the server-only reader: this shell is
+  // rendered from client components too, and importing the reader into a client bundle fails the
+  // build. The English tree sets the slot before rendering; a client page passes isEnglish itself.
+  const english = isEnglish ?? readRequestLocaleSlot() === "en";
+  const homeHref = english ? "/en" : "/";
+  const sectionsHref = english ? "/en/sections" : "/sections";
+  const sectionHrefResolved = english ? `/en${sectionHref}` : sectionHref;
   const sectionHubHref = groupId ? `${sectionsHref}/${groupId}` : sectionsHref;
 
   return (
     <div className="min-h-screen bg-[#fbf7ef] text-brand-emeraldDeep">
-      <nav aria-label={isEnglish ? "Breadcrumb" : "مسار التنقل"} className="border-b border-brand-gold/15">
+      <nav aria-label={english ? "Breadcrumb" : "مسار التنقل"} className="border-b border-brand-gold/15">
         <Container>
           <ol className="flex flex-wrap items-center gap-2 py-3 text-xs text-brand-emeraldDeep/55">
             <li>
               <Link href={homeHref} className="hover:text-[#8a6828]">
-                {isEnglish ? "Home" : "الرئيسية"}
+                {english ? "Home" : "الرئيسية"}
               </Link>
             </li>
             <li aria-hidden="true">›</li>
             <li>
               <Link href={sectionsHref} className="hover:text-[#8a6828]">
-                {isEnglish ? "Sections" : "الأقسام"}
+                {english ? "Sections" : "الأقسام"}
               </Link>
             </li>
             <li aria-hidden="true">›</li>
@@ -103,13 +116,5 @@ export function DetailShell({
   );
 }
 
-/** A body block on the detail paper: white card, gold hairline, deep green text. */
-export function DetailCard({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return (
-    <section
-      className={`rounded-2xl border border-brand-gold/25 bg-white/70 p-5 shadow-[0_10px_28px_rgba(14,75,69,0.07)] sm:p-6 ${className}`.trim()}
-    >
-      {children}
-    </section>
-  );
-}
+// Re-exported so the pages that already import DetailCard from the shell keep working.
+export { DetailCard } from "./detail-card";

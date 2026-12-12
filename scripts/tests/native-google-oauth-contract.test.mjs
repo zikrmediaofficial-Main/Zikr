@@ -182,7 +182,7 @@ assert.match(androidManifest, /android:scheme="com\.zikr\.app"/);
 // loads it, so the App Links filter must verify that host. The old assertion would have kept
 // certifying a filter for a domain that no longer resolves.
 assert.match(androidManifest, /<intent-filter android:autoVerify="true">[\s\S]*?android:host="zikrmediaofficial\.dpdns\.org"/);
-for (const routePrefix of ["/quran", "/hadith", "/articles", "/dua", "/stories", "/kids"]) {
+for (const routePrefix of ["/quran", "/hadith", "/library", "/dua", "/stories", "/kids"]) {
   assert.ok(androidManifest.includes('android:pathPrefix="' + routePrefix + '"'), "Android App Links must include " + routePrefix);
 }
 assert.doesNotMatch(

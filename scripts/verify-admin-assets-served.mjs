@@ -64,25 +64,89 @@ function checkMerged(rel) {
   return null;
 }
 
+// The edge answers a scripted client with 403 unless the request carries the CI header, and
+// the free plan's rate limit (200 requests per 10 seconds per IP) cannot reference a header,
+// so the header does not exempt this check from the limit. On 2026-12-12 this step held the
+// deploy lane for seven minutes: eight concurrent fetches, three attempts each with a five
+// second sleep, across the whole admin asset set, every attempt refused. Every run behind it
+// queued, so no deploy finished and none of the proofs after this step ever ran.
+//
+// What it needed was not a longer wait. The header is already attached by ci-fetch-header.mjs;
+// what was missing is pacing, a timeout on each request, no retry on a refusal that cannot
+// change inside the minute, a ceiling on the whole check, and a message that names the edge
+// when the edge is the one refusing.
+const PACE_MS = 120; // gap between request starts: at most ~8 a second, under the 20 a second limit
+const CONCURRENCY = 3;
+const REQUEST_TIMEOUT_MS = 15000;
+const TOTAL_BUDGET_MS = 240000;
+const ATTEMPTS = 3;
+const RETRY_DELAY_MS = 2000;
+
+if (base && !process.env.ZIKR_CI_SMOKE_TOKEN) {
+  console.error(
+    "::error::ZIKR_CI_SMOKE_TOKEN is empty, so this check cannot send x-zikr-ci-smoke. The edge answers a scripted client with 403, so every asset would be reported missing and the failure would be about the token, not the deploy.",
+  );
+  process.exit(2);
+}
+
+const startedAt = Date.now();
+let nextSlot = 0;
+let refused = null;
+
+function pace() {
+  const now = Date.now();
+  const slot = Math.max(now, nextSlot);
+  nextSlot = slot + PACE_MS;
+  return new Promise((resolve) => setTimeout(resolve, slot - now));
+}
+
+// A 403 (the bot rules) or a 429 (the rate limit) will not clear by asking again within the
+// same minute, and a 404 is the answer this check exists to catch. Only a transport error or
+// a 5xx is worth another attempt.
+function retryable(status) {
+  return status === 0 || status >= 500;
+}
+
 async function checkServed(rel) {
   const url = `${base.replace(/\/$/, "")}/_next/${rel}`;
   let status = 0;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      const response = await fetch(url, { cache: "no-store" });
-      status = response.status;
-      if (status === 200) return null;
-    } catch {
-      status = 0;
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+    if (refused) return `HTTP ${status || "not requested"}: not asked, the edge refused an earlier asset`;
+    if (Date.now() - startedAt > TOTAL_BUDGET_MS) {
+      return `not checked: the ${Math.round(TOTAL_BUDGET_MS / 1000)}s budget ran out`;
     }
-    await new Promise((resolve) => setTimeout(resolve, 5000));
+    await pace();
+    try {
+      const response = await fetch(url, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      status = response.status;
+      await response.arrayBuffer().catch(() => {});
+      if (status === 200) return null;
+      if (status === 403 || status === 429) {
+        if (!refused) {
+          refused = { rel, status };
+          console.error(
+            `::error::the edge answered ${status} for ${url}. This check sends x-zikr-ci-smoke, so a refusal means the token does not match the custom ruleset's skip rule, or the per-IP rate limit is refusing this runner. Both are fixed outside the deploy, not by retrying.`,
+          );
+        }
+        return `HTTP ${status}`;
+      }
+      if (!retryable(status)) return `HTTP ${status}`;
+    } catch (error) {
+      status = 0;
+      if (error?.name === "TimeoutError") return `no response within ${REQUEST_TIMEOUT_MS / 1000}s`;
+    }
+    if (attempt < ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
   }
-  return `HTTP ${status}`;
+  return `HTTP ${status || "no response"}`;
 }
 
 const failures = [];
-const concurrency = base ? 8 : 1;
+const concurrency = base ? CONCURRENCY : 1;
 let index = 0;
+let checked = 0;
 
 async function worker() {
   for (;;) {
@@ -92,13 +156,20 @@ async function worker() {
     const rel = files[at];
     const problem = merged ? checkMerged(rel) : await checkServed(rel);
     if (problem) failures.push(`${rel}: ${problem}`);
+    checked += 1;
+    if (base && checked % 50 === 0) {
+      console.log(
+        `${checked}/${files.length} asked, ${failures.length} failing, ${Math.round((Date.now() - startedAt) / 1000)}s elapsed`,
+      );
+    }
   }
 }
 
 await Promise.all(Array.from({ length: concurrency }, worker));
 
 const where = merged ? `merged public asset set ${merged}` : `public Worker ${base}`;
-console.log(`${files.length} admin client assets checked against ${where}`);
+const elapsed = Math.round((Date.now() - startedAt) / 1000);
+console.log(`${files.length} admin client assets checked against ${where} in ${elapsed}s`);
 if (failures.length === 0) {
   console.log("every one is present");
   process.exit(0);

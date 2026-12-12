@@ -29,6 +29,11 @@ jobs:
     timeout-minutes: 50
     env:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      # The canonical host sits behind the zone's bot rules; scripts that fetch it import
+      # scripts/ci-fetch-header.mjs, which sends this value as x-zikr-ci-smoke so the
+      # ruleset's skip rule lets our own checks through. Without it those checks measure
+      # the challenge page instead of the site.
+      ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com

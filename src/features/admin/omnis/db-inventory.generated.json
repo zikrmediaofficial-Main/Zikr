@@ -1,6 +1,6 @@
 {
- "migrationCount": 519,
- "latestMigration": "20261212110000_videos_public_read_audience_marker",
+ "migrationCount": 521,
+ "latestMigration": "20261212140000_library_search_off_the_seq_scan",
  "tables": [
   {
    "table": "admin_audit_events",
