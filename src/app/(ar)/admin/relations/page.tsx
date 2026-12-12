@@ -18,8 +18,8 @@ function relationColumns({
       header: "المصدر",
       render: (row) => (
         <>
-          <span className="font-bold">{row.source_slug}</span>
-          <span className="ms-2 text-[11px] text-ink-faint">{row.source_type}</span>
+          <span className="block font-bold">{row.source_slug}</span>
+          <span className="block text-[11px] text-ink-faint">{row.source_type}</span>
         </>
       ),
     },
@@ -28,8 +28,8 @@ function relationColumns({
       header: "الهدف",
       render: (row) => (
         <>
-          <span className="font-bold">{row.target_slug}</span>
-          <span className="ms-2 text-[11px] text-ink-faint">{row.target_type}</span>
+          <span className="block font-bold">{row.target_slug}</span>
+          <span className="block text-[11px] text-ink-faint">{row.target_type}</span>
         </>
       ),
     },

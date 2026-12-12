@@ -50,6 +50,10 @@ export function AdminTable<T>({
     // that appears only on the side where content continues (the background-attachment trick),
     // so a reader sees there is more rather than guessing from a half word.
     <div className="admin-table-scroll min-w-0 overflow-x-auto">
+      {/* A cell that receives a slug, an email or a title has to break somewhere: without
+          overflow-wrap a long value pushes out of its cell and collides with the next one, which
+          on a phone reads as two values run together. Wrapping beats clipping here because the
+          full value stays readable without a hover. */}
       <table className="w-full min-w-[36rem] border-collapse text-start text-sm">
         {caption ? <caption className={`pb-2 text-start ${ADMIN_TYPE.meta}`}>{caption}</caption> : null}
         <thead>
@@ -71,7 +75,7 @@ export function AdminTable<T>({
               {columns.map((column) => (
                 <td
                   key={column.key}
-                  className={`px-2 ${dense ? "py-1.5" : "py-2.5"} align-top text-brand-cream/75 ${column.align === "end" ? "text-end" : "text-start"} ${column.className ?? ""}`}
+                  className={`px-2 ${dense ? "py-1.5" : "py-2.5"} align-top text-brand-cream/75 [overflow-wrap:anywhere] ${column.align === "end" ? "text-end" : "text-start"} ${column.className ?? ""}`}
                 >
                   {column.render(row)}
                 </td>
