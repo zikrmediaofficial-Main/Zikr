@@ -155,6 +155,40 @@ export const sweepVerdict = ({ askedPages, unmeasured, baselinePages, tolerance 
 };
 
 /**
+ * Is this response a document the sweep should measure?
+ *
+ * /llms.txt is text/plain by design, and on 2026-12-12 measuring it reported "no measurable
+ * text" and failed the pull-request job on a route no reader ever sees as a page. A route that
+ * is not HTML is not a page that got worse, so it is named and skipped rather than counted.
+ *
+ * An unknown or missing content type is measured, not skipped: silence is not evidence that a
+ * route is not a document, and the sweep must not lose a page to a header the host forgot.
+ */
+export const isHtmlDocument = (contentType) => {
+  if (typeof contentType !== "string" || contentType.trim() === "") return true;
+  const type = contentType.split(";")[0].trim().toLowerCase();
+  if (type === "text/html" || type === "application/xhtml+xml") return true;
+  // Only a type that is positively not a document is skipped. Anything unrecognised is measured:
+  // skipping a page we do not understand would hide a defect instead of naming one.
+  const notDocuments = [
+    "text/plain",
+    "application/json",
+    "text/json",
+    "text/xml",
+    "application/xml",
+    "application/rss+xml",
+    "application/atom+xml",
+    "text/csv",
+    "text/markdown",
+    "text/yaml",
+    "application/yaml",
+    "text/javascript",
+    "application/javascript",
+  ];
+  return !notDocuments.includes(type);
+};
+
+/**
  * The exit code the sweep owes its caller.
  *
  * This is a function, and it is exported, because the sweep once had the below-floor verdict
