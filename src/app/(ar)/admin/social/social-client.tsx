@@ -48,6 +48,13 @@ type Health = {
   facebookTokenExpiresAt?: string | null;
   facebookConnectionMessage?: string;
   facebookInsightsPermissionGranted?: boolean;
+  tiktokConnectionStatus?: "connected" | "degraded" | "not_configured" | "unknown";
+  tiktokDisplayName?: string | null;
+  tiktokOpenId?: string | null;
+  tiktokConnectedAt?: string | null;
+  tiktokGrantedScopes?: string[];
+  tiktokMissingScopes?: string[];
+  tiktokConnectionMessage?: string | null;
 };
 type SocialView = "overview" | "queue" | "published" | "analytics";
 type PlatformFilter = "all" | "youtube" | "facebook" | "facebook_reels";
@@ -363,6 +370,40 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- OAuth must leave the current client route.
     window.location.href = "/api/admin/social/youtube/connect";
   }, []);
+
+  const connectTikTok = useCallback(() => {
+    // TikTok's consent flow is the route the OAuth pair adds; until that code is
+    // deployed the card says the account is not linked, which is the truth.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- OAuth must leave the current client route.
+    window.location.href = "/api/social/tiktok/connect";
+  }, []);
+
+  const disconnectTikTok = useCallback(async () => {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "disconnect_tiktok" }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        nextPath?: string;
+        auditRecorded?: boolean;
+        disconnected?: boolean;
+      };
+      if (payload.error === "step_up_required" && redirectToAdminStepUp(payload.nextPath)) return;
+      if (!response.ok) throw new Error(payload.error || "تعذر فصل حساب TikTok.");
+      setMessage("تم فصل حساب TikTok: أُزيل الاعتماد، والطابور وسجل المنشورات لم يتغيرا.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "تعذر فصل حساب TikTok.");
+    } finally {
+      setBusy(false);
+    }
+  }, [load]);
 
   const testFacebook = useCallback(async () => {
     setBusy(true);
@@ -753,6 +794,21 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     );
   }
 
+  const tiktokLinked =
+    health.tiktokConnectionStatus === "connected" || health.tiktokConnectionStatus === "degraded";
+  const lastTikTokPost = useMemo(() => {
+    // The queue's own type only names the platforms the publisher can deliver,
+    // so this reads the stored list as strings: the day a TikTok adapter starts
+    // writing tiktok targets, the card picks the last post up without a change.
+    const published = items.filter(
+      item =>
+        item.status === "published" &&
+        Array.isArray(item.target_platforms) &&
+        (item.target_platforms as readonly string[]).includes("tiktok"),
+    );
+    return published.length ? published[0].title : null;
+  }, [items]);
+
   return (
     <Container className="space-y-6 py-10 text-right">
       <section className="space-y-4">
@@ -879,7 +935,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
 
       {activeView === "overview" && (
         <>
-      <section className="grid gap-3 md:grid-cols-2">
+      <section className="grid gap-3 md:grid-cols-3">
         <ConnectionCard
           platform="YouTube"
           platformNote="الرفع والتقارير"
@@ -1031,7 +1087,66 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             </>
           }
         />
-        <div className="grid grid-cols-2 gap-3 md:col-span-2">
+        <ConnectionCard
+          platform="TikTok"
+          platformNote="النشر والتحليلات"
+          state={
+            health.tiktokConnectionStatus === "connected"
+              ? "connected"
+              : health.tiktokConnectionStatus === "degraded"
+                ? "degraded"
+                : health.tiktokConnectionStatus === "not_configured"
+                  ? "not_configured"
+                  : "unknown"
+          }
+          stateLabel={
+            health.tiktokConnectionStatus === "connected"
+              ? "متصل"
+              : health.tiktokConnectionStatus === "degraded"
+                ? "متصل بصلاحيات ناقصة"
+                : health.tiktokConnectionStatus === "not_configured"
+                  ? "غير مربوط"
+                  : "الحالة غير معروفة"
+          }
+          identity={health.tiktokDisplayName || "لا يوجد حساب TikTok مربوط"}
+          identityNote={
+            health.tiktokOpenId
+              ? "معرّف الحساب: " + health.tiktokOpenId
+              : "الربط يبدأ من هنا ويعود إلى هذه الصفحة"
+          }
+          message={[
+            health.tiktokConnectionMessage,
+            health.tiktokConnectedAt
+              ? "آخر ربط: " +
+                new Date(health.tiktokConnectedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
+              : "لم يُسجَّل ربط بعد.",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          facts={[
+            { label: "الحساب", value: health.tiktokDisplayName || "غير متاح" },
+            {
+              label: "الصلاحيات الممنوحة",
+              value: health.tiktokGrantedScopes?.length
+                ? health.tiktokGrantedScopes.length + " صلاحية"
+                : "غير متاح",
+            },
+          ]}
+          grants="الربط يمنح صلاحيتين: user.info.basic لقراءة اسم الحساب، وvideo.publish لنشر الفيديو. لا نطلب صلاحية الحذف، والنشر يخضع لاعتماد الفيديو نفسه الذي يمر عليه YouTube وFacebook."
+          actions={
+            <>
+              <Button variant="outline" size="sm" disabled={busy || !canPublish} onClick={() => void connectTikTok()}>
+                {tiktokLinked ? "إعادة ربط TikTok" : "ربط حساب TikTok"}
+              </Button>
+              {tiktokLinked && (
+                <Button variant="outline" size="sm" disabled={busy || !canPublish} onClick={() => void disconnectTikTok()}>
+                  فصل الحساب
+                </Button>
+              )}
+            </>
+          }
+        />
+        <div className="grid grid-cols-2 gap-3 md:col-span-3">
         <Card className="border-amber-400/10 bg-amber-400/[0.03]">
           <div className="text-xs text-brand-cream/50">
             <span>عناصر Facebook المتوقفة بسبب الاعتماد</span>
@@ -1168,6 +1283,25 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             </Card>
           );
         })}
+        <Card key="tiktok">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-semibold text-brand-gold">TikTok</span>
+            <span
+              className={`rounded-full border px-2 py-0.5 text-[11px] ${tiktokLinked ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-brand-gold/15 bg-brand-gold/10 text-brand-gold"}`}
+            >
+              {tiktokLinked ? "الحساب مربوط" : "الحساب غير مربوط"}
+            </span>
+          </div>
+          <p className="mt-3 text-xs leading-5 text-brand-cream/55">
+            ما سيُنشر: نفس الفيديو المعتمد الذي يذهب إلى YouTube وFacebook، بالعنوان والوصف نفسهما.
+          </p>
+          <p className="mt-1 text-xs leading-5 text-brand-cream/45">
+            {lastTikTokPost
+              ? "آخر نشر: " + lastTikTokPost
+              : "آخر نشر: لا يوجد نشر بعد. لا نعرض صفرًا مكان عدد لم يُقرأ."}
+          </p>
+          <p className="mt-1 text-xs leading-5 text-brand-cream/40">الربط من بطاقة TikTok في قسم الاتصالات أعلاه.</p>
+        </Card>
       </section>
       {oldestQueuedAt && (
         <p className="text-xs leading-5 text-brand-cream/40">
@@ -1197,6 +1331,25 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                     </div>
                   </Card>;
                 })}
+                <Card key="tiktok" className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-brand-gold">TikTok</h3>
+                    <span className="text-xs text-brand-cream/45">{tiktokLinked ? "الحساب مربوط" : "الحساب غير مربوط"}</span>
+                  </div>
+                  <p className="text-xs leading-5 text-brand-cream/55">
+                    {tiktokLinked
+                      ? "الحساب مربوط، وأرقام المنشورات تُقرأ بعد أول مزامنة من TikTok."
+                      : "لا تُعرض أرقام TikTok قبل ربط الحساب: الصفر هنا سيعني «لم يُقرأ» لا «لا يوجد»."}
+                  </p>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {([["views", "مشاهدات"], ["likes", "إعجابات"], ["comments", "تعليقات"], ["shares", "مشاركات"]] as const).map(([key, label]) => (
+                      <div key={key} className="rounded-xl border border-brand-gold/10 p-3">
+                        <p className="text-[11px] text-brand-cream/45">{label}</p>
+                        <p className="mt-1 text-sm font-bold text-brand-cream/35">غير متاح</p>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
               </section>
               <section className="grid gap-3 md:grid-cols-2">
                 <Card className="space-y-3">

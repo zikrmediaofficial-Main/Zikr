@@ -15,6 +15,7 @@ import {
 } from "@/features/social/services/facebook-credentials";
 import { getYouTubePublishingConnectionHealth } from "@/features/social/services/youtube-publishing-health";
 import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
+import { clearTikTokConnection, readTikTokConnection } from "@/features/social/services/tiktok-connection";
 import { unblockYouTubeAuthBlockedQueue } from "@/features/social/services/youtube-queue-recovery";
 import { getFacebookPageAudienceSnapshot } from "@/features/social/services/facebook-reels-insights";
 import { getTrafficRevenueSnapshot } from "@/features/admin/services/traffic-revenue";
@@ -402,6 +403,9 @@ export async function GET() {
         )
         .map(item => item.scheduled_at ?? item.created_at)
         .sort()[0] ?? null;
+    // TikTok's connection is read from the same credential table the publisher
+    // uses, so the panel reports the account that exists rather than a guess.
+    const tiktokConnection = await readTikTokConnection();
     return NextResponse.json(
       {
         items: rows,
@@ -428,6 +432,13 @@ export async function GET() {
           youtubeLastCheckedAt: youtubeHealth.checkedAt,
           ...facebookHealth,
           facebookAuthBlocked,
+          tiktokConnectionStatus: tiktokConnection.state,
+          tiktokDisplayName: tiktokConnection.displayName,
+          tiktokOpenId: tiktokConnection.openId,
+          tiktokConnectedAt: tiktokConnection.connectedAt,
+          tiktokGrantedScopes: tiktokConnection.grantedScopes,
+          tiktokMissingScopes: tiktokConnection.missingScopes,
+          tiktokConnectionMessage: tiktokConnection.message,
         },
         automation: {
           enabled: socialPublishingEnabled,
@@ -483,7 +494,7 @@ export async function POST(request: NextRequest) {
       }
     }
     const confirmedNoRemotePublication = body.confirmedNoRemotePublication === true;
-    if (["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue"].includes(action)) {
+    if (["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue", "disconnect_tiktok"].includes(action)) {
       const executionAuth = await requireAdminStepUpApi("social.publish", "/admin/social");
       if (!executionAuth.ok) {
         return NextResponse.json(
@@ -541,6 +552,23 @@ export async function POST(request: NextRequest) {
         health,
         auditRecorded,
       }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (action === "disconnect_tiktok") {
+      // Removing the credential stops TikTok publishing before it starts. The
+      // queue and its published history stay exactly as they are, so nothing
+      // has to be reconstructed to reconnect.
+      await clearTikTokConnection();
+      const tiktok = await readTikTokConnection();
+      const auditRecorded = await recordSocialAuditEvent({
+        action: "social.tiktok.disconnect",
+        permission: "social.publish",
+        resourceType: "tiktok_account",
+        metadata: { queueUntouched: true },
+      });
+      return NextResponse.json(
+        { ok: true, disconnected: true, tiktok, auditRecorded },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
 
     if (action === "release_auth_blocked_queue") {

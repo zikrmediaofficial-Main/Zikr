@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ANALYTICS_RANGES, type AdminAnalytics } from "@/features/admin/services/analytics";
 import { StatCard, StatGrid, type StatTone } from "@/features/admin/components/stat-card";
+import type { TikTokConnection } from "@/features/social/services/tiktok-connection";
 
 const format = (value: number | null) =>
   value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn");
@@ -25,7 +26,15 @@ const CONTENT_STATS: Array<{ key: string; label: string }> = [
   { key: "quran_surahs", label: "السور القرآنية" },
 ];
 
-export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; rangeDays: number }) {
+export function AnalyticsDashboard({
+  data,
+  rangeDays,
+  tiktok,
+}: {
+  data: AdminAnalytics;
+  rangeDays: number;
+  tiktok: TikTokConnection;
+}) {
   const maxActivity = Math.max(...data.activityByDay.map((item) => item.count), 1);
   const maxRouteViews = Math.max(...data.routeViews.map((item) => item.views), 1);
   const contentStats = CONTENT_STATS.map((item) => ({ ...item, value: data.stats[item.key] ?? null }));
@@ -53,6 +62,33 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
       period: "أعلى مقال منشور",
       icon: BarChart3,
       tone: "warning",
+    },
+    // TikTok's numbers are unavailable, not zero. A card that reads "غير متاح"
+    // with the reason keeps the rest of the grid trustworthy; a 0 here would be
+    // read as "we posted and nobody watched".
+    {
+      label: "متابعو TikTok",
+      value: null,
+      note:
+        tiktok.state === "connected"
+          ? "الحساب مربوط؛ يُقرأ العدد عند أول مزامنة من TikTok"
+          : tiktok.state === "unknown"
+            ? "تعذر قراءة اعتماد TikTok الآن"
+            : "غير متاح حتى يُربط حساب TikTok",
+      period: "حسب المنصة",
+      icon: Users,
+      tone: "neutral",
+    },
+    {
+      label: "مشاهدات منشورات TikTok",
+      value: null,
+      note:
+        tiktok.state === "connected"
+          ? "الحساب مربوط؛ لا توجد مشاهدات مقروءة بعد"
+          : "غير متاح حتى يُربط حساب TikTok",
+      period: "آخر ٧ أيام",
+      icon: Eye,
+      tone: "info",
     },
   ];
 
