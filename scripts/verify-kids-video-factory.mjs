@@ -91,7 +91,14 @@ for (const name of ["kids-garden","kids-nature","kids-neighborhood","kids-worksh
 const pkg = JSON.parse(read("package.json"));
 if (!pkg.scripts["kids:video:check"]?.includes("scripts/tests/kids-video-series.test.ts")) failures.push("kids:video:check must run the episode test");
 if (!pkg.scripts["kids:video:check"]?.includes("scripts/verify-kids-video-factory.mjs")) failures.push("kids:video:check must run integration validation");
-if (!pkg.scripts.test?.includes("kids-video-series.test.ts")) failures.push("standard tests must include Kids Video Factory");
+// The rule, not the literal chain: the standard suite is discovered from scripts/tests, so the
+// episode test runs as long as the runner covers that directory and the file is in it. Pinning
+// the chain text here broke the moment the suite stopped being an enumerated list.
+const { plan } = await import("./run-tests.mjs");
+const plannedTests = plan().map((entry) => entry.label).join(" ");
+if (!plannedTests.includes("scripts/tests/kids-video-series.test.ts")) {
+  failures.push("standard tests must include Kids Video Factory");
+}
 if (!pkg.scripts["verify:pr"]?.includes("pnpm kids:video:check")) failures.push("PR verification must include Kids Video Factory");
 if (!pkg.scripts.verify?.includes("pnpm kids:video:check")) failures.push("full verification must include Kids Video Factory");
 
