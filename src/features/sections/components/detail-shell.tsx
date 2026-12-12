@@ -1,5 +1,6 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
+import { getRequestLocale } from "@/lib/i18n/server";
 
 /**
  * One detail page, on the same system as the section pages.
@@ -14,8 +15,8 @@ import { Container } from "@/components/ui/container";
  * item (date, place, category). Everything else on the page is the caller's body,
  * on cream paper.
  */
-export function DetailShell({
-  isEnglish = false,
+export async function DetailShell({
+  isEnglish,
   sectionHref,
   sectionLabel,
   groupId,
@@ -24,6 +25,14 @@ export function DetailShell({
   facts = [],
   children,
 }: {
+  /**
+   * Leave it out and the shell reads the language from the request.
+   *
+   * It used to default to Arabic, so a page that forgot the prop rendered an Arabic
+   * breadcrumb on an English route: «الرئيسية › الأقسام» above an English title, with links
+   * back into the Arabic tree. Seven detail pages had forgotten it. A default that is wrong
+   * for half the site is not a default.
+   */
   isEnglish?: boolean;
   sectionHref: string;
   sectionLabel: string;
@@ -33,25 +42,26 @@ export function DetailShell({
   facts?: string[];
   children: React.ReactNode;
 }) {
-  const homeHref = isEnglish ? "/en" : "/";
-  const sectionsHref = isEnglish ? "/en/sections" : "/sections";
-  const sectionHrefResolved = isEnglish ? `/en${sectionHref}` : sectionHref;
+  const english = isEnglish ?? (await getRequestLocale()) === "en";
+  const homeHref = english ? "/en" : "/";
+  const sectionsHref = english ? "/en/sections" : "/sections";
+  const sectionHrefResolved = english ? `/en${sectionHref}` : sectionHref;
   const sectionHubHref = groupId ? `${sectionsHref}/${groupId}` : sectionsHref;
 
   return (
     <div className="min-h-screen bg-[#fbf7ef] text-brand-emeraldDeep">
-      <nav aria-label={isEnglish ? "Breadcrumb" : "مسار التنقل"} className="border-b border-brand-gold/15">
+      <nav aria-label={english ? "Breadcrumb" : "مسار التنقل"} className="border-b border-brand-gold/15">
         <Container>
           <ol className="flex flex-wrap items-center gap-2 py-3 text-xs text-brand-emeraldDeep/55">
             <li>
               <Link href={homeHref} className="hover:text-[#8a6828]">
-                {isEnglish ? "Home" : "الرئيسية"}
+                {english ? "Home" : "الرئيسية"}
               </Link>
             </li>
             <li aria-hidden="true">›</li>
             <li>
               <Link href={sectionsHref} className="hover:text-[#8a6828]">
-                {isEnglish ? "Sections" : "الأقسام"}
+                {english ? "Sections" : "الأقسام"}
               </Link>
             </li>
             <li aria-hidden="true">›</li>
