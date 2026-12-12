@@ -44,8 +44,6 @@ jobs:
     timeout-minutes: 10
     env:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
-      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -67,6 +65,11 @@ jobs:
         run: pnpm install --frozen-lockfile --prod=false
 
       - name: Send one forced alert through every configured channel
+        # Secrets and the workflow token are scoped to this step: a job-level env
+        # would hand them to every step in the job, which the CI gate rejects.
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: pnpm exec tsx scripts/alert-self-test.ts
 
   generate:
