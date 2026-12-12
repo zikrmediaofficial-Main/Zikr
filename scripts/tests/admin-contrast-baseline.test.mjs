@@ -11,7 +11,7 @@
 //   - the baseline cannot be recorded below the floor.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(path, "utf8");
 
@@ -25,6 +25,29 @@ assert.match(adminCheck, /from "\.\/contrast-pixels\.mjs"/, "the admin check mus
 assert.match(pixels, /export const measureBox/, "the shared measurement must expose measureBox");
 
 assert.ok(baseline.floor >= 4.5, "the admin floor must not be lowered below the WCAG AA body-text floor");
+
+// The panel has one theme. Saying "both themes" measures one and passes on the other, so
+// the baseline names the theme it measured, and this check fails the moment a second one
+// appears anywhere - at which point the baseline has to be re-measured, not assumed.
+assert.deepEqual(baseline.themes, ["light"], "the admin baseline must declare the theme it measured");
+assert.match(baseline.themeNote ?? "", /one theme/, "the baseline must say why there is one theme");
+const globals = read("src/app/globals.css");
+assert.match(globals, /color-scheme:\s*light/, "the document is declared light; if that changes, the baseline is stale");
+assert.doesNotMatch(globals, /prefers-color-scheme/, "a dark mode rule means the admin now has two themes and needs a second measurement");
+const themeAttributeUsers = ["src/app", "src/features/admin", "src/components"]
+  .flatMap((dir) => {
+    const out = [];
+    const walk = (path) => {
+      for (const entry of readdirSync(path, { withFileTypes: true })) {
+        const child = `${path}/${entry.name}`;
+        if (entry.isDirectory()) walk(child);
+        else if (/\.(tsx?|css)$/.test(entry.name) && /data-theme/.test(read(child))) out.push(child);
+      }
+    };
+    walk(dir);
+    return out;
+  });
+assert.deepEqual(themeAttributeUsers, [], "a data-theme attribute means a second theme exists and the baseline must be re-measured");
 assert.ok(baseline.pages && Object.keys(baseline.pages).length > 0, "the admin baseline must name at least one screen");
 
 const health = baseline.pages["/admin/health"];
