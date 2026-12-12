@@ -46,7 +46,7 @@ export function AdminSettingVersionHistoryPanel({
                   <p className="mt-1 text-sm text-brand-gold">
                     {valueLabel(version.value)} · {operationLabel(version.operation)}
                   </p>
-                  <p className="mt-1 text-xs text-brand-cream/35">
+                  <p className="mt-1 text-xs text-ink-faint">
                     {new Date(version.created_at).toLocaleString("ar-EG-u-nu-latn")}
                   </p>
                 </div>

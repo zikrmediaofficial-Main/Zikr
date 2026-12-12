@@ -23,7 +23,7 @@ export default async function AudioQuranPage() {
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/audio" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مركز الصوت</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">QURAN AUDIO CATALOG</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">QURAN AUDIO CATALOG</p>
         <h1 className="text-3xl font-bold text-brand-gold">صوت القرآن</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           الكتالوج الصوتي القرآني هو مصدر التلاوة البشرية. مصنع الفيديو يستخدم quran_audio للتحقق من وجود تلاوة للّقارئ المختار ثم يستخدم رابط الآية الدقيق؛ لا يتم تمرير القرآن إلى TTS.
@@ -32,17 +32,17 @@ export default async function AudioQuranPage() {
 
       <section className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-          <p className="text-xs text-brand-cream/35">عدد القراء</p>
+          <p className="text-xs text-ink-faint">عدد القراء</p>
           <p className="mt-2 text-3xl font-bold text-brand-gold">{recitersRes.ok ? reciters.length : "غير متاح"}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-          <p className="text-xs text-brand-cream/35">سجلات quran_audio</p>
+          <p className="text-xs text-ink-faint">سجلات quran_audio</p>
           <p className="mt-2 text-3xl font-bold text-brand-gold">{audioRows === null ? "غير متاح" : audioRows.toLocaleString("ar-EG-u-nu-latn")}</p>
         </div>
         <div className="rounded-2xl border border-emerald-400/15 bg-emerald-400/5 p-5">
-          <p className="text-xs text-brand-cream/35">القارئ الإنتاجي</p>
+          <p className="text-xs text-ink-faint">القارئ الإنتاجي</p>
           <p className="mt-2 text-xl font-bold text-brand-gold">{defaultReciter?.name_ar || defaultReciterCode}</p>
-          <p className="mt-1 text-xs text-brand-cream/35" dir="ltr">{defaultReciterCode}</p>
+          <p className="mt-1 text-xs text-ink-faint" dir="ltr">{defaultReciterCode}</p>
         </div>
       </section>
 
@@ -58,7 +58,7 @@ export default async function AudioQuranPage() {
           {reciters.slice(0, 60).map((reciter) => (
             <div key={reciter.id} className={`rounded-xl border p-3 ${reciter.code === defaultReciterCode ? "border-brand-gold/30 bg-brand-gold/5" : "border-brand-gold/8 bg-black/10"}`}>
               <p className="font-semibold text-brand-cream/80">{reciter.name_ar || reciter.code || "قارئ"}</p>
-              <p className="mt-1 text-xs text-brand-cream/35" dir="ltr">{reciter.code || "—"}</p>
+              <p className="mt-1 text-xs text-ink-faint" dir="ltr">{reciter.code || "—"}</p>
             </div>
           ))}
         </div>

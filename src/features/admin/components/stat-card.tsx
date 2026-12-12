@@ -85,7 +85,7 @@ export function StatCard({
           <p className="text-xs leading-5 text-brand-cream/60">{label}</p>
           <p
             className={`mt-2 font-bold tabular-nums ${size === "hero" ? "text-3xl" : "text-2xl"} ${
-              unavailable ? "text-brand-cream/35" : TONE_VALUE[tone]
+              unavailable ? "text-ink-faint" : TONE_VALUE[tone]
             }`}
           >
             {formatMetric(value)}
@@ -103,7 +103,7 @@ export function StatCard({
       </div>
       {period || action ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-brand-gold/10 pt-2">
-          <span className="text-[11px] text-brand-cream/35">{period ?? ""}</span>
+          <span className="text-[11px] text-ink-faint">{period ?? ""}</span>
           {action}
         </div>
       ) : null}

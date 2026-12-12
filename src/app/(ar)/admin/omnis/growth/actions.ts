@@ -9,12 +9,14 @@ import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit"
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { MANUAL_REVENUE_KEY, parseManualRevenue } from "@/features/admin/omnis/growth-report";
 
-const BASE = "/admin/omnis/growth";
+// The revenue form lives in the analytics hub now, so it returns to its tab.
+const BASE = "/admin/analytics";
+const TAB = "growth";
 const field = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-const back = (kind: "ok" | "error", message: string): never => redirect(`${BASE}?${kind}=${encodeURIComponent(message)}`);
+const back = (kind: "ok" | "error", message: string): never => redirect(`${BASE}?tab=${TAB}&${kind}=${encodeURIComponent(message)}`);
 
 export async function saveRevenueMonthAction(formData: FormData) {
-  const admin = await requireAdminStepUp("system.manage", BASE);
+  const admin = await requireAdminStepUp("system.manage", `${BASE}?tab=${TAB}`);
   await enforceAdminRateLimit(admin, "omnis.growth.revenue", 20, 60);
   const month = field(formData, "month");
   const currency = field(formData, "currency").toUpperCase() || "USD";
@@ -33,5 +35,6 @@ export async function saveRevenueMonthAction(formData: FormData) {
   });
   runPostCommitAudit(() => recordAdminAuditEvent({ action: "omnis.growth.revenue.save", permission: "system.manage", resourceType: "site_settings", resourceId: MANUAL_REVENUE_KEY, metadata: { month } }), (e) => console.error("[omnis/growth] audit failed:", e));
   revalidatePath(BASE);
+  revalidatePath(`${BASE}?tab=${TAB}`);
   back("ok", "حُفظ إيراد الشهر (مُدخل يدويًا).");
 }

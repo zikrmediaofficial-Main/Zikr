@@ -36,7 +36,7 @@ export default async function VideoFactoryDashboardPage() {
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-3">
-        <p className="text-xs tracking-[0.22em] text-brand-cream/30">ZIKR VIDEO OPERATIONS</p>
+        <p className="text-xs tracking-[0.22em] text-ink-faint">ZIKR VIDEO OPERATIONS</p>
         <h1 className="text-3xl font-bold text-brand-gold md:text-4xl">مركز الفيديو والإنتاج</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           لوحة إنتاج موحدة تربط المصدر الموثق بالنص والصوت والمشهد والرندر وضبط الجودة والحفظ داخل ZIKR، بدون مسارات متنافسة أو جدولة مكررة.
@@ -59,7 +59,7 @@ export default async function VideoFactoryDashboardPage() {
           }`}>
             <p className="text-xs text-brand-cream/40">{label}</p>
             <p className="mt-2 text-3xl font-bold text-brand-gold">{typeof value === "number" ? value.toLocaleString("ar-EG-u-nu-latn") : typeof value === "string" ? value : "غير متاح"}</p>
-            <p className="mt-1 text-xs text-brand-cream/35">{note}</p>
+            <p className="mt-1 text-xs text-ink-faint">{note}</p>
           </div>
         ))}
       </section>
@@ -102,7 +102,7 @@ export default async function VideoFactoryDashboardPage() {
           <p className="mt-2 text-sm leading-6 text-brand-cream/50">لا يمر أي فيديو صامت أو غير صالح أو خارج مواصفات الإخراج.</p>
         </Link>
         <Link href="/admin/automation" className="rounded-2xl border border-brand-gold/10 bg-black/10 p-5 hover:border-brand-gold/25">
-          <p className="text-xs text-brand-cream/30">Operations</p>
+          <p className="text-xs text-ink-faint">Operations</p>
           <h2 className="mt-1 font-semibold text-brand-gold">مركز الأتمتة</h2>
           <p className="mt-2 text-sm leading-6 text-brand-cream/50">الهدف اليومي، محاولات AI، مدة الفيديو، Run Now والنشر الداخلي للموقع.</p>
         </Link>

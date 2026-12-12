@@ -12,7 +12,7 @@ export default async function AudioTtsAdminPage() {
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/audio" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مركز الصوت</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">ARABIC TTS</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">ARABIC TTS</p>
         <h1 className="text-3xl font-bold text-brand-gold">تحويل النص العربي إلى صوت</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           هذا المسار للإنتاج المراقب وليس لاستبدال النصوص الدينية. النصوص الحديثية تبقى مقفلة بالمصدر، ويدخل الصوت مرحلة فحص للمدة والسرعة والصمت قبل الرندر النهائي.

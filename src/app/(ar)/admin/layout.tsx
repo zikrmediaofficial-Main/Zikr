@@ -41,7 +41,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       icon: group.icon,
       items: group.items
         .filter((item) => hasAdminPermission(role, item.permission as AdminPermission))
-        .map(({ href, label, icon }) => ({ href, label, icon })),
+        .map(({ href, label, icon, caption }) => ({ href, label, icon, ...(caption ? { caption } : {}) })),
     }))
     .filter((group) => group.items.length > 0);
 

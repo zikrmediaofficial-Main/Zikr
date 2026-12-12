@@ -10,6 +10,9 @@
       "path": "/about/founder"
     },
     {
+      "path": "/access-unavailable"
+    },
+    {
       "path": "/adhkar"
     },
     {
@@ -65,9 +68,6 @@
     },
     {
       "path": "/admin/kids/assets"
-    },
-    {
-      "path": "/admin/kids/content"
     },
     {
       "path": "/admin/kids/games"
@@ -263,6 +263,9 @@
     },
     {
       "path": "/en/about/founder"
+    },
+    {
+      "path": "/en/access-unavailable"
     },
     {
       "path": "/en/adhkar"

@@ -115,7 +115,7 @@ export default function AdminSectionsPage() {
 
         {/* Header */}
         <section className="space-y-1">
-          <nav className="text-xs text-brand-cream/35 flex items-center gap-2 mb-3">
+          <nav className="text-xs text-ink-faint flex items-center gap-2 mb-3">
             <Link href="/admin" className="hover:text-brand-gold transition-colors">لوحة التحكم</Link>
             <span>/</span>
             <span className="text-brand-cream/60">ترتيب الأقسام</span>
@@ -229,7 +229,7 @@ export default function AdminSectionsPage() {
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-brand-gold/8 pt-3">
-                  <span className="text-[10px] tabular-nums text-brand-cream/35">
+                  <span className="text-[10px] tabular-nums text-ink-faint">
                     ترتيب الظهور: {order.indexOf(section.key) + 1}
                   </span>
                   <div className="flex items-center gap-1">

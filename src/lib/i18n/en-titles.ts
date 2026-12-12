@@ -170,6 +170,10 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "Your Profile",
     description: "Manage your account details and reading preferences on ZIKR.",
   },
+  "/access-unavailable": {
+    title: "Could not verify your permissions",
+    description: "The admin panel could not read your role just now. Nothing changed in your account and no permission was withdrawn.",
+  },
   "/adhkar": { title: "Adhkar Guide", description: "The adhkar on ZIKR, arranged by occasion, with the sources behind them." },
   "/library": { title: "Islamic Articles", description: "Editorial articles on Islamic topics, shown with their sources." },
   "/contact": { title: "Contact us", description: "How to reach ZIKR, and how to send a correction or a question." },

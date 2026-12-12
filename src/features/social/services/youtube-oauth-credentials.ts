@@ -131,7 +131,12 @@ export type YouTubeOAuthCredentialInput = {
 };
 
 export type YouTubeAnalyticsCredentialReadiness = {
-  status: "ready" | "not_configured" | "permission_missing" | "unavailable";
+  /**
+   * `channel_mismatch` is not a missing scope: the stored token was granted for a different
+   * channel than the one configured, and telling the admin to re-grant a permission sends them
+   * to fix the wrong thing.
+   */
+  status: "ready" | "not_configured" | "permission_missing" | "channel_mismatch" | "unavailable";
   refreshToken: string | null;
 };
 
@@ -146,7 +151,7 @@ export async function inspectStoredYouTubeAnalyticsCredential(): Promise<YouTube
     const row = Array.isArray(rows) ? rows[0] : null;
     if (!row) return { status: "not_configured", refreshToken: null };
     if (!matchesConfiguredYouTubeChannel(row?.channel_id)) {
-      return { status: "permission_missing", refreshToken: null };
+      return { status: "channel_mismatch", refreshToken: null };
     }
     const scopes = Array.isArray(row.granted_scopes) ? row.granted_scopes : [];
     if (!hasYouTubeReadScopes(scopes)) {

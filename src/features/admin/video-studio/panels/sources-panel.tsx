@@ -76,7 +76,7 @@ export default async function SourcesPanel() {
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs tracking-[0.2em] text-brand-cream/30">VIDEO FACTORY / VERIFIED INPUTS</p>
+          <p className="text-xs tracking-[0.2em] text-ink-faint">VIDEO FACTORY / VERIFIED INPUTS</p>
           <h2 className="mt-2 text-2xl font-bold text-brand-gold">مصادر بيانات الفيديو</h2>
           <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/55">
             حالة كل مزوّد تُقرأ من سجل الإنتاج. لا تظهر المصادر غير المهيأة على أنها متصلة، ولا يتم تفعيل مصدر يتطلب مفتاح API قبل توفيره والتحقق منه.
@@ -122,11 +122,11 @@ export default async function SourcesPanel() {
               </div>
               <dl className="mt-5 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-white/5 bg-white/[0.025] p-3">
-                  <dt className="text-[11px] text-brand-cream/35">آخر تحقق</dt>
+                  <dt className="text-[11px] text-ink-faint">آخر تحقق</dt>
                   <dd className="mt-1 text-xs text-brand-cream/75">{formatDate(source.last_checked_at)}</dd>
                 </div>
                 <div className="rounded-xl border border-white/5 bg-white/[0.025] p-3">
-                  <dt className="text-[11px] text-brand-cream/35">الفحص القادم</dt>
+                  <dt className="text-[11px] text-ink-faint">الفحص القادم</dt>
                   <dd className="mt-1 text-xs text-brand-cream/75">{formatDate(source.next_run_at)}</dd>
                 </div>
               </dl>
