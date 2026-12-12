@@ -1,0 +1,119 @@
+name: apply-hadith-index-migrations
+
+# Manual only. Applies the two hadith index migrations through the Supabase management query
+# endpoint, because the direct database host resolves to IPv6 only and the runner has no IPv6
+# route. No push trigger, no schedule, no deploy path runs it.
+#
+# Why this exists: the deploy workflow has no migration step, so a merged migration stays in the
+# repository. On 2026-12-12 the REST API went silent while /auth/v1/health answered in 69 ms, and
+# the two statements these indexes cover are 13,490 shared blocks and 5,384 kB of spill per call
+# against a pool that had nothing left. The workflow reads pg_stat_activity first so the state
+# before the change is on the record.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apply-hadith-index-migrations
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 25
+    env:
+      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      MIGRATIONS: >-
+        supabase/migrations/20261212060000_hadiths_book_page_index_and_unread_indexes.sql
+        supabase/migrations/20261212070000_hadiths_book_sort_number_index.sql
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Report whether the management token is present
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "management token: absent"
+            exit 1
+          fi
+          echo "management token: present"
+
+      - name: Read pg_stat_activity before the change
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            jq -n --arg q "$1" '{query:$q}' > /tmp/q.json
+            curl -s --max-time 30 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          ask "select count(*) as backends, count(*) filter (where state='active') as active, count(*) filter (where wait_event_type is not null) as waiting from pg_stat_activity"
+          ask "select state, wait_event_type, wait_event, count(*) from pg_stat_activity group by 1,2,3 order by 4 desc"
+          ask "select pid, now()-query_start as running_for, left(query, 120) as query from pg_stat_activity where state='active' order by query_start limit 10"
+
+      - name: Apply the hadith index migrations
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          for file in $MIGRATIONS; do
+            echo "applying $file"
+            test -f "$file" || { echo "migration file missing: $file"; exit 1; }
+            jq -Rs '{query: ("begin;\n" + . + "\ncommit;")}' "$file" > /tmp/body.json
+            code=$(curl -s --max-time 600 -o /tmp/result.json -w '%{http_code}' \
+              -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/body.json)
+            echo "management query http status: $code"
+            if [ "$code" != "200" ] && [ "$code" != "201" ]; then
+              echo "migration statement failed in $file; response follows"
+              cat /tmp/result.json
+              exit 1
+            fi
+          done
+          echo "migrations applied inside one transaction each"
+
+      - name: Assert the indexes the database actually holds
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          out=$(jq -n --arg q "select indexname from pg_indexes where schemaname='public' and indexname in ('hadiths_book_published_id_idx','hadiths_book_sort_number_idx') order by 1" '{query:$q}' \
+            | curl -s --max-time 30 -X POST -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" --data-binary @-)
+          echo "pg_indexes says: $out"
+          echo "$out" | grep -q 'hadiths_book_published_id_idx' || { echo "ASSERT FAILED: hadiths_book_published_id_idx missing"; exit 1; }
+          echo "$out" | grep -q 'hadiths_book_sort_number_idx' || { echo "ASSERT FAILED: hadiths_book_sort_number_idx missing"; exit 1; }
+
+      - name: Explain the book-page statement after the change
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            jq -n --arg q "$1" '{query:$q}' > /tmp/q.json
+            curl -s --max-time 120 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          ask "select count(*) as backends, count(*) filter (where state='active') as active from pg_stat_activity"
+          ask "explain (analyze, buffers) select id from public.hadiths where book_id = (select id from public.hadith_books order by id limit 1) and published is true order by hadith_sort asc, hadith_number asc limit 20 offset 1000"
