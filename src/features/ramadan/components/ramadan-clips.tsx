@@ -66,8 +66,8 @@ export function RamadanClips({ isEnglish, dayIndex }: RamadanClipsProps) {
 
       <p className="text-xs leading-6 text-ink-faint">
         {isEnglish
-          ? "The plan is written and the verses are picked; the files are rendered by the video studio, and a day shows its clip here once that render exists. Nothing on this grid is a placeholder video."
-          : "الخطة مكتوبة والآيات محددة، والملفات بتتعمل في استوديو الفيديو، واليوم بيظهر كليبه هنا أول ما التصدير يخلص. مفيش فيديو وهمي في الشبكة دي."}
+          ? "This is the month's plan: a day, an idea and a verse. The clips themselves are published on the videos page, which is where to watch them; this grid is the written plan, and it does not pretend to be rendered films."
+          : "دي خطة الشهر: يوم ويوم، وفكرة، وآية. الكليبات نفسها بتتنشر في قسم الفيديوهات، وده مكان تشوفها فيه؛ الشبكة دي خطة مكتوبة ومش بتحاول تبان فيديوهات اتعملت."}
       </p>
     </Card>
   );
