@@ -405,7 +405,7 @@ export default function KidsPage() {
                       </p>
                     )}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-cream/10 pt-3">
-                      <span className="text-xs font-bold text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.published-on-2")} {item.platforms.map((platform) => socialPlatformLabel(platform, isEnglish)).join("، ")}</span>
+                      <span className="text-xs font-bold text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.published-on-2")} {item.platforms.map((platform) => socialPlatformLabel(platform, isEnglish)).join(isEnglish ? ", " : "، ")}</span>
                       <span className="text-xs font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.open-story")}</span>
                     </div>
                   </Card>
