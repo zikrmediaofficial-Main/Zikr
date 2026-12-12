@@ -35,6 +35,23 @@ them would be invented. They are measured daily, from the provider's own counter
 `scripts/resource-usage-latest.json` so the next run has a real "before". A gate that is right about
 three things and silent about two is worth more than one that pretends about all five.
 
+## What a spent allowance does and does not mean
+
+On 2026-12-12 the Workers daily invocation allowance was gone (128,301 against 100,000) and the site
+still answered a normal visitor: a plain iPhone-Safari fetch of `/` returned 200 with 221 KB. The
+public Worker's own invocation count for the last two hours of that day was **zero** while requests
+kept being served, because the edge cache and the static asset layer answer without invoking the
+Worker.
+
+Two things follow, and both matter the next time someone panics about the allowance:
+
+1. **The product is not down when the invocation count is spent.** A visitor gets a working site.
+   What degrades is anything that must run Worker code: server-rendered pages on a cache miss, the
+   API, the admin surface.
+2. **A zero invocation count is not evidence that traffic stopped**, and a request count is not a
+   bill. Read both, and read the cache and asset behaviour with them, before concluding anything
+   about what a number means.
+
 ## 2. The gate blocks; it does not warn
 
 A warning that lets the change through is a suggestion, and we already know which one we had: the
