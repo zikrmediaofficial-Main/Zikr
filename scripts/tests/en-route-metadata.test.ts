@@ -149,6 +149,30 @@ assert.deepEqual(
   `these English routes serve an Arabic <title>; declare an English one in src/lib/i18n/en-titles.ts:\n  ${missing.join("\n  ")}`,
 );
 
+// A title that is not Arabic can still be wrong. A route with no title of its own inherits the
+// root metadata and calls itself "ZIKR | Islamic Platform": an Arabic detector passes that, and
+// a reader with ten tabs open cannot tell them apart. Every English route has to name itself,
+// either through a declared English title, a non-Arabic title of its own, or a title built from
+// the message catalogue.
+const unnamed: string[] = [];
+for (const route of englishRoutes) {
+  const path = route ? "/" + route : "/";
+  if (ENGLISH_TITLES[path]) continue;
+  const source = arabicPageSource(route);
+  if (!source) continue;
+  const ownsEnglishLiteral = literalTitles(source).some((title) => title && !ARABIC.test(title));
+  // A title can come from the message catalogue or from a bilingual copy object in the page
+  // itself; both name the page without a literal in the metadata call.
+  const fromCatalogue = /\bt\(locale,\s*"/.test(source);
+  const fromCopyObject = /metaTitle:/.test(source) || /title:\s*(copy\[|text\.|guide\[|faq\[)/.test(source);
+  if (!ownsEnglishLiteral && !fromCatalogue && !fromCopyObject) unnamed.push(path);
+}
+assert.deepEqual(
+  unnamed,
+  [],
+  `these English routes name no page of their own and fall back to the generic site title:\n  ${unnamed.join("\n  ")}`,
+);
+
 // Every declared title has to be usable: English, with a description, on a real route.
 for (const [path, entry] of Object.entries(ENGLISH_TITLES)) {
   assert.ok(!ARABIC.test(entry.title), `${path} declares an Arabic title`);
@@ -165,5 +189,5 @@ for (const [path, entry] of Object.entries(ENGLISH_TITLES)) {
   );
 }
 
-console.log(`en-route-metadata: ${englishRoutes.length} English routes, ${Object.keys(ENGLISH_TITLES).length} English titles, no Arabic titles`);
+console.log(`en-route-metadata: ${englishRoutes.length} English routes, ${Object.keys(ENGLISH_TITLES).length} English titles, every route names itself, none in Arabic`);
 
