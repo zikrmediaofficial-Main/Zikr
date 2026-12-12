@@ -4666,6 +4666,64 @@ export async function revalidateLegacyRendersWithP08(
   return { checked, passed, requeued, failed };
 }
 
+
+/** A claim slower than this is worth a warning: it means the row was contended, not that the plan is bad. */
+const CLAIM_SLOW_MS = 1500;
+const CLAIM_ATTEMPTS = 3;
+
+/**
+ * Claims one queue row, retrying the PATCH on a transient failure.
+ *
+ * The retry exists because the failure that cost Dec 11 two videos was a single statement timeout
+ * on this statement. The claim is lease-guarded by id, status and row version, so a repeat cannot
+ * double-claim: it either wins the same row or finds nothing and the caller moves on.
+ */
+export function isTransientClaimError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  const name = error instanceof Error ? error.name : "";
+  if (name === "AbortError" || name === "TimeoutError") return true;
+  return /57014|statement timeout|50[0234]|ECONNRESET|fetch failed/i.test(message);
+}
+
+async function claimVideoRequestRow(
+  claimFilter: string,
+  nextUpdatedAt: string,
+): Promise<Array<{ id: string; updated_at: string | null }> | undefined> {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= CLAIM_ATTEMPTS; attempt += 1) {
+    try {
+      return await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
+        `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          // Safe to repeat: the filter pins the row version, so a second attempt cannot double-claim.
+          retryable: true,
+          retries: 0,
+          timeoutMs: 8000,
+          body: JSON.stringify({
+            status: "processing",
+            error_message: null,
+            error_details: null,
+            updated_at: nextUpdatedAt,
+          }),
+        },
+      );
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      const transient = isTransientClaimError(error);
+      console.warn(`[template-video] Claim attempt ${attempt}/${CLAIM_ATTEMPTS} failed: ${message.slice(0, 240)}`);
+      if (!transient || attempt === CLAIM_ATTEMPTS) break;
+      await new Promise((resolve) => setTimeout(resolve, 300 * attempt + Math.floor(Math.random() * 250)));
+    }
+  }
+  // Loud, and on the run rather than in a log nobody reads: the annotation shows on the workflow
+  // summary, and the throw stops the batch so it cannot keep claiming rows it may not be able to hold.
+  console.log(`::error::[template-video] Queue claim failed after ${CLAIM_ATTEMPTS} attempt(s): ${lastError instanceof Error ? lastError.message.slice(0, 400) : String(lastError)}`);
+  throw new Error(`Video queue claim failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+}
+
 export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?: number) {
   if (engineConfig().dryRun) {
     console.log(`[template-video] dry-run enabled; no video generation, upload, or publishing will occur (limit=${limit}).`);
@@ -4760,19 +4818,17 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     const claimNow = new Date().toISOString();
     const claimFilter = buildVideoRequestClaimFilter(request, claimNow);
     if (!claimFilter) continue;
-    const claimed = await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
-      `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at`,
-      {
-        method: "PATCH",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify({
-          status: "processing",
-          error_message: null,
-          error_details: null,
-          updated_at: buildNextRowVersionUpdatedAt(request.updated_at ?? null),
-        }),
-      },
-    );
+    // The claim is the one write the whole run depends on, and it used to be a single attempt: one
+    // 57014 (a statement timeout while another writer held the row) took the run down and left the
+    // request in limbo for the stale window. The filter carries the id, the status and the row
+    // version, so repeating it is safe: the second attempt either claims the same row or matches
+    // nothing, and a lost claim is visible rather than silent.
+    const claimStartedAt = Date.now();
+    const claimed = await claimVideoRequestRow(claimFilter, buildNextRowVersionUpdatedAt(request.updated_at ?? null));
+    const claimMs = Date.now() - claimStartedAt;
+    if (claimMs > CLAIM_SLOW_MS) {
+      console.warn(`[template-video] Slow claim for ${request.id}: ${claimMs} ms (threshold ${CLAIM_SLOW_MS} ms).`);
+    }
     if (!claimed?.[0]) continue;
     const claimUpdatedAt = claimed[0].updated_at?.trim();
     if (!claimUpdatedAt) throw new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);
