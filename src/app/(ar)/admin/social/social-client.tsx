@@ -868,7 +868,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       });
     }
 
-    if (isVideoQueueItem(item)) {
+    if (isVideoQueueItem(item) && item.video_url) {
       options.push({
         id: "asset",
         actionLabel: "افتح طلب الفيديو لحذف الأصل",
@@ -1103,7 +1103,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       <div
         role="tablist"
         aria-label="أقسام مركز النشر"
-        className="grid grid-cols-1 gap-2 rounded-2xl border border-brand-gold/10 bg-black/20 p-1.5 sm:grid-cols-3"
+        className="grid grid-cols-3 gap-2 rounded-2xl border border-brand-gold/10 bg-black/20 p-1.5"
       >
         {([
           ["publishing", "النشر"],
