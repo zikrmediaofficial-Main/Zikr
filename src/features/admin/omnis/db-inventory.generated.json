@@ -1,5 +1,5 @@
 {
- "migrationCount": 517,
+ "migrationCount": 519,
  "latestMigration": "20261212110000_videos_public_read_audience_marker",
  "tables": [
   {

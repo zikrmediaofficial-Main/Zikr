@@ -14,13 +14,22 @@ name: ZIKR Preview Contrast
 on:
   pull_request:
     branches: [main]
+  # A push made with the repo token raises no pull_request event, so without this the sweep
+  # cannot measure a head at all and a green chain would ship a page nobody measured. The
+  # dispatch takes the same diff scope as a pull request, against an explicit base.
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: Branch the diff is measured against
+        required: false
+        default: main
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: preview-contrast-${{ github.event.pull_request.number }}
+  group: preview-contrast-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -83,7 +92,7 @@ jobs:
       - name: Pages in scope from the diff
         id: scope
         env:
-          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref || inputs.base_ref || 'main' }}
         run: |
           set -euo pipefail
           pages=$(node scripts/touched-pages.mjs --base "origin/${GITHUB_BASE_REF}")

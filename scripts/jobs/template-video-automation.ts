@@ -35,6 +35,8 @@ import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
+import { buildGeneratedSceneRecord, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
+import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -90,6 +92,8 @@ import { evaluateArabicNarrationText } from "../../src/features/videos/services/
 import {
   createQaSnapshot,
   isVideoMediaFactsValid,
+  MEDIA_MAX_DURATION_SECONDS,
+  MEDIA_MAX_LONG_FORM_SECONDS,
   measureFrameDiversity,
   parseVolumeDetectOutput,
   verifyQaSnapshot,
@@ -208,6 +212,89 @@ let aiAttemptsUsed = 0;
 function videoRetryDelayMinutes(attempt: number, requestId: string) {
   const seed = [...requestId].reduce((sum, character) => sum + character.charCodeAt(0), 0);
   return Math.min(240, 2 ** Math.min(Math.max(0, attempt - 1), 7) * 5 + (seed % 7));
+}
+
+/**
+ * Joins the recitation files of a verse span into one narration track, in order, without
+ * re-encoding. A span is whole ayahs of one reciter, so a stream copy is lossless and keeps
+ * the reciter's own timing; nothing is padded, slowed or looped to reach a length. The join
+ * carries each file's own encoder padding, which reads as the natural pause between two
+ * ayahs; the mp3 muxer warns about the timestamps it rebuilds and the output length is the
+ * sum of the parts (measured: 3.0s + 4.0s -> 7.03s).
+ */
+export async function concatAudioFiles(parts: string[], outPath: string, signal?: AbortSignal) {
+  if (parts.length === 0) throw new Error("A verse span needs at least one recitation file.");
+  if (parts.length === 1) {
+    await execFileAsync("ffmpeg", ["-y", "-i", parts[0], "-c", "copy", outPath], { signal });
+    return outPath;
+  }
+  const listPath = outPath + ".concat.txt";
+  await writeFile(listPath, parts.map((part) => "file '" + part.replace(/'/g, "'\\''") + "'").join("\n") + "\n", "utf8");
+  await execFileAsync(
+    "ffmpeg",
+    ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", outPath],
+    { maxBuffer: 8 * 1024 * 1024, signal },
+  );
+  await rm(listPath, { force: true });
+  return outPath;
+}
+
+/**
+ * Keeps a generated scene instead of dropping it with the render that paid for it.
+ *
+ * The clip is uploaded once, hashed, and written to the clip library with the register and
+ * topic it was made in, so the composer can prefer a scene that already exists. This is
+ * best-effort by design: a library write must never fail a render that has already succeeded,
+ * so every failure here is logged and swallowed.
+ */
+async function captureGeneratedScene(input: {
+  bytes: Uint8Array;
+  clipPath: string;
+  request: GeneratedRequest;
+  title: string;
+  /** The theme the request asked for. It is the scene's tag; nothing is inferred from pixels. */
+  visualTheme?: string;
+  planScene?: string;
+  signal?: AbortSignal;
+}) {
+  try {
+    const media = await probeMedia(input.clipPath, videoOperationSignal(input.signal, 30_000));
+    const stream = media.streams?.find((entry) => entry.codec_type === "video");
+    const width = Number(stream?.width ?? 0);
+    const height = Number(stream?.height ?? 0);
+    const durationSeconds = Number(media.format?.duration ?? 0);
+    const record = buildGeneratedSceneRecord({
+      category: input.request.category,
+      audience: input.request.content?.audience,
+      bytes: input.bytes,
+      width,
+      height,
+      durationSeconds,
+      requestId: input.request.id,
+      visualTheme: input.visualTheme,
+      planScene: input.planScene,
+      title: input.title,
+    });
+    if (!record) {
+      console.warn("[video-worker] Scene capture skipped: the clip did not meet the library shape, or the request carried no theme to tag it with.");
+      return;
+    }
+    const uploaded = await uploadGeneratedVideoToCloudinary(input.bytes, "scene-" + record.topic + "-" + record.content_hash.slice(0, 12), input.signal);
+    // The hash is the identity: the same scene regenerated twice stays one row.
+    await supabaseServerAdminRequest("/rest/v1/video_clip_library?on_conflict=content_hash", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: JSON.stringify({
+        ...record,
+        video_url: uploaded.secureUrl,
+        cloudinary_public_id: uploaded.publicId,
+        rights_reviewed_at: new Date().toISOString(),
+      }),
+    });
+    console.log("[video-worker] Scene captured: " + record.topic + "/" + record.mood + " (" + record.duration_seconds + "s)");
+  } catch (error) {
+    console.warn("[video-worker] Scene capture failed and was ignored: " + (error instanceof Error ? error.message : String(error)));
+  }
 }
 
 function getArabicTtsPython() {
@@ -787,14 +874,29 @@ async function probeMedia(pathname: string, signal?: AbortSignal) {
  * locally rendered MP4 before any Cloudinary write, so invalid files never
  * enter durable media storage or the publishing queue.
  */
+export type TechnicalQaOptions = {
+  /** The screen a render was screened with at render time; the revalidation path passes the same. */
+  visualMode?: TextArtifactMode;
+  excludedTextBands?: readonly ExcludedBand[];
+  /** 135 for ordinary renders, the long-form limit for a long-form film, never more. */
+  maxDurationSeconds?: number;
+};
+
 export async function createVideoTechnicalQaSnapshot(
   videoPath: string,
   canaryId: string,
   tempDirectory: string,
   signal?: AbortSignal,
-  visualMode: TextArtifactMode = "provider",
-  excludedTextBands?: readonly ExcludedBand[],
+  options: TechnicalQaOptions = {},
 ): Promise<QaSnapshot> {
+  const visualMode: TextArtifactMode = options.visualMode ?? "provider";
+  const excludedTextBands = options.excludedTextBands;
+  const maxDurationSeconds = Math.min(
+    MEDIA_MAX_LONG_FORM_SECONDS,
+    Number.isFinite(options.maxDurationSeconds) && Number(options.maxDurationSeconds) > 0
+      ? Number(options.maxDurationSeconds)
+      : MEDIA_MAX_DURATION_SECONDS,
+  );
   throwIfVideoLeaseAborted(signal);
   // A rejection must leave a durable record: the gate runs before any render state is
   // written, so without this the row keeps only a sentence and the review screen reads
@@ -837,11 +939,11 @@ export async function createVideoTechnicalQaSnapshot(
   const detectedMediaDescription = media.videoCodec + "/" + media.audioCodec + " " +
     String(media.width) + "x" + String(media.height) + " at " + String(media.frameRate) + " FPS, " +
     String(media.durationSeconds) + "s and " + String(media.sizeBytes) + " bytes (" + media.containerFormat + ").";
-  if (!isVideoMediaFactsValid(media)) {
+  if (!isVideoMediaFactsValid(media, maxDurationSeconds)) {
     reject(
       "media-facts",
       "P08 technical QA rejected the render: expected MP4/MOV H.264 + AAC, at least 720p, 15–60 FPS, " +
-      "1 KiB–50 MiB, at most 135 seconds, mean audio above -55 dBFS and peak below -0.1 dBFS. Detected " +
+      "1 KiB–50 MiB, at most " + String(maxDurationSeconds) + " seconds, mean audio above -55 dBFS and peak below -0.1 dBFS. Detected " +
       detectedMediaDescription,
       { media },
       ["media facts outside the accepted envelope"],
@@ -915,7 +1017,10 @@ export async function createVideoTechnicalQaSnapshot(
   if (!report.passed) {
     reject("frame-diversity", "P08 visual diversity QA rejected the render: " + report.reasons.join("; "), { report, media }, report.reasons);
   }
-  const snapshot = createQaSnapshot(canaryId, report, new Date().toISOString(), media);
+  const snapshot: QaSnapshot = {
+    ...createQaSnapshot(canaryId, report, new Date().toISOString(), media),
+    envelope: { maxDurationSeconds },
+  };
   if (!verifyQaSnapshot(snapshot)) {
     reject("snapshot", "P08 technical QA could not verify its own versioned SHA-256 snapshot.", { canaryId }, ["snapshot verification failed"]);
   }
@@ -2785,6 +2890,28 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     let audioUrl = await contentAudioUrl(request);
     if (request.category === "quran" && !audioUrl) {
       const reciter = resolveQuranVideoReciter(request.content?.reciterCode);
+      // A span is whole ayahs: every ayah in it is fetched from the verified recitation and
+      // joined in order, so the narration is the passage itself and never a trimmed one.
+      const spanFrom = Number(request.content?.fromAyah ?? request.content?.ayahNumber);
+      const spanTo = Number(request.content?.toAyah ?? request.content?.ayahNumber);
+      const spanAyahs = Number.isInteger(spanFrom) && Number.isInteger(spanTo) && spanTo > spanFrom
+        ? Array.from({ length: spanTo - spanFrom + 1 }, (_, index) => spanFrom + index)
+        : [];
+      if (spanAyahs.length > 1) {
+        const spanUrls: string[] = [];
+        for (const ayahNumber of spanAyahs) {
+          const partUrl = await getVerifiedQuranAyahAudioUrl(
+            Number(request.content?.surahId),
+            ayahNumber,
+            reciter.code,
+            signal,
+          );
+          throwIfVideoLeaseAborted(signal);
+          if (!partUrl) throw new Error("Verse span recitation is missing for ayah " + ayahNumber + ".");
+          spanUrls.push(partUrl);
+        }
+        request.content = { ...request.content, spanAudioUrls: spanUrls, spanAyahs };
+      }
       const verifiedAyahAudio = await getVerifiedQuranAyahAudioUrl(
         Number(request.content?.surahId),
         Number(request.content?.ayahNumber),
@@ -2918,6 +3045,26 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         aiVideoPath = null;
       } else if (aiResult.ok && aiResult.localPath) {
         aiVideoPath = aiResult.localPath;
+        // The same second write as the URL branch below: a provider that writes a local file is
+        // still making a scene that would otherwise be deleted with the temp directory.
+        if (shouldCaptureGeneratedScene(aiResult.provider)) {
+          try {
+            const size = (await stat(aiResult.localPath)).size;
+            if (size > 0 && size <= MAX_PROVIDER_VIDEO_BYTES) {
+              await captureGeneratedScene({
+                bytes: await readFile(aiResult.localPath),
+                clipPath: aiResult.localPath,
+                request,
+                title: request.title,
+                visualTheme,
+                planScene: typeof (aiResult as { scene?: unknown }).scene === "string" ? String((aiResult as { scene?: string }).scene) : undefined,
+                signal,
+              });
+            }
+          } catch (error) {
+            console.warn("[video-worker] Scene capture from the provider file failed and was ignored: " + (error instanceof Error ? error.message : String(error)));
+          }
+        }
       } else if (aiResult.ok && aiResult.videoUrl) {
         // A clip-library result can carry several approved clips. Each is downloaded and
         // cut into one sequence, so a two-minute episode changes shot instead of looping a
@@ -2955,6 +3102,20 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
             : temp + "/ai-source.mp4";
           await writeFile(clipPath, videoBytes);
           downloadedPaths.push(clipPath);
+          // Keep the scene. A clip that is cut into one render and dropped is paid for once and
+          // used once; the library is what makes the second video cheaper than the first. Only a
+          // provider that made this clip may store it: a clip-library result is already a row.
+          if (shouldCaptureGeneratedScene(aiResult.provider)) {
+            await captureGeneratedScene({
+              bytes: videoBytes,
+              clipPath,
+              request,
+              title: request.title,
+              visualTheme,
+              planScene: typeof (aiResult as { scene?: unknown }).scene === "string" ? String((aiResult as { scene?: string }).scene) : undefined,
+              signal,
+            });
+          }
         }
         const allowlistedUrls = remoteVideoUrls as string[];
         if (shouldBuildClipSequence(aiResult.provider, allowlistedUrls) && downloadedPaths.length > 1) {
@@ -2987,7 +3148,29 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     }
     throwIfVideoLeaseAborted(signal);
     let audioKind = contentAudioKind(request, audioUrl);
-    if (audioUrl) {
+    const spanAudioUrls = Array.isArray(request.content?.spanAudioUrls)
+      ? (request.content.spanAudioUrls as unknown[]).filter((value): value is string => typeof value === "string")
+      : [];
+    if (spanAudioUrls.length > 1) {
+      // Download every ayah of the span, then join them in order. Each part is capped like a
+      // single narration, so a span cannot smuggle an oversized file past the audio limit.
+      const partPaths: string[] = [];
+      let spanBytes = 0;
+      for (const [index, partUrl] of spanAudioUrls.entries()) {
+        const response = await fetch(partUrl, { headers: { Accept: "audio/*" }, redirect: "error", signal: videoOperationSignal(signal, 60_000) });
+        if (!response.ok) throw new Error("Verse span audio download failed (HTTP " + response.status + ").");
+        const bytes = await readBoundedAudioResponse(response, MAX_VIDEO_AUDIO_BYTES);
+        spanBytes += bytes.byteLength;
+        if (spanBytes > MAX_VIDEO_AUDIO_BYTES) {
+          throw new Error("Verse span audio exceeded the 15 MiB narration limit.");
+        }
+        const partPath = audioPath + ".part" + index + ".mp3";
+        await writeFile(partPath, bytes);
+        partPaths.push(partPath);
+      }
+      await concatAudioFiles(partPaths, audioPath, videoOperationSignal(signal, 120_000));
+      for (const partPath of partPaths) await rm(partPath, { force: true });
+    } else if (audioUrl) {
       const response = await fetch(audioUrl, { headers: { Accept: "audio/*" }, redirect: "error", signal: videoOperationSignal(signal, 60_000) });
       if (!response.ok) throw new Error("Audio download failed (HTTP " + response.status + ").");
       const declaredAudioBytes = Number(response.headers.get("content-length") ?? 0);
@@ -3227,13 +3410,19 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
       request.id,
       temp,
       signal,
-      aiVideoPath ? "provider" : "template",
-      captionBand ? [captionBand] : undefined,
+      {
+        visualMode: aiVideoPath ? "provider" : "template",
+        excludedTextBands: captionBand ? [captionBand] : undefined,
+        maxDurationSeconds,
+      },
     );
     request.content = {
       ...request.content,
       videoTechnicalQa,
       videoTechnicalQaStatus: "passed",
+      // The band this render drew its captions into, recorded so a later measurement of the same
+      // file screens it the same way instead of reading our captions as burned-in footage.
+      captionBand: captionBand ?? null,
     };
     const bytes = await readFile(outputPath);
     const storageKey = request.automation_key || request.id;
@@ -4337,6 +4526,10 @@ export async function recoverPendingVideoSocialQueueEnqueues(
       socialQueueEnqueueAttemptedAt: claimNow,
       socialQueueEnqueueLastError: null,
     };
+    // The handoff is the other writer on these rows, so it gets the same instrument as the claim:
+    // a slow one is a warning that contention has arrived, and it is the writer that will grow as
+    // more videos are published per hour.
+    const handoffStartedAt = Date.now();
     const claimedRows = await supabaseServerAdminRequest<Array<{
       id: string;
       updated_at: string | null;
@@ -4346,9 +4539,16 @@ export async function recoverPendingVideoSocialQueueEnqueues(
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        retryable: true,
+        retries: 0,
+        timeoutMs: 8000,
         body: JSON.stringify({ status: "processing", content: claimContent, updated_at: buildNextRowVersionUpdatedAt(request.updated_at ?? null) }),
       },
     );
+    const handoffMs = Date.now() - handoffStartedAt;
+    if (handoffMs > CLAIM_SLOW_MS) {
+      console.warn(`[template-video] Slow publish handoff for ${request.id}: ${handoffMs} ms (threshold ${CLAIM_SLOW_MS} ms).`);
+    }
     const claimed = claimedRows?.[0];
     if (!claimed?.id) continue;
     let leaseUpdatedAt = claimed.updated_at?.trim();
@@ -4461,9 +4661,11 @@ export async function revalidateLegacyRendersWithP08(
     video_url: string | null;
     updated_at: string | null;
     content: Record<string, unknown> | null;
+    template_version: string | null;
+    category: string | null;
   }>>(
     "/rest/v1/video_generation_requests?status=eq.completed&video_url=not.is.null&content->videoTechnicalQa=is.null" +
-      "&select=id,video_url,updated_at,content&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
+      "&select=id,video_url,updated_at,content,template_version,category&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
   );
   let checked = 0;
   let passed = 0;
@@ -4479,7 +4681,14 @@ export async function revalidateLegacyRendersWithP08(
       const bytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
       const filePath = path.join(temp, "legacy.mp4");
       await writeFile(filePath, bytes);
-      const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp);
+      const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
+        // A stored film is screened the way the render that made it was screened. This used to
+        // default to the third-party-footage screen with no band, so our own captions were read
+        // as burned-in lettering and every captioned film failed its own gate.
+        visualMode: "provider",
+        excludedTextBands: captionBandFromContent(row.content),
+        maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS,
+      });
       const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
         "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
           "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at) +
@@ -4529,6 +4738,64 @@ export async function revalidateLegacyRendersWithP08(
     }
   }
   return { checked, passed, requeued, failed };
+}
+
+
+/** A claim slower than this is worth a warning: it means the row was contended, not that the plan is bad. */
+const CLAIM_SLOW_MS = 1500;
+const CLAIM_ATTEMPTS = 3;
+
+/**
+ * Claims one queue row, retrying the PATCH on a transient failure.
+ *
+ * The retry exists because the failure that cost Dec 11 two videos was a single statement timeout
+ * on this statement. The claim is lease-guarded by id, status and row version, so a repeat cannot
+ * double-claim: it either wins the same row or finds nothing and the caller moves on.
+ */
+export function isTransientClaimError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  const name = error instanceof Error ? error.name : "";
+  if (name === "AbortError" || name === "TimeoutError") return true;
+  return /57014|statement timeout|50[0234]|ECONNRESET|fetch failed/i.test(message);
+}
+
+async function claimVideoRequestRow(
+  claimFilter: string,
+  nextUpdatedAt: string,
+): Promise<Array<{ id: string; updated_at: string | null }> | undefined> {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= CLAIM_ATTEMPTS; attempt += 1) {
+    try {
+      return await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
+        `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          // Safe to repeat: the filter pins the row version, so a second attempt cannot double-claim.
+          retryable: true,
+          retries: 0,
+          timeoutMs: 8000,
+          body: JSON.stringify({
+            status: "processing",
+            error_message: null,
+            error_details: null,
+            updated_at: nextUpdatedAt,
+          }),
+        },
+      );
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      const transient = isTransientClaimError(error);
+      console.warn(`[template-video] Claim attempt ${attempt}/${CLAIM_ATTEMPTS} failed: ${message.slice(0, 240)}`);
+      if (!transient || attempt === CLAIM_ATTEMPTS) break;
+      await new Promise((resolve) => setTimeout(resolve, 300 * attempt + Math.floor(Math.random() * 250)));
+    }
+  }
+  // Loud, and on the run rather than in a log nobody reads: the annotation shows on the workflow
+  // summary, and the throw stops the batch so it cannot keep claiming rows it may not be able to hold.
+  console.log(`::error::[template-video] Queue claim failed after ${CLAIM_ATTEMPTS} attempt(s): ${lastError instanceof Error ? lastError.message.slice(0, 400) : String(lastError)}`);
+  throw new Error(`Video queue claim failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
 }
 
 export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?: number) {
@@ -4625,19 +4892,17 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     const claimNow = new Date().toISOString();
     const claimFilter = buildVideoRequestClaimFilter(request, claimNow);
     if (!claimFilter) continue;
-    const claimed = await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
-      `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at`,
-      {
-        method: "PATCH",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify({
-          status: "processing",
-          error_message: null,
-          error_details: null,
-          updated_at: buildNextRowVersionUpdatedAt(request.updated_at ?? null),
-        }),
-      },
-    );
+    // The claim is the one write the whole run depends on, and it used to be a single attempt: one
+    // 57014 (a statement timeout while another writer held the row) took the run down and left the
+    // request in limbo for the stale window. The filter carries the id, the status and the row
+    // version, so repeating it is safe: the second attempt either claims the same row or matches
+    // nothing, and a lost claim is visible rather than silent.
+    const claimStartedAt = Date.now();
+    const claimed = await claimVideoRequestRow(claimFilter, buildNextRowVersionUpdatedAt(request.updated_at ?? null));
+    const claimMs = Date.now() - claimStartedAt;
+    if (claimMs > CLAIM_SLOW_MS) {
+      console.warn(`[template-video] Slow claim for ${request.id}: ${claimMs} ms (threshold ${CLAIM_SLOW_MS} ms).`);
+    }
     if (!claimed?.[0]) continue;
     const claimUpdatedAt = claimed[0].updated_at?.trim();
     if (!claimUpdatedAt) throw new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);
