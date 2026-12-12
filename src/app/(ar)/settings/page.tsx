@@ -16,6 +16,7 @@ import {
 } from "@/features/reminders/hooks/use-salawat-reminder";
 import { isAudioUnlocked } from "@/lib/audio/spiritual-tones";
 import { hydrateOfflineContent } from "@/lib/offline-pack";
+import { useLanguage } from "@/components/layout/language-provider";
 
 function Toggle({
   checked,
@@ -63,13 +64,9 @@ function SectionCard({
   return (
     <Card className="settings-section space-y-5 p-6">
       <div className="border-b border-brand-gold/15 pb-4">
-        <h2 className="text-xl font-bold text-brand-gold" dir="rtl">
-          {title}
-        </h2>
+        <h2 className="text-xl font-bold text-brand-gold">{title}</h2>
         {description && (
-          <p className="mt-1 text-sm text-brand-cream/50" dir="rtl">
-            {description}
-          </p>
+          <p className="mt-1 text-sm text-brand-cream/50">{description}</p>
         )}
       </div>
       <div className="space-y-4">{children}</div>
@@ -77,14 +74,20 @@ function SectionCard({
   );
 }
 
-const INTERVAL_OPTIONS: { value: SalawatInterval; label: string }[] = [
-  { value: 15, label: "كل 15 دقيقة" },
-  { value: 30, label: "كل 30 دقيقة" },
-  { value: 60, label: "كل ساعة" },
-  { value: 0, label: "معطل" },
+const INTERVAL_OPTIONS: {
+  value: SalawatInterval;
+  ar: string;
+  en: string;
+}[] = [
+  { value: 15, ar: "كل 15 دقيقة", en: "Every 15 minutes" },
+  { value: 30, ar: "كل 30 دقيقة", en: "Every 30 minutes" },
+  { value: 60, ar: "كل ساعة", en: "Every hour" },
+  { value: 0, ar: "معطل", en: "Off" },
 ];
 
 export default function SettingsPage() {
+  const { isEnglish } = useLanguage();
+  const t = (ar: string, en: string) => (isEnglish ? en : ar);
   const {
     settings: azanSettings,
     notificationPermission,
@@ -148,23 +151,35 @@ export default function SettingsPage() {
       if (result.status === "registered") {
         setPushMessage(
           nativeAlarm === "opened"
-            ? "تم تسجيل التنبيهات. فعّل السماح بالإنذارات الدقيقة في إعدادات Android ثم ارجع للتطبيق."
-            : "تم تفعيل تنبيهات الصلاة في الخلفية لهذا الجهاز."
+            ? t(
+                "تم تسجيل التنبيهات. فعّل السماح بالإنذارات الدقيقة في إعدادات Android ثم ارجع للتطبيق.",
+                "The alerts are registered. Allow exact alarms in your Android settings, then come back to the app."
+              )
+            : t(
+                "تم تفعيل تنبيهات الصلاة في الخلفية لهذا الجهاز.",
+                "Background prayer alerts are on for this device."
+              )
         );
       } else if (native?.isNative && nativeAlarm !== "unsupported") {
         setPushMessage(
           nativeAlarm === "opened"
-            ? "تم تجهيز تنبيهات الجهاز. فعّل الإنذارات الدقيقة من إعدادات Android ثم ارجع للتطبيق."
-            : "تم تفعيل تنبيهات الصلاة المحلية. ستعمل عند إغلاق التطبيق بعد حفظ مواقيت موقعك."
+            ? t(
+                "تم تجهيز تنبيهات الجهاز. فعّل الإنذارات الدقيقة من إعدادات Android ثم ارجع للتطبيق.",
+                "The device alerts are set up. Allow exact alarms in your Android settings, then come back to the app."
+              )
+            : t(
+                "تم تفعيل تنبيهات الصلاة المحلية. ستعمل عند إغلاق التطبيق بعد حفظ مواقيت موقعك.",
+                "Local prayer alerts are on. They keep working after you close the app once your location's prayer times are saved."
+              )
         );
       } else if (result.status === "unsupported") {
-        setPushMessage("هذا المتصفح لا يدعم إشعارات الدفع الآمنة.");
+        setPushMessage(t("هذا المتصفح لا يدعم إشعارات الدفع الآمنة.", "This browser does not support secure push notifications."));
       } else {
-        setPushMessage("يتم تجهيز خدمة الإشعارات. أعد المحاولة بعد دقيقة.");
+        setPushMessage(t("يتم تجهيز خدمة الإشعارات. أعد المحاولة بعد دقيقة.", "The notification service is being set up. Try again in a minute."));
       }
     } catch (error) {
       setPushMessage(
-        error instanceof Error ? error.message : "تعذر تفعيل إشعارات الخلفية."
+        error instanceof Error ? error.message : t("تعذر تفعيل إشعارات الخلفية.", "Background notifications could not be turned on.")
       );
     } finally {
       setIsEnablingPush(false);
@@ -187,7 +202,7 @@ export default function SettingsPage() {
 
   const handleSkipWaiting = async () => {
     if (!navigator.onLine) {
-      setOfflineRefreshMessage("اتصل بالإنترنت أولًا لتحديث البيانات المخزنة.");
+      setOfflineRefreshMessage(t("اتصل بالإنترنت أولًا لتحديث البيانات المخزنة.", "Connect to the internet first, then update the stored data."));
       return;
     }
 
@@ -196,12 +211,15 @@ export default function SettingsPage() {
     try {
       const result = await hydrateOfflineContent({ force: true });
       if (!result) {
-        setOfflineRefreshMessage("تعذر الوصول إلى حزمة البيانات الآن.");
+        setOfflineRefreshMessage(t("تعذر الوصول إلى حزمة البيانات الآن.", "The data pack could not be reached just now."));
       } else if (result.complete) {
-        setOfflineRefreshMessage("تم تحديث البيانات المخزنة بنجاح.");
+        setOfflineRefreshMessage(t("تم تحديث البيانات المخزنة بنجاح.", "The stored data is up to date."));
       } else {
         setOfflineRefreshMessage(
-          `اكتمل التحديث جزئيًا؛ تعذر تحديث: ${result.failedDatasets.join(", ")}.`
+          t(
+            `اكتمل التحديث جزئيًا؛ تعذر تحديث: ${result.failedDatasets.join(", ")}.`,
+            `The update finished only in part; these could not be updated: ${result.failedDatasets.join(", ")}.`
+          )
         );
       }
 
@@ -214,7 +232,7 @@ export default function SettingsPage() {
       }
     } catch (error) {
       console.warn("[Settings] Offline data refresh failed", error);
-      setOfflineRefreshMessage("تعذر تحديث البيانات المخزنة. حاول مرة أخرى.");
+      setOfflineRefreshMessage(t("تعذر تحديث البيانات المخزنة. حاول مرة أخرى.", "The stored data could not be updated. Try again."));
     } finally {
       setIsRefreshingOfflineData(false);
     }
@@ -222,36 +240,39 @@ export default function SettingsPage() {
 
   const permLabel =
     notificationPermission === "granted"
-      ? "مفعّلة"
+      ? t("مفعّلة", "Allowed")
       : notificationPermission === "denied"
-        ? "محظورة (غيّر الإعداد يدويًا من متصفحك)"
+        ? t("محظورة (غيّر الإعداد يدويًا من متصفحك)", "Blocked (change the setting by hand in your browser)")
         : notificationPermission === "unsupported"
-          ? "غير مدعومة في هذا المتصفح"
-          : "غير مفعّلة";
+          ? t("غير مدعومة في هذا المتصفح", "Not supported in this browser")
+          : t("غير مفعّلة", "Not turned on");
 
   return (
-    <Container className="py-12 space-y-8 max-w-2xl" dir="rtl">
+    <Container className="py-12 space-y-8 max-w-2xl" dir={isEnglish ? "ltr" : "rtl"}>
       {/* Header */}
       <div className="space-y-2">
-        <h1 className="text-4xl font-bold text-brand-gold">الإعدادات</h1>
+        <h1 className="text-4xl font-bold text-brand-gold">{t("الإعدادات", "Settings")}</h1>
         <p className="text-brand-cream/60">
-          تحكّم في التنبيهات والأصوات وتجربة التطبيق
+          {t("تحكّم في التنبيهات والأصوات وتجربة التطبيق", "Control alerts, sounds and how the app behaves")}
         </p>
       </div>
 
       {/* Section 1 — Azan */}
       <SectionCard
-        title="الأذان وتنبيهات الصلاة"
-        description="يمكنك تفعيل الأذان المحلي أثناء فتح التطبيق، وتنبيهات دفع آمنة تعمل حتى بعد إغلاق الصفحة عند تسجيل الدخول."
+        title={t("الأذان وتنبيهات الصلاة", "Adhan and prayer alerts")}
+        description={t(
+          "يمكنك تفعيل الأذان المحلي أثناء فتح التطبيق، وتنبيهات دفع آمنة تعمل حتى بعد إغلاق الصفحة عند تسجيل الدخول.",
+          "Turn on the local adhan while the app is open, and secure push alerts that keep working after the page is closed once you are signed in."
+        )}
       >
         {/* Audio unlock */}
         <div className="flex items-center justify-between gap-4 rounded-lg border border-brand-gold/20 bg-brand-gold/5 px-4 py-3">
           <div>
             <p className="text-sm font-semibold text-brand-cream">
-              {audioUnlocked ? "الصوت مفعّل" : "تفعيل الصوت"}
+              {audioUnlocked ? t("الصوت مفعّل", "Sound is on") : t("تفعيل الصوت", "Turn the sound on")}
             </p>
             <p className="text-xs text-brand-cream/50">
-              المتصفح يحتاج إذنًا صريحًا لتشغيل الصوت
+              {t("المتصفح يحتاج إذنًا صريحًا لتشغيل الصوت", "The browser needs your explicit permission to play audio")}
             </p>
           </div>
           <Button
@@ -259,19 +280,19 @@ export default function SettingsPage() {
             onClick={handleUnlockAudio}
             className="text-sm"
           >
-            {audioUnlocked ? "تم التفعيل" : "تفعيل الصوت"}
+            {audioUnlocked ? t("تم التفعيل", "On") : t("تفعيل الصوت", "Turn the sound on")}
           </Button>
         </div>
 
         {/* Per-prayer toggles */}
         <div className="space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-brand-cream/40">
-            الصلوات
+            {t("الصلوات", "Prayers")}
           </p>
           {PRAYERS.map((p: PrayerKey) => (
             <Toggle
               key={p}
-              label={PRAYER_NAMES_AR[p]}
+              label={isEnglish ? p : PRAYER_NAMES_AR[p]}
               checked={azanSettings.enabledPrayers[p]}
               onChange={() => togglePrayer(p)}
             />
@@ -286,14 +307,14 @@ export default function SettingsPage() {
           disabled={isTestingAzan}
           className="w-full touch-manipulation text-sm"
         >
-          {isTestingAzan ? "جارٍ تشغيل الأذان..." : "اختبار صوت الأذان"}
+          {isTestingAzan ? t("جارٍ تشغيل الأذان...", "Playing the adhan...") : t("اختبار صوت الأذان", "Test the adhan sound")}
         </Button>
 
         {/* Notification permission */}
         <div className="flex items-center justify-between gap-4 rounded-lg border border-brand-cream/10 px-4 py-3">
           <div>
             <p className="text-sm font-semibold text-brand-cream">
-              إشعارات المتصفح
+              {t("إشعارات المتصفح", "Browser notifications")}
             </p>
             <p className="text-xs text-brand-cream/50">{permLabel}</p>
           </div>
@@ -303,7 +324,7 @@ export default function SettingsPage() {
               onClick={requestPermission}
               className="text-sm"
             >
-              طلب الإذن
+              {t("طلب الإذن", "Ask for permission")}
             </Button>
           )}
         </div>
@@ -314,11 +335,13 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <p className="text-sm font-semibold text-brand-cream">
-                    تنبيهات الصلاة في الخلفية
+                    {t("تنبيهات الصلاة في الخلفية", "Background prayer alerts")}
                   </p>
                   <p className="text-xs text-brand-cream/50">
-                    تتطلب تسجيل الدخول، وتبقى فعّالة عند إغلاق الصفحة على
-                    الأجهزة المدعومة.
+                    {t(
+                      "تتطلب تسجيل الدخول، وتبقى فعّالة عند إغلاق الصفحة على الأجهزة المدعومة.",
+                      "They need you to be signed in, and they keep working after the page is closed on devices that support it."
+                    )}
                   </p>
                 </div>
                 <Button
@@ -328,7 +351,7 @@ export default function SettingsPage() {
                   disabled={isEnablingPush}
                   className="touch-manipulation text-sm"
                 >
-                  {isEnablingPush ? "جارٍ التفعيل..." : "تفعيل"}
+                  {isEnablingPush ? t("جارٍ التفعيل...", "Turning on...") : t("تفعيل", "Turn on")}
                 </Button>
               </div>
               {pushMessage && (
@@ -342,11 +365,14 @@ export default function SettingsPage() {
 
       {/* Section 2 — Salawat reminder */}
       <SectionCard
-        title="تذكير الصلاة على النبي"
-        description="تذكير دوري قابل للتخصيص. معطّل افتراضيًا — فعّله بنفسك للتحكم الكامل."
+        title={t("تذكير الصلاة على النبي", "Salawat reminder")}
+        description={t(
+          "تذكير دوري قابل للتخصيص. معطّل افتراضيًا — فعّله بنفسك للتحكم الكامل.",
+          "A repeating reminder you can adjust. Off by default — turn it on yourself for full control."
+        )}
       >
         <Toggle
-          label="تفعيل التذكير"
+          label={t("تفعيل التذكير", "Turn the reminder on")}
           checked={salawatSettings.enabled}
           onChange={setSalawatEnabled}
         />
@@ -355,7 +381,7 @@ export default function SettingsPage() {
           <>
             <div className="space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-brand-cream/40">
-                الفترة بين التذكيرات
+                {t("الفترة بين التذكيرات", "Time between reminders")}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {INTERVAL_OPTIONS.map(opt => (
@@ -370,7 +396,7 @@ export default function SettingsPage() {
                         : "border-brand-cream/15 text-brand-cream/60 hover:border-brand-gold/40"
                     }`}
                   >
-                    {opt.label}
+                    {isEnglish ? opt.en : opt.ar}
                   </button>
                 ))}
               </div>
@@ -384,8 +410,8 @@ export default function SettingsPage() {
               className="w-full touch-manipulation text-sm"
             >
               {isTestingReminder
-                ? "جارٍ تشغيل التذكير..."
-                : "اختبار التذكير الآن"}
+                ? t("جارٍ تشغيل التذكير...", "Playing the reminder...")
+                : t("اختبار التذكير الآن", "Test the reminder now")}
             </Button>
           </>
         )}
@@ -393,11 +419,14 @@ export default function SettingsPage() {
 
       {/* Section 3 — Quiet hours */}
       <SectionCard
-        title="أوقات الهدوء"
-        description="خلال هذه الأوقات يتم تعطيل أصوات التذكير والإشعارات."
+        title={t("أوقات الهدوء", "Quiet hours")}
+        description={t(
+          "خلال هذه الأوقات يتم تعطيل أصوات التذكير والإشعارات.",
+          "During these hours the reminder sounds and notifications are turned off."
+        )}
       >
         <Toggle
-          label="تفعيل أوقات الهدوء"
+          label={t("تفعيل أوقات الهدوء", "Turn quiet hours on")}
           checked={salawatSettings.quietHours.enabled}
           onChange={v => setQuietHours({ enabled: v })}
         />
@@ -409,7 +438,7 @@ export default function SettingsPage() {
                 className="text-xs text-brand-cream/50"
                 htmlFor="quiet-from"
               >
-                من
+                {t("من", "From")}
               </label>
               <input
                 id="quiet-from"
@@ -422,7 +451,7 @@ export default function SettingsPage() {
             </div>
             <div className="space-y-1">
               <label className="text-xs text-brand-cream/50" htmlFor="quiet-to">
-                إلى
+                {t("إلى", "To")}
               </label>
               <input
                 id="quiet-to"
@@ -439,30 +468,34 @@ export default function SettingsPage() {
 
       {/* Section 4 — Offline / PWA */}
       <SectionCard
-        title="وضع الإنترنت والتطبيق"
-        description="معلومات حول حالة الاتصال والنسخة المخزنة أوفلاين."
+        title={t("وضع الإنترنت والتطبيق", "Connection and the app")}
+        description={t(
+          "معلومات حول حالة الاتصال والنسخة المخزنة أوفلاين.",
+          "How the connection stands, and what is stored for offline use."
+        )}
       >
         <div className="flex items-center gap-3">
           <span
             className={`inline-block h-2.5 w-2.5 rounded-full ${isOnline ? "bg-green-500" : "bg-red-500"}`}
           />
           <span className="text-sm text-brand-cream/80">
-            {isOnline ? "متصل بالإنترنت" : "غير متصل — يعمل أوفلاين"}
+            {isOnline ? t("متصل بالإنترنت", "Connected") : t("غير متصل — يعمل أوفلاين", "Offline — the app keeps working")}
           </span>
         </div>
 
         <p className="text-xs text-brand-cream/40">
-          الصفحات الرئيسية (القرآن، الأذكار، الصلاة، الأدعية، التسبيح، الورد،
-          الزكاة) تُحفظ تلقائيًا عند زيارتها لتعمل بدون إنترنت. ثبّت التطبيق على
-          شاشتك الرئيسية لتجربة أقرب لتطبيقات الموبايل.
+          {t(
+            "الصفحات الرئيسية (القرآن، الأذكار، الصلاة، الأدعية، التسبيح، الورد، الزكاة) تُحفظ تلقائيًا عند زيارتها لتعمل بدون إنترنت. ثبّت التطبيق على شاشتك الرئيسية لتجربة أقرب لتطبيقات الموبايل.",
+            "The main pages (Quran, adhkar, prayer, duas, tasbeeh, wird, zakat) are saved automatically as you visit them, so they work without internet. Add the app to your home screen for something closer to a phone app."
+          )}
         </p>
 
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" href="/wird" className="text-sm">
-            الورد وختم القرآن
+            {t("الورد وختم القرآن", "Wird and khatmah")}
           </Button>
           <Button variant="ghost" href="/zakat" className="text-sm">
-            الزكاة والتذكير
+            {t("الزكاة والتذكير", "Zakat and the reminder")}
           </Button>
         </div>
 
@@ -473,8 +506,8 @@ export default function SettingsPage() {
           className="w-full text-sm"
         >
           {isRefreshingOfflineData
-            ? "جارٍ تحديث البيانات..."
-            : "تحديث البيانات المخزنة"}
+            ? t("جارٍ تحديث البيانات...", "Updating the stored data...")
+            : t("تحديث البيانات المخزنة", "Update the stored data")}
         </Button>
         {offlineRefreshMessage && (
           <p role="status" className="text-center text-sm text-brand-cream/70">
