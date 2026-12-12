@@ -42,6 +42,9 @@ jobs:
         run: pnpm cf:build
       - name: Write the prerendered pages onto the asset layer
         run: node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender.json
+      # A custom domain on a Pages project serves only the *production* deployment,
+      # so the deploy must land on the project's production branch (main) even though
+      # this project exists purely as the static preview for the cutover.
       - name: Publish the asset layer to Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -49,9 +52,9 @@ jobs:
         run: |
           npx wrangler pages deploy .open-next/assets \
             --project-name=zikr-static \
-            --branch=preview \
+            --branch=main \
             --commit-dirty=true
       - name: Report the preview URL
         run: |
           echo "### Static preview" >> "$GITHUB_STEP_SUMMARY"
-          echo "https://preview.zikr-static.pages.dev" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://preview.zikrmediaofficial.dpdns.org" >> "$GITHUB_STEP_SUMMARY"
