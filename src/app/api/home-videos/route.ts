@@ -1,9 +1,41 @@
 import { NextResponse } from "next/server";
 import { getVideos } from "@/features/videos/services/videos";
+import { defaultOgImage } from "@/lib/site";
 
 // Never cached: the list passes through the live publication and Kids QA checks on
 // every request, exactly as the home page did when it rendered this on the server.
 export const dynamic = "force-dynamic";
+
+function httpsUrl(value: string | undefined): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  try {
+    const url = new URL(raw);
+    if (url.protocol === "http:") url.protocol = "https:";
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A poster the browser can actually load.
+ *
+ * The shelf showed four empty frames on the live page. The resolved thumbnail
+ * could be empty, or an http:// address that the client refuses to render, and
+ * the card then fell back to a bare gradient. The route now guarantees an image
+ * in this order: the record's own thumbnail over https, the video's YouTube
+ * poster, and finally the site's OG image, so a card is never blank.
+ */
+function usableThumbnail(video: { thumbnailUrl?: string; youtubeId?: string }): string {
+  const direct = httpsUrl(video.thumbnailUrl);
+  if (direct) return direct;
+  if (video.youtubeId) {
+    return "https://i.ytimg.com/vi/" + encodeURIComponent(video.youtubeId) + "/hqdefault.jpg";
+  }
+  return defaultOgImage;
+}
 
 export async function GET() {
   const videos = await getVideos(undefined, 4).catch(() => []);
@@ -14,7 +46,7 @@ export async function GET() {
         slug: video.slug,
         title: video.title,
         description: video.description,
-        thumbnailUrl: video.thumbnailUrl,
+        thumbnailUrl: usableThumbnail(video),
         duration: video.duration,
       })),
     },
