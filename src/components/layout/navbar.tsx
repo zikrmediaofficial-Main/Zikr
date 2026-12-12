@@ -49,14 +49,20 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
           containing block for the fixed mobile drawer and bottom bar, pinning them to the header
           instead of the viewport (the menu then opened behind the header strip). */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-brand-emeraldDeep/95 backdrop-blur-md" />
-      <Container className="flex min-h-16 items-center justify-between gap-3 py-2">
+      {/* The English labels in the action cluster are wider than the Arabic ones, and at 390px
+          the row used to push the Sign in button 18px past the right edge, where it was cut off
+          rather than scrollable: the page has no horizontal scroll, so the button simply was not
+          there. The brand now yields width first (min-w-0 + max-w-full on the lockup) and the
+          action cluster keeps its own, because a sliced primary action is worse than a slightly
+          smaller wordmark. */}
+      <Container className="flex min-h-16 items-center justify-between gap-2 py-2 sm:gap-3">
         {/* The header mark is the Shamsa lockup itself, not a word set in the site font: the
             star and the Kufi wordmark are the brand, and setting the name as text left the mark
             out of the one place it is seen most. Sized by width inside the same min-h-16 row, so
             the header keeps its height and nothing below it moves. */}
         <Link
           href="/"
-          className="group flex shrink-0 items-center gap-2"
+          className="group flex min-w-0 shrink items-center gap-2"
           aria-label={isEnglish ? "ZIKR - Home" : "ذِكرٌ - الرئيسية"}
         >
           <Image
@@ -65,7 +71,7 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
             width={150}
             height={40}
             priority
-            className="h-9 w-auto max-w-[150px] object-contain transition-opacity group-hover:opacity-80 sm:h-10"
+            className="h-9 w-auto max-w-full object-contain transition-opacity group-hover:opacity-80 sm:h-10"
           />
         </Link>
 

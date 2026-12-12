@@ -143,6 +143,40 @@ try {
     check("English sign-in page declares lang=en", login.lang === "en", `lang=${login.lang} dir=${login.dir} title="${login.title}"`);
   }
 
+  // 3c. Nothing may hang past the right edge at phone width without a way to scroll to it.
+  // The English header did: its action cluster ended 18px past a 390px viewport, and because
+  // the page has no horizontal scroll the Sign in button was simply cut off. Desktop was
+  // clean, Arabic was clean, so only a measurement at phone width on an English page sees it.
+  for (const path of ["/en", "/en/kids"]) {
+    await goto(path);
+    const overflowProblem = await pageProblem();
+    const overflow = overflowProblem ? null : await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const scrollable = (el) => {
+        for (let node = el.parentElement; node; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (/(auto|scroll)/.test(style.overflowX) && node.scrollWidth > node.clientWidth) return true;
+        }
+        return false;
+      };
+      const offenders = [];
+      for (const el of document.querySelectorAll("body *")) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.right <= vw + 1) continue;
+        const style = getComputedStyle(el);
+        if (style.visibility === "hidden" || style.opacity === "0") continue;
+        if (scrollable(el)) continue;
+        offenders.push(el.tagName.toLowerCase() + "." + (el.className || "").toString().split(" ").slice(0, 2).join(".") + " right=" + Math.round(rect.right));
+      }
+      return { vw, scrollWidth: document.documentElement.scrollWidth, offenders: offenders.slice(0, 5), count: offenders.length };
+    });
+    if (!overflow) {
+      check(path + " rendered for the overflow check", false, 'the page did not render: "' + overflowProblem + '"');
+    } else {
+      check(path + " keeps every element inside the phone viewport", overflow.count === 0, overflow.count + " past " + overflow.vw + "px: " + overflow.offenders.join(", "));
+    }
+  }
+
   // 4. A search that cannot match anything must say so instead of rendering a blank page.
   await goto("/search?q=zzzqqqxx");
   const search = await page.evaluate(() => {
