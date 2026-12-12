@@ -90,12 +90,22 @@ assert.match(home, /const DESTINATION_HREFS = \[/, "the home page must keep its 
 const destinationCount = (home.match(/^  '\/[a-z/-]+',$/gm) || []).length;
 assert.ok(destinationCount >= 12, `the destination list must keep at least twelve entries (found ${destinationCount})`);
 
-// A first visit must not meet six dashes: the panel falls back to a labelled
-// default city instead of waiting on a geolocation grant.
-assert.match(homeInteractive, /DEFAULT_PRAYER_LOCATION/, "prayer times need a default city");
+// A first visit must not meet six dashes, and it must not meet a wrong city either.
+// Owner decision, 2026-12-12: a prayer-times site that silently shows a first-time reader
+// a default city is showing them wrong prayer times. The panel asks for the reader's
+// location instead of inventing one, so there is no default city to fall back to.
 assert.ok(
-  !/if \(!found && !disposed\) chooseCurrentLocation\(\)/.test(homeInteractive),
-  "the panel must not hold the first paint behind a geolocation prompt",
+  !homeInteractive.includes("DEFAULT_PRAYER_LOCATION"),
+  "prayer times must not fall back to a default city",
+);
+assert.ok(
+  !/usingDefault|loadDefaultCity/.test(homeInteractive),
+  "the default-city label and loader must stay gone",
+);
+assert.match(
+  homeInteractive,
+  /if \(!found && !disposed\) chooseCurrentLocation\(\)/,
+  "the panel must ask for the reader's location when nothing is saved",
 );
 
 // A video card must carry a real image, and the route must always hand one over.
