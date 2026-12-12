@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
 import { isInAppClient } from "@/lib/native-app";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 type AppVersion = {
   version?: string;
@@ -16,7 +17,7 @@ type AppVersion = {
   sha256Url?: string | null;
 };
 
-export default function AndroidReleaseCard() {
+export default function AndroidReleaseCard({ variant = "card" }: { variant?: "card" | "strip" } = {}) {
   const { isEnglish } = useLanguage();
   const [release, setRelease] = useState<AppVersion | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +46,81 @@ export default function AndroidReleaseCard() {
   }, []);
 
   if (inApp) return null;
+
+  // The homepage carries one app touchpoint, not three: the same live release
+  // links, without the signing-identity warnings, which belong on /platform
+  // where the full card already renders them.
+  if (variant === "strip") {
+    return (
+      <section
+        id="android-download"
+        className="scroll-mt-24 rounded-2xl border border-brand-gold/20 bg-brand-emerald/10 p-5 sm:p-6"
+        aria-labelledby="android-download-title"
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0" dir={isEnglish ? "ltr" : "rtl"}>
+            <p className="text-[11px] font-semibold tracking-[0.18em] text-brand-gold/70">
+              {isEnglish ? "OFFICIAL ANDROID APP" : "تطبيق Android الرسمي"}
+            </p>
+            <h2 id="android-download-title" className="mt-1 text-xl font-bold text-brand-gold">
+              {isEnglish ? "ZIKR for Android" : "تطبيق ذِكرٌ لنظام Android"}
+              {mounted && release ? (
+                <span className="ms-2 align-middle font-mono text-sm font-normal text-brand-cream/50">
+                  {release.version ?? release.tag}
+                </span>
+              ) : null}
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-brand-cream/55">
+              {isEnglish
+                ? "The latest stable build, published after signature and SHA-256 checks."
+                : "أحدث إصدار مستقر، يُنشر بعد التحقق من التوقيع والبصمات."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2" dir={isEnglish ? "ltr" : "rtl"}>
+            <a
+              href={(mounted ? release?.apkUrl : undefined) ?? "/api/download/android"}
+              className="inline-flex items-center justify-center rounded-full bg-brand-gold px-5 py-2.5 text-sm font-bold text-black transition-colors hover:bg-brand-gold/90"
+            >
+              {isEnglish ? "Download APK" : "تنزيل APK"}
+            </a>
+            <a
+              href={(mounted ? release?.aabUrl : undefined) ?? "/api/download/android/aab"}
+              className="inline-flex items-center justify-center rounded-full border border-brand-gold/30 px-4 py-2.5 text-sm font-semibold text-brand-gold transition-colors hover:bg-brand-gold/10"
+            >
+              AAB
+            </a>
+            <Link
+              href="/platform"
+              className="inline-flex items-center justify-center rounded-full border border-brand-gold/20 px-4 py-2.5 text-sm text-brand-gold/80 transition-colors hover:bg-brand-gold/10"
+            >
+              {isEnglish ? "Release details" : "تفاصيل الإصدار"}
+            </Link>
+            {release?.releaseUrl ? (
+              <a
+                href={release.releaseUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="inline-flex items-center justify-center rounded-full border border-brand-gold/20 px-4 py-2.5 text-xs text-brand-gold/70 transition-colors hover:bg-brand-gold/10"
+              >
+                {isEnglish ? "Release notes" : "ملاحظات الإصدار"}
+              </a>
+            ) : null}
+            {release?.sha256Url ? (
+              <a
+                href={release.sha256Url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="inline-flex items-center justify-center rounded-full border border-brand-gold/20 px-4 py-2.5 text-xs text-brand-gold/70 transition-colors hover:bg-brand-gold/10"
+              >
+                SHA-256
+              </a>
+            ) : null}
+          </div>
+        </div>
+        {error ? <p className="mt-3 text-sm text-amber-200/80">{error}</p> : null}
+      </section>
+    );
+  }
 
   return (
     <section
