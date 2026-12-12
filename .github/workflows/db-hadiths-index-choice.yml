@@ -1,0 +1,57 @@
+name: db-hadiths-index-choice
+
+# Manual, no trigger, no deploy path.
+#
+# Where this stands after the reindex run (48975095580):
+#   * every hadiths index was already valid (indisvalid, indisready, indislive all true);
+#   * `reindex index public.hadiths_searchable_normalized_idx` shrank it 21 MB -> 14 MB;
+#   * `idx_scan` on it stayed at 4, so the planner still never chooses it;
+#   * the function went from 24,653 ms to 10,800 ms, which is the cache warming, not the index.
+#
+# The estimate is correct (697 estimated, 607 actual) and the seq scan is costed at 9,469 for a
+# 173 MB table, so the planner believes the index path costs more than reading the whole table.
+# The one difference between the hadiths index and the quran_tafsir index that IS chosen is the
+# partial predicate `where published is true`. This run tests exactly that: the same filter with
+# and without the predicate, then with a non-partial GIN index available.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-hadiths-index-choice
+  cancel-in-progress: false
+
+jobs:
+  choose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+    steps:
+      - name: Test the predicate hypothesis
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            printf '\n===== %s\n' "$1"
+            jq -n --arg q "$2" '{query:$q}' > /tmp/q.json
+            curl -s --max-time 300 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          TSQ="to_tsquery('simple','الغيبة | هي')"
+          ask "a: match only" "explain (analyze, costs on, format text) select id from public.hadiths t where t.searchable_normalized @@ $TSQ limit 8"
+          ask "b: match + published" "explain (analyze, costs on, format text) select id from public.hadiths t where t.searchable_normalized @@ $TSQ and t.published limit 8"
+          ask "c: match + published, seqscan off" "set enable_seqscan = off; explain (analyze, costs on, format text) select id from public.hadiths t where t.searchable_normalized @@ $TSQ and t.published limit 8"
+          ask "d: create non-partial gin index" "create index concurrently if not exists hadiths_searchable_normalized_all_idx on public.hadiths using gin (searchable_normalized)"
+          ask "e: match + published after the new index" "explain (analyze, costs on, format text) select id from public.hadiths t where t.searchable_normalized @@ $TSQ and t.published limit 8"
+          ask "f: ranked branch after the new index" "explain (analyze, costs on, format text) select to_jsonb(t) as row_data, ts_rank(t.searchable_normalized, $TSQ, 1) as rank from public.hadiths t where t.searchable_normalized @@ $TSQ and t.published and coalesce(t.grade_ar,'') <> '' and t.grade_ar not like 'غير مذكور%' order by 2 desc limit 8"
+          ask "g: function after the new index" "explain (analyze, costs off, format text) select count(*) from public.search_library('ما هي الغيبة؟', 8)"
+          ask "h: index usage" "select indexrelname, idx_scan, idx_tup_read from pg_stat_user_indexes where relname = 'hadiths' and indexrelname like '%searchable_normalized%'"
