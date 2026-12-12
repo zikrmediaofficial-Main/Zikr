@@ -7,6 +7,11 @@ import {
   normalizeSettingsDocument,
   type SettingsDocument,
 } from "@/features/settings/services/settings-document";
+import {
+  mirrorSettingsToDevice,
+  readDeviceSettings,
+  readSettingsOwner,
+} from "@/features/settings/services/device-mirror";
 
 /**
  * The account wins, the device fills only what the account never wrote, and a
@@ -129,5 +134,57 @@ assert.match(mirror, /`\$\{DEVICE_KEYS\.quranWird\}:\$\{userId\}`/);
 // 6. Prayer marks stay device-only: the mirror must never write that key.
 assert.doesNotMatch(mirror, /zikr\.prayer-marks/);
 assert.doesNotMatch(mirror, /prayer-marks\.v1/);
+
+// 7. Behaviour, not source: run the real mirror and the real device read on a
+//    fake browser, because the leak this pins was invisible to source assertions.
+const browser = new Map<string, string>();
+(globalThis as unknown as { window: unknown }).window = {
+  dispatchEvent: () => true,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+  localStorage: {
+    getItem: (key: string) => (browser.has(key) ? browser.get(key)! : null),
+    setItem: (key: string, value: string) => void browser.set(key, String(value)),
+    removeItem: (key: string) => void browser.delete(key),
+    clear: () => browser.clear(),
+  },
+};
+(globalThis as unknown as { document: unknown }).document = { cookie: "" };
+
+const LOCATION_KEY = "zikr_prayer_location_v2";
+const accountA = normalizeSettingsDocument({
+  ...DEFAULT_SETTINGS,
+  location: {
+    governorate: "alexandria",
+    city: "الإسكندرية",
+    country: "مصر",
+    latitude: 31.1992,
+    longitude: 29.8952,
+    timezone: "Africa/Cairo",
+  },
+  quran: { ...DEFAULT_SETTINGS.quran, readerScale: 1.25 },
+});
+
+// A signs in on this browser and his account reaches it.
+mirrorSettingsToDevice(accountA, "user-a");
+assert.equal(readSettingsOwner(), "user-a");
+assert.equal(readDeviceSettings("user-a").location?.governorate, "alexandria");
+
+// B signs in on the same browser. B's account holds no location at all, and B
+// must not be handed A's: neither through the hub's own read nor through the
+// plain key the prayer panel reads.
+assert.equal(readDeviceSettings("user-b").location, null);
+assert.equal(readDeviceSettings("user-b").quran.readerScale, DEFAULT_SETTINGS.quran.readerScale);
+mirrorSettingsToDevice(normalizeSettingsDocument(DEFAULT_SETTINGS), "user-b");
+assert.equal(browser.get(LOCATION_KEY), undefined);
+
+// A signs back in: his account values return, and his device-only rows are his.
+mirrorSettingsToDevice(accountA, "user-a");
+assert.equal(readDeviceSettings("user-a").location?.governorate, "alexandria");
+assert.equal(readDeviceSettings("user-a").quran.readerScale, 1.25);
+
+// A signed-out visitor keeps whatever the device itself holds: the mirror only
+// clears the key when a signed-in account has no location of its own.
+assert.equal(browser.get(LOCATION_KEY) !== undefined, true);
 
 console.log("Settings account-versus-device rules passed.");

@@ -1,7 +1,7 @@
 "use client";
 
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, LOCALE_STORAGE_KEY } from "@/lib/i18n";
-import { normalizeSettingsDocument, type SettingsDocument } from "./settings-document";
+import { DEFAULT_SETTINGS, normalizeSettingsDocument, type SettingsDocument } from "./settings-document";
 
 /**
  * The device side of the settings document.
@@ -76,6 +76,13 @@ function toPrayerRecord(
 
 /** Read the settings this device currently holds, in the hub's own shape. */
 export function readDeviceSettings(userId: string | null): SettingsDocument {
+  // A device that another account wrote belongs to that account: its values are
+  // never offered to this one. Without this, the first paint of a second account
+  // reads the first account's location and reminders before the sync effect has
+  // had a chance to mirror the account's own values over them.
+  const owner = readSettingsOwner();
+  if (userId && owner && owner !== userId) return normalizeSettingsDocument(DEFAULT_SETTINGS);
+
   const azan = readJson(DEVICE_KEYS.azan);
   const prayerSettings = readJson(DEVICE_KEYS.prayerSettings);
   const salawat = readJson(DEVICE_KEYS.salawat);
@@ -289,6 +296,16 @@ export function mirrorSettingsToDevice(settings: SettingsDocument, userId: strin
       longitude: settings.location.longitude,
       timezone: settings.location.timezone,
     });
+  } else if (userId) {
+    // The account is the truth and it holds no saved location, so a key another
+    // account left on this browser must not stand in for one. Every other key
+    // above is written unconditionally and so is already replaced; this one is
+    // conditional, and a stale copy here is what the prayer panel reads.
+    try {
+      window.localStorage.removeItem("zikr_prayer_location_v2");
+    } catch {
+      // Best effort, as above.
+    }
   }
 
   try {
