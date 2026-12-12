@@ -11,6 +11,13 @@
  * A page that is clean today must stay at zero, and a page with known failures may not gain
  * one. Pages that neither build could measure are reported as unmeasured, not as a pass.
  *
+ * A number that comes from a CSS token pair is a hypothesis. Only a rendered measurement is
+ * evidence: a pair can read 4.6:1 in the stylesheet and still composite to 3.9:1 on the page,
+ * because the ink sits over a translucent wash, a gradient or a photograph. So a token-pair
+ * figure may open a change, and it may not close one. The closing evidence is a sweep row:
+ * the measured ratio, the composited ground it was measured on, and the element's own text.
+ * Where the two disagree, the rendered row wins and the pair is the thing to fix.
+ *
  * Usage: node scripts/contrast-gate.mjs --prod prod.json --preview preview.json
  */
 import { existsSync, readFileSync } from "node:fs";
