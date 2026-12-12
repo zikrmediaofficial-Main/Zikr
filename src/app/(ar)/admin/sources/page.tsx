@@ -49,23 +49,23 @@ export default async function AdminSourcesPage() {
       </header>
 
       {sourcesUnavailable ? (
-        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
+        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-ink">
           تعذّرت قراءة جدول المصادر، فالأرقام أدناه غير معروفة وليست صفرًا، والقائمة غير معروضة. أعد تحميل الصفحة قبل أن تعتمد مصدرًا أو تحكم على تغطية الحقوق.
         </section>
       ) : null}
 
       <section className="grid gap-3 md:grid-cols-3">
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+        <div className="rounded-2xl border border-brand-gold/20 bg-paper-raised p-5">
           <p className="text-xs text-ink-faint">إجمالي المصادر</p>
           <p className="mt-2 text-3xl font-bold text-brand-gold">{count(sources.length)}</p>
         </div>
-        <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/5 p-5">
+        <div className="rounded-2xl border border-emerald-600/20 bg-paper-raised p-5">
           <p className="text-xs text-ink-faint">مصادر موثقة</p>
           <p className="mt-2 text-3xl font-bold text-emerald-300">
             {count(sources.filter((source) => source.verified).length)}
           </p>
         </div>
-        <div className="rounded-2xl border border-amber-500/15 bg-amber-500/5 p-5">
+        <div className="rounded-2xl border border-amber-600/25 bg-paper-raised p-5">
           <p className="text-xs text-ink-faint">تحتاج مراجعة</p>
           <p className="mt-2 text-3xl font-bold text-amber-300">
             {count(sources.filter((source) => !source.verified).length)}
