@@ -7,7 +7,6 @@ export type SourceCard = {
   url: string;
   kind: 'quran' | 'hadith' | 'dua' | 'site' | 'story';
   authority: 'primary' | 'site';
-  external?: true;
   language?: 'ar' | 'en';
 };
 
@@ -19,7 +18,13 @@ export type Intent =
   | { kind: 'dhikr'; key: 'morning' | 'evening' }
   | { kind: 'story'; key: 'story-of-yusuf' | 'story-of-musa' | 'battle-of-badr' }
   | { kind: 'lesson'; key: 'makharij' | 'qalqalah' | 'waqf-ibtida' };
-export type PhaseOneResult = Lookup | { status: 'referral' | 'crisis' };
+export type OutsideReference = {
+  provider: 'Sunnah.com';
+  url: 'https://sunnah.com/muslim:2589';
+  reference: string;
+};
+type OutsideLookup = { status: 'outside'; record: OutsideReference } | { status: 'missing' };
+export type PhaseOneResult = Lookup | OutsideLookup | { status: 'referral' | 'crisis' };
 
 function normalize(text: string): string {
   return text.normalize('NFKC').replace(/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/gu, '')
@@ -69,7 +74,7 @@ export function lookupIntent(question: string): Intent | null {
 
 type Dependencies = {
   internal: (intent: Intent, locale: Locale) => Promise<Lookup>;
-  external?: (intent: Intent, locale: Locale) => Promise<Lookup>;
+  external?: (intent: Intent, locale: Locale) => Promise<OutsideLookup>;
   isArabicCrisis: (text: string) => boolean;
 };
 
@@ -113,11 +118,11 @@ export async function verifiedVerseCard(row: unknown, key: string, locale: Local
 
 // No text copied from an external hadith provider. This one URL was opened and
 // checked against the collection and number before it entered the allowlist.
-export async function verifiedOutsideLink(intent: Intent, locale: Locale): Promise<Lookup> {
+export async function verifiedOutsideLink(intent: Intent, locale: Locale): Promise<OutsideLookup> {
   if (intent.kind !== 'hadith' || intent.key !== 'muslim:2589') return { status: 'missing' };
-  return { status: 'found', card: { kind: 'hadith', authority: 'primary', external: true,
-    label: 'Sunnah.com', reference: locale === 'en' ? 'Sahih Muslim 2589' : 'صحيح مسلم ٢٥٨٩',
-    url: 'https://sunnah.com/muslim:2589', source: '' } };
+  return { status: 'outside', record: {
+    provider: 'Sunnah.com', reference: locale === 'en' ? 'Sahih Muslim 2589' : 'صحيح مسلم ٢٥٨٩',
+    url: 'https://sunnah.com/muslim:2589' } };
 }
 
 const REVIEWED_MUSLIM_2589 = 'أتَدرونَ ما الغيبةُ؟ قالوا: اللهُ ورَسولُه أعلَمُ، قال: ذِكرُك أخاك بما يَكرَهُ. قيلَ: أفَرَأيتَ إن كانَ في أخي ما أقولُ؟ قال: إن كانَ فيه ما تَقولُ فقدِ اغتَبتَه، وإن لَم يَكُنْ فيه فقد بَهَتَّه.';

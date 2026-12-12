@@ -7,7 +7,7 @@ import { getTrustedClientAddress } from '@/lib/request/client-address';
 import { classifyQuestion, isCrisisMessage } from '@/features/spiritual-ai/services/policy';
 import { recordAnswerRating } from '@/features/spiritual-ai/services/answer-ratings';
 import { buildWeeklyPlan, type WeeklyPlan } from '@/features/spiritual-ai/services/weekly-plan';
-import { answerFromLibrary, isEnglishCrisis, isPersonalFiqh, lookupIntent, type SourceCard } from '@/features/spiritual-ai/services/phase-one';
+import { answerFromLibrary, isEnglishCrisis, isPersonalFiqh, lookupIntent, verifiedOutsideLink, type OutsideReference, type SourceCard } from '@/features/spiritual-ai/services/phase-one';
 import { searchReviewedLibrary } from '@/features/spiritual-ai/services/phase-one-library';
 
 export interface ChatResult {
@@ -17,6 +17,7 @@ export interface ChatResult {
   verses?: { text: string; reference: string }[];
   dhikr?: string[];
   citations?: (Omit<SourceCard, 'url'> & { url?: string })[];
+  outsideReference?: OutsideReference;
   confidence: 'high' | 'medium' | 'low';
   scholarNotice: string;
   error?: string;
@@ -72,10 +73,14 @@ export async function sendChatMessage(userMessage: string, locale: unknown): Pro
   const result = await answerFromLibrary(normalizedMessage, lang, {
     internal: searchReviewedLibrary,
     isArabicCrisis: isCrisisMessage,
-    // External lookup remains off until production access is verified and approved.
+    external: verifiedOutsideLink, // Verified public link only; no provider request and no Quran Foundation adapter.
   });
   if (result.status === 'unavailable' || result.status === 'unverified') {
     return reply(copy('بحث مكتبة ZIKR غير متاح الآن أو تعذر التحقق من المصدر. جرّب مرة أخرى لاحقًا.', 'ZIKR search is unavailable or the source could not be verified. Try again later.'), 'general', 'library_unavailable');
+  }
+  if (result.status === 'outside') {
+    const message = copy('لم أجد مصدرًا مطابقًا في مكتبة ZIKR. يوجد مرجع من خارج ZIKR.', 'I did not find a matching ZIKR source. There is a reference from outside ZIKR.');
+    return { ...reply(message), outsideReference: result.record };
   }
   if (result.status !== 'found') {
     return reply(copy('لم أجد في مكتبة ZIKR نصًّا كافيًا لهذا السؤال ضمن المصادر التي بحثت فيها.', 'I could not find a suitable source for this question in the part of the ZIKR library I searched.'), 'general', 'no_source');
