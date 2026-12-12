@@ -181,7 +181,7 @@ rmSync(adminDir, { recursive: true, force: true });
   assert.match(step, /timeout-minutes: \d+/, "the proof step carries a timeout so it cannot hold the concurrency group");
   assert.match(
     step,
-    /ZIKR_CI_SMOKE_TOKEN: \$\{\{ vars\.ZIKR_CI_SMOKE_TOKEN \}\}/,
+    /ZIKR_CI_SMOKE_TOKEN: \$\{\{ secrets\.ZIKR_CI_SMOKE_TOKEN \}\}/,
     "the proof step names the token it needs instead of inheriting it silently",
   );
 }

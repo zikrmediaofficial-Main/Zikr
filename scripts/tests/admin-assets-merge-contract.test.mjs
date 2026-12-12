@@ -97,8 +97,8 @@ assert.doesNotMatch(steps[proof].body, /workers\.dev/, "the proof must not measu
 assert.match(steps[proof].body, /--base https:\/\/zikrmediaofficial\.dpdns\.org/, "the proof must measure the canonical host");
 assert.match(
   readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8"),
-  /ZIKR_CI_SMOKE_TOKEN: \$\{\{ vars\.ZIKR_CI_SMOKE_TOKEN \}\}/,
-  "the deploy job must carry the CI header token the canonical host skips on",
+  /ZIKR_CI_SMOKE_TOKEN: \$\{\{ secrets\.ZIKR_CI_SMOKE_TOKEN \}\}/,
+  "the deploy job must carry the CI header token the canonical host skips on, from a secret",
 );
 assert.match(
   readFileSync("scripts/verify-admin-assets-served.mjs", "utf8"),
