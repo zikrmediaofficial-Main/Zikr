@@ -118,6 +118,9 @@ export async function verifiedVerseCard(row: unknown, key: string, locale: Local
 
 // No text copied from an external hadith provider. This one URL was opened and
 // checked against the collection and number before it entered the allowlist.
+// If it stops matching the collection and number shown on the card, remove
+// it from the allowlist until someone reopens and verifies the exact record.
+// Never substitute a link or reference based on inference.
 export async function verifiedOutsideLink(intent: Intent, locale: Locale): Promise<OutsideLookup> {
   if (intent.kind !== 'hadith' || intent.key !== 'muslim:2589') return { status: 'missing' };
   return { status: 'outside', record: {
