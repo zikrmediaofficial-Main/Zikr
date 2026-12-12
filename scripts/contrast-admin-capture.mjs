@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+// A stylesheet older than the source it styles turns every capture into a report on the previous
+// layout, which is worse than no capture: it converts "not verified" into "verified". The branch
+// render has a guard for this and it fired for real once, after three fixes rendered identically
+// because a utility class the source had gained was not in the built CSS at all.
 /**
  * Turn signed-in admin captures into the contrast baseline.
  *
