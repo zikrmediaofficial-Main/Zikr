@@ -74,9 +74,33 @@ export const DEFAULT_GOVERNORATE_ID = "cairo";
 
 const BY_ID = new Map(RAMADAN_GOVERNORATES.map((governorate) => [governorate.id, governorate]));
 
+/**
+ * Egypt has 27 governorates, and the section offers every one of them. A table that
+ * loses one, or a default that stops existing, is a broken build rather than a page
+ * that quietly shows a countdown for nowhere.
+ */
+if (RAMADAN_GOVERNORATES.length !== 27) {
+  throw new Error(`ramadan: expected 27 governorates, found ${RAMADAN_GOVERNORATES.length}`);
+}
+if (BY_ID.size !== RAMADAN_GOVERNORATES.length) {
+  throw new Error("ramadan: two governorates share an id");
+}
+if (!BY_ID.has(DEFAULT_GOVERNORATE_ID)) {
+  throw new Error(`ramadan: the default governorate "${DEFAULT_GOVERNORATE_ID}" is not in the table`);
+}
+
 export function findGovernorate(id: string | null | undefined): RamadanGovernorate | null {
   if (!id) return null;
   return BY_ID.get(id) ?? null;
+}
+
+/** The countdown has no meaning without a governorate, so a missing one throws. */
+export function requireGovernorate(id: string | null | undefined): RamadanGovernorate {
+  const governorate = findGovernorate(id);
+  if (!governorate) {
+    throw new Error(`ramadan: no governorate for "${id ?? ""}", so the countdown cannot be rendered`);
+  }
+  return governorate;
 }
 
 export function governorateName(governorate: RamadanGovernorate, isEnglish: boolean): string {
