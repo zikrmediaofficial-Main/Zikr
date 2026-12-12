@@ -49,6 +49,15 @@ function persistLocale(locale: Locale) {
     // IndexedDB remains the durable fallback when Web Storage is restricted.
   }
   void saveOfflinePreference(LOCALE_STORAGE_KEY, locale);
+  // The language is a setting like any other: keep the account in step so the
+  // next phone opens in the language this reader chose. Signed-out visitors get
+  // a 401 here and keep the device choice, which is the right behaviour.
+  void fetch("/api/user/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ section: "account", value: { locale } }),
+  }).catch(() => undefined);
 }
 
 function localeFromPath(pathname: string | null): Locale {

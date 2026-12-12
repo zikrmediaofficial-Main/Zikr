@@ -189,8 +189,9 @@ function buildPrayerCacheKey(
   longitude: number,
   date: string | undefined,
   method: number,
+  school: number,
 ): string {
-  return [latitude.toFixed(6), longitude.toFixed(6), date ?? 'today', method].join('|');
+  return [latitude.toFixed(6), longitude.toFixed(6), date ?? 'today', method, school].join('|');
 }
 
 async function fetchPrayerTimesUncached(
@@ -198,12 +199,17 @@ async function fetchPrayerTimesUncached(
   longitude: number,
   date: string | undefined,
   method: number,
+  school: number,
 ): Promise<PrayerTimesResponse | null> {
   const params = new URLSearchParams({
     latitude: latitude.toString(),
     longitude: longitude.toString(),
     method: method.toString(),
   });
+
+  // 0 is the majority (Shafi'i) Asr; 1 is Hanafi. The reader's choice travels
+  // with the request so the times on screen match the choice in the settings hub.
+  if (school === 1) params.append('school', '1');
 
   if (date) params.append('date', date);
 
@@ -219,6 +225,7 @@ export async function getPrayerTimes(
   longitude: number,
   date?: string,
   method: number = 4,
+  school: number = 0,
 ): Promise<PrayerTimesResponse | null> {
   const validLatitude = parsePrayerCoordinate(latitude, -90, 90);
   const validLongitude = parsePrayerCoordinate(longitude, -180, 180);
@@ -231,7 +238,8 @@ export async function getPrayerTimes(
     return null;
   }
 
-  const cacheKey = buildPrayerCacheKey(validLatitude, validLongitude, date, method);
+  const validSchool = school === 1 ? 1 : 0;
+  const cacheKey = buildPrayerCacheKey(validLatitude, validLongitude, date, method, validSchool);
   const now = Date.now();
   const cached = prayerTimesCache.get(cacheKey);
 
@@ -244,7 +252,7 @@ export async function getPrayerTimes(
 
   const request = (async () => {
     try {
-      const data = await fetchPrayerTimesUncached(validLatitude, validLongitude, date, method);
+      const data = await fetchPrayerTimesUncached(validLatitude, validLongitude, date, method, validSchool);
       prunePrayerTimesCache(Date.now());
       prayerTimesCache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
       return data;
@@ -266,6 +274,7 @@ export async function getPrayerTimesByCity(
   country?: string,
   date?: string,
   method: number = 4,
+  school: number = 0,
 ): Promise<PrayerTimesResponse | null> {
   const cleanCity = city.trim();
   const cleanCountry = country?.trim() ?? "";
@@ -279,12 +288,14 @@ export async function getPrayerTimesByCity(
     return null;
   }
 
+  const validSchool = school === 1 ? 1 : 0;
   const cacheKey = [
     'city',
     cleanCity.toLowerCase(),
     cleanCountry.toLowerCase(),
     date ?? 'today',
     method,
+    validSchool,
   ].join('|');
   const now = Date.now();
   const cached = prayerTimesCache.get(cacheKey);
@@ -299,6 +310,7 @@ export async function getPrayerTimesByCity(
   const request = (async () => {
     try {
       const params = new URLSearchParams({ method: method.toString() });
+      if (validSchool === 1) params.append('school', '1');
       if (date) params.append('date', date);
 
       if (cleanCountry) {

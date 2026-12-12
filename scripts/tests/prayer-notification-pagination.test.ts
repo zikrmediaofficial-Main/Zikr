@@ -944,10 +944,21 @@ assert.deepEqual(
   "an unresolved enabled alarm must be preserved while disabled alarms remain cancellable",
 );
 const refreshedPrayerAlarmMarker = prayerAlertHookSource.indexOf("refreshedPrayerIds.add(id)");
-const pastPrayerScheduleGuard = prayerAlertHookSource.indexOf("if (scheduled <= now) continue;");
+// The guard used to compare the prayer time itself. It now compares the fire
+// time, which is the prayer minus the reader's lead minutes, so the lead is
+// honoured. The rule this asserts is unchanged: a resolved time is marked for
+// cancellation before any guard can skip it.
+const pastPrayerScheduleGuard = prayerAlertHookSource.search(
+  /if \((?:fireAt|scheduled) <= now\) continue;/,
+);
 assert.ok(
   refreshedPrayerAlarmMarker >= 0 && pastPrayerScheduleGuard > refreshedPrayerAlarmMarker,
   "successfully resolved past prayer times must be marked for cancellation before the past-time guard",
+);
+assert.match(
+  prayerAlertHookSource,
+  /new Date\(scheduled\.getTime\(\) - leadMinutes \* 60_000\)/,
+  "the scheduled alarm must fire at the prayer minus the reader's lead time",
 );
 assert.match(prayerAlertHookSource, /if \(!dayTimings\) continue;/);
 assert.match(prayerAlertHookSource, /if \(!scheduled\) continue;/);
