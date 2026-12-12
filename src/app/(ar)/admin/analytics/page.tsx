@@ -5,6 +5,7 @@ import { Container } from "@/components/ui/container";
 import { requireAnyAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission, type AdminPermission } from "@/features/admin/services/permissions";
 import { resolveAnalyticsRange } from "@/features/admin/services/analytics";
+import { AdminPageHeader } from "@/features/admin/components/ui/admin-page-header";
 import { AnalyticsTabs, type AnalyticsTab } from "./analytics-tabs";
 import { PlatformAnalyticsSection } from "./sections/platform";
 import { KidsAnalyticsSection } from "./sections/kids";
@@ -37,11 +38,11 @@ export default async function AnalyticsHubPage({
 
   return (
     <Container className="space-y-6 py-10 text-right" dir="rtl">
-      <header className="rounded-3xl border border-brand-gold/15 bg-gradient-to-br from-brand-gold/10 via-black/20 to-black/5 p-6 md:p-8">
-        <p className="text-xs tracking-[0.2em] text-brand-cream/55">مركز القراءة التشغيلية</p>
-        <h1 className="mt-2 text-3xl font-bold text-brand-gold">مركز التحليلات</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/65">{active.hint} الأرقام غير المتاحة تبقى واضحة ولا تتحول إلى أصفار مصطنعة.</p>
-      </header>
+      <AdminPageHeader
+        eyebrow="مركز القراءة التشغيلية"
+        title="مركز التحليلات"
+        description={`${active.hint} الأرقام غير المتاحة تبقى واضحة ولا تتحول إلى أصفار مصطنعة.`}
+      />
 
       <AnalyticsTabs tabs={visibleTabs} active={active.key} range={params.range} />
 

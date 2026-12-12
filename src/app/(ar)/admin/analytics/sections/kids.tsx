@@ -1,6 +1,8 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { Card } from "@/components/ui/card";
 import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
+import { AdminEmptyState } from "@/features/admin/components/ui/admin-empty-state";
+import { ADMIN_TYPE } from "@/features/admin/components/ui/admin-type";
 
 type ResultRow = {
   game_id: string;
@@ -12,6 +14,16 @@ type ResultRow = {
 };
 
 const number = (value: number | null) => (value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn"));
+
+function Metric({ label, value, tone = "gold" }: { label: string; value: string; tone?: "gold" | "sky" | "emerald" | "cream" }) {
+  const color = tone === "sky" ? "text-sky-200" : tone === "emerald" ? "text-emerald-300" : tone === "cream" ? "text-brand-cream" : "text-brand-gold";
+  return (
+    <AdminCard>
+      <p className={ADMIN_TYPE.meta}>{label}</p>
+      <p className={`mt-2 ${ADMIN_TYPE.metric} ${color}`}>{value}</p>
+    </AdminCard>
+  );
+}
 
 /** تبويب «الأطفال»: إحصاءات مجمعة فقط، بلا أسماء أو معرّفات حسابات. */
 export async function KidsAnalyticsSection() {
@@ -39,41 +51,44 @@ export async function KidsAnalyticsSection() {
   const games = [...perGame.entries()].sort((a, b) => b[1] - a[1]);
 
   return (
-    <div className="space-y-8">
-      <p className="text-sm leading-7 text-brand-cream/55">
+    <div className="space-y-6">
+      <p className={ADMIN_TYPE.body}>
         إحصاءات مجمعة فقط دون عرض أسماء الأطفال أو معرّفات حساباتهم. متوسطات الأداء محسوبة على آخر 300 نتيجة كحد أقصى.{" "}
         <Link href="/admin/kids/games" className="text-brand-gold/70 underline hover:text-brand-gold">سجل الألعاب</Link>
       </p>
 
       {recentResult.status === "rejected" && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">
-          تعذر قراءة نتائج الألعاب. بيانات الأداء غير متاحة حاليًا.
-        </div>
+        <AdminEmptyState
+          tone="error"
+          title="تعذر قراءة نتائج الألعاب."
+          description="بيانات الأداء غير متاحة حاليًا؛ هذه ليست صفرًا."
+        />
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card><p className="text-xs text-brand-cream/40">نتائج اللعب المسجلة</p><p className="mt-2 text-3xl font-bold text-brand-gold">{number(resultsCount)}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">سجلات تقدم اللاعبين</p><p className="mt-2 text-3xl font-bold text-sky-200">{number(playersCount)}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">إنجازات مفتوحة</p><p className="mt-2 text-3xl font-bold text-emerald-300">{number(unlockedCount)}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">متوسط مدة الجولة بالعينة</p><p className="mt-2 text-3xl font-bold text-brand-cream">{averageDuration === null ? "غير متاح" : `${number(averageDuration)} ثانية`}</p></Card>
-      </section>
+      <AdminCardGrid columns={4}>
+        <Metric label="نتائج اللعب المسجلة" value={number(resultsCount)} />
+        <Metric label="سجلات تقدم اللاعبين" value={number(playersCount)} tone="sky" />
+        <Metric label="إنجازات مفتوحة" value={number(unlockedCount)} tone="emerald" />
+        <Metric label="متوسط مدة الجولة بالعينة" value={averageDuration === null ? "غير متاح" : `${number(averageDuration)} ثانية`} tone="cream" />
+      </AdminCardGrid>
 
       {resultsCount !== null && resultsCount < 30 && (
-        <div role="status" className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
-          حجم بيانات اللعب الحالي صغير ({number(resultsCount)} نتيجة). استخدم هذه الشاشة لمراقبة وصول البيانات وسلامة التسجيل، وليس لاستخلاص اتجاهات أو مقارنة أداء الألعاب إحصائيًا حتى تتجمع عينة أكبر.
-        </div>
+        <AdminEmptyState
+          tone="unavailable"
+          title={`حجم بيانات اللعب الحالي صغير (${number(resultsCount)} نتيجة).`}
+          description="استخدم هذه الشاشة لمراقبة وصول البيانات وسلامة التسجيل، وليس لاستخلاص اتجاهات أو مقارنة أداء الألعاب إحصائيًا حتى تتجمع عينة أكبر."
+        />
       )}
 
-      <section className="grid gap-4 md:grid-cols-3">
-        <Card><p className="text-xs text-brand-cream/40">متوسط النقاط في العينة</p><p className="mt-2 text-2xl font-bold text-brand-gold">{recentResult.status === "fulfilled" ? number(sampleScore) : "غير متاح"}</p><p className="mt-1 text-xs text-brand-cream/35">آخر {number(recent.length)} نتيجة</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">جولات مكتملة في العينة</p><p className="mt-2 text-2xl font-bold text-emerald-300">{recentResult.status === "fulfilled" ? number(completed) : "غير متاح"}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">XP مسجل في العينة</p><p className="mt-2 text-2xl font-bold text-sky-200">{recentResult.status === "fulfilled" ? number(sampleXp) : "غير متاح"}</p></Card>
-      </section>
+      <AdminCardGrid>
+        <Metric label="متوسط النقاط في العينة" value={recentResult.status === "fulfilled" ? number(sampleScore) : "غير متاح"} />
+        <Metric label="جولات مكتملة في العينة" value={recentResult.status === "fulfilled" ? number(completed) : "غير متاح"} tone="emerald" />
+        <Metric label="XP مسجل في العينة" value={recentResult.status === "fulfilled" ? number(sampleXp) : "غير متاح"} tone="sky" />
+      </AdminCardGrid>
 
-      <section className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-        <h2 className="font-semibold text-brand-gold">توزيع آخر النتائج حسب اللعبة</h2>
+      <AdminCard title="توزيع آخر النتائج حسب اللعبة" description={`آخر ${number(recent.length)} نتيجة`}>
         {recentResult.status === "fulfilled" && games.length > 0 ? (
-          <div className="mt-4 space-y-3">
+          <div className="space-y-3">
             {games.map(([game, count]) => (
               <div key={game} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
                 <p className="truncate text-sm text-brand-cream/70" dir="ltr">{game}</p>
@@ -82,9 +97,12 @@ export async function KidsAnalyticsSection() {
             ))}
           </div>
         ) : (
-          <p className="mt-3 text-sm text-brand-cream/40">{recentResult.status === "fulfilled" ? "لا توجد نتائج مسجلة بعد." : "التوزيع غير متاح بسبب فشل القراءة."}</p>
+          <AdminEmptyState
+            tone={recentResult.status === "fulfilled" ? "empty" : "unavailable"}
+            title={recentResult.status === "fulfilled" ? "لا توجد نتائج مسجلة بعد." : "التوزيع غير متاح بسبب فشل القراءة."}
+          />
         )}
-      </section>
+      </AdminCard>
     </div>
   );
 }

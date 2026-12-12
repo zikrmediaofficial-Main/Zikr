@@ -1,4 +1,8 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
+import { AdminTable } from "@/features/admin/components/ui/admin-table";
+import { AdminEmptyState } from "@/features/admin/components/ui/admin-empty-state";
+import { ADMIN_TYPE } from "@/features/admin/components/ui/admin-type";
 import { saveRevenueMonthAction } from "../../omnis/growth/actions";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import {
@@ -53,8 +57,7 @@ export async function GrowthAnalyticsSection({ ok, formError }: { ok?: string; f
         <Link href="/admin/video/performance" className="underline">أداء الفيديو</Link>.
       </p>
       {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error}</p> : null}
-      <section className="space-y-2">
-        <h2 className="font-bold text-brand-gold">المنصات</h2>
+      <AdminCard title="المنصات">
         <ul className="grid gap-3 sm:grid-cols-3">
           {totals.map((t) => (
             <li key={t.platform} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4 text-sm">
@@ -62,22 +65,19 @@ export async function GrowthAnalyticsSection({ ok, formError }: { ok?: string; f
               <p className="text-xs text-brand-cream/60">{fmt(t.posts)} منشور · {fmt(t.views)} مشاهدة · {fmt(t.likes)} إعجاب · {fmt(t.comments)} تعليق</p>
             </li>
           ))}
-          {!totals.length ? <li className="text-xs text-brand-cream/40">لا توجد بيانات.</li> : null}
+          {!totals.length ? <li className="sm:col-span-3"><AdminEmptyState title="لا توجد بيانات منشورات بعد." description="تظهر المنصات بعد أول لقطة إحصاءات." /></li> : null}
         </ul>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-bold text-brand-gold">الاتجاه الأسبوعي</h2>
+      </AdminCard>
+      <AdminCard title="الاتجاه الأسبوعي">
         <ul className="space-y-1 text-sm">
           {trend.map((p) => <li key={p.week} className="flex justify-between rounded-lg border border-brand-gold/10 bg-black/15 px-3 py-2"><span dir="ltr">{p.week}</span><span>{fmt(p.posts)} منشور · {fmt(p.views)} مشاهدة</span></li>)}
         </ul>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-bold text-brand-gold">الجمهور (مشتركو الإشعارات النشطون)</h2>
+      </AdminCard>
+      <AdminCard title="الجمهور (مشتركو الإشعارات النشطون)">
         <p className="text-sm text-brand-cream/70">{Object.keys(audience).length ? Object.entries(audience).map(([k, v]) => `${k}: ${v ?? `أقل من ${MIN_COHORT}`}`).join("، ") : "لا مشتركين نشطين حاليًا."}</p>
         <p className="text-xs text-brand-cream/40">لا توجد شرائح جمهور تفصيلية: التطبيق لا يجمع بيانات ديموغرافية، وبيانات GA4 تحترم Consent Mode.</p>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-bold text-brand-gold">الإيرادات</h2>
+      </AdminCard>
+      <AdminCard title="الإيرادات">
         {revenueError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{revenueError}</p> : null}
         <p className="text-sm text-brand-cream/70">الفعلي: {revenue.actual ?? "غير متاح"} · التقديري: {revenue.estimated ?? "غير متاح"}</p>
         <p className="text-xs text-brand-cream/40">{revenue.note} يمكنك إدخال إيراد كل شهر يدويًا من لوحة AdSense أو YouTube: الفعلي والتقديري منفصلان، والعملات لا تُجمع معًا، وكل رقم هنا مُدخل منك وليس مسحوبًا تلقائيًا.</p>
@@ -90,12 +90,27 @@ export async function GrowthAnalyticsSection({ ok, formError }: { ok?: string; f
           <input name="currency" dir="ltr" defaultValue="USD" maxLength={3} className="w-16 rounded-lg border border-brand-gold/15 bg-black/30 px-2 py-1.5" />
           <button className="rounded-lg border border-brand-gold/30 bg-brand-gold/10 px-3 py-1.5 font-semibold text-brand-gold">حفظ الشهر</button>
         </form>
-        {manual.length ? (
-          <table className="w-full max-w-xl text-start text-xs"><thead><tr className="text-brand-cream/50"><th>الشهر</th><th>الفعلي</th><th>التقديري</th><th>العملة</th></tr></thead>
-            <tbody>{manual.slice(0, 12).map((r) => <tr key={r.month}><td dir="ltr">{r.month}</td><td>{r.actual ?? "—"}</td><td>{r.estimated ?? "—"}</td><td>{r.currency}</td></tr>)}</tbody>
-            <tfoot>{Object.entries(manualTotals).map(([c, t]) => <tr key={c} className="text-brand-gold"><td>المجموع</td><td>{t.actual}</td><td>{t.estimated}</td><td>{c}</td></tr>)}</tfoot></table>
+        <AdminTable
+          caption="آخر 12 شهرًا"
+          rows={manual.slice(0, 12)}
+          getRowKey={(row) => row.month}
+          emptyTitle="لم تُدخل إيرادًا يدويًا بعد."
+          emptyDescription="أدخل شهرًا واحدًا على الأقل ليقارن الفعلي بالتقديري."
+          columns={[
+            { key: "month", header: "الشهر", render: (row) => <span dir="ltr">{row.month}</span> },
+            { key: "actual", header: "الفعلي", align: "end", render: (row) => row.actual ?? "—" },
+            { key: "estimated", header: "التقديري", align: "end", render: (row) => row.estimated ?? "—" },
+            { key: "currency", header: "العملة", render: (row) => row.currency },
+          ]}
+        />
+        {Object.keys(manualTotals).length ? (
+          <p className={`mt-2 ${ADMIN_TYPE.meta}`}>
+            {Object.entries(manualTotals).map(([currency, total]) => (
+              <span key={currency} className="me-3 text-brand-gold">المجموع ({currency}): {total.actual} فعلي · {total.estimated} تقديري</span>
+            ))}
+          </p>
         ) : null}
-      </section>
+      </AdminCard>
     </div>
   );
 }
