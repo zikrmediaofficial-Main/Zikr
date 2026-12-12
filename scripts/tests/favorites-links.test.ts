@@ -41,7 +41,13 @@ assert.equal(getFavoriteHref("story", "story:prophet-ibrahim"), "/stories/prophe
 assert.equal(getFavoriteHref("scholar", "scholar:ibn-kathir"), "/scholars/ibn-kathir");
 assert.equal(getFavoriteHref("dua", "dua:morning-adhkar"), "/dua/morning-adhkar");
 // Legacy URL resolution is retained, but article/video are not valid database favorite types.
-assert.equal(getFavoriteHref("article", "article:verified-story"), "/articles/verified-story");
+assert.equal(getFavoriteHref("article", "article:verified-story"), "/library/verified-story");
+assert.equal(getFavoriteHref("article", "/articles/verified-story"), "/library/verified-story");
+assert.equal(getFavoriteHref("article", "article:/articles/my%20article"), "/library/my%20article");
+assert.equal(getFavoriteHref("article", "/articles/%2e%2e"), "/library");
+assert.equal(getFavoriteHref("article", "/articles/%ZZ"), "/library");
+assert.match(readFileSync("next.config.ts", "utf8"), /source: '\/articles\/:slug', destination: '\/library\/:slug', permanent: true/);
+assert.match(readFileSync("next.config.ts", "utf8"), /source: '\/en\/articles\/:slug', destination: '\/en\/library\/:slug', permanent: true/);
 assert.equal(getFavoriteHref("video", "video:kids-garden"), "/videos/kids-garden");
 assert.equal(getFavoriteHref("unknown", "unknown:record"), "/favorites");
 assert.equal(getFavoriteHref("dua", "dua:morning adhkar"), "/dua/morning%20adhkar");
