@@ -54,8 +54,14 @@ if (!config.includes("isVideoAiPlanningEnabled") ||
     !config.includes("env.GEMINI_API_KEY?.trim()")) {
   failures.push("Gemini editorial planning must require the explicit AI switch, non-free mode, and a non-empty server key");
 }
-if (!worker.includes("return isVideoAiPlanningEnabled();")) {
-  failures.push("video worker must use the shared Gemini planning opt-in policy");
+// The worker plans without a model now, so there is no opt-in to honour. The
+// contract is the inverse: no model endpoint and no API key may appear in it, and
+// the Kids personal-data guard must survive on the plan it writes.
+if (worker.includes("isVideoAiPlanningEnabled") || worker.includes("GEMINI_API_KEY") || worker.includes("generativelanguage.googleapis.com")) {
+  failures.push("video worker must plan without a model: no opt-in policy, no model endpoint and no API key");
+}
+if (!worker.includes("containsKidsPersonalDataSolicitation(reflection)")) {
+  failures.push("video worker must keep the Kids personal-data guard on the plan it writes");
 }
 
 const curated = read("src/features/videos/data/curated-content.ts");
