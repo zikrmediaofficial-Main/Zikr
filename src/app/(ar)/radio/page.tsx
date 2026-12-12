@@ -5,6 +5,7 @@ import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { getRadioChannels, type RadioCategory, type RadioChannel } from '@/features/audio/services/radio';
+import { useLanguage } from '@/components/layout/language-provider';
 
 const stations = getRadioChannels();
 const STORAGE_KEYS = {
@@ -13,11 +14,72 @@ const STORAGE_KEYS = {
   recent: 'zikr_radio_recent_v1',
 } as const;
 
-const FILTERS: Array<{ id: 'all' | RadioCategory; label: string }> = [
-  { id: 'all', label: 'كل الإذاعات' },
-  { id: 'quran', label: 'إذاعة القرآن' },
-  { id: 'reciter', label: 'إذاعات القرّاء' },
-];
+// Station names, descriptions and tags are the stations' own words and stay Arabic; the
+// chrome around them follows the page language.
+const copy = {
+  ar: {
+    filterAll: 'كل الإذاعات',
+    filterQuran: 'إذاعة القرآن',
+    filterReciter: 'إذاعات القرّاء',
+    heading: 'إذاعة ذِكرٌ',
+    intro:
+      'بثوث القرآن الكريم وإذاعات القرّاء، مع بحث وتصنيفات صحيحة وتحكم بالصوت. تُحفظ المحطة الأخيرة ومستوى الصوت على هذا الجهاز، ويمكنك استئنافها بضغطة واحدة.',
+    stationCount: (count: number) => `${count} محطة متاحة`,
+    searchPlaceholder: 'ابحث باسم القارئ أو نوع التلاوة...',
+    liveNow: 'مباشر الآن',
+    readyToResume: 'جاهز للاستئناف',
+    stopRadio: 'إيقاف الإذاعة',
+    resumeRadio: 'استئناف الإذاعة',
+    volumeLabel: 'مستوى الصوت',
+    recentTitle: 'استمعت إليها مؤخرًا',
+    liveTag: '● مباشر',
+    stop: 'إيقاف',
+    listenNow: 'استماع الآن',
+    noMatchTitle: 'لم نجد محطة مطابقة',
+    noMatchBody: 'جرّب اسم قارئ آخر أو أعد الفلتر إلى كل الإذاعات.',
+    notesTitle: 'ملاحظات حول البث',
+    notesBody:
+      'الإذاعات تعتمد على بثوث خارجية. قد يتوقف المصدر مؤقتًا أو يمنع البث في بعض الشبكات والمتصفحات؛ لا يبدأ الصوت تلقائيًا بعد فتح الصفحة، ويمكنك استئناف آخر محطة محفوظة يدويًا.',
+    errFallback: 'المحطة الأساسية مش متاحة، بنجرب رابط بديل لنفس المحطة.',
+    errSwitched: (from: string, to: string) => `محطة "${from}" مش متاحة حاليًا، نقلناك تلقائيًا إلى "${to}".`,
+    errPlay: 'تعذر تشغيل هذه المحطة. قد يكون البث الخارجي متوقفًا أو غير متاح من المتصفح؛ جرّب محطة أخرى.',
+    errStalled: 'توقف وصول بيانات البث مؤقتًا. انتظر قليلًا أو اختر محطة أخرى.',
+    errBlocked: 'لم يسمح الجهاز بتشغيل البث أو تعذر الوصول إلى المصدر. اضغط استماع مرة أخرى أو اختر محطة أخرى.',
+    errResume: 'تعذر استئناف التشغيل. تحقق من اتصال الإنترنت ثم حاول مجددًا.',
+  },
+  en: {
+    filterAll: 'All stations',
+    filterQuran: 'Quran radio',
+    filterReciter: 'Reciter stations',
+    heading: 'ZIKR Radio',
+    intro:
+      'Quran and reciter streams, with search, categories and volume control. The last station and the volume level are kept on this device, and you can pick up where you left off with one tap.',
+    stationCount: (count: number) => `${count} stations available`,
+    searchPlaceholder: 'Search by reciter name or kind of recitation...',
+    liveNow: 'Live now',
+    readyToResume: 'Ready to resume',
+    stopRadio: 'Stop the radio',
+    resumeRadio: 'Resume the radio',
+    volumeLabel: 'Volume',
+    recentTitle: 'Recently played',
+    liveTag: '● Live',
+    stop: 'Stop',
+    listenNow: 'Listen now',
+    noMatchTitle: 'No station matches that',
+    noMatchBody: 'Try another reciter name, or set the filter back to all stations.',
+    notesTitle: 'About the streams',
+    notesBody:
+      'The stations are external streams. A source can pause, or block playback on some networks and browsers. Audio never starts by itself when the page opens, and you can resume the last saved station by hand.',
+    errFallback: 'The main station is unreachable, so we are trying its backup link.',
+    errSwitched: (from: string, to: string) => `"${from}" is not available right now, so we moved you to "${to}".`,
+    errPlay: 'This station would not play. The external stream may be down or blocked by the browser; try another station.',
+    errStalled: 'The stream data stopped arriving for a moment. Wait a little, or pick another station.',
+    errBlocked: 'The device did not allow playback, or the source could not be reached. Press listen again, or pick another station.',
+    errResume: 'Playback could not resume. Check your internet connection and try again.',
+  },
+} as const;
+
+type RadioCopy = (typeof copy)['ar'] | (typeof copy)['en'];
 
 function readRadioPreferences() {
   if (typeof window === 'undefined') return null;
@@ -54,6 +116,13 @@ function releaseAudio(audio: HTMLAudioElement | null) {
 }
 
 export default function RadioPage() {
+  const { isEnglish } = useLanguage();
+  const text: RadioCopy = copy[isEnglish ? 'en' : 'ar'];
+  const FILTERS: Array<{ id: 'all' | RadioCategory; label: string }> = [
+    { id: 'all', label: text.filterAll },
+    { id: 'quran', label: text.filterQuran },
+    { id: 'reciter', label: text.filterReciter },
+  ];
   const [current, setCurrent] = useState<RadioChannel | null>(null);
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(0.8);
@@ -109,7 +178,7 @@ export default function RadioPage() {
       // second host, then the next verified station in the list.
       if (station.fallbackStreamUrl) {
         const retry = { ...station, streamUrl: station.fallbackStreamUrl, fallbackStreamUrl: undefined };
-        setError('المحطة الأساسية مش متاحة، بنجرب رابط بديل لنفس المحطة.');
+        setError(text.errFallback);
         playRadioChannel(retry);
         return;
       }
@@ -118,17 +187,17 @@ export default function RadioPage() {
         ? stations.slice(currentIndex + 1).concat(stations.slice(0, currentIndex)).find((entry) => entry.id !== station.id)
         : undefined;
       if (nextStation) {
-        setError(`محطة "${station.name}" مش متاحة حاليًا، نقلناك تلقائيًا إلى "${nextStation.name}".`);
+        setError(text.errSwitched(station.name, nextStation.name));
         playRadioChannel(nextStation);
         return;
       }
-      setError('تعذر تشغيل هذه المحطة. قد يكون البث الخارجي متوقفًا أو غير متاح من المتصفح؛ جرّب محطة أخرى.');
+      setError(text.errPlay);
       setPlaying(false);
     });
 
     audio.addEventListener('stalled', () => {
       if (audioRef.current !== audio) return;
-      setError('توقف وصول بيانات البث مؤقتًا. انتظر قليلًا أو اختر محطة أخرى.');
+      setError(text.errStalled);
       setPlaying(false);
     });
 
@@ -146,7 +215,7 @@ export default function RadioPage() {
       })
       .catch(() => {
         if (audioRef.current !== audio) return;
-        setError('لم يسمح الجهاز بتشغيل البث أو تعذر الوصول إلى المصدر. اضغط استماع مرة أخرى أو اختر محطة أخرى.');
+        setError(text.errBlocked);
         setPlaying(false);
       });
   };
@@ -169,7 +238,7 @@ export default function RadioPage() {
         })
         .catch(() => {
           if (audioRef.current === audio) {
-            setError('تعذر استئناف التشغيل. تحقق من اتصال الإنترنت ثم حاول مجددًا.');
+            setError(text.errResume);
             setPlaying(false);
           }
         });
@@ -188,19 +257,16 @@ export default function RadioPage() {
     .filter((station): station is RadioChannel => Boolean(station));
 
   return (
-    <Container className='space-y-8 py-10 text-right' dir='rtl'>
+    <Container className={`space-y-8 py-10 ${isEnglish ? 'text-left' : 'text-right'}`} dir={isEnglish ? 'ltr' : 'rtl'}>
       <section className='space-y-4'>
         <div className='flex flex-col gap-3 md:flex-row md:items-end md:justify-between'>
           <div>
             <p className='text-xs uppercase tracking-[0.25em] text-brand-cream/40'>ZIKR LIVE RADIO</p>
-            <h1 className='text-4xl font-bold text-brand-gold'>إذاعة ذِكرٌ</h1>
-            <p className='mt-2 max-w-3xl leading-8 arabic-muted'>
-              بثوث القرآن الكريم وإذاعات القرّاء، مع بحث وتصنيفات صحيحة وتحكم بالصوت.
-              تُحفظ المحطة الأخيرة ومستوى الصوت على هذا الجهاز، ويمكنك استئنافها بضغطة واحدة.
-            </p>
+            <h1 className='text-4xl font-bold text-brand-gold'>{text.heading}</h1>
+            <p className='mt-2 max-w-3xl leading-8 arabic-muted'>{text.intro}</p>
           </div>
           <div className='rounded-full border border-brand-gold/15 bg-brand-gold/5 px-4 py-2 text-sm text-brand-gold'>
-            {stations.length} محطة متاحة
+            {text.stationCount(stations.length)}
           </div>
         </div>
 
@@ -209,7 +275,7 @@ export default function RadioPage() {
             type='search'
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder='ابحث باسم القارئ أو نوع التلاوة...'
+            placeholder={text.searchPlaceholder}
             className='w-full rounded-xl border border-brand-gold/20 bg-black/20 px-4 py-3 text-brand-cream placeholder:text-brand-cream/35 focus:border-brand-gold/50 focus:outline-none'
           />
           <div className='flex flex-wrap gap-2'>
@@ -238,14 +304,14 @@ export default function RadioPage() {
             <div>
               <span className='inline-flex items-center gap-2 text-xs text-emerald-300'>
                 <span className='h-2 w-2 rounded-full bg-emerald-400' />
-                {playing ? 'مباشر الآن' : 'جاهز للاستئناف'}
+                {playing ? text.liveNow : text.readyToResume}
               </span>
               <h2 className='mt-2 text-2xl font-bold text-brand-gold'>{current.name}</h2>
               <p className='mt-1 text-sm arabic-muted'>{current.description}</p>
             </div>
             <button
               onClick={togglePlay}
-              aria-label={playing ? 'إيقاف الإذاعة' : 'استئناف الإذاعة'}
+              aria-label={playing ? text.stopRadio : text.resumeRadio}
               className='flex h-16 w-16 items-center justify-center rounded-full bg-brand-gold text-2xl text-brand-emeraldDeep transition-transform hover:scale-105'
             >
               {playing ? '⏸' : '▶'}
@@ -262,7 +328,7 @@ export default function RadioPage() {
               value={volume}
               onChange={(event) => changeVolume(parseFloat(event.target.value))}
               className='flex-1 accent-brand-gold'
-              aria-label='مستوى الصوت'
+              aria-label={text.volumeLabel}
             />
           </div>
         </Card>
@@ -270,7 +336,7 @@ export default function RadioPage() {
 
       {recentStations.length > 0 && (
         <section className='space-y-3'>
-          <h2 className='text-xl font-bold text-brand-gold'>استمعت إليها مؤخرًا</h2>
+          <h2 className='text-xl font-bold text-brand-gold'>{text.recentTitle}</h2>
           <div className='flex flex-wrap gap-2'>
             {recentStations.map((station) => (
               <Button key={station.id} variant='outline' onClick={() => playRadioChannel(station)}>
@@ -290,7 +356,7 @@ export default function RadioPage() {
                 <p className='mt-1 text-sm leading-6 arabic-muted'>{station.description}</p>
               </div>
               {current?.streamUrl === station.streamUrl && playing && (
-                <span className='shrink-0 text-xs text-emerald-300'>● مباشر</span>
+                <span className='shrink-0 text-xs text-emerald-300'>{text.liveTag}</span>
               )}
             </div>
 
@@ -307,7 +373,7 @@ export default function RadioPage() {
               variant={current?.streamUrl === station.streamUrl && playing ? 'secondary' : 'primary'}
               className='w-full'
             >
-              {current?.streamUrl === station.streamUrl && playing ? 'إيقاف' : 'استماع الآن'}
+              {current?.streamUrl === station.streamUrl && playing ? text.stop : text.listenNow}
             </Button>
           </Card>
         ))}
@@ -315,16 +381,14 @@ export default function RadioPage() {
 
       {filteredStations.length === 0 && (
         <Card className='p-8 text-center'>
-          <h2 className='text-xl font-bold text-brand-gold'>لم نجد محطة مطابقة</h2>
-          <p className='mt-2 arabic-muted'>جرّب اسم قارئ آخر أو أعد الفلتر إلى كل الإذاعات.</p>
+          <h2 className='text-xl font-bold text-brand-gold'>{text.noMatchTitle}</h2>
+          <p className='mt-2 arabic-muted'>{text.noMatchBody}</p>
         </Card>
       )}
 
       <Card className='border-brand-gold/10 bg-black/10 p-5'>
-        <h2 className='text-lg font-bold text-brand-gold'>ملاحظات حول البث</h2>
-        <p className='mt-2 text-sm leading-7 arabic-muted'>
-          الإذاعات تعتمد على بثوث خارجية. قد يتوقف المصدر مؤقتًا أو يمنع البث في بعض الشبكات والمتصفحات؛ لا يبدأ الصوت تلقائيًا بعد فتح الصفحة، ويمكنك استئناف آخر محطة محفوظة يدويًا.
-        </p>
+        <h2 className='text-lg font-bold text-brand-gold'>{text.notesTitle}</h2>
+        <p className='mt-2 text-sm leading-7 arabic-muted'>{text.notesBody}</p>
       </Card>
     </Container>
   );

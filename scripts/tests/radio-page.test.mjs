@@ -19,7 +19,13 @@ assert.doesNotMatch(radio, /streamUrl: "https:\/\/backup\.qurango\.net\/radio\/m
 assert.match(radio, /fallbackStreamUrl\?: string;/);
 assert.match(page, /station\.fallbackStreamUrl/);
 assert.match(page, /نقلناك تلقائيًا/);
-assert.match(page, /id: 'reciter', label: 'إذاعات القرّاء'/);
+// The filter labels come from the page's bilingual copy object now, so the guard checks the
+// three filter ids and that each one reads its label from that copy rather than a literal.
+assert.match(page, /\{ id: 'all', label: text\.filterAll \}/);
+assert.match(page, /\{ id: 'quran', label: text\.filterQuran \}/);
+assert.match(page, /\{ id: 'reciter', label: text\.filterReciter \}/);
+assert.match(page, /filterReciter: 'إذاعات القرّاء'/);
+assert.match(page, /filterReciter: 'Reciter stations'/);
 assert.doesNotMatch(page, /id: 'tawasheeh'/);
 
 for (const key of ["zikr_radio_current_station_v1", "zikr_radio_volume_v1", "zikr_radio_recent_v1"]) {

@@ -8,6 +8,84 @@ import { Button } from '@/components/ui/button';
 // ─── Static poems ────────────────────────────────────────────────────────────
 
 import { islamicPoems, POETRY_CATEGORIES } from '@/features/poetry/data/fallback';
+import { useLanguage } from '@/components/layout/language-provider';
+
+// The page's own copy, in both languages. A poem, its title, its poet and its category are
+// that poem's own words and stay Arabic: this is a poetry page, not an editorial one.
+const ALL_CATEGORIES = 'all';
+
+const copy = {
+  ar: {
+    all: 'الكل',
+    heading: 'الشعر الإسلامي',
+    intro: 'استمتع بروائع الشعر الإسلامي، وشارك قصائدك مع المجتمع',
+    tabBrowse: 'تصفح',
+    tabCommunity: 'المجتمع',
+    tabWrite: 'اكتب',
+    communityTitle: 'قصائد المجتمع',
+    communityNote: 'القصائد التي تنشئها هنا مؤقتة في هذه الجلسة ولا تُحفظ على الخادم بعد.',
+    publish: '+ نشر قصيدة',
+    emptyTitle: 'لا توجد قصائد بعد',
+    emptyBody: 'كن أول من ينشر قصيدة في مجتمع ذِكر',
+    emptyAction: 'اكتب أول قصيدة',
+    writeTitle: 'انشر قصيدتك',
+    writeIntro: 'شارك إبداعك مع مجتمع ذِكر',
+    titleLabel: 'عنوان القصيدة *',
+    titlePlaceholder: 'أدخل عنوان قصيدتك...',
+    poetLabel: 'اسم الشاعر (اختياري)',
+    poetPlaceholder: "اسمك أو 'مجهول'",
+    anonymous: 'مجهول',
+    contentLabel: 'نص القصيدة *',
+    contentPlaceholder: 'اكتب أبياتك هنا...',
+    publishAction: 'نشر القصيدة',
+    clear: 'مسح',
+    errorBoth: 'يرجى إدخال العنوان والنص',
+    unlike: 'إلغاء الإعجاب',
+    like: 'إعجاب',
+    copyPoem: 'نسخ القصيدة',
+    share: 'مشاركة',
+    copied: 'تم النسخ',
+    deletePoem: 'حذف القصيدة',
+    delete: 'حذف',
+    dateLocale: 'ar-SA',
+  },
+  en: {
+    all: 'All',
+    heading: 'Islamic poetry',
+    intro: 'Read fine Islamic poetry, and share your own with the community',
+    tabBrowse: 'Browse',
+    tabCommunity: 'Community',
+    tabWrite: 'Write',
+    communityTitle: 'Community poems',
+    communityNote: 'Poems you write here last for this session only. They are not saved to the server yet.',
+    publish: '+ Publish a poem',
+    emptyTitle: 'No poems yet',
+    emptyBody: 'Be the first to publish a poem on ZIKR',
+    emptyAction: 'Write the first poem',
+    writeTitle: 'Publish your poem',
+    writeIntro: 'Share your work with the ZIKR community',
+    titleLabel: 'Poem title *',
+    titlePlaceholder: 'Enter your poem title...',
+    poetLabel: 'Poet name (optional)',
+    poetPlaceholder: "Your name, or 'Anonymous'",
+    anonymous: 'Anonymous',
+    contentLabel: 'Poem text *',
+    contentPlaceholder: 'Write your verses here...',
+    publishAction: 'Publish the poem',
+    clear: 'Clear',
+    errorBoth: 'Please enter both a title and the poem text',
+    unlike: 'Remove your like',
+    like: 'Like',
+    copyPoem: 'Copy the poem',
+    share: 'Share',
+    copied: 'Copied',
+    deletePoem: 'Delete the poem',
+    delete: 'Delete',
+    dateLocale: 'en-GB',
+  },
+} as const;
+
+type PoetryCopy = (typeof copy)['ar'] | (typeof copy)['en'];
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -27,6 +105,8 @@ type Tab = 'browse' | 'community' | 'write';
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
 function StaticPoemCard({ poem }: { poem: (typeof islamicPoems)[0] }) {
+  const { isEnglish } = useLanguage();
+  const text: PoetryCopy = copy[isEnglish ? 'en' : 'ar'];
   const [likes, setLikes] = useState(0);
   const [liked, setLiked] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -71,7 +151,7 @@ function StaticPoemCard({ poem }: { poem: (typeof islamicPoems)[0] }) {
         <button
           onClick={toggleLike}
           aria-pressed={liked}
-          aria-label={liked ? 'إلغاء الإعجاب' : 'إعجاب'}
+          aria-label={liked ? text.unlike : text.like}
           className={`flex items-center gap-1.5 text-sm transition-colors ${liked ? 'text-rose-400' : 'text-brand-cream/40 hover:text-rose-400'}`}
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill={liked ? 'currentColor' : 'none'} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
@@ -82,13 +162,13 @@ function StaticPoemCard({ poem }: { poem: (typeof islamicPoems)[0] }) {
 
         <button
           onClick={share}
-          aria-label="نسخ القصيدة"
+          aria-label={text.copyPoem}
           className="flex items-center gap-1.5 text-sm text-brand-cream/40 hover:text-brand-gold transition-colors"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
           </svg>
-          {copied ? 'تم النسخ' : 'مشاركة'}
+          {copied ? text.copied : text.share}
         </button>
       </div>
     </Card>
@@ -96,6 +176,8 @@ function StaticPoemCard({ poem }: { poem: (typeof islamicPoems)[0] }) {
 }
 
 function UserPoemCard({ poem, onLike, onDelete }: { poem: UserPoem; onLike: (id: string) => void; onDelete: (id: string) => void }) {
+  const { isEnglish } = useLanguage();
+  const text: PoetryCopy = copy[isEnglish ? 'en' : 'ar'];
   const [copied, setCopied] = useState(false);
 
   function share() {
@@ -115,16 +197,16 @@ function UserPoemCard({ poem, onLike, onDelete }: { poem: UserPoem; onLike: (id:
           <div>
             <p className="font-semibold text-brand-cream text-sm">{poem.poet}</p>
             <p className="text-xs text-brand-cream/40">
-              {poem.createdAt.toLocaleDateString('ar-SA')}
+              {poem.createdAt.toLocaleDateString(text.dateLocale)}
             </p>
           </div>
         </div>
         <button
           onClick={() => onDelete(poem.id)}
-          aria-label="حذف القصيدة"
+          aria-label={text.deletePoem}
           className="text-brand-cream/20 hover:text-red-400 transition-colors text-xs"
         >
-          حذف
+          {text.delete}
         </button>
       </div>
 
@@ -139,7 +221,7 @@ function UserPoemCard({ poem, onLike, onDelete }: { poem: UserPoem; onLike: (id:
         <button
           onClick={() => onLike(poem.id)}
           aria-pressed={poem.liked}
-          aria-label={poem.liked ? 'إلغاء الإعجاب' : 'إعجاب'}
+          aria-label={poem.liked ? text.unlike : text.like}
           className={`flex items-center gap-1.5 text-sm transition-colors ${poem.liked ? 'text-rose-400' : 'text-brand-cream/40 hover:text-rose-400'}`}
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill={poem.liked ? 'currentColor' : 'none'} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
@@ -149,13 +231,13 @@ function UserPoemCard({ poem, onLike, onDelete }: { poem: UserPoem; onLike: (id:
         </button>
         <button
           onClick={share}
-          aria-label="مشاركة"
+          aria-label={text.share}
           className="flex items-center gap-1.5 text-sm text-brand-cream/40 hover:text-brand-gold transition-colors"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
           </svg>
-          {copied ? 'تم النسخ' : 'مشاركة'}
+          {copied ? text.copied : text.share}
         </button>
       </div>
     </Card>
@@ -165,28 +247,30 @@ function UserPoemCard({ poem, onLike, onDelete }: { poem: UserPoem; onLike: (id:
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 export default function PoetryPage() {
+  const { isEnglish } = useLanguage();
+  const text: PoetryCopy = copy[isEnglish ? 'en' : 'ar'];
   const [tab, setTab] = useState<Tab>('browse');
-  const [selectedCategory, setSelectedCategory] = useState('الكل');
+  const [selectedCategory, setSelectedCategory] = useState<string>(ALL_CATEGORIES);
   const [userPoems, setUserPoems] = useState<UserPoem[]>([]);
   const [poemTitle, setPoemTitle] = useState('');
   const [poetName, setPoetName] = useState('');
   const [poemContent, setPoemContent] = useState('');
   const [submitError, setSubmitError] = useState('');
 
-  const filteredPoems = selectedCategory === 'الكل'
+  const filteredPoems = selectedCategory === ALL_CATEGORIES
     ? islamicPoems
     : islamicPoems.filter((p) => p.category === selectedCategory);
 
   const handlePublish = useCallback(() => {
     if (!poemTitle.trim() || !poemContent.trim()) {
-      setSubmitError('يرجى إدخال العنوان والنص');
+      setSubmitError(text.errorBoth);
       return;
     }
     setSubmitError('');
     const newPoem: UserPoem = {
       id: Date.now().toString(),
       title: poemTitle.trim(),
-      poet: poetName.trim() || 'مجهول',
+      poet: poetName.trim() || text.anonymous,
       content: poemContent.trim(),
       likes: 0,
       liked: false,
@@ -197,7 +281,7 @@ export default function PoetryPage() {
     setPoetName('');
     setPoemContent('');
     setTab('community');
-  }, [poemTitle, poetName, poemContent]);
+  }, [poemTitle, poetName, poemContent, text]);
 
   function toggleLike(id: string) {
     setUserPoems((prev) =>
@@ -214,18 +298,16 @@ export default function PoetryPage() {
   return (
     <Container className="py-12 space-y-8">
       <div className="text-center space-y-4">
-        <h1 className="text-4xl font-bold text-brand-gold">الشعر الإسلامي</h1>
-        <p className="text-brand-cream/70 max-w-2xl mx-auto leading-relaxed">
-          استمتع بروائع الشعر الإسلامي، وشارك قصائدك مع المجتمع
-        </p>
+        <h1 className="text-4xl font-bold text-brand-gold">{text.heading}</h1>
+        <p className="text-brand-cream/70 max-w-2xl mx-auto leading-relaxed">{text.intro}</p>
       </div>
 
       {/* Tabs */}
       <div className="flex gap-1 bg-black/20 rounded-xl p-1 max-w-sm mx-auto">
         {([
-          { key: 'browse', label: 'تصفح' },
-          { key: 'community', label: `المجتمع${userPoems.length > 0 ? ` (${userPoems.length})` : ''}` },
-          { key: 'write', label: 'اكتب' },
+          { key: 'browse', label: text.tabBrowse },
+          { key: 'community', label: `${text.tabCommunity}${userPoems.length > 0 ? ` (${userPoems.length})` : ''}` },
+          { key: 'write', label: text.tabWrite },
         ] as const).map(({ key, label }) => (
           <button
             key={key}
@@ -243,13 +325,13 @@ export default function PoetryPage() {
       {tab === 'browse' && (
         <div className="space-y-6">
           <div className="flex flex-wrap justify-center gap-3">
-            {POETRY_CATEGORIES.map((cat) => (
+            {[{ key: ALL_CATEGORIES, label: text.all }, ...POETRY_CATEGORIES.map((cat) => ({ key: cat, label: cat }))].map((cat) => (
               <Button
-                key={cat}
-                variant={selectedCategory === cat ? 'primary' : 'outline'}
-                onClick={() => setSelectedCategory(cat)}
+                key={cat.key}
+                variant={selectedCategory === cat.key ? 'primary' : 'outline'}
+                onClick={() => setSelectedCategory(cat.key)}
               >
-                {cat}
+                {cat.label}
               </Button>
             ))}
           </div>
@@ -267,17 +349,17 @@ export default function PoetryPage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-2xl font-bold text-brand-gold">قصائد المجتمع</h2>
-              <p className="text-xs arabic-muted mt-1">القصائد التي تنشئها هنا مؤقتة في هذه الجلسة ولا تُحفظ على الخادم بعد.</p>
+              <h2 className="text-2xl font-bold text-brand-gold">{text.communityTitle}</h2>
+              <p className="text-xs arabic-muted mt-1">{text.communityNote}</p>
             </div>
-            <Button onClick={() => setTab('write')}>+ نشر قصيدة</Button>
+            <Button onClick={() => setTab('write')}>{text.publish}</Button>
           </div>
 
           {userPoems.length === 0 ? (
             <Card className="text-center py-12 space-y-4">
-              <p className="text-brand-cream/50 text-lg">لا توجد قصائد بعد</p>
-              <p className="text-brand-cream/30 text-sm">كن أول من ينشر قصيدة في مجتمع ذِكر</p>
-              <Button onClick={() => setTab('write')}>اكتب أول قصيدة</Button>
+              <p className="text-brand-cream/50 text-lg">{text.emptyTitle}</p>
+              <p className="text-brand-cream/30 text-sm">{text.emptyBody}</p>
+              <Button onClick={() => setTab('write')}>{text.emptyAction}</Button>
             </Card>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
@@ -297,35 +379,35 @@ export default function PoetryPage() {
       {/* Write tab */}
       {tab === 'write' && (
         <Card className="max-w-2xl mx-auto space-y-5 border-brand-gold/30">
-          <h2 className="text-2xl font-bold text-brand-gold text-center">انشر قصيدتك</h2>
-          <p className="text-sm text-center text-brand-cream/50">شارك إبداعك مع مجتمع ذِكر</p>
+          <h2 className="text-2xl font-bold text-brand-gold text-center">{text.writeTitle}</h2>
+          <p className="text-sm text-center text-brand-cream/50">{text.writeIntro}</p>
 
           <div className="space-y-4">
             <div className="space-y-1">
-              <label className="block text-sm text-brand-cream/70" htmlFor="poemTitle">عنوان القصيدة *</label>
+              <label className="block text-sm text-brand-cream/70" htmlFor="poemTitle">{text.titleLabel}</label>
               <input
                 id="poemTitle"
                 value={poemTitle}
                 onChange={(e) => setPoemTitle(e.target.value)}
-                placeholder="أدخل عنوان قصيدتك..."
+                placeholder={text.titlePlaceholder}
                 className="w-full rounded-lg border border-brand-gold/20 bg-black/20 p-3 text-brand-cream placeholder:text-brand-cream/30 focus:border-brand-gold focus:outline-none"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="block text-sm text-brand-cream/70" htmlFor="poetName">اسم الشاعر (اختياري)</label>
+              <label className="block text-sm text-brand-cream/70" htmlFor="poetName">{text.poetLabel}</label>
               <input
                 id="poetName"
                 value={poetName}
                 onChange={(e) => setPoetName(e.target.value)}
-                placeholder="اسمك أو 'مجهول'"
+                placeholder={text.poetPlaceholder}
                 className="w-full rounded-lg border border-brand-gold/20 bg-black/20 p-3 text-brand-cream placeholder:text-brand-cream/30 focus:border-brand-gold focus:outline-none"
               />
             </div>
 
             <div className="space-y-1">
               <label className="block text-sm text-brand-cream/70" htmlFor="poemContent">
-                نص القصيدة *
+                {text.contentLabel}
                 <span className="mr-2 text-brand-cream/30">{poemContent.length}/1000</span>
               </label>
               <textarea
@@ -335,7 +417,7 @@ export default function PoetryPage() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault();
                 }}
-                placeholder="اكتب أبياتك هنا..."
+                placeholder={text.contentPlaceholder}
                 rows={10}
                 dir="rtl"
                 className="w-full rounded-lg border border-brand-gold/20 bg-black/20 p-4 text-brand-cream placeholder:text-brand-cream/30 focus:border-brand-gold focus:outline-none resize-none font-arabic text-lg leading-relaxed"
@@ -348,10 +430,10 @@ export default function PoetryPage() {
 
             <div className="flex gap-3">
               <Button onClick={handlePublish} className="flex-1">
-                نشر القصيدة
+                {text.publishAction}
               </Button>
               <Button variant="ghost" onClick={() => { setPoemTitle(''); setPoetName(''); setPoemContent(''); setSubmitError(''); }}>
-                مسح
+                {text.clear}
               </Button>
             </div>
           </div>
