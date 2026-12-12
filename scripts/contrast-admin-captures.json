@@ -1,0 +1,903 @@
+{
+  "capturedAt": "2026-12-12T23:45:53.861Z",
+  "floor": 4.5,
+  "note": "What each signed-in capture measured, per route and width. A route that is absent here was not captured; a route whose belowFloor is above zero measured real text under the floor and that text is named in contrast-admin-baseline.json.",
+  "screens": [
+    {
+      "route": "/admin",
+      "width": 1280,
+      "measured": 33,
+      "belowFloor": 0,
+      "lowest": 5.35,
+      "state": "clean"
+    },
+    {
+      "route": "/admin",
+      "width": 390,
+      "measured": 15,
+      "belowFloor": 0,
+      "lowest": 5.6,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis",
+      "width": 1280,
+      "measured": 39,
+      "belowFloor": 0,
+      "lowest": 5.34,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis",
+      "width": 390,
+      "measured": 12,
+      "belowFloor": 0,
+      "lowest": 5.34,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/queues",
+      "width": 1280,
+      "measured": 41,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/queues",
+      "width": 390,
+      "measured": 15,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/content",
+      "width": 1280,
+      "measured": 18,
+      "belowFloor": 0,
+      "lowest": 5.9,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/content",
+      "width": 390,
+      "measured": 12,
+      "belowFloor": 0,
+      "lowest": 5.93,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video",
+      "width": 1280,
+      "measured": 34,
+      "belowFloor": 0,
+      "lowest": 5.09,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video",
+      "width": 390,
+      "measured": 11,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/settings",
+      "width": 1280,
+      "measured": 21,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/settings",
+      "width": 390,
+      "measured": 12,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/users",
+      "width": 1280,
+      "measured": 27,
+      "belowFloor": 0,
+      "lowest": 5.93,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/users",
+      "width": 390,
+      "measured": 12,
+      "belowFloor": 0,
+      "lowest": 5.93,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/social",
+      "width": 1280,
+      "measured": 37,
+      "belowFloor": 0,
+      "lowest": 4.99,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/social",
+      "width": 390,
+      "measured": 16,
+      "belowFloor": 0,
+      "lowest": 4.99,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/analytics",
+      "width": 1280,
+      "measured": 31,
+      "belowFloor": 0,
+      "lowest": 5.43,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/analytics",
+      "width": 390,
+      "measured": 15,
+      "belowFloor": 0,
+      "lowest": 5.43,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/notifications",
+      "width": 1280,
+      "measured": 6,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/notifications",
+      "width": 390,
+      "measured": 6,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/knowledge",
+      "width": 1280,
+      "measured": 24,
+      "belowFloor": 0,
+      "lowest": 5.05,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/knowledge",
+      "width": 390,
+      "measured": 8,
+      "belowFloor": 0,
+      "lowest": 5.05,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/categories",
+      "width": 1280,
+      "measured": 33,
+      "belowFloor": 0,
+      "lowest": 4.75,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/categories",
+      "width": 390,
+      "measured": 9,
+      "belowFloor": 0,
+      "lowest": 4.77,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/editorial",
+      "width": 1280,
+      "measured": 16,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/editorial",
+      "width": 390,
+      "measured": 11,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/library",
+      "width": 1280,
+      "measured": 8,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/library",
+      "width": 390,
+      "measured": 4,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/sources",
+      "width": 1280,
+      "measured": 16,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/sources",
+      "width": 390,
+      "measured": 12,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/sections",
+      "width": 1280,
+      "measured": 65,
+      "belowFloor": 0,
+      "lowest": 5.08,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/sections",
+      "width": 390,
+      "measured": 21,
+      "belowFloor": 0,
+      "lowest": 5.08,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/search",
+      "width": 1280,
+      "measured": 4,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/search",
+      "width": 390,
+      "measured": 4,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/audit",
+      "width": 1280,
+      "measured": 12,
+      "belowFloor": 0,
+      "lowest": 5.2,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/audit",
+      "width": 390,
+      "measured": 8,
+      "belowFloor": 0,
+      "lowest": 5.27,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/reminders",
+      "width": 1280,
+      "measured": 13,
+      "belowFloor": 0,
+      "lowest": 5.59,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/reminders",
+      "width": 390,
+      "measured": 10,
+      "belowFloor": 0,
+      "lowest": 5.59,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/occasions",
+      "width": 1280,
+      "measured": 16,
+      "belowFloor": 0,
+      "lowest": 5.77,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/occasions",
+      "width": 390,
+      "measured": 10,
+      "belowFloor": 0,
+      "lowest": 5.93,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/relations",
+      "width": 1280,
+      "measured": 14,
+      "belowFloor": 0,
+      "lowest": 5.93,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/relations",
+      "width": 390,
+      "measured": 10,
+      "belowFloor": 0,
+      "lowest": 5.93,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/prophets",
+      "width": 1280,
+      "measured": 10,
+      "belowFloor": 0,
+      "lowest": 5.28,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/prophets",
+      "width": 390,
+      "measured": 10,
+      "belowFloor": 0,
+      "lowest": 5.28,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/battles",
+      "width": 1280,
+      "measured": 8,
+      "belowFloor": 0,
+      "lowest": 5.28,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/battles",
+      "width": 390,
+      "measured": 8,
+      "belowFloor": 0,
+      "lowest": 5.28,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/requests",
+      "width": 1280,
+      "measured": 33,
+      "belowFloor": 0,
+      "lowest": 5.34,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/requests",
+      "width": 390,
+      "measured": 16,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/clips",
+      "width": 1280,
+      "measured": 20,
+      "belowFloor": 0,
+      "lowest": 5.84,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/clips",
+      "width": 390,
+      "measured": 11,
+      "belowFloor": 0,
+      "lowest": 5.84,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/templates",
+      "width": 1280,
+      "measured": 23,
+      "belowFloor": 0,
+      "lowest": 4.97,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/templates",
+      "width": 390,
+      "measured": 8,
+      "belowFloor": 0,
+      "lowest": 4.97,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/audio",
+      "width": 1280,
+      "measured": 16,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/audio",
+      "width": 390,
+      "measured": 13,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/audio/quran",
+      "width": 1280,
+      "measured": 13,
+      "belowFloor": 0,
+      "lowest": 4.68,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/audio/quran",
+      "width": 390,
+      "measured": 10,
+      "belowFloor": 0,
+      "lowest": 4.68,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/audio/adhan",
+      "width": 1280,
+      "measured": 11,
+      "belowFloor": 0,
+      "lowest": 4.75,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/audio/adhan",
+      "width": 390,
+      "measured": 9,
+      "belowFloor": 0,
+      "lowest": 4.75,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/audio/tts",
+      "width": 1280,
+      "measured": 34,
+      "belowFloor": 0,
+      "lowest": 4.97,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/audio/tts",
+      "width": 390,
+      "measured": 13,
+      "belowFloor": 0,
+      "lowest": 4.97,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/memory",
+      "width": 1280,
+      "measured": 14,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/memory",
+      "width": 390,
+      "measured": 9,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/kids",
+      "width": 1280,
+      "measured": 23,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/kids",
+      "width": 390,
+      "measured": 12,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/kids/games",
+      "width": 1280,
+      "measured": 22,
+      "belowFloor": 0,
+      "lowest": 4.92,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/kids/games",
+      "width": 390,
+      "measured": 9,
+      "belowFloor": 0,
+      "lowest": 4.92,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/kids/levels",
+      "width": 1280,
+      "measured": 21,
+      "belowFloor": 0,
+      "lowest": 4.9,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/kids/levels",
+      "width": 390,
+      "measured": 9,
+      "belowFloor": 0,
+      "lowest": 4.9,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/kids/assets",
+      "width": 1280,
+      "measured": 15,
+      "belowFloor": 0,
+      "lowest": 4.9,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/kids/assets",
+      "width": 390,
+      "measured": 8,
+      "belowFloor": 0,
+      "lowest": 4.9,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/automation",
+      "width": 1280,
+      "measured": 36,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/automation",
+      "width": 390,
+      "measured": 13,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/free-tier",
+      "width": 1280,
+      "measured": 41,
+      "belowFloor": 0,
+      "lowest": 4.66,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/free-tier",
+      "width": 390,
+      "measured": 10,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/release",
+      "width": 1280,
+      "measured": 19,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/release",
+      "width": 390,
+      "measured": 5,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/security",
+      "width": 1280,
+      "measured": 31,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/security",
+      "width": 390,
+      "measured": 11,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/android",
+      "width": 1280,
+      "measured": 20,
+      "belowFloor": 0,
+      "lowest": 5.9,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/android",
+      "width": 390,
+      "measured": 11,
+      "belowFloor": 0,
+      "lowest": 5.93,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/secrets",
+      "width": 1280,
+      "measured": 11,
+      "belowFloor": 0,
+      "lowest": 5.34,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/secrets",
+      "width": 390,
+      "measured": 7,
+      "belowFloor": 0,
+      "lowest": 5.34,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/push",
+      "width": 1280,
+      "measured": 6,
+      "belowFloor": 0,
+      "lowest": 4.92,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/push",
+      "width": 390,
+      "measured": 6,
+      "belowFloor": 0,
+      "lowest": 4.92,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/studio",
+      "width": 1280,
+      "measured": 39,
+      "belowFloor": 0,
+      "lowest": 4.75,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/studio",
+      "width": 390,
+      "measured": 12,
+      "belowFloor": 0,
+      "lowest": 5.05,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/pages",
+      "width": 1280,
+      "measured": 3,
+      "belowFloor": 0,
+      "lowest": 5.05,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/pages",
+      "width": 390,
+      "measured": 2,
+      "belowFloor": 0,
+      "lowest": 5.05,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/workflows",
+      "width": 1280,
+      "measured": 9,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/workflows",
+      "width": 390,
+      "measured": 4,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/database",
+      "width": 1280,
+      "measured": 55,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/database",
+      "width": 390,
+      "measured": 7,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/agents",
+      "width": 1280,
+      "measured": 38,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/agents",
+      "width": 390,
+      "measured": 17,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/code",
+      "width": 1280,
+      "measured": 18,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/code",
+      "width": 390,
+      "measured": 10,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/cloud",
+      "width": 1280,
+      "measured": 26,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/cloud",
+      "width": 390,
+      "measured": 11,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/experience",
+      "width": 1280,
+      "measured": 26,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/experience",
+      "width": 390,
+      "measured": 10,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/video-pipeline",
+      "width": 1280,
+      "measured": 4,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/omnis/video-pipeline",
+      "width": 390,
+      "measured": 4,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/studio/curated",
+      "width": 1280,
+      "measured": 19,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/studio/curated",
+      "width": 390,
+      "measured": 7,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/qa",
+      "width": 1280,
+      "measured": 20,
+      "belowFloor": 0,
+      "lowest": 4.97,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/qa",
+      "width": 390,
+      "measured": 12,
+      "belowFloor": 0,
+      "lowest": 4.97,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/performance",
+      "width": 1280,
+      "measured": 21,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/video/performance",
+      "width": 390,
+      "measured": 11,
+      "belowFloor": 0,
+      "lowest": 5.37,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/social/written-studio",
+      "width": 1280,
+      "measured": 22,
+      "belowFloor": 0,
+      "lowest": 4.71,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/social/written-studio",
+      "width": 390,
+      "measured": 11,
+      "belowFloor": 0,
+      "lowest": 4.76,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/seo",
+      "width": 1280,
+      "measured": 16,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/seo",
+      "width": 390,
+      "measured": 6,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    }
+  ]
+}
