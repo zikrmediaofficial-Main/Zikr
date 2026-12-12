@@ -32,7 +32,7 @@ const copy = {
     toSurahs: "واجهة السور والتلاوة",
     toSearch: "ابحث في نص المصحف",
     juzTitle: "الأجزاء",
-    juzHint: "اضغط على الجزء عشان تفتح أول صفحة فيه",
+    juzHint: "اختر الجزء لفتح أول صفحة فيه",
     juzLabel: (juz: string, page: string) => `الجزء ${juz} · صفحة ${page}`,
     hizbTitle: "الأحزاب",
     hizbHint: "٦٠ حزبًا، كل حزب يفتح أول صفحة فيه",
