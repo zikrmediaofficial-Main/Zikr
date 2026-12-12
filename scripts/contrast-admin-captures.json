@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-12T23:46:16.710Z",
+  "capturedAt": "2026-12-12T23:46:22.036Z",
   "floor": 4.5,
   "note": "What each signed-in capture measured, per route and width. A route that is absent here was not captured; a route whose belowFloor is above zero measured real text under the floor and that text is named in contrast-admin-baseline.json.",
   "screens": [
@@ -742,6 +742,24 @@
       "state": "clean"
     },
     {
+      "route": "/admin/seo",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "measured": 16,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
+      "route": "/admin/seo",
+      "width": 390,
+      "scrollWidth": 390,
+      "measured": 6,
+      "belowFloor": 0,
+      "lowest": 5.46,
+      "state": "clean"
+    },
+    {
       "route": "/admin/omnis/push",
       "width": 1280,
       "scrollWidth": 1280,
@@ -991,24 +1009,6 @@
       "measured": 11,
       "belowFloor": 0,
       "lowest": 4.76,
-      "state": "clean"
-    },
-    {
-      "route": "/admin/seo",
-      "width": 1280,
-      "scrollWidth": 1280,
-      "measured": 16,
-      "belowFloor": 0,
-      "lowest": 5.46,
-      "state": "clean"
-    },
-    {
-      "route": "/admin/seo",
-      "width": 390,
-      "scrollWidth": 390,
-      "measured": 6,
-      "belowFloor": 0,
-      "lowest": 5.46,
       "state": "clean"
     }
   ]
