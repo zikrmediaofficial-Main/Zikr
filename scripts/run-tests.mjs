@@ -31,6 +31,9 @@ const RUNNERS = {
   // Imports services that carry a server-only guard; the react-server condition resolves it to
   // the server variant instead of the module that throws outside a server render.
   "youtube-oauth-actor.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Also imports through a server-only guard; it ran under the react-server condition in the
+  // old chain, and discovery has to keep that command or it throws on import.
+  "section-visibility-legacy.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "control-plane-contracts.test.mjs": ["node", "--test"],
   "offline-export-parent-scope.test.mjs": ["node", "--test"],
   "offline-export-route-pruning.test.mjs": ["node", "--test"],
