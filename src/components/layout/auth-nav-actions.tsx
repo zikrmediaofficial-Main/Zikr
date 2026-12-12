@@ -6,6 +6,7 @@ import { logoutAction } from '@/app/(ar)/auth/actions';
 import { usePathname } from 'next/navigation';
 import { useAuthState } from './auth-state-provider';
 import { useLanguage } from './language-provider';
+import { loginHrefFor } from "@/lib/auth/login-path";
 
 /**
  * Header account controls.
@@ -19,9 +20,9 @@ export function AuthNavActions() {
   const { isEnglish } = useLanguage();
   const pathname = usePathname() ?? '/';
   const { user, isAdmin } = useAuthState();
-  // /auth/login is Arabic-only in the URL tree, so the locale travels in `next`: the form
-  // reads it from there and returns the reader to the English page they were on.
-  const loginHref = isEnglish ? `/auth/login?next=${encodeURIComponent(pathname)}` : '/auth/login';
+  // One place builds the sign-in URL for every entry point, so the nav and the mobile
+  // drawer cannot send an English reader somewhere different from the profile page.
+  const loginHref = loginHrefFor(pathname);
 
   if (user === undefined) {
     // Unknown state: hold the slot instead of showing a "sign in" label that

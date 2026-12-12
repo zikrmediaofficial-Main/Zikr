@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { usePathname, useRouter } from "next/navigation";
+import { loginHrefFor } from "@/lib/auth/login-path";
 import { createClient } from "@/lib/supabase/client";
 import {
   getFavoriteHref,
@@ -88,8 +89,8 @@ export function FavoritesView() {
   useEffect(() => {
     if (userId === null) {
       // `next` carries the reader's own path, so an English visitor comes back to
-      // /en/favorites and the login form renders in English.
-      router.replace(`/auth/login?next=${encodeURIComponent(pathname)}`);
+      // /en/favorites, and the English tree signs in at /en/auth/login.
+      router.replace(loginHrefFor(pathname));
     }
   }, [userId, pathname, router]);
 

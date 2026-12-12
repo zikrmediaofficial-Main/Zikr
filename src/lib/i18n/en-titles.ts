@@ -163,6 +163,10 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "Islamic Duas",
     description: "The collection of narrated Islamic supplications on ZIKR.",
   },
+  "/auth/login": {
+    title: "Sign in",
+    description: "Sign in to or create an account on ZIKR.",
+  },
   "/profile": {
     title: "Your Profile",
     description: "Manage your account details and reading preferences on ZIKR.",

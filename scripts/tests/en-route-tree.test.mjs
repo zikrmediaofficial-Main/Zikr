@@ -46,8 +46,22 @@ for (const rel of publicPages) {
 }
 
 // No English mirror may exist for private or API routes.
+//
+// Auth is the one exception, and only for the sign-in page: /en/auth/login exists so an
+// English reader signs in at an English URL with English chrome. The language switcher
+// produced that URL by localising /auth/login, and it answered 404 until the route existed.
 for (const excluded of EXCLUDED) {
   if (excluded === "en") continue;
+  if (excluded === "auth") {
+    assert.ok(
+      existsSync(join(appDir, "en", "auth", "login", "page.tsx")),
+      "the English tree must carry the sign-in page at /en/auth/login",
+    );
+    for (const other of readdirSync(join(appDir, "en", "auth"))) {
+      assert.equal(other, "login", `English auth mirrors only the sign-in page, found ${other}`);
+    }
+    continue;
+  }
   assert.equal(
     existsSync(join(appDir, "en", excluded)),
     false,
