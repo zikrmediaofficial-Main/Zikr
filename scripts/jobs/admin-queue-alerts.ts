@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { githubIssueChannelAvailable, openOrUpdateIssue } from "./github-issue-channel";
 import {
   getQueueAlertRetrySince,
+  issueAlertDelivered,
   MAX_QUEUE_ALERT_FAILURE_ROWS,
   QUEUE_ALERT_FAILURE_PAGE_SIZE,
   isQueueAlertDeliveryComplete,
@@ -9,6 +11,8 @@ import {
   shouldSkipQueueAlertDelivery,
   type QueueAlertDelivery,
 } from "./queue-alert-contract";
+
+const ISSUE_TITLE_PREFIX = "QUEUE FAILURES:";
 
 type QueueName = "video" | "social";
 type FailedQueueRow = { id: string; title?: string | null; error_message?: string | null; updated_at: string };
@@ -37,6 +41,32 @@ function hasEmailConfiguration() {
   const to = configured(process.env.ADMIN_QUEUE_ALERT_EMAIL_TO) ?? configured(process.env.ADMIN_ALERT_EMAIL_TO);
   const from = configured(process.env.ADMIN_QUEUE_ALERT_EMAIL_FROM) ?? configured(process.env.RESEND_FROM_EMAIL);
   return Boolean(apiKey && to && from);
+}
+
+/**
+ * The issue channel needs no secret beyond the workflow's own token. Before this
+ * existed, an unset webhook and an unset email pair meant a failed video was
+ * reported to nobody: the run logged one line and ended green.
+ */
+function hasIssueConfiguration() {
+  return githubIssueChannelAvailable();
+}
+
+function issueBody(alert: QueueAlert, runStartedAt: string) {
+  const queueLabel = alert.queue === "video" ? "توليد الفيديو" : "النشر الاجتماعي";
+  const rows = alert.rows
+    .slice(0, 20)
+    .map((row) => "- `" + row.id + "` " + (row.title || "(no title)") + " — " + (row.error_message || "no error message") + " (updated " + row.updated_at + ")");
+  return [
+    "Queue **" + queueLabel + "** (`" + alert.queue + "`) has " + alert.rows.length + " failed item(s).",
+    "",
+    "Worker run started: " + runStartedAt,
+    "Alert written: " + new Date().toISOString(),
+    "",
+    ...rows,
+    "",
+    "This issue is the alert channel itself. It is commented on, not reopened, while the same queue keeps failing.",
+  ].join("\n");
 }
 
 function escapeHtml(value: string) {
@@ -172,14 +202,15 @@ export async function notifyNewQueueFailures(runStartedAt: string) {
   const deliveryChannels = {
     webhookConfigured: hasWebhookConfiguration(),
     emailConfigured: hasEmailConfiguration(),
+    issueConfigured: hasIssueConfiguration(),
   };
-  if (!deliveryChannels.webhookConfigured && !deliveryChannels.emailConfigured) {
+  if (!deliveryChannels.webhookConfigured && !deliveryChannels.emailConfigured && !deliveryChannels.issueConfigured) {
     console.log("[queue-alerts] No delivery channel is configured; no outbound alert was sent.");
     return { alerts: 0, delivered: 0 };
   }
   for (const alert of alerts) {
     const existing = await supabaseServerAdminRequest<DeliveryRow[]>(
-      "/rest/v1/admin_queue_alert_deliveries?alert_key=eq." + encodeURIComponent(alert.alertKey) + "&select=alert_key,delivered_at,webhook_sent,email_sent&limit=1",
+      "/rest/v1/admin_queue_alert_deliveries?alert_key=eq." + encodeURIComponent(alert.alertKey) + "&select=alert_key,delivered_at,webhook_sent,email_sent,payload&limit=1",
     ).catch((error) => {
       console.error(
         `[queue-alerts] Delivery ledger lookup failed for ${alert.queue}:`,
@@ -198,6 +229,9 @@ export async function notifyNewQueueFailures(runStartedAt: string) {
     let emailResult = delivery?.email_sent
       ? { configured: true, sent: true }
       : { configured: false, sent: false };
+    let issueResult = issueAlertDelivered(delivery)
+      ? { configured: true, sent: true, detail: "issue: already delivered" }
+      : { configured: false, sent: false, detail: "issue: not configured" };
     let lastError: string | null = null;
 
     if (shouldSendQueueAlertChannel(delivery, "webhook")) {
@@ -217,13 +251,30 @@ export async function notifyNewQueueFailures(runStartedAt: string) {
       }
     }
 
+    if (shouldSendQueueAlertChannel(delivery, "issue")) {
+      try {
+        issueResult = await openOrUpdateIssue({
+          titlePrefix: ISSUE_TITLE_PREFIX + " " + alert.queue,
+          title: ISSUE_TITLE_PREFIX + " " + alert.queue + " — " + alert.title,
+          body: issueBody(alert, runStartedAt),
+        });
+        if (!issueResult.sent) lastError = issueResult.detail;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+        console.error(`[queue-alerts] Issue channel failed for ${alert.queue}: ${lastError}`);
+      }
+    }
+
     const webhookSent = webhookResult.sent;
     const emailSent = emailResult.sent;
+    const issueSent = issueResult.sent;
     const deliveredAt = isQueueAlertDeliveryComplete({
       webhookConfigured: deliveryChannels.webhookConfigured,
       webhookSent,
       emailConfigured: deliveryChannels.emailConfigured,
       emailSent,
+      issueConfigured: deliveryChannels.issueConfigured,
+      issueSent,
     }) ? new Date().toISOString() : null;
     await supabaseServerAdminRequest("/rest/v1/admin_queue_alert_deliveries?on_conflict=alert_key", {
       method: "POST",
@@ -236,12 +287,77 @@ export async function notifyNewQueueFailures(runStartedAt: string) {
         email_sent: emailSent,
         delivered_at: deliveredAt,
         last_error: lastError,
-        payload: message.payload,
+        payload: { ...message.payload, issueSent },
         updated_at: new Date().toISOString(),
       }),
     });
     if (deliveredAt) delivered += 1;
-    console.log(`[queue-alerts] ${alert.queue}: webhook=${webhookSent} email=${emailSent} failedItems=${alert.rows.length}`);
+    console.log(`[queue-alerts] ${alert.queue}: webhook=${webhookSent} email=${emailSent} issue=${issueSent} failedItems=${alert.rows.length}`);
   }
   return { alerts: alerts.length, delivered };
+}
+
+/**
+ * Force one alert through every configured channel.
+ *
+ * A channel that has never carried a message is not a channel. This sends a
+ * synthetic queue failure through the webhook, the email provider and the issue
+ * channel, and reports what each one actually answered, so a dispatch is the
+ * proof rather than a reading of the code. It writes no delivery ledger row:
+ * the self-test must not make a real failure look already delivered.
+ */
+export async function sendAlertSelfTest() {
+  const stamp = new Date().toISOString();
+  const results: Array<{ channel: string; configured: boolean; sent: boolean; detail: string }> = [];
+  const payload = {
+    event: "zikr.queue.failure.selftest",
+    queue: "video",
+    title: "Alert channel self-test",
+    failedCount: 1,
+    items: [{ id: "self-test", title: "Alert channel self-test", error: "Forced alert; no video failed.", updatedAt: stamp }],
+    occurredAt: stamp,
+    source: "alert-self-test",
+  };
+  const text = [
+    "ZIKR alert channel self-test.",
+    "This is a forced alert sent to prove the channel carries a message. No video failed.",
+    "Sent: " + stamp,
+  ].join("\n");
+
+  if (hasWebhookConfiguration()) {
+    try {
+      const result = await sendWebhook(payload);
+      results.push({ channel: "webhook", configured: true, sent: result.sent, detail: result.sent ? "webhook: HTTP ok" : "webhook: not sent" });
+    } catch (error) {
+      results.push({ channel: "webhook", configured: true, sent: false, detail: "webhook: failed (" + (error instanceof Error ? error.message : String(error)) + ")" });
+    }
+  } else {
+    results.push({ channel: "webhook", configured: false, sent: false, detail: "webhook: not configured" });
+  }
+
+  if (hasEmailConfiguration()) {
+    try {
+      const result = await sendEmail("ZIKR alert channel self-test", text, `<p>${escapeHtml(text)}</p>`);
+      results.push({ channel: "email", configured: true, sent: result.sent, detail: result.sent ? "email: HTTP ok" : "email: not sent" });
+    } catch (error) {
+      results.push({ channel: "email", configured: true, sent: false, detail: "email: failed (" + (error instanceof Error ? error.message : String(error)) + ")" });
+    }
+  } else {
+    results.push({ channel: "email", configured: false, sent: false, detail: "email: not configured" });
+  }
+
+  const issue = await openOrUpdateIssue({
+    titlePrefix: ISSUE_TITLE_PREFIX + " self-test",
+    title: ISSUE_TITLE_PREFIX + " self-test — forced alert from a dispatched run",
+    body: [
+      "Forced alert from the alert-channel self-test.",
+      "",
+      "No queue failed. This issue exists to prove the channel carries a message end to end.",
+      "",
+      "Sent: " + stamp,
+    ].join("\n"),
+  });
+  results.push({ channel: "issue", ...issue });
+
+  return { at: stamp, results };
 }
