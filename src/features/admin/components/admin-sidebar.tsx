@@ -201,8 +201,12 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
 
+  // The nav is taller than the viewport at every admin route: 61 links across ten
+  // groups. With a min-height it stretched the flex row to its own height, so a short
+  // page ended its content a third of the way down and left the rest empty cream. It
+  // now owns its own scroll and stops at the viewport, and the page ends with its content.
   return (
-    <aside className="hidden w-72 shrink-0 flex-col border-l border-brand-gold/12 bg-paper-raised lg:flex" style={{ minHeight: "calc(100vh - 4rem)", position: "sticky", top: "4rem" }}>
+    <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-l border-brand-gold/12 bg-paper-raised lg:flex" style={{ height: "calc(100vh - 4rem)", maxHeight: "calc(100vh - 4rem)", position: "sticky", top: "4rem" }}>
       <div className="border-b border-brand-gold/10 px-5 py-5">
         <div className="flex items-center gap-3" dir="rtl">
           <span className="rounded-xl border border-brand-gold/20 bg-brand-gold/10 p-2 text-brand-gold"><LayoutDashboard size={18} aria-hidden="true" /></span>
