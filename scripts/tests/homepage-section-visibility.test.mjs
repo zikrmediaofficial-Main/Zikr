@@ -55,4 +55,51 @@ const knowGroup = catalog.slice(catalog.indexOf("id: 'know'"), catalog.indexOf("
 assert.ok(knowGroup.indexOf("href: '/stories'") < knowGroup.indexOf("href: '/scholars'"),
   "stories must appear before scholars in the know section");
 
+// --- the restructured order, and the two defects the restructure had to fix ---
+const homeInteractive = readFileSync("src/features/home/components/home-interactive.tsx", "utf8");
+const androidCard = readFileSync("src/components/platform/android-release-card.tsx", "utf8");
+
+const blockOrder = [
+  'aria-label={t(locale, "page.page.home-page")}', // hero
+  'id="today-heading"',
+  'id="quick-start-heading"',
+  'id="guided-heading"',
+  'id="editorial-heading"',
+  'id="seasons-heading"',
+  'id="destinations-heading"',
+  'id="tools-heading"',
+  'id="social-heading"',
+  '<AndroidReleaseCard variant="strip" />',
+];
+let cursor = -1;
+for (const marker of blockOrder) {
+  const at = home.indexOf(marker);
+  assert.ok(at > cursor, `home blocks must keep the approved order; ${marker} is out of place`);
+  cursor = at;
+}
+
+// One app touchpoint: the release panel used to sit second on the page, 707px of
+// signing notes above every piece of content.
+assert.equal((home.match(/<AndroidReleaseCard /g) || []).length, 1, "the home page carries exactly one app block");
+assert.match(androidCard, /variant === "strip"/, "the home app block must be the compact strip");
+
+// The eight-card link wall is gone; the deep pages it held live in the section
+// cards and in the twelve destinations instead.
+assert.ok(!home.includes("CARD_TONE_CLASSES"), "the home page must not rebuild the grouped link wall");
+assert.match(home, /const DESTINATION_HREFS = \[/, "the home page must keep its deep destinations");
+const destinationCount = (home.match(/^  '\/[a-z/-]+',$/gm) || []).length;
+assert.ok(destinationCount >= 12, `the destination list must keep at least twelve entries (found ${destinationCount})`);
+
+// A first visit must not meet six dashes: the panel falls back to a labelled
+// default city instead of waiting on a geolocation grant.
+assert.match(homeInteractive, /DEFAULT_PRAYER_LOCATION/, "prayer times need a default city");
+assert.ok(
+  !/if \(!found && !disposed\) chooseCurrentLocation\(\)/.test(homeInteractive),
+  "the panel must not hold the first paint behind a geolocation prompt",
+);
+
+// A video card must carry a real image, and the route must always hand one over.
+assert.match(featuredVideos, /<img/, "the video shelf must render a real image element");
+assert.match(homeVideosApi, /usableThumbnail\(video\)/, "the home video route must resolve a usable poster");
+
 console.log("Homepage section visibility and discovery contract passed.");

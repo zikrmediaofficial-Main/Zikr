@@ -30,6 +30,11 @@
   --gold: #a8813a;
   --gold-strong: #74551a;
   --gold-soft: #c7a86b;
+  /* Warning ink. A warning is the one line a reader most needs, and three of
+     them shipped as text-amber-200/70 on a white card at 1.17:1, because a
+     Tailwind default that looks fine on a dark ground is invisible on paper.
+     Measured: 6.78:1 on --paper-raised, 6.35:1 on --paper. Use this, not amber. */
+  --warn: #8a4b12;
   --line: rgba(14, 75, 69, 0.14);
   --line-strong: rgba(14, 75, 69, 0.24);
 }
