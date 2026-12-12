@@ -1,3 +1,4 @@
+import type { Locale } from '@/lib/i18n';
 import { arabicDigits, generatePlan } from '@/lib/plans/generate';
 
 /**
@@ -52,20 +53,22 @@ export function todayInCairo(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 }
 
-export function buildWeeklyPlan(startDate: string = todayInCairo()): WeeklyPlan {
+export function buildWeeklyPlan(startDate: string = todayInCairo(), locale: Locale = 'ar'): WeeklyPlan {
   const days = generatePlan({ kind: 'wird', perDay: 1 }, { kind: 'days', days: 7 }, startDate);
+  const english = locale === 'en';
+  const englishExtra = ['Read an extra page', 'Read one hadith', 'Read a supplication', 'Open the lessons', 'Listen to a surah', 'Read Surah Al-Kahf', 'Review your reading'];
   return {
-    daily: { label: 'أذكار الصباح والمساء', href: '/adhkar' },
+    daily: { label: english ? 'Morning and evening remembrance' : 'أذكار الصباح والمساء', href: '/adhkar' },
     days: days.map((day) => {
       const weekday = new Date(`${day.date}T00:00:00Z`).getUTCDay();
       const extra = BY_WEEKDAY[weekday] ?? BY_WEEKDAY[1];
       return {
-        day: DAY_NAMES[weekday],
+        day: english ? new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${day.date}T00:00:00Z`)) : DAY_NAMES[weekday],
         date: day.date,
         // A one-page day reads «صفحة ٤», not the engine's range label «صفحة ٤–٤».
-        portion: day.amount === 1 && day.page ? `صفحة ${arabicDigits(day.page)}` : day.label,
+        portion: english && day.page ? `Page ${day.page}` : day.amount === 1 && day.page ? `صفحة ${arabicDigits(day.page)}` : day.label,
         href: day.page ? `/mushaf/${day.page}` : '/mushaf/1',
-        extra,
+        extra: english ? { ...extra, label: englishExtra[weekday] } : extra,
       };
     }),
   };
