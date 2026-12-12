@@ -56,11 +56,14 @@ export default async function AdminReleasePage({
     supabaseServerAdminRequest<Array<{ value?: unknown }>>(
       "/rest/v1/admin_settings?key=eq.android_release_operation&select=value&limit=1",
       { method: "GET" },
-    ).catch(() => []),
+    ).catch(() => null),
     getLatestStableAndroidRelease().catch(() => null),
     getAndroidReleaseSigningPreflightStatus().catch(() => null),
   ]);
 
+  // A failed read used to become an empty list, which renders as "no operation is
+  // running" - the one thing this screen exists to report. null now means unknown.
+  const operationUnavailable = operationRows === null;
   const storedOperation = (operationRows?.[0]?.value ?? null) as Operation | null;
   // Nothing outside the admin updates the stored row (the signer, CircleCI and the
   // publisher run on GitHub), so while it says signing/building the real state is
@@ -136,6 +139,12 @@ export default async function AdminReleasePage({
           والهوية قبل تجهيز الإصدار.
         </p>
       </header>
+
+      {operationUnavailable ? (
+        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
+          تعذّرت قراءة حالة عملية الإصدار المحفوظة، فهذه الشاشة لا تعرف الآن إن كان هناك إصدار يعمل. هذا ليس «لا يوجد إصدار»: أعد تحميل الصفحة قبل أن تبدأ عملية جديدة.
+        </section>
+      ) : null}
 
       {releaseError ? (
         <section role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/5 p-5 text-sm leading-7 text-brand-cream/60">

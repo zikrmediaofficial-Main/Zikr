@@ -25,13 +25,18 @@ type Source = {
 export default async function AdminSourcesPage() {
   await requireAdminPermission("sources.manage");
 
+  // A failed read used to become an empty list, so the counters printed 0 and 0:
+  // "no sources" and "nothing needs review" for a read that never happened.
+  let sourcesUnavailable = false;
   const sources = await supabaseServerAdminRequest<Source[]>(
     "/rest/v1/content_sources?select=id,name_ar,name_en,source_type,url,license,attribution,authority_level,verified,notes,updated_at&order=authority_level.desc,name_ar.asc&limit=300",
     { method: "GET" },
   ).catch((error) => {
     console.error("[admin/sources] failed to load sources:", error);
+    sourcesUnavailable = true;
     return [];
   });
+  const count = (value: number) => (sourcesUnavailable ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn"));
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">
@@ -43,21 +48,27 @@ export default async function AdminSourcesPage() {
         </p>
       </header>
 
+      {sourcesUnavailable ? (
+        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
+          تعذّرت قراءة جدول المصادر، فالأرقام أدناه غير معروفة وليست صفرًا، والقائمة غير معروضة. أعد تحميل الصفحة قبل أن تعتمد مصدرًا أو تحكم على تغطية الحقوق.
+        </section>
+      ) : null}
+
       <section className="grid gap-3 md:grid-cols-3">
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
           <p className="text-xs text-brand-cream/35">إجمالي المصادر</p>
-          <p className="mt-2 text-3xl font-bold text-brand-gold">{sources.length.toLocaleString("ar-EG-u-nu-latn")}</p>
+          <p className="mt-2 text-3xl font-bold text-brand-gold">{count(sources.length)}</p>
         </div>
         <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/5 p-5">
           <p className="text-xs text-brand-cream/35">مصادر موثقة</p>
           <p className="mt-2 text-3xl font-bold text-emerald-300">
-            {sources.filter((source) => source.verified).length.toLocaleString("ar-EG-u-nu-latn")}
+            {count(sources.filter((source) => source.verified).length)}
           </p>
         </div>
         <div className="rounded-2xl border border-amber-500/15 bg-amber-500/5 p-5">
           <p className="text-xs text-brand-cream/35">تحتاج مراجعة</p>
           <p className="mt-2 text-3xl font-bold text-amber-300">
-            {sources.filter((source) => !source.verified).length.toLocaleString("ar-EG-u-nu-latn")}
+            {count(sources.filter((source) => !source.verified).length)}
           </p>
         </div>
       </section>

@@ -356,7 +356,8 @@ export async function AdminPlatformCommandCenter() {
         </header>
         {visibleCountSections.map((section) => {
           const values = section.values;
-          if (!values.length) return null;
+          const unmapped = section.unmapped;
+          if (!values.length && !unmapped.length) return null;
           return (
             <section key={section.key} className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -375,6 +376,15 @@ export async function AdminPlatformCommandCenter() {
                     <p className="mt-1 text-xl font-bold tabular-nums text-brand-cream">
                       {value.count === null ? "غير متاح" : value.count.toLocaleString("ar-EG-u-nu-latn")}
                     </p>
+                  </div>
+                ))}
+                {/* A table with no permission mapping used to vanish here. It now
+                    appears, unavailable and named, so the omission is visible. */}
+                {unmapped.map((value) => (
+                  <div key={value.table} className="min-w-0 rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4">
+                    <p className="text-xs leading-5 text-brand-cream/40">{value.label}</p>
+                    <p className="mt-1 text-xl font-bold tabular-nums text-amber-200/80">غير متاح</p>
+                    <p className="mt-1 text-[11px] leading-5 text-amber-200/60">لا صلاحية مرتبطة بهذا الجدول؛ لم يُخفَ العدّاد، بل لم يُعرف من يملكه.</p>
                   </div>
                 ))}
               </div>

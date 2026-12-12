@@ -29,7 +29,17 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
     loadError = "تعذرت قراءة الصفحات. إن لم تُطبَّق ملفات الترحيل بعد فهذا متوقع.";
   }
   const selected = id && !loadError ? await getCustomPage(id).catch(() => null) : null;
-  const versions: CustomPageVersion[] = selected ? await listPageVersions(selected.id).catch(() => []) : [];
+  // A failed versions read used to become an empty list, which renders as "this page
+  // has no versions" - and an admin reading that would publish a fresh one over a
+  // history that does exist. null now means unknown, and the screen says so.
+  let versionsUnavailable = false;
+  const versions: CustomPageVersion[] = selected
+    ? await listPageVersions(selected.id).catch((cause) => {
+        console.error("[admin/omnis/pages] version history read failed:", cause);
+        versionsUnavailable = true;
+        return [];
+      })
+    : [];
   const latest = versions[0];
   const published = selected?.published_version != null ? versions.find((v) => v.version === selected.published_version) : undefined;
 
@@ -90,6 +100,11 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
 
               <section aria-label="النسخ" className="space-y-2">
                 <h3 className="text-sm font-bold text-brand-gold">النسخ</h3>
+                {versionsUnavailable ? (
+                  <p role="alert" className="rounded-xl border border-amber-400/25 bg-amber-400/5 p-3 text-sm leading-7 text-brand-cream/60">
+                    تعذّرت قراءة سجل النسخ، فهذه الصفحة لا تعرف الآن ما نُشر منها ولا ما حُفظ. هذا ليس «لا نسخ»: أعد تحميل الصفحة قبل النشر أو التراجع.
+                  </p>
+                ) : null}
                 <ul className="space-y-2 text-sm">
                   {versions.map((v) => (
                     <li key={v.version} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-gold/10 bg-black/15 p-3">
