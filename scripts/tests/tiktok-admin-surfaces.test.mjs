@@ -87,10 +87,21 @@ for (const field of ["tiktokConnectionStatus", "tiktokDisplayName", "tiktokConne
   check(socialRoute.includes(`${field}:`), `${SOCIAL_ROUTE}: health payload is missing ${field}`);
 }
 
-// 1c. The publisher still cannot be handed a platform it cannot deliver.
+// 1c. The publisher cannot be handed a platform it cannot deliver. TikTok is a
+//     legal target now, so the guard is that the publish path actually calls the
+//     adapter, and that the platform stays off until its own flag is set.
 check(
-  /new Set<SocialPlatform>\(\["facebook", "facebook_reels", "youtube"\]\)/.test(availability),
-  `${PLATFORM_AVAILABILITY}: the deliverable platform set changed; TikTok needs a real adapter first`,
+  /new Set<SocialPlatform>\(\["facebook", "facebook_reels", "youtube", "tiktok"\]\)/.test(availability),
+  `${PLATFORM_AVAILABILITY}: the deliverable platform set changed without updating this guard`,
+);
+check(
+  read("src/features/social/services/social-publishing.ts").includes("await publishTikTokItem(item)") &&
+    read("src/features/social/services/social-publishing.ts").includes("from \"@/features/social/services/tiktok-publish\""),
+  `${SOCIAL_CLIENT}: tiktok is a legal target, so the publisher must call the real adapter`,
+);
+check(
+  availability.includes('SOCIAL_PUBLISH_TIKTOK_ENABLED === "true"'),
+  `${PLATFORM_AVAILABILITY}: tiktok must stay disabled until its own env flag is set`,
 );
 
 // 2. Per-platform state, readable without colour.

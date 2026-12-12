@@ -128,7 +128,7 @@ function completedVideoPublishPlatforms(metadata: Record<string, unknown> | null
   if (!results || typeof results !== "object" || Array.isArray(results)) return [];
   return Object.entries(results as Record<string, unknown>)
     .filter(([platform, value]) => {
-      if (!["youtube", "facebook_reels", "facebook"].includes(platform)) return false;
+      if (!["youtube", "facebook_reels", "facebook", "tiktok"].includes(platform)) return false;
       if (!value || typeof value !== "object" || Array.isArray(value)) return false;
       const result = value as Record<string, unknown>;
       return result.ok === true && typeof result.remoteId === "string" && result.remoteId.trim().length > 0;

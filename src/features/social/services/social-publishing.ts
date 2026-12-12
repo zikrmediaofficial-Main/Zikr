@@ -2,6 +2,20 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
 import { publishFacebookReelWithIds, publishToFacebook, publishToYoutube } from "@/features/videos/services/video-automation";
+import {
+  fetchPostStatus,
+  initVideoPost,
+  pickPrivacy,
+  queryCreatorInfo,
+  refreshTikTokAccessToken,
+  uploadChunks,
+  type TikTokPostStatus,
+} from "@/features/social/services/tiktok-publish";
+import {
+  hasTikTokPublishScopes,
+  readTikTokCredential,
+  saveTikTokCredential,
+} from "@/features/social/services/tiktok-oauth-credentials";
 import { getServerEnv } from "@/lib/env";
 import { canonicalPublicOrigin } from "@/lib/site";
 import { withPublicUrl } from "@/features/social/services/publish-link";
@@ -42,7 +56,7 @@ import { buildSocialPublishInFlightMetadata, buildStaleSocialPublishRecoveryFilt
 import { isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isUnclassifiedKidsSocialQueueItem, isKidsWrittenSourceReservation, type CurrentKidsStory } from "@/features/social/services/written-content";
 import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconciliationPlatforms, getUnavailableSocialPlatforms, isAmbiguousProviderOutcome, isAuthBlocked, isPermanentSocialFailure, mergeAuthBlockedPlatforms, normalizeSocialAttemptCount, normalizeSocialPlatformResults } from "@/features/social/services/platform-availability";
 
-export type SocialPlatform = "facebook" | "facebook_reels" | "youtube";
+export type SocialPlatform = "facebook" | "facebook_reels" | "youtube" | "tiktok";
 export type SocialQueueStatus =
   "queued" | "processing" | "published" | "partial" | "failed";
 
@@ -82,7 +96,7 @@ function siteUrl() {
   return canonicalPublicOrigin();
 }
 
-function assertPublishableVideoUrl(videoUrl: string, target: "facebook" | "youtube") {
+function assertPublishableVideoUrl(videoUrl: string, target: "facebook" | "youtube" | "tiktok") {
   return assertCloudinaryVideoUrl(videoUrl, target);
 }
 
@@ -646,6 +660,78 @@ async function publishYoutubeItem(
   );
 }
 
+/**
+ * Posting a film to TikTok through the stored credential.
+ *
+ * The adapter does the work; this function owns the three things the adapter
+ * cannot know: that the stored grant actually carries video.publish, that the
+ * rotated refresh token is written back so the next run can still refresh, and
+ * that a post still processing is not reported as published with a fake id.
+ */
+async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string | null> {
+  if (!item.video_url) throw new Error("TikTok publishing requires video_url");
+  const credential = await readTikTokCredential();
+  if (!credential) {
+    throw new Error("TikTok is not connected. Connect the account from the admin publishing center first.");
+  }
+  if (!hasTikTokPublishScopes(credential.grantedScopes)) {
+    throw new Error(
+      "TikTok is connected without the video.publish scope; reconnect the account and grant publishing before this post can go out.",
+    );
+  }
+  const clientKey = process.env.TIKTOK_CLIENT_KEY?.trim();
+  const clientSecret = process.env.TIKTOK_CLIENT_SECRET?.trim();
+  if (!clientKey || !clientSecret) {
+    throw new Error("TikTok is not configured on this Worker: TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET are missing.");
+  }
+  const refreshed = await refreshTikTokAccessToken({
+    clientKey,
+    clientSecret,
+    refreshToken: credential.refreshToken,
+  });
+  if (!refreshed.ok) throw new Error(`TikTok token refresh failed: ${refreshed.error}`);
+  if (refreshed.refreshToken !== credential.refreshToken) {
+    await saveTikTokCredential(
+      {
+        refreshToken: refreshed.refreshToken,
+        openId: credential.openId,
+        displayName: credential.displayName,
+        grantedScopes: credential.grantedScopes,
+      },
+      credential.connectedBy,
+    );
+  }
+
+  const mediaUrl = assertPublishableVideoUrl(item.video_url, "tiktok");
+  const media = await fetch(mediaUrl, { signal: AbortSignal.timeout(120_000) });
+  if (!media.ok) throw new Error(`TikTok could not read the video file (HTTP ${media.status}).`);
+  const bytes = new Uint8Array(await media.arrayBuffer());
+  if (bytes.byteLength === 0) throw new Error("TikTok upload got an empty video file.");
+
+  const creator = await queryCreatorInfo(refreshed.accessToken);
+  const privacy = pickPrivacy(creator.privacy_level_options ?? []);
+  const init = await initVideoPost({
+    accessToken: refreshed.accessToken,
+    caption: [item.title, item.body].filter(Boolean).join("\n\n"),
+    totalBytes: bytes.byteLength,
+    privacy,
+  });
+  await uploadChunks({ uploadUrl: init.uploadUrl, bytes });
+
+  let status: TikTokPostStatus = { status: "PROCESSING_UPLOAD" };
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    status = await fetchPostStatus({ accessToken: refreshed.accessToken, publishId: init.publishId });
+    if (status.status === "PUBLISH_COMPLETE") {
+      return status.publiclyAvailablePostId ?? init.publishId;
+    }
+    if (status.status === "FAILED") {
+      throw new Error(`TikTok failed the post: ${status.failReason ?? "unknown reason"}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+  }
+  throw new Error(`TikTok was still processing the post after the wait window (last status ${status.status}); the queue will retry.`);
+}
+
 async function publishPlatform(
   item: SocialPublishQueueItem,
   platform: SocialPlatform
@@ -698,7 +784,9 @@ async function publishPlatform(
           : await publishFacebookPost(item)
         : platform === "facebook_reels"
           ? await publishFacebookVideoItem(item, true)
-          : await publishYoutubeItem(item);
+          : platform === "tiktok"
+            ? await publishTikTokItem(item)
+            : await publishYoutubeItem(item);
     const remoteId = typeof publication === "string"
       ? publication
       : publication && typeof publication === "object"
