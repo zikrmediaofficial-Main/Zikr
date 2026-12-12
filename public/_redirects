@@ -13,3 +13,8 @@
 /quran/1 /mushaf/1 308
 /quran/2 /mushaf/2 308
 /quran/3 /mushaf/3 308
+
+# A path with no route behind it, so the only thing that can answer it is this file.
+# If it returns 308 the asset layer is reading _redirects, which is the whole question
+# for the 114 surah redirects. Removed again in the next deploy.
+/__redirect-probe /about 308
