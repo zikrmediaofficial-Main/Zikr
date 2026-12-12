@@ -4733,7 +4733,20 @@ export async function revalidateLegacyRendersWithP08(
           }),
         },
       );
-      if (updated?.[0]?.id) passed += 1;
+      if (updated?.[0]?.id) {
+        passed += 1;
+        // One line a reader can check the first deploy by: which screen measured this film, which
+        // envelope it was measured against, what the file actually is, and the band its captions
+        // were asserted against. A pass with no such line is indistinguishable from an old pass.
+        const band = recordedBands?.[0];
+        console.log(
+          "[template-video] P08 revalidation passed for " + row.id +
+            ": screen=" + textScreen +
+            " envelope=" + String(snapshot.envelope?.maxDurationSeconds ?? MEDIA_MAX_DURATION_SECONDS) + "s" +
+            " duration=" + String(snapshot.media?.durationSeconds ?? "?") + "s" +
+            " captionBand=" + (band ? band.topRatio.toFixed(2) + "-" + band.bottomRatio.toFixed(2) : "none"),
+        );
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // Only a request that never reached a platform is safe to render again; anything

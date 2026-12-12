@@ -38,6 +38,14 @@ assert.ok(
   block.includes("maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS"),
   "only a long-form film is measured against the long-form duration limit",
 );
+// A pass must say which screen and envelope measured the film, or a reader cannot tell a new pass
+// from an old one on the deploy that introduced them.
+assert.ok(
+  block.includes('": screen=" + textScreen') &&
+    block.includes('" envelope=" + String(snapshot.envelope?.maxDurationSeconds ?? MEDIA_MAX_DURATION_SECONDS)') &&
+    block.includes('" captionBand="'),
+  "a revalidation pass must log the screen, the envelope and the caption band it measured with",
+);
 assert.ok(
   block.includes("&status=eq.completed&updated_at=eq."),
   "the snapshot write must be guarded by the row version it measured",
