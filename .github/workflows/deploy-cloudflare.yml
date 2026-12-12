@@ -632,6 +632,32 @@ jobs:
       # this commit touched, and rolls the deploy back when one of them regressed. It is the
       # net for the case where preview and production disagree, which is the case that bit
       # us on 2026-12-11.
+      # The build prerenders pages into incremental-cache entries, which only the
+      # Worker can read: every page view is then a billed invocation with no
+      # cf-cache-status. Writing the same html out at the route path lets the asset
+      # layer answer it without invoking the Worker. Reported, not asserted, because
+      # how many routes the build pre-populates is a property of the build.
+      - name: Put the prerendered pages on the asset layer
+        id: prerender-assets
+        if: success()
+        run: |
+          set -euo pipefail
+          node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender-assets.json
+          node -e '
+            const report = require("/tmp/prerender-assets.json");
+            const lines = [
+              "### Prerendered pages on the asset layer",
+              "",
+              `- page cache entries: ${report.pageEntries}`,
+              `- files written: ${report.filesWritten}`,
+              `- assets files: ${report.assetsFilesBefore} -> ${report.assetsFilesAfter}`,
+              `- failed: ${report.failed.length}`,
+            ];
+            for (const line of lines) console.log(line);
+            if (process.env.GITHUB_STEP_SUMMARY) require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            if (report.failed.length) console.log("::warning::some prerendered pages could not be written: " + report.failed.map((f) => f.routePath).join(", "));
+          '
+
       - name: Contrast sweep on the deployed commit
         id: contrast
         if: success()
