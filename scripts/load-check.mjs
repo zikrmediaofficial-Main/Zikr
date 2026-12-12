@@ -425,6 +425,9 @@ async function redirectContractResults() {
   for (const contract of REDIRECT_CONTRACTS) {
     const started = Date.now();
     try {
+      // A string URL, so this request goes out through ci-fetch-header.mjs like every other
+      // check. Until 2026-12-12 the wrapper was dropping that header and this contract read a
+      // 403 from the bot rules as a broken redirect.
       const res = await fetch(`${base}${contract.from}`, { redirect: "manual" });
       results.push({
         ...contract,
@@ -439,13 +442,26 @@ async function redirectContractResults() {
   return results;
 }
 
+// Where the visit lands, not how the header is spelled. The Worker answers this redirect with
+// a relative Location (/auth/login?next=%2Fprofile), which is valid and correct: it keeps the
+// host the visitor is already on. Comparing the raw header made that read as a failure, and
+// the property this contract is for — the canonical host, the login page, and the destination
+// the visitor asked for — is the resolved URL. A redirect to another host still fails.
+function landsOn(location) {
+  try {
+    return new URL(location, PUBLIC_DOMAIN).href;
+  } catch {
+    return null;
+  }
+}
+
 // The redirect contracts run right after the route burst, in the same ten-second window
 // as the last route, and the rate limiter answers them with its block page: on 1b692ee
 // /profile came back 403 while every paced route passed. Give them their own window.
 await sleep(Number(flag("pause-before-redirects", 12000)));
 const redirects = await redirectContractResults();
 for (const entry of redirects) {
-  if (entry.status >= 300 && entry.status < 400 && entry.location === entry.to) continue;
+  if (entry.status >= 300 && entry.status < 400 && landsOn(entry.location) === entry.to) continue;
   problems.push(
     `${entry.from}: answered ${entry.status || "no response"}${entry.location ? ` with location ${entry.location}` : ""}${entry.error ? ` (${entry.error})` : ""} — a signed-out visit must redirect to ${entry.to}`,
   );
