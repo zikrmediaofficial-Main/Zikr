@@ -264,7 +264,7 @@ export async function getArticles(categoryId?: string, limit = 100, locale?: Loc
 
       const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
         query,
-        { cache: "force-cache", next: { revalidate: 60, tags: ["public-articles"] } },
+        { cache: "force-cache", next: { tags: ["public-articles"] } },
       );
 
       if (rows.length === 0) {
@@ -407,7 +407,7 @@ export async function getArticleBySlug(slug: string, locale?: Locale): Promise<A
     try {
       rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
         `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&slug=eq.${encodeURIComponent(safeSlug)}&published=eq.true&limit=1`,
-        { timeoutMs: 8000, retries: 1, cache: "force-cache", next: { revalidate: 60, tags: ["public-articles"] } },
+        { timeoutMs: 8000, retries: 1, cache: "force-cache", next: { tags: ["public-articles"] } },
       );
     } catch (error) {
       databaseLookupFailed = true;

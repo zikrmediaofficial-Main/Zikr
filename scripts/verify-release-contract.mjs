@@ -84,7 +84,12 @@ assert.ok(!androidRebuildJob.includes("Upload verified Android assets to Supabas
 const siteContentService = read("src/features/site-content/services/site-content.ts");
 assert.ok(siteContentService.includes("supabaseServerAnonRequest"), "Public site settings must use the shared server-side REST cache");
 assert.ok(siteContentService.includes("key=eq.${encodeURIComponent(key)}&limit=1"), "Public site-setting lookup must filter to the requested key and a single row");
-assert.ok(siteContentService.includes('["seo", "social", "homepage", "section_visibility"].includes(key) ? 86400 : 300'), "Public editorial settings must use the one-day cache while Android release metadata keeps its short TTL");
+// Inverted on 2026-12-12: the timer was the defect. A fetch-level revalidate sets the
+// route's revalidate, and an ISR route is generated on demand instead of being
+// pre-populated at build, which is why "/" never reached the asset layer. What must
+// hold now is the absence of the timer, with the tag still doing the invalidation
+// (asserted on the next line).
+assert.ok(!/next: \{ revalidate/.test(siteContentService), "Public settings must not carry a fetch-level revalidate: it makes the route ISR and keeps it off the asset layer");
 assert.ok(siteContentService.includes("tags: [`site-setting:${key}`]"), "Cached site settings must remain immediately invalidatable by admin writes");
 assert.ok(siteContentService.includes("rows?.[0]?.value"), "Optional site settings must return null when the filtered REST response contains no row");
 

@@ -80,13 +80,18 @@ export async function getSiteSetting(key: string): Promise<SiteSettingValue | nu
   // Homepage/SEO/social settings are explicitly invalidated by the admin save action,
   // so a long cache lifetime removes repeated Supabase reads without delaying edits.
   // Android release metadata remains on a short TTL because CircleCI updates it too.
-  const revalidate = ["seo", "social", "homepage", "section_visibility"].includes(key) ? 86400 : 300;
+  // No time-based revalidate on purpose. A fetch-level revalidate sets the route's
+  // revalidate, and in Next an ISR route is generated on demand rather than
+  // pre-populated at build: that is why "/" carried a 5m revalidate and never
+  // reached the asset layer, despite declaring force-static. These settings change
+  // when an admin saves them or when a publish deploys, and both paths revalidate
+  // the tag below, so a timer adds nothing except a route that cannot be prerendered.
   try {
     const request = supabaseServerAnonRequest<Array<{ value?: unknown }>>(
         `/rest/v1/site_settings?select=value&key=eq.${encodeURIComponent(key)}&limit=1`,
         {
           cache: "force-cache",
-          next: { revalidate, tags: [`site-setting:${key}`] },
+          next: { tags: [`site-setting:${key}`] },
         },
       );
     const rows = await withTimeout(request, [], 4000);
