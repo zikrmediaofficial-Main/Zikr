@@ -100,6 +100,9 @@ jobs:
             echo "In scope: $pages"
           fi
 
+      # The host matters: production answers on https://zikrmediaofficial.dpdns.org, and
+      # https://zikr.mediaofficial.workers.dev answers 404 for the same path. A sweep pointed at
+      # the wrong host reports a page of refusals that look like failures and are neither.
       # Production, measured now, with the same sweep and the same page list as the branch.
       # This replaces downloading the nightly artifact: a stored baseline is a measurement of a
       # different moment, and a branch is then failed for a difference it did not introduce.
