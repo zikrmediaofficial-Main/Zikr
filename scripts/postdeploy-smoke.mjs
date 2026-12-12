@@ -269,6 +269,14 @@ try {
   const cdp = await connect(page.webSocketDebuggerUrl);
   await cdp.send("Page.enable");
   await cdp.send("Network.enable");
+  // The canonical host sits behind the zone's bot rules, and a browser navigation cannot
+  // carry what ci-fetch-header.mjs adds to Node's fetch. Without the header here the rules
+  // challenge every page load, and the run measures the edge's interstitial instead of the
+  // Worker. The token is the same one the custom ruleset's skip rule matches.
+  const smokeToken = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
+  if (smokeToken) {
+    await cdp.send("Network.setExtraHTTPHeaders", { headers: { "x-zikr-ci-smoke": smokeToken } });
+  }
   await cdp.send("Emulation.setDeviceMetricsOverride", VIEWPORT);
 
   if (cookie) {

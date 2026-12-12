@@ -201,10 +201,15 @@ async function openTab() {
   const cdp = await connect(target.webSocketDebuggerUrl);
   await cdp.send("Page.enable");
   await cdp.send("Network.enable");
+  // The canonical host sits behind the zone's bot rules, and a browser navigation cannot
+  // carry what ci-fetch-header.mjs adds to Node's fetch. Without the header here the rules
+  // challenge every page load, and the run measures the edge's interstitial instead of the
+  // Worker. The token is the same one the custom ruleset's skip rule matches.
+  const smokeToken = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
+  if (smokeToken) {
+    await cdp.send("Network.setExtraHTTPHeaders", { headers: { "x-zikr-ci-smoke": smokeToken } });
+  }
   await cdp.send("Emulation.setDeviceMetricsOverride", VIEWPORT);
-  // No header is injected: the burst measures the Worker's own hostname, where the edge
-  // guard's challenge ruleset is not applied. Every record is still classified below, so a
-  // challenge is reported as the edge's decision rather than the app's failure.
   return { cdp };
 }
 
