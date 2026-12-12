@@ -67,7 +67,7 @@ type PlatformStats = Record<
   { queued: number; published: number; failed: number }
 >;
 type SocialAnalytics = {
-  platform: Record<string, { posts: number; views: number; likes: number; comments: number; shares: number }>;
+  platform: Record<string, { posts: number; views: number; likes: number; comments: number; shares: number } | null>;
   audience: {
     youtube: { status: string; channelName: string | null; subscribers: number | null; totalViews: number | null; videoCount: number | null; subscribersGained: number | null; subscribersLost: number | null; views28d: number | null; likes28d: number | null; comments28d: number | null; shares28d: number | null; watchMinutes28d: number | null };
     facebook: { status: string; pageName: string | null; followers: number | null; pageLikes: number | null };
@@ -1533,8 +1533,14 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             <>
               <section className="grid gap-3 xl:grid-cols-3">
                 {(["youtube","facebook","facebook_reels"] as const).map(platform => {
-                  const stats = socialAnalytics.platform[platform] ?? { posts:0,views:0,likes:0,comments:0,shares:0 };
+                  const stats = socialAnalytics.platform[platform] ?? null;
                   const title = platform === "youtube" ? "YouTube" : platform === "facebook" ? "Facebook Page" : "Facebook Reels";
+                  if (!stats) {
+                    return <Card key={platform} className="space-y-4">
+                      <div className="flex items-center justify-between"><h3 className="font-bold text-brand-gold">{title}</h3><span className="text-xs text-brand-cream/45">لا قياس</span></div>
+                      <p className="rounded-xl border border-brand-gold/10 p-3 text-sm text-brand-cream/50">غير متاح — لا يوجد اتصال بهذه المنصة ولا منشور منشور عليها، فليس هناك ما يُقاس.</p>
+                    </Card>;
+                  }
                   return <Card key={platform} className="space-y-4">
                     <div className="flex items-center justify-between"><h3 className="font-bold text-brand-gold">{title}</h3><span className="text-xs text-brand-cream/45">{stats.posts} منشور منشور</span></div>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
