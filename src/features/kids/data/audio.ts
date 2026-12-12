@@ -110,6 +110,13 @@ export const KIDS_AUDIO_CATEGORY_LABELS: Record<KidsAudioCategory, string> = {
   dhikr: 'تدريب الأذكار',
 };
 
+/** The same three labels in English. A category name is our label, not the content's own words. */
+export const KIDS_AUDIO_CATEGORY_LABELS_EN: Record<KidsAudioCategory, string> = {
+  story: 'Audio stories',
+  nasheed: 'Nasheeds',
+  dhikr: 'Dhikr practice',
+};
+
 export type KidsAchievement = {
   id: string;
   title: string;
