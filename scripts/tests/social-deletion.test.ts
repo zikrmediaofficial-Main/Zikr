@@ -676,12 +676,29 @@ assert.equal(
     metadata: {
       platformResults: {
         facebook: { ok: false, error: "Facebook rejected the post (HTTP 400)." },
-        tiktok: { ok: false, error: "Unsupported provider result." },
+        instagram: { ok: false, error: "Unsupported provider result." },
       },
     },
   }),
   false,
   "an unrecognized provider result must remain in the audit queue until its outcome is classified",
+);
+// tiktok is a supported provider now, so its result is classified rather than
+// treated as an unknown one: a failed TikTok attempt with nothing else pending
+// leaves the row deletable like any other classified failure.
+assert.equal(
+  canDeleteLocalSocialQueueItem({
+    status: "failed",
+    target_platforms: ["tiktok"],
+    error_message: null,
+    metadata: {
+      platformResults: {
+        tiktok: { ok: false, error: "TikTok rejected the post (HTTP 400)." },
+      },
+    },
+  }),
+  true,
+  "a classified tiktok failure with no other target must not strand the row in the audit queue",
 );
 
 assert.equal(
