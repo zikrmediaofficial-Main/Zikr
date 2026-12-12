@@ -328,6 +328,47 @@ async function apiProbe() {
   }
 }
 
+// The burst above measures the pages the asset layer answers. On 2026-12-12 that made this
+// check pass at a 23% failure rate: 950 requests in ten minutes came back as Cloudflare's
+// `error code: 1102`, the Worker exceeding its CPU limit, and every one of them was on a
+// detail route the burst never touches. Ten clean page loads were a check of the asset layer
+// wearing the name of a check of the deploy.
+//
+// These are Worker-rendered routes: each one invokes the script, reads the database and
+// renders. They are the routes that fail, so they are the routes to measure. A path that
+// stops existing answers 404, and that is a failure too, because the list has to be kept
+// current rather than quietly skipped.
+const DETAIL_ROUTES = [
+  "/hadith/bukhari/3649",
+  "/hadith/muslim/3510",
+  "/en/hadith/ibnmajah/3834",
+  "/en/dua/zikr-dua-quran-002201",
+];
+
+async function detailRouteResults() {
+  const results = [];
+  for (const path of DETAIL_ROUTES) {
+    const started = Date.now();
+    try {
+      const res = await fetch(`${base}${path}`, { redirect: "manual" });
+      const body = await res.text();
+      // 1102 arrives as 503 with a seventeen byte plain-text body, not as our error page, so
+      // it is named here rather than left to look like an application 5xx.
+      const resourceLimit = res.status === 503 && /error code: 1102/.test(body);
+      results.push({
+        path,
+        status: res.status,
+        ms: Date.now() - started,
+        resourceLimit,
+        body: resourceLimit ? "error code: 1102" : body.slice(0, 120),
+      });
+    } catch (error) {
+      results.push({ path, status: 0, ms: Date.now() - started, error: String(error).slice(0, 120) });
+    }
+  }
+  return results;
+}
+
 async function publicDomainProbe() {
   try {
     const res = await fetch(`${PUBLIC_DOMAIN}/api/health`, { redirect: "manual" });
@@ -465,6 +506,21 @@ for (const entry of redirects) {
   problems.push(
     `${entry.from}: answered ${entry.status || "no response"}${entry.location ? ` with location ${entry.location}` : ""}${entry.error ? ` (${entry.error})` : ""} — a signed-out visit must redirect to ${entry.to}`,
   );
+}
+
+const detailRoutes = await detailRouteResults();
+for (const entry of detailRoutes) {
+  if (entry.resourceLimit) {
+    problems.push(
+      `${entry.path}: the Worker exceeded its CPU limit (Cloudflare error code 1102). This is the failure a page-load burst cannot see: the route invoked the Worker and the Worker did not finish.`,
+    );
+    continue;
+  }
+  if (entry.status !== 200) {
+    problems.push(
+      `${entry.path}: answered ${entry.status || "no response"}${entry.error ? ` (${entry.error})` : ""} — every detail route must render, and a 404 here means this list needs a current path rather than that the deploy is fine`,
+    );
+  }
 }
 
 const api = await apiProbe();
