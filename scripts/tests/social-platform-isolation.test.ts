@@ -990,9 +990,17 @@ assert.ok(
 );
 
 
+// The invariant is "every audit write goes through the best-effort wrapper", not
+// "there are exactly eleven of them". A bare count failed the moment a twelfth
+// action was added, which told us nothing about the invariant. Count the direct
+// calls instead: there must be exactly one, and it must be inside the wrapper.
 assert.equal(
-  (adminSocialRouteSource.match(/const auditRecorded = await recordSocialAuditEvent\(/g) ?? []).length,
-  11,
+  (adminSocialRouteSource.match(/await recordAdminAuditEvent\(/g) ?? []).length,
+  1,
+  "recordAdminAuditEvent may only be called from the best-effort wrapper",
+);
+assert.ok(
+  (adminSocialRouteSource.match(/const auditRecorded = await recordSocialAuditEvent\(/g) ?? []).length >= 11,
   "every social mutation/connection-test audit write must use the best-effort wrapper",
 );
 assert.match(
