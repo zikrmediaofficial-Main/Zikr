@@ -1,6 +1,6 @@
 {
- "migrationCount": 512,
- "latestMigration": "20261212020000_hadiths_source_picker_index",
+ "migrationCount": 513,
+ "latestMigration": "20261212150000_user_preferences_settings_hub",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -668,6 +668,13 @@
    "dropped": false
   },
   {
+   "table": "user_preferences",
+   "createdIn": "20261212150000",
+   "rls": true,
+   "policies": 3,
+   "dropped": false
+  },
+  {
    "table": "video_automation_runs",
    "createdIn": "20261002100000",
    "rls": true,
@@ -1282,6 +1289,13 @@
   },
   {
    "path": "/api/user/profile",
+   "methods": [
+    "GET",
+    "PUT"
+   ]
+  },
+  {
+   "path": "/api/user/settings",
    "methods": [
     "GET",
     "PUT"
