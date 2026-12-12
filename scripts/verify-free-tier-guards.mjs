@@ -460,10 +460,34 @@ function checkAssetBudget() {
   } else if (files >= ASSET_FILE_WARN) {
     note(`asset-budget: ${files} of ${ASSET_FILE_CAP} asset files used (warning line ${ASSET_FILE_WARN})`);
   }
-  if (html < PRERENDER_FLOOR) {
+  // Only a handful of hand-written pages (offline, data-deletion, the google verifiers)
+  // land in assets. The pages the build pre-populates live in the adapter's incremental
+  // cache under .open-next/cache, one entry per page, and in server-functions. Counting
+  // assets alone reports 4 on a build that pre-populated 1,794 pages, which is how this
+  // floor came to block every deploy. Count every place the build puts a page and floor
+  // on the largest single store, so a page present in two trees still counts once.
+  function countFiles(start, predicate) {
+    if (!existsSync(start)) return 0;
+    let total = 0;
+    const pending = [start];
+    while (pending.length > 0) {
+      const current = pending.pop();
+      for (const entry of readdirSync(current)) {
+        const full = join(current, entry);
+        if (statSync(full).isDirectory()) pending.push(full);
+        else if (predicate(entry)) total += 1;
+      }
+    }
+    return total;
+  }
+  const cacheEntries = countFiles(join(root, '.open-next/cache'), name => name.endsWith('.cache'));
+  const serverHtml = countFiles(join(root, '.open-next/server-functions'), name => name.endsWith('.html'));
+  const prerendered = Math.max(html, cacheEntries, serverHtml);
+  note(`prerender-floor: assets ${html}, incremental cache ${cacheEntries}, server functions ${serverHtml}; counted ${prerendered}`);
+  if (prerendered < PRERENDER_FLOOR) {
     fail(
       'prerender-floor',
-      `only ${html} prerendered html files are in the build (floor ${PRERENDER_FLOOR}). A route that stops being ` +
+      `only ${prerendered} prerendered pages are in the build (floor ${PRERENDER_FLOOR}). A route that stops being ` +
         'pre-populated at build is rendered on every page view instead, which is a Worker invocation and a database ' +
         'query per visitor. Find the fetch that now asks for a revalidate.',
     );
