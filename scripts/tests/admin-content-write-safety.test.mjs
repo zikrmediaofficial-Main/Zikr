@@ -40,7 +40,11 @@ const ageReviewStart = kidsActions.indexOf("export async function reviewKidsStor
 const ageReviewAction = kidsActions.slice(ageReviewStart);
 assert.ok(ageReviewStart >= 0, "existing Kids stories must have a controlled age-review action");
 assert.match(ageReviewAction, /requireAdminPermission\("kids.manage"\)/);
-assert.match(ageReviewAction, /requireAdminStepUp\("content[.]publish", "\/admin\/kids\/content"\)/);
+// The age-review action used to point its step-up return at /admin/kids/content, a second
+// Kids screen. #255 consolidated it into /admin/kids, so the step-up now returns there and the
+// assertion follows the code. The rule it protects is unchanged: publishing a Kids story needs
+// content.publish and a step-up.
+assert.match(ageReviewAction, /requireAdminStepUp\("content[.]publish", "\/admin\/kids"\)/);
 assert.match(ageReviewAction, /confirm_review/);
 assert.match(ageReviewAction, /decision === "rejected" && reviewNote[.]length < 10/);
 assert.match(ageReviewAction, /&updated_at=eq[.]" \+ encodeURIComponent\(current[.]updated_at\)/,
