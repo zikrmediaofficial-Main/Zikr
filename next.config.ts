@@ -76,6 +76,8 @@ const nextConfig: NextConfig = {
     // Surah reader retirement (114 x 2 locales), matched before any page renders.
     ...surahRedirects,
     { source: '/home', destination: '/', permanent: false },
+    // One screen had two admin URLs and two sidebar entries; the child path redirects to the page it duplicated.
+    { source: '/admin/kids/content', destination: '/admin/kids', permanent: false },
     // Search Console still has the old /sitemap submission; point it to the real index.
     { source: '/sitemap', destination: '/sitemap-index.xml', permanent: true },
     { source: '/bookmarks', destination: '/favorites', permanent: false },

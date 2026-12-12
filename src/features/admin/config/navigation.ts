@@ -130,8 +130,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
     label: "عالم الأطفال",
     icon: "baby",
     items: [
-      { href: "/admin/kids", label: "لوحة الأطفال", permission: "kids.manage", icon: "baby" },
-      { href: "/admin/kids/content", label: "محتوى الأطفال", permission: "kids.manage", icon: "file-text" },
+      { href: "/admin/kids", label: "محتوى الأطفال", permission: "kids.manage", icon: "baby" },
       { href: "/admin/kids/games", label: "الألعاب", permission: "kids.manage", icon: "gamepad-2" },
       { href: "/admin/kids/levels", label: "المستويات", permission: "kids.manage", icon: "layers" },
       { href: "/admin/kids/assets", label: "الأصول", permission: "kids.manage", icon: "image" },

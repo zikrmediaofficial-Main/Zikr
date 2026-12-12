@@ -66,8 +66,7 @@ const CANONICAL_ARCHITECTURE = {
     ["/admin/social/written-studio", "مصنع المنشورات المكتوبة", "social.manage"],
   ],
   "عالم الأطفال": [
-    ["/admin/kids", "لوحة الأطفال", "kids.manage"],
-    ["/admin/kids/content", "محتوى الأطفال", "kids.manage"],
+    ["/admin/kids", "محتوى الأطفال", "kids.manage"],
     ["/admin/kids/games", "الألعاب", "kids.manage"],
     ["/admin/kids/levels", "المستويات", "kids.manage"],
     ["/admin/kids/assets", "الأصول", "kids.manage"],

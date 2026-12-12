@@ -28,7 +28,7 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
   },
   { key: "audio-media", label: "الصوت والوسائط", icon: "volume-2", hrefs: ["/admin/audio", "/admin/audio/quran", "/admin/audio/adhan", "/admin/audio/tts", "/admin/site-audio", "/admin/memory"] },
   { key: "publishing-growth", label: "النشر والنمو", icon: "send", hrefs: ["/admin/social", "/admin/social/written-studio", "/admin/omnis/push", "/admin/analytics", "/admin/seo", "/admin/omnis/growth", "/admin/omnis/experience"] },
-  { key: "kids", label: "عالم الأطفال", icon: "baby", hrefs: ["/admin/kids", "/admin/kids/content", "/admin/kids/games", "/admin/kids/levels", "/admin/kids/assets", "/admin/kids/analytics"] },
+  { key: "kids", label: "عالم الأطفال", icon: "baby", hrefs: ["/admin/kids", "/admin/kids/games", "/admin/kids/levels", "/admin/kids/assets", "/admin/kids/analytics"] },
   {
     key: "omnis-automation",
     label: "أومنيس والأتمتة",

@@ -225,7 +225,7 @@ export async function saveKidsContentAction(formData: FormData) {
 
 export async function reviewKidsStoryAgeSuitabilityAction(formData: FormData) {
   await requireAdminPermission("kids.manage");
-  await requireAdminStepUp("content.publish", "/admin/kids/content");
+  await requireAdminStepUp("content.publish", "/admin/kids");
 
   const id = value(formData, "id");
   const expectedUpdatedAt = value(formData, "expected_updated_at");
@@ -332,7 +332,7 @@ export async function reviewKidsStoryAgeSuitabilityAction(formData: FormData) {
     auditError = error;
   }
 
-  revalidatePath("/admin/kids/content");
+  revalidatePath("/admin/kids");
   revalidatePath("/admin/kids");
   revalidatePath("/api/kids/content");
   revalidatePath("/api/kids/social-posts");
