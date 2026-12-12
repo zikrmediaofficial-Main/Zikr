@@ -110,23 +110,18 @@ export default async function DuaPage() {
       <section>
         <Card className="p-8 text-center space-y-4 bg-brand-gold/10 border-brand-gold/30">
           <h3 className="text-xl font-bold text-brand-gold">{isEnglish ? "Virtue of supplication" : "فضل الدعاء"}</h3>
-          {!isEnglish ? (
-            <>
-              <p className="text-brand-cream/90 font-arabic text-xl leading-loose" dir="rtl">
-                &quot;وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ&quot;
-              </p>
-              <p className="text-brand-gold/70 text-sm">سورة غافر - الآية 60</p>
-              <div className="border-t border-brand-gold/20 pt-4">
-                <p className="text-brand-cream/70 text-sm leading-relaxed">
-                  قال صلى الله عليه وسلم: &quot;الدُّعَاءُ هُوَ الْعِبَادَةُ&quot; — رواه الترمذي
-                </p>
-              </div>
-            </>
-          ) : (
+          {/* The verse and the hadith are Arabic by nature, so both languages show the Arabic
+              text; only the captions around it follow the page. A reader never sees a note
+              about our content source in place of the quotation. */}
+          <p className="text-brand-cream/90 font-arabic text-xl leading-loose" dir="rtl">
+            &quot;وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ&quot;
+          </p>
+          <p className="text-brand-gold/70 text-sm">{isEnglish ? "Surah Ghafir, verse 60" : "سورة غافر - الآية 60"}</p>
+          <div className="border-t border-brand-gold/20 pt-4">
             <p className="text-brand-cream/70 text-sm leading-relaxed">
-              The English translation of this supporting quotation is not stored in the current canonical content source.
+              {isEnglish ? "The Prophet ﷺ said: «الدُّعَاءُ هُوَ الْعِبَادَةُ» — narrated by at-Tirmidhi" : "قال صلى الله عليه وسلم: \"الدُّعَاءُ هُوَ الْعِبَادَةُ\" — رواه الترمذي"}
             </p>
-          )}
+          </div>
         </Card>
       </section>
     </Container>
