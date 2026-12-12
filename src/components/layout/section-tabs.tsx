@@ -29,7 +29,7 @@ export function SectionTabs({ tabs, label }: { tabs: SectionTab[]; label: string
                 className={[
                   "rounded-full border px-5 py-2 text-sm font-semibold transition-colors",
                   current
-                    ? "border-[#98763a] bg-[#f3e9d3] text-[#473212]"
+                    ? "border-[var(--gold)] bg-paper-sunk text-[var(--gold-strong)]"
                     : "border-[#a2b5ad] bg-[#fffdf8] text-[#183e34] hover:border-[#98763a] hover:bg-[#f7f0e2]",
                 ].join(" ")}
               >
