@@ -114,4 +114,12 @@ for (const [name, source] of [["library", libraryAdminSource], ["Kids", kidsAdmi
   assert.match(source, /revalidatePath\(["']\/sitemap-index\.xml["']\)/, name + " mutations must revalidate the sitemap index");
   assert.match(source, /revalidatePath\(["']\/sitemap-content\/\[id\]["'],\s*["']page["']\)/, name + " mutations must revalidate sitemap shards");
 }
+// A route move must not quietly make a public page unindexable through its new parent.
+// /tawasheeh is blocked as a section; /tawasheeh/poetry is a public editorial page and must
+// stay indexable, and the sitemap must list it.
+assert.equal(isNoindexPath("/tawasheeh"), true, "the tawasheeh section itself stays noindex");
+assert.equal(isNoindexPath("/tawasheeh/poetry"), false, "the poetry page under it must stay indexable");
+assert.equal(isNoindexPath("/wird"), true, "wird stays noindex");
+assert.equal(isNoindexPath("/wird/plan"), true, "an auth-gated plan page under wird stays noindex");
+
 console.log("Sitemap shard sizing, indexing, locale determinism, and content invalidation contracts passed.");
