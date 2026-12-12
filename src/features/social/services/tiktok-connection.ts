@@ -11,7 +11,13 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
  * The refresh token stays on the server.
  */
 export const TIKTOK_PROVIDER = "tiktok";
-export const TIKTOK_REQUIRED_SCOPES = ["user.info.basic", "video.publish"] as const;
+/**
+ * What a connection needs: the profile scope behind the link. Publishing asks
+ * for video.publish on top of it, but only once a TikTok publisher exists, so a
+ * login-only connection is a complete connection, not a degraded one.
+ */
+export const TIKTOK_REQUIRED_SCOPES = ["user.info.basic"] as const;
+export const TIKTOK_PUBLISH_SCOPES = ["video.publish"] as const;
 
 export type TikTokConnectionState = "connected" | "degraded" | "not_configured" | "unknown";
 
@@ -47,7 +53,10 @@ function emptyConnection(state: TikTokConnectionState, message: string): TikTokC
 
 /**
  * Pure so the same rules are testable without a database: no token means not
- * connected, a token without both publish scopes means connected-but-degraded.
+ * connected, a token without the profile scope means connected-but-degraded.
+ * A missing video.publish no longer degrades the link: publishing is not wired
+ * to TikTok yet, so asking for that scope before there is a publisher to use it
+ * would put a permission on the app review that nothing demonstrates.
  */
 export function evaluateTikTokRow(row: StoredTikTokRow | null | undefined): TikTokConnection {
   const refreshToken = typeof row?.refresh_token === "string" ? row.refresh_token.trim() : "";
@@ -71,7 +80,7 @@ export function evaluateTikTokRow(row: StoredTikTokRow | null | undefined): TikT
     grantedScopes,
     missingScopes,
     message: missingScopes.length
-      ? "الاتصال محفوظ، لكن الصلاحيات الناقصة (" + missingScopes.join("، ") + ") تمنع النشر. أعد الربط للموافقة عليها."
+      ? "الاتصال محفوظ، لكن الصلاحيات الناقصة (" + missingScopes.join("، ") + ") تمنع قراءة بيانات الحساب. أعد الربط للموافقة عليها."
       : null,
   };
 }
