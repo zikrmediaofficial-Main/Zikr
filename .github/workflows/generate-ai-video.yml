@@ -99,8 +99,10 @@ jobs:
       FACEBOOK_PUBLISHING_REQUESTED: ${{ vars.FACEBOOK_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_PUBLISHING_REQUESTED: ${{ vars.YOUTUBE_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_UPLOAD_PRIVACY: "public"
-      AUTO_VIDEO_BATCH_SIZE: ${{ inputs.batch_size || '4' }}
-      DAILY_VIDEO_TARGET: "4"
+      # A quarter of the 50/day target: the worker runs in four windows, and the
+      # batch must not cap a window below what the daily target allows.
+      AUTO_VIDEO_BATCH_SIZE: ${{ inputs.batch_size || '13' }}
+      DAILY_VIDEO_TARGET: "50"
       DAILY_VIDEO_PROGRAM: "quran-adhkar-series"
       QURAN_SERIES_START_DATE: "2026-12-04"
       PROMO_VIDEO_WEEKLY_TARGET: "0"

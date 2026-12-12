@@ -25,6 +25,7 @@ import {
 } from "@/features/videos/services/voice-profiles";
 import { videoHookChoices } from "@/features/videos/services/video-creative-variation";
 import { MAX_AUTO_VIDEO_SECONDS } from "@/features/videos/services/render-duration";
+import { MAX_VIDEO_DAILY_TARGET } from "@/features/videos/config/daily-target";
 import {
   videoAudioVoiceAllowedForCategory,
   type VideoAudioDefaultCategory,
@@ -211,7 +212,9 @@ const AUDIO_TYPES = [
   "audio/webm",
 ];
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
-const DAILY_SHORT_VIDEO_CAP = 3;
+// The cap is the shared daily target, not a studio-local number: the studio, the
+// runner and the worker must agree or the queue and the button disagree.
+const DAILY_SHORT_VIDEO_CAP = MAX_VIDEO_DAILY_TARGET;
 const PUBLISH_SLOTS = VIDEO_PUBLISH_SLOTS.map(
   (slot) => `${String(slot.hour).padStart(2, "0")}:${String(slot.minute).padStart(2, "0")}`,
 );
