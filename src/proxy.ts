@@ -4,6 +4,7 @@ import { copyResponseCookies } from "@/lib/supabase/copy-response-cookies";
 import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
+import { classifyRequest } from "@/lib/request-class";
 
 const PROTECTED_PREFIXES = ["/profile", "/favorites", "/admin", "/wird", "/memorization"];
 
@@ -40,6 +41,7 @@ function nextWithPathHeader(request: NextRequest) {
   const csp = withCsp(headers);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", csp);
+  response.headers.set("x-zikr-request-class", classifyRequest({ pathname: request.nextUrl.pathname, search: request.nextUrl.search, headers: request.headers }));
   return response;
 }
 
@@ -83,6 +85,10 @@ export async function proxy(request: NextRequest) {
   const csp = withCsp(headers);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", csp);
+  // What this request cost: a page view, a prefetch the reader never asked for, an API call or an
+  // asset. Free-plan analytics cannot separate them, so the class travels with the response and
+  // whoever counts requests reads it from here rather than guessing.
+  response.headers.set("x-zikr-request-class", classifyRequest({ pathname: request.nextUrl.pathname, search: request.nextUrl.search, headers: request.headers }));
   const { supabase, configured } = createMiddlewareClient(request, response);
 
   if (!configured || !supabase) {
