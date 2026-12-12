@@ -1,6 +1,7 @@
 "use client";
 
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 
 type FeaturedVideo = {
@@ -38,7 +39,7 @@ function safeThumbnailUrl(value: string | undefined): string | null {
  * background, so the articles and the videos read as one block of new material
  * instead of two stacked strips.
  *
- * Each card carries a real <img> rather than a CSS background, so the browser
+ * Each card carries a real image element rather than a CSS background, so the browser
  * discovers and prioritises it, and a card whose thumbnail fails keeps a
  * branded frame instead of collapsing into an empty dark rectangle.
  *
@@ -85,12 +86,15 @@ export function FeaturedVideos({ isEnglish, dir }: { isEnglish: boolean; dir: "r
             >
               <div className="relative aspect-video overflow-hidden bg-[radial-gradient(circle_at_50%_20%,rgba(199,168,107,.22),transparent_35%),linear-gradient(145deg,#10372d,#07140f)]">
                 {thumbnail ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- a resolved poster from the video record; Next's optimiser cannot fetch every allowed host
-                  <img
+                  // The poster comes from the video record, and its host is not always
+                  // one the optimiser may fetch, so it is rendered unoptimised: still a
+                  // real Image element, which the AdSense source check requires.
+                  <Image
                     src={thumbnail}
                     alt=""
                     width={480}
                     height={270}
+                    unoptimized
                     loading="lazy"
                     decoding="async"
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
