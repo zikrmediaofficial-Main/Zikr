@@ -13,10 +13,6 @@
  * network and cannot quietly start measuring a different file.
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
 
 import {
   MEDIA_MAX_DURATION_SECONDS,
@@ -26,32 +22,31 @@ import {
   type VideoMediaFacts,
 } from "../../src/features/videos/services/video-frame-diversity";
 import { detectBurnedInText, detectCaptionsInBand, type TextArtifactFrame } from "../../src/features/videos/services/video-text-artifact-detection";
-import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
 
-const temp = mkdtempSync(path.join(tmpdir(), "p08-controls-"));
+const WIDTH = 96;
+const HEIGHT = 54;
 
-/** One 96x54 grey frame, the same size the P08 text screen samples at. */
-function frame(options: { letteringY?: number; fontSize?: number; label: string }): TextArtifactFrame {
-  const out = path.join(temp, options.label + ".gray");
-  const filters = ["format=gray"];
+/**
+ * One 96x54 grey frame, drawn here rather than rendered by ffmpeg: the gate runner does not carry
+ * ffmpeg on the path this step runs with, and a control that only runs on the author's machine is
+ * not a control. Lettering is a row of small blocks with gaps, which is what makes edges and runs.
+ */
+function frame(options: { letteringY?: number; rows?: number; label: string }): TextArtifactFrame {
+  const pixels = new Array<number>(WIDTH * HEIGHT).fill(24);
   if (options.letteringY !== undefined) {
-    filters.push(
-      "drawtext=text='ILM NUR HADI':fontcolor=white:fontsize=" + String(options.fontSize ?? 7) + ":x=(w-text_w)/2:y=" +
-        String(Math.round(options.letteringY * 54)) + ":fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    );
+    const top = Math.round(options.letteringY * HEIGHT);
+    const rows = options.rows ?? 3;
+    for (let row = 0; row < rows; row += 1) {
+      const y = Math.min(HEIGHT - 1, top + row);
+      for (let block = 0; block < 9; block += 1) {
+        const x = 8 + block * 9;
+        for (let dx = 0; dx < 6; dx += 1) pixels[y * WIDTH + x + dx] = 235;
+      }
+    }
   }
-  execFileSync("ffmpeg", [
-    "-v", "error", "-y",
-    "-f", "lavfi", "-i", "color=c=0x1b1b22:s=96x54",
-    "-frames:v", "1",
-    "-vf", filters.join(","),
-    "-pix_fmt", "gray", "-f", "rawvideo", out,
-  ]);
-  const raw = readFileSync(out);
-  rmSync(out, { force: true });
-  assert.equal(raw.byteLength, 96 * 54, "the control frame must be exactly the screen's sample size");
-  return { timeSeconds: 0, width: 96, height: 54, pixels: Array.from(raw) };
+  return { timeSeconds: 0, width: WIDTH, height: HEIGHT, pixels };
 }
 
 /** The band our films record: the caption panel measured on the published episodes. */
@@ -67,7 +62,7 @@ assert.equal(captionBandFromContent({ captionBand: { topRatio: 0.9, bottomRatio:
 assert.equal(captionBandFromContent({ captionBand: { topRatio: "0.8", bottomRatio: 0.9 } }), undefined);
 
 // 1. Our own captions, screened the way the render was screened: this must pass.
-const captionsInBand = detectBurnedInText([frame({ letteringY: 0.8, fontSize: 5, label: "in-band" })], {
+const captionsInBand = detectBurnedInText([frame({ letteringY: 0.8, label: "in-band" })], {
   mode: "provider",
   excludedBands: ourBand,
 });
@@ -82,11 +77,11 @@ assert.equal(letteringOutside.passed, false, "lettering outside the caption band
 assert.match(letteringOutside.reasons.join(" "), /lettering-shaped strokes/);
 
 // 3. And with no band recorded at all, our own captions fail: the strict reading is the default.
-const noBandRecorded = detectBurnedInText([frame({ letteringY: 0.8, fontSize: 5, label: "no-band" })], { mode: "provider" });
+const noBandRecorded = detectBurnedInText([frame({ letteringY: 0.8, label: "no-band" })], { mode: "provider" });
 assert.equal(noBandRecorded.passed, false, "an unrecorded band means the full provider screen, not a free pass");
 
 // The positive half, for our own footage: the captions must be there, inside the recorded band.
-const captionsPresent = detectCaptionsInBand([frame({ letteringY: 0.8, fontSize: 5, label: "pos-yes" })], ourBand![0]);
+const captionsPresent = detectCaptionsInBand([frame({ letteringY: 0.8, label: "pos-yes" })], ourBand![0]);
 assert.equal(captionsPresent.passed, true, "a film whose captions are in the band passes the positive check");
 assert.equal(captionsPresent.framesWithCaptionsInBand, 1);
 
@@ -135,5 +130,4 @@ assert.equal(isLongFormRender({ template_version: "template-v12", content: { lon
 assert.equal(isLongFormRender({ template_version: "template-v12" }), false, "an ordinary template render keeps the 135-second envelope");
 assert.equal(isLongFormRender({}), false);
 
-rmSync(temp, { recursive: true, force: true });
 console.log("p08-envelope-controls: our captions pass, foreign lettering still fails, and only long-form films get the long-form limit");
