@@ -29,7 +29,7 @@ const BASE = (
   args.find((arg) => arg.startsWith("http")) ??
   process.env.SMOKE_BASE_URL ??
   process.env.PRODUCTION_URL ??
-  "https://zikr.mediaofficial.workers.dev"
+  "https://zikrmediaofficial.dpdns.org"
 ).replace(/\/$/, "");
 
 // No bypass header: this smoke drives the Worker's own hostname, where the edge guard's

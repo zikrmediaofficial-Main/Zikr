@@ -61,6 +61,11 @@ jobs:
     needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # The canonical hostname challenges scripted clients, so every request the
+      # checks make to it carries the header the zone's custom ruleset skips on.
+      ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
+      NODE_OPTIONS: --import ./scripts/ci-fetch-header.mjs
     steps:
       - uses: actions/checkout@v7
         with:
@@ -497,7 +502,7 @@ jobs:
             echo "::error::the admin build's client assets were not kept, so the panel cannot be proved"
             exit 1
           fi
-          node scripts/verify-admin-assets-served.mjs --admin-dir "$RUNNER_TEMP/admin-next" --base https://zikr.mediaofficial.workers.dev | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/verify-admin-assets-served.mjs --admin-dir "$RUNNER_TEMP/admin-next" --base https://zikrmediaofficial.dpdns.org | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The assistant answers only when the worker holds a Gemini key. Without it
       # getAvailableKeys() returns nothing, callDirectSdk returns null on its first line,
@@ -606,7 +611,7 @@ jobs:
           fi
           served=""
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            served=$(curl -sS -m 20 https://zikr.mediaofficial.workers.dev/api/health | jq -r '.commit // ""' || true)
+            served=$(curl -sS -m 20 https://zikrmediaofficial.dpdns.org/api/health | jq -r '.commit // ""' || true)
             if [ "$served" = "$GITHUB_SHA" ]; then break; fi
             sleep 6
           done
@@ -685,7 +690,7 @@ jobs:
           # four text elements. A sweep there measured the challenge on all sixteen pages and
           # the gate reported every one as unmeasured, so the net could not fail. The Worker's
           # own hostname is not behind the bot rule and is what the load check already measures.
-          SWEEP_BASE_URL=https://zikr.mediaofficial.workers.dev \
+          SWEEP_BASE_URL=https://zikrmediaofficial.dpdns.org \
             SWEEP_PAGES="$pages" \
             SWEEP_JSON_OUT=/tmp/deployed-contrast.json \
             node scripts/contrast-sweep.mjs || true
@@ -779,7 +784,7 @@ jobs:
       - name: Post-deploy load check
         if: success()
         env:
-          LOAD_CHECK_BASE_URL: https://zikr.mediaofficial.workers.dev
+          LOAD_CHECK_BASE_URL: https://zikrmediaofficial.dpdns.org
           LOAD_CHECK_PUBLIC_DOMAIN: https://zikrmediaofficial.dpdns.org
         run: |
           sleep 20
@@ -799,7 +804,7 @@ jobs:
           # The Worker's own hostname, for the same reason as the load check: a runner
           # cannot pass Bot Fight Mode on the public domain, and the Worker serves the
           # same pages on both hostnames.
-          SMOKE_BASE_URL: https://zikr.mediaofficial.workers.dev
+          SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
           SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
           SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
           SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}

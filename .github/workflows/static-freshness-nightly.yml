@@ -20,6 +20,11 @@ jobs:
   freshness:
     name: Published pages against their rows
     runs-on: ubuntu-latest
+    env:
+      # The canonical hostname challenges scripted clients, so every request the
+      # check makes to it carries the header the zone's custom ruleset skips on.
+      ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
+      NODE_OPTIONS: --import ./scripts/ci-fetch-header.mjs
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -30,6 +35,6 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          STATIC_BASE_URL: https://zikr.mediaofficial.workers.dev
+          STATIC_BASE_URL: https://zikrmediaofficial.dpdns.org
           FRESHNESS_CONCURRENCY: "8"
         run: node scripts/check-static-freshness.mjs
