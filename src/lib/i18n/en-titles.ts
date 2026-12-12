@@ -42,6 +42,131 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "Terms of use",
     description: "The terms that govern the use of the ZIKR app and website.",
   },
+  "/audio": {
+    title: "Audio Library",
+    description: "One library for the adhan, dhikr, salawat and audio reminders on ZIKR.",
+  },
+  "/battles": {
+    title: "The Prophet's Battles",
+    description:
+      "An index of the battles and campaigns in the ZIKR library, with their dates, places and the teaching material available.",
+  },
+  "/companions": {
+    title: "The Companions",
+    description: "Biographies of the Prophet's companions, published on ZIKR after review.",
+  },
+  "/competitions": {
+    title: "Islamic Competitions",
+    description: "Quran and Islamic competitions on ZIKR.",
+  },
+  "/conquests": {
+    title: "Islamic Conquests",
+    description:
+      "An index of the conquests and historical campaigns in the ZIKR library, with their dates, places, leaders and the teaching content available.",
+  },
+  "/data-deletion": {
+    title: "Data Deletion",
+    description: "How to ask ZIKR to delete the data linked to your use of Facebook.",
+  },
+  "/editorial-policy": {
+    title: "Editorial and Sourcing Standards",
+    description:
+      "How ZIKR chooses Islamic content, shows its sources, corrects mistakes, and keeps general teaching apart from fatwa.",
+  },
+  "/favorites": {
+    title: "Favorites",
+    description: "The content you have saved on ZIKR.",
+  },
+  "/knowledge": {
+    title: "Knowledge Centre",
+    description: "A practical guide to ZIKR's content, its sources, and how to use and check it.",
+  },
+  "/lessons": {
+    title: "Lessons",
+    description:
+      "Tajwid and fiqh lessons from the start: a rule, an example from the Quran, and a short exercise after each lesson.",
+  },
+  "/library": {
+    title: "Islamic Library",
+    description:
+      "ZIKR's library for reading, learning and search, showing content only once it is approved.",
+  },
+  "/memorization": {
+    title: "Quran Memorisation",
+    description:
+      "Practical plans for memorising and revising the Quran, with progress tracking and recorded recitation.",
+  },
+  "/mushaf": {
+    title: "The Quran",
+    description:
+      "The complete Quran: 114 surahs and 6,236 verses, with surah browsing, tafsir and recitations.",
+  },
+  "/plans": {
+    title: "Memorisation, Daily Portion and Completion Plans",
+    description:
+      "One plan sets your goal and your pace, and gives you each day's portion: memorising a juz or a surah, a daily portion, or a full reading.",
+  },
+  "/privacy": {
+    title: "Privacy Policy",
+    description:
+      "ZIKR's privacy policy: how data, accounts, cookies, advertising and third-party services are handled.",
+  },
+  "/scholars": {
+    title: "Scholars and Preachers",
+    description: "Profiles of major Islamic scholars, with references and links you can check.",
+  },
+  "/sections": {
+    title: "ZIKR Sections Guide",
+    description: "A structured, searchable map of every section on ZIKR.",
+  },
+  "/seerah": {
+    title: "The Prophet's Biography",
+    description:
+      "The Prophetic biography in 22 connected stages, from birth to death, covering Mecca and Medina, sourced to Ibn Hisham.",
+  },
+  "/stories": {
+    title: "Islamic Stories",
+    description:
+      "Stories of the prophets and companions, and documentaries on Islamic history, in a library you can watch and read.",
+  },
+  "/tafsir": {
+    title: "Quran Tafsir",
+    description: "The tafsir sources actually available in ZIKR's Quran service.",
+  },
+  "/wird": {
+    title: "Daily Portion and Quran Completion",
+    description:
+      "Set your daily portion of verses and follow your progress through the Quran, with a consistency counter. Works fully offline.",
+  },
+  "/zakat": {
+    title: "Zakat and the Annual Reminder",
+    description:
+      "Work out the zakat on your wealth and set a yearly reminder for when it falls due. Works offline.",
+  },
+  "/kids/achievements": {
+    title: "Kids Achievements",
+    description: "Stars, badges and a local leaderboard that encourage children to learn and remember.",
+  },
+  "/kids/audio": {
+    title: "Kids Audio",
+    description: "Stories, songs and audio dhikr for children, with safe local recording.",
+  },
+  "/kids/progress": {
+    title: "Kids Game Progress",
+    description: "Track levels, scores and badges in ZIKR Kids.",
+  },
+  "/kids/videos": {
+    title: "ZIKR Kids Videos",
+    description: "Safe, child-focused educational video stories in ZIKR Kids.",
+  },
+  "/duas": {
+    title: "Islamic Duas",
+    description: "The collection of narrated Islamic supplications on ZIKR.",
+  },
+  "/profile": {
+    title: "Your Profile",
+    description: "Manage your account details and reading preferences on ZIKR.",
+  },
 };
 
 const ARABIC = /[\u0600-\u06FF]/;
