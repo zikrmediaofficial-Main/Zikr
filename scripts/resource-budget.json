@@ -1,0 +1,33 @@
+{
+  "$comment": "Ceilings for the resource gate. Every number carries the incident or the provider limit it comes from, because a rule with no reason is deleted by the first person it inconveniences.",
+  "publicHandler": {
+    "budgetMb": 34,
+    "startupMs": 1000,
+    "startupRegressionPercent": 25,
+    "perPullRequestGrowthKb": 250,
+    "why": "Cloudflare's platform ceiling is 64 MiB uncompressed and 1000 ms startup (both plans, no compressed-size limit). On 2026-12-10 the public Worker was rejected with 10021 Script startup exceeded CPU time limit at 37,227 KiB / 5,084 KiB gzip; the last good deploy is 16,972 KiB upload / 3,007 KiB gzip / 241 ms startup. The budget is a regression gate standing in for startup CPU, not a platform limit."
+  },
+  "adminHandler": {
+    "budgetMb": 40,
+    "startupMs": 1000,
+    "why": "Measured 38,770 KiB upload / 5,359 KiB gzip / 448 ms startup. Separate line from the public gate: it has its own budget and its own ceiling, so a number quoted for one is never read as the other."
+  },
+  "dependency": {
+    "maxUnpackedKb": 512,
+    "maxAddedPerPullRequest": 3,
+    "why": "A dependency is paid for on every install, in every build, and in the bundle if it reaches the server entry. 512 KB unpacked is the point where a package needs a written reason at the pull request rather than a review comment."
+  },
+  "database": {
+    "pollFloorSeconds": 60,
+    "maxUnboundedReadsAdded": 0,
+    "why": "PostgREST returns at most 1000 rows by default and the project's own limits are the thing that stops a full-table read from becoming a bill. A poll under 60 s multiplies by the number of open clients, and one write per row in a loop is the shape that turned a batch of 200 into 200 round trips."
+  },
+  "usage": {
+    "supabaseRowsPerDay": 2000000,
+    "supabaseBytesPerDay": 1073741824,
+    "cloudflareRequestsPerDay": 100000,
+    "cloudinaryBandwidthBytesPerDay": 26843545600,
+    "cloudinaryStorageBytes": 26843545600,
+    "why": "Free-tier headroom, set below the plan limit rather than at it so the daily check fails while there is still room to act. Cloudflare free is 100,000 requests/day; Cloudinary free is 25 GB bandwidth and 25 GB storage. Supabase row and byte figures are the measured rolling volume of this project with headroom, not a published quota."
+  }
+}
