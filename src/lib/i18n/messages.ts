@@ -8,6 +8,11 @@ import type { Locale } from "@/lib/i18n";
  * missing translation is a type error rather than a string that silently stays
  * Arabic. `pnpm i18n:check` proves every key has both languages and no key is
  * unused.
+ *
+ * Every entry stays on ONE line. scripts/i18n/check-messages.mjs reads this file with a
+ * line-based regex, so a formatter that rewraps it silently drops the catalogue from 459
+ * entries to 137 and disables the unused-key check with it. `prettier --write` on this file
+ * does exactly that. Do not format this file.
  */
 export type MessageEntry = { readonly ar: string; readonly en: string };
 
