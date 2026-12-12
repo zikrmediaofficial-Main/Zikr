@@ -23,6 +23,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 const args = process.argv.slice(2);
 const BASE = (
