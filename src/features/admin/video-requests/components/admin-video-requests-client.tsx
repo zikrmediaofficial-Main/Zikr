@@ -737,8 +737,10 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
 
   return (
     <Container className="space-y-7 py-10 text-right" dir="rtl">
-      <nav aria-label="تنقل استوديو الفيديو" className="sticky top-0 z-20 -mx-2 overflow-x-auto rounded-2xl border border-brand-gold/10 bg-brand-emeraldDeep/95 p-2 backdrop-blur">
-        <div className="flex min-w-max items-center gap-2">
+      <nav aria-label="تنقل استوديو الفيديو" className="sticky top-0 z-20 -mx-2 rounded-2xl border border-brand-gold/10 bg-brand-emeraldDeep/95 p-2 backdrop-blur">
+        {/* Nine links in one row clipped the last one at phone width with nothing to
+            say the row scrolls. They wrap below sm and stay one row above it. */}
+        <div className="flex flex-wrap items-center gap-2 sm:min-w-max sm:flex-nowrap">
           <a href="#queue" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold">الطابور</a>
           <a href="#qa" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">ضبط الجودة</a>
           <a href="#templates" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">القوالب</a>
