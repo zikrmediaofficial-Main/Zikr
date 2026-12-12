@@ -376,6 +376,13 @@ export type PublicKidsWrittenPost = {
  ageGroup: string | null;
  publicPath: string;
  sourceTitle: string | null;
+ // The story this post was written from, in English. The post row itself is Arabic-only, so an
+ // English reader saw six Arabic cards on /en/kids while the stories behind them already had
+ // published English. These carry that English to the card; the post's own Arabic is untouched
+ // and is still what renders when there is no English to show.
+ sourceSlug: string | null;
+ sourceTitleEn: string | null;
+ sourceBodyEn: string | null;
  platforms: Array<"facebook" | "facebook_reels" | "youtube">;
 };
 
