@@ -404,10 +404,10 @@ export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CitySce
   context.fillRect(0, 0, 4, 256);
   const skyTexture = new THREE.CanvasTexture(skyCanvas);
   skyTexture.colorSpace = THREE.SRGBColorSpace;
-  // Inside the ride's far plane (340 m), or the sky is clipped away and the
-  // top of every frame is the renderer's clear colour.
+  // Inside the ride's far plane (760 m) and outside the water (460 m), so the
+  // sea ends in haze instead of against the inside of the sky.
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(300, 20, 12),
+    new THREE.SphereGeometry(620, 24, 14),
     new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false, depthWrite: false }),
   );
   root.add(sky);
@@ -1025,7 +1025,7 @@ export function buildDistrictChunk(
   // either side, so every street gets its share of the district's people, and
   // the junctions get a cluster on top of that: a corner with nobody on it
   // reads as a film set no matter how many people exist elsewhere.
-  const BUDGET = 300;
+  const BUDGET = 220;
   const totalLen = edges.reduce((n, e) => n + e.length, 0) || 1;
   const place = (px: number, pz: number) => {
     const look = Math.floor(rand() * PEOPLE.length);
@@ -1125,19 +1125,22 @@ export function buildDistrictChunk(
 
   // --- buildings: one instanced box for the whole district ------------------
   const [low, high] = heightRange(districtId);
-  type Lot = { x: number; z: number; w: number; d: number; h: number; rot: number; fx: number; fz: number };
+  type Lot = { x: number; z: number; w: number; d: number; h: number; rot: number; fx: number; fz: number; plain?: boolean };
   const lots: Lot[] = [];
   const taken = new Set<string>();
-  const claim = (x: number, z: number, w: number, d: number): boolean => {
+  const cellsOf = (x: number, z: number, w: number, d: number): string[] => {
     const cells: string[] = [];
     for (let i = -1; i <= 1; i += 1) {
       for (let j = -1; j <= 1; j += 1) {
         cells.push(`${Math.round((x + (i * w) / 2) / 7)}|${Math.round((z + (j * d) / 2) / 7)}`);
       }
     }
-    if (cells.some((c) => taken.has(c))) return false;
-    for (const c of cells) taken.add(c);
-    return true;
+    return cells;
+  };
+  const free = (x: number, z: number, w: number, d: number): boolean =>
+    !cellsOf(x, z, w, d).some((cell) => taken.has(cell));
+  const claim = (x: number, z: number, w: number, d: number): void => {
+    for (const cell of cellsOf(x, z, w, d)) taken.add(cell);
   };
 
   // Every carriageway in the city, rasterised at 2 m, so a building is never
@@ -1179,6 +1182,23 @@ export function buildDistrictChunk(
       }
     }
   }
+  /** True when every corner of a footprint stands inside the district. */
+  const inDistrict = (cx: number, cz: number, w: number, d: number, rot: number): boolean => {
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const lx = (sx * w) / 2;
+        const lz = (sz * d) / 2;
+        const px = cx + lx * cos - lz * sin;
+        const pz = cz + lx * sin + lz * cos;
+        if (px < district.box.x0 + 2 || px > district.box.x1 - 2) return false;
+        if (pz < district.box.z0 + 2 || pz > district.box.z1 - 2) return false;
+      }
+    }
+    return true;
+  };
+
   /** True when any part of a lot's footprint would stand on a carriageway. */
   const onRoad = (cx: number, cz: number, w: number, d: number, rot: number): boolean => {
     const cos = Math.cos(rot);
@@ -1195,6 +1215,10 @@ export function buildDistrictChunk(
     return false;
   };
 
+  // The smallest thing still worth calling a building: a two-window shop unit.
+  const MIN_FRONTAGE = 3.4;
+  const MIN_DEPTH = 3.2;
+
   // A building on both sides of every street: that is what makes a canyon
   // rather than a field with blocks in it.
   for (const e of edges) {
@@ -1208,18 +1232,75 @@ export function buildDistrictChunk(
     const front = ROAD_WIDTH[e.street] / 2 + PAVEMENT + 0.4;
     for (const side of [1, -1] as const) {
       let along = 2;
-      while (along < len - 2 && lots.length < 900) {
+      while (along < len - 2 && lots.length < 430) {
         const frontage = 7 + rand() * 8;
         const depth = 9 + rand() * 9;
         const h = low + rand() * (high - low);
-        const cx = a.x + ux * (along + frontage / 2) + nx * side * (front + depth / 2);
-        const cz = a.z + uz * (along + frontage / 2) + nz * side * (front + depth / 2);
-        const inside =
-          cx > district.box.x0 + 2 && cx < district.box.x1 - 2 && cz > district.box.z0 + 2 && cz < district.box.z1 - 2;
-        const offCoast = district.box.z0 !== 0 || cz > coastZ(cx) + 6;
         const rot = -Math.atan2(uz, ux);
-        if (inside && offCoast && !onRoad(cx, cz, frontage, depth, rot) && claim(cx, cz, frontage, depth)) {
-          lots.push({ x: cx, z: cz, w: frontage, d: depth, h, rot: Math.atan2(uz, ux), fx: -nx * side, fz: -nz * side });
+        // The facade line is fixed: it stands just outside the pavement of the
+        // street the lot belongs to, and it does not move. What gives way is the
+        // back and the ends. A block that meets a crossing street, or the edge
+        // of the district, is built smaller rather than left as a hole: a narrow
+        // building is normal on a real street, a gap in the skyline is what
+        // stops a street reading as a place.
+        const spot = (w: number, d: number): { x: number; z: number } | null => {
+          const cx = a.x + ux * (along + w / 2) + nx * side * (front + d / 2);
+          const cz = a.z + uz * (along + w / 2) + nz * side * (front + d / 2);
+          if (district.box.z0 === 0 && cz <= coastZ(cx) + 6) return null;
+          if (!inDistrict(cx, cz, w, d, rot)) return null;
+          if (onRoad(cx, cz, w, d, rot)) return null;
+          if (!free(cx, cz, w, d)) return null;
+          return { x: cx, z: cz };
+        };
+        let fitted: { x: number; z: number; w: number; d: number; plain?: boolean } | null = null;
+        let area = 0;
+        for (const frontageShare of [1, 0.86, 0.72, 0.58, 0.44]) {
+          for (const depthShare of [1, 0.82, 0.64, 0.48, 0.34]) {
+            const w = Math.max(MIN_FRONTAGE, frontage * frontageShare);
+            const d = Math.max(MIN_DEPTH, depth * depthShare);
+            if (w * d <= area) continue;
+            const found = spot(w, d);
+            if (found) {
+              area = w * d;
+              fitted = { ...found, w, d };
+            }
+          }
+        }
+        if (!fitted) {
+          // A street that runs along the edge of its district has no lots on
+          // the outer side, because a lot there would be outside the box the
+          // district owns. That is what left one side of a boundary street as
+          // open ground. A shallow unit on the far kerb closes the skyline
+          // without reaching into the next district's own building line.
+          for (const d of [7, 5.5, 4.2]) {
+            const w = Math.max(MIN_FRONTAGE, Math.min(frontage, 9));
+            const cx = a.x + ux * (along + w / 2) + nx * side * (front + d / 2);
+            const cz = a.z + uz * (along + w / 2) + nz * side * (front + d / 2);
+            if (district.box.z0 === 0 && cz <= coastZ(cx) + 6) continue;
+            if (onRoad(cx, cz, w, d, rot)) continue;
+            if (!free(cx, cz, w, d)) continue;
+            const out = Math.max(district.box.x0 - cx, cx - district.box.x1, district.box.z0 - cz, cz - district.box.z1);
+            if (out > front + d + 4) continue;
+            // A plain unit: walls and a shopfront line, no balcony stack, no
+            // awning, no laundry. It is the skyline that these are for, and the
+            // dressing is what the frame budget would have paid for.
+            fitted = { x: cx, z: cz, w, d, plain: true };
+            break;
+          }
+        }
+        if (fitted) {
+          claim(fitted.x, fitted.z, fitted.w, fitted.d);
+          lots.push({
+            x: fitted.x,
+            z: fitted.z,
+            w: fitted.w,
+            d: fitted.d,
+            h,
+            rot: Math.atan2(uz, ux),
+            fx: -nx * side,
+            fz: -nz * side,
+            plain: fitted.plain,
+          });
         }
         along += frontage + 1.4;
       }
@@ -1270,6 +1351,7 @@ export function buildDistrictChunk(
   // Props that are a picture rather than a shape: railings and dishes.
   const textured = new MeshBuilder();
   for (const lot of lots) {
+    if (lot.plain) continue;
     const floors = Math.max(2, Math.floor(lot.h / 3.2));
     const frontX = lot.fx;
     const frontZ = lot.fz;
@@ -1741,33 +1823,81 @@ export function buildDistrictChunk(
       add(crownMesh, spots.length * 14);
     }
 
-    // The water and the sand: two quads per coastal district.
+    // The water, the beach and the waterline, laid along the coast rather than
+    // as one flat plate. The coastline bends about thirty metres across a
+    // district, so a plate square to it floods the Corniche at one end and
+    // leaves bare ground at the other; and the old plate sat below the ground
+    // plane, which is why the sea was never in the picture at all.
+    //
+    // The seaward pavement edge is the datum: the beach runs from there to the
+    // water, the water runs out to the haze, and nothing overlaps the road.
+    const SEA_DEPTH = 460;
+    const BEACH = 15.5;
+    const slice = 40;
     const seaTexture = createSeaTexture();
     textures.push(seaTexture);
     const seaMaterial = new THREE.MeshLambertMaterial({ map: seaTexture });
     materials.push(seaMaterial);
-    const sea = new THREE.PlaneGeometry(district.box.x1 - district.box.x0 + 60, 420);
-    sea.rotateX(-Math.PI / 2);
-    geometries.push(sea);
-    const seaMesh = new THREE.Mesh(sea, seaMaterial);
-    seaMesh.position.set((district.box.x0 + district.box.x1) / 2, -0.45, coastZ((district.box.x0 + district.box.x1) / 2) - 210);
-    add(seaMesh, 2);
-
+    const sea = new MeshBuilder();
     const sand = new MeshBuilder();
-    for (let x = district.box.x0; x < district.box.x1; x += 40) {
-      const x1 = Math.min(district.box.x1, x + 40);
-      const z0 = coastZ(x) - 14;
-      const z1 = coastZ(x + 40) - 14;
-      const z2 = coastZ(x + 40) + 0.5;
-      const z3 = coastZ(x) + 0.5;
-      sand.quad([x, -0.05, z0], [x1, -0.05, z1], [x1, -0.05, z2], [x, -0.05, z3], [0, 1, 0], [0, 0, 1, 1]);
+    const foam = new MeshBuilder();
+    const shoreEdge = (x: number): number => coastZ(x) - ROAD_WIDTH.corniche / 2 - PAVEMENT;
+    for (let x = district.box.x0; x < district.box.x1; x += slice) {
+      const x1 = Math.min(district.box.x1, x + slice);
+      const edge0 = shoreEdge(x);
+      const edge1 = shoreEdge(x1);
+      const far0 = edge0 - SEA_DEPTH;
+      const far1 = edge1 - SEA_DEPTH;
+      sea.quadUVs(
+        [x, -0.01, far0],
+        [x1, -0.01, far1],
+        [x1, -0.01, edge1],
+        [x, -0.01, edge0],
+        [0, 1, 0],
+        [0, 0],
+        [1, 0],
+        [1, SEA_DEPTH / slice],
+        [0, SEA_DEPTH / slice],
+      );
+      sand.quad(
+        [x, 0.02, edge0 - BEACH],
+        [x1, 0.02, edge1 - BEACH],
+        [x1, 0.02, edge1],
+        [x, 0.02, edge0],
+        [0, 1, 0],
+        [0, 0, 1, 1],
+      );
+      // The waterline itself: a pale band where the sand runs into the water,
+      // so the shore is a line in the picture instead of two planes meeting.
+      foam.face(
+        [x, 0.03, edge0 - BEACH - 0.9],
+        [x1, 0.03, edge1 - BEACH - 0.9],
+        [x1, 0.03, edge1 - BEACH + 1.6],
+        [x, 0.03, edge0 - BEACH + 1.6],
+        [0, 1, 0],
+        0xe4f0ef,
+      );
+    }
+    if (!sea.empty) {
+      const geometry = sea.geometry();
+      geometries.push(geometry);
+      add(new THREE.Mesh(geometry, seaMaterial), sea.triangles);
     }
     if (!sand.empty) {
-      const material = new THREE.MeshLambertMaterial({ color: 0xd9c9a3 });
+      // Lit only by a low sun and a cool sky, plain sand came out olive and
+      // read as more ground. A little of its own light keeps it sand.
+      const material = new THREE.MeshLambertMaterial({ color: 0xe8dcc0, emissive: 0x2e2a20 });
       materials.push(material);
       const geometry = sand.geometry();
       geometries.push(geometry);
       add(new THREE.Mesh(geometry, material), sand.triangles);
+    }
+    if (!foam.empty) {
+      const material = new THREE.MeshLambertMaterial({ color: 0xe4f0ef });
+      materials.push(material);
+      const geometry = foam.geometry();
+      geometries.push(geometry);
+      add(new THREE.Mesh(geometry, material), foam.triangles);
     }
   }
 

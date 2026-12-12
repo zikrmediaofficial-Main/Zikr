@@ -211,7 +211,9 @@ export class TaxiRideEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(60, 1, 0.3, 340);
+    // Far enough to take in the sea: the water runs 460 m out from the
+    // Corniche, and a far plane at 340 cut it off against the sky.
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.3, 760);
     this.camera.position.set(0, 5.1, 11.2);
     this.camera.lookAt(0, 0.6, -20);
 
