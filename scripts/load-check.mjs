@@ -344,7 +344,17 @@ try {
   await launchChrome();
   for (let index = 0; index < concurrency; index += 1) tabs.push(await openTab());
 
-  for (const route of routes) {
+  // The zone rate-limits page traffic per IP at 200 requests per 10 seconds, and a page
+  // load pulls its own assets, so a route costs roughly forty requests. Eleven routes back
+  // to back spend that budget and the later ones are refused by our own limiter: on
+  // eb4f40e, /quran/2 came back as the rate limiter's "Access denied" page while the nine
+  // before it passed. A rate-limit expression on this plan cannot reference a header, so
+  // the runner cannot be exempted; the check spaces itself instead, and each route lands
+  // in its own ten-second window.
+  const pauseBetweenRoutesMs = Number(flag("pause-between-routes", 12000));
+
+  for (const [routeIndex, route] of routes.entries()) {
+    if (routeIndex > 0 && pauseBetweenRoutesMs > 0) await sleep(pauseBetweenRoutesMs);
     const url = `${base}${route}`;
     const records = [];
     for (let round = 0; round < rounds; round += 1) {
