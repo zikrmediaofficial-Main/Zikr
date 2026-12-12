@@ -494,9 +494,15 @@ jobs:
       # The stylesheet check this replaces proved one file type. The panel broke on a JS
       # chunk that the document's tags never named, so this asks the deployed Worker for
       # every file the admin build emitted, including the route chunks in its chunk map.
+      # Six minutes is a ceiling on the lane, not a target: the check is paced to about eight
+      # requests a second and finishes in well under a minute. It is here because on 2026-12-12
+      # this step held the concurrency group for seven minutes with every request refused, and
+      # every deploy behind it queued behind a step that was never going to pass.
       - name: Prove every admin client asset is served by the public Worker
+        timeout-minutes: 6
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "Cloudflare secrets are not set; nothing was deployed, so nothing to prove."
