@@ -1,0 +1,1719 @@
+import * as THREE from "three";
+
+import { coastZ, type CityDistrict, type CityEdge, type CityGraph, type DistrictId } from "./city-graph";
+import { createSeaTexture } from "./taxi-art";
+import { ChunkStreamer } from "./city-stream";
+
+/**
+ * A facade the instance colour can tint. The wall is near-white so a pastel
+ * instance colour comes through, the windows are dark, every floor has a sill
+ * line, and the bottom eighth is grime, which every street in Alexandria has.
+ */
+function createFacadeTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+  context.fillStyle = "#f4efe6";
+  context.fillRect(0, 0, 128, 128);
+  // Floor lines and windows.
+  for (let row = 0; row < 4; row += 1) {
+    const y = 8 + row * 30;
+    context.fillStyle = "rgba(90,80,70,0.22)";
+    context.fillRect(0, y + 22, 128, 2);
+    for (let column = 0; column < 3; column += 1) {
+      const x = 12 + column * 40;
+      context.fillStyle = "#3b4a4f";
+      context.fillRect(x, y, 20, 21);
+      context.fillStyle = "rgba(255,255,255,0.55)";
+      context.fillRect(x - 2, y + 21, 24, 2.5);
+      // A shutter half down on one window in three.
+      if ((row + column) % 3 === 0) {
+        context.fillStyle = "rgba(120,110,95,0.75)";
+        context.fillRect(x, y, 20, 9);
+      }
+    }
+  }
+  // Ground floor: shops, not windows. A dark shopfront with a sign band over it.
+  context.fillStyle = "#4b4a46";
+  context.fillRect(0, 104, 128, 24);
+  for (let i = 0; i < 4; i += 1) {
+    context.fillStyle = "rgba(214,206,188,0.5)";
+    context.fillRect(4 + i * 32, 106, 24, 18);
+  }
+  context.fillStyle = "rgba(196,85,63,0.85)";
+  context.fillRect(0, 96, 128, 8);
+  context.fillStyle = "rgba(240,232,214,0.75)";
+  for (let i = 0; i < 3; i += 1) context.fillRect(10 + i * 40, 98, 22, 4);
+  // Grime at the base.
+  const grime = context.createLinearGradient(0, 128, 0, 108);
+  grime.addColorStop(0, "rgba(74,64,54,0.4)");
+  grime.addColorStop(1, "rgba(74,64,54,0)");
+  context.fillStyle = grime;
+  context.fillRect(0, 108, 128, 20);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** Plain asphalt. The lane lines are geometry, not pixels, so they follow the street. */
+function createAsphaltTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 256;
+  const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+  context.fillStyle = "#3c4147";
+  context.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 2200; i += 1) {
+    const shade = 46 + Math.floor(Math.random() * 22);
+    context.fillStyle = `rgb(${shade},${shade + 3},${shade + 6})`;
+    context.fillRect(Math.random() * 128, Math.random() * 256, 2, 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/**
+ * One district of the real city, built as geometry.
+ *
+ * Everything here is drawn from the street graph, so the road the player sees
+ * is the road the taxi drives: a street is a quad of the edge's own width, and
+ * a junction is where two edges meet. Nothing is a texture standing in for a
+ * street.
+ *
+ * The budget is the reason for the shape of this file. A district is a handful
+ * of draws: one merged mesh for the carriageways, one for the markings, one for
+ * the kerbs and pavements, one instanced mesh for every building, one for the
+ * lamps, one for the parked cars, one for the palms, and the water. Buildings
+ * and props are instances of one box, so a hundred buildings cost one draw.
+ */
+
+export type ChunkCost = { draws: number; triangles: number; textures: number };
+
+/** Faded pastel walls: ochre, dusty pink, pale green, cream, faded blue. */
+const PALETTE = [0xd9b98a, 0xd8b0a6, 0xb9c7a6, 0xe8dfc8, 0xa9bcc9, 0xc08a6a, 0xcfc3a4, 0xc9a9b0];
+
+/** Awnings and laundry: the colour a street gets from cloth, not paint. */
+const PROP_COLOURS = [0xc4553f, 0x2f6f63, 0xd98324, 0x2c5f8a, 0xd9d3c4, 0xa8543f];
+
+export type BuiltChunk = {
+  id: DistrictId;
+  group: THREE.Group;
+  cost: ChunkCost;
+  dispose: () => void;
+};
+
+export type BuildOptions = {
+  quality?: "high" | "low";
+  /** Nothing is parked inside this circle: the taxi has to be able to stand there. */
+  clearAround?: { x: number; z: number; radius: number };
+};
+
+/** Where a drive starts, so the tram line is laid through it and not past it. */
+const START_DISTRICT: DistrictId = "manshiya";
+
+const ROAD_WIDTH = { corniche: 21, artery: 14, street: 9 } as const;
+const PAVEMENT = 4.2;
+const LANE_MARK = 0.18;
+
+/** Small deterministic generator, so a district looks the same every time. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a += 0x6d2b79f5;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Accumulates flat quads and triangles into one buffer. */
+class MeshBuilder {
+  positions: number[] = [];
+  normals: number[] = [];
+  uvs: number[] = [];
+  colors: number[] = [];
+  indices: number[] = [];
+
+  quad(
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+    d: [number, number, number],
+    normal: [number, number, number],
+    uv: [number, number, number, number],
+    color = 0xffffff,
+  ): void {
+    const base = this.positions.length / 3;
+    for (const p of [a, b, c, d]) this.positions.push(p[0], p[1], p[2]);
+    for (let i = 0; i < 4; i += 1) this.normals.push(normal[0], normal[1], normal[2]);
+    this.uvs.push(uv[0], uv[1], uv[2], uv[3], uv[2], uv[1], uv[0], uv[3]);
+    const tint = new THREE.Color(color);
+    for (let i = 0; i < 4; i += 1) this.colors.push(tint.r, tint.g, tint.b);
+    // Wound so the face looks up the way the normal points.
+    this.indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  }
+
+  /** A quad whose winding is fixed up to face the way its normal points. */
+  face(
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+    d: [number, number, number],
+    normal: [number, number, number],
+    color = 0xffffff,
+  ): void {
+    const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const facing = cross[0] * normal[0] + cross[1] * normal[1] + cross[2] * normal[2];
+    if (facing >= 0) this.quad(a, b, c, d, normal, [0, 0, 1, 1], color);
+    else this.quad(b, a, d, c, normal, [0, 0, 1, 1], color);
+  }
+
+  /**
+   * Copy another builder's geometry into this one, turned about Y and moved.
+   * This is what lets every prop in a district share one draw call: they are
+   * stamped into one buffer with their own colour instead of instanced.
+   */
+  stamp(source: MeshBuilder, x: number, y: number, z: number, angle: number, color: number): void {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const base = this.positions.length / 3;
+    for (let i = 0; i < source.positions.length; i += 3) {
+      const px = source.positions[i];
+      const py = source.positions[i + 1];
+      const pz = source.positions[i + 2];
+      this.positions.push(px * cos + pz * sin + x, py + y, -px * sin + pz * cos + z);
+    }
+    for (let i = 0; i < source.normals.length; i += 3) {
+      const nx = source.normals[i];
+      const ny = source.normals[i + 1];
+      const nz = source.normals[i + 2];
+      this.normals.push(nx * cos + nz * sin, ny, -nx * sin + nz * cos);
+    }
+    const tint = new THREE.Color(color);
+    const count = source.positions.length / 3;
+    for (let i = 0; i < count; i += 1) this.colors.push(tint.r, tint.g, tint.b);
+    this.uvs.push(...source.uvs);
+    for (const index of source.indices) this.indices.push(base + index);
+  }
+
+  geometry(): THREE.BufferGeometry {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute("normal", new THREE.Float32BufferAttribute(this.normals, 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(this.uvs, 2));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(this.colors, 3));
+    geometry.setIndex(this.indices);
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
+
+  get triangles(): number {
+    return this.indices.length / 3;
+  }
+
+  get empty(): boolean {
+    return this.indices.length === 0;
+  }
+}
+
+/**
+ * A car body with a slight taper: the roof is narrower than the sills, which is
+ * what stops a car reading as a crate.
+ */
+function carBodyBuilder(wBottom: number, wTop: number, h: number, d: number, y0: number): MeshBuilder {
+  const b = new MeshBuilder();
+  const xb = wBottom / 2;
+  const xt = wTop / 2;
+  const z = d / 2;
+  const y1 = y0 + h;
+  const low = [
+    [-xb, y0, -z],
+    [xb, y0, -z],
+    [xb, y0, z],
+    [-xb, y0, z],
+  ] as Array<[number, number, number]>;
+  const high = [
+    [-xt, y1, -z],
+    [xt, y1, -z],
+    [xt, y1, z],
+    [-xt, y1, z],
+  ] as Array<[number, number, number]>;
+  b.face(low[2], low[3], high[3], high[2], [0, 0, 1]);
+  b.face(low[1], low[0], high[0], high[1], [0, 0, -1]);
+  b.face(low[1], low[2], high[2], high[1], [1, 0, 0]);
+  b.face(low[3], low[0], high[0], high[3], [-1, 0, 0]);
+  b.face(high[2], high[3], high[0], high[1], [0, 1, 0]);
+  b.face(low[3], low[2], low[1], low[0], [0, -1, 0]);
+  return b;
+}
+
+/** A wheel shell where it sits on the car: outer face plus the two you see. */
+function wheelBuilder(side: 1 | -1, along: 1 | -1): MeshBuilder {
+  const b = new MeshBuilder();
+  const w = 0.15;
+  const z = 0.31;
+  const top = 0.64;
+  const x = side * 0.83;
+  const zc = along * 1.32;
+  b.face([x, 0, zc + z], [x, 0, zc - z], [x, top, zc - z], [x, top, zc + z], [side, 0, 0]);
+  b.face([x - w, 0, zc + z], [x + w, 0, zc + z], [x + w, top, zc + z], [x - w, top, zc + z], [0, 0, 1]);
+  b.face([x + w, 0, zc - z], [x - w, 0, zc - z], [x - w, top, zc - z], [x + w, top, zc - z], [0, 0, -1]);
+  return b;
+}
+
+/** A box as a builder, so it can be stamped into the shared prop mesh. */
+function boxBuilder(w: number, h: number, d: number, y0: number): MeshBuilder {
+  const b = new MeshBuilder();
+  const x0 = -w / 2;
+  const x1 = w / 2;
+  const z0 = -d / 2;
+  const z1 = d / 2;
+  const y1 = y0 + h;
+  b.face([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]);
+  b.face([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]);
+  b.face([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]);
+  b.face([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
+  b.face([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]);
+  b.face([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
+  return b;
+}
+
+type Point = { x: number; z: number };
+
+function edgeGeometry(edge: CityEdge, graph: CityGraph, width: number, y: number, inset: number): [Point, Point, Point, Point] {
+  const a = graph.nodes[edge.a];
+  const b = graph.nodes[edge.b];
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const ux = dx / len;
+  const uz = dz / len;
+  // Pull each end in by the inset so a junction is not two roads crossing.
+  const ax = a.x + ux * inset;
+  const az = a.z + uz * inset;
+  const bx = b.x - ux * inset;
+  const bz = b.z - uz * inset;
+  const nx = -uz;
+  const nz = ux;
+  const half = width / 2;
+  return [
+    { x: ax + nx * half, z: az + nz * half },
+    { x: ax - nx * half, z: az - nz * half },
+    { x: bx - nx * half, z: bz - nz * half },
+    { x: bx + nx * half, z: bz + nz * half },
+  ];
+}
+
+/** Building height ranges per district: downtown tall and tight, suburbs low. */
+function heightRange(id: DistrictId): [number, number] {
+  if (id === "manshiya" || id === "raml") return [15, 24];
+  if (id === "anfushi" || id === "komeldikka" || id === "karmouz") return [12, 19];
+  if (id === "shatbi" || id === "stanley") return [13, 21];
+  if (id === "sidibishr") return [11, 17];
+  return [9, 14];
+}
+
+/**
+ * The city as the ride's world.
+ *
+ * The ride engine already knows how to hold a world: it calls update() every
+ * frame and dispose() when the fare ends. This puts the city behind that same
+ * shape, so swapping the old straight-line scenery for Alexandria is a change
+ * of construction and of the two numbers passed in, not a rewrite of the ride.
+ *
+ * The ride still counts metres; the caller turns those into a world position
+ * with the path cursor and hands it here, because the city streams by where the
+ * taxi is standing, not by how far it has driven.
+ */
+export type CityScenery = {
+  update: (x: number, z: number) => void;
+  dispose: () => void;
+  /** Where the taxi is in city coordinates, for anything else that needs it. */
+  stats: () => { resident: number; draws: number; triangles: number };
+};
+
+export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CityScenery {
+  const root = new THREE.Group();
+  root.name = "city";
+  scene.add(root);
+  scene.fog = new THREE.Fog(0xdad2bf, 45, 320);
+
+  // Sky: the horizon is the fog colour, so the far street fades into the sky
+  // instead of stopping against it.
+  const skyCanvas = document.createElement("canvas");
+  skyCanvas.width = 4;
+  skyCanvas.height = 256;
+  const context = skyCanvas.getContext("2d") as CanvasRenderingContext2D;
+  const gradient = context.createLinearGradient(0, 0, 0, 256);
+  gradient.addColorStop(0, "#5d9ec4");
+  gradient.addColorStop(0.34, "#8fbdd4");
+  gradient.addColorStop(0.5, "#dad2bf");
+  gradient.addColorStop(0.62, "#dad2bf");
+  gradient.addColorStop(1, "#c9c0ad");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 4, 256);
+  const skyTexture = new THREE.CanvasTexture(skyCanvas);
+  skyTexture.colorSpace = THREE.SRGBColorSpace;
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(420, 20, 12),
+    new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false, depthWrite: false }),
+  );
+  root.add(sky);
+
+  // One warm sun, cool sky fill, cold bounce off the sea: the street has a
+  // shaded side, and the shade still shows the wall's colour.
+  root.add(new THREE.HemisphereLight(0xbcd2e0, 0x8a8172, 1.05));
+  const sun = new THREE.DirectionalLight(0xffe8c8, 0.72);
+  sun.position.set(-260, 120, -90);
+  root.add(sun);
+  const fill = new THREE.DirectionalLight(0x9fb8c8, 0.3);
+  fill.position.set(180, 60, 140);
+  root.add(fill);
+
+  // One ground for the whole city: two triangles, and the horizon never opens.
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x8f8878 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(1300, -0.08, 400);
+  root.add(ground);
+
+  let spawn = { x: 0, z: 0 };
+  const streamer = new ChunkStreamer(graph, (id) => {
+    const built = buildDistrictChunk(graph, id, { clearAround: { x: spawn.x, z: spawn.z, radius: 14 } });
+    root.add(built.group);
+    return {
+      district: id,
+      cost: built.cost,
+      dispose: () => {
+        root.remove(built.group);
+        built.dispose();
+      },
+    };
+  });
+
+  return {
+    update(x: number, z: number) {
+      spawn = { x, z };
+      sky.position.set(x, 0, z);
+      streamer.update(x, z);
+    },
+    dispose() {
+      streamer.disposeAll();
+      scene.remove(root);
+      skyTexture.dispose();
+      sky.geometry.dispose();
+      (sky.material as THREE.Material).dispose();
+      ground.geometry.dispose();
+      (ground.material as THREE.Material).dispose();
+    },
+    stats() {
+      const cost = streamer.stats();
+      return { resident: cost.resident, draws: cost.draws, triangles: cost.triangles };
+    },
+  };
+}
+
+/**
+ * People on the pavement.
+ *
+ * Not models: an atlas of figures, each one two crossed quads, so a whole
+ * district's crowd is one draw call and about eight triangles a person. What
+ * makes it read as Alexandria is the mix, not the drawing: a gallabiya beside
+ * a hijab and a pair of jeans beside a work shirt. One kind of person on a
+ * street reads as a set; the mix reads as a street.
+ *
+ * Eight archetypes, four poses each, drawn once into one 256x256 atlas.
+ */
+const PEOPLE: Array<{ robe: string; trouser: string; skin: string; head: string; hair: string }> = [
+  { robe: "#dfd8c4", trouser: "#3a3a42", skin: "#b98a5f", head: "#dfd8c4", hair: "#2b2b2b" }, // gallabiya
+  { robe: "#2f2f38", trouser: "#2f2f38", skin: "#b98a5f", head: "#2f2f38", hair: "#1d1d1d" }, // abaya
+  { robe: "#7d5a86", trouser: "#4a4a55", skin: "#c19168", head: "#7d5a86", hair: "#2b2b2b" }, // hijab, long coat
+  { robe: "#cfd6dd", trouser: "#41556e", skin: "#b98a5f", head: "#cfd6dd", hair: "#2b2b2b" }, // jeans and t-shirt
+  { robe: "#9fb2c4", trouser: "#4b4a48", skin: "#c19168", head: "#9fb2c4", hair: "#2b2b2b" }, // work shirt
+  { robe: "#c8b27a", trouser: "#5a4f42", skin: "#a87a52", head: "#c8b27a", hair: "#2b2b2b" }, // older man, cap
+  { robe: "#8fa79b", trouser: "#3f4a52", skin: "#b98a5f", head: "#8fa79b", hair: "#2b2b2b" }, // boy, short
+  { robe: "#d9a9a0", trouser: "#54545e", skin: "#c19168", head: "#d9a9a0", hair: "#2b2b2b" }, // girl in a dress
+];
+
+/**
+ * The prop atlas: things too small to model and too common to skip.
+ *
+ * A balcony railing is nine bars in geometry and one textured quad as a picture.
+ * From a car the picture wins every time, and it is what pays for the crowd:
+ * the railing, the dish and the laundry sheet are all one quad each here.
+ */
+/**
+ * Shop signs, shaped by the browser rather than by me.
+ *
+ * Arabic does not store its letter shapes: the same letter is written
+ * differently at the start, middle and end of a word, and letters join
+ * depending on their neighbours. Placing letter shapes from a sheet produces
+ * disconnected letters that read as a child's scrawl to anyone who reads
+ * Arabic. So each sign is drawn once with fillText and a real Arabic font, the
+ * browser shapes it correctly, and the result is packed into one atlas so a
+ * district's shopfronts still cost a single draw call.
+ *
+ * Real trades, ordinary shop names, no chains: a street in Alexandria says
+ * بقالة and صيدلية, and it does not advertise somebody's brand for free.
+ */
+const SHOP_SIGNS: Array<{ trade: string; name: string; ink: string; paper: string }> = [
+  { trade: "بقالة", name: "بقالة النور", ink: "#f2ead6", paper: "#1d5b45" },
+  { trade: "صيدلية", name: "صيدلية الشفاء", ink: "#ffffff", paper: "#1d3f6b" },
+  { trade: "كشري", name: "كشري التحرير", ink: "#2a2118", paper: "#e6c34a" },
+  { trade: "فول وطعمية", name: "فول وطعمية الأمانة", ink: "#f2ead6", paper: "#7a2b25" },
+  { trade: "موبايلات", name: "موبايلات السلام", ink: "#ffffff", paper: "#20232a" },
+  { trade: "حلاق", name: "حلاق الأناقة", ink: "#20232a", paper: "#dfe4e8" },
+  { trade: "حلواني", name: "حلواني الفردوس", ink: "#f7efdc", paper: "#6b3a1f" },
+  { trade: "عصير قصب", name: "عصير قصب الأسمر", ink: "#20361f", paper: "#b7d36b" },
+  { trade: "جزار", name: "جزار الأمانة", ink: "#ffffff", paper: "#8c1f1f" },
+  { trade: "مطعم سمك", name: "مطعم سمك البحر", ink: "#f2ead6", paper: "#12556b" },
+  { trade: "مخبز", name: "مخبز العيش البلدي", ink: "#2a2118", paper: "#e8dcc0" },
+  { trade: "مقهى", name: "مقهى النجمة", ink: "#f2ead6", paper: "#3b3a36" },
+];
+
+const SIGN_COLUMNS = 4;
+
+function signAtlas(): THREE.CanvasTexture {
+  // Cells are 512x128 for a 3.9 x 0.82 m fascia: about 130 px per metre, which
+  // keeps the lettering crisp a metre from the glass. Resolution is a texture
+  // cost, not a triangle cost, so this buys sharpness for memory alone.
+  const cellW = 512;
+  const cellH = 128;
+  const rows = Math.ceil(SHOP_SIGNS.length / SIGN_COLUMNS);
+  const el = document.createElement("canvas");
+  el.width = cellW * SIGN_COLUMNS;
+  el.height = cellH * rows;
+  const context = el.getContext("2d") as CanvasRenderingContext2D;
+  context.clearRect(0, 0, el.width, el.height);
+  SHOP_SIGNS.forEach((sign, i) => {
+    const x = (i % SIGN_COLUMNS) * cellW;
+    const y = Math.floor(i / SIGN_COLUMNS) * cellH;
+    context.fillStyle = sign.paper;
+    context.fillRect(x, y, cellW, cellH);
+    // A painted border, because a bare rectangle reads as a placeholder.
+    context.strokeStyle = sign.ink;
+    context.globalAlpha = 0.45;
+    context.lineWidth = 4;
+    context.strokeRect(x + 6, y + 6, cellW - 12, cellH - 12);
+    context.globalAlpha = 1;
+    context.fillStyle = sign.ink;
+    context.direction = "rtl";
+    context.textAlign = "right";
+    context.textBaseline = "middle";
+    context.font = "bold 52px 'Noto Sans Arabic', 'Noto Kufi Arabic', 'Geeza Pro', sans-serif";
+    context.fillText(sign.trade, x + cellW - 24, y + 46);
+    context.font = "34px 'Noto Sans Arabic', 'Geeza Pro', sans-serif";
+    context.globalAlpha = 0.9;
+    context.fillText(sign.name, x + cellW - 24, y + 94);
+    context.globalAlpha = 1;
+  });
+  const texture = new THREE.CanvasTexture(el);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/**
+ * Asphalt, one 9 m tile of it: the same length the road quads repeat on, so a
+ * dash lands every 9 m down the street without a single extra triangle. Wear
+ * bands sit at a quarter and three quarters of the width, which is where the
+ * wheels actually run.
+ *
+ * The tile is deliberately soft. Fine grain smears into long streaks at a
+ * grazing angle, which reads as speed lines on the tarmac; broad blotches and a
+ * smooth surface do not.
+ */
+function roadTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 512;
+  const el = document.createElement("canvas");
+  el.width = w;
+  el.height = h;
+  const context = el.getContext("2d") as CanvasRenderingContext2D;
+  context.fillStyle = "#7b7e81";
+  context.fillRect(0, 0, w, h);
+  // Patches of repair and dirt, broad and faint.
+  for (let i = 0; i < 46; i += 1) {
+    const dark = Math.random() > 0.45;
+    context.fillStyle = dark ? "rgba(58,60,63,0.10)" : "rgba(150,152,154,0.07)";
+    context.beginPath();
+    context.ellipse(
+      Math.random() * w,
+      Math.random() * h,
+      8 + Math.random() * 26,
+      10 + Math.random() * 44,
+      Math.random() * Math.PI,
+      0,
+      Math.PI * 2,
+    );
+    context.fill();
+  }
+  // Wheel bands: darker, wider than a tyre, soft at the edges.
+  for (const centre of [0.25, 0.75]) {
+    const band = context.createLinearGradient((centre - 0.17) * w, 0, (centre + 0.17) * w, 0);
+    band.addColorStop(0, "rgba(52,54,57,0)");
+    band.addColorStop(0.5, "rgba(52,54,57,0.42)");
+    band.addColorStop(1, "rgba(52,54,57,0)");
+    context.fillStyle = band;
+    context.fillRect((centre - 0.17) * w, 0, 0.34 * w, h);
+  }
+  // One centre dash per tile: 3.6 m of paint in a 9 m repeat, 0.36 m wide.
+  context.fillStyle = "#ded8c6";
+  context.fillRect(w / 2 - w * 0.0225, 0, w * 0.045, h * (3.6 / 9));
+  const texture = new THREE.CanvasTexture(el);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.anisotropy = 16;
+  return texture;
+}
+
+/**
+ * Street clutter: the things that live on a pavement in front of a shop and
+ * that nobody draws, but whose absence makes a street read as a set. Each one
+ * is a picture on a quad, drawn once into an atlas at startup, so a district's
+ * crates, carts, bins and cylinders cost one draw call and two triangles each.
+ */
+const CLUTTER: Array<{ name: string; w: number; h: number }> = [
+  { name: "crates", w: 1.1, h: 1.15 },
+  { name: "cart", w: 1.5, h: 1.25 },
+  { name: "bin", w: 0.7, h: 0.95 },
+  { name: "cylinders", w: 0.9, h: 1.0 },
+  { name: "cafe", w: 1.5, h: 1.1 },
+  { name: "bread", w: 1.0, h: 1.2 },
+  { name: "sacks", w: 1.1, h: 1.0 },
+  { name: "cooler", w: 0.7, h: 1.15 },
+  { name: "shisha", w: 1.0, h: 1.15 },
+  { name: "bicycle", w: 1.3, h: 1.0 },
+];
+
+const CLUTTER_CELL = 128;
+
+function clutterAtlas(): THREE.CanvasTexture {
+  const cols = 5;
+  const rows = Math.ceil(CLUTTER.length / cols);
+  const el = document.createElement("canvas");
+  el.width = CLUTTER_CELL * cols;
+  el.height = CLUTTER_CELL * rows;
+  const c = el.getContext("2d") as CanvasRenderingContext2D;
+  c.clearRect(0, 0, el.width, el.height);
+  const cell = (i: number): [number, number] => [
+    (i % cols) * CLUTTER_CELL,
+    Math.floor(i / cols) * CLUTTER_CELL,
+  ];
+  const box = (x: number, y: number, w: number, h: number, fill: string, r = 3) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.fill();
+  };
+  const disc = (x: number, y: number, r: number, fill: string) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.ellipse(x, y, r, r, 0, 0, Math.PI * 2);
+    c.fill();
+  };
+
+  // Crates: a stack of four wooden boxes, seen slightly off square.
+  {
+    const [cx, cy] = cell(0);
+    const wood = "#9c6f3f";
+    const dark = "#6f4c2a";
+    box(cx + 14, cy + 92, 46, 26, dark);
+    box(cx + 62, cy + 90, 46, 28, wood);
+    box(cx + 20, cy + 62, 48, 28, wood);
+    box(cx + 66, cy + 60, 44, 28, dark);
+    c.strokeStyle = "rgba(40,28,16,0.55)";
+    c.lineWidth = 2;
+    for (const y of [70, 100]) {
+      c.beginPath();
+      c.moveTo(cx + 16, cy + y);
+      c.lineTo(cx + 112, cy + y);
+      c.stroke();
+    }
+  }
+  // Fruit cart: a body on two wheels with a heap of produce on top.
+  {
+    const [cx, cy] = cell(1);
+    box(cx + 18, cy + 74, 92, 22, "#7d5a34");
+    disc(cx + 34, cy + 100, 13, "#2b2b2b");
+    disc(cx + 96, cy + 100, 13, "#2b2b2b");
+    disc(cx + 34, cy + 100, 5, "#8a8a8a");
+    disc(cx + 96, cy + 100, 5, "#8a8a8a");
+    for (let i = 0; i < 16; i += 1) {
+      const colours = ["#d8622a", "#e0b02c", "#6f9a35", "#b8332a"];
+      disc(cx + 24 + (i % 8) * 10, cy + 66 - Math.floor(i / 8) * 12, 7, colours[i % colours.length]);
+    }
+  }
+  // Bin: a dark drum with a lid.
+  {
+    const [cx, cy] = cell(2);
+    box(cx + 46, cy + 46, 36, 66, "#4a4f4a", 6);
+    disc(cx + 64, cy + 46, 19, "#5b615b");
+    box(cx + 40, cy + 40, 48, 8, "#3a3f3a", 4);
+    c.strokeStyle = "rgba(20,22,20,0.6)";
+    c.lineWidth = 2;
+    for (const y of [64, 82, 100]) {
+      c.beginPath();
+      c.moveTo(cx + 47, cy + y);
+      c.lineTo(cx + 81, cy + y);
+      c.stroke();
+    }
+  }
+  // Gas cylinders: three butane bottles, the orange ones.
+  {
+    const [cx, cy] = cell(3);
+    for (const [dx, h, colour] of [[20, 62, "#c9722a"], [50, 72, "#c9722a"], [80, 56, "#b8562a"]] as const) {
+      box(cx + dx, cy + 112 - h, 28, h, colour, 7);
+      box(cx + dx + 9, cy + 104 - h, 10, 8, "#8d8d8d", 2);
+    }
+  }
+  // Cafe: two plastic chairs and a table outside the shop.
+  {
+    const [cx, cy] = cell(4);
+    const chair = (x: number, colour: string) => {
+      box(x, cy + 74, 26, 8, colour, 3);
+      box(x + 2, cy + 44, 6, 32, colour, 2);
+      box(x + 18, cy + 44, 6, 32, colour, 2);
+      box(x + 2, cy + 44, 22, 6, colour, 3);
+      box(x + 2, cy + 82, 5, 24, colour, 2);
+      box(x + 19, cy + 82, 5, 24, colour, 2);
+    };
+    chair(cx + 12, "#cfd6d9");
+    chair(cx + 92, "#c9542e");
+    disc(cx + 64, cy + 76, 22, "#8f8f88");
+    box(cx + 61, cy + 76, 6, 32, "#6d6d66", 2);
+  }
+  // Bread: a rack of trays outside the bakery.
+  {
+    const [cx, cy] = cell(5);
+    box(cx + 26, cy + 40, 8, 74, "#6f6a60", 2);
+    box(cx + 94, cy + 40, 8, 74, "#6f6a60", 2);
+    for (const y of [48, 70, 92]) {
+      box(cx + 26, cy + y, 76, 6, "#8a8578", 2);
+      for (let i = 0; i < 5; i += 1) disc(cx + 36 + i * 14, cy + y - 3, 7, "#d8a95a");
+    }
+  }
+  // Sacks: rice and flour stacked against the wall.
+  {
+    const [cx, cy] = cell(6);
+    for (const [dx, y, w] of [[14, 78, 50], [62, 76, 52], [24, 44, 54], [70, 46, 44]] as const) {
+      c.fillStyle = "#cfc3a2";
+      c.beginPath();
+      c.ellipse(cx + dx + w / 2, cy + y + 14, w / 2, 17, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = "rgba(90,80,55,0.5)";
+      c.lineWidth = 2;
+      c.stroke();
+    }
+  }
+  // Water cooler: the blue bottle on its stand.
+  {
+    const [cx, cy] = cell(7);
+    box(cx + 44, cy + 62, 40, 52, "#d9d5c8", 4);
+    c.fillStyle = "#4f9dd0";
+    c.beginPath();
+    c.ellipse(cx + 64, cy + 44, 20, 24, 0, 0, Math.PI * 2);
+    c.fill();
+    box(cx + 58, cy + 16, 12, 14, "#8fc4e2", 3);
+    disc(cx + 64, cy + 76, 5, "#3a3a3a");
+  }
+  // Shisha: two water pipes by the cafe door.
+  {
+    const [cx, cy] = cell(8);
+    for (const [dx, h] of [[26, 54], [70, 62]] as const) {
+      disc(cx + dx, cy + 104, 12, "#b8862c");
+      box(cx + dx - 5, cy + 104 - h, 10, h, "#c9a45a", 4);
+      box(cx + dx - 2, cy + 34 - h + 54, 4, 18, "#8d8d8d", 2);
+      disc(cx + dx, cy + 30, 6, "#7a5a22");
+    }
+  }
+  // Bicycle: leaning on the wall.
+  {
+    const [cx, cy] = cell(9);
+    c.strokeStyle = "#2f3336";
+    c.lineWidth = 5;
+    for (const dx of [34, 94]) {
+      c.beginPath();
+      c.arc(cx + dx, cy + 88, 22, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(cx + 34, cy + 88);
+    c.lineTo(cx + 62, cy + 56);
+    c.lineTo(cx + 94, cy + 88);
+    c.moveTo(cx + 62, cy + 56);
+    c.lineTo(cx + 70, cy + 88);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(cx + 56, cy + 50);
+    c.lineTo(cx + 74, cy + 50);
+    c.stroke();
+  }
+
+  const texture = new THREE.CanvasTexture(el);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function propTexture(): THREE.CanvasTexture {
+  const el = document.createElement("canvas");
+  el.width = 64;
+  el.height = 64;
+  const context = el.getContext("2d") as CanvasRenderingContext2D;
+  context.clearRect(0, 0, 64, 64);
+  // Left cell: railing bars, transparent between them.
+  context.fillStyle = "#3b3a36";
+  context.fillRect(0, 6, 32, 3);
+  context.fillRect(0, 52, 32, 3);
+  for (let x = 2; x < 32; x += 5) context.fillRect(x, 6, 1.6, 50);
+  // Right cell: a satellite dish seen face on.
+  context.fillStyle = "#d9d5cc";
+  context.beginPath();
+  context.ellipse(48, 32, 13, 13, 0, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = "#9c9890";
+  context.beginPath();
+  context.ellipse(48, 32, 6, 6, 0, 0, Math.PI * 2);
+  context.fill();
+  const texture = new THREE.CanvasTexture(el);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  return texture;
+}
+
+function peopleTexture(): THREE.CanvasTexture {
+  const cell = 32;
+  const canvasEl = document.createElement("canvas");
+  canvasEl.width = cell * PEOPLE.length;
+  canvasEl.height = cell * 4;
+  const context = canvasEl.getContext("2d") as CanvasRenderingContext2D;
+  context.clearRect(0, 0, canvasEl.width, canvasEl.height);
+  PEOPLE.forEach((look, i) => {
+    for (let frame = 0; frame < 4; frame += 1) {
+      const x = i * cell;
+      const y = frame * cell;
+      const cx = x + cell / 2;
+      const swing = frame === 0 ? 0 : frame === 1 ? 2.2 : frame === 2 ? 0 : -2.2;
+      // Legs first, so the robe covers their tops.
+      context.fillStyle = look.trouser;
+      context.fillRect(cx - 4 + swing * 0.4, y + 22, 3.4, 9);
+      context.fillRect(cx + 1 - swing * 0.4, y + 22, 3.4, 9);
+      // Body: a robe reaches the ankles, a shirt stops at the hip.
+      context.fillStyle = look.robe;
+      const hem = look.robe === look.trouser ? 30 : i === 3 || i === 4 ? 24 : 30;
+      context.beginPath();
+      context.moveTo(cx - 6.5, y + 11);
+      context.lineTo(cx + 6.5, y + 11);
+      context.lineTo(cx + 7.5, y + hem);
+      context.lineTo(cx - 7.5, y + hem);
+      context.closePath();
+      context.fill();
+      // Arms, swinging opposite the legs.
+      context.fillStyle = look.robe;
+      context.fillRect(cx - 8.4, y + 12 + swing * 0.5, 2.2, 8);
+      context.fillRect(cx + 6.2, y + 12 - swing * 0.5, 2.2, 8);
+      // Head and head covering.
+      context.fillStyle = look.skin;
+      context.beginPath();
+      context.arc(cx, y + 7.5, 3.6, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = look.head;
+      context.beginPath();
+      context.arc(cx, y + 6.2, 3.9, Math.PI * 0.95, Math.PI * 2.05);
+      context.fill();
+      if (look.head === look.robe) {
+        // A head covering falls to the shoulders.
+        context.fillRect(cx - 4.4, y + 6, 1.6, 7);
+        context.fillRect(cx + 2.8, y + 6, 1.6, 7);
+      }
+    }
+  });
+  const texture = new THREE.CanvasTexture(canvasEl);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  // No mipmaps: a figure is a few pixels wide at 30 m, and averaged mip levels
+  // take the alpha below the cut-out threshold and make the street empty again.
+  texture.minFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  return texture;
+}
+
+export function buildDistrictChunk(
+  graph: CityGraph,
+  districtId: DistrictId,
+  options: BuildOptions = {},
+): BuiltChunk {
+  const district = graph.districts.find((d) => d.id === districtId) as CityDistrict;
+  const edges = graph.edges.filter((e) => e.district === districtId);
+  const quality = options.quality ?? "high";
+  const group = new THREE.Group();
+  group.name = `district-${districtId}`;
+  const rand = seeded(hash(districtId));
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
+  let triangles = 0;
+
+  const add = (mesh: THREE.Mesh, tris: number): THREE.Mesh => {
+    group.add(mesh);
+    triangles += tris;
+    return mesh;
+  };
+
+  // --- carriageways -------------------------------------------------------
+  const road = new MeshBuilder();
+  for (const e of edges) {
+    const w = ROAD_WIDTH[e.street];
+    const [p0, p1, p2, p3] = edgeGeometry(e, graph, w, 0, 0);
+    const v = e.length / 9;
+    // A hair of height per edge keeps two overlapping junction quads from
+    // fighting over the same depth.
+    const y = (e.id % 5) * 0.002;
+    road.quad([p0.x, y, p0.z], [p1.x, y, p1.z], [p2.x, y, p2.z], [p3.x, y, p3.z], [0, 1, 0], [0, 0, 1, v]);
+  }
+  if (!road.empty) {
+    // The carriageway texture repeats every 9 m along the edge, so the centre
+    // dashes and the wheel-polished bands come out of the tile instead of out of
+    // geometry. That was 2,164 triangles a district of flat paint.
+    const asphalt = roadTexture();
+    textures.push(asphalt);
+    const material = new THREE.MeshLambertMaterial({ map: asphalt });
+    materials.push(material);
+    const geometry = road.geometry();
+    geometries.push(geometry);
+    add(new THREE.Mesh(geometry, material), road.triangles);
+  }
+
+  // --- kerbs and pavements -------------------------------------------------
+  const kerb = new MeshBuilder();
+  for (const e of edges) {
+    const w = ROAD_WIDTH[e.street];
+    for (const side of [1, -1] as const) {
+      const [p0, p1, p2, p3] = edgeGeometry(e, graph, w, 0, w * 0.5 + PAVEMENT);
+      // The two long sides of the carriageway are p0-p3 and p1-p2.
+      const inner0 = side === 1 ? p0 : p1;
+      const inner1 = side === 1 ? p3 : p2;
+      const ox = (inner0.x - inner1.x) === 0 && (inner0.z - inner1.z) === 0 ? 0 : 0;
+      void ox;
+      const a = graph.nodes[e.a];
+      const b = graph.nodes[e.b];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = (-dz / len) * side;
+      const nz = (dx / len) * side;
+      const x0 = inner0.x;
+      const z0 = inner0.z;
+      const x1 = inner1.x;
+      const z1 = inner1.z;
+      // Kerb face.
+      kerb.quad(
+        [x0, 0, z0],
+        [x1, 0, z1],
+        [x1, 0.16, z1],
+        [x0, 0.16, z0],
+        [nx, 0, nz],
+        [0, 0, 1, 1],
+      );
+      // Pavement, sloping away from the road.
+      const px0 = x0 + nx * PAVEMENT;
+      const pz0 = z0 + nz * PAVEMENT;
+      const px1 = x1 + nx * PAVEMENT;
+      const pz1 = z1 + nz * PAVEMENT;
+      kerb.quad(
+        [x0, 0.16, z0],
+        [x1, 0.16, z1],
+        [px1, 0.16, pz1],
+        [px0, 0.16, pz0],
+        [0, 1, 0],
+        [0, 0, 1, 1],
+      );
+    }
+  }
+  if (!kerb.empty) {
+    const material = new THREE.MeshLambertMaterial({ color: 0xc9bda6, side: THREE.DoubleSide });
+    materials.push(material);
+    const geometry = kerb.geometry();
+    geometries.push(geometry);
+    add(new THREE.Mesh(geometry, material), kerb.triangles);
+  }
+
+  // --- people on the pavement ------------------------------------------------
+  // Two crossed quads each, so a figure reads from any street angle without
+  // turning to face the camera every frame.
+  const crowd = new MeshBuilder();
+  // Density by sightline, not by area. The driver sees about 40 m ahead and 10
+  // either side, so every street gets its share of the district's people, and
+  // the junctions get a cluster on top of that: a corner with nobody on it
+  // reads as a film set no matter how many people exist elsewhere.
+  const BUDGET = 300;
+  const totalLen = edges.reduce((n, e) => n + e.length, 0) || 1;
+  const place = (px: number, pz: number) => {
+    const look = Math.floor(rand() * PEOPLE.length);
+    const frame = Math.floor(rand() * 4);
+    const u0 = look / PEOPLE.length;
+    const u1 = (look + 1) / PEOPLE.length;
+    const v0 = frame / 4;
+    const v1 = (frame + 1) / 4;
+    const h = 1.62 + rand() * 0.22;
+    const half = 0.45;
+    for (const angle of [Math.PI / 4, -Math.PI / 4]) {
+      const ax = Math.cos(angle) * half;
+      const az = Math.sin(angle) * half;
+      crowd.quad(
+        [px - ax, 0.16, pz - az],
+        [px + ax, 0.16 + h, pz + az],
+        [px + ax, 0.16, pz + az],
+        [px - ax, 0.16 + h, pz - az],
+        [Math.sin(angle), 0, Math.cos(angle)],
+        [u0, v0, u1, v1],
+      );
+    }
+  };
+  for (const e of edges) {
+    const a = graph.nodes[e.a];
+    const b = graph.nodes[e.b];
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const ux = (b.x - a.x) / len;
+    const uz = (b.z - a.z) / len;
+    const nx = -uz;
+    const nz = ux;
+    const walk = ROAD_WIDTH[e.street] * 0.5 + PAVEMENT * 0.38;
+    const share = Math.max(1, Math.round((len / totalLen) * BUDGET));
+    for (let k = 0; k < share; k += 1) {
+      const along = 4 + ((k + 0.5) / share) * Math.max(1, len - 8);
+      const side = rand() > 0.5 ? 1 : -1;
+      place(a.x + ux * along + nx * walk * side, a.z + uz * along + nz * walk * side);
+    }
+  }
+  // A cluster at every junction in the district, and one or two stepping off the
+  // kerb: the corner is where the player looks before turning.
+  for (const node of graph.districtNodes[districtId]) {
+    const at = graph.nodes[node];
+    const near = graph.adjacency[node]
+      .map((id) => graph.edges[id])
+      .filter((e) => e.district === districtId)
+      .slice(0, 2);
+    if (near.length === 0) continue;
+    for (let k = 0; k < 3; k += 1) {
+      const e = near[k % near.length];
+      const other = graph.nodes[e.a === node ? e.b : e.a];
+      const len = Math.hypot(other.x - at.x, other.z - at.z) || 1;
+      const ux = (other.x - at.x) / len;
+      const uz = (other.z - at.z) / len;
+      const walk = ROAD_WIDTH[e.street] * 0.5 + PAVEMENT * 0.5;
+      const side = k % 2 === 0 ? 1 : -1;
+      const along = 5 + rand() * 6;
+      place(
+        at.x + ux * along + -uz * walk * side,
+        at.z + uz * along + ux * walk * side,
+      );
+    }
+    // Three stepping across the road at the junction. These are the ones the
+    // driver actually sees, and the ones that make the street feel used.
+    const across = near[0];
+    const far = graph.nodes[across.a === node ? across.b : across.a];
+    const alen = Math.hypot(far.x - at.x, far.z - at.z) || 1;
+    const aux = (far.x - at.x) / alen;
+    const auz = (far.z - at.z) / alen;
+    const half = ROAD_WIDTH[across.street] * 0.5;
+    // On the kerb line, not in the middle of the carriageway. A figure standing
+    // in the road with nothing moving reads as a bug, not as a crossing.
+    const kerbs = [-0.94, 0.94, -0.78];
+    for (let k = 0; k < 3; k += 1) {
+      const at2 = 7 + k * 3.5;
+      const lateral = kerbs[k] * half;
+      place(
+        at.x + aux * at2 - auz * lateral,
+        at.z + auz * at2 + aux * lateral,
+      );
+    }
+  }
+  if (!crowd.empty) {
+    const peopleMap = peopleTexture();
+    textures.push(peopleMap);
+    const material = new THREE.MeshLambertMaterial({
+      map: peopleMap,
+      transparent: true,
+      alphaTest: 0.22,
+      side: THREE.DoubleSide,
+    });
+    materials.push(material);
+    const geometry = crowd.geometry();
+    geometries.push(geometry);
+    add(new THREE.Mesh(geometry, material), crowd.triangles);
+  }
+
+  // --- buildings: one instanced box for the whole district ------------------
+  const [low, high] = heightRange(districtId);
+  type Lot = { x: number; z: number; w: number; d: number; h: number; rot: number; fx: number; fz: number };
+  const lots: Lot[] = [];
+  const taken = new Set<string>();
+  const claim = (x: number, z: number, w: number, d: number): boolean => {
+    const cells: string[] = [];
+    for (let i = -1; i <= 1; i += 1) {
+      for (let j = -1; j <= 1; j += 1) {
+        cells.push(`${Math.round((x + (i * w) / 2) / 7)}|${Math.round((z + (j * d) / 2) / 7)}`);
+      }
+    }
+    if (cells.some((c) => taken.has(c))) return false;
+    for (const c of cells) taken.add(c);
+    return true;
+  };
+
+  // A building on both sides of every street: that is what makes a canyon
+  // rather than a field with blocks in it.
+  for (const e of edges) {
+    const a = graph.nodes[e.a];
+    const b = graph.nodes[e.b];
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const ux = (b.x - a.x) / len;
+    const uz = (b.z - a.z) / len;
+    const nx = -uz;
+    const nz = ux;
+    const front = ROAD_WIDTH[e.street] / 2 + PAVEMENT + 0.4;
+    for (const side of [1, -1] as const) {
+      let along = 2;
+      while (along < len - 2 && lots.length < 900) {
+        const frontage = 7 + rand() * 8;
+        const depth = 9 + rand() * 9;
+        const h = low + rand() * (high - low);
+        const cx = a.x + ux * (along + frontage / 2) + nx * side * (front + depth / 2);
+        const cz = a.z + uz * (along + frontage / 2) + nz * side * (front + depth / 2);
+        const inside =
+          cx > district.box.x0 + 2 && cx < district.box.x1 - 2 && cz > district.box.z0 + 2 && cz < district.box.z1 - 2;
+        const offCoast = district.box.z0 !== 0 || cz > coastZ(cx) + 6;
+        if (inside && offCoast && claim(cx, cz, frontage, depth)) {
+          lots.push({ x: cx, z: cz, w: frontage, d: depth, h, rot: Math.atan2(uz, ux), fx: -nx * side, fz: -nz * side });
+        }
+        along += frontage + 1.4;
+      }
+    }
+  }
+  if (lots.length) {
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    box.translate(0, 0.5, 0);
+    geometries.push(box);
+    const facade = createFacadeTexture();
+    facade.repeat.set(1, 1);
+    textures.push(facade);
+    const material = new THREE.MeshLambertMaterial({ map: facade });
+    materials.push(material);
+    const mesh = new THREE.InstancedMesh(box, material, lots.length);
+    const matrix = new THREE.Matrix4();
+    const quat = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    const colour = new THREE.Color();
+    const up = new THREE.Vector3(0, 1, 0);
+    lots.forEach((lot, i) => {
+      pos.set(lot.x, 0, lot.z);
+      quat.setFromAxisAngle(up, -lot.rot);
+      scale.set(lot.w, lot.h, lot.d);
+      matrix.compose(pos, quat, scale);
+      mesh.setMatrixAt(i, matrix);
+      colour.setHex(PALETTE[Math.floor(rand() * PALETTE.length)]);
+      const shade = 0.9 + rand() * 0.2;
+      colour.multiplyScalar(shade);
+      mesh.setColorAt(i, colour);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    add(mesh, lots.length * 12);
+  }
+
+
+  // --- props: what makes a wall an Alexandria wall --------------------------
+  const balconies: Array<{ x: number; z: number; y: number; rot: number; tint: number }> = [];
+  const awnings: Array<{ x: number; z: number; y: number; rot: number; tint: number }> = [];
+  const dishes: Array<{ x: number; z: number; y: number; rot: number }> = [];
+  const laundry: Array<{ x: number; z: number; y: number; rot: number; tint: number }> = [];
+  const signSpots: Array<{ x: number; z: number; y: number; rot: number; which: number }> = [];
+  const clutterSpots: Array<{ x: number; z: number; y: number; rot: number; which: number }> = [];
+  // One buffer for every prop in the district, so props cost one draw call.
+  const props = new MeshBuilder();
+  // Props that are a picture rather than a shape: railings and dishes.
+  const textured = new MeshBuilder();
+  for (const lot of lots) {
+    const floors = Math.max(2, Math.floor(lot.h / 3.2));
+    const frontX = lot.fx;
+    const frontZ = lot.fz;
+    const sideX = -frontZ;
+    const sideZ = frontX;
+    for (let f = 1; f < floors; f += 1) {
+      if (rand() > 0.28) continue;
+      const y = f * 3.2;
+      const along = (rand() - 0.5) * Math.max(0, lot.w - 2.8);
+      const bx = lot.x + frontX * (lot.d / 2 + 0.55) + sideX * along;
+      const bz = lot.z + frontZ * (lot.d / 2 + 0.55) + sideZ * along;
+      const rot = Math.atan2(frontZ, frontX);
+      balconies.push({ x: bx, z: bz, y, rot, tint: rand() });
+      if (rand() > 0.62) laundry.push({ x: bx, z: bz, y: y + 0.55, rot, tint: rand() });
+    }
+    if (lot.h > 8 && rand() > 0.55) {
+      dishes.push({
+        x: lot.x + sideX * (rand() - 0.5) * lot.w * 0.5 + frontX * lot.d * 0.1,
+        z: lot.z + sideZ * (rand() - 0.5) * lot.w * 0.5 + frontZ * lot.d * 0.1,
+        y: lot.h + 0.2,
+        rot: Math.atan2(frontZ, frontX),
+      });
+    }
+    // Clutter outside the shop: crates, a cart, a bin, a stack of gas
+    // cylinders. Every shopfront is a candidate, not only the awnings, because
+    // the shops without an awning are where the pavement otherwise stays bare.
+    if (rand() > 0.58) {
+      const side = rand() > 0.5 ? 1 : -1;
+      const along = (0.9 + rand() * 1.9) * side;
+      // A shop keeps its things in a cluster, not one item at a time, so a spot
+      // is one to three things standing together.
+      const many = 1 + Math.floor(rand() * 3);
+      for (let k = 0; k < many; k += 1) {
+        clutterSpots.push({
+          x: lot.x + frontX * (lot.d / 2 + 0.85 + k * 0.12) + sideX * (along + k * 0.62 * side),
+          z: lot.z + frontZ * (lot.d / 2 + 0.85 + k * 0.12) + sideZ * (along + k * 0.62 * side),
+          y: 0.16,
+          rot: Math.atan2(frontZ, frontX),
+          which: Math.floor(rand() * CLUTTER.length),
+        });
+      }
+    }
+    // An awning over the shop at street level, on most buildings.
+    if (rand() > 0.35) {
+      awnings.push({
+        x: lot.x + frontX * (lot.d / 2 + 0.9),
+        z: lot.z + frontZ * (lot.d / 2 + 0.9),
+        y: 3.0,
+        rot: Math.atan2(frontZ, frontX),
+        tint: rand(),
+      });
+      // The shop's own sign, painted on the fascia above the awning.
+      if (rand() > 0.2) {
+        signSpots.push({
+          x: lot.x + frontX * (lot.d / 2 + 0.06),
+          z: lot.z + frontZ * (lot.d / 2 + 0.06),
+          y: 3.06,
+          rot: Math.atan2(frontZ, frontX),
+          which: Math.floor(rand() * SHOP_SIGNS.length),
+        });
+      }
+    }
+  }
+
+  // Thin the clutter evenly across the district instead of stopping when a
+  // count is reached: a cap filled lot by lot leaves the last streets bare, and
+  // the last streets are where the route runs.
+  if (clutterSpots.length > 300) {
+    for (let i = clutterSpots.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rand() * (i + 1));
+      const swap = clutterSpots[i];
+      clutterSpots[i] = clutterSpots[j];
+      clutterSpots[j] = swap;
+    }
+    clutterSpots.length = 300;
+  }
+
+  const instanced = (
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    list: Array<{ x: number; z: number; y: number; rot: number }>,
+    tris: number,
+    tinted: boolean,
+  ): void => {
+    if (!list.length) return;
+    geometries.push(geometry);
+    materials.push(material);
+    const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+    const matrix = new THREE.Matrix4();
+    const quat = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const scale = new THREE.Vector3(1, 1, 1);
+    const up = new THREE.Vector3(0, 1, 0);
+    const colour = new THREE.Color();
+    list.forEach((item, i) => {
+      pos.set(item.x, item.y, item.z);
+      quat.setFromAxisAngle(up, -item.rot);
+      matrix.compose(pos, quat, scale);
+      mesh.setMatrixAt(i, matrix);
+      if (tinted) {
+        const tint = (item as { tint?: number }).tint ?? 0.5;
+        colour.setHex(PROP_COLOURS[Math.floor(tint * PROP_COLOURS.length) % PROP_COLOURS.length]);
+        mesh.setColorAt(i, colour);
+      }
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    add(mesh, list.length * tris);
+  };
+
+  // Balcony: the slab in geometry, the railing as one textured quad. The bars
+  // were nine quads a balcony, which is a fifth of the district's triangles for
+  // something nobody can count from a moving car.
+  {
+    const balcony = new MeshBuilder();
+    const T = 0.18;
+    balcony.quad([-1.3, 0, -0.5], [1.3, 0, -0.5], [1.3, 0, 0.5], [-1.3, 0, 0.5], [0, 1, 0], [0, 0, 1, 1]);
+    balcony.quad([-1.3, -T, 0.5], [1.3, -T, 0.5], [1.3, 0, 0.5], [-1.3, 0, 0.5], [0, 0, 1], [0, 0, 1, 1]);
+    for (const item of balconies) props.stamp(balcony, item.x, item.y, item.z, -item.rot, 0x9a9184);
+    const rail = new MeshBuilder();
+    rail.quad([-1.3, 0, -0.5], [1.3, 1.0, -0.5], [1.3, 0, -0.5], [-1.3, 1.0, -0.5], [0, 0, -1], [0, 0, 0.5, 1]);
+    for (const item of balconies) textured.stamp(rail, item.x, item.y, item.z, -item.rot, 0xffffff);
+  }
+  // Laundry: a bright cloth over the rail.
+  {
+    const cloth = new MeshBuilder();
+    cloth.quad([-0.9, -0.6, 0], [0.9, -0.6, 0], [0.9, 0, 0], [-0.9, 0, 0], [0, 0, -1], [0, 0, 1, 1]);
+    for (const item of laundry) {
+      const tint = PROP_COLOURS[Math.floor(item.tint * PROP_COLOURS.length) % PROP_COLOURS.length];
+      props.stamp(cloth, item.x, item.y, item.z, -item.rot, tint);
+    }
+  }
+  // Shop signs: one quad each, all of them in one atlas, so a district's
+  // lettering is a single draw call.
+  if (signSpots.length > 0) {
+    const rows = Math.ceil(SHOP_SIGNS.length / SIGN_COLUMNS);
+    const signs = new MeshBuilder();
+    for (const spot of signSpots) {
+      const u0 = (spot.which % SIGN_COLUMNS) / SIGN_COLUMNS;
+      const u1 = u0 + 1 / SIGN_COLUMNS;
+      const v0 = 1 - (Math.floor(spot.which / SIGN_COLUMNS) + 1) / rows;
+      const v1 = v0 + 1 / rows;
+      const quad = new MeshBuilder();
+      quad.quad([-1.95, 0, 0], [1.95, 0.82, 0], [1.95, 0, 0], [-1.95, 0.82, 0], [0, 0, 1], [u0, v0, u1, v1]);
+      signs.stamp(quad, spot.x, spot.y, spot.z, -spot.rot, 0xffffff);
+    }
+    const signMap = signAtlas();
+    textures.push(signMap);
+    const material = new THREE.MeshLambertMaterial({ map: signMap });
+    materials.push(material);
+    const geometry = signs.geometry();
+    geometries.push(geometry);
+    add(new THREE.Mesh(geometry, material), signs.triangles);
+  }
+
+  // Street clutter: one quad per thing, all of it in one atlas.
+  if (clutterSpots.length > 0) {
+    const rows = Math.ceil(CLUTTER.length / 5);
+    const bits = new MeshBuilder();
+    for (const spot of clutterSpots) {
+      const item = CLUTTER[spot.which];
+      const u0 = (spot.which % 5) / 5;
+      const u1 = u0 + 1 / 5;
+      const v0 = 1 - (Math.floor(spot.which / 5) + 1) / rows;
+      const v1 = v0 + 1 / rows;
+      const half = (item.w * 1.3) / 2;
+      const quad = new MeshBuilder();
+      quad.quad([-half, 0, 0], [half, item.h * 1.3, 0], [half, 0, 0], [-half, item.h * 1.3, 0], [0, 0, 1], [u0, v0, u1, v1]);
+      bits.stamp(quad, spot.x, spot.y, spot.z, -spot.rot, 0xffffff);
+    }
+    const clutterMap = clutterAtlas();
+    textures.push(clutterMap);
+    // Lifted a little: a shopfront's own shadow is where clutter lives, and
+    // without this it disappears into the wall behind it.
+    const material = new THREE.MeshLambertMaterial({
+      map: clutterMap,
+      emissive: 0x4a4a46,
+      emissiveMap: clutterMap,
+      transparent: true,
+      alphaTest: 0.5,
+      side: THREE.DoubleSide,
+    });
+    materials.push(material);
+    const geometry = bits.geometry();
+    geometries.push(geometry);
+    add(new THREE.Mesh(geometry, material), bits.triangles);
+  }
+
+  // Awning: one slanted canvas over the shopfront.
+  {
+    const awning = new MeshBuilder();
+    awning.quad([-1.9, 0, 0], [1.9, 0, 0], [1.9, -0.9, 1.5], [-1.9, -0.9, 1.5], [0, 0.7, -0.7], [0, 0, 1, 1]);
+    for (const item of awnings) {
+      const tint = PROP_COLOURS[Math.floor(item.tint * PROP_COLOURS.length) % PROP_COLOURS.length];
+      props.stamp(awning, item.x, item.y, item.z, -item.rot, tint);
+    }
+  }
+  // Satellite dish on the roof: one textured quad, not a fan of triangles.
+  {
+    const dish = new MeshBuilder();
+    dish.quad([-0.55, -0.55, 0], [0.55, 0.55, 0], [0.55, -0.55, 0], [-0.55, 0.55, 0], [0, 0, 1], [0.5, 0, 1, 1]);
+    for (const item of dishes) textured.stamp(dish, item.x, item.y, item.z, -item.rot, 0xffffff);
+  }
+
+  // --- the tram: rails down one whole street, one car on them ---------------
+  // The line is chosen from the whole graph, not from this district, so the
+  // rails run through the districts as one street instead of stopping at each
+  // boundary, and only one car exists on it.
+  {
+    const rows = new Map<number, CityEdge[]>();
+    for (const e of graph.edges) {
+      if (e.street === "corniche") continue;
+      if (Math.abs(Math.sin((e.heading * Math.PI) / 180)) > 0.35) continue;
+      const key = Math.round(graph.nodes[e.a].z / 3);
+      const list = rows.get(key) ?? [];
+      list.push(e);
+      rows.set(key, list);
+    }
+    // The line runs on the first street behind the Corniche, which is where the
+    // Raml tram actually runs, and where the player passes it on the coastal
+    // route instead of never seeing it.
+    let line: CityEdge[] = [];
+    let bestLength = 0;
+    let nearestCoast = Number.POSITIVE_INFINITY;
+    for (const list of rows.values()) {
+      const mine0 = list.filter((e) => e.district === START_DISTRICT);
+      if (mine0.length < 2) continue;
+      const z = graph.nodes[mine0[0].a].z;
+      if (z < nearestCoast) {
+        nearestCoast = z;
+        line = list;
+        bestLength = list.reduce((n, e) => n + e.length, 0);
+      }
+    }
+    const mine = line.filter((e) => e.district === districtId);
+    if (bestLength > 90 && mine.length > 0) {
+      const rails = new MeshBuilder();
+      const bed = new MeshBuilder();
+      for (const e of mine) {
+        const a = graph.nodes[e.a];
+        const b = graph.nodes[e.b];
+        const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        const ux = (b.x - a.x) / len;
+        const uz = (b.z - a.z) / len;
+        const nx = -uz;
+        const nz = ux;
+        // The track bed is what reads from far down the street; the two steel
+        // lines are what read when the tram is close.
+        const bw = 1.35;
+        bed.quad(
+          [a.x - nx * bw, 0.012, a.z - nz * bw],
+          [b.x - nx * bw, 0.012, b.z - nz * bw],
+          [b.x + nx * bw, 0.012, b.z + nz * bw],
+          [a.x + nx * bw, 0.012, a.z + nz * bw],
+          [0, 1, 0],
+          [0, 0, 1, 1],
+        );
+        for (const side of [-0.75, 0.75]) {
+          // The rail runs along the street, so its width goes across it.
+          const x0 = a.x + nx * side;
+          const z0 = a.z + nz * side;
+          const x1 = b.x + nx * side;
+          const z1 = b.z + nz * side;
+          const w = 0.18;
+          rails.quad(
+            [x0 - nx * w, 0.035, z0 - nz * w],
+            [x1 - nx * w, 0.035, z1 - nz * w],
+            [x1 + nx * w, 0.035, z1 + nz * w],
+            [x0 + nx * w, 0.035, z0 + nz * w],
+            [0, 1, 0],
+            [0, 0, 1, 1],
+          );
+        }
+      }
+      props.stamp(bed, 0, 0, 0, 0, 0x3c3f43);
+      props.stamp(rails, 0, 0, 0, 0, 0xcdd2d6);
+
+      // One car, on the longest stretch of the line in the start district.
+      const longest = line
+        .filter((e) => e.district === START_DISTRICT)
+        .sort((a, b) => b.length - a.length)[0];
+      if (longest && longest.district === districtId) {
+        const a = graph.nodes[longest.a];
+        const b = graph.nodes[longest.b];
+        const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        const ux = (b.x - a.x) / len;
+        const uz = (b.z - a.z) / len;
+        const cx2 = a.x + (b.x - a.x) * 0.5;
+        const cz2 = a.z + (b.z - a.z) * 0.5;
+        const yaw = -Math.atan2(uz, ux) + Math.PI / 2;
+        // Measured off a photograph of an Alexandria tram at Raml station and
+        // the published figures for the K-1E6: 2.2 m wide, a 0.95 m window band
+        // whose sill sits 1.45 m above the rail, cream body, blue skirt and blue
+        // band. A short single car, 14.5 m, because the blue cars are short.
+        const parts: Array<[MeshBuilder, number, number]> = [
+          [boxBuilder(2.16, 0.4, 14.4, 0), 0x1d4a80, 0],
+          [boxBuilder(2.2, 2.7, 14.5, 0.4), 0xe8e0c8, 0],
+          [boxBuilder(2.26, 0.95, 14.1, 1.45), 0x1d4a80, 0],
+          [boxBuilder(2.12, 0.2, 14.2, 3.1), 0xd6cfba, 0],
+        ];
+        for (const [part, color] of parts) props.stamp(part, cx2, 0, cz2, yaw, color);
+        // The ends are what a player following the tram sees most, so they get
+        // glass and a destination sign instead of a blank slab.
+        // One builder per colour: a stamp tints everything it holds, so nesting
+        // builders in different colours would paint them all the same.
+        const endGlass = new MeshBuilder();
+        const endSign = new MeshBuilder();
+        for (const end of [7.26, -7.26]) {
+          endGlass.stamp(boxBuilder(1.74, 0.88, 0.1, 1.48), 0, 0, end, 0, 0x1b3550);
+          endSign.stamp(boxBuilder(1.16, 0.26, 0.09, 2.62), 0, 0, end, 0, 0x22262a);
+        }
+        props.stamp(endGlass, cx2, 0, cz2, yaw, 0x1b3550);
+        props.stamp(endSign, cx2, 0, cz2, yaw, 0x22262a);
+        // Door seams, below the glass only: a pale panel across the window band
+        // would break the run of windows and read as an extra-wide pillar.
+        const doors = new MeshBuilder();
+        for (const side of [-1, 1]) {
+          for (const along of [-4.95, -4.05, 4.05, 4.95]) {
+            doors.stamp(boxBuilder(0.06, 0.92, 0.07, 0.52), side * 1.12, 0, along, 0, 0);
+          }
+        }
+        props.stamp(doors, cx2, 0, cz2, yaw, 0xc4bca6);
+        // The pantograph is the cheapest thing that says tram and not bus: two
+        // arms off the roof and a contact bar at the top of them.
+        const pant = new MeshBuilder();
+        const armUp = 0.75 / 1.25;
+        const armDn = 0.8 / 1.05;
+        pant.quad([-0.45, 3.3, -1.3], [0.45, 3.3, -1.3], [0.45, 4.5, 0.3], [-0.45, 4.5, 0.3], [0, -armUp, 0.66], [0, 0, 1, 1]);
+        pant.quad([0.45, 3.3, -1.3], [-0.45, 3.3, -1.3], [-0.45, 4.5, 0.3], [0.45, 4.5, 0.3], [0, armUp, -0.66], [0, 0, 1, 1]);
+        pant.quad([-0.45, 4.5, 0.3], [0.45, 4.5, 0.3], [0.45, 3.3, 1.35], [-0.45, 3.3, 1.35], [0, armDn, 0.72], [0, 0, 1, 1]);
+        pant.quad([0.45, 4.5, 0.3], [-0.45, 4.5, 0.3], [-0.45, 3.3, 1.35], [0.45, 3.3, 1.35], [0, -armDn, -0.72], [0, 0, 1, 1]);
+        pant.stamp(boxBuilder(1.5, 0.07, 0.16, 4.5), 0, 0, 0.3, 0, 0);
+        pant.stamp(boxBuilder(0.9, 0.16, 0.3, 3.24), 0, 0, 0, 0, 0);
+        props.stamp(pant, cx2, 0, cz2, yaw, 0x3a3f45);
+        // Window pillars: without them the band is a painted stripe, not glass.
+        const pillar = boxBuilder(0.09, 0.95, 0.06, 0);
+        const pillars = new MeshBuilder();
+        // The car's length runs along its local z, so the pillars march along z
+        // and stand on the two sides at local x. Alexandria's cars have long
+        // windows and thin pillars; wide pillars read as a bus with a stripe.
+        for (let along = -6.3; along <= 6.3; along += 1.8) {
+          // No pillar at a door: the doorway is one wide opening of glass.
+          if (Math.abs(Math.abs(along) - 4.5) < 0.7) continue;
+          for (const side of [-1, 1]) pillars.stamp(pillar, side * 1.14, 1.45, along, 0, 0xe8e0c8);
+        }
+        props.stamp(pillars, cx2, 0, cz2, yaw, 0xe8e0c8);
+        group.userData.tram = { x: cx2, z: cz2 };
+      }
+    }
+  }
+
+  // --- lamps: one instanced draw down the streets ---------------------------
+  if (quality === "high") {
+    const pole = new MeshBuilder();
+    const h = 7.2;
+    pole.quad([-0.09, 0, -0.09], [0.09, 0, -0.09], [0.09, h, -0.09], [-0.09, h, -0.09], [0, 0, -1], [0, 0, 1, 1]);
+    pole.quad([-0.09, 0, 0.09], [0.09, 0, 0.09], [0.09, h, 0.09], [-0.09, h, 0.09], [0, 0, 1], [0, 0, 1, 1]);
+    pole.quad([-0.6, h, -0.18], [0.6, h, -0.18], [0.6, h, 0.18], [-0.6, h, 0.18], [0, -1, 0], [0, 0, 1, 1]);
+    const poleGeometry = pole.geometry();
+    geometries.push(poleGeometry);
+    const material = new THREE.MeshLambertMaterial({ color: 0x4a5258 });
+    materials.push(material);
+    const spots: Array<{ x: number; z: number; rot: number }> = [];
+    for (const e of edges) {
+      if (e.street === "street" && rand() > 0.55) continue;
+      const a = graph.nodes[e.a];
+      const b = graph.nodes[e.b];
+      const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const ux = (b.x - a.x) / len;
+      const uz = (b.z - a.z) / len;
+      const nx = -uz;
+      const nz = ux;
+      const side = rand() > 0.5 ? 1 : -1;
+      for (let d = 12; d < len - 6; d += 34) {
+        const w = ROAD_WIDTH[e.street] / 2 + 1.6;
+        spots.push({ x: a.x + ux * d + nx * w * side, z: a.z + uz * d + nz * w * side, rot: Math.atan2(uz, ux) });
+      }
+    }
+    if (spots.length) {
+      const mesh = new THREE.InstancedMesh(poleGeometry, material, spots.length);
+      const matrix = new THREE.Matrix4();
+      const quat = new THREE.Quaternion();
+      const pos = new THREE.Vector3();
+      const scale = new THREE.Vector3(1, 1, 1);
+      spots.forEach((s, i) => {
+        pos.set(s.x, 0.16, s.z);
+        quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -s.rot);
+        matrix.compose(pos, quat, scale);
+        mesh.setMatrixAt(i, matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      add(mesh, spots.length * 4);
+    }
+  }
+
+  // --- parked cars: two instanced draws -------------------------------------
+  const parked: Array<{ x: number; z: number; rot: number; tint: number }> = [];
+  for (const e of edges) {
+    const a = graph.nodes[e.a];
+    const b = graph.nodes[e.b];
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    if (len < 30) continue;
+    const ux = (b.x - a.x) / len;
+    const uz = (b.z - a.z) / len;
+    const nx = -uz;
+    const nz = ux;
+    for (let d = 12; d < len - 10; d += 12) {
+      if (rand() > 0.32) continue;
+      const px0 = a.x + ux * d + nx * (ROAD_WIDTH[e.street] / 2 - 1.25) * 1;
+      void px0;
+      const side = rand() > 0.5 ? 1 : -1;
+      const w = ROAD_WIDTH[e.street] / 2 - 1.25;
+      const px = a.x + ux * d + nx * w * side;
+      const pz = a.z + uz * d + nz * w * side;
+      const clear = options.clearAround;
+      if (clear && Math.hypot(px - clear.x, pz - clear.z) < clear.radius) continue;
+      parked.push({
+        x: px,
+        z: pz,
+        // The body's long axis is z, so a car parked along the street turns a quarter turn.
+        rot: Math.atan2(uz, ux) + Math.PI / 2 + (rand() > 0.5 ? Math.PI : 0),
+        tint: rand(),
+      });
+    }
+  }
+  if (parked.length) {
+    // A car is a tapered body, a glass house narrower than it, a roof in the
+    // body's colour and four wheels standing it off the road.
+    const body = carBodyBuilder(1.86, 1.72, 0.62, 4.3, 0.4);
+    const glass = boxBuilder(1.58, 0.4, 2.45, 1.02);
+    const roof = boxBuilder(1.52, 0.08, 2.45, 1.42);
+    const wheels = [wheelBuilder(-1, -1), wheelBuilder(1, -1), wheelBuilder(-1, 1), wheelBuilder(1, 1)];
+    const palette = [0xd8d2c4, 0x9fb8c4, 0xc9a6a6, 0x8fa48c, 0xd9c48a];
+    for (const car of parked) {
+      const tint = palette[Math.floor(car.tint * palette.length) % palette.length];
+      props.stamp(body, car.x, 0, car.z, -car.rot, tint);
+      props.stamp(glass, car.x, 0, car.z, -car.rot, 0x1f2c33);
+      props.stamp(roof, car.x, 0, car.z, -car.rot, tint);
+      for (const wheel of wheels) props.stamp(wheel, car.x, 0, car.z, -car.rot, 0x1b1e21);
+    }
+  }
+
+  // --- palms on the sea front ----------------------------------------------
+  if (district.box.z0 === 0) {
+    const trunk = new THREE.CylinderGeometry(0.24, 0.34, 6.4, 5);
+    trunk.translate(0, 3.2, 0);
+    const crown = new THREE.ConeGeometry(2.1, 2.6, 7, 1, true);
+    crown.translate(0, 7.1, 0);
+    geometries.push(trunk, crown);
+    const trunkMaterial = new THREE.MeshLambertMaterial({ color: 0x8a6a44 });
+    const crownMaterial = new THREE.MeshLambertMaterial({ color: 0x2f6f3f, side: THREE.DoubleSide });
+    materials.push(trunkMaterial, crownMaterial);
+    const spots: Array<{ x: number; z: number }> = [];
+    for (let x = district.box.x0 + 20; x < district.box.x1 - 10; x += 26) {
+      spots.push({ x, z: coastZ(x) + 8 });
+    }
+    if (spots.length) {
+      const trunkMesh = new THREE.InstancedMesh(trunk, trunkMaterial, spots.length);
+      const crownMesh = new THREE.InstancedMesh(crown, crownMaterial, spots.length);
+      const matrix = new THREE.Matrix4();
+      spots.forEach((s, i) => {
+        matrix.makeTranslation(s.x, 0, s.z);
+        trunkMesh.setMatrixAt(i, matrix);
+        crownMesh.setMatrixAt(i, matrix);
+      });
+      trunkMesh.instanceMatrix.needsUpdate = true;
+      crownMesh.instanceMatrix.needsUpdate = true;
+      add(trunkMesh, spots.length * 30);
+      add(crownMesh, spots.length * 14);
+    }
+
+    // The water and the sand: two quads per coastal district.
+    const seaTexture = createSeaTexture();
+    textures.push(seaTexture);
+    const seaMaterial = new THREE.MeshLambertMaterial({ map: seaTexture });
+    materials.push(seaMaterial);
+    const sea = new THREE.PlaneGeometry(district.box.x1 - district.box.x0 + 60, 420);
+    sea.rotateX(-Math.PI / 2);
+    geometries.push(sea);
+    const seaMesh = new THREE.Mesh(sea, seaMaterial);
+    seaMesh.position.set((district.box.x0 + district.box.x1) / 2, -0.45, coastZ((district.box.x0 + district.box.x1) / 2) - 210);
+    add(seaMesh, 2);
+
+    const sand = new MeshBuilder();
+    for (let x = district.box.x0; x < district.box.x1; x += 40) {
+      const x1 = Math.min(district.box.x1, x + 40);
+      const z0 = coastZ(x) - 14;
+      const z1 = coastZ(x + 40) - 14;
+      const z2 = coastZ(x + 40) + 0.5;
+      const z3 = coastZ(x) + 0.5;
+      sand.quad([x, -0.05, z0], [x1, -0.05, z1], [x1, -0.05, z2], [x, -0.05, z3], [0, 1, 0], [0, 0, 1, 1]);
+    }
+    if (!sand.empty) {
+      const material = new THREE.MeshLambertMaterial({ color: 0xd9c9a3 });
+      materials.push(material);
+      const geometry = sand.geometry();
+      geometries.push(geometry);
+      add(new THREE.Mesh(geometry, material), sand.triangles);
+    }
+  }
+
+  // --- every prop in the district in one draw ------------------------------
+  // Stamped last, because the cars, the tram and the rails are all stamped
+  // into this buffer as their own sections run.
+  group.userData.counts = {
+    balconies: balconies.length,
+    awnings: awnings.length,
+    dishes: dishes.length,
+    laundry: laundry.length,
+    parked: parked.length,
+    propTriangles: props.triangles,
+  };
+  if (!textured.empty) {
+    const propMap = propTexture();
+    textures.push(propMap);
+    const material = new THREE.MeshLambertMaterial({
+      map: propMap,
+      transparent: true,
+      alphaTest: 0.4,
+      side: THREE.DoubleSide,
+    });
+    materials.push(material);
+    const geometry = textured.geometry();
+    geometries.push(geometry);
+    add(new THREE.Mesh(geometry, material), textured.triangles);
+  }
+  if (!props.empty) {
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    materials.push(material);
+    const geometry = props.geometry();
+    geometries.push(geometry);
+    add(new THREE.Mesh(geometry, material), props.triangles);
+  }
+
+  group.userData.lots = lots.length;
+  const cost: ChunkCost = { draws: group.children.length, triangles, textures: textures.length };
+
+  return {
+    id: districtId,
+    group,
+    cost,
+    dispose: () => {
+      for (const geometry of geometries) geometry.dispose();
+      for (const material of materials) material.dispose();
+      for (const texture of textures) texture.dispose();
+      group.clear();
+    },
+  };
+}

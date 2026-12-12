@@ -6,7 +6,6 @@ import type { GameDifficulty } from "@/lib/games/registry";
 import type { GameSoundEvent } from "@/lib/games/tone-feedback";
 import type { WorldHud } from "@/features/kids/components/games/world-game-stage";
 import { getRidePlan } from "@/lib/games/taxi-ride";
-import { getApprovedRoadQuestions, type VerifiedQuizQuestion } from "@/lib/games/verified-content";
 import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
 import {
   KidsGameHeader,
@@ -41,10 +40,11 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
   const engineRef = useRef<TaxiRideEngine | null>(null);
   const callbacksRef = useRef({ onHud, onResult, onSound });
   const firstRun = useRef(true);
+  const accountBest = useRef(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
-  const [question, setQuestion] = useState<VerifiedQuizQuestion | null>(null);
-  const [answer, setAnswer] = useState<number | null>(null);
+  const [fare, setFare] = useState({ seconds: 0, combo: 0, best: 0 });
+  const [result, setResult] = useState<{ stars: number; best: number } | null>(null);
   const [hearts, setHearts] = useState(getRidePlan(difficulty).hearts);
   const [district, setDistrict] = useState(() => {
     const meta = getKidsLevelMeta("alexandria-taxi", difficulty, 0);
@@ -66,8 +66,8 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
     let cancelled = false;
     let engine: TaxiRideEngine | null = null;
     setStatus("loading");
-    setQuestion(null);
-    setAnswer(null);
+    setResult(null);
+    setFare({ seconds: 0, combo: 0, best: 0 });
     setHearts(plan.hearts);
     setHud({ score: 0, delivered: 0, distance: 0, mistakes: 0 });
     (async () => {
@@ -78,18 +78,18 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
           canvas: canvasRef.current,
           difficulty,
           isEnglish,
-          questions: getApprovedRoadQuestions(),
           callbacks: {
             onHud: value => {
               setHud({ score: value.score, delivered: value.collectibles, distance: value.distance, mistakes: value.mistakes ?? 0 });
               callbacksRef.current.onHud(value);
             },
             onFeedback: setFeedback,
-            onQuestion: value => {
-              setQuestion(value);
-              setAnswer(null);
+            onFare: value => setFare(value),
+            onResult: value => {
+              const summary = engineRef.current?.resultSummary();
+              setResult({ stars: summary?.stars ?? 0, best: summary?.best ?? 0 });
+              callbacksRef.current.onResult(value);
             },
-            onResult: value => callbacksRef.current.onResult(value),
             onSound: value => callbacksRef.current.onSound(value),
             onDistrict: (label, index) => setDistrict({ label, index }),
             onLives: value => setHearts(value),
@@ -101,6 +101,7 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
           },
         });
         engineRef.current = engine;
+        if (accountBest.current > 0) engine.seedBest(accountBest.current);
         engine.start();
       } catch (cause) {
         if (cancelled) return;
@@ -116,6 +117,29 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
     // The engine is rebuilt for a new difficulty only; restarts reuse it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [difficulty, isEnglish]);
+
+  // The best on this account, once, so the panel shows the child's real best and
+  // not just whatever this device has seen.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/kids/games/progress", { credentials: "include" })
+      .then(response => (response.ok ? response.json() : null))
+      .then((data: { games?: Array<{ gameId?: string; bestScore?: number }> } | null) => {
+        if (cancelled || !data || !Array.isArray(data.games)) return;
+        const row = data.games.find(game => game.gameId === "alexandria-taxi");
+        const best = Number(row?.bestScore ?? 0);
+        if (!Number.isFinite(best) || best <= accountBest.current) return;
+        accountBest.current = best;
+        engineRef.current?.seedBest(best);
+        setFare(current => (best > current.best ? { ...current, best } : current));
+      })
+      .catch(() => {
+        // Offline, or no account: the local best is what there is.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     engineRef.current?.setPaused(paused);
@@ -155,16 +179,6 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
     engineRef.current?.steer(delta > 0 ? 1 : -1);
   };
 
-  const answerQuestion = (index: number) => {
-    if (!question || answer !== null) return;
-    setAnswer(index);
-    engineRef.current?.answer(index);
-    window.setTimeout(() => {
-      setAnswer(null);
-      setQuestion(null);
-    }, 900);
-  };
-
   return (
     <KidsGameStage theme="oasis" ariaLabel={isEnglish ? "Alexandria Taxi" : "تاكسي الإسكندرية"}>
       <KidsGameHeader
@@ -172,8 +186,8 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
         title={isEnglish ? "Alexandria Taxi" : "تاكسي الإسكندرية"}
         description={
           isEnglish
-            ? "Drive the Corniche in 3D, pick up passengers at the kerb, and answer one road question per ride."
-            : "سُق في كورنيش الإسكندرية بمشهد ثلاثي الأبعاد، والتقط الركاب من الرصيف، وأجب عن سؤال طريق مع كل راكب."
+            ? "Drive the Corniche in 3D. Pick up fares at the kerb, beat the fare clock, and chain clean deliveries for the combo."
+            : "سُق في كورنيش الإسكندرية بمشهد ثلاثي الأبعاد. التقط الركاب من الرصيف، سبق ساعة الأجرة، ووصل تسليمات نظيفة متتالية لتزيد النقاط."
         }
         right={
           <div className="hidden w-52 sm:block">
@@ -187,7 +201,7 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
       <div className="px-4 sm:px-6">
         <KidsGameHud
           items={[
-            { label: isEnglish ? "Fare" : "الأجرة", value: hud.score, tone: "text-brand-gold" },
+            { label: isEnglish ? "Score" : "النقاط", value: hud.score, tone: "text-brand-gold" },
             { label: isEnglish ? "Passengers" : "الركاب", value: `${num(hud.delivered)}/${num(plan.targetPassengers)}`, tone: "text-brand-emerald" },
             { label: isEnglish ? "Tries" : "المحاولات", value: num(Math.max(0, hearts)), tone: "text-rose-100" },
             { label: isEnglish ? "Distance" : "المسافة", value: hud.distance, tone: "text-sky-200" },
@@ -242,7 +256,30 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
           <div className="rounded-full border border-white/15 bg-black/35 px-3 py-1.5 text-xs font-bold text-brand-cream/90 backdrop-blur-sm">
             {district.label}
           </div>
+          <div className="rounded-full border border-brand-gold/30 bg-black/40 px-3 py-1.5 text-xs font-black text-brand-gold backdrop-blur-sm" dir="ltr">
+            {fare.seconds > 0 ? `${Math.floor(fare.seconds)}s` : "—"}
+          </div>
+          {fare.combo > 1 && (
+            <div className="rounded-full border border-brand-emerald/40 bg-black/40 px-3 py-1.5 text-xs font-black text-brand-emerald backdrop-blur-sm" dir="ltr">
+              x{fare.combo}
+            </div>
+          )}
         </div>
+
+        {result && (
+          <div className="absolute inset-x-0 top-16 z-40 mx-auto w-fit rounded-2xl border border-brand-gold/30 bg-[#071b24]/90 px-5 py-3 text-center backdrop-blur-md">
+            <div className="text-2xl" aria-hidden="true">
+              {Array.from({ length: 3 }, (_, index) => (
+                <span key={index} className={index < result.stars ? "text-brand-gold" : "text-white/15"}>
+                  ★
+                </span>
+              ))}
+            </div>
+            <p className="mt-1 text-xs font-bold text-brand-cream/80">
+              {isEnglish ? `Best ${result.best}` : `أفضل نتيجة ${num(result.best)}`}
+            </p>
+          </div>
+        )}
 
         <div className="absolute inset-x-0 bottom-0 border-t border-white/10 bg-black/25 px-4 py-1.5 backdrop-blur-sm">
           <TouchArrows
@@ -253,43 +290,6 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
           />
         </div>
 
-        {question && (
-          <div className="absolute inset-0 z-50 grid place-items-center bg-[#041017]/88 p-4 backdrop-blur-md">
-            <div className="taxi-dark-panel on-dark w-full max-w-2xl rounded-[2rem] border border-brand-gold/25 bg-[#0a1b26] p-5 sm:p-7">
-              <p className="taxi-eyebrow text-xs font-black tracking-[0.18em] text-brand-emerald">
-                {isEnglish ? "ROAD QUESTION" : "سؤال الطريق"}
-              </p>
-              {isEnglish && (
-                <p className="taxi-note mt-2 text-xs leading-6 text-brand-cream/55">
-                  The question and choices use the approved Arabic source content.
-                </p>
-              )}
-              <h4 className="taxi-question mt-3 text-2xl font-black text-brand-cream">{question.text}</h4>
-              <div className="mt-5 grid gap-3">
-                {question.options.map((option, index) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => answerQuestion(index)}
-                    disabled={answer !== null}
-                    className={[
-                      "taxi-option min-h-12 rounded-2xl border p-4 text-right transition",
-                      answer === index
-                        ? index === question.correctAnswer
-                          ? "border-brand-emerald bg-brand-emerald/15 text-brand-emerald"
-                          : "border-rose-300/30 bg-rose-300/10 text-rose-100"
-                        : answer !== null && index === question.correctAnswer
-                          ? "border-brand-emerald/60 bg-brand-emerald/10 text-brand-emerald"
-                          : "border-white/10 bg-white/[0.03] text-brand-cream hover:border-brand-gold/40",
-                    ].join(" ")}
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       <div

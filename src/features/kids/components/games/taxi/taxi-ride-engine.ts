@@ -1,24 +1,26 @@
 import * as THREE from "three";
 import type { GameDifficulty } from "@/lib/games/registry";
 import type { GameSoundEvent } from "@/lib/games/tone-feedback";
-import type { VerifiedQuizQuestion } from "@/lib/games/verified-content";
 import { getAlexandriaTaxiRules, taxiFareFor, type TaxiLane } from "@/lib/games/taxi";
 import {
+  FARE_BASE,
+  CLOSE_PASS_BONUS,
+  farePayout,
   getRidePlan,
   hazardsFor,
   laneCentre,
   passengerStops,
-  rideDistrict,
   rideOutcome,
   rideScore,
   rideSpeed,
   rideStage,
+  starsFor,
   TAXI_LANES,
   type Hazard,
   type PassengerStop,
   type RidePlan,
 } from "@/lib/games/taxi-ride";
-import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { ROUTE_STAGES, stageAt } from "@/lib/games/taxi-ride";
 import {
   createCarModel,
   createHazardModel,
@@ -33,7 +35,7 @@ import type { WorldHud } from "@/features/kids/components/games/world-game-stage
 export type RideCallbacks = {
   onHud: (hud: WorldHud) => void;
   onFeedback: (text: string) => void;
-  onQuestion: (question: VerifiedQuizQuestion | null) => void;
+  onFare: (fare: { seconds: number; combo: number; best: number }) => void;
   onResult: (hud: WorldHud) => void;
   onSound: (event: GameSoundEvent) => void;
   onDistrict: (label: string, index: number) => void;
@@ -46,22 +48,20 @@ type EngineOptions = {
   canvas: HTMLCanvasElement;
   difficulty: GameDifficulty;
   isEnglish: boolean;
-  questions: VerifiedQuizQuestion[];
   callbacks: RideCallbacks;
 };
 
-type TrafficCar = { mesh: THREE.Mesh; lane: TaxiLane; route: number; speed: number };
+type TrafficCar = { mesh: THREE.Mesh; lane: TaxiLane; route: number; speed: number; passed: boolean };
 
 const CAR_COLOURS = [0xd9d3c4, 0x8fb7a6, 0xb8875f, 0x6f8fb0, 0xc9a6a6, 0xa8b7c9];
 
 /**
  * The 3D ride. Everything that moves lives here; the React component only owns
- * the overlays and the approved questions.
+ * the overlays and the copy.
  */
 export class TaxiRideEngine {
   private readonly canvas: HTMLCanvasElement;
   private readonly difficulty: GameDifficulty;
-  private readonly questions: VerifiedQuizQuestion[];
   private readonly callbacks: RideCallbacks;
   private readonly plan: RidePlan;
   private readonly rules;
@@ -91,10 +91,14 @@ export class TaxiRideEngine {
   private stage = 0;
   private district = 0;
   private outcome: "driving" | "won" | "lost-hearts" | "lost-time" = "driving";
-  private questionOpen = false;
   private activeStop: PassengerStop | null = null;
-  private activeQuestion: VerifiedQuizQuestion | null = null;
-  private answeredStop: Set<number> = new Set();
+  private activeDestinationAt = 0;
+  private fareStartedAt = 0;
+  private fareSeconds = 0;
+  private combo = 0;
+  private best = 0;
+  private stars = 0;
+  private servedStop: Set<number> = new Set();
   private missedStop: Set<number> = new Set();
   private paused = false;
   private disposed = false;
@@ -112,12 +116,16 @@ export class TaxiRideEngine {
   constructor(options: EngineOptions) {
     this.canvas = options.canvas;
     this.difficulty = options.difficulty;
-    this.questions = options.questions;
     this.callbacks = options.callbacks;
     this.isEnglish = options.isEnglish;
     this.plan = getRidePlan(options.difficulty);
     this.rules = getAlexandriaTaxiRules(options.difficulty);
     this.hearts = this.plan.hearts;
+    try {
+      this.best = Number(window.localStorage.getItem("zikr.taxi.best") ?? 0) || 0;
+    } catch {
+      this.best = 0;
+    }
 
     // Multisampling is the most expensive thing a phone does for this scene and
     // it is invisible at a 390pt width once the pixel ratio is above 1, so it is
@@ -161,6 +169,18 @@ export class TaxiRideEngine {
       this.resizeObserver.observe(this.canvas);
     }
     if (process.env.NODE_ENV !== "production") {
+      // Review scaffolding: jump the ride to a stage so each landmark can be
+      // photographed without driving the whole Corniche. Never in production.
+      (window as unknown as { __taxiSeek?: (progress: number, lane?: number) => void }).__taxiSeek = (progress: number, lane?: number) => {
+        if (typeof lane === "number") {
+          this.lane = Math.max(0, Math.min(TAXI_LANES - 1, lane)) as TaxiLane;
+        }
+        this.travelled = Math.max(0, Math.min(0.999, progress)) * this.plan.goalDistance;
+        this.district = stageAt(this.travelled, this.plan);
+        this.stage = rideStage(this.travelled / this.plan.goalDistance, this.plan);
+        const place = ROUTE_STAGES[this.district];
+        this.callbacks.onDistrict(this.isEnglish ? place.nameEn : place.nameAr, this.district);
+      };
       (window as unknown as { __taxiStats?: () => unknown }).__taxiStats = () => ({
         calls: this.renderer.info.render.calls,
         triangles: this.renderer.info.render.triangles,
@@ -197,13 +217,15 @@ export class TaxiRideEngine {
     for (let i = 0; i < 6; i += 1) {
       const mesh = createCarModel(CAR_COLOURS[i % CAR_COLOURS.length]);
       this.scene.add(mesh);
-      this.cars.push({ mesh, lane: (i % TAXI_LANES) as TaxiLane, route: 0, speed: 10 });
+      this.cars.push({ mesh, lane: (i % TAXI_LANES) as TaxiLane, route: 0, speed: 10, passed: false });
     }
     this.spawnTraffic(true);
   }
 
   private trafficCount() {
-    return Math.min(6, this.plan.trafficPerStage[Math.min(this.stage, this.plan.trafficPerStage.length - 1)] + 1);
+    const base = this.plan.trafficPerStage[Math.min(this.stage, this.plan.trafficPerStage.length - 1)];
+    const thickens = Math.floor((this.travelled / this.plan.goalDistance) * 2);
+    return Math.min(6, base + thickens);
   }
 
   private spawnTraffic(initial: boolean) {
@@ -236,37 +258,65 @@ export class TaxiRideEngine {
     this.loop(this.lastFrame);
   }
 
+  /** Stars and best for the panel that shows the run's result. */
+  resultSummary() {
+    return { stars: this.stars, best: this.best };
+  }
+
+  /**
+   * The best this account has on record, so a child on a new device starts from
+   * where they left off instead of from zero.
+   */
+  seedBest(best: number) {
+    if (!Number.isFinite(best) || best <= this.best) return;
+    this.best = best;
+    try {
+      window.localStorage.setItem("zikr.taxi.best", String(best));
+    } catch {
+      // Private mode: the account's number still stands for this run.
+    }
+  }
+
   setPaused(value: boolean) {
     this.paused = value;
   }
 
   steer(direction: -1 | 1) {
-    if (this.paused || this.questionOpen || this.outcome !== "driving") return;
+    if (this.paused || this.outcome !== "driving") return;
     const next = Math.max(0, Math.min(TAXI_LANES - 1, this.lane + direction)) as TaxiLane;
     if (next === this.lane) return;
     this.lane = next;
     this.callbacks.onSound("move");
   }
 
-  answer(index: number) {
-    if (!this.questionOpen || !this.activeStop) return;
-    const question = this.activeQuestion;
-    if (!question) return;
-    const correct = index === question.correctAnswer;
-    const fare = taxiFareFor(this.rules, correct);
-    this.fares += fare.score;
-    this.mistakes += fare.mistakes;
+  /** Arriving at the place the passenger named completes the fare. */
+  private completeFare() {
+    if (!this.activeStop) return;
+    const stop = this.activeStop;
+    const seconds = Math.max(0, this.time - this.fareStartedAt);
+    const payout = farePayout({ seconds, combo: this.combo });
+    this.fares += payout.total;
     this.delivered += 1;
-    this.answeredStop.add(this.activeStop.id);
-    this.questionOpen = false;
+    this.combo += 1;
     this.activeStop = null;
-    this.activeQuestion = null;
-    this.callbacks.onQuestion(null);
-    this.callbacks.onSound(correct ? "success" : "miss");
+    this.activeDestinationAt = 0;
+    this.fareSeconds = 0;
+    this.callbacks.onSound("success");
+    const place = ROUTE_STAGES[stop.destination];
     this.say(
-      correct ? "إجابة صحيحة. الأجرة مدفوعة والراكب وصل." : "الإجابة ظهرت. الراكب وصل، والأجرة لم تُدفع هذه المرة.",
-      correct ? "Right answer: the fare is paid and the passenger arrived." : "The right answer is shown. The passenger arrived, but no fare this time.",
+      `وصلت ${place.nameAr}. +${payout.total} جنيه${this.combo > 1 ? ` · تركيبة ×${this.combo}` : ""}`,
+      `Arrived at ${place.nameEn}. +${payout.total}${this.combo > 1 ? ` · combo x${this.combo}` : ""}`,
     );
+    const running = rideScore({ fares: this.fares, travelled: this.travelled, hearts: this.hearts });
+    if (running > this.best) {
+      this.best = running;
+      try {
+        window.localStorage.setItem("zikr.taxi.best", String(running));
+      } catch {
+        // storage can be blocked; the run still counts for this session
+      }
+    }
+    this.callbacks.onFare({ seconds, combo: this.combo, best: this.best });
     this.pushHud(true);
     this.checkOutcome();
   }
@@ -275,11 +325,14 @@ export class TaxiRideEngine {
     const now = performance.now();
     if (!force && now - this.lastHud < 180) return;
     this.lastHud = now;
+    if (this.activeStop) {
+      this.callbacks.onFare({ seconds: Math.max(0, this.time - this.fareStartedAt), combo: this.combo, best: this.best });
+    }
     this.callbacks.onHud({
       score: rideScore({ fares: this.fares, travelled: this.travelled, hearts: this.hearts }),
       collectibles: this.delivered,
       distance: Math.floor(this.travelled),
-      combo: this.delivered,
+      combo: this.combo,
       level: this.district + 1,
       completed: this.outcome === "won",
       mistakes: this.mistakes,
@@ -296,18 +349,17 @@ export class TaxiRideEngine {
     });
     if (outcome === "driving" || this.outcome !== "driving") return;
     this.outcome = outcome;
-    this.questionOpen = false;
-    this.callbacks.onQuestion(null);
     const hud: WorldHud = {
       score: rideScore({ fares: this.fares, travelled: this.travelled, hearts: this.hearts }),
       collectibles: this.delivered,
       distance: Math.floor(this.travelled),
-      combo: this.delivered,
+      combo: this.combo,
       level: this.district + 1,
       completed: outcome === "won",
       mistakes: this.mistakes,
       timeSeconds: Math.floor(this.time),
     };
+    this.stars = starsFor({ score: hud.score, plan: this.plan });
     this.callbacks.onHud(hud);
     this.callbacks.onSound(outcome === "won" ? "success" : "miss");
     this.say(
@@ -354,7 +406,7 @@ export class TaxiRideEngine {
     if (this.invulnerable > 0) this.invulnerable = Math.max(0, this.invulnerable - dt);
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 2.4);
 
-    if (this.outcome === "driving" && !this.questionOpen) {
+    if (this.outcome === "driving") {
       const stage = rideStage(this.travelled / this.plan.goalDistance, this.plan);
       if (stage !== this.stage) {
         this.stage = stage;
@@ -364,13 +416,14 @@ export class TaxiRideEngine {
       const speed = rideSpeed(this.plan, stage);
       this.travelled += speed * dt;
 
-      const district = rideDistrict(this.travelled / this.plan.goalDistance);
+      const district = stageAt(this.travelled, this.plan);
       if (district !== this.district) {
         this.district = district;
-        const meta = getKidsLevelMeta("alexandria-taxi", this.difficulty, district);
-        this.callbacks.onDistrict(this.isEnglish ? meta.titleEn : meta.titleAr, district);
+        const stage = ROUTE_STAGES[district];
+        this.callbacks.onDistrict(this.isEnglish ? stage.nameEn : stage.nameAr, district);
       }
       this.checkStops();
+      this.checkArrival();
       this.checkHazards();
       this.pushHud();
     }
@@ -396,16 +449,23 @@ export class TaxiRideEngine {
         car.route = this.travelled + 170 + Math.random() * 90;
         car.lane = Math.floor(Math.random() * TAXI_LANES) as TaxiLane;
         car.speed = rideSpeed(this.plan, this.stage) * (0.5 + Math.random() * 0.3);
+        car.passed = false;
         car.mesh.position.set(laneCentre(car.lane), 0, -(car.route - this.travelled));
       }
       if (Math.abs(z) < 2.3 && car.lane === this.lane && this.invulnerable <= 0) this.hit("car");
+      // A close pass: the car slips by in the next lane without a touch.
+      if (!car.passed && z > 0 && Math.abs(car.lane - this.lane) === 1 && this.outcome === "driving") {
+        car.passed = true;
+        this.fares += CLOSE_PASS_BONUS;
+        this.callbacks.onSound("move");
+      }
     }
 
     for (const stop of this.stops) {
       const group = this.passengerGroups.get(stop.id);
       if (!group) continue;
       const z = -(stop.at - this.travelled);
-      const gone = this.answeredStop.has(stop.id);
+      const gone = this.servedStop.has(stop.id);
       group.visible = !gone && z < 22 && z > -46 && this.outcome === "driving";
       if (!group.visible) continue;
       group.position.set(stop.lane === 2 ? 6.2 : -6.2, Math.sin(this.time * 2.6 + stop.id) * 0.04, z);
@@ -424,9 +484,19 @@ export class TaxiRideEngine {
     this.updateCamera(dt);
   }
 
+  /**
+   * The fare a passenger asked for ends at their landmark, not at the bumper:
+   * the clock stops when the taxi reaches the place they named.
+   */
+  private checkArrival() {
+    if (!this.activeStop) return;
+    if (this.travelled < this.activeDestinationAt - 6) return;
+    this.completeFare();
+  }
+
   private checkStops() {
     for (const stop of this.stops) {
-      if (this.answeredStop.has(stop.id) || this.missedStop.has(stop.id)) continue;
+      if (this.servedStop.has(stop.id) || this.missedStop.has(stop.id)) continue;
       const gap = stop.at - this.travelled;
       if (gap < 0 && gap > -12) this.missedStop.add(stop.id);
       if (Math.abs(gap) > 2.6) continue;
@@ -437,18 +507,15 @@ export class TaxiRideEngine {
   }
 
   private boardPassenger(stop: PassengerStop) {
-    const question = this.questions[this.stops.indexOf(stop) % Math.max(1, this.questions.length)];
-    if (!question) {
-      this.answeredStop.add(stop.id);
-      this.delivered += 1;
-      return;
-    }
     this.activeStop = stop;
-    this.activeQuestion = question;
-    this.questionOpen = true;
+    this.activeDestinationAt = stop.destinationAt;
+    this.fareStartedAt = this.time;
     this.callbacks.onSound("success");
-    this.say("راكب معك. أجب عن سؤال الطريق.", "A passenger is aboard. Answer the road question.");
-    this.callbacks.onQuestion(question);
+    const place = ROUTE_STAGES[stop.destination];
+    this.say(
+      `${place.askAr}: ${place.nameAr}`,
+      `${place.askEn}: ${place.nameEn}`,
+    );
   }
 
   private checkHazards() {
@@ -463,6 +530,7 @@ export class TaxiRideEngine {
 
   private hit(kind: string) {
     this.hearts -= 1;
+    this.combo = 0;
     this.callbacks.onLives(this.hearts);
     this.invulnerable = 1.4;
     this.shake = 1;
@@ -477,11 +545,11 @@ export class TaxiRideEngine {
 
   private updateCamera(dt: number) {
     const shakeX = this.shake > 0 ? (Math.random() - 0.5) * this.shake * 0.35 : 0;
-    const targetX = this.taxiX * 0.55 + shakeX;
+    const targetX = this.taxiX * 0.8 + shakeX;
     this.camera.position.x += (targetX - this.camera.position.x) * Math.min(1, dt * 6);
     this.camera.position.y = 5.1 + Math.sin(this.time * 1.6) * 0.05;
     this.camera.position.z = 11.2;
-    this.camera.lookAt(this.taxiX * 0.35, 0.7, -21);
+    this.camera.lookAt(this.taxiX * 0.6, 0.7, -21);
   }
 
   private render() {
@@ -500,11 +568,14 @@ export class TaxiRideEngine {
     this.stage = 0;
     this.district = 0;
     this.outcome = "driving";
-    this.questionOpen = false;
     this.activeStop = null;
-    this.answeredStop.clear();
+    this.activeDestinationAt = 0;
+    this.servedStop.clear();
     this.missedStop.clear();
     this.time = 0;
+    this.combo = 0;
+    this.fareSeconds = 0;
+    this.fareStartedAt = 0;
     this.callbacks.onLives(this.hearts);
     for (const [id, group] of this.passengerGroups) {
       group.visible = false;
