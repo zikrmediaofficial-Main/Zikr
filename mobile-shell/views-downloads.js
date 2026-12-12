@@ -157,8 +157,8 @@ export async function downloadsScreen(nav) {
         }
         <p class="meta" style="margin-top:var(--s3)">${
           isAr()
-            ? "التنزيل من المصدر مباشرة إلى جهازك، ويُكمل من حيث توقف لو أغلقت التطبيق."
-            : "Downloaded from the source straight to your device; it resumes where it stopped if you close the app."
+            ? "التلاوات ليست داخل التطبيق: كل سورة تُنزَّل من مصدرها عند طلبك، ويُكمل التنزيل من حيث توقف لو أغلقت التطبيق."
+            : "The recordings are not inside the app: each surah is downloaded from its source when you ask, and it resumes where it stopped if you close the app."
         }</p>
         <label class="row between" style="margin-top:var(--s4);gap:var(--s3)">
           <span class="lead" style="margin:0">${isAr() ? "على الواي فاي فقط" : "Wifi only"}</span>
