@@ -1334,6 +1334,10 @@ footer {
    ───────────────────────────────────────────────────────────────────────── */
 
 .admin-surface {
+  /* Muted text on the admin's paper. The reading palette's --ink-faint measures 4.05:1 on
+     --paper-sunk cards, under the 4.5:1 floor; inside the admin it is darkened until it clears
+     the floor on both paper and sunk paper (5.0:1 and 4.6:1). The public site keeps its own. */
+  --ink-faint: #55635b;
   --admin-ok: #0b5f46;
   --admin-warn: #7a4e00;
   --admin-danger: #992222;
