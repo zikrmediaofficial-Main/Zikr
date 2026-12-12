@@ -6,7 +6,20 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
  * one place holds "who this project can publish as" for every platform.
  */
 export const TIKTOK_PROVIDER = "tiktok";
-export const TIKTOK_REQUIRED_SCOPES = ["user.info.basic", "video.publish"] as const;
+/**
+ * What the connect flow asks TikTok for: the identity behind the link.
+ *
+ * It used to ask for video.publish in the same breath, before any TikTok
+ * publisher existed to use it. A review looks at what the app asks for against
+ * what the demo shows, so the request is now exactly what the product does:
+ * Login Kit and the profile. video.publish comes back with the publisher, and a
+ * reconnect then asks for it.
+ */
+export const TIKTOK_LOGIN_SCOPES = ["user.info.basic"] as const;
+/** What a publish needs on top of the login scope. Not requested until one exists. */
+export const TIKTOK_PUBLISH_SCOPES = ["video.publish"] as const;
+export const TIKTOK_REQUIRED_SCOPES = TIKTOK_LOGIN_SCOPES;
+export const TIKTOK_PUBLISH_REQUIRED_SCOPES = ["user.info.basic", "video.publish"] as const;
 
 export type TikTokCredential = {
   refreshToken: string;
@@ -26,7 +39,7 @@ type StoredRow = {
 
 export function hasTikTokPublishScopes(scopes: readonly string[]): boolean {
   const granted = new Set(scopes.map((scope) => scope.trim()));
-  return TIKTOK_REQUIRED_SCOPES.every((scope) => granted.has(scope));
+  return TIKTOK_PUBLISH_REQUIRED_SCOPES.every((scope) => granted.has(scope));
 }
 
 export function parseTikTokScopeList(value: unknown): string[] {
@@ -59,8 +72,12 @@ export async function saveTikTokCredential(
   if (!connectedBy.trim()) throw new Error("TikTok credentials require the authenticated admin ID.");
   if (!credential.refreshToken.trim()) throw new Error("TikTok returned no refresh token.");
   if (!credential.openId.trim()) throw new Error("TikTok returned no open id.");
-  if (!hasTikTokPublishScopes(credential.grantedScopes)) {
-    throw new Error("TikTok did not grant user.info.basic and video.publish; the connection is not usable for publishing.");
+  const granted = new Set(credential.grantedScopes.map((scope) => scope.trim()));
+  const missingLogin = TIKTOK_LOGIN_SCOPES.filter((scope) => !granted.has(scope));
+  if (missingLogin.length) {
+    throw new Error(
+      "TikTok did not grant " + missingLogin.join(", ") + "; without the profile scope the link is not a connection.",
+    );
   }
   const now = new Date().toISOString();
   await supabaseServerAdminRequest("/rest/v1/youtube_oauth_credentials?on_conflict=provider", {

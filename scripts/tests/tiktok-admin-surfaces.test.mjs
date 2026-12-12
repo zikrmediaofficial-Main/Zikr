@@ -173,5 +173,37 @@ check(
   `${SOCIAL_CLIENT}: a raw count is rendered again, so it prints 0 before the response lands`,
 );
 
+
+// 6. The app asks TikTok for exactly what the product does. It used to request
+//    video.publish beside the login scope before any TikTok publisher existed,
+//    which puts a permission on an app review that no demo can show. The connect
+//    flow now asks for the profile scope only, a login-only credential is a
+//    complete connection rather than a degraded one, and the publish scopes wait
+//    for the publisher that will use them.
+const CREDENTIALS = "src/features/social/services/tiktok-oauth-credentials.ts";
+const CONNECT_ROUTE = "src/app/api/admin/social/tiktok/connect/route.ts";
+const credentials = read(CREDENTIALS);
+const connectRoute = read(CONNECT_ROUTE);
+check(
+  /export const TIKTOK_LOGIN_SCOPES = \["user\.info\.basic"\] as const;/.test(credentials),
+  `${CREDENTIALS}: the login scope list must be user.info.basic alone`,
+);
+check(
+  connectRoute.includes("TIKTOK_LOGIN_SCOPES") && !connectRoute.includes("TIKTOK_REQUIRED_SCOPES"),
+  `${CONNECT_ROUTE}: the authorize URL must ask for the login scope list, not the publish one`,
+);
+check(
+  /export const TIKTOK_REQUIRED_SCOPES = \["user\.info\.basic"\] as const;/.test(connection),
+  `${TIKTOK_CONNECTION}: a credential with the profile scope is a complete connection`,
+);
+check(
+  credentials.includes("missingLogin") && !credentials.includes("did not grant user.info.basic and video.publish"),
+  `${CREDENTIALS}: saving a connection must not demand a publish scope the flow never asks for`,
+);
+check(
+  socialClient.includes("user.info.basic") && socialClient.includes("صلاحية واحدة") && !socialClient.includes("الربط يمنح صلاحيتين"),
+  `${SOCIAL_CLIENT}: the TikTok card must describe the one scope the link actually asks for`,
+);
+
 assert.deepEqual(failures, [], `social control room:\n  ${failures.join("\n  ")}`);
 console.log("tiktok-admin-surfaces: three faces, per-platform state, one honest delete dialog, no empty slots");
