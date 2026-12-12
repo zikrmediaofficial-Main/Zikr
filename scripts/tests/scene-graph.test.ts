@@ -3,7 +3,9 @@ import {
   assembleComposition,
   linkScenes,
   sceneStandsAloneAndInComposition,
+  publishCompositionWhole,
   scenesForSubject,
+  suggestPublishMode,
   type Scene,
 } from "../../src/features/videos/services/scene-graph";
 
@@ -79,3 +81,47 @@ assert.deepEqual(unpublished.sceneIds, []);
 assert.equal(unpublished.stoppedBecause, "start scene is not published");
 
 console.log("scene-graph: scenes link by subject across registers, a composition is a path, and one scene can stand alone and belong to one");
+
+// Both paths are open: the same scene publishes alone, and a long composition of scenes that each
+// publish alone goes out whole as one work.
+const longScenes: Scene[] = [
+  scene({ id: "s1", kind: "story", register: "story", mood: "hopeful", durationSeconds: 16 }),
+  scene({ id: "s2", kind: "story", register: "story", mood: "hopeful", durationSeconds: 15 }),
+  scene({ id: "s3", kind: "story", register: "story", mood: "hopeful", durationSeconds: 18 }),
+  scene({ id: "s4", kind: "story", register: "story", mood: "hopeful", durationSeconds: 17 }),
+];
+const longComposition = assembleComposition(longScenes, { startSceneId: "s1", compositionId: "yunus-ep-1" });
+assert.equal(longComposition.sceneIds.length, 4);
+
+const published = publishCompositionWhole({
+  compositionId: "yunus-ep-1",
+  composition: longComposition,
+  scenes: longScenes,
+  publishedAt: "2026-12-12T01:00:00.000Z",
+});
+assert.equal(published.work.mode, "composition");
+assert.equal(published.work.sceneIds.length, 4);
+assert.equal(published.work.durationSeconds, 66);
+assert.deepEqual(published.stillAddressable, ["s1", "s2", "s3", "s4"]);
+assert.ok(published.scenes.every((s) => s.publishedAt !== null), "every scene keeps its own publication");
+assert.ok(published.scenes.every((s) => s.compositionIds.includes("yunus-ep-1")));
+
+// A composition may not go out whole while one of its scenes is unpublished: a film is not a
+// hiding place for a draft.
+assert.throws(
+  () =>
+    publishCompositionWhole({
+      compositionId: "bad",
+      composition: { sceneIds: ["s1", "draft-verse"], durationSeconds: 60 },
+      scenes: longScenes,
+      publishedAt: "2026-12-12T01:00:00.000Z",
+    }),
+  /unpublished scenes/,
+);
+
+// The choice is per video and follows the family, not a global policy.
+assert.equal(suggestPublishMode({ family: "story", sceneCount: 14, totalSeconds: 230 }).mode, "composition");
+assert.equal(suggestPublishMode({ family: "dhikr", sceneCount: 1, totalSeconds: 40 }).mode, "scene");
+assert.equal(suggestPublishMode({ family: "kids-story", sceneCount: 3, totalSeconds: 180 }).mode, "composition");
+
+console.log("scene-graph: one scene published alone, and a long composition published whole from scenes that are also published alone");

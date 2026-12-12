@@ -109,7 +109,12 @@ rather than by which section made it, and `assembleComposition` walks a path tha
 links run out instead of padding to a target length.
 
 A single dhikr scene of forty seconds is a complete video. A story episode of four minutes is a
-composition of fourteen scenes. Neither is the rule for the other.
+composition of fourteen scenes. Neither is the rule for the other, and **both are published**: a long
+film is a first-class published work, not a by-product of its scenes. `publishCompositionWhole`
+publishes the composition as one work while every scene inside it keeps its own publication and
+stays in the graph, and `suggestPublishMode` decides per video from the family and the scene count
+rather than from a global policy. A composition may not go out whole while any of its scenes is
+unpublished, because a film is not a hiding place for a draft.
 
 ## 5. The avatar and the character layer
 

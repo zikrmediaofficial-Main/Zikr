@@ -156,3 +156,82 @@ export function sceneStandsAloneAndInComposition(
     reRendered: false,
   };
 }
+
+/**
+ * Both paths are open, and the choice belongs to the content rather than to a policy.
+ *
+ * A short scene publishes as itself. A long film publishes as itself too, and the episodes that
+ * suit it, the prophets' series and the Layl programme, are published whole rather than dismantled
+ * into a feed. What makes that one model instead of two is that a published long video is a
+ * composition: it holds scene ids, its scenes stay addressable on their own, and they stay in the
+ * graph for related material to reach. One scene, several futures.
+ */
+
+export const SCENE_PUBLISH_MODES = ["scene", "composition"] as const;
+export type ScenePublishMode = (typeof SCENE_PUBLISH_MODES)[number];
+
+/** What actually goes out. A scene and a composition are both published works. */
+export type PublishedWork = {
+  id: string;
+  mode: ScenePublishMode;
+  /** For a scene, itself. For a composition, the ordered scenes it is made of. */
+  sceneIds: string[];
+  durationSeconds: number;
+  publishedAt: string;
+};
+
+/**
+ * The publish plan for a composition that is going out whole. The composition is published as one
+ * work, and every scene inside it is marked as belonging to it while keeping its own publication:
+ * the composition adds a way to watch the scenes together, it does not take their identity away.
+ */
+export function publishCompositionWhole(input: {
+  compositionId: string;
+  composition: { sceneIds: string[]; durationSeconds: number };
+  scenes: Scene[];
+  publishedAt: string;
+}): { work: PublishedWork; scenes: Scene[]; stillAddressable: string[] } {
+  const byId = new Map(input.scenes.map((scene) => [scene.id, scene]));
+  const unpublished = input.composition.sceneIds.filter((id) => {
+    const scene = byId.get(id);
+    return !scene || scene.publishedAt === null;
+  });
+  if (unpublished.length) {
+    throw new Error(`composition ${input.compositionId} contains unpublished scenes: ${unpublished.join(", ")}`);
+  }
+  const scenes = input.scenes.map((scene) =>
+    input.composition.sceneIds.includes(scene.id)
+      ? { ...scene, compositionIds: [...new Set([...scene.compositionIds, input.compositionId])] }
+      : scene,
+  );
+  return {
+    work: {
+      id: input.compositionId,
+      mode: "composition",
+      sceneIds: [...input.composition.sceneIds],
+      durationSeconds: input.composition.durationSeconds,
+      publishedAt: input.publishedAt,
+    },
+    scenes,
+    // A scene inside a published film is still its own published video, not a fragment of one.
+    stillAddressable: input.composition.sceneIds.filter((id) => byId.get(id)?.publishedAt !== null),
+  };
+}
+
+/** Whether a family should publish whole or scene by scene, decided per video and not globally. */
+export function suggestPublishMode(input: {
+  family: SceneKind;
+  sceneCount: number;
+  totalSeconds: number;
+}): { mode: ScenePublishMode; reason: string } {
+  if (input.family === "story" || input.family === "kids-story" || input.family === "narration") {
+    return {
+      mode: input.sceneCount >= 3 ? "composition" : "scene",
+      reason: "a narrative family is published whole when it has enough scenes to be an episode",
+    };
+  }
+  return {
+    mode: "scene",
+    reason: "a short form is complete on its own; publishing it whole would be the same video with a longer name",
+  };
+}
