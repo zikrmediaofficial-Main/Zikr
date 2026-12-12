@@ -65,7 +65,7 @@ To ensure the project works correctly on production (Vercel) and with Supabase, 
 4. In Supabase Auth URL Configuration, keep exactly these three entries and no Vercel aliases:
    - `com.zikr.app://auth/callback`
    - `http://localhost:3000/**`
-   - `https://zikrmediaofficial.vercel.app/auth/callback`
+   - `https://zikrmediaofficial.dpdns.org/auth/callback`
 
 ### Database
 Supabase SQL migrations are the single official database migration path for this project. All deployable SQL lives in `supabase/migrations`. The application does not use Drizzle or a direct PostgreSQL URL at runtime.
@@ -87,8 +87,8 @@ Add the following variables to your Vercel project settings:
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase Anon Key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Your Supabase Service Role Key (Keep Secret) |
-| `NEXT_PUBLIC_SITE_URL` | Locked production URL: `https://zikrmediaofficial.vercel.app` |
-| `AUTH_CALLBACK_URL` | Locked application callback: `https://zikrmediaofficial.vercel.app/auth/callback` |
+| `NEXT_PUBLIC_SITE_URL` | Locked production URL: `https://zikrmediaofficial.dpdns.org` |
+| `AUTH_CALLBACK_URL` | Locked application callback: `https://zikrmediaofficial.dpdns.org/auth/callback` |
 | `GEMINI_API_KEY` | Optional: For AI features |
 | `YOUTUBE_API_KEY` | Optional: For fetching YouTube data |
 | `YOUTUBE_CHANNEL_ID` | Optional: YouTube channel ID for the video feed |

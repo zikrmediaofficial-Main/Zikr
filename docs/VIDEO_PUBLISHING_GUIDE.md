@@ -117,7 +117,7 @@ Keep these values in Vercel Project → Settings → Environment Variables (Prod
 - Core: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 - Facebook OAuth: `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_GRAPH_API_VERSION=v26.0`. Set `FACEBOOK_PAGE_ID` when the connected Meta account manages more than one Page; it selects the intended Page.
 - YouTube: `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL_ID`.
-- Public app URLs: `NEXT_PUBLIC_SITE_URL=https://zikrmediaofficial.vercel.app`, `AUTH_CALLBACK_URL=https://zikrmediaofficial.vercel.app/auth/callback`, and the canonical `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- Public app URLs: `NEXT_PUBLIC_SITE_URL=https://zikrmediaofficial.dpdns.org`, `AUTH_CALLBACK_URL=https://zikrmediaofficial.dpdns.org/auth/callback`, and the canonical `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 
 Never prefix an app secret, service-role key, OAuth refresh token, or Page access token with `NEXT_PUBLIC_`.
 
@@ -150,7 +150,7 @@ Do **not** paste Meta App Secret, Google OAuth Client Secret, YouTube refresh to
 
 The Facebook callback must be registered in Meta Developers as:
 
-`https://zikrmediaofficial.vercel.app/api/admin/social/facebook/callback`
+`https://zikrmediaofficial.dpdns.org/api/admin/social/facebook/callback`
 
 After deploying, sign in with a ZIKR administrator, open `/admin/social`, and connect the intended Facebook Page and YouTube channel once. Grant the requested publishing/read scopes. If the Meta account manages multiple Pages, set `FACEBOOK_PAGE_ID` in Vercel before connecting so the callback cannot select the wrong Page. Do not manually copy access tokens into the database.
 
@@ -167,7 +167,7 @@ The live Supabase project has the private `video_likes` table and the `video_lik
 
 The production Google OAuth web client currently backs both the ZIKR Google sign-in configuration and the YouTube publishing connection. Its **Authorized redirect URIs** must contain both exact values:
 
-- YouTube publishing callback: `https://zikrmediaofficial.vercel.app/api/admin/social/youtube/callback`
+- YouTube publishing callback: `https://zikrmediaofficial.dpdns.org/api/admin/social/youtube/callback`
 - Supabase Google provider callback: `https://zqtssvlvmkzeeyqghqfk.supabase.co/auth/v1/callback`
 
 Do not substitute the application's post-login `/auth/callback` route for the Supabase provider callback. Google validates the redirect URI against the specific OAuth client ID used in the request; protocol, hostname, path, and trailing slash must match exactly. The YouTube worker uses the same `YOUTUBE_CLIENT_ID` during authorization and token exchange.
