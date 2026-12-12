@@ -392,7 +392,7 @@ export default async function ProfilePage({
         <h2 className="text-xl text-brand-gold">روابط سريعة</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { href: "/memorization", label: "خطط الحفظ" },
+            { href: "/wird/memorization", label: "خطط الحفظ" },
             { href: "/tasbeeh", label: "المسبحة الإلكترونية" },
             { href: "/prayer-times", label: "مواقيت الصلاة" },
             { href: "/competitions", label: "المسابقات" },

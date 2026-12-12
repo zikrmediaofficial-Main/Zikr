@@ -145,10 +145,10 @@
       "path": "/admin/search"
     },
     {
-      "path": "/admin/sections"
+      "path": "/admin/secrets"
     },
     {
-      "path": "/admin/secrets"
+      "path": "/admin/sections"
     },
     {
       "path": "/admin/security"
@@ -220,12 +220,6 @@
       "path": "/admin/video/voices"
     },
     {
-      "path": "/articles"
-    },
-    {
-      "path": "/articles/:slug"
-    },
-    {
       "path": "/audio"
     },
     {
@@ -247,6 +241,9 @@
       "path": "/battles/:slug"
     },
     {
+      "path": "/battles/conquests"
+    },
+    {
       "path": "/companions"
     },
     {
@@ -256,16 +253,7 @@
       "path": "/competitions"
     },
     {
-      "path": "/conquests"
-    },
-    {
-      "path": "/conquests/:slug"
-    },
-    {
       "path": "/contact"
-    },
-    {
-      "path": "/content/:slug"
     },
     {
       "path": "/data-deletion"
@@ -292,12 +280,6 @@
       "path": "/en/adhkar"
     },
     {
-      "path": "/en/articles"
-    },
-    {
-      "path": "/en/articles/:slug"
-    },
-    {
       "path": "/en/audio"
     },
     {
@@ -305,6 +287,9 @@
     },
     {
       "path": "/en/battles/:slug"
+    },
+    {
+      "path": "/en/battles/conquests"
     },
     {
       "path": "/en/companions"
@@ -316,16 +301,7 @@
       "path": "/en/competitions"
     },
     {
-      "path": "/en/conquests"
-    },
-    {
-      "path": "/en/conquests/:slug"
-    },
-    {
       "path": "/en/contact"
-    },
-    {
-      "path": "/en/content/:slug"
     },
     {
       "path": "/en/data-deletion"
@@ -406,7 +382,13 @@
       "path": "/en/library"
     },
     {
-      "path": "/en/memorization"
+      "path": "/en/library/:slug"
+    },
+    {
+      "path": "/en/library/knowledge"
+    },
+    {
+      "path": "/en/library/knowledge/:slug"
     },
     {
       "path": "/en/mushaf"
@@ -424,13 +406,7 @@
       "path": "/en/p/:slug"
     },
     {
-      "path": "/en/plans"
-    },
-    {
       "path": "/en/platform"
-    },
-    {
-      "path": "/en/poetry"
     },
     {
       "path": "/en/prayer-times"
@@ -517,6 +493,9 @@
       "path": "/en/tawasheeh"
     },
     {
+      "path": "/en/tawasheeh/poetry"
+    },
+    {
       "path": "/en/terms"
     },
     {
@@ -530,6 +509,12 @@
     },
     {
       "path": "/en/wird"
+    },
+    {
+      "path": "/en/wird/memorization"
+    },
+    {
+      "path": "/en/wird/plan"
     },
     {
       "path": "/en/youtube"
@@ -601,7 +586,13 @@
       "path": "/library"
     },
     {
-      "path": "/memorization"
+      "path": "/library/:slug"
+    },
+    {
+      "path": "/library/knowledge"
+    },
+    {
+      "path": "/library/knowledge/:slug"
     },
     {
       "path": "/mushaf"
@@ -619,13 +610,7 @@
       "path": "/p/:slug"
     },
     {
-      "path": "/plans"
-    },
-    {
       "path": "/platform"
-    },
-    {
-      "path": "/poetry"
     },
     {
       "path": "/prayer-times"
@@ -712,6 +697,9 @@
       "path": "/tawasheeh"
     },
     {
+      "path": "/tawasheeh/poetry"
+    },
+    {
       "path": "/terms"
     },
     {
@@ -725,6 +713,12 @@
     },
     {
       "path": "/wird"
+    },
+    {
+      "path": "/wird/memorization"
+    },
+    {
+      "path": "/wird/plan"
     },
     {
       "path": "/youtube"

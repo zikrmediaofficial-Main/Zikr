@@ -10,14 +10,19 @@ import {
   getBattles,
   getCanonicalBattleSlug,
 } from "@/features/battles/services/battles";
+import { getConquestBySlug, getConquests } from "@/features/conquests/services/conquests";
+import { ConquestDetail } from "@/features/conquests/components/conquest-detail";
 
 export const revalidate = 3600;
 
 export async function generateStaticParams() {
-  const battles = await getBattles();
-  return battles
-    .filter((battle) => battle.slug)
-    .map((battle) => ({ slug: battle.slug }));
+  // Conquest slugs are served here too, so they are prerendered with the
+  // battles instead of falling through to an on-demand render on every visit.
+  const [battles, conquests] = await Promise.all([getBattles(), getConquests()]);
+  return [
+    ...battles.filter((battle) => battle.slug).map((battle) => ({ slug: battle.slug })),
+    ...conquests.filter((conquest) => conquest.slug).map((conquest) => ({ slug: conquest.slug })),
+  ];
 }
 
 export async function generateMetadata({
@@ -28,6 +33,19 @@ export async function generateMetadata({
   const { slug } = await params;
   const canonicalSlug = getCanonicalBattleSlug(slug);
   const result = await getBattleBySlug(canonicalSlug);
+
+  // A conquest slug is served by this route now that the two sections are one.
+  if (!result) {
+    const conquest = await getConquestBySlug(slug);
+    return pageMetadata({
+      title: conquest?.conquest.name_ar ?? "فتح إسلامي",
+      description:
+        conquest?.conquest.description_ar?.slice(0, 160) ??
+        "بيانات ومحطات تعليمية عن حدث تاريخي من مكتبة ذِكر.",
+      path: `/battles/${slug}`,
+      noindex: !conquest,
+    });
+  }
 
   return pageMetadata({
     title: result?.battle.name_ar ?? "غزوة",
@@ -64,7 +82,7 @@ export default async function BattleDetailPage({
   }
 
   const result = await getBattleBySlug(slug);
-  if (!result) notFound();
+  if (!result) return <ConquestDetail slug={slug} />;
 
   const { battle, events } = result;
   const locale = await getRequestLocale();

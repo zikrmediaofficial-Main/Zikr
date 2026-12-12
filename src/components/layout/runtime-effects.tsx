@@ -13,8 +13,8 @@ function adsAllowedOnPath(pathname: string | null): boolean {
   if (!pathname) return false;
   const normalizedPath = pathname.replace(/\/+$/, "");
   return (
-    normalizedPath.startsWith("/articles/") &&
-    normalizedPath.length > "/articles/".length
+    normalizedPath.startsWith("/library/") &&
+    normalizedPath.length > "/library/".length
   );
 }
 

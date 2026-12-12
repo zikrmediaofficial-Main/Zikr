@@ -48,19 +48,20 @@ const sectionLinks = [
   "/prophets",
   "/scholars",
   "/audio",
+  "/tawasheeh",
   "/occasions",
   "/ramadan",
   "/kids",
   "/sections",
-].map((href) =>
-  href === "/sections"
-    ? { href, ar: "دليل الأقسام", en: "All sections" }
-    : catalogLink(href),
-);
+].map((href) => {
+  if (href === "/sections") return { href, ar: "دليل الأقسام", en: "All sections" };
+  if (href === "/ramadan") return { href, ar: "رمضان", en: "Ramadan" };
+  return catalogLink(href);
+});
 
 const toolLinks = [
   "/prayer-times",
-  "/memorization",
+  "/wird",
   "/spiritual-ai",
   "/search",
   "/offline-library",
@@ -69,6 +70,7 @@ const toolLinks = [
 
 const supportLinks: FooterLink[] = [
   { href: "/about", ar: "عن المنصة", en: "About ZIKR" },
+  { href: "/knowledge", ar: "المنهجية", en: "Methodology" },
   { href: "/platform", ar: "دليل الاستخدام", en: "Platform guide" },
   { href: "/faq", ar: "الأسئلة الشائعة", en: "Frequently asked questions" },
   { href: "/contact", ar: "تواصل معنا", en: "Contact us" },

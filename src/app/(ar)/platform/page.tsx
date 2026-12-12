@@ -114,7 +114,7 @@ const sections = [
     id: "memorization",
     title: "قسم الحفظ",
     icon: Brain,
-    href: "/memorization",
+    href: "/wird/memorization",
     steps: [
       "اختر خطة حفظ مناسبة لمستواك.",
       "تدرّب يومياً مع أسئلة الاستذكار.",

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * The signed-in user's active plan, for the parent dashboard (audience=kids)
- * and any other surface that shows progress without rendering /plans.
+ * and any other surface that shows progress without rendering /wird/plan.
  */
 export async function GET(request: Request) {
   const unavailable = requireSupabaseAuth();

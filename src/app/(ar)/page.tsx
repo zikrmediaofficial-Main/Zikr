@@ -27,7 +27,7 @@ export const revalidate = false;
 const DAILY_TOOLS = [
   { href: '/wird', ar: 'الورد اليومي', en: 'Daily Wird', icon: 'Sun', text: 'خطة بسيطة للقراءة والذكر والاستمرارية.', textEn: 'Build a steady reading and remembrance routine.' },
   { href: '/qibla', ar: 'القبلة', en: 'Qibla', icon: 'Navigation', text: 'حدد اتجاه القبلة من جهازك.', textEn: 'Find the Qibla direction using your device.' },
-  { href: '/memorization', ar: 'الحفظ', en: 'Memorization', icon: 'Brain', text: 'قسّم الحفظ والمراجعة إلى جلسات قابلة للمتابعة.', textEn: 'Organize memorization and revision into trackable sessions.' },
+  { href: '/wird/memorization', ar: 'الحفظ', en: 'Memorization', icon: 'Brain', text: 'قسّم الحفظ والمراجعة إلى جلسات قابلة للمتابعة.', textEn: 'Organize memorization and revision into trackable sessions.' },
   { href: '/tasbeeh', ar: 'التسبيح', en: 'Tasbeeh', icon: 'CircleDot', text: 'عداد بسيط للذكر مع حفظ التقدم على جهازك.', textEn: 'A simple remembrance counter that keeps your progress on this device.' },
   { href: '/offline-library', ar: 'المكتبة بلا إنترنت', en: 'Offline Library', icon: 'Download', text: 'ارجع للمحتوى المحفوظ عند ضعف الاتصال.', textEn: 'Return to saved resources when your connection is limited.' },
 ] as const;
@@ -50,7 +50,7 @@ const GUIDED_PATHS = [
     icon: 'Sparkles',
   },
   {
-    href: '/memorization',
+    href: '/wird/memorization',
     ar: 'ابنِ خطة حفظ',
     en: 'Build a memorization plan',
     textAr: 'قسّم الحفظ والمراجعة إلى جلسات قصيرة يمكن متابعتها وتطويرها.',
@@ -127,7 +127,7 @@ export default async function HomePage() {
   const showQuickStart = homepageSetting?.showQuickStart !== false;
   const showJourneys = homepageSetting?.showJourneys !== false;
   const showGuidedPaths = homepageSetting?.showGuidedPaths !== false;
-  const showEditorialLibrary = homepageSetting?.showEditorialLibrary !== false && isSectionVisible('/articles');
+  const showEditorialLibrary = homepageSetting?.showEditorialLibrary !== false && isSectionVisible('/library');
   const showDailyTools = homepageSetting?.showDailyTools !== false;
   const showDailyVerse = homepageSetting?.showDailyVerse !== false && isSectionVisible('/quran');
   const showFeaturedVideos = isSectionVisible('/videos');
@@ -515,7 +515,7 @@ export default async function HomePage() {
                   {t(locale, "page.page.new-material-to-read-and-revisit")}
                 </h2>
               </div>
-              <Link href="/articles" className="text-sm text-brand-gold/65 hover:text-brand-gold">
+              <Link href="/library" className="text-sm text-brand-gold/65 hover:text-brand-gold">
                 {t(locale, "page.page.open-library")}
               </Link>
             </div>
@@ -524,7 +524,7 @@ export default async function HomePage() {
               {articles.slice(0, 9).map(article => (
                 <Link
                   key={article.slug}
-                  href={'/articles/' + article.slug}
+                  href={'/library/' + article.slug}
                   className="group rounded-2xl border border-brand-gold/12 bg-black/15 p-5 hover:border-brand-gold/35"
                   dir={dir}
                 >

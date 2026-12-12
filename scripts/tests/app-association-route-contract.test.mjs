@@ -62,7 +62,7 @@ assert.ok(assetLinks.includes("CURRENT_RELEASE_FINGERPRINT"));
 assert.ok(isForceStaticRoute(aasa), "iOS association route must be force-static");
 assert.ok(isForceStaticRoute(assetLinks), "Android association route must be force-static");
 
-const publicAppLinkPrefixes = ["/quran", "/hadith", "/articles", "/dua", "/stories", "/kids"];
+const publicAppLinkPrefixes = ["/quran", "/hadith", "/library", "/dua", "/stories", "/kids"];
 for (const prefix of publicAppLinkPrefixes) {
   assert.ok(aasa.includes(`{ '/': '${prefix}' }`), `iOS Universal Links must include the public route root ${prefix}`);
   assert.ok(aasa.includes(`{ '/': '${prefix}/*' }`), `iOS Universal Links must include nested public routes under ${prefix}`);

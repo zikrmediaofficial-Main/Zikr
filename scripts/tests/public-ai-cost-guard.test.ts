@@ -35,7 +35,7 @@ assert.notEqual(memorizationParams.p_bucket, poetryParams.p_bucket);
 assert.notEqual(memorizationParams.p_actor, buildMemorizationAiRateLimitParams('203.0.113.26', secret).p_actor);
 assert.throws(() => buildMemorizationAiRateLimitParams('203.0.113.25', ''));
 
-const memorizationAction = readFileSync('src/app/(ar)/memorization/actions.ts', 'utf8');
+const memorizationAction = readFileSync('src/app/(ar)/wird/memorization/actions.ts', 'utf8');
 const memorizationLimitIndex = memorizationAction.indexOf('consumeMemorizationAiRateLimit(clientAddress)');
 const audioGeminiIndex = memorizationAction.indexOf('generateGeminiFromAudio(');
 const textGeminiIndex = memorizationAction.indexOf('generateGeminiText(textFallbackPrompt');
@@ -46,7 +46,7 @@ assert.match(memorizationAction, /await headers\(\)/);
 assert.match(memorizationAction, /getTrustedClientAddress\(/);
 assert.match(memorizationAction, /MAX_MEMORIZATION_AUDIO_BYTES/);
 
-const voiceRecorder = readFileSync('src/app/(ar)/memorization/voice-recorder.tsx', 'utf8');
+const voiceRecorder = readFileSync('src/app/(ar)/wird/memorization/voice-recorder.tsx', 'utf8');
 assert.match(voiceRecorder, /recordingBytesRef/);
 assert.match(voiceRecorder, /recordingTooLargeRef/);
 assert.match(voiceRecorder, /MAX_MEMORIZATION_AUDIO_BYTES/);

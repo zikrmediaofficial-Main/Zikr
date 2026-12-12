@@ -52,7 +52,7 @@ if (!alias.includes("permanentRedirect('/dua')") && !alias.includes('permanentRe
 }
 
 const publicRoutes = [
-  "src/app/(ar)/articles/page.tsx",
+  "src/app/(ar)/library/page.tsx",
   "src/app/(ar)/stories/page.tsx",
   "src/app/(ar)/prophets/page.tsx",
   "src/app/(ar)/companions/page.tsx",

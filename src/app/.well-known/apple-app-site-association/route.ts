@@ -21,8 +21,8 @@ export function GET() {
         { '/': '/quran/*' },
         { '/': '/hadith' },
         { '/': '/hadith/*' },
-        { '/': '/articles' },
-        { '/': '/articles/*' },
+        { '/': '/library' },
+        { '/': '/library/*' },
         { '/': '/dua' },
         { '/': '/dua/*' },
         // Preserve Universal Links for the legacy plural alias that redirects to /dua.

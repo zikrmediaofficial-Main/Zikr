@@ -5,7 +5,6 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { useLanguage } from '@/components/layout/language-provider';
 import { QuranFullDownload } from '@/features/quran/components/quran-full-download';
 import {
   fetchOfflineManifest,
@@ -22,10 +21,10 @@ const SUPPLEMENTAL_ROUTE_URL = '/offline-content/v2/routes.json';
 const PUBLIC_LIBRARY_ROUTES = [
   '/', '/mushaf', '/quran', '/hadith', '/stories', '/adhkar', '/dua', '/duas',
   '/prayer-times', '/qibla', '/tasbeeh', '/audio', '/library', '/knowledge', '/sections',
-  '/prophets', '/companions', '/scholars', '/articles', '/videos', '/kids',
+  '/prophets', '/companions', '/scholars', '/library', '/videos', '/kids',
   '/kids/games', '/kids/adventures', '/kids/audio', '/kids/puzzle', '/kids/videos',
-  '/battles', '/conquests', '/tafsir', '/tawasheeh', '/radio', '/reciters',
-  '/poetry', '/memorization', '/wird', '/zakat', '/spiritual-ai',
+  '/battles', '/battles/conquests', '/tafsir', '/tawasheeh', '/radio', '/reciters',
+  '/tawasheeh/poetry', '/wird/memorization', '/wird', '/zakat', '/spiritual-ai',
   '/competitions', '/youtube', '/offline-library', '/about', '/contact',
   '/platform', '/faq', '/privacy', '/terms', '/editorial-policy',
 ] as const;
@@ -62,186 +61,6 @@ const DATASET_LABELS: Record<string, string> = {
   kids_game_levels: 'مستويات الألعاب',
   dua_categories: 'تصنيفات الأدعية',
 };
-
-const DATASET_LABELS_EN: Record<string, string> = {
-  surahs: 'Surahs',
-  ayahs: 'Verses',
-  tafsir: 'Tafsir',
-  hadith_books: 'Hadith books',
-  hadith: 'Hadith',
-  prophets: 'Prophets',
-  prophet_sections: 'Prophet story sections',
-  battles: 'Battles',
-  battle_events: 'Battle events',
-  conquests: 'Conquests',
-  conquest_events: 'Conquest events',
-  articles: 'Articles',
-  duas: 'Supplications',
-  kids: 'Kids content',
-  companions: 'Companions',
-  companion_stories: 'Companion stories',
-  scholars: 'Scholars',
-  stories: 'Additional stories',
-  article_categories: 'Article categories',
-  tawasheeh: 'Tawasheeh',
-  quran_reciters: 'Quran reciters',
-  quran_audio: 'Recitation clips',
-  kids_games: 'Kids games',
-  kids_game_levels: 'Game levels',
-  dua_categories: 'Supplication categories',
-};
-
-/**
- * The page copy follows the URL tree. The status lines are built at run time with counts
- * in them, so they live here as functions rather than being assembled from fragments.
- */
-const COPY = {
-  ar: {
-    numberLocale: 'ar-EG',
-    kicker: 'PWA · IndexedDB · Cache Storage · Sitemap',
-    title: 'مكتبة ذِكر الكاملة دون إنترنت',
-    intro:
-      'هذه ليست حزمة لجزء من الموقع فقط. تقوم المكتبة باكتشاف المحتوى العام من manifest المحلي، والـ routes الإضافية، وملف sitemap الفعلي، ثم تحفظ قواعد البيانات والصفحات العامة في دفعات صغيرة حتى لا تسقط العملية بسبب حد عدد الصفحات في طلب واحد.',
-    scanning: 'جاري فحص مكتبة ذِكر ومصادر المحتوى…',
-    discoveredAllFailed: 'تعذر اكتشاف كل الصفحات تلقائيًا؛ يمكنك إعادة المحاولة لتنزيل الحزمة الحالية.',
-    completeStatus: (cached: string) =>
-      `المكتبة مكتملة محليًا: ${cached} صفحة محفوظة وتم التحقق من قواعد البيانات.`,
-    partialStatus: (total: string) =>
-      `تم اكتشاف ${total} صفحة عامة. المكتبة تحتاج إلى تحديث أو استكمال.`,
-    version: 'الإصدار',
-    unavailable: 'غير متاح',
-    datasets: 'datasets',
-    totalRecords: 'إجمالي السجلات',
-    discoveredPages: 'الصفحات العامة المكتشفة',
-    progressLabel: 'تقدم تجهيز الصفحات',
-    progressAria: (percent: number) => `تقدم ${percent}%`,
-    routesLine: (cached: string, failed: string) => `${cached} صفحة محفوظة · ${failed} فشلت وتحتاج إعادة محاولة`,
-    quotaLine: (text: string) => `مساحة التخزين التقريبية: ${text}`,
-    activeBatch: (n: number) => `الدفعة الحالية: ${n}`,
-    datasetWord: 'Dataset',
-    recordsNote: 'سجل/سجلات محفوظة محليًا ضمن الحزمة الأساسية.',
-    includesTitle: 'ماذا تشمل المكتبة؟',
-    includesTextStrong: 'المحتوى النصي والبيانات:',
-    includesText:
-      ' القرآن والآيات، التفسير المتاح، كتب الحديث والأحاديث، قصص الأنبياء والصحابة، الغزوات والفتوحات وأحداثها، المقالات، الأدعية ومحتوى الأطفال، وكل datasets التي يوفرها manifest المحلي.',
-    includesPagesStrong: 'الصفحات العامة:',
-    includesPages:
-      ' صفحات الأقسام والتفاصيل العامة تُكتشف من sitemap ومن قوائم المسارات المحلية، لذلك لا تعتمد الحزمة على قائمة ثابتة قد تصبح قديمة بعد إضافة صفحة جديدة.',
-    excludesStrong: 'ما لا ننزله تلقائيًا:',
-    excludes:
-      ' ملفات الصوت والفيديو الخارجية الضخمة، وحسابات المستخدمين وبيانات الإدارة. الصفحات والبيانات الوصفية تظل متاحة عند انقطاع الشبكة، بينما البث الخارجي يحتاج اتصالًا.',
-    updateStrong: 'التحديث:',
-    update:
-      ' استخدم زر التحديث وأنت متصل لإعادة مزامنة البيانات والصفحات. العملية مقسمة إلى دفعات حتى تتعامل بأمان مع مكتبة كبيرة.',
-    quickTitle: 'الصفحات والبحث السريع',
-    hydrating: 'جاري تجهيز المكتبة الكاملة…',
-    hydrate: 'تحديث وتجهيز المكتبة كاملة',
-    clearing: 'جاري إفراغ التخزين…',
-    clear: 'إفراغ المكتبة المحلية',
-    storageNote: 'الحفظ يتم في IndexedDB وCache Storage، مع الاحتفاظ بالمفضلة وإعدادات المستخدم.',
-    failedDatasetsTitle: 'مجموعات بيانات تحتاج مراجعة',
-    failedRoutesTitle: 'صفحات تحتاج إعادة محاولة',
-    clearingStatus: 'جاري إفراغ المكتبة المحلية مع الإبقاء على الإعدادات والمفضلة…',
-    clearedStatus: 'تم إفراغ مكتبة الأوفلاين. اضغط «تحديث وتجهيز المكتبة كاملة» لإعادة تنزيل أحدث نسخة.',
-    clearFailed: 'تعذر إفراغ المكتبة المحلية بالكامل. أعد المحاولة بعد إغلاق الصفحات المفتوحة.',
-    offline: 'اتصل بالإنترنت أولًا لتنزيل أحدث نسخة كاملة من مكتبة ذِكر.',
-    downloading: 'جاري تنزيل قواعد البيانات وتجهيز كل الصفحات العامة في حزمة واحدة قابلة للتحقق…',
-    routeProgress: (cached: string, total: string) => `تجهيز الصفحات دون اتصال: ${cached} / ${total} صفحة…`,
-    bundleFailed: 'تعذر تنزيل الحزمة الأساسية. تحقق من الاتصال وملفات manifest ثم أعد المحاولة.',
-    fullyComplete: (routes: string, records: string, datasets: string, persistent: boolean) =>
-      `اكتملت المكتبة بالكامل: ${routes} صفحة عامة و${records} سجل من ${datasets} مجموعات بيانات. ${persistent ? 'تم طلب حفظ التخزين بصورة دائمة من المتصفح.' : 'قد يحذف المتصفح بعض الملفات عند ضغط مساحة التخزين.'}`,
-    datasetsFailed: (names: string) => `مجموعات البيانات التي فشلت: ${names}.`,
-    datasetsComplete: 'اكتملت مجموعات البيانات.',
-    routesFailed: (count: string) => `صفحات لم تُحفظ: ${count}.`,
-    routesSaved: 'تم حفظ جميع الصفحات.',
-    routesUnverified: 'لم يكتمل التحقق من تخزين الصفحات.',
-    incomplete: (datasetMessage: string, routeMessage: string) =>
-      `المكتبة غير مكتملة بعد. ${datasetMessage} ${routeMessage} أعد المحاولة بعد مراجعة الاتصال ومساحة التخزين.`,
-    hydrateFailed:
-      'حدث خطأ أثناء تجهيز المكتبة. لم يتم تسجيل الحزمة كمكتملة؛ أعد المحاولة بعد التأكد من الاتصال ومساحة التخزين.',
-    listSeparator: '، ',
-  },
-  en: {
-    numberLocale: 'en-US',
-    kicker: 'PWA · IndexedDB · Cache Storage · Sitemap',
-    title: 'The whole ZIKR library, offline',
-    intro:
-      'This is not a bundle for one corner of the site. The library discovers public content from the local manifest, the supplemental routes and the real sitemap, then stores the datasets and public pages in small batches so the download does not fail on a per-request page limit.',
-    scanning: 'Checking the ZIKR library and its content sources…',
-    discoveredAllFailed: 'Some pages could not be discovered automatically. You can retry to download the current bundle.',
-    completeStatus: (cached: string) =>
-      `The library is complete on this device: ${cached} pages stored and the datasets verified.`,
-    partialStatus: (total: string) =>
-      `${total} public pages were discovered. The library needs an update or a refresh.`,
-    version: 'Version',
-    unavailable: 'Not available',
-    datasets: 'datasets',
-    totalRecords: 'Total records',
-    discoveredPages: 'Public pages discovered',
-    progressLabel: 'Pages prepared',
-    progressAria: (percent: number) => `Progress ${percent}%`,
-    routesLine: (cached: string, failed: string) => `${cached} pages stored · ${failed} failed and need a retry`,
-    quotaLine: (text: string) => `Approximate storage in use: ${text}`,
-    activeBatch: (n: number) => `Current batch: ${n}`,
-    datasetWord: 'Dataset',
-    recordsNote: 'records stored on this device as part of the base bundle.',
-    includesTitle: 'What the library covers',
-    includesTextStrong: 'Text content and data:',
-    includesText:
-      ' the Quran and its verses, the available tafsir, the hadith books and their hadith, the stories of the prophets and the companions, the battles and conquests and their events, the articles, the supplications and the kids content, and every dataset the local manifest provides.',
-    includesPagesStrong: 'Public pages:',
-    includesPages:
-      ' section and detail pages are discovered from the sitemap and the local route lists, so the bundle does not depend on a fixed list that goes stale as soon as a page is added.',
-    excludesStrong: 'What is not downloaded automatically:',
-    excludes:
-      ' large external audio and video files, user accounts and admin data. Pages and their metadata stay available when the network drops; external streaming still needs a connection.',
-    updateStrong: 'Updating:',
-    update:
-      ' use the update button while online to resync the data and the pages. The work runs in batches so a large library is handled safely.',
-    quickTitle: 'Pages and quick search',
-    hydrating: 'Preparing the full library…',
-    hydrate: 'Update and prepare the full library',
-    clearing: 'Clearing storage…',
-    clear: 'Clear the local library',
-    storageNote: 'Stored in IndexedDB and Cache Storage, keeping your favourites and settings.',
-    failedDatasetsTitle: 'Datasets that need a look',
-    failedRoutesTitle: 'Pages that need a retry',
-    clearingStatus: 'Clearing the local library and keeping your settings and favourites…',
-    clearedStatus: 'The offline library is cleared. Press "Update and prepare the full library" to download the latest copy again.',
-    clearFailed: 'The local library could not be cleared completely. Try again after closing the open pages.',
-    offline: 'Connect to the internet first to download the latest full copy of the ZIKR library.',
-    downloading: 'Downloading the datasets and preparing every public page in one verifiable bundle…',
-    routeProgress: (cached: string, total: string) => `Preparing pages for offline use: ${cached} / ${total} pages…`,
-    bundleFailed: 'The base bundle could not be downloaded. Check the connection and the manifest files, then try again.',
-    fullyComplete: (routes: string, records: string, datasets: string, persistent: boolean) =>
-      `The library is complete: ${routes} public pages and ${records} records from ${datasets} datasets. ${persistent ? 'The browser was asked to keep this storage permanently.' : 'The browser may remove some files if storage runs short.'}`,
-    datasetsFailed: (names: string) => `Datasets that failed: ${names}.`,
-    datasetsComplete: 'The datasets are complete.',
-    routesFailed: (count: string) => `Pages not stored: ${count}.`,
-    routesSaved: 'Every page was stored.',
-    routesUnverified: 'The page storage could not be verified completely.',
-    incomplete: (datasetMessage: string, routeMessage: string) =>
-      `The library is not complete yet. ${datasetMessage} ${routeMessage} Try again after checking the connection and the storage space.`,
-    hydrateFailed:
-      'Something failed while preparing the library. The bundle was not recorded as complete; try again after checking the connection and the storage space.',
-    listSeparator: ', ',
-  },
-} as const;
-
-const QUICK_LINKS = {
-  ar: [
-    ['/mushaf', 'المصحف'], ['/quran', 'القرآن'], ['/hadith', 'الحديث'], ['/adhkar', 'الأذكار'],
-    ['/dua', 'الأدعية'], ['/prophets', 'الأنبياء'], ['/companions', 'الصحابة'], ['/scholars', 'العلماء'],
-    ['/articles', 'المقالات'], ['/stories', 'القصص'], ['/battles', 'الغزوات'], ['/conquests', 'الفتوحات'],
-    ['/kids', 'الأطفال'], ['/videos', 'الفيديوهات'], ['/tafsir', 'التفسير'], ['/reciters', 'القراء'],
-  ],
-  en: [
-    ['/mushaf', 'Mushaf'], ['/quran', 'Quran'], ['/hadith', 'Hadith'], ['/adhkar', 'Remembrance'],
-    ['/dua', 'Supplications'], ['/prophets', 'Prophets'], ['/companions', 'Companions'], ['/scholars', 'Scholars'],
-    ['/articles', 'Articles'], ['/stories', 'Stories'], ['/battles', 'Battles'], ['/conquests', 'Conquests'],
-    ['/kids', 'Kids'], ['/videos', 'Videos'], ['/tafsir', 'Tafsir'], ['/reciters', 'Reciters'],
-  ],
-} as const;
 
 function normalizeRoute(value: string): string | null {
   try {
@@ -289,13 +108,9 @@ async function discoverSupplementalRoutes(): Promise<string[]> {
 }
 
 export default function OfflineLibraryClient() {
-  const { isEnglish } = useLanguage();
-  const copy = isEnglish ? COPY.en : COPY.ar;
-  const datasetLabels = isEnglish ? DATASET_LABELS_EN : DATASET_LABELS;
-  const number = (value: number) => value.toLocaleString(copy.numberLocale);
   const [manifest, setManifest] = useState<Manifest>(null);
   const [discoveredRoutes, setDiscoveredRoutes] = useState<string[]>([]);
-  const [status, setStatus] = useState<string>(COPY.ar.scanning);
+  const [status, setStatus] = useState('جاري فحص مكتبة ذِكر ومصادر المحتوى…');
   const [isHydrating, setIsHydrating] = useState(false);
   const [cachedRoutes, setCachedRoutes] = useState(0);
   const [failedRoutes, setFailedRoutes] = useState<string[]>([]);
@@ -303,14 +118,6 @@ export default function OfflineLibraryClient() {
   const [activeBatch, setActiveBatch] = useState(0);
   const [quota, setQuota] = useState<{ usage?: number; quota?: number }>({});
   const [isClearing, setIsClearing] = useState(false);
-
-  // The first status line is set before the reader's language is known on the server, so it
-  // follows the page copy once the page knows which tree it is in.
-  useEffect(() => {
-    setStatus((current) =>
-      current === COPY.ar.scanning || current === COPY.en.scanning ? copy.scanning : current,
-    );
-  }, [copy.scanning]);
 
   useEffect(() => {
     let mounted = true;
@@ -338,12 +145,12 @@ export default function OfflineLibraryClient() {
       setCachedRoutes(offlineStatus.cachedRoutes);
       setStatus(
         offlineStatus.complete
-          ? copy.completeStatus(offlineStatus.cachedRoutes.toLocaleString(copy.numberLocale))
-          : copy.partialStatus(routes.length.toLocaleString(copy.numberLocale))
+          ? `المكتبة مكتملة محليًا: ${offlineStatus.cachedRoutes.toLocaleString('ar-EG')} صفحة محفوظة وتم التحقق من قواعد البيانات.`
+          : `تم اكتشاف ${routes.length.toLocaleString('ar-EG')} صفحة عامة. المكتبة تحتاج إلى تحديث أو استكمال.`
       );
     }).catch(() => {
       if (!mounted) return;
-      setStatus(copy.discoveredAllFailed);
+      setStatus('تعذر اكتشاف كل الصفحات تلقائيًا؛ يمكنك إعادة المحاولة لتنزيل الحزمة الحالية.');
     });
 
     if ('storage' in navigator && 'estimate' in navigator.storage) {
@@ -354,7 +161,6 @@ export default function OfflineLibraryClient() {
     }
 
     return () => { mounted = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the discovery runs once per visit
   }, []);
 
   const datasets = manifest ? Object.entries(manifest.datasets) : [];
@@ -373,15 +179,15 @@ export default function OfflineLibraryClient() {
   const clearLibrary = async () => {
     if (isHydrating || isClearing) return;
     setIsClearing(true);
-    setStatus(copy.clearingStatus);
+    setStatus('جاري إفراغ المكتبة المحلية مع الإبقاء على الإعدادات والمفضلة…');
     try {
       await clearOfflineLibrary();
       setCachedRoutes(0);
       setFailedRoutes([]);
-      setStatus(copy.clearedStatus);
+      setStatus('تم إفراغ مكتبة الأوفلاين. اضغط «تحديث وتجهيز المكتبة كاملة» لإعادة تنزيل أحدث نسخة.');
     } catch (error) {
       console.warn('[OfflineLibrary] Clear failed', error);
-      setStatus(copy.clearFailed);
+      setStatus('تعذر إفراغ المكتبة المحلية بالكامل. أعد المحاولة بعد إغلاق الصفحات المفتوحة.');
     } finally {
       setIsClearing(false);
     }
@@ -389,7 +195,7 @@ export default function OfflineLibraryClient() {
 
   const hydrate = async () => {
     if (!navigator.onLine) {
-      setStatus(copy.offline);
+      setStatus('اتصل بالإنترنت أولًا لتنزيل أحدث نسخة كاملة من مكتبة ذِكر.');
       return;
     }
 
@@ -413,7 +219,7 @@ export default function OfflineLibraryClient() {
       }
 
       const routes = Array.from(new Set(discoveredRoutes));
-      setStatus(copy.downloading);
+      setStatus('جاري تنزيل قواعد البيانات وتجهيز كل الصفحات العامة في حزمة واحدة قابلة للتحقق…');
 
       const result = await hydrateOfflineContent({
         force: true,
@@ -423,16 +229,13 @@ export default function OfflineLibraryClient() {
           setCachedRoutes(progress.cachedRoutes);
           setFailedRoutes(progress.failedRoutes);
           setStatus(
-            copy.routeProgress(
-              progress.cachedRoutes.toLocaleString(copy.numberLocale),
-              progress.totalRoutes.toLocaleString(copy.numberLocale),
-            ),
+            `تجهيز الصفحات دون اتصال: ${progress.cachedRoutes.toLocaleString('ar-EG')} / ${progress.totalRoutes.toLocaleString('ar-EG')} صفحة…`,
           );
         },
       });
 
       if (!result) {
-        setStatus(copy.bundleFailed);
+        setStatus('تعذر تنزيل الحزمة الأساسية. تحقق من الاتصال وملفات manifest ثم أعد المحاولة.');
         return;
       }
 
@@ -446,27 +249,24 @@ export default function OfflineLibraryClient() {
 
       if (result.fullyComplete) {
         setStatus(
-          copy.fullyComplete(
-            result.cachedRoutes.toLocaleString(copy.numberLocale),
-            downloadedRecords.toLocaleString(copy.numberLocale),
-            Object.keys(result.manifest.datasets).length.toLocaleString(copy.numberLocale),
-            persistentStorage,
-          ),
+          `اكتملت المكتبة بالكامل: ${result.cachedRoutes.toLocaleString('ar-EG')} صفحة عامة و${downloadedRecords.toLocaleString('ar-EG')} سجل من ${Object.keys(result.manifest.datasets).length.toLocaleString('ar-EG')} مجموعات بيانات. ${persistentStorage ? 'تم طلب حفظ التخزين بصورة دائمة من المتصفح.' : 'قد يحذف المتصفح بعض الملفات عند ضغط مساحة التخزين.'}`,
         );
       } else {
         const datasetMessage = result.failedDatasets.length
-          ? copy.datasetsFailed(result.failedDatasets.join(copy.listSeparator))
-          : copy.datasetsComplete;
+          ? `مجموعات البيانات التي فشلت: ${result.failedDatasets.join('، ')}.`
+          : 'اكتملت مجموعات البيانات.';
         const routeMessage = result.failedRoutes.length
-          ? copy.routesFailed(result.failedRoutes.length.toLocaleString(copy.numberLocale))
+          ? `صفحات لم تُحفظ: ${result.failedRoutes.length.toLocaleString('ar-EG')}.`
           : result.routesComplete
-            ? copy.routesSaved
-            : copy.routesUnverified;
-        setStatus(copy.incomplete(datasetMessage, routeMessage));
+            ? 'تم حفظ جميع الصفحات.'
+            : 'لم يكتمل التحقق من تخزين الصفحات.';
+        setStatus(
+          `المكتبة غير مكتملة بعد. ${datasetMessage} ${routeMessage} أعد المحاولة بعد مراجعة الاتصال ومساحة التخزين.`,
+        );
       }
     } catch (error) {
       console.warn('[OfflineLibrary] Full offline refresh failed', error);
-      setStatus(copy.hydrateFailed);
+      setStatus('حدث خطأ أثناء تجهيز المكتبة. لم يتم تسجيل الحزمة كمكتملة؛ أعد المحاولة بعد التأكد من الاتصال ومساحة التخزين.');
     } finally {
       setActiveBatch(0);
       setIsHydrating(false);
@@ -479,11 +279,13 @@ export default function OfflineLibraryClient() {
   };
 
   return (
-    <Container className={`space-y-8 py-10 ${isEnglish ? 'text-left' : 'text-right'}`}>
+    <Container className="space-y-8 py-10 text-right">
       <section className="space-y-5">
-        <p className="text-sm font-medium tracking-wide text-brand-gold">{copy.kicker}</p>
-        <h1 className="text-4xl font-bold text-foreground">{copy.title}</h1>
-        <p className="max-w-4xl text-lg leading-9 text-muted-foreground">{copy.intro}</p>
+        <p className="text-sm font-medium tracking-wide text-brand-gold">PWA · IndexedDB · Cache Storage · Sitemap</p>
+        <h1 className="text-4xl font-bold text-foreground">مكتبة ذِكر الكاملة دون إنترنت</h1>
+        <p className="max-w-4xl text-lg leading-9 text-muted-foreground">
+          هذه ليست حزمة لجزء من الموقع فقط. تقوم المكتبة باكتشاف المحتوى العام من manifest المحلي، والـ routes الإضافية، وملف sitemap الفعلي، ثم تحفظ قواعد البيانات والصفحات العامة في دفعات صغيرة حتى لا تسقط العملية بسبب حد عدد الصفحات في طلب واحد.
+        </p>
       </section>
 
       {/* The whole Quran for one reciter, on the device. Alafasy is the baseline the owner
@@ -493,63 +295,66 @@ export default function OfflineLibraryClient() {
         reciterNameAr="مشاري راشد العفاسي"
         reciterNameEn="Mishary Rashid Alafasy"
         baseUrl="https://server8.mp3quran.net/afs"
-        isEnglish={isEnglish}
-        totalSizeLabel={isEnglish ? '1.6 GB' : '١٫٦ جيجابايت'}
+        isEnglish={false}
+        totalSizeLabel="١٫٦ جيجابايت"
       />
 
       <Card className="space-y-5 border-brand-gold/20 bg-brand-gold/5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div><p className="text-xs text-muted-foreground">{copy.version}</p><p className="mt-1 font-semibold text-brand-gold">{manifest?.version ?? copy.unavailable}</p></div>
-          <div><p className="text-xs text-muted-foreground">{copy.datasets}</p><p className="mt-1 text-2xl font-bold text-foreground">{number(datasets.length)}</p></div>
-          <div><p className="text-xs text-muted-foreground">{copy.totalRecords}</p><p className="mt-1 text-2xl font-bold text-foreground">{number(totalRecords)}</p></div>
-          <div><p className="text-xs text-muted-foreground">{copy.discoveredPages}</p><p className="mt-1 text-2xl font-bold text-foreground">{number(discoveredRoutes.length)}</p></div>
+          <div><p className="text-xs text-muted-foreground">الإصدار</p><p className="mt-1 font-semibold text-brand-gold">{manifest?.version ?? 'غير متاح'}</p></div>
+          <div><p className="text-xs text-muted-foreground">datasets</p><p className="mt-1 text-2xl font-bold text-foreground">{datasets.length.toLocaleString('ar-EG')}</p></div>
+          <div><p className="text-xs text-muted-foreground">إجمالي السجلات</p><p className="mt-1 text-2xl font-bold text-foreground">{totalRecords.toLocaleString('ar-EG')}</p></div>
+          <div><p className="text-xs text-muted-foreground">الصفحات العامة المكتشفة</p><p className="mt-1 text-2xl font-bold text-foreground">{discoveredRoutes.length.toLocaleString('ar-EG')}</p></div>
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">{copy.progressLabel}</span>
+            <span className="text-muted-foreground">تقدم تجهيز الصفحات</span>
             <span className="font-bold text-brand-gold">{completionPercent}%</span>
           </div>
-          <div className="h-3 overflow-hidden rounded-full bg-black/30" aria-label={copy.progressAria(completionPercent)}>
+          <div className="h-3 overflow-hidden rounded-full bg-black/30" aria-label={`تقدم ${completionPercent}%`}>
             <div className="h-full rounded-full bg-brand-gold transition-all" style={{ width: `${completionPercent}%` }} />
           </div>
-          <p className="text-xs text-muted-foreground">
-            {copy.routesLine(number(cachedRoutes), number(failedRoutes.length))}
-          </p>
+          <p className="text-xs text-muted-foreground">{cachedRoutes.toLocaleString('ar-EG')} صفحة محفوظة · {failedRoutes.length.toLocaleString('ar-EG')} فشلت وتحتاج إعادة محاولة</p>
         </div>
         <p className="leading-8 text-foreground">{status}</p>
-        {quotaText && <p className="text-xs text-muted-foreground">{copy.quotaLine(quotaText)}</p>}
-        {activeBatch > 0 && <p className="text-xs text-brand-gold">{copy.activeBatch(activeBatch)}</p>}
+        {quotaText && <p className="text-xs text-muted-foreground">مساحة التخزين التقريبية: {quotaText}</p>}
+        {activeBatch > 0 && <p className="text-xs text-brand-gold">الدفعة الحالية: {activeBatch}</p>}
       </Card>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {datasets.map(([name, item]) => (
           <Card key={name} className="space-y-2 border-brand-gold/10">
-            <p className="text-xs text-muted-foreground">{copy.datasetWord}</p>
-            <h2 className="font-semibold text-brand-gold">{datasetLabels[name] ?? name}</h2>
-            <p className="text-2xl font-bold text-foreground">{number(item.count)}</p>
-            <p className="text-xs leading-6 text-muted-foreground">{copy.recordsNote}</p>
+            <p className="text-xs text-muted-foreground">Dataset</p>
+            <h2 className="font-semibold text-brand-gold">{DATASET_LABELS[name] ?? name}</h2>
+            <p className="text-2xl font-bold text-foreground">{item.count.toLocaleString('ar-EG')}</p>
+            <p className="text-xs leading-6 text-muted-foreground">سجل/سجلات محفوظة محليًا ضمن الحزمة الأساسية.</p>
           </Card>
         ))}
       </section>
 
       <Card className="space-y-4 border-brand-gold/10">
-        <h2 className="text-2xl font-bold text-brand-gold">{copy.includesTitle}</h2>
+        <h2 className="text-2xl font-bold text-brand-gold">ماذا تشمل المكتبة؟</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-3 leading-8 text-muted-foreground">
-            <p><strong className="text-foreground">{copy.includesTextStrong}</strong>{copy.includesText}</p>
-            <p><strong className="text-foreground">{copy.includesPagesStrong}</strong>{copy.includesPages}</p>
+            <p><strong className="text-foreground">المحتوى النصي والبيانات:</strong> القرآن والآيات، التفسير المتاح، كتب الحديث والأحاديث، قصص الأنبياء والصحابة، الغزوات والفتوحات وأحداثها، المقالات، الأدعية ومحتوى الأطفال، وكل datasets التي يوفرها manifest المحلي.</p>
+            <p><strong className="text-foreground">الصفحات العامة:</strong> صفحات الأقسام والتفاصيل العامة تُكتشف من sitemap ومن قوائم المسارات المحلية، لذلك لا تعتمد الحزمة على قائمة ثابتة قد تصبح قديمة بعد إضافة صفحة جديدة.</p>
           </div>
           <div className="space-y-3 leading-8 text-muted-foreground">
-            <p><strong className="text-foreground">{copy.excludesStrong}</strong>{copy.excludes}</p>
-            <p><strong className="text-foreground">{copy.updateStrong}</strong>{copy.update}</p>
+            <p><strong className="text-foreground">ما لا ننزله تلقائيًا:</strong> ملفات الصوت والفيديو الخارجية الضخمة، وحسابات المستخدمين وبيانات الإدارة. الصفحات والبيانات الوصفية تظل متاحة عند انقطاع الشبكة، بينما البث الخارجي يحتاج اتصالًا.</p>
+            <p><strong className="text-foreground">التحديث:</strong> استخدم زر التحديث وأنت متصل لإعادة مزامنة البيانات والصفحات. العملية مقسمة إلى دفعات حتى تتعامل بأمان مع مكتبة كبيرة.</p>
           </div>
         </div>
       </Card>
 
       <Card className="space-y-5 border-brand-gold/10">
-        <h2 className="text-2xl font-bold text-brand-gold">{copy.quickTitle}</h2>
+        <h2 className="text-2xl font-bold text-brand-gold">الصفحات والبحث السريع</h2>
         <div className="flex flex-wrap gap-3">
-          {QUICK_LINKS[isEnglish ? 'en' : 'ar'].map(([href, label]) => (
+          {[
+            ['/mushaf', 'المصحف'], ['/quran', 'القرآن'], ['/hadith', 'الحديث'], ['/adhkar', 'الأذكار'],
+            ['/dua', 'الأدعية'], ['/prophets', 'الأنبياء'], ['/companions', 'الصحابة'], ['/scholars', 'العلماء'],
+            ['/library', 'المقالات'], ['/stories', 'القصص'], ['/battles', 'الغزوات'], ['/battles/conquests', 'الفتوحات'],
+            ['/kids', 'الأطفال'], ['/videos', 'الفيديوهات'], ['/tafsir', 'التفسير'], ['/reciters', 'القراء'],
+          ].map(([href, label]) => (
             <Link key={href} href={href} className="rounded-full border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">{label}</Link>
           ))}
         </div>
@@ -557,30 +362,30 @@ export default function OfflineLibraryClient() {
 
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={hydrate} disabled={isHydrating || isClearing}>
-          {isHydrating ? copy.hydrating : copy.hydrate}
+          {isHydrating ? 'جاري تجهيز المكتبة الكاملة…' : 'تحديث وتجهيز المكتبة كاملة'}
         </Button>
         <Button
           type="button"
           onClick={clearLibrary}
           disabled={isHydrating || isClearing}
-          className="border border-red-500/40 bg-transparent text-red-700 hover:bg-red-500/10"
+          className="border border-red-400/25 bg-transparent text-red-200 hover:bg-red-500/10"
         >
-          {isClearing ? copy.clearing : copy.clear}
+          {isClearing ? 'جاري إفراغ التخزين…' : 'إفراغ المكتبة المحلية'}
         </Button>
-        <span className="text-sm text-muted-foreground">{copy.storageNote}</span>
+        <span className="text-sm text-muted-foreground">الحفظ يتم في IndexedDB وCache Storage، مع الاحتفاظ بالمفضلة وإعدادات المستخدم.</span>
       </div>
 
       {failedDatasets.length > 0 && (
         <Card className="border-red-400/20">
-          <h2 className="text-lg font-semibold text-red-700">{copy.failedDatasetsTitle}</h2>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">{failedDatasets.join(copy.listSeparator)}</p>
+          <h2 className="text-lg font-semibold text-red-300">مجموعات بيانات تحتاج مراجعة</h2>
+          <p className="mt-3 text-sm leading-7 text-muted-foreground">{failedDatasets.join('، ')}</p>
         </Card>
       )}
 
       {failedRoutes.length > 0 && (
         <Card className="border-brand-gold/10">
-          <h2 className="text-lg font-semibold text-brand-gold">{copy.failedRoutesTitle}</h2>
-          <p className="mt-3 break-words text-sm leading-7 text-muted-foreground">{failedRoutes.slice(0, 30).join(copy.listSeparator)}{failedRoutes.length > 30 ? ' …' : ''}</p>
+          <h2 className="text-lg font-semibold text-brand-gold">صفحات تحتاج إعادة محاولة</h2>
+          <p className="mt-3 break-words text-sm leading-7 text-muted-foreground">{failedRoutes.slice(0, 30).join('، ')}{failedRoutes.length > 30 ? ' …' : ''}</p>
         </Card>
       )}
     </Container>

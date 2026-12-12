@@ -128,12 +128,12 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       ...stories.filter((story: Story) => (story.content?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS).map((story: Story) => route(`/stories/${story.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...articles
         .filter(article => (article.content?.trim().length ?? 0) >= MIN_INDEXABLE_EDITORIAL_CHARS)
-        .map(article => route(`/articles/${article.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
+        .map(article => route(`/library/${article.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...prophets.map((prophet: Prophet) => route(`/prophets/${prophet.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...duas.filter((dua: Dua) => (dua.textAr?.trim().length ?? 0) >= 80 && !DUA_CANONICAL_SLUG[dua.slug]).map((dua: Dua) => route(`/dua/${dua.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...battles.map((battle: SlugRow) => route(`/battles/${battle.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...companions.map((companion: SlugRow) => route(`/companions/${companion.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
-      ...conquests.map((conquest: SlugRow) => route(`/conquests/${conquest.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...conquests.map((conquest: SlugRow) => route(`/battles/${conquest.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...(competitions.length > 0 ? [route("/competitions", { changeFrequency: "weekly", priority: 0.6 })] : []),
       ...publicContent
         // Scheduled content is not published yet, and a lastmod in the future is

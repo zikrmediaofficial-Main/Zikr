@@ -7,7 +7,7 @@ assert.match(service, /type: "content"/);
 assert.match(service, /href: "\/content\/" \+ item\.slug/);
 assert.match(service, /mapPublicSearchRows\(rows\)/);
 
-const contentRoute = readFileSync("src/app/(ar)/content/[slug]/page.tsx", "utf8");
+const contentRoute = readFileSync("src/app/(ar)/library/knowledge/[slug]/page.tsx", "utf8");
 assert.match(contentRoute, /getPublicContentBySlug/);
 
 console.log("Public search content-library mapping and fallback contracts passed.");

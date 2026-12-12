@@ -36,7 +36,7 @@ const UTILITY_CONTENT: Record<string, {
       { title: 'الخصوصية', text: 'العداد لا يحتاج إلى بيانات شخصية. وأي سجل شخصي للورد ينبغي أن يعامل كمعلومة خاصة يمكن للمستخدم حذفها أو عدم مشاركتها.' },
     ],
   },
-  '/memorization': {
+  '/wird/memorization': {
     heading: 'منهج حفظ القرآن والمراجعة',
     intro: 'الحفظ المستمر يحتاج إلى تكرار ومراجعة وقياس واقعي للتقدم. أدوات ذِكرٌ تساعد على تنظيم الخطة وتسجيل الجلسات، لكنها لا تستبدل تصحيح التلاوة على يد معلم مؤهل.',
     blocks: [
@@ -155,7 +155,7 @@ const UTILITY_CONTENT_EN: Record<string, UtilityContentPage> = {
       { title: "Privacy by design", text: "A counter does not need personal data. Any private record of a daily wird should remain under the user's control and should not be shared without a clear reason." },
     ],
   },
-  "/memorization": {
+  "/wird/memorization": {
     heading: "Quran memorization and review method",
     intro: "Sustainable memorization depends on repetition, review and realistic progress. ZIKR's tools can organize sessions and track a plan, but they do not replace correction of recitation by a qualified teacher.",
     blocks: [

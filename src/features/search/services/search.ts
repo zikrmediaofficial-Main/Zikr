@@ -167,7 +167,7 @@ async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> 
         labelAr: "مقال",
         title: item.title,
         subtitle: item.summary || item.author || "مقال تعليمي من مكتبة ذِكر",
-        href: `/articles/${item.slug}`,
+        href: `/library/${item.slug}`,
       });
       if (results.filter((r) => r.type === "article").length >= MAX_RESULTS_PER_TYPE) break;
     }
@@ -252,7 +252,7 @@ export async function globalSearch(query: string): Promise<PublicSearchResult[]>
           article.content ?? "",
           ...(article.tags ?? []),
         ].some((value) => normalizeArabicSearchText(value).includes(normalizeArabicSearchText(cleanQuery)));
-        return matches && !knownHrefs.has(`/articles/${article.slug}`);
+        return matches && !knownHrefs.has(`/library/${article.slug}`);
       })
       .slice(0, MAX_RESULTS_PER_TYPE)
       .map((article): PublicSearchResult => ({
@@ -261,7 +261,7 @@ export async function globalSearch(query: string): Promise<PublicSearchResult[]>
         labelAr: "مقال",
         title: article.title,
         subtitle: article.summary || article.author || "مقال تعليمي من مكتبة ذِكر",
-        href: `/articles/${article.slug}`,
+        href: `/library/${article.slug}`,
       }));
     const room = Math.max(0, 40 - verses.length - bundledArticles.length);
     return normalizeSurahRows([...verses, ...indexedResults.slice(0, room), ...bundledArticles]).slice(0, 40);

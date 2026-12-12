@@ -114,8 +114,11 @@ if (!publisher.includes("cancel-in-progress: false")) failures.push("social publ
 const adminSocial = read("src/app/api/admin/social/route.ts");
 const socialRunner = read("scripts/run-background-jobs.ts");
 const socialService = read("src/features/social/services/social-publishing.ts");
+// source-path-ok: asserts a retired route stays deleted, the path is meant to be absent
 if (existsSync("src/app/api/internal/video-processing/route.ts")) failures.push("retired /api/internal/video-processing endpoint must remain deleted");
+// source-path-ok: asserts a retired route stays deleted, the path is meant to be absent
 if (existsSync("src/app/api/internal/video-generation/daily/route.ts")) failures.push("retired /api/internal/video-generation/daily endpoint must remain deleted");
+// source-path-ok: asserts a retired route stays deleted, the path is meant to be absent
 if (existsSync("src/app/api/internal/youtube-sync/route.ts")) failures.push("retired /api/internal/youtube-sync endpoint must remain deleted");
 if (adminSocial.includes("SOCIAL_PUBLISHING_RETIRED") || !adminSocial.includes("dispatchGitHubWorkflow(\"publish-social.yml\"")) failures.push("admin social API must dispatch the controlled publisher and must not return HTTP 410");
 if (!publisher.includes("workflow_run:") || !publisher.includes("github.event.workflow_run.conclusion == 'success'")) failures.push("social publisher must run only after a successful video-generation workflow");

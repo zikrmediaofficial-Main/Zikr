@@ -441,7 +441,7 @@ export async function sendChatMessage(
         source: 'الورد اليومي محسوب من محرك خطط ZIKR على ٦٠٤ صفحة، وكل يوم مفتوح على صفحته.',
         kind: 'site',
         authority: 'site',
-        url: '/plans',
+        url: '/wird/plan',
       }],
       confidence: 'high',
       methodNote: METHOD_NOTE,

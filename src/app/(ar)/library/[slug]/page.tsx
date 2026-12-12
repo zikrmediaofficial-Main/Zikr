@@ -1,0 +1,301 @@
+import type { Metadata } from "next";
+import { serializeJsonLd } from "@/lib/json-ld";
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import { AdSenseSlot } from "@/components/layout/adsense-slot";
+import { getArticleBySlug } from "@/features/articles/services/articles";
+import { RelatedContent } from "@/components/content/related-content";
+import type { Article } from "@/features/articles/types/articles";
+import { pageMetadata, siteConfig } from "@/lib/site";
+import { estimateReadingMinutes, PUBLIC_CONTENT_THRESHOLDS, splitEditorialParagraphs } from "@/lib/content-quality";
+import { getRequestLocale } from "@/lib/i18n/server";
+import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
+
+export const dynamic = "force-dynamic";
+
+const MIN_PUBLIC_ARTICLE_CHARS = PUBLIC_CONTENT_THRESHOLDS.article;
+
+interface ArticleReference {
+  url: string;
+  title: string;
+  sourceType?: string;
+}
+
+function getArticleReferences(metadata: Article["metadata"], isEnglish: boolean): ArticleReference[] {
+  const references = metadata?.references;
+  if (!Array.isArray(references)) return [];
+
+  return references.flatMap(reference => {
+    if (!reference || typeof reference !== "object") return [];
+    const item = reference as Record<string, unknown>;
+    if (typeof item.url !== "string") return [];
+
+    try {
+      const parsed = new URL(item.url);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return [];
+      return [
+        {
+          url: parsed.toString(),
+          title:
+            isEnglish
+              ? "Open source for verification"
+              : typeof item.title_ar === "string" && item.title_ar.trim()
+                ? item.title_ar
+                : "فتح المصدر للتحقق",
+          sourceType:
+            !isEnglish && typeof item.source_type === "string" ? item.source_type : undefined,
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+}
+
+function getMetadataReferences(metadata: Article["metadata"], isEnglish: boolean): ArticleReference[] {
+  const sourceUrls = metadata?.source_urls;
+  if (!Array.isArray(sourceUrls)) return [];
+
+  return sourceUrls.flatMap(url => {
+    if (typeof url !== "string") return [];
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return [];
+      return [{ url: parsed.toString(), title: isEnglish ? "Source for verification" : "مصدر للتحقق" }];
+    } catch {
+      return [];
+    }
+  });
+}
+
+function dedupeReferences(references: ArticleReference[]) {
+  return Array.from(new Map(references.map(item => [item.url, item])).values());
+}
+
+const loadArticle = cache(
+  (slug: string, locale: "ar" | "en") => getArticleBySlug(slug, locale),
+);
+
+function hasSubstantialContent(
+  article: Article | null,
+): article is Article & { content: string } {
+  return Boolean(
+    article?.content?.trim() &&
+      article.content.trim().length >= MIN_PUBLIC_ARTICLE_CHARS,
+  );
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const locale = await getRequestLocale();
+  const article = await loadArticle(slug, locale);
+  const isEnglish = (article?.contentLocale ?? locale) === "en";
+
+  if (!article) {
+    return pageMetadata({
+      title: isEnglish ? "Article not found" : "المقال غير موجود",
+      description: isEnglish ? "The requested article was not found on ZIKR." : "لم يتم العثور على المقال المطلوب في منصة ذِكرٌ.",
+      path: `/library/${slug}`,
+      noindex: true,
+    });
+  }
+
+  const qualityApproved = hasSubstantialContent(article);
+  const metadata = pageMetadata({
+    title: article.title,
+    description: article.summary || `اقرأ مقال ${article.title} في منصة ذِكرٌ.`,
+    path: `/library/${article.slug}`,
+    noindex: !qualityApproved,
+  });
+
+  return {
+    ...metadata,
+    openGraph: {
+      ...metadata.openGraph,
+      type: "article",
+    },
+  };
+}
+
+export default async function ArticleDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const locale = await getRequestLocale();
+  const article = await loadArticle(slug, locale);
+
+  if (!hasSubstantialContent(article)) {
+    notFound();
+  }
+
+  const isEnglish = (article.contentLocale ?? locale) === "en";
+  const references = dedupeReferences([
+    ...getArticleReferences(article.metadata, isEnglish),
+    ...getMetadataReferences(article.metadata, isEnglish),
+  ]);
+  const content = article.content.trim();
+  const paragraphs = splitEditorialParagraphs(content);
+  const wordCount = content.split(/\s+/).filter(Boolean).length;
+  const readingMinutes = estimateReadingMinutes(content);
+  const publishedLabel = new Date(article.createdAt).toLocaleDateString(
+    isEnglish ? "en-GB" : "ar-EG",
+    { year: "numeric", month: "long", day: "numeric" },
+  );
+
+  const facts = [
+    isEnglish ? "Editorial article" : "مقالة تحريرية",
+    isEnglish ? `${readingMinutes} min read` : `${readingMinutes} دقيقة قراءة`,
+    isEnglish ? `${wordCount.toLocaleString("en-US")} words` : `${wordCount.toLocaleString("ar-EG")} كلمة`,
+    ...(references.length
+      ? [isEnglish ? `${references.length} sources` : `${references.length.toLocaleString("ar-EG")} مصدر`]
+      : []),
+    publishedLabel,
+  ];
+
+  return (
+    <DetailShell
+      groupId="know"
+      isEnglish={isEnglish}
+      sectionHref="/library"
+      sectionLabel={isEnglish ? "Articles" : "المقالات"}
+      title={article.title}
+      subtitle={article.summary}
+      facts={facts}
+    >
+      <div dir={isEnglish ? "ltr" : "rtl"} className="space-y-8">
+        {/* Legacy articles carry no contentLocale; their body is Arabic, so the English
+            reader still gets the notice instead of an unexplained Arabic page. */}
+        {locale === "en" && (article.contentLocale === "ar" || article.contentLocale == null) && (
+          <aside
+            className="rounded-2xl border border-brand-gold/30 bg-brand-gold/10 p-4 text-sm leading-7 text-brand-emeraldDeep/80"
+            role="status"
+          >
+            The English translation is not available yet. The original Arabic article is shown below.
+          </aside>
+        )}
+
+        {article.featuredImageUrl ? (
+          <div className="w-full overflow-hidden rounded-2xl border border-brand-gold/25">
+            <Image
+              src={article.featuredImageUrl}
+              width={1200}
+              height={630}
+              sizes="(max-width: 768px) 100vw, 896px"
+              alt={article.title}
+              className="h-auto w-full object-cover"
+              priority
+            />
+          </div>
+        ) : null}
+
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd({
+              "@context": "https://schema.org",
+              "@type": "Article",
+              headline: article.title,
+              description: article.summary || undefined,
+              datePublished: article.createdAt,
+              author: { "@type": "Organization", name: article.author || (isEnglish ? "ZIKR Editorial Team" : "فريق ذِكر") },
+              publisher: { "@type": "Organization", name: "ZIKR" },
+              mainEntityOfPage: `${siteConfig.url}/library/${article.slug}`,
+              keywords: article.tags?.join(", ") || undefined,
+            }),
+          }}
+        />
+
+        <DetailCard className="space-y-5">
+          <article
+            className="prose prose-stone max-w-none text-[1.0625rem] leading-9 text-brand-emeraldDeep/90 prose-headings:font-bold prose-headings:text-brand-emeraldDeep prose-strong:text-brand-emeraldDeep prose-a:text-[#8a6828] prose-a:underline prose-a:decoration-brand-gold/40 prose-a:underline-offset-4"
+            style={{ fontFamily: isEnglish ? undefined : "var(--font-noto-arabic), sans-serif" }}
+          >
+            {paragraphs.map((paragraph, index) => {
+              // The stored editorial body carries markdown headings ("## ...") that the
+              // paragraph splitter keeps as text. They render as real headings here so the
+              // reader never sees the hashes.
+              const heading = paragraph.trim().match(/^#{1,4}\s+(.+)$/);
+              if (heading) {
+                return (
+                  <h2
+                    key={`${article.slug}-heading-${index}`}
+                    className="mt-8 mb-3 text-xl font-bold text-brand-emeraldDeep first:mt-0"
+                  >
+                    {heading[1]}
+                  </h2>
+                );
+              }
+              return (
+                <p key={`${article.slug}-paragraph-${index}`} className="mb-6 last:mb-0">
+                  {paragraph}
+                </p>
+              );
+            })}
+          </article>
+        </DetailCard>
+
+        <aside className="rounded-2xl border border-brand-gold/20 bg-white/50 p-5 text-sm leading-7 text-brand-emeraldDeep/70">
+          {isEnglish
+            ? "This is an educational editorial page from the ZIKR team. When transmitting religious or historical information, we provide verification sources where possible. General articles are not personal fatwas or a substitute for qualified scholarly guidance."
+            : "هذه صفحة تحريرية تعليمية من فريق ذِكر. عند نقل نص شرعي أو معلومة تاريخية، نضع مصدر التحقق قدر الإمكان، ولا تُعد المقالات العامة فتوى شخصية أو بديلاً عن سؤال أهل العلم."}
+        </aside>
+
+        {references.length > 0 ? (
+          <section aria-labelledby="article-references">
+            <DetailCard className="space-y-4">
+              <h2 id="article-references" className="text-xl font-bold text-[#8a6828]">
+                {isEnglish ? "References and verification sources" : "المراجع ومصادر التحقق"}
+              </h2>
+              <ol className="space-y-3 text-sm leading-7 text-brand-emeraldDeep/80">
+                {references.map((reference, index) => (
+                  <li key={`${reference.url}-${index}`} className="flex gap-2">
+                    <span aria-hidden="true" className="mt-0.5 text-brand-gold">
+                      {index + 1}.
+                    </span>
+                    <span>
+                      <a
+                        href={reference.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#8a6828] underline decoration-brand-gold/50 underline-offset-4 hover:text-brand-emeraldDeep"
+                      >
+                        {reference.title}
+                      </a>
+                      {reference.sourceType ? (
+                        <span className="ms-2 text-brand-emeraldDeep/50">({reference.sourceType})</span>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </DetailCard>
+          </section>
+        ) : null}
+
+        <AdSenseSlot isEnglish={isEnglish} />
+
+        <RelatedContent type="article" slug={article.slug} isEnglish={isEnglish} tone="light" />
+
+        {article.tags && article.tags.length > 0 ? (
+          <div className="flex flex-wrap justify-center gap-2" aria-label={isEnglish ? "Article tags" : "وسوم المقال"}>
+            {article.tags.map(tag => (
+              <span
+                key={tag}
+                className="rounded-full border border-brand-gold/30 bg-brand-gold/10 px-3 py-1 text-sm text-[#8a6828]"
+              >
+                #{tag}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </DetailShell>
+  );
+}
