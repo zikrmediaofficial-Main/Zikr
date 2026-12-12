@@ -4068,10 +4068,17 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     ? await getOptionalFacebookPageCredentials()
     : null;
   throwIfVideoLeaseAborted(signal);
+  // A row that reaches one platform says why in its own metadata. Without this the
+  // claim-time default would expand it back to both and publish to a surface the
+  // operator had deliberately left out.
+  let facebookSkipReason: string | null = null;
   if (!shouldTargetFacebookVideo(content.aiProvider)) {
+    facebookSkipReason = "owner decision: template renders are not sent to Facebook";
     console.info(`[template-video] Facebook skipped for ${request.id}: template renders are not sent to Facebook (owner decision).`);
   } else if (facebookCredentials?.isEnabled && facebookCredentials.pageId && facebookCredentials.accessToken) {
     targets.push(content.videoFormat === "horizontal" ? "facebook" : "facebook_reels");
+  } else {
+    facebookSkipReason = "no enabled Facebook Page credential is stored, so the row carries YouTube only until the channel is configured";
   }
   if (!targets.length) return "not_required";
 
@@ -4132,6 +4139,9 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
       publicPath,
       videoFormat: content.videoFormat === "horizontal" ? "horizontal" : "vertical",
       sourceUrl: contentSourceUrl(request),
+      ...(queueTargets.some((platform) => platform.startsWith("facebook")) || !facebookSkipReason
+        ? {}
+        : { singlePlatformReason: facebookSkipReason }),
       authBlocked: false,
       attempts: 0,
       maxAttempts: 5,

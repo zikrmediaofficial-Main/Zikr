@@ -1309,8 +1309,13 @@ export async function processSocialPublishItem(
     return updated ? "failed" : "deferred";
   }
   const claimedPlatforms = expandTargetPlatformsForClaim(item.content_type, item.metadata ?? null, item.target_platforms ?? []);
+  // The expansion is the list this run publishes to, whether or not it added a
+  // platform. It used to be written into the item and then ignored: the publish
+  // path read targetValidation.platforms, computed before the expansion, so a row
+  // stored as youtube-only recorded "defaulted" in metadata and still published
+  // to YouTube alone. Eight films went out that way on 12 December.
+  item.target_platforms = claimedPlatforms.platforms;
   if (claimedPlatforms.defaulted) {
-    item.target_platforms = claimedPlatforms.platforms;
     item.metadata = {
       ...(item.metadata ?? {}),
       [TARGET_PLATFORMS_DEFAULTED_KEY]: {
@@ -1395,7 +1400,7 @@ export async function processSocialPublishItem(
     return updated ? "approval_blocked" : "deferred";
   }
 
-  const platforms = targetValidation.platforms;
+  const platforms = claimedPlatforms.platforms;
   if (platforms.length === 0) {
     const updated = await markQueueItem(item.id, "failed", { error_message: "No supported target platforms selected" }, claimLease);
     return updated ? "failed" : "deferred";
