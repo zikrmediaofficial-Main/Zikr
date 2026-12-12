@@ -50,6 +50,19 @@ type MetaPageResponse = {
   error?: { message?: string; code?: number };
 };
 
+/**
+ * Meta answers an exchange with a wrong app secret using code 1 and the message
+ * "Error validating client secret". Reporting that as a generic oauth_failed
+ * sent three separate diagnoses hunting through redirect URIs and permissions
+ * when the secret was the whole problem, so it gets its own status.
+ */
+function exchangeFailureStatus(error: { code?: number; message?: string } | undefined): string {
+  const message = typeof error?.message === "string" ? error.message : "";
+  if (error?.code === 1 || /client secret/i.test(message)) return "app_secret_invalid";
+  if (error?.code === 100) return "oauth_failed";
+  return "oauth_failed";
+}
+
 function graphBase(version: string) {
   return "https://graph.facebook.com/" + version;
 }
@@ -141,7 +154,9 @@ export async function GET(request: NextRequest) {
     shortTokenUrl.searchParams.set("code", code);
     const shortTokenResult = await graphGet<MetaTokenResponse>(shortTokenUrl);
     const shortToken = shortTokenResult.data.access_token;
-    if (!shortTokenResult.ok || !shortToken) return redirectResult("oauth_failed");
+    if (!shortTokenResult.ok || !shortToken) {
+      return redirectResult(exchangeFailureStatus(shortTokenResult.data.error));
+    }
 
     const longTokenUrl = new URL(base + "/oauth/access_token");
     longTokenUrl.searchParams.set("grant_type", "fb_exchange_token");
@@ -150,7 +165,9 @@ export async function GET(request: NextRequest) {
     longTokenUrl.searchParams.set("fb_exchange_token", shortToken);
     const longTokenResult = await graphGet<MetaTokenResponse>(longTokenUrl);
     const userToken = longTokenResult.data.access_token;
-    if (!longTokenResult.ok || !userToken) return redirectResult("oauth_failed");
+    if (!longTokenResult.ok || !userToken) {
+      return redirectResult(exchangeFailureStatus(longTokenResult.data.error));
+    }
 
     const permissionsUrl = new URL(base + "/me/permissions");
     permissionsUrl.searchParams.set("access_token", userToken);
