@@ -170,6 +170,37 @@ class MeshBuilder {
     this.indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
   }
 
+  /**
+   * A quad with its own corner UVs.
+   *
+   * `quad` takes one uv box and lays it over the corners in its own order, which
+   * is right for a picture pasted on a wall. It is wrong for a surface whose
+   * tile has to follow the surface: the carriageway runs tens of metres along
+   * the street and nine across it, so the two axes have to be given their own
+   * scales, corner by corner, or the tile is laid diagonally across the road and
+   * the asphalt smears into lengthwise streaks.
+   */
+  quadUVs(
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+    d: [number, number, number],
+    normal: [number, number, number],
+    ua: [number, number],
+    ub: [number, number],
+    uc: [number, number],
+    ud: [number, number],
+    color = 0xffffff,
+  ): void {
+    const base = this.positions.length / 3;
+    for (const p of [a, b, c, d]) this.positions.push(p[0], p[1], p[2]);
+    for (let i = 0; i < 4; i += 1) this.normals.push(normal[0], normal[1], normal[2]);
+    this.uvs.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1], ud[0], ud[1]);
+    const tint = new THREE.Color(color);
+    for (let i = 0; i < 4; i += 1) this.colors.push(tint.r, tint.g, tint.b);
+    this.indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  }
+
   /** A quad whose winding is fixed up to face the way its normal points. */
   face(
     a: [number, number, number],
@@ -373,8 +404,10 @@ export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CitySce
   context.fillRect(0, 0, 4, 256);
   const skyTexture = new THREE.CanvasTexture(skyCanvas);
   skyTexture.colorSpace = THREE.SRGBColorSpace;
+  // Inside the ride's far plane (340 m), or the sky is clipped away and the
+  // top of every frame is the renderer's clear colour.
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(420, 20, 12),
+    new THREE.SphereGeometry(300, 20, 12),
     new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false, depthWrite: false }),
   );
   root.add(sky);
@@ -902,7 +935,20 @@ export function buildDistrictChunk(
     // A hair of height per edge keeps two overlapping junction quads from
     // fighting over the same depth.
     const y = (e.id % 5) * 0.002;
-    road.quad([p0.x, y, p0.z], [p1.x, y, p1.z], [p2.x, y, p2.z], [p3.x, y, p3.z], [0, 1, 0], [0, 0, 1, v]);
+    // u crosses the carriageway once, v runs along it a tile every 9 m. The
+    // corners are given their UVs one by one because p0 and p1 are the two
+    // sides of the road at the same end, not a corner and its opposite.
+    road.quadUVs(
+      [p0.x, y, p0.z],
+      [p1.x, y, p1.z],
+      [p2.x, y, p2.z],
+      [p3.x, y, p3.z],
+      [0, 1, 0],
+      [0, 0],
+      [1, 0],
+      [1, v],
+      [0, v],
+    );
   }
   if (!road.empty) {
     // The carriageway texture repeats every 9 m along the edge, so the centre
@@ -1094,6 +1140,61 @@ export function buildDistrictChunk(
     return true;
   };
 
+  // Every carriageway in the city, rasterised at 2 m, so a building is never
+  // put on a road. A lot is laid along one street and has depth; at a junction
+  // that depth reaches across the next street, and a wall standing in the
+  // carriageway is a wall the taxi drives into. Blocks that would cover a road
+  // are simply not built, which is also what opens up a junction.
+  const MASK = 2;
+  const maskPad = 0.8;
+  const blocked = new Set<number>();
+  const cellKey = (gx: number, gz: number): number => gx * 8192 + gz;
+  for (const e of graph.edges) {
+    const a = graph.nodes[e.a];
+    const b = graph.nodes[e.b];
+    const reach = ROAD_WIDTH[e.street] / 2 + maskPad + 28;
+    if (
+      Math.max(a.x, b.x) < district.box.x0 - reach ||
+      Math.min(a.x, b.x) > district.box.x1 + reach ||
+      Math.max(a.z, b.z) < district.box.z0 - reach ||
+      Math.min(a.z, b.z) > district.box.z1 + reach
+    ) {
+      continue;
+    }
+    const half = ROAD_WIDTH[e.street] / 2 + maskPad;
+    const steps = Math.max(1, Math.ceil(e.length / (MASK * 0.5)));
+    const radius = Math.ceil(half / MASK);
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      const gx = Math.floor(x / MASK);
+      const gz = Math.floor(z / MASK);
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        for (let dz = -radius; dz <= radius; dz += 1) {
+          const cx = (gx + dx + 0.5) * MASK;
+          const cz = (gz + dz + 0.5) * MASK;
+          if (Math.hypot(cx - x, cz - z) <= half) blocked.add(cellKey(gx + dx, gz + dz));
+        }
+      }
+    }
+  }
+  /** True when any part of a lot's footprint would stand on a carriageway. */
+  const onRoad = (cx: number, cz: number, w: number, d: number, rot: number): boolean => {
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    for (let i = -2; i <= 2; i += 1) {
+      for (let j = -2; j <= 2; j += 1) {
+        const lx = (i * w) / 5;
+        const lz = (j * d) / 5;
+        const px = cx + lx * cos - lz * sin;
+        const pz = cz + lx * sin + lz * cos;
+        if (blocked.has(cellKey(Math.floor(px / MASK), Math.floor(pz / MASK)))) return true;
+      }
+    }
+    return false;
+  };
+
   // A building on both sides of every street: that is what makes a canyon
   // rather than a field with blocks in it.
   for (const e of edges) {
@@ -1116,7 +1217,8 @@ export function buildDistrictChunk(
         const inside =
           cx > district.box.x0 + 2 && cx < district.box.x1 - 2 && cz > district.box.z0 + 2 && cz < district.box.z1 - 2;
         const offCoast = district.box.z0 !== 0 || cz > coastZ(cx) + 6;
-        if (inside && offCoast && claim(cx, cz, frontage, depth)) {
+        const rot = -Math.atan2(uz, ux);
+        if (inside && offCoast && !onRoad(cx, cz, frontage, depth, rot) && claim(cx, cz, frontage, depth)) {
           lots.push({ x: cx, z: cz, w: frontage, d: depth, h, rot: Math.atan2(uz, ux), fx: -nx * side, fz: -nz * side });
         }
         along += frontage + 1.4;

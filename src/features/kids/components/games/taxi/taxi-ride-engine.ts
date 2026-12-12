@@ -8,7 +8,6 @@ import {
   farePayout,
   getRidePlan,
   hazardsFor,
-  laneCentre,
   passengerStops,
   rideOutcome,
   rideScore,
@@ -20,7 +19,7 @@ import {
   type PassengerStop,
   type RidePlan,
 } from "@/lib/games/taxi-ride";
-import { ROUTE_STAGES, stageAt } from "@/lib/games/taxi-ride";
+import { stageAt } from "@/lib/games/taxi-ride";
 import {
   createCarModel,
   createHazardModel,
@@ -29,7 +28,16 @@ import {
   createShadowTexture,
   createTaxiModel,
 } from "@/features/kids/components/games/taxi/taxi-art";
-import { createScenery, type Scenery } from "@/features/kids/components/games/taxi/taxi-scenery";
+import {
+  buildCityGraph,
+  CITY_DISTRICTS,
+  routeBetween,
+  type CityGraph,
+  type DistrictId,
+  type Route,
+} from "@/features/kids/components/games/taxi/city-graph";
+import { createCityScenery, type CityScenery } from "@/features/kids/components/games/taxi/city-scene";
+import { RoutePath } from "@/features/kids/components/games/taxi/taxi-drive";
 import type { WorldHud } from "@/features/kids/components/games/world-game-stage";
 
 export type RideCallbacks = {
@@ -53,6 +61,65 @@ type EngineOptions = {
 
 type TrafficCar = { mesh: THREE.Mesh; lane: TaxiLane; route: number; speed: number; passed: boolean };
 
+/** Carriageway width in metres, by the class of street the point is on. */
+function widthOfStreet(street: string): number {
+  return street === "corniche" ? 21 : street === "artery" ? 14 : 9;
+}
+
+/**
+ * The shift's route: a drive through the real city, not down one straight
+ * road. Each leg ends at the node of the next district that is furthest from
+ * where the taxi stands, so the drive crosses districts and turns at their
+ * junctions instead of running along one street forever.
+ */
+const TOUR: DistrictId[] = [
+  "anfushi",
+  "manshiya",
+  "raml",
+  "komeldikka",
+  "shatbi",
+  "stanley",
+  "sidibishr",
+  "montazah",
+];
+
+export function tourRoute(graph: CityGraph, metres: number): Route {
+  let from = graph.districtNodes[TOUR[0]][0];
+  const nodes: number[] = [from];
+  const edges: number[] = [];
+  let total = 0;
+  let leg = 1;
+  let guard = 0;
+  while (total < metres && guard < 60) {
+    guard += 1;
+    const target = TOUR[leg % TOUR.length];
+    const candidates = graph.districtNodes[target];
+    const here = graph.nodes[from];
+    let best = candidates[0];
+    let bestGap = -1;
+    for (const id of candidates) {
+      const node = graph.nodes[id];
+      const gap = Math.hypot(node.x - here.x, node.z - here.z);
+      if (gap > bestGap) {
+        bestGap = gap;
+        best = id;
+      }
+    }
+    const found = best === from ? null : routeBetween(graph, from, best);
+    if (!found || found.metres < 20) {
+      leg += 1;
+      continue;
+    }
+    nodes.pop();
+    nodes.push(...found.nodes);
+    edges.push(...found.edges);
+    total += found.metres;
+    from = nodes[nodes.length - 1];
+    leg += 1;
+  }
+  return { nodes, edges, metres: total };
+}
+
 const CAR_COLOURS = [0xd9d3c4, 0x8fb7a6, 0xb8875f, 0x6f8fb0, 0xc9a6a6, 0xa8b7c9];
 
 /**
@@ -69,7 +136,9 @@ export class TaxiRideEngine {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
-  private scenery: Scenery;
+  private readonly graph: CityGraph;
+  private readonly route: RoutePath;
+  private city: CityScenery;
   private taxi = new THREE.Group();
   private taxiShadow: THREE.Mesh;
   private cars: TrafficCar[] = [];
@@ -146,13 +215,18 @@ export class TaxiRideEngine {
     this.camera.position.set(0, 5.1, 11.2);
     this.camera.lookAt(0, 0.6, -20);
 
-    this.scene.add(new THREE.HemisphereLight(0xfff3d6, 0x6b5a3e, 1.15));
-    const sun = new THREE.DirectionalLight(0xfff0c8, 1.5);
-    sun.position.set(12, 22, 8);
-    this.scene.add(sun);
+    // The city brings its own sky and its own two lights, tuned to the street:
+    // a warm sun, a cool fill and a bounce off the sea. Lighting the scene
+    // twice here is what turned the asphalt pale and flattened the facades.
+    this.renderer.setClearColor(0xdad2bf, 1);
 
     this.shadowTexture = createShadowTexture();
-    this.scenery = createScenery(this.scene, this.plan, this.quality);
+    // The world is the city: the streets the player sees are the streets the
+    // taxi drives, so the route is walked on the same graph the scenery is
+    // built from.
+    this.graph = buildCityGraph();
+    this.route = new RoutePath(this.graph, tourRoute(this.graph, this.plan.goalDistance + 120));
+    this.city = createCityScenery(this.scene, this.graph);
 
     this.taxi = createTaxiModel();
     this.taxi.position.set(0, 0, 0);
@@ -178,8 +252,8 @@ export class TaxiRideEngine {
         this.travelled = Math.max(0, Math.min(0.999, progress)) * this.plan.goalDistance;
         this.district = stageAt(this.travelled, this.plan);
         this.stage = rideStage(this.travelled / this.plan.goalDistance, this.plan);
-        const place = ROUTE_STAGES[this.district];
-        this.callbacks.onDistrict(this.isEnglish ? place.nameEn : place.nameAr, this.district);
+        const place = this.districtName(this.travelled);
+        this.callbacks.onDistrict(this.isEnglish ? place.en : place.ar, this.district);
       };
       (window as unknown as { __taxiStats?: () => unknown }).__taxiStats = () => ({
         calls: this.renderer.info.render.calls,
@@ -237,7 +311,9 @@ export class TaxiRideEngine {
       car.route = initial
         ? this.travelled + 70 + i * 42 + Math.random() * 20
         : this.travelled + 150 + Math.random() * 90;
-      car.mesh.position.set(laneCentre(car.lane), 0, -(car.route - this.travelled));
+      const spot = this.route.at(car.route, this.laneOffset(car.lane, car.route));
+      car.mesh.position.set(spot.x, 0, spot.z);
+      car.mesh.rotation.y = spot.heading + Math.PI;
     }
   }
 
@@ -302,10 +378,10 @@ export class TaxiRideEngine {
     this.activeDestinationAt = 0;
     this.fareSeconds = 0;
     this.callbacks.onSound("success");
-    const place = ROUTE_STAGES[stop.destination];
+    const place = this.districtName(stop.destinationAt);
     this.say(
-      `وصلت ${place.nameAr}. +${payout.total} جنيه${this.combo > 1 ? ` · تركيبة ×${this.combo}` : ""}`,
-      `Arrived at ${place.nameEn}. +${payout.total}${this.combo > 1 ? ` · combo x${this.combo}` : ""}`,
+      `وصلت ${place.ar}. +${payout.total} جنيه${this.combo > 1 ? ` · تركيبة ×${this.combo}` : ""}`,
+      `Arrived at ${place.en}. +${payout.total}${this.combo > 1 ? ` · combo x${this.combo}` : ""}`,
     );
     const running = rideScore({ fares: this.fares, travelled: this.travelled, hearts: this.hearts });
     if (running > this.best) {
@@ -419,8 +495,8 @@ export class TaxiRideEngine {
       const district = stageAt(this.travelled, this.plan);
       if (district !== this.district) {
         this.district = district;
-        const stage = ROUTE_STAGES[district];
-        this.callbacks.onDistrict(this.isEnglish ? stage.nameEn : stage.nameAr, district);
+        const place = this.districtName(this.travelled);
+        this.callbacks.onDistrict(this.isEnglish ? place.en : place.ar, district);
       }
       this.checkStops();
       this.checkArrival();
@@ -428,12 +504,19 @@ export class TaxiRideEngine {
       this.pushHud();
     }
 
-    // Taxi eases into its lane instead of snapping between lanes.
-    const target = laneCentre(this.lane);
+    // The taxi eases across to its lane, and the lane is an offset from the
+    // centre of the street it is on, so a nine-metre downtown street and the
+    // twenty-one metre Corniche both keep the car between the kerbs.
+    const here = this.route.at(this.travelled);
+    const width = widthOfStreet(this.graph.edges[here.edge]?.street ?? "street");
+    const target = (this.lane - 1) * Math.min(3.4, width / 2 - 2.2);
     this.taxiX += (target - this.taxiX) * Math.min(1, dt * 9);
-    this.taxi.position.x = this.taxiX;
+    const cursor = this.route.at(this.travelled, this.taxiX);
+    this.taxi.position.set(cursor.x, 0, cursor.z);
+    this.taxi.rotation.y = cursor.heading + Math.PI;
     this.taxi.rotation.z = (target - this.taxiX) * 0.06;
-    this.taxiShadow.position.x = this.taxiX;
+    this.taxiShadow.position.set(cursor.x, 0.02, cursor.z);
+    this.taxiShadow.rotation.y = cursor.heading;
 
     // Traffic keeps its own pace on the route.
     const visibleCars = this.trafficCount();
@@ -443,18 +526,22 @@ export class TaxiRideEngine {
       car.mesh.visible = visible;
       if (!visible) continue;
       car.route += car.speed * dt;
-      const z = -(car.route - this.travelled);
-      car.mesh.position.set(laneCentre(car.lane), 0, z);
-      if (z > 26) {
+      const gap = car.route - this.travelled;
+      const spot = this.route.at(car.route, this.laneOffset(car.lane, car.route));
+      car.mesh.position.set(spot.x, 0, spot.z);
+      car.mesh.rotation.y = spot.heading + Math.PI;
+      if (gap < -26) {
         car.route = this.travelled + 170 + Math.random() * 90;
         car.lane = Math.floor(Math.random() * TAXI_LANES) as TaxiLane;
         car.speed = rideSpeed(this.plan, this.stage) * (0.5 + Math.random() * 0.3);
         car.passed = false;
-        car.mesh.position.set(laneCentre(car.lane), 0, -(car.route - this.travelled));
+        const again = this.route.at(car.route, this.laneOffset(car.lane, car.route));
+        car.mesh.position.set(again.x, 0, again.z);
+        car.mesh.rotation.y = again.heading + Math.PI;
       }
-      if (Math.abs(z) < 2.3 && car.lane === this.lane && this.invulnerable <= 0) this.hit("car");
+      if (Math.abs(gap) < 2.6 && car.lane === this.lane && this.invulnerable <= 0) this.hit("car");
       // A close pass: the car slips by in the next lane without a touch.
-      if (!car.passed && z > 0 && Math.abs(car.lane - this.lane) === 1 && this.outcome === "driving") {
+      if (!car.passed && gap < 0 && gap > -9 && Math.abs(car.lane - this.lane) === 1 && this.outcome === "driving") {
         car.passed = true;
         this.fares += CLOSE_PASS_BONUS;
         this.callbacks.onSound("move");
@@ -464,23 +551,27 @@ export class TaxiRideEngine {
     for (const stop of this.stops) {
       const group = this.passengerGroups.get(stop.id);
       if (!group) continue;
-      const z = -(stop.at - this.travelled);
+      const gap = stop.at - this.travelled;
       const gone = this.servedStop.has(stop.id);
-      group.visible = !gone && z < 22 && z > -46 && this.outcome === "driving";
+      group.visible = !gone && gap < 22 && gap > -46 && this.outcome === "driving";
       if (!group.visible) continue;
-      group.position.set(stop.lane === 2 ? 6.2 : -6.2, Math.sin(this.time * 2.6 + stop.id) * 0.04, z);
+      const spot = this.route.at(stop.at, this.kerbOffset(stop.lane, stop.at));
+      group.position.set(spot.x, Math.sin(this.time * 2.6 + stop.id) * 0.04, spot.z);
+      group.rotation.y = spot.heading;
     }
 
     for (const hazard of this.hazards) {
       const group = this.hazardGroups.get(hazard.id);
       if (!group) continue;
-      const z = -(hazard.at - this.travelled);
-      group.visible = z < 16 && z > -34;
+      const gap = hazard.at - this.travelled;
+      group.visible = gap < 16 && gap > -34;
       if (!group.visible) continue;
-      group.position.set(laneCentre(hazard.lane), 0, z);
+      const spot = this.route.at(hazard.at, this.laneOffset(hazard.lane, hazard.at));
+      group.position.set(spot.x, 0, spot.z);
+      group.rotation.y = spot.heading + Math.PI;
     }
 
-    this.scenery.update(dt, this.travelled);
+    this.city.update(cursor.x, cursor.z);
     this.updateCamera(dt);
   }
 
@@ -511,10 +602,10 @@ export class TaxiRideEngine {
     this.activeDestinationAt = stop.destinationAt;
     this.fareStartedAt = this.time;
     this.callbacks.onSound("success");
-    const place = ROUTE_STAGES[stop.destination];
+    const place = this.districtName(stop.destinationAt);
     this.say(
-      `${place.askAr}: ${place.nameAr}`,
-      `${place.askEn}: ${place.nameEn}`,
+      `ودّيني ${place.ar}`,
+      `Take me to ${place.en}`,
     );
   }
 
@@ -543,13 +634,49 @@ export class TaxiRideEngine {
     this.checkOutcome();
   }
 
+  /**
+   * The camera is a car behind the taxi, on the route rather than behind it in
+   * a straight line: on a turn it swings round the corner with the taxi, so the
+   * street ahead is always the street the taxi is about to drive.
+   */
   private updateCamera(dt: number) {
-    const shakeX = this.shake > 0 ? (Math.random() - 0.5) * this.shake * 0.35 : 0;
-    const targetX = this.taxiX * 0.8 + shakeX;
-    this.camera.position.x += (targetX - this.camera.position.x) * Math.min(1, dt * 6);
-    this.camera.position.y = 5.1 + Math.sin(this.time * 1.6) * 0.05;
-    this.camera.position.z = 11.2;
-    this.camera.lookAt(this.taxiX * 0.6, 0.7, -21);
+    const shake = this.shake > 0 ? (Math.random() - 0.5) * this.shake * 0.3 : 0;
+    // Behind on the route, so the camera stays in the street instead of cutting
+    // the corner through a wall; aimed past the taxi rather than down the route,
+    // so the taxi is in frame through the turn as well.
+    const behind = this.route.at(this.travelled - 10, this.taxiX * 0.45 + shake);
+    const heading = this.route.at(this.travelled).heading;
+    const targetX = this.taxi.position.x + Math.sin(heading) * 8;
+    const targetZ = this.taxi.position.z + Math.cos(heading) * 8;
+    this.camera.position.x += (behind.x - this.camera.position.x) * Math.min(1, dt * 7);
+    this.camera.position.z += (behind.z - this.camera.position.z) * Math.min(1, dt * 7);
+    this.camera.position.y = 4.7 + Math.sin(this.time * 1.6) * 0.05;
+    this.camera.lookAt(targetX, 1.0, targetZ);
+  }
+
+  /** Metres right of the street's centre line, for a lane on that street. */
+  private laneOffset(lane: number, at: number): number {
+    const width = this.widthAt(at);
+    return (Math.max(0, Math.min(TAXI_LANES - 1, lane)) - 1) * Math.min(3.4, width / 2 - 2.2);
+  }
+
+  private widthAt(at: number): number {
+    const point = this.route.at(at);
+    const edge = point.edge >= 0 ? this.graph.edges[point.edge] : undefined;
+    return widthOfStreet(edge?.street ?? "street");
+  }
+
+  /** A passenger stands on the pavement, on the side they were put on. */
+  private kerbOffset(lane: number, at: number): number {
+    return (lane >= 2 ? 1 : -1) * (this.widthAt(at) / 2 + 1.6);
+  }
+
+  /** The district the route is in at a distance, which is where a fare ends. */
+  private districtName(at: number): { ar: string; en: string } {
+    const point = this.route.at(at);
+    const edge = point.edge >= 0 ? this.graph.edges[point.edge] : undefined;
+    const found = CITY_DISTRICTS.find((district) => district.id === edge?.district);
+    return { ar: found?.nameAr ?? "", en: found?.nameEn ?? "" };
   }
 
   private render() {
@@ -589,7 +716,7 @@ export class TaxiRideEngine {
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
     this.resizeObserver?.disconnect();
-    this.scenery.dispose();
+    this.city.dispose();
     this.taxi.traverse(object => {
       const mesh = object as THREE.Mesh;
       mesh.geometry?.dispose();
