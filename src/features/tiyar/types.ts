@@ -1,0 +1,41 @@
+export type FeedFamily = "word" | "tale" | "voice" | "question";
+
+export type FeedKind =
+  | "ayah"
+  | "hadith"
+  | "dua"
+  | "story"
+  | "battle"
+  | "recitation"
+  | "question"
+  | "teaser";
+
+type Base = {
+  id: string;
+  kind: FeedKind;
+  family: FeedFamily;
+  title: string;
+  text?: string;
+  source: string;
+  href?: string;
+  external?: boolean;
+  scene?: string;
+};
+
+export type FeedItem =
+  | (Base & { kind: "ayah" | "hadith" | "dua" })
+  | (Base & { kind: "story" | "battle"; scene: string })
+  | (Base & { kind: "recitation"; audio: string; pose: string })
+  | (Base & {
+      kind: "question";
+      options: string[];
+      correctAnswer: number;
+      reason: string;
+      sourceUrl?: string;
+    })
+  | (Base & {
+      kind: "teaser";
+      poster: string;
+      teaserSeconds: number;
+      episodeSeconds: number;
+    });

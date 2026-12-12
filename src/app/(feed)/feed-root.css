@@ -1,0 +1,458 @@
+@font-face {
+  font-family: "Scheherazade New";
+  src: url("/fonts/ScheherazadeNew-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root {
+  --paper: #fbf7ef;
+  --paper-sunk: #f3ecdd;
+  --ink: #12211c;
+  --ink-soft: #4c5b54;
+  --green: #0e4b45;
+  --green-deep: #072e2a;
+  --gold: #a8813a;
+  --gold-soft: #c7a86b;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  font-family: "Noto Sans Arabic", "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+/* ---------- shell ---------- */
+
+.tiyar {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+
+.tiyar__bar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 16px 8px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.tiyar__name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 0 0 auto;
+  font-family: "Scheherazade New", serif;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--green);
+}
+
+.tiyar__name small {
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.tiyar__chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.tiyar__chips::-webkit-scrollbar { display: none; }
+
+.tiyar__chip {
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--green) 26%, transparent);
+  background: transparent;
+  color: var(--green);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tiyar__chip[aria-pressed="true"] {
+  background: var(--green);
+  color: var(--paper);
+  border-color: var(--green);
+}
+
+.tiyar__stream {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+}
+
+/* ---------- card ---------- */
+
+.card {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.card__ribbon {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 14px 18px 0;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--gold);
+}
+
+.card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.card__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 24px;
+  overflow: hidden;
+}
+
+.card__script {
+  font-family: "Scheherazade New", "Traditional Arabic", serif;
+  font-size: clamp(26px, 7.4vw, 40px);
+  line-height: 1.95;
+  text-align: center;
+  color: var(--ink);
+  max-width: 30ch;
+  margin: 0;
+}
+
+.card--hadith .card__script,
+.card--dua .card__script { font-size: clamp(23px, 6.2vw, 34px); line-height: 1.9; }
+
+/* scene cards */
+.card--scene { color: var(--paper); }
+
+.card--scene .card__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.card--scene .card__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(7, 20, 17, 0.72) 0%, rgba(7, 20, 17, 0.25) 32%, rgba(7, 20, 17, 0.55) 62%, rgba(7, 20, 17, 0.94) 100%);
+}
+
+.card--scene .card__ribbon { color: var(--gold-soft); }
+
+/* The scrim is a positioned layer, so the body has to sit above it explicitly. */
+.card--scene .card__body { position: relative; z-index: 2; }
+
+.card--scene .card__script {
+  color: var(--paper);
+  font-family: "Noto Sans Arabic", system-ui, sans-serif;
+  font-size: clamp(17px, 4.6vw, 22px);
+  line-height: 1.85;
+  font-weight: 500;
+  max-width: 32ch;
+}
+
+.card__title-scene {
+  font-family: "Scheherazade New", serif;
+  font-size: clamp(30px, 8.6vw, 46px);
+  line-height: 1.25;
+  margin: 0 0 14px;
+  color: var(--paper);
+  text-align: center;
+}
+
+/* recitation */
+.card--recitation .card__pose {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: 96px;
+  height: 44%;
+  max-height: 330px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.96;
+}
+
+.card--recitation .card__body { position: relative; z-index: 1; align-items: flex-start; }
+
+.card--recitation {
+  background:
+    radial-gradient(120% 80% at 70% 10%, color-mix(in srgb, var(--green) 14%, transparent) 0%, transparent 60%),
+    var(--paper);
+}
+
+/* the one sound owner: a play control only on the focused card */
+.card__sound {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  justify-content: center;
+}
+
+.card__play {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--green) 30%, transparent);
+  background: var(--green);
+  color: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0;
+}
+
+.card__play svg { width: 18px; height: 18px; }
+
+.card__sound-label { font-size: 12.5px; color: var(--ink-soft); }
+
+/* question */
+.card--question .card__body { flex-direction: column; gap: 18px; align-items: stretch; justify-content: center; }
+
+.card__question {
+  font-family: "Scheherazade New", serif;
+  font-size: clamp(24px, 6.4vw, 34px);
+  line-height: 1.5;
+  text-align: center;
+  margin: 0;
+}
+
+.card__options { display: grid; gap: 9px; }
+
+.card__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  background: var(--paper-sunk);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.card__option[data-state="right"] {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, var(--paper));
+}
+
+.card__option[data-state="wrong"] {
+  border-color: #b3402f;
+  background: color-mix(in srgb, #b3402f 10%, var(--paper));
+}
+
+.card__option[disabled] { cursor: default; }
+
+.card__verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.card__verdict strong { color: var(--ink); }
+
+.card__chip-source {
+  align-self: flex-start;
+  font-size: 11px;
+  border: 1px solid color-mix(in srgb, var(--green) 26%, transparent);
+  color: var(--green);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+/* teaser */
+.card--teaser { background: #08120f; color: var(--paper); }
+
+.card--teaser .card__poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.card--teaser .card__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(6, 16, 13, 0.55) 0%, rgba(6, 16, 13, 0.05) 30%, rgba(6, 16, 13, 0.15) 55%, rgba(6, 16, 13, 0.92) 100%);
+}
+
+.card__badges {
+  position: absolute;
+  z-index: 4;
+  top: 58px;
+  inset-inline: 16px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(6, 16, 13, 0.62);
+  color: #f4efe2;
+}
+
+.card--teaser .card__ribbon { color: var(--gold-soft); position: relative; z-index: 3; }
+
+/* ---------- bottom band: 96px reserved ---------- */
+
+.card__band {
+  position: relative;
+  z-index: 3;
+  height: 96px;
+  flex: 0 0 96px;
+  padding: 0 18px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.card--scene .card__meta,
+.card--teaser .card__meta { color: rgba(251, 247, 239, 0.82); }
+
+/* A ghost action is green on paper; over a scene it has to invert or it disappears. */
+.card--scene .card__action--ghost {
+  border-color: rgba(251, 247, 239, 0.42);
+  color: var(--paper);
+}
+
+.card__action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 11px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--green);
+  color: var(--paper);
+}
+
+.card__action--ghost {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--green) 30%, transparent);
+  color: var(--green);
+  font-weight: 500;
+}
+
+.card__action span.tiyar-l { display: inline-flex; align-items: center; gap: 7px; }
+.card__action span.tiyar-r { font-size: 12px; opacity: 0.85; display: inline-flex; align-items: center; gap: 4px; }
+
+.yt-mark {
+  width: 19px;
+  height: 13px;
+  border-radius: 3px;
+  background: #e8453c;
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.yt-mark::after {
+  content: "";
+  position: absolute;
+  left: 6.6px;
+  top: 3.4px;
+  border-left: 5px solid #fff;
+  border-top: 3.1px solid transparent;
+  border-bottom: 3.1px solid transparent;
+}
+
+/* ---------- wide screens ---------- */
+
+@media (min-width: 900px) {
+  .tiyar__bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .tiyar__chips { justify-content: flex-start; }
+  .card__body { padding: 28px 0; }
+  .card__script { font-size: 56px; max-width: 24ch; }
+  .card--hadith .card__script,
+  .card--dua .card__script { font-size: 40px; max-width: 28ch; }
+  .card__band { padding: 0 32px 18px; }
+  .card__band > * { max-width: 720px; margin-inline: auto; width: 100%; }
+  .card__ribbon { padding: 18px 32px 0; }
+  .card--scene .card__script { font-size: 21px; }
+  .card__question { font-size: 34px; }
+  .tiyar__bar { padding: 12px 32px 10px; }
+  .tiyar__name { font-size: 30px; }
+}

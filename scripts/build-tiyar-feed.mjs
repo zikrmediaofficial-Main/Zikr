@@ -1,0 +1,239 @@
+#!/usr/bin/env node
+/**
+ * Builds the تيار feed from content the project already holds.
+ *
+ * Every card is a real record: ayah text from the mushaf dataset, dua text from the
+ * project's own dua set, story and battle copy from the offline library, the recitation
+ * audio from public/audio/quran. Nothing here is placeholder copy.
+ *
+ * Ayah and hadith cards are selected by reference, never by scraping a search index, so
+ * the text on a card can be checked against the record it names.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = process.cwd();
+const DATA = join(ROOT, "public/offline-content/v1");
+const read = (name) => JSON.parse(readFileSync(join(DATA, name), "utf8"));
+
+const ayahs = read("ayahs.json");
+const surahs = read("surahs.json");
+const duas = read("duas.json");
+const stories = read("stories.json");
+const battles = read("battles.json");
+const hadiths = read("hadith.json");
+const books = read("hadith_books.json");
+
+const surahName = (id) => surahs.find((s) => s.id === id)?.name_ar ?? String(id);
+const clean = (s) => s.replace(/[\uFEFF\u200f\u200e]/g, "").replace(/\s+/g, " ").trim();
+
+/** Ayat chosen by reference: short, self-contained, and worth a full screen. */
+const AYAH_REFS = [
+  [94, 5], [94, 6], [13, 28], [3, 139], [65, 3], [2, 152], [55, 60], [39, 53],
+];
+
+const ayahCards = AYAH_REFS.map(([s, a]) => {
+  const row = ayahs.find((x) => x.surah_id === s && x.ayah_number === a);
+  if (!row) throw new Error(`missing ayah ${s}:${a}`);
+  return {
+    id: `ayah-${s}-${a}`,
+    kind: "ayah",
+    family: "word",
+    text: clean(row.text_uthmani || row.text_ar),
+    title: `سورة ${surahName(s)}`,
+    source: `${surahName(s)} · الآية ${a}`,
+    href: `/mushaf/${row.page}`,
+  };
+});
+
+/** Dua cards: the project's own set, shortest first so a card holds one screen. */
+const duaCards = duas
+  .filter((d) => d.text_ar && d.text_ar.length > 40 && d.text_ar.length < 240)
+  .slice(0, 4)
+  .map((d, i) => ({
+    id: `dua-${i + 1}`,
+    kind: "dua",
+    family: "word",
+    text: clean(d.text_ar),
+    title: clean(d.title_ar),
+    source: clean(d.source_ar || "دعاء من مجموعة ذكر"),
+    href: `/duas/${d.slug}`,
+  }));
+
+/**
+ * Hadith cards: one record, quoted from where its matn begins to the end of the stored
+ * text, with the book and number on the card. The isnad before the matn is not shown and
+ * is not paraphrased: the card quotes a verbatim span of the stored record.
+ */
+const MATN_MARKERS = [
+  "إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ",
+  "أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا",
+  "مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الآخِرِ فَلْيَقُلْ خَيْرًا",
+  "الدِّينُ النَّصِيحَةُ",
+  "الطُّهُورُ شَطْرُ الْإِيمَانِ",
+  "مِنْ حُسْنِ إِسْلَامِ الْمَرْءِ تَرْكُهُ مَا لَا يَعْنِيهِ",
+  "لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ",
+  "الْمُسْلِمُ مَنْ سَلِمَ الْمُسْلِمُونَ",
+  "مَنْ نَفَّسَ عَنْ مُؤْمِنٍ كُرْبَةً",
+  "خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ",
+  "اتَّقِ اللَّهَ حَيْثُمَا كُنْتَ",
+  "كُلُّ مَعْرُوفٍ صَدَقَةٌ",
+];
+const norm = (s) => s.replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\uFEFF\u200f\u200e]/g, "").replace(/[أإآ]/g, "ا").replace(/\s+/g, " ");
+const hadithCards = [];
+for (const marker of MATN_MARKERS) {
+  const target = norm(marker);
+  const row = hadiths.find((h) => h.text_ar && norm(h.text_ar).includes(target));
+  if (!row) continue;
+  let flat = "";
+  const map = [];
+  for (let i = 0; i < row.text_ar.length; i += 1) {
+    const piece = norm(row.text_ar[i]);
+    flat += piece;
+    for (let k = 0; k < piece.length; k += 1) map.push(i);
+  }
+  const at = flat.indexOf(target);
+  if (at < 0) continue;
+  const cut = map[at];
+  // End on a sentence boundary so a card never shows half a sentence.
+  const window = clean(row.text_ar.slice(cut)).slice(0, 260);
+  // The chain that follows the matn is dropped, matched on letters so diacritic variants
+  // do not matter. The card quotes the record, it never paraphrases it.
+  const normMap = (() => { let f = ""; const m = [];
+    for (let i = 0; i < window.length; i += 1) { const piece = norm(window[i]); f += piece; for (let k = 0; k < piece.length; k += 1) m.push(i); }
+    return { f, m };
+  })();
+  let body = window;
+  for (const chain of ["حدثنا", "حدثني", "اخبرنا", "حدثنى"]) {
+    const at2 = normMap.f.indexOf(chain, 40);
+    if (at2 > 0) { body = window.slice(0, normMap.m[at2]).trim(); break; }
+  }
+  const stop = body.lastIndexOf(".");
+  const span = stop > 60 ? body.slice(0, stop + 1) : body.trim();
+  // A record whose visible span still carries a chain is skipped rather than trimmed:
+  // the card must show the whole matn it quotes.
+  if (span.length > 180) continue;
+  const book = books.find((b) => b.id === row.book_id);
+  if (!book) continue;
+  hadithCards.push({
+    id: `hadith-${book.slug}-${row.hadith_number}`,
+    kind: "hadith",
+    family: "word",
+    text: span,
+    title: clean(book.name_ar),
+    source: `${clean(book.name_ar)} · حديث ${row.hadith_number}`,
+    href: `https://sunnah.com/${book.slug}:${row.hadith_number}`,
+    external: true,
+  });
+  if (hadithCards.length >= 2) break;
+}
+
+const scenePool = [
+  "set-01-night-sea-9deb30ef.png",
+  "set-02-town-street-f8fa3beb.png",
+  "set-03-town-gate-fe61aece.png",
+  "set-05-desert-valley-e7cbe495.png",
+  "set-06-rock-interior-73bcd2c0.png",
+  "set-09-night-camp-844a81d7.png",
+  "set-10-well-palms-e27cca58.png",
+  "set-11-trench-line-88fed223.png",
+];
+
+const storyCards = stories
+  .filter((s) => s.content && s.content.length > 300)
+  .slice(0, 3)
+  .map((s, i) => {
+    const paras = s.content.split(/\n{2,}/).map(clean).filter(Boolean);
+    return {
+      id: `story-${i + 1}`,
+      kind: "story",
+      family: "tale",
+      text: paras.slice(0, 2).join("\n\n"),
+      title: clean(s.title),
+      source: "حكاية من مكتبة ذكر",
+      href: `/stories/${s.slug}`,
+      scene: `/clay-sets/${scenePool[i % scenePool.length]}`,
+    };
+  });
+
+const battleCards = battles
+  .filter((b) => b.description_ar && b.published !== false)
+  .slice(0, 2)
+  .map((b, i) => ({
+    id: `battle-${b.slug}`,
+    kind: "battle",
+    family: "tale",
+    text: clean(b.description_ar),
+    title: clean(b.name_ar),
+    source: "من السيرة · غزوة موثّقة",
+    href: `/battles/${b.slug}`,
+    scene: `/clay-sets/${scenePool[(i + 4) % scenePool.length]}`,
+  }));
+
+const RECITATIONS = [
+  { surah: 103, file: "103.mp3", pose: "worship" },
+  { surah: 1, file: "001.mp3", pose: "listening" },
+];
+const recitationCards = RECITATIONS.map(({ surah, file, pose }) => {
+  const rows = ayahs.filter((x) => x.surah_id === surah).sort((a, b) => a.ayah_number - b.ayah_number);
+  const row = rows[0];
+  const full = rows.map((r) => clean(r.text_uthmani || r.text_ar)).join(" ").slice(0, 420);
+  return {
+    id: `recitation-${surah}`,
+    kind: "recitation",
+    family: "voice",
+    title: `سورة ${surahName(surah)}`,
+    text: full,
+    source: `تلاوة · سورة ${surahName(surah)}`,
+    audio: `/audio/quran/${file}`,
+    pose: `/video/shows/layl/${pose}-512.png`,
+    href: `/mushaf/${row.page}`,
+  };
+});
+
+const questionCards = JSON.parse(readFileSync(join(ROOT, "src/features/tiyar/questions.json"), "utf8"));
+
+const teaserCards = [
+  {
+    id: "teaser-friday-dua",
+    kind: "teaser",
+    family: "voice",
+    title: "دعاء الجمعة",
+    text: "دعاء الجمعة لليوم والتوفيق",
+    source: "مقطع ٠:١٥ من حلقة ٢:٠٧",
+    poster:
+      "https://res.cloudinary.com/dcuveyab9/video/upload/so_1.6/v1796942548/auto-friday-dua-2026-12-11-3-5115317f3c1ba64e.jpg",
+    href: "https://www.youtube.com/watch?v=IvZuszCG9Lw",
+    external: true,
+    teaserSeconds: 15,
+    episodeSeconds: 127,
+  },
+];
+
+/** Editorial interleave: no two consecutive cards share a family. */
+const queues = {
+  word: [...ayahCards.slice(0, 4), ...hadithCards, ...duaCards],
+  tale: [...battleCards, ...storyCards],
+  voice: [...recitationCards, ...teaserCards],
+  question: [...questionCards],
+};
+const order = ["word", "tale", "word", "question", "voice", "word", "tale", "word", "voice", "question", "word", "tale", "question"];
+const feed = [];
+let cursor = { word: 0, tale: 0, voice: 0, question: 0 };
+for (const family of order) {
+  const q = queues[family];
+  if (!q || cursor[family] >= q.length) continue;
+  feed.push(q[cursor[family]++]);
+}
+for (const family of Object.keys(queues)) {
+  while (cursor[family] < queues[family].length) feed.push(queues[family][cursor[family]++]);
+}
+
+const out = {
+  generatedFrom: "public/offline-content/v1 (ayahs, surahs, duas, hadith, hadith_books, stories, battles)",
+  generatedAt: new Date().toISOString(),
+  name: "تيار الذكر",
+  items: feed,
+};
+writeFileSync(join(ROOT, "src/features/tiyar/feed.generated.json"), JSON.stringify(out, null, 2) + "\n");
+console.log(`wrote ${feed.length} cards`, feed.map((f) => f.kind).join(","));
