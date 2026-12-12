@@ -146,6 +146,7 @@ export function InstallPrompt() {
   return (
     <div
       role="region"
+      data-install-prompt
       aria-label={isEnglish ? 'Install app' : 'تثبيت التطبيق'}
       className="fixed left-1/2 z-50 w-[calc(100%-1rem)] max-w-md -translate-x-1/2 sm:w-[calc(100%-2rem)]"
       style={{ bottom: `calc(${tabBarHeight}px + max(0.75rem, env(safe-area-inset-bottom)))` }}
