@@ -479,7 +479,7 @@ export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CitySce
         built.dispose();
       },
     };
-  }, { maxResident: 2 });
+  }, { maxResident: 3 });
 
   return {
     update(x: number, z: number) {
@@ -1032,6 +1032,7 @@ export function buildDistrictChunk(
         [x0, 0.16, z0],
         [nx, 0, nz],
         [0, 0, 1, 1],
+        0xc9bda6,
       );
       // Pavement, sloping away from the road.
       const px0 = x0 + nx * PAVEMENT;
@@ -1045,16 +1046,22 @@ export function buildDistrictChunk(
         [px0, 0.16, pz0],
         [0, 1, 0],
         [0, 0, 1, 1],
+        0xc9bda6,
       );
     }
   }
-  if (!kerb.empty) {
-    const material = new THREE.MeshLambertMaterial({ color: 0xc9bda6, side: THREE.DoubleSide });
-    materials.push(material);
-    const geometry = kerb.geometry();
-    geometries.push(geometry);
-    add(new THREE.Mesh(geometry, material), kerb.triangles);
-  }
+  // The kerb and the waterline go into the same vertex-coloured buffer as the
+  // dressing: same material family, so a draw each was a draw for nothing in a
+  // frame that is calls-bound.
+  const mergeInto = (into: MeshBuilder, from: MeshBuilder): void => {
+    const base = into.positions.length / 3;
+    into.positions.push(...from.positions);
+    into.normals.push(...from.normals);
+    into.uvs.push(...from.uvs);
+    into.colors.push(...from.colors);
+    for (const i of from.indices) into.indices.push(i + base);
+  };
+
 
   // --- people on the pavement ------------------------------------------------
   // Two crossed quads each, so a figure reads from any street angle without
@@ -1425,6 +1432,7 @@ export function buildDistrictChunk(
   const clutterSpots: Array<{ x: number; z: number; y: number; rot: number; which: number }> = [];
   // One buffer for every prop in the district, so props cost one draw call.
   const props = new MeshBuilder();
+  if (!kerb.empty) mergeInto(props, kerb);
   // Props that are a picture rather than a shape: railings and dishes.
   const textured = new MeshBuilder();
   for (const lot of lots) {
@@ -1505,39 +1513,6 @@ export function buildDistrictChunk(
     }
     clutterSpots.length = 300;
   }
-
-  const instanced = (
-    geometry: THREE.BufferGeometry,
-    material: THREE.Material,
-    list: Array<{ x: number; z: number; y: number; rot: number }>,
-    tris: number,
-    tinted: boolean,
-  ): void => {
-    if (!list.length) return;
-    geometries.push(geometry);
-    materials.push(material);
-    const mesh = new THREE.InstancedMesh(geometry, material, list.length);
-    const matrix = new THREE.Matrix4();
-    const quat = new THREE.Quaternion();
-    const pos = new THREE.Vector3();
-    const scale = new THREE.Vector3(1, 1, 1);
-    const up = new THREE.Vector3(0, 1, 0);
-    const colour = new THREE.Color();
-    list.forEach((item, i) => {
-      pos.set(item.x, item.y, item.z);
-      quat.setFromAxisAngle(up, -item.rot);
-      matrix.compose(pos, quat, scale);
-      mesh.setMatrixAt(i, matrix);
-      if (tinted) {
-        const tint = (item as { tint?: number }).tint ?? 0.5;
-        colour.setHex(PROP_COLOURS[Math.floor(tint * PROP_COLOURS.length) % PROP_COLOURS.length]);
-        mesh.setColorAt(i, colour);
-      }
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    add(mesh, list.length * tris);
-  };
 
   // Balcony: the slab in geometry, the railing as one textured quad. The bars
   // were nine quads a balcony, which is a fifth of the district's triangles for
@@ -1787,8 +1762,6 @@ export function buildDistrictChunk(
     pole.quad([-0.09, 0, -0.09], [0.09, 0, -0.09], [0.09, h, -0.09], [-0.09, h, -0.09], [0, 0, -1], [0, 0, 1, 1]);
     pole.quad([-0.09, 0, 0.09], [0.09, 0, 0.09], [0.09, h, 0.09], [-0.09, h, 0.09], [0, 0, 1], [0, 0, 1, 1]);
     pole.quad([-0.6, h, -0.18], [0.6, h, -0.18], [0.6, h, 0.18], [-0.6, h, 0.18], [0, -1, 0], [0, 0, 1, 1]);
-    const poleGeometry = pole.geometry();
-    geometries.push(poleGeometry);
     const material = new THREE.MeshLambertMaterial({ color: 0x4a5258 });
     materials.push(material);
     const spots: Array<{ x: number; z: number; rot: number }> = [];
@@ -1808,19 +1781,7 @@ export function buildDistrictChunk(
       }
     }
     if (spots.length) {
-      const mesh = new THREE.InstancedMesh(poleGeometry, material, spots.length);
-      const matrix = new THREE.Matrix4();
-      const quat = new THREE.Quaternion();
-      const pos = new THREE.Vector3();
-      const scale = new THREE.Vector3(1, 1, 1);
-      spots.forEach((s, i) => {
-        pos.set(s.x, 0.16, s.z);
-        quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -s.rot);
-        matrix.compose(pos, quat, scale);
-        mesh.setMatrixAt(i, matrix);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      add(mesh, spots.length * 4);
+      for (const spot of spots) props.stamp(pole, spot.x, 0.16, spot.z, -spot.rot, 0x4a5258);
     }
   }
 
@@ -2016,13 +1977,7 @@ export function buildDistrictChunk(
       geometries.push(geometry);
       add(new THREE.Mesh(geometry, material), sand.triangles);
     }
-    if (!foam.empty) {
-      const material = new THREE.MeshLambertMaterial({ color: 0xe4f0ef });
-      materials.push(material);
-      const geometry = foam.geometry();
-      geometries.push(geometry);
-      add(new THREE.Mesh(geometry, material), foam.triangles);
-    }
+    if (!foam.empty) mergeInto(props, foam);
   }
 
   // --- every prop in the district in one draw ------------------------------
