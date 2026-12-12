@@ -75,7 +75,6 @@ import {
   aiDivineAttributionPromptLine,
   aiNoHedgingPromptLine,
   aiTafsirWordingPromptLine,
-  aiVisualPolicyPromptLine,
 } from "../../src/features/videos/providers/ai-visual-policy";
 import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";

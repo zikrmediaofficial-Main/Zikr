@@ -12,7 +12,11 @@ const read = (path) => {
 
 const worker = read("scripts/jobs/template-video-automation.ts");
 if (!worker.includes('AI_VISUAL_POLICY_VERSION') || !worker.includes('from "../../src/features/videos/providers/ai-visual-policy"')) failures.push("AI visual policy must be explicitly versioned and imported from the shared policy module");
-if (!worker.includes("aiVisualPolicyPromptLine()")) failures.push("AI planner must consume the shared visual policy");
+// The planner no longer calls a model: the plan is derived from the request hash,
+// so there is no prompt to build here. The shared policy still binds every model
+// that does run (the HF providers), which is asserted against that file below.
+if (worker.includes("aiVisualPolicyPromptLine(")) failures.push("AI planner must not build a model prompt: the visual plan is derived from the request, not generated");
+if (!worker.includes("resolveDeterministicVideoScene(")) failures.push("AI planner must resolve the scene deterministically from the request");
 if (!worker.includes("sourceLocked: true")) failures.push("AI planning metadata must record source locking");
 if (!worker.includes("aiVisualPolicyVersion: AI_VISUAL_POLICY_VERSION")) failures.push("render metadata must record the AI visual policy version");
 if (!worker.includes('["quran", "hadith", "dua", "adhkar", "story"].includes(request.category)')) failures.push("verified source categories must all be marked sourceLocked");
