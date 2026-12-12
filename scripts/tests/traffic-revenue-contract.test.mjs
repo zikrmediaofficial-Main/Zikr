@@ -5,6 +5,12 @@ const service = readFileSync("src/features/admin/services/traffic-revenue.ts", "
 const panel = readFileSync("src/features/admin/components/traffic-revenue-panel.tsx", "utf8");
 const youtubeConnect = readFileSync("src/app/api/admin/social/youtube/connect/route.ts", "utf8");
 const page = readFileSync("src/app/(ar)/admin/analytics/page.tsx", "utf8");
+// The hub split into tabs, so the platform tab's own gating moved into its section. The
+// contract is the same one; it is read from the file that now owns the check.
+const platformSection = readFileSync(
+  "src/app/(ar)/admin/analytics/sections/platform.tsx",
+  "utf8",
+);
 const metricsHelper = readFileSync("src/features/admin/services/traffic-revenue-metrics.ts", "utf8");
 const permissions = readFileSync("src/lib/access/admin-permissions.ts", "utf8");
 
@@ -70,9 +76,13 @@ assert.doesNotMatch(panel, /قراءة فقط|إعادة ربط القراءة/)
 assert.match(page, /requireAnyAdminPermission\(/);
 assert.match(page, /"analytics\.read"/);
 assert.doesNotMatch(page, /requireAdminPermission\(/);
-assert.match(page, /hasAdminPermission\(admin\.role, "social\.manage"\)/);
-assert.match(page, /hasAdminPermission\(admin\.role, "social\.publish"\)/);
-assert.match(page, /<TrafficRevenuePanel\s+canManageYouTubeConnection=\{canManageYouTubeConnection\}\s*\/>/);
+assert.match(platformSection, /hasAdminPermission\(role, "social\.manage"\)/);
+assert.match(platformSection, /hasAdminPermission\(role, "social\.publish"\)/);
+assert.match(
+  platformSection,
+  /<TrafficRevenuePanel\s+canManageYouTubeConnection=\{canManageYouTubeConnection\}\s*\/>/,
+);
+assert.match(page, /\{active\.key === "platform" \? <PlatformAnalyticsSection/);
 const analystPermissions = permissions.match(/analyst:\s*\[([\s\S]*?)\]/)?.[1] ?? "";
 assert.match(analystPermissions, /analytics\.read/);
 assert.doesNotMatch(analystPermissions, /social\.manage|social\.publish/);
