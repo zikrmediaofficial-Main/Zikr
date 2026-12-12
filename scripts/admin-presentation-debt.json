@@ -1,7 +1,6 @@
 {
   "tables": [
     "src/app/(ar)/admin/analytics/analytics-dashboard.tsx",
-    "src/app/(ar)/admin/audit/page.tsx",
     "src/app/(ar)/admin/categories/page.tsx",
     "src/app/(ar)/admin/content/content-console.tsx",
     "src/app/(ar)/admin/editorial/page.tsx",
@@ -26,7 +25,6 @@
     "src/app/(ar)/admin/audio/adhan/page.tsx",
     "src/app/(ar)/admin/audio/quran/page.tsx",
     "src/app/(ar)/admin/audio/tts/page.tsx",
-    "src/app/(ar)/admin/audit/page.tsx",
     "src/app/(ar)/admin/automation/page.tsx",
     "src/app/(ar)/admin/categories/page.tsx",
     "src/app/(ar)/admin/content/content-console.tsx",
@@ -50,24 +48,23 @@
     "src/app/(ar)/admin/omnis/workflows/page.tsx",
     "src/app/(ar)/admin/release/page.tsx",
     "src/app/(ar)/admin/search/page.tsx",
-    "src/app/(ar)/admin/security/page.tsx",
     "src/app/(ar)/admin/seo/page.tsx",
     "src/app/(ar)/admin/settings/page.tsx",
     "src/app/(ar)/admin/social/social-client.tsx",
     "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx",
     "src/app/(ar)/admin/sources/page.tsx",
-    "src/app/(ar)/admin/video/assets/page.tsx",
     "src/app/(ar)/admin/video/page.tsx",
     "src/app/(ar)/admin/video/performance/page.tsx",
     "src/app/(ar)/admin/video/qa/page.tsx",
-    "src/app/(ar)/admin/video/scripts/page.tsx",
-    "src/app/(ar)/admin/video/sources/page.tsx",
-    "src/app/(ar)/admin/video/visuals/page.tsx",
-    "src/app/(ar)/admin/video/voices/page.tsx",
     "src/features/admin/components/admin-live-queue-dashboard.tsx",
     "src/features/admin/components/admin-module-directory.tsx",
     "src/features/admin/components/admin-platform-command-center.tsx",
     "src/features/admin/components/admin-section-hub.tsx",
-    "src/features/admin/components/admin-setting-version-history.tsx"
+    "src/features/admin/components/admin-setting-version-history.tsx",
+    "src/features/admin/video-studio/panels/assets-panel.tsx",
+    "src/features/admin/video-studio/panels/scripts-panel.tsx",
+    "src/features/admin/video-studio/panels/sources-panel.tsx",
+    "src/features/admin/video-studio/panels/visuals-panel.tsx",
+    "src/features/admin/video-studio/panels/voices-panel.tsx"
   ]
 }
