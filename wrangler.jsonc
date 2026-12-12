@@ -6,7 +6,16 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
     "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    // Every HTML request currently reaches the Worker and is answered from Next's
+    // own cache (`x-nextjs-cache: HIT` on /, /offline-library, /_not-found), while a
+    // .txt in the same directory is answered by the asset layer (`cf-cache-status:
+    // HIT`). That is one billed invocation per page view for pages we already
+    // prerender at build. These two settings say explicitly what should happen: the
+    // asset layer answers a request it has a file for, and extensionless URLs map to
+    // the .html file the extraction writes.
+    "run_worker_first": false,
+    "html_handling": "auto-trailing-slash"
   },
   // The runtime env needs the project URL under its own name. Code that resolves secrets
   // dynamically reads process.env at run time, so a NEXT_PUBLIC_ build-time value is not
