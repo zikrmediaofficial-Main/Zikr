@@ -1,11 +1,12 @@
 {
-  "capturedAt": "2026-12-12T23:45:53.861Z",
+  "capturedAt": "2026-12-12T23:46:16.710Z",
   "floor": 4.5,
   "note": "What each signed-in capture measured, per route and width. A route that is absent here was not captured; a route whose belowFloor is above zero measured real text under the floor and that text is named in contrast-admin-baseline.json.",
   "screens": [
     {
       "route": "/admin",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 33,
       "belowFloor": 0,
       "lowest": 5.35,
@@ -14,6 +15,7 @@
     {
       "route": "/admin",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 15,
       "belowFloor": 0,
       "lowest": 5.6,
@@ -22,6 +24,7 @@
     {
       "route": "/admin/omnis",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 39,
       "belowFloor": 0,
       "lowest": 5.34,
@@ -30,6 +33,7 @@
     {
       "route": "/admin/omnis",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 12,
       "belowFloor": 0,
       "lowest": 5.34,
@@ -38,6 +42,7 @@
     {
       "route": "/admin/queues",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 41,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -46,6 +51,7 @@
     {
       "route": "/admin/queues",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 15,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -54,6 +60,7 @@
     {
       "route": "/admin/content",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 18,
       "belowFloor": 0,
       "lowest": 5.9,
@@ -62,6 +69,7 @@
     {
       "route": "/admin/content",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 12,
       "belowFloor": 0,
       "lowest": 5.93,
@@ -70,6 +78,7 @@
     {
       "route": "/admin/video",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 34,
       "belowFloor": 0,
       "lowest": 5.09,
@@ -78,6 +87,7 @@
     {
       "route": "/admin/video",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 11,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -86,6 +96,7 @@
     {
       "route": "/admin/settings",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 21,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -94,6 +105,7 @@
     {
       "route": "/admin/settings",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 12,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -102,6 +114,7 @@
     {
       "route": "/admin/users",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 27,
       "belowFloor": 0,
       "lowest": 5.93,
@@ -110,6 +123,7 @@
     {
       "route": "/admin/users",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 12,
       "belowFloor": 0,
       "lowest": 5.93,
@@ -118,6 +132,7 @@
     {
       "route": "/admin/social",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 37,
       "belowFloor": 0,
       "lowest": 4.99,
@@ -126,6 +141,7 @@
     {
       "route": "/admin/social",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 16,
       "belowFloor": 0,
       "lowest": 4.99,
@@ -134,6 +150,7 @@
     {
       "route": "/admin/analytics",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 31,
       "belowFloor": 0,
       "lowest": 5.43,
@@ -142,6 +159,7 @@
     {
       "route": "/admin/analytics",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 15,
       "belowFloor": 0,
       "lowest": 5.43,
@@ -150,6 +168,7 @@
     {
       "route": "/admin/notifications",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 6,
       "belowFloor": 0,
       "lowest": 5.46,
@@ -158,6 +177,7 @@
     {
       "route": "/admin/notifications",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 6,
       "belowFloor": 0,
       "lowest": 5.46,
@@ -166,6 +186,7 @@
     {
       "route": "/admin/knowledge",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 24,
       "belowFloor": 0,
       "lowest": 5.05,
@@ -174,6 +195,7 @@
     {
       "route": "/admin/knowledge",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 8,
       "belowFloor": 0,
       "lowest": 5.05,
@@ -182,6 +204,7 @@
     {
       "route": "/admin/categories",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 33,
       "belowFloor": 0,
       "lowest": 4.75,
@@ -190,6 +213,7 @@
     {
       "route": "/admin/categories",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 9,
       "belowFloor": 0,
       "lowest": 4.77,
@@ -198,6 +222,7 @@
     {
       "route": "/admin/editorial",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 16,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -206,6 +231,7 @@
     {
       "route": "/admin/editorial",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 11,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -214,6 +240,7 @@
     {
       "route": "/admin/library",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 8,
       "belowFloor": 0,
       "lowest": 5.46,
@@ -222,6 +249,7 @@
     {
       "route": "/admin/library",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 4,
       "belowFloor": 0,
       "lowest": 5.46,
@@ -230,6 +258,7 @@
     {
       "route": "/admin/sources",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 16,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -238,6 +267,7 @@
     {
       "route": "/admin/sources",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 12,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -246,6 +276,7 @@
     {
       "route": "/admin/sections",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 65,
       "belowFloor": 0,
       "lowest": 5.08,
@@ -254,6 +285,7 @@
     {
       "route": "/admin/sections",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 21,
       "belowFloor": 0,
       "lowest": 5.08,
@@ -262,6 +294,7 @@
     {
       "route": "/admin/search",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 4,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -270,6 +303,7 @@
     {
       "route": "/admin/search",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 4,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -278,6 +312,7 @@
     {
       "route": "/admin/audit",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 12,
       "belowFloor": 0,
       "lowest": 5.2,
@@ -286,6 +321,7 @@
     {
       "route": "/admin/audit",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 8,
       "belowFloor": 0,
       "lowest": 5.27,
@@ -294,6 +330,7 @@
     {
       "route": "/admin/reminders",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 13,
       "belowFloor": 0,
       "lowest": 5.59,
@@ -302,6 +339,7 @@
     {
       "route": "/admin/reminders",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 10,
       "belowFloor": 0,
       "lowest": 5.59,
@@ -310,6 +348,7 @@
     {
       "route": "/admin/occasions",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 16,
       "belowFloor": 0,
       "lowest": 5.77,
@@ -318,6 +357,7 @@
     {
       "route": "/admin/occasions",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 10,
       "belowFloor": 0,
       "lowest": 5.93,
@@ -326,6 +366,7 @@
     {
       "route": "/admin/relations",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 14,
       "belowFloor": 0,
       "lowest": 5.93,
@@ -334,6 +375,7 @@
     {
       "route": "/admin/relations",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 10,
       "belowFloor": 0,
       "lowest": 5.93,
@@ -342,6 +384,7 @@
     {
       "route": "/admin/prophets",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 10,
       "belowFloor": 0,
       "lowest": 5.28,
@@ -350,6 +393,7 @@
     {
       "route": "/admin/prophets",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 10,
       "belowFloor": 0,
       "lowest": 5.28,
@@ -358,6 +402,7 @@
     {
       "route": "/admin/battles",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 8,
       "belowFloor": 0,
       "lowest": 5.28,
@@ -366,6 +411,7 @@
     {
       "route": "/admin/battles",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 8,
       "belowFloor": 0,
       "lowest": 5.28,
@@ -374,6 +420,7 @@
     {
       "route": "/admin/video/requests",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 33,
       "belowFloor": 0,
       "lowest": 5.34,
@@ -382,6 +429,7 @@
     {
       "route": "/admin/video/requests",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 16,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -390,6 +438,7 @@
     {
       "route": "/admin/video/clips",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 20,
       "belowFloor": 0,
       "lowest": 5.84,
@@ -398,6 +447,7 @@
     {
       "route": "/admin/video/clips",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 11,
       "belowFloor": 0,
       "lowest": 5.84,
@@ -406,6 +456,7 @@
     {
       "route": "/admin/video/templates",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 23,
       "belowFloor": 0,
       "lowest": 4.97,
@@ -414,6 +465,7 @@
     {
       "route": "/admin/video/templates",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 8,
       "belowFloor": 0,
       "lowest": 4.97,
@@ -422,6 +474,7 @@
     {
       "route": "/admin/audio",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 16,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -430,6 +483,7 @@
     {
       "route": "/admin/audio",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 13,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -438,6 +492,7 @@
     {
       "route": "/admin/audio/quran",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 13,
       "belowFloor": 0,
       "lowest": 4.68,
@@ -446,6 +501,7 @@
     {
       "route": "/admin/audio/quran",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 10,
       "belowFloor": 0,
       "lowest": 4.68,
@@ -454,6 +510,7 @@
     {
       "route": "/admin/audio/adhan",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 11,
       "belowFloor": 0,
       "lowest": 4.75,
@@ -462,6 +519,7 @@
     {
       "route": "/admin/audio/adhan",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 9,
       "belowFloor": 0,
       "lowest": 4.75,
@@ -470,6 +528,7 @@
     {
       "route": "/admin/audio/tts",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 34,
       "belowFloor": 0,
       "lowest": 4.97,
@@ -478,6 +537,7 @@
     {
       "route": "/admin/audio/tts",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 13,
       "belowFloor": 0,
       "lowest": 4.97,
@@ -486,6 +546,7 @@
     {
       "route": "/admin/memory",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 14,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -494,6 +555,7 @@
     {
       "route": "/admin/memory",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 9,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -502,6 +564,7 @@
     {
       "route": "/admin/kids",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 23,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -510,6 +573,7 @@
     {
       "route": "/admin/kids",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 12,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -518,6 +582,7 @@
     {
       "route": "/admin/kids/games",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 22,
       "belowFloor": 0,
       "lowest": 4.92,
@@ -526,6 +591,7 @@
     {
       "route": "/admin/kids/games",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 9,
       "belowFloor": 0,
       "lowest": 4.92,
@@ -534,6 +600,7 @@
     {
       "route": "/admin/kids/levels",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 21,
       "belowFloor": 0,
       "lowest": 4.9,
@@ -542,6 +609,7 @@
     {
       "route": "/admin/kids/levels",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 9,
       "belowFloor": 0,
       "lowest": 4.9,
@@ -550,6 +618,7 @@
     {
       "route": "/admin/kids/assets",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 15,
       "belowFloor": 0,
       "lowest": 4.9,
@@ -558,6 +627,7 @@
     {
       "route": "/admin/kids/assets",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 8,
       "belowFloor": 0,
       "lowest": 4.9,
@@ -566,6 +636,7 @@
     {
       "route": "/admin/automation",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 36,
       "belowFloor": 0,
       "lowest": 5.46,
@@ -574,6 +645,7 @@
     {
       "route": "/admin/automation",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 13,
       "belowFloor": 0,
       "lowest": 5.46,
@@ -582,6 +654,7 @@
     {
       "route": "/admin/free-tier",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 41,
       "belowFloor": 0,
       "lowest": 4.66,
@@ -590,6 +663,7 @@
     {
       "route": "/admin/free-tier",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 10,
       "belowFloor": 0,
       "lowest": 5.46,
@@ -598,6 +672,7 @@
     {
       "route": "/admin/release",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 19,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -606,6 +681,7 @@
     {
       "route": "/admin/release",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 5,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -614,6 +690,7 @@
     {
       "route": "/admin/security",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 31,
       "belowFloor": 0,
       "lowest": 5.46,
@@ -622,6 +699,7 @@
     {
       "route": "/admin/security",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 11,
       "belowFloor": 0,
       "lowest": 5.46,
@@ -630,6 +708,7 @@
     {
       "route": "/admin/android",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 20,
       "belowFloor": 0,
       "lowest": 5.9,
@@ -638,6 +717,7 @@
     {
       "route": "/admin/android",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 11,
       "belowFloor": 0,
       "lowest": 5.93,
@@ -646,6 +726,7 @@
     {
       "route": "/admin/secrets",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 11,
       "belowFloor": 0,
       "lowest": 5.34,
@@ -654,6 +735,7 @@
     {
       "route": "/admin/secrets",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 7,
       "belowFloor": 0,
       "lowest": 5.34,
@@ -662,6 +744,7 @@
     {
       "route": "/admin/omnis/push",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 6,
       "belowFloor": 0,
       "lowest": 4.92,
@@ -670,6 +753,7 @@
     {
       "route": "/admin/omnis/push",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 6,
       "belowFloor": 0,
       "lowest": 4.92,
@@ -678,6 +762,7 @@
     {
       "route": "/admin/omnis/studio",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 39,
       "belowFloor": 0,
       "lowest": 4.75,
@@ -686,6 +771,7 @@
     {
       "route": "/admin/omnis/studio",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 12,
       "belowFloor": 0,
       "lowest": 5.05,
@@ -694,6 +780,7 @@
     {
       "route": "/admin/omnis/pages",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 3,
       "belowFloor": 0,
       "lowest": 5.05,
@@ -702,6 +789,7 @@
     {
       "route": "/admin/omnis/pages",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 2,
       "belowFloor": 0,
       "lowest": 5.05,
@@ -710,6 +798,7 @@
     {
       "route": "/admin/omnis/workflows",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 9,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -718,6 +807,7 @@
     {
       "route": "/admin/omnis/workflows",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 4,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -726,6 +816,7 @@
     {
       "route": "/admin/omnis/database",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 55,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -734,6 +825,7 @@
     {
       "route": "/admin/omnis/database",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 7,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -742,6 +834,7 @@
     {
       "route": "/admin/omnis/agents",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 38,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -750,6 +843,7 @@
     {
       "route": "/admin/omnis/agents",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 17,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -758,6 +852,7 @@
     {
       "route": "/admin/omnis/code",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 18,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -766,6 +861,7 @@
     {
       "route": "/admin/omnis/code",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 10,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -774,6 +870,7 @@
     {
       "route": "/admin/omnis/cloud",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 26,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -782,6 +879,7 @@
     {
       "route": "/admin/omnis/cloud",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 11,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -790,6 +888,7 @@
     {
       "route": "/admin/omnis/experience",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 26,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -798,6 +897,7 @@
     {
       "route": "/admin/omnis/experience",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 10,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -806,6 +906,7 @@
     {
       "route": "/admin/omnis/video-pipeline",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 4,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -814,6 +915,7 @@
     {
       "route": "/admin/omnis/video-pipeline",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 4,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -822,6 +924,7 @@
     {
       "route": "/admin/video/studio/curated",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 19,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -830,6 +933,7 @@
     {
       "route": "/admin/video/studio/curated",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 7,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -838,6 +942,7 @@
     {
       "route": "/admin/video/qa",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 20,
       "belowFloor": 0,
       "lowest": 4.97,
@@ -846,6 +951,7 @@
     {
       "route": "/admin/video/qa",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 12,
       "belowFloor": 0,
       "lowest": 4.97,
@@ -854,6 +960,7 @@
     {
       "route": "/admin/video/performance",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 21,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -862,6 +969,7 @@
     {
       "route": "/admin/video/performance",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 11,
       "belowFloor": 0,
       "lowest": 5.37,
@@ -870,6 +978,7 @@
     {
       "route": "/admin/social/written-studio",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 22,
       "belowFloor": 0,
       "lowest": 4.71,
@@ -878,6 +987,7 @@
     {
       "route": "/admin/social/written-studio",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 11,
       "belowFloor": 0,
       "lowest": 4.76,
@@ -886,6 +996,7 @@
     {
       "route": "/admin/seo",
       "width": 1280,
+      "scrollWidth": 1280,
       "measured": 16,
       "belowFloor": 0,
       "lowest": 5.46,
@@ -894,6 +1005,7 @@
     {
       "route": "/admin/seo",
       "width": 390,
+      "scrollWidth": 390,
       "measured": 6,
       "belowFloor": 0,
       "lowest": 5.46,

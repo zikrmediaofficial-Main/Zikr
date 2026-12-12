@@ -15,7 +15,13 @@
  * captures.jsonl, one JSON object per line:
  *   { "route": "/admin/health", "width": 1280, "innerWidth": 1280, "image": "/downloads/x.png",
  *     "status": 200, "pageTitle": "...", "pageText": "first few hundred characters of the page",
- *     "boxes": [{ "label": "...", "text": "...", "x": 0, "y": 0, "w": 0, "h": 0 }] }
+ *     "boxes": [{ "label": "...", "text": "...", "x": 0, "y": 0, "w": 0, "h": 0 }],
+ *     "scrollWidth": 390 }
+ *
+ * scrollWidth is the page's own layout width. When it is wider than the viewport the page
+ * scrolls sideways on that screen, which is the "clipped right edge" defect a screenshot shows
+ * as content cut off at the edge: it is refused rather than recorded, because a screen that
+ * does not fit its own width is broken whatever its colours do.
  *
  * innerWidth is the width the page actually laid out at, and it must equal width. Headless
  * Chrome will not make a window narrower than about 500px from the command line, and a phone
@@ -74,6 +80,9 @@ function refusal(record) {
   if (record.status && record.status !== 200) return `status ${record.status}`;
   const text = `${record.pageTitle ?? ""}\n${record.pageText ?? ""}`;
   if (NOT_THE_APP.some((pattern) => pattern.test(text))) return "the page is not the admin app (rate limit, block, login or error page)";
+  if (typeof record.scrollWidth === "number" && record.scrollWidth > record.innerWidth) {
+    return `the page is ${record.scrollWidth - record.innerWidth}px wider than the ${record.width}px viewport, so it scrolls sideways`;
+  }
   if (!Array.isArray(record.boxes) || record.boxes.length === 0) return "the page reported no text boxes";
   return null;
 }
@@ -122,6 +131,7 @@ for (const record of records) {
   summary.push({
     route: record.route,
     width: record.width,
+    scrollWidth: record.scrollWidth ?? record.width,
     measured: passing.length + failing.length,
     belowFloor: failing.length,
     lowest: passing.length || failing.length ? Math.min(...[...passing, ...failing].map((entry) => entry.ratio)) : null,
