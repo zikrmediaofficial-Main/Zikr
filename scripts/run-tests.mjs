@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+/**
+ * The test chain, read from the directory instead of from a list.
+ *
+ * It used to be one long "test" line in package.json: 316 entries joined by &&. Every new test
+ * meant editing that line, and because every open pull request edits the same line, every merge
+ * to main conflicted with every open pull request. That cost a rebase, two workflow runs and a
+ * round of messages per merge, and it hid a worse problem: 41 test files in scripts/tests were
+ * never in the chain at all, so nothing ran them.
+ *
+ * So the suite is discovered:
+ *
+ *   scripts/tests/*.test.ts    -> tsx
+ *   scripts/tests/*.test.mjs   -> node
+ *   scripts/tests/*_test.py    -> python3
+ *
+ * Adding a test is adding a file. Nothing shared has to change. A file that needs a different
+ * command goes in RUNNERS, and a file that must not run here goes in SKIP with the reason it
+ * cannot, and scripts/tests/test-chain-coverage.test.mjs fails if either list is incomplete.
+ */
+import { spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const TESTS_DIR = "scripts/tests";
+
+/** Files that need a command other than the default for their extension. */
+const RUNNERS = {
+  "android-release-cache.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  "youtube-oauth-credentials.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Imports services that carry a server-only guard; the react-server condition resolves it to
+  // the server variant instead of the module that throws outside a server render.
+  "youtube-oauth-actor.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Also imports through a server-only guard; it ran under the react-server condition in the
+  // old chain, and discovery has to keep that command or it throws on import.
+  "section-visibility-legacy.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  "control-plane-contracts.test.mjs": ["node", "--test"],
+  "offline-export-parent-scope.test.mjs": ["node", "--test"],
+  "offline-export-route-pruning.test.mjs": ["node", "--test"],
+};
+
+/**
+ * Files that are in scripts/tests and are deliberately not run here, each with the reason.
+ * An entry without a reason is not allowed: the point is that skipping is a decision someone
+ * made, not a file everyone forgot.
+ */
+export const SKIP = {};
+
+/** Commands that are part of the suite but are not a test file. */
+const CHECKS = [
+  "node scripts/verify-no-committed-secrets.mjs",
+  "node scripts/verify-migration-rls-coverage.mjs",
+  "node scripts/verify-admin-action-guards.mjs",
+  "node scripts/verify-backup-recovery-runbook.mjs",
+  "node scripts/i18n/check-messages.mjs",
+  "pnpm written-content:check",
+  "pnpm video:providers:check",
+];
+
+/** The plan: what this runner would execute, in order, as { label, command, args }. */
+export function plan({ dir = TESTS_DIR } = {}) {
+  const entries = [];
+  for (const check of CHECKS) {
+    const [command, ...args] = check.split(" ");
+    entries.push({ label: check, command, args });
+  }
+
+  const files = readdirSync(dir)
+    .filter((name) => !(name in SKIP))
+    .filter((name) => /\.test\.(ts|mjs)$/.test(name) || /_test\.py$/.test(name))
+    .sort();
+
+  for (const name of files) {
+    const path = join(dir, name);
+    const special = RUNNERS[name];
+    if (special) {
+      const [command, ...args] = special;
+      entries.push({ label: path, command, args: [...args, path] });
+    } else if (name.endsWith(".test.ts")) {
+      entries.push({ label: path, command: "tsx", args: [path] });
+    } else if (name.endsWith(".test.mjs")) {
+      entries.push({ label: path, command: "node", args: [path] });
+    } else {
+      entries.push({ label: path, command: "python3", args: [path] });
+    }
+  }
+  return entries;
+}
+
+function main() {
+  const only = process.argv.find((arg) => arg.startsWith("--filter="))?.slice("--filter=".length);
+  const entries = plan().filter((entry) => !only || entry.label.includes(only));
+  const started = Date.now();
+  let ran = 0;
+
+  for (const entry of entries) {
+    ran += 1;
+    process.stdout.write(`\n▶ [${ran}/${entries.length}] ${entry.label}\n`);
+    const result = spawnSync(entry.command, entry.args, { stdio: "inherit" });
+    if (result.error) {
+      console.error(`\n✗ could not start: ${entry.label}\n  ${result.error.message}`);
+      process.exit(1);
+    }
+    if (result.status !== 0) {
+      console.error(`\n✗ failed: ${entry.label}`);
+      console.error(`  ${entry.command} ${entry.args.join(" ")}`);
+      console.error(`  ${ran - 1} of ${entries.length} passed before it`);
+      process.exit(result.status ?? 1);
+    }
+  }
+
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  console.log(`\n✓ ${ran} entries passed in ${seconds}s`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main();
