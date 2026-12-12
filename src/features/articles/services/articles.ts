@@ -120,7 +120,11 @@ async function loadViews(ids: string[]): Promise<Map<string, number>> {
   try {
     const rows = await supabaseServerAnonRequest<Array<{ id: string; views: number | null }>>(
       `/rest/v1/articles?select=id,views&id=in.(${ids.map((id) => `"${id}"`).join(",")})&limit=${ids.length}`,
-      { cache: "force-cache", next: { revalidate: 300, tags: ["public-article-views"] } },
+      // No timer: a fetch-level revalidate sets the route's revalidate, and the
+      // homepage renders this list, so the timer alone made "/" a 5-minute ISR page
+      // that the Worker answered on every request instead of the asset layer. The
+      // tag stays, so a write can still invalidate the counts explicitly.
+      { cache: "force-cache", next: { tags: ["public-article-views"] } },
     );
     for (const row of rows) {
       if (typeof row.views === "number") viewsCache.set(row.id, row.views);
