@@ -18,72 +18,87 @@ const navigationPath = "src/features/admin/config/navigation.ts";
 const navigation = read(navigationPath);
 
 const CANONICAL_ARCHITECTURE = {
-  "التشغيل والمراقبة": [
+  "اليوم": [
     ["/admin", "لوحة التحكم", "dashboard.view"],
+    ["/admin/omnis", "مركز القيادة والتحكم", "system.manage"],
     ["/admin/queues", "مركز الطوابير", "dashboard.view"],
-    ["/admin/automation", "التشغيل الآلي", "system.manage"],
-    ["/admin/health", "صحة النظام", "system.manage"],
     ["/admin/notifications", "التنبيهات", "notifications.manage"],
+    ["/admin/reminders", "التذكيرات", "notifications.manage"],
+    ["/admin/health", "صحة النظام", "system.manage"],
   ],
-  "إدارة المحتوى": [
+  "المحتوى": [
     ["/admin/content", "إدارة المحتوى", "content.manage"],
     ["/admin/library", "مكتبة المحتوى", "library.manage"],
     ["/admin/editorial", "التحرير والنشر", "knowledge.manage"],
     ["/admin/categories", "التصنيفات", "content.manage"],
+    ["/admin/occasions", "المناسبات", "content.manage"],
+    ["/admin/relations", "الربط بين المحتوى", "content.manage"],
     ["/admin/sections", "الأقسام وترتيبها", "sections.manage"],
     ["/admin/search", "البحث والفهرسة", "content.manage"],
-  ],
-  "المصادر والمعرفة": [
     ["/admin/sources", "مصادر المحتوى", "sources.manage"],
     ["/admin/knowledge", "المعرفة الإسلامية", "knowledge.manage"],
     ["/admin/prophets", "الأنبياء", "prophets.manage"],
     ["/admin/battles", "الغزوات", "battles.manage"],
   ],
-  "مصنع الفيديوهات": [
+  "الإنتاج": [
     ["/admin/video", "مركز الفيديو والإنتاج", "video.manage"],
     ["/admin/video/requests", "طلبات الفيديو والطابور", "video.manage"],
+    ["/admin/video/review", "مراجعة الفيديوهات المتوقفة", "video.manage"],
     ["/admin/video/studio", "استوديو الفيديو", "video.manage"],
     ["/admin/video/studio/curated", "المحتوى الموثق للفيديو", "video.manage"],
+    ["/admin/video/clips", "مكتبة المقاطع الجاهزة", "video.manage"],
     ["/admin/video/sources", "مصادر الفيديو", "video.manage"],
     ["/admin/video/scripts", "نصوص السرد", "video.manage"],
     ["/admin/video/voices", "الأصوات", "video.manage"],
     ["/admin/video/visuals", "العناصر المرئية", "video.manage"],
+    ["/admin/video/assets", "مراجعة حقوق الأصول", "video.manage"],
     ["/admin/video/templates", "استوديو القوالب", "video.manage"],
     ["/admin/video/qa", "ضبط الجودة", "video.manage"],
-  ],
-  "الوسائط والذاكرة": [
-    ["/admin/memory", "مكتبة الوسائط والذاكرة", "media.manage"],
-  ],
-  "الوسائط والصوت": [
+    ["/admin/video/performance", "أداء الهوك", "video.manage"],
+    ["/admin/omnis/video-pipeline", "خط إنتاج الفيديو", "system.manage"],
     ["/admin/audio", "مركز الصوت", "audio.manage"],
     ["/admin/audio/quran", "تلاوات القرآن", "audio.manage"],
     ["/admin/audio/adhan", "الأذان", "audio.manage"],
     ["/admin/audio/tts", "تحويل النص إلى صوت", "audio.manage"],
     ["/admin/site-audio", "صوت الموقع والتذكيرات", "audio.manage"],
+    ["/admin/memory", "مكتبة الوسائط والذاكرة", "media.manage"],
   ],
-  "النشر والتواصل الاجتماعي": [
+  "النشر والتحليلات": [
     ["/admin/social", "مركز النشر الاجتماعي", "social.manage"],
     ["/admin/social/written-studio", "مصنع المنشورات المكتوبة", "social.manage"],
+    ["/admin/omnis/push", "حملات الإشعارات", "system.manage"],
+    ["/admin/analytics", "تحليلات المنصة", "analytics.read"],
+    ["/admin/seo", "تحسين الظهور", "site.metadata.manage"],
+    ["/admin/omnis/growth", "النمو والإيرادات", "system.manage"],
   ],
   "عالم الأطفال": [
-    ["/admin/kids", "لوحة الأطفال", "kids.manage"],
-    ["/admin/kids/content", "محتوى الأطفال", "kids.manage"],
+    ["/admin/kids", "محتوى الأطفال", "kids.manage"],
     ["/admin/kids/games", "الألعاب", "kids.manage"],
     ["/admin/kids/levels", "المستويات", "kids.manage"],
     ["/admin/kids/assets", "الأصول", "kids.manage"],
     ["/admin/kids/analytics", "تحليلات الأطفال", "kids.manage"],
   ],
-  "النمو والتحليلات": [
-    ["/admin/analytics", "تحليلات المنصة", "analytics.read"],
-    ["/admin/seo", "تحسين الظهور", "site.metadata.manage"],
+  "التشغيل التقني": [
+    ["/admin/omnis/project", "مستكشف المشروع", "system.manage"],
+    ["/admin/omnis/studio", "استوديو الموقع والتطبيق", "system.manage"],
+    ["/admin/omnis/pages", "منشئ الصفحات", "system.manage"],
+    ["/admin/omnis/workflows", "مصمم سير العمل", "system.manage"],
+    ["/admin/omnis/database", "استوديو قاعدة البيانات", "system.manage"],
+    ["/admin/omnis/agents", "وكلاء أومنيس", "system.manage"],
+    ["/admin/omnis/code", "مركز تطوير الكود", "system.manage"],
+    ["/admin/omnis/cloud", "مركز الخدمات السحابية", "system.manage"],
+    ["/admin/omnis/experience", "تجربة الموقع", "system.manage"],
+    ["/admin/automation", "التشغيل الآلي", "system.manage"],
+    ["/admin/free-tier", "حدود الخطط المجانية", "system.manage"],
   ],
-  "النظام والأمان": [
+  "النظام": [
     ["/admin/audit", "سجل التدقيق", "audit.read"],
     ["/admin/release", "مركز الإصدار", "release.manage"],
     ["/admin/users", "المستخدمون والأدوار", "users.read"],
     ["/admin/security", "أمن لوحة الإدارة", "security.manage"],
     ["/admin/android", "إصدار أندرويد", "android.manage"],
     ["/admin/settings", "إعدادات الإدارة", "settings.manage"],
+    ["/admin/secrets", "متغيرات التشغيل والأسرار", "settings.manage"],
   ],
 };
 
@@ -193,7 +208,7 @@ if (
 ) {
   failures.push("written Facebook API must enforce management permission plus publishing permission with MFA step-up before controlled workflow dispatch");
 }
-const socialNavigationGroup = navigation.match(/key:\s*"social-publishing"[\s\S]*?items:\s*\[([\s\S]*?)\]/);
+const socialNavigationGroup = navigation.match(/key:\s*"publishing"[\s\S]*?items:\s*\[([\s\S]*?)\]/);
 if (
   !socialNavigationGroup?.[1].includes('href: "/admin/social"') ||
   !socialNavigationGroup[1].includes('permission: "social.manage"') ||
@@ -201,9 +216,9 @@ if (
 ) {
   failures.push("social center and written-content studio must appear in the dedicated social navigation group");
 }
-const audioNavigationGroup = navigation.match(/key:\s*"media-audio"[\s\S]*?items:\s*\[([\s\S]*?)\]/);
+const audioNavigationGroup = navigation.match(/key:\s*"production"[\s\S]*?items:\s*\[([\s\S]*?)\]/);
 if (audioNavigationGroup?.[1].includes('href: "/admin/social/written-studio"')) {
-  failures.push("written social publishing must not be nested under media/audio navigation");
+  failures.push("written social publishing must not be nested under production navigation");
 }
 for (const canonicalPath of [
   "src/app/(ar)/admin/video/page.tsx",

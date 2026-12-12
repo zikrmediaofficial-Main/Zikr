@@ -2,7 +2,7 @@
 
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { usePathname } from "next/navigation";
-import { createElement, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, createElement, useEffect, useMemo, useRef, useState } from "react";
 import { matchesAdminSearch } from "@/features/admin/utils/admin-search";
 import {
   Activity,
@@ -62,7 +62,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type AdminNavItem = { href: string; label: string; icon: string };
+export type AdminNavItem = { href: string; label: string; icon: string; caption?: string };
 export type AdminNavGroup = { key: string; group: string; icon: string; items: AdminNavItem[] };
 
 const ICONS: Record<string, LucideIcon> = {
@@ -153,6 +153,15 @@ function GroupHeading({ group, count }: { group: AdminNavGroup; count?: boolean 
   );
 }
 
+function NavCaption({ caption, className = "" }: { caption: string; className?: string }) {
+  return (
+    <p className={`flex items-center gap-1.5 px-3 pt-3 pb-1 text-[10px] font-semibold tracking-wide text-brand-gold/70 ${className}`} dir="rtl">
+      <span aria-hidden="true" className="h-px w-3 bg-brand-gold/30" />
+      <span className="truncate">{caption}</span>
+    </p>
+  );
+}
+
 function NavItemLink({ item, active, compact = false }: { item: AdminNavItem; active: boolean; compact?: boolean }) {
   return (
     <Link
@@ -217,7 +226,12 @@ export function AdminSidebar({ groups }: { groups: AdminNavGroup[] }) {
           <section key={group.key} className="mb-5">
             <GroupHeading group={group} count />
             <ul className="space-y-1" role="list">
-              {group.items.map((item) => <li key={item.href}><NavItemLink item={item} active={item.href === activeHref} /></li>)}
+              {group.items.map((item) => (
+                <li key={item.href}>
+                  {item.caption ? <NavCaption caption={item.caption} /> : null}
+                  <NavItemLink item={item} active={item.href === activeHref} />
+                </li>
+              ))}
             </ul>
           </section>
         ))}
@@ -309,8 +323,14 @@ export function AdminMobileNav({ groups }: { groups: AdminNavGroup[] }) {
             </div>
           ) : open ? (
             <div className="rounded-xl border border-brand-gold/10 bg-black/20 p-2">
-              <div className="mb-2"><GroupHeading group={groups.find((group) => group.group === open) ?? groups[0]} /></div>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">{(groups.find((group) => group.group === open)?.items ?? []).map((item) => <NavItemLink key={item.href} item={item} active={item.href === activeHref} compact />)}</div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" dir="rtl">
+                {(groups.find((group) => group.group === open)?.items ?? []).map((item) => (
+                  <Fragment key={item.href}>
+                    {item.caption ? <NavCaption caption={item.caption} className="col-span-full px-1 pt-1" /> : null}
+                    <NavItemLink item={item} active={item.href === activeHref} compact />
+                  </Fragment>
+                ))}
+              </div>
             </div>
           ) : null}
         </div>

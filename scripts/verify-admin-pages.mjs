@@ -109,10 +109,11 @@ for (const token of [
   if (!seoActions.includes(token)) failures.push(`SEO/Admin save action is missing safety/data wiring: ${token}`);
 }
 
+// One screen had two URLs (/admin/kids and /admin/kids/content); the child path now
+// redirects in the router manifest, so only the surviving page is checked here.
 const kidsEntryPage = readFileSync("src/app/(ar)/admin/kids/page.tsx", "utf8");
-const kidsContentPage = readFileSync("src/app/(ar)/admin/kids/content/page.tsx", "utf8");
 const kidsContentManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
-for (const [label, source] of [["Kids dashboard", kidsEntryPage], ["Kids content route", kidsContentPage]]) {
+for (const [label, source] of [["Kids content page", kidsEntryPage]]) {
   if (!source.includes("@/features/admin/components/kids-content-manager")) {
     failures.push(`${label} must render the shared full content manager, not a placeholder route.`);
   }

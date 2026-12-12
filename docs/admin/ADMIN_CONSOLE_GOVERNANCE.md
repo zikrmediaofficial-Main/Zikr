@@ -30,34 +30,22 @@
 
 ## 1. جرد المسارات والصلاحيات
 
-هذا الجرد يطابق مجموعات التنقل العشر في لوحة الإدارة. يفحص `pnpm admin:governance:check` وجود كل مسار وصلاحيته، ويمنع انفصال التوثيق عن الكود.
+هذا الجرد يطابق مجموعات التنقل السبع في لوحة الإدارة، بنفس الترتيب الذي يراه المشرف: يبدأ من ما يُفتح كل يوم وينتهي بما يُلمس مرة في الشهر. يفحص `pnpm admin:governance:check` وجود كل مسار وصلاحيته، ويمنع انفصال التوثيق عن الكود، ويفحص `pnpm admin:architecture:check` أن أسماء الأقسام وصلاحياتها لم تتغيّر من تحت أيدي المالك.
 
-### التشغيل والمراقبة
+### اليوم
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
 | `/admin` | لوحة التحكم | `dashboard.view` |
 | `/admin/omnis` | ZIKR OMNIS — مركز القيادة وسجل التنفيذ | `system.manage` |
-| `/admin/omnis/project` | مستكشف المشروع — فهرس الموارد وخريطة الاعتماديات وتحليل الأثر | `system.manage` |
-| `/admin/omnis/pages` | منشئ الصفحات | `system.manage` |
-| `/admin/omnis/workflows` | مصمم سير العمل | `system.manage` |
-| `/admin/omnis/database` | استوديو قاعدة البيانات | `system.manage` |
-| `/admin/omnis/agents` | وكلاء أومنيس | `system.manage` |
-| `/admin/omnis/code` | مركز تطوير الكود | `system.manage` |
-| `/admin/omnis/cloud` | مركز الخدمات السحابية | `system.manage` |
-| `/admin/omnis/push` | حملات الإشعارات | `system.manage` |
-| `/admin/omnis/experience` | تجربة الموقع | `system.manage` |
-| `/admin/omnis/growth` | النمو والإيرادات | `system.manage` |
-| `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.manage` |
-| `/admin/omnis/studio` | استوديو الموقع والتطبيق — عرض بنية القوائم وروابط أدوات الإدارة للقراءة فقط | `system.manage` |
 | `/admin/queues` | مركز الطوابير | `dashboard.view` |
-| `/admin/automation` | التشغيل الآلي | `system.manage` |
-| `/admin/health` | صحة النظام | `system.manage` |
-| `/admin/free-tier` | حدود الخطط المجانية | `system.manage` |
 | `/admin/notifications` | التنبيهات | `notifications.manage` |
 | `/admin/reminders` | التذكيرات | `notifications.manage` |
+| `/admin/health` | صحة النظام | `system.manage` |
 
-### إدارة المحتوى
+### المحتوى
+
+العنوان الفرعي «المادة المرجعية» يفصل مصادر المحتوى والمعرفة عن صفحات التحرير والتصنيف.
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
@@ -69,17 +57,14 @@
 | `/admin/relations` | الربط بين المحتوى | `content.manage` |
 | `/admin/sections` | الأقسام وترتيبها | `sections.manage` |
 | `/admin/search` | البحث والفهرسة | `content.manage` |
-
-### المصادر والمعرفة
-
-| المسار | الصفحة | الصلاحية المطلوبة |
-|---|---|---|
 | `/admin/sources` | مصادر المحتوى | `sources.manage` |
 | `/admin/knowledge` | المعرفة الإسلامية | `knowledge.manage` |
 | `/admin/prophets` | الأنبياء | `prophets.manage` |
 | `/admin/battles` | الغزوات | `battles.manage` |
 
-### مصنع الفيديوهات
+### الإنتاج
+
+العنوانان الفرعيان «الفيديو» و«الصوت والوسائط» يقسمان القسم الواحد إلى ما يُنتَج بالصورة وما يُنتَج بالصوت، وتبقى مكتبة الوسائط في آخره لأنها مستودع لا مصنع.
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
@@ -97,51 +82,56 @@
 | `/admin/video/templates` | استوديو القوالب | `video.manage` |
 | `/admin/video/qa` | ضبط الجودة | `video.manage` |
 | `/admin/video/performance` | أداء الهوك | `video.manage` |
-
-### الوسائط والذاكرة
-
-| المسار | الصفحة | الصلاحية المطلوبة |
-|---|---|---|
-| `/admin/memory` | مكتبة الوسائط والذاكرة الداخلية وحقوق الأصول | `media.manage` |
-
-مركز النشر الاجتماعي `/admin/social` ظاهر في مجموعة مستقلة «النشر والتواصل الاجتماعي» ومتاح فقط للأدوار التي تحمل `social.manage`. تبقى سجلات الطابور والتدقيق التاريخية محفوظة؛ ولا ينفّذ العامل نشرًا خارجيًا إلا بعد اكتمال OAuth وموافقة QA البشرية للفيديو.
-
-### الوسائط والصوت
-
-| المسار | الصفحة | الصلاحية المطلوبة |
-|---|---|---|
+| `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.manage` |
 | `/admin/audio` | مركز الصوت | `audio.manage` |
 | `/admin/audio/quran` | تلاوات القرآن | `audio.manage` |
 | `/admin/audio/adhan` | الأذان | `audio.manage` |
 | `/admin/audio/tts` | تحويل النص إلى صوت | `audio.manage` |
 | `/admin/site-audio` | صوت الموقع والتذكيرات | `audio.manage` |
+| `/admin/memory` | مكتبة الوسائط والذاكرة الداخلية وحقوق الأصول | `media.manage` |
 
-### النشر والتواصل الاجتماعي
+### النشر والتحليلات
+
+العنوان الفرعي «النشر» يجمع ما يخرج للناس، و«التحليلات والقياس» يجمع ما يعود منهم. مركز النشر الاجتماعي `/admin/social` ومصنع المنشورات المكتوبة لفيسبوك `/admin/social/written-studio` لا يظهران إلا لمن يحمل `social.manage`؛ تبقى سجلات الطابور والتدقيق التاريخية محفوظة، ولا ينفّذ العامل نشرًا خارجيًا إلا بعد اكتمال OAuth وموافقة QA البشرية للفيديو.
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
 | `/admin/social` | مركز النشر الاجتماعي | `social.manage` |
 | `/admin/social/written-studio` | مصنع المنشورات المكتوبة لفيسبوك | `social.manage` |
+| `/admin/omnis/push` | حملات الإشعارات | `system.manage` |
+| `/admin/analytics` | تحليلات المنصة | `analytics.read` |
+| `/admin/seo` | تحسين الظهور | `site.metadata.manage` |
+| `/admin/omnis/growth` | النمو والإيرادات | `system.manage` |
 
 ### عالم الأطفال
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
-| `/admin/kids` | لوحة الأطفال | `kids.manage` |
-| `/admin/kids/content` | محتوى الأطفال | `kids.manage` |
+| `/admin/kids` | محتوى الأطفال | `kids.manage` |
 | `/admin/kids/games` | الألعاب | `kids.manage` |
 | `/admin/kids/levels` | المستويات | `kids.manage` |
 | `/admin/kids/assets` | الأصول | `kids.manage` |
 | `/admin/kids/analytics` | تحليلات الأطفال | `kids.manage` |
 
-### النمو والتحليلات
+### التشغيل التقني
+
+العنوان الفرعي «أومنيس» لأدوات بناء المنصة نفسها، و«التشغيل والصيانة» لما يُراقَب ويُضبط بعد البناء.
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
-| `/admin/analytics` | تحليلات المنصة | `analytics.read` |
-| `/admin/seo` | تحسين الظهور | `site.metadata.manage` |
+| `/admin/omnis/project` | مستكشف المشروع — فهرس الموارد وخريطة الاعتماديات وتحليل الأثر | `system.manage` |
+| `/admin/omnis/studio` | استوديو الموقع والتطبيق — عرض بنية القوائم وروابط أدوات الإدارة للقراءة فقط | `system.manage` |
+| `/admin/omnis/pages` | منشئ الصفحات | `system.manage` |
+| `/admin/omnis/workflows` | مصمم سير العمل | `system.manage` |
+| `/admin/omnis/database` | استوديو قاعدة البيانات | `system.manage` |
+| `/admin/omnis/agents` | وكلاء أومنيس | `system.manage` |
+| `/admin/omnis/code` | مركز تطوير الكود | `system.manage` |
+| `/admin/omnis/cloud` | مركز الخدمات السحابية | `system.manage` |
+| `/admin/omnis/experience` | تجربة الموقع | `system.manage` |
+| `/admin/automation` | التشغيل الآلي | `system.manage` |
+| `/admin/free-tier` | حدود الخطط المجانية | `system.manage` |
 
-### النظام والأمان
+### النظام
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|

@@ -47,12 +47,9 @@ const kidsOverviewPage = readFileSync("src/app/(ar)/admin/kids/page.tsx", "utf8"
 assert.match(kidsOverviewPage, /hasAdminPermission\(admin\.role, "content\.publish"\)/);
 assert.match(kidsOverviewPage, /hasAdminPermission\(admin\.role, "media\.manage"\)/);
 assert.match(kidsOverviewPage, /canPublish=\{canPublish\} canManageMedia=\{canManageMedia\}/);
-const kidsContentPage = readFileSync("src/app/(ar)/admin/kids/content/page.tsx", "utf8");
+// /admin/kids/content redirected into /admin/kids: one screen, one URL, one page to read.
 const kidsContentManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
 const kidsContentActions = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
-assert.match(kidsContentPage, /hasAdminPermission\(admin\.role, "content\.publish"\)/);
-assert.match(kidsContentPage, /hasAdminPermission\(admin\.role, "media\.manage"\)/);
-assert.match(kidsContentPage, /canPublish=\{canPublish\} canManageMedia=\{canManageMedia\}/);
 assert.match(kidsContentManager, /canManageMedia \? <CloudinaryImageUploadField/);
 assert.match(kidsContentManager, /canPublish \? <label/);
 assert.match(kidsContentActions, /if \(published \|\| ageAppropriate\) await requireAdminStepUp\("content\.publish"/);
