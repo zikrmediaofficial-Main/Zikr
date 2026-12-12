@@ -62,3 +62,21 @@ A related case, because it looks like the opposite and is the same mistake: a te
 a number a human chose by eye. The contrast gate's own header says a token pair is a hypothesis
 and a rendered row is the evidence. The same holds here: pin what the reader sees, not what the
 stylesheet says.
+
+## A bundle carries the branch under its own ref name, and a plain fetch will not move yours
+
+`git fetch some.bundle home-rebuild:home-rebuild` against a local branch that already exists
+will not update it when the bundle's tip is not a descendant of yours. It does not fail. It
+leaves the old branch in place, and the diff you then read is the pre-rebase branch: on
+2026-12-12 that showed 132 files of stale work instead of the 9 the rebase actually contained,
+which reads exactly like "the rebase never happened" rather than like a mistake.
+
+Fetch the bundle into a ref you do not already have, and check the base before anything is
+pushed:
+
+    git bundle list-heads work.bundle             # what the bundle really carries
+    git fetch work.bundle '+refs/heads/topic:refs/heads/topic-from-bundle'
+    git rev-parse topic-from-bundle^              # the base, before it goes anywhere
+
+The `+` matters, and so does the check: a force-push into a shared branch is the moment a stale
+read becomes someone else's broken branch.
