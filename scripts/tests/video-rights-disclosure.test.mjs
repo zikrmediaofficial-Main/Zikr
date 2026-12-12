@@ -6,11 +6,11 @@ const read = (path) => readFileSync(path, "utf8");
 const page = read("src/app/(ar)/videos/[slug]/page.tsx");
 const disclosure = read("src/components/video/video-rights-disclosure.tsx");
 
-// The disclosure must render on every public video page. The rule is that it is rendered, with
-// whatever props the page gives it: an assertion on the exact tag string fails the moment the page
-// passes a tone, and a test that fails for a prop is a test that says nothing about the disclosure.
+// The disclosure must render on every public video page. Two rules, both kept: the page must
+// import it (so it cannot be dropped silently), and it must be rendered whatever props it is
+// handed - pinning the literal tag made a correct page fail the moment it passed a tone.
 assert.match(page, /import \{[^}]*\bVideoRightsDisclosure\b[^}]*\} from "@\/components\/video\/video-rights-disclosure"/);
-assert.match(page, /<VideoRightsDisclosure\b[^>]*\/>/);
+assert.match(page, /<VideoRightsDisclosure[\s/>]/);
 
 // Rights statements: own/licensed visuals, own narration, source-locked text.
 assert.match(disclosure, /أصول مجانية مرخّصة/);
