@@ -7,7 +7,6 @@ import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { getAdminAnalytics, resolveAnalyticsRange } from "@/features/admin/services/analytics";
 import { AnalyticsDashboard } from "./analytics-dashboard";
 import { TrafficRevenuePanel } from "@/features/admin/components/traffic-revenue-panel";
-import { readTikTokConnection } from "@/features/social/services/tiktok-connection";
 
 export const metadata: Metadata = { title: "تحليلات المنصة | إدارة ذِكر" };
 
@@ -25,10 +24,6 @@ export default async function AnalyticsPage({
     hasAdminPermission(admin.role, "social.manage") &&
     hasAdminPermission(admin.role, "social.publish");
   const data = await getAdminAnalytics(rangeDays);
-  // The social accounts the page reports on are read from the same credential
-  // store the publisher uses, so an unlinked account shows as unavailable
-  // instead of a zero that looks measured.
-  const tiktok = await readTikTokConnection();
   const visibleData = {
     ...data,
     topArticles: data.topArticles.filter((article) => article.views > 0),
@@ -41,7 +36,7 @@ export default async function AnalyticsPage({
         <p className="mt-2 max-w-3xl text-sm leading-7 text-brand-cream/65">راقب نشاط فريق الإدارة، زيارات صفحات اللوحة، وأداء المحتوى من مكان واحد. الأرقام غير المتاحة تبقى واضحة ولا تتحول إلى أصفار مصطنعة.</p>
       </header>
       <div className="min-w-0 overflow-x-auto grid-cols-2">
-        <AnalyticsDashboard data={visibleData} rangeDays={rangeDays} tiktok={tiktok} />
+        <AnalyticsDashboard data={visibleData} rangeDays={rangeDays} />
       </div>
       <TrafficRevenuePanel canManageYouTubeConnection={canManageYouTubeConnection} />
     </Container>

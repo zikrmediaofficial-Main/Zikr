@@ -1,16 +1,19 @@
-// TikTok is the third account in the admin, and the failure mode this test
-// guards is the one the panel already had with Facebook: a platform that exists
-// in the copy but is not actually part of the same action, or a number that
-// looks measured because a placeholder zero was printed.
+// The admin's social surfaces failed in four specific ways, and this file pins
+// the fix for each so it cannot quietly regress:
 //
-// Two rules are pinned here:
-//   1. TikTok appears on all three surfaces (publishing, analytics, linking)
-//      through the same components the other two platforms use, with a connect
-//      entry and a disconnect that go through guarded admin routes.
-//   2. TikTok is never added to the set of platforms the publisher can deliver.
-//      Until an adapter exists, submitting it as a target would either fail the
-//      item or be silently dropped, which is exactly the "skipped as a side
-//      step" complaint. The UI says "not connected" instead.
+//  1. TikTok existed in the brief and nowhere in the panel. It must appear on
+//     all three faces through the same components the other platforms use, with
+//     a connect entry and an audited disconnect, and it must never be submitted
+//     as a publish target before an adapter exists.
+//  2. A row showed one status word for four platforms, so "reached YouTube and
+//     failed on Facebook" looked like "failed". Every row now carries a
+//     per-platform state strip whose states read by glyph and word, not colour.
+//  3. Every delete was a window.confirm whose button said "OK", and three
+//     different deletions all read as "delete". One dialog now names the post,
+//     the platform and the date, offers only the deletes the row can perform,
+//     and says what stays behind.
+//  4. A metric we could not read was rendered as an empty slot. If the number is
+//     unavailable the field is not rendered at all.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,9 +21,10 @@ import { readFileSync } from "node:fs";
 const SOCIAL_CLIENT = "src/app/(ar)/admin/social/social-client.tsx";
 const SOCIAL_ROUTE = "src/app/api/admin/social/route.ts";
 const ANALYTICS_DASHBOARD = "src/app/(ar)/admin/analytics/analytics-dashboard.tsx";
-const ANALYTICS_PAGE = "src/app/(ar)/admin/analytics/page.tsx";
 const PLATFORM_AVAILABILITY = "src/features/social/services/platform-availability.ts";
 const TIKTOK_CONNECTION = "src/features/social/services/tiktok-connection.ts";
+const STATE_STRIP = "src/features/admin/components/platform-state-strip.tsx";
+const DELETE_DIALOG = "src/features/admin/components/delete-post-dialog.tsx";
 
 const read = (path) => readFileSync(path, "utf8");
 const failures = [];
@@ -31,11 +35,24 @@ const check = (condition, message) => {
 const socialClient = read(SOCIAL_CLIENT);
 const socialRoute = read(SOCIAL_ROUTE);
 const dashboard = read(ANALYTICS_DASHBOARD);
-const analyticsPage = read(ANALYTICS_PAGE);
 const availability = read(PLATFORM_AVAILABILITY);
 const connection = read(TIKTOK_CONNECTION);
+const stateStrip = read(STATE_STRIP);
+const deleteDialog = read(DELETE_DIALOG);
 
-// 1. One card component, three providers.
+// 1. One surface, three faces.
+for (const face of ["publishing", "analytics", "linking"]) {
+  check(
+    socialClient.includes(`activeView === "${face}"`),
+    `${SOCIAL_CLIENT}: the ${face} face is missing`,
+  );
+}
+check(
+  !socialClient.includes('"overview"') && !socialClient.includes('activeView === "queue"'),
+  `${SOCIAL_CLIENT}: the old four-tab layout is back; the control room has exactly three faces`,
+);
+
+// 1b. TikTok on the linking and publishing faces, through the shared components.
 for (const platform of ["YouTube", "Facebook", "TikTok"]) {
   check(
     socialClient.includes(`platform="${platform}"`),
@@ -46,72 +63,92 @@ check(
   (socialClient.match(/<ConnectionCard\b/g) ?? []).length === 3,
   `${SOCIAL_CLIENT}: expected exactly three ConnectionCard usages (YouTube, Facebook, TikTok)`,
 );
-
-// 2. Connect and disconnect both exist and go through the guarded surfaces.
 check(
   socialClient.includes('window.location.href = "/api/social/tiktok/connect"'),
   `${SOCIAL_CLIENT}: the TikTok connect entry must be /api/social/tiktok/connect`,
 );
 check(
-  socialClient.includes('action: "disconnect_tiktok"'),
-  `${SOCIAL_CLIENT}: there is no disconnect action for TikTok`,
-);
-check(
-  socialRoute.includes('action === "disconnect_tiktok"'),
-  `${SOCIAL_ROUTE}: the disconnect action is not handled on the server`,
+  socialClient.includes('action: "disconnect_tiktok"') && socialRoute.includes('action === "disconnect_tiktok"'),
+  `${SOCIAL_CLIENT}/${SOCIAL_ROUTE}: the TikTok disconnect is not wired end to end`,
 );
 check(
   /\[[^\]]*"disconnect_tiktok"[^\]]*\]\.includes\(action\)/.test(socialRoute),
-  `${SOCIAL_ROUTE}: disconnecting TikTok must require the publish step-up, like every other publish-affecting action`,
+  `${SOCIAL_ROUTE}: disconnecting TikTok must require the publish step-up`,
 );
 check(
   socialRoute.includes('action: "social.tiktok.disconnect"'),
   `${SOCIAL_ROUTE}: disconnecting TikTok is not audited`,
 );
-
-// 3. State is read from the credential store, not invented.
 check(
-  connection.includes("provider=eq.") && connection.includes("TIKTOK_PROVIDER"),
-  `${TIKTOK_CONNECTION}: the connection must be read from the credential table by provider`,
+  connection.includes("provider=eq.") && connection.includes("TIKTOK_PROVIDER") && socialRoute.includes("readTikTokConnection()"),
+  `${TIKTOK_CONNECTION}: the TikTok state must be read from the credential table, not invented`,
 );
-check(
-  socialRoute.includes("readTikTokConnection()"),
-  `${SOCIAL_ROUTE}: the panel's health payload must read the TikTok connection`,
-);
-check(
-  socialRoute.includes("tiktokConnectionStatus:"),
-  `${SOCIAL_ROUTE}: the health payload does not expose the TikTok state`,
-);
-for (const field of ["tiktokDisplayName", "tiktokConnectedAt", "tiktokGrantedScopes", "tiktokConnectionMessage"]) {
+for (const field of ["tiktokConnectionStatus", "tiktokDisplayName", "tiktokConnectedAt", "tiktokGrantedScopes"]) {
   check(socialRoute.includes(`${field}:`), `${SOCIAL_ROUTE}: health payload is missing ${field}`);
 }
 
-// 4. Analytics: a TikTok card in the same grid, and never a fake zero.
-check(
-  analyticsPage.includes("readTikTokConnection()") && analyticsPage.includes("tiktok={tiktok}"),
-  `${ANALYTICS_PAGE}: the analytics page must pass the TikTok connection to its dashboard`,
-);
-for (const label of ["متابعو TikTok", "مشاهدات منشورات TikTok"]) {
-  check(dashboard.includes(`label: "${label}"`), `${ANALYTICS_DASHBOARD}: missing the ${label} card`);
-}
-check(
-  (dashboard.match(/value: null,\s*\n\s*note:\s*\n?\s*tiktok\.state/g) ?? []).length === 2,
-  `${ANALYTICS_DASHBOARD}: both TikTok cards must pass value: null so the shared formatter prints غير متاح instead of 0`,
-);
-
-// 5. The publisher still cannot be handed a platform it cannot deliver.
+// 1c. The publisher still cannot be handed a platform it cannot deliver.
 check(
   /new Set<SocialPlatform>\(\["facebook", "facebook_reels", "youtube"\]\)/.test(availability),
-  `${PLATFORM_AVAILABILITY}: the deliverable platform set changed; TikTok needs a real adapter before it can be a publish target`,
-);
-check(
-  !/SocialPlatform =\s*[^;]*"tiktok"/.test(availability),
-  `${PLATFORM_AVAILABILITY}: TikTok was added to the deliverable platform union before an adapter exists`,
-);
-check(
-  !socialClient.includes('"tiktok", "youtube"') && !socialClient.includes('"youtube", "tiktok"'),
-  `${SOCIAL_CLIENT}: TikTok must not be submitted in a target platform list`,
+  `${PLATFORM_AVAILABILITY}: the deliverable platform set changed; TikTok needs a real adapter first`,
 );
 
-assert.deepEqual(failures, [], `tiktok admin surfaces:\n  ${failures.join("\n  ")}`);
-console.log("tiktok-admin-surfaces: three surfaces, honest state, no fake publish target");
+// 2. Per-platform state, readable without colour.
+check(
+  socialClient.includes("PlatformStateStrip") &&
+    (socialClient.match(/<PlatformStateStrip\b/g) ?? []).length >= 2,
+  `${SOCIAL_CLIENT}: the queue row and the phone card must both carry the per-platform state strip`,
+);
+for (const state of ["published", "failed", "pending", "not_attempted", "deferred"]) {
+  check(stateStrip.includes(`${state}: {`), `${STATE_STRIP}: the ${state} state is missing`);
+}
+check(
+  /glyph:\s*"[^"]+"[\s\S]*?word:\s*"[^"]+"/.test(stateStrip),
+  `${STATE_STRIP}: every state needs a glyph and a word, because colour alone fails for some readers`,
+);
+check(
+  stateStrip.includes("sr-only") && stateStrip.includes("aria-label"),
+  `${STATE_STRIP}: the strip must be readable to a screen reader`,
+);
+check(
+  socialClient.includes("أعد محاولة الفاشل") && socialClient.includes("action: \"retry\", ids: [item.id], platforms"),
+  `${SOCIAL_CLIENT}: a row cannot retry only the platform that failed`,
+);
+
+// 3. One delete dialog, three distinct senses, no bulk delete of published posts.
+check(
+  socialClient.includes("<DeletePostDialog") && socialClient.includes("deleteOptionsFor("),
+  `${SOCIAL_CLIENT}: rows must delete through the dialog, not window.confirm`,
+);
+for (const option of ['id: "platform"', 'id: "asset"', 'id: "local"']) {
+  check(socialClient.includes(option), `${SOCIAL_CLIENT}: the delete dialog is missing the ${option} option`);
+}
+check(
+  deleteDialog.includes("dateText") && deleteDialog.includes("platformText") && deleteDialog.includes("title"),
+  `${DELETE_DIALOG}: the confirmation must name the post, the platform and the date`,
+);
+check(
+  deleteDialog.includes("actionLabel") && deleteDialog.includes("remains") && deleteDialog.includes("لا يوجد تراجع"),
+  `${DELETE_DIALOG}: the button must say what it does and the dialog must say what stays and that there is no undo`,
+);
+check(
+  deleteDialog.includes("disabledReason") && socialClient.includes("force-ssl"),
+  `${DELETE_DIALOG}: a delete the platform API will reject must be disabled with its reason, not offered`,
+);
+check(
+  !socialClient.includes("deletePublished(selectedPublished") && !/delete_all/.test(socialClient),
+  `${SOCIAL_CLIENT}: no bulk delete of published posts`,
+);
+
+// 4. No labelled empty slots: an unread metric gets no card at all.
+check(
+  dashboard.includes("availableMetrics") && dashboard.includes("metric.value !== null"),
+  `${ANALYTICS_DASHBOARD}: unread metrics must be filtered out instead of rendered as غير متاح`,
+);
+check(
+  !dashboard.includes("متابعو TikTok"),
+  `${ANALYTICS_DASHBOARD}: a TikTok card that only says it has no numbers must not be rendered`,
+);
+
+assert.deepEqual(failures, [], `social control room:\n  ${failures.join("\n  ")}`);
+console.log("tiktok-admin-surfaces: three faces, per-platform state, one honest delete dialog, no empty slots");

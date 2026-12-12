@@ -4,7 +4,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ANALYTICS_RANGES, type AdminAnalytics } from "@/features/admin/services/analytics";
 import { StatCard, StatGrid, type StatTone } from "@/features/admin/components/stat-card";
-import type { TikTokConnection } from "@/features/social/services/tiktok-connection";
 
 const format = (value: number | null) =>
   value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn");
@@ -26,15 +25,7 @@ const CONTENT_STATS: Array<{ key: string; label: string }> = [
   { key: "quran_surahs", label: "السور القرآنية" },
 ];
 
-export function AnalyticsDashboard({
-  data,
-  rangeDays,
-  tiktok,
-}: {
-  data: AdminAnalytics;
-  rangeDays: number;
-  tiktok: TikTokConnection;
-}) {
+export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; rangeDays: number }) {
   const maxActivity = Math.max(...data.activityByDay.map((item) => item.count), 1);
   const maxRouteViews = Math.max(...data.routeViews.map((item) => item.views), 1);
   const contentStats = CONTENT_STATS.map((item) => ({ ...item, value: data.stats[item.key] ?? null }));
@@ -63,34 +54,13 @@ export function AnalyticsDashboard({
       icon: BarChart3,
       tone: "warning",
     },
-    // TikTok's numbers are unavailable, not zero. A card that reads "غير متاح"
-    // with the reason keeps the rest of the grid trustworthy; a 0 here would be
-    // read as "we posted and nobody watched".
-    {
-      label: "متابعو TikTok",
-      value: null,
-      note:
-        tiktok.state === "connected"
-          ? "الحساب مربوط؛ يُقرأ العدد عند أول مزامنة من TikTok"
-          : tiktok.state === "unknown"
-            ? "تعذر قراءة اعتماد TikTok الآن"
-            : "غير متاح حتى يُربط حساب TikTok",
-      period: "حسب المنصة",
-      icon: Users,
-      tone: "neutral",
-    },
-    {
-      label: "مشاهدات منشورات TikTok",
-      value: null,
-      note:
-        tiktok.state === "connected"
-          ? "الحساب مربوط؛ لا توجد مشاهدات مقروءة بعد"
-          : "غير متاح حتى يُربط حساب TikTok",
-      period: "آخر ٧ أيام",
-      icon: Eye,
-      tone: "info",
-    },
   ];
+  // A metric we could not read does not get a card. The owner's rule: if the
+  // number is unavailable, remove the field, because a card that exists only to
+  // say it has nothing is worse than a card that is not there.
+  const availableMetrics = metrics.filter(
+    (metric) => metric.value !== null && !Number.isNaN(metric.value),
+  );
 
   return (
     <div className="space-y-7" dir="rtl">
@@ -140,7 +110,7 @@ export function AnalyticsDashboard({
 
       <section className="space-y-2" aria-label="مؤشرات المنصة">
         <StatGrid>
-          {metrics.map(({ label, value, note, period, icon, tone }) => (
+          {availableMetrics.map(({ label, value, note, period, icon, tone }) => (
             <StatCard
               key={label}
               label={label}

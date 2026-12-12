@@ -7,6 +7,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
 import { ConnectionCard } from "@/features/admin/components/connection-card";
+import { PlatformStateStrip, type PlatformStateEntry } from "@/features/admin/components/platform-state-strip";
+import { DeletePostDialog, type DeleteOption } from "@/features/admin/components/delete-post-dialog";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 import type {
   SocialPublishQueueItem,
@@ -28,6 +30,8 @@ type Health = {
   youtubeConfigured: boolean;
   youtubeUploadReady: boolean;
   youtubeAuthBlocked: number;
+  /** The stored grant carries youtube.force-ssl, so a published video can be deleted. */
+  youtubeDeleteReady?: boolean;
   youtubeConnectionStatus?: "not_configured" | "not_tested" | "connected" | "public_data_only" | "reauthorization_required" | "permission_missing" | "channel_not_found" | "channel_selection_required" | "unavailable";
   youtubeReadSource?: "oauth" | "api_key" | null;
   youtubeChannelId?: string | null;
@@ -56,7 +60,7 @@ type Health = {
   tiktokMissingScopes?: string[];
   tiktokConnectionMessage?: string | null;
 };
-type SocialView = "overview" | "queue" | "published" | "analytics";
+type SocialView = "publishing" | "analytics" | "linking";
 type PlatformFilter = "all" | "youtube" | "facebook" | "facebook_reels";
 type PlatformStats = Record<
   string,
@@ -169,6 +173,47 @@ function formatDeferredAt(value: string): string {
   return new Date(value).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" });
 }
 
+/**
+ * The row's real per-platform state, derived from the delivery ledger the
+ * publisher writes, not from the row's single status word.
+ */
+function platformStateEntries(item: QueueItem, deferredAt: string | null): PlatformStateEntry[] {
+  const targets = Array.isArray(item.target_platforms) ? (item.target_platforms as readonly string[]) : [];
+  return targets.map((platform) => {
+    const label = PLATFORM_LABELS[platform] ?? platform;
+    const delivery = platformDelivery(item, platform);
+    const ok = delivery?.ok;
+    const detail = typeof delivery?.error === "string" ? delivery.error : null;
+    if (ok === true) {
+      return {
+        platform,
+        label,
+        state: "published" as const,
+        detail: typeof delivery?.url === "string" ? delivery.url : null,
+      };
+    }
+    if (ok === false) return { platform, label, state: "failed" as const, detail };
+    if (platform === "facebook_reels" && deferredAt) {
+      return {
+        platform,
+        label,
+        state: "deferred" as const,
+        detail: "مؤجل تلقائيًا حتى " + formatDeferredAt(deferredAt),
+      };
+    }
+    if (item.status === "queued" || item.status === "processing") {
+      return { platform, label, state: "pending" as const, detail: null };
+    }
+    return { platform, label, state: "not_attempted" as const, detail };
+  });
+}
+
+function failedPlatformsOf(item: QueueItem): string[] {
+  return platformStateEntries(item, facebookReelsDeferredUntil(item))
+    .filter(entry => entry.state === "failed")
+    .map(entry => entry.platform);
+}
+
 function youtubeInsightsSummary(item: QueueItem): string {
   const raw = item.metadata?.platformInsights;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -254,13 +299,12 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
   const [filter, setFilter] = useState<"all" | Status>("all");
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   const [selected, setSelected] = useState<string[]>([]);
-  const [selectedPublished, setSelectedPublished] = useState<string[]>([]);
   const [readiness, setReadiness] = useState<QueueReadiness>({ approvalPending: 0, approvalPendingWithFile: 0, approvalPendingNoFile: 0, queuedEligible: 0 });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [activeView, setActiveView] = useState<SocialView>("overview");
+  const [activeView, setActiveView] = useState<SocialView>("publishing");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -293,7 +337,6 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       setOldestQueuedAt(payload.oldestQueuedAt ?? null);
       setReadiness(payload.readiness ?? { approvalPending: 0, approvalPendingWithFile: 0, approvalPendingNoFile: 0, queuedEligible: 0 });
       setSelected([]);
-      setSelectedPublished([]);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "تعذر تحميل طابور النشر."
@@ -317,7 +360,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       const youtubeMessages: Record<string, string> = {
         configuration_missing: "إعداد Google OAuth غير مكتمل. تحقق من YOUTUBE_CLIENT_ID وYOUTUBE_CLIENT_SECRET.",
         redirect_uri_mismatch: "Google رفض عنوان الرجوع. في OAuth Client المستخدم في YOUTUBE_CLIENT_ID أضف هذين العنوانين حرفيًا إلى Authorized redirect URIs: https://zikr.mediaofficial.workers.dev/api/admin/social/youtube/callback وhttps://zqtssvlvmkzeeyqghqfk.supabase.co/auth/v1/callback. لا تضف /auth/callback بدلًا منهما.",
-        permission_missing: "لم تُمنح صلاحية رفع الفيديو. أعد التفويض ووافق على قراءة القناة ورفع الفيديو وتقارير Analytics فقط؛ لا نطلب صلاحية الحذف.",
+        permission_missing: "لم تُمنح صلاحية رفع الفيديو. أعد التفويض ووافق على قراءة القناة ورفع الفيديو وتقارير Analytics وصلاحية الحذف (youtube.force-ssl).",
         authorization_denied: "تم إلغاء تفويض YouTube. لم يتم تغيير اتصال النشر الحالي.",
         state_mismatch: "انتهت جلسة ربط YouTube لأسباب أمنية. ابدأ الربط من جديد.",
         admin_session_missing: "انتهت جلسة الإدارة أثناء الرجوع من Google. سجّل الدخول ثم أعد ربط YouTube.",
@@ -602,8 +645,6 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     visibleSelectable.some(item => item.id === id)
   ).length;
   const publishedVideos = items.filter(item => item.status === "published" && isVideoQueueItem(item));
-  const allPublishedSelected = publishedVideos.length > 0 &&
-    publishedVideos.every(item => selectedPublished.includes(item.id));
 
   const runAction = useCallback(
     async (action: "retry" | "retry_all_failed" | "delete" | "delete_failed" | "publish_now") => {
@@ -722,21 +763,21 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     [load, localDeletable, retryable, selected, selectedLocalDeletableCount, selectedManualReconciliationCount, selectedPublishNowCount]
   );
 
-  const deletePublished = useCallback(async (ids: string[], platforms?: string[]) => {
+  const deletePublished = useCallback(async (ids: string[], platforms?: string[], confirmedInDialog = false) => {
     if (!ids.length) {
       setError("حدد فيديو منشورًا أولًا.");
       return;
     }
-    const requestedPlatforms = platforms?.length ? platforms : [...REMOTE_DELETE_PLATFORMS];
-    if (requestedPlatforms.some(platform => !REMOTE_DELETE_PLATFORMS.has(platform))) {
-      setError("حذف منشورات YouTube غير متاح حاليًا؛ صلاحية الحذف غير موجودة في مسار OAuth المعتمد.");
+    const requestedPlatforms = platforms?.length ? platforms : [...remoteDeletePlatforms];
+    if (requestedPlatforms.some(platform => !remoteDeletePlatforms.has(platform))) {
+      setError("حذف منشور YouTube يحتاج صلاحية youtube.force-ssl في الاعتماد المحفوظ؛ أعد ربط YouTube بالموافقة على صلاحية الحذف ثم أعد المحاولة.");
       return;
     }
     const targetText = requestedPlatforms.map(value => PLATFORM_LABELS[value] ?? value).join(" و");
     const confirmation = `تأكيد الحذف النهائي من ${targetText}؟
 
 سيتم حذف المنشور الفعلي من Facebook/Facebook Reels فقط. لن يتم إرسال طلب حذف إلى YouTube لأن تكامل OAuth الحالي لا يمنح صلاحية الحذف. ستظل نسخة الفيديو داخل ZIKR وسجل النشر والتدقيق محفوظة.`;
-    if (!window.confirm(confirmation)) return;
+    if (!confirmedInDialog && !window.confirm(confirmation)) return;
 
     setBusy(true);
     setError("");
@@ -760,14 +801,14 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       };
       if (payload.error === "step_up_required" && redirectToAdminStepUp(payload.nextPath)) return;
       if (!response.ok) throw new Error(payload.error || "تعذر حذف المنشور من المنصة.");
-      setMessage(`تم حذف ${payload.deleted ?? 0} منشورًا فعليًا من Facebook/Facebook Reels. الفشل الخارجي: ${payload.failed ?? 0}، قيد التنفيذ: ${payload.inProgress ?? 0}، تغيّرت سجلاتها أثناء الفحص: ${payload.staleSkipped ?? 0}، ومعرّفات غير محفوظة: ${payload.missingRemoteId ?? 0}. لم يتم إرسال طلب حذف إلى YouTube. نسخة الفيديو داخل ZIKR محفوظة.` + (payload.auditRecorded === false ? " تحذير: تعذر حفظ سجل التدقيق؛ لا تعِد طلب الحذف." : ""));
+      setMessage(`تم حذف ${payload.deleted ?? 0} منشورًا فعليًا من ${requestedPlatforms.map(value => PLATFORM_LABELS[value] ?? value).join(" و")}. الفشل الخارجي: ${payload.failed ?? 0}، قيد التنفيذ: ${payload.inProgress ?? 0}، تغيّرت سجلاتها أثناء الفحص: ${payload.staleSkipped ?? 0}، ومعرّفات غير محفوظة: ${payload.missingRemoteId ?? 0}. نسخة الفيديو داخل ZIKR محفوظة.` + (payload.auditRecorded === false ? " تحذير: تعذر حفظ سجل التدقيق؛ لا تعِد طلب الحذف." : ""));
       const issues = (payload.results ?? []).filter(result =>
         result.status === "failed" || result.status === "missing_remote_id" || result.status === "in_progress" || result.status === "stale"
       );
       if (issues.length) {
         setError(issues.map(result => `${result.title} — ${PLATFORM_LABELS[result.platform] ?? result.platform}: ${result.error || "معرّف المنشور غير متاح."}`).join("\n"));
       }
-      setSelectedPublished([]);
+      setSelected([]);
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "تعذر حذف المنشور من المنصة.");
@@ -775,6 +816,176 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       setBusy(false);
     }
   }, [load]);
+
+  const [deleteTarget, setDeleteTarget] = useState<QueueItem | null>(null);
+  const [deleteScope, setDeleteScope] = useState<string[] | null>(null);
+  const [deleteDialogError, setDeleteDialogError] = useState("");
+
+  const closeDelete = useCallback(() => {
+    setDeleteTarget(null);
+    setDeleteScope(null);
+    setDeleteDialogError("");
+  }, []);
+
+  const openDelete = useCallback((item: QueueItem, scope?: string[]) => {
+    setDeleteDialogError("");
+    setDeleteScope(scope ?? null);
+    setDeleteTarget(item);
+  }, []);
+
+  const deleteOptionsFor = useCallback((item: QueueItem, scope: string[] | null): DeleteOption[] => {
+    const entries = platformStateEntries(item, facebookReelsDeferredUntil(item));
+    const publishedPlatforms = entries
+      .filter(entry => entry.state === "published")
+      .filter(entry => !scope || scope.includes(entry.platform))
+      .map(entry => entry.platform);
+    const deletable = publishedPlatforms.filter(platform => remoteDeletePlatforms.has(platform));
+    const blocked = publishedPlatforms.filter(platform => !remoteDeletePlatforms.has(platform));
+    const options: DeleteOption[] = [];
+
+    if (publishedPlatforms.length) {
+      const deletableText = deletable.map(platform => PLATFORM_LABELS[platform] ?? platform).join(" و");
+      options.push({
+        id: "platform",
+        actionLabel: deletable.length ? "احذف منشور " + deletableText : "حذف المنشور غير متاح",
+        heading: "حذف المنشور من المنصة",
+        effect: deletable.length
+          ? "يُحذف المنشور من " + deletableText + " على المنصة نفسها، ولا يبقى منه شيء هناك."
+          : "لا توجد منصة في هذا الصف يمكن حذف منشورها من هنا.",
+        remains: "نسخة ZIKR من الفيديو وسجل النشر وسجل التدقيق تبقى محفوظة.",
+        disabled: deletable.length === 0,
+        disabledReason: blocked.length
+          ? blocked
+              .map(platform =>
+                platform === "youtube"
+                  ? "حذف فيديو YouTube يحتاج صلاحية youtube.force-ssl، ومسار OAuth المعتمد لا يمنحها؛ لا نعرض زرًا سيفشل."
+                  : platform === "tiktok"
+                    ? "حذف منشور TikTok يحتاج صلاحية video.delete من TikTok، ولم تُطلب بعد."
+                    : "الحذف من " + (PLATFORM_LABELS[platform] ?? platform) + " غير متاح عبر واجهة المنصة.",
+              )
+              .join(" ")
+          : undefined,
+      });
+    }
+
+    if (isVideoQueueItem(item)) {
+      options.push({
+        id: "asset",
+        actionLabel: "افتح طلب الفيديو لحذف الأصل",
+        heading: "حذف أصل الفيديو من Cloudinary",
+        effect:
+          "يُحذف ملف الفيديو المولّد من Cloudinary نهائيًا. الحذف ينفّذ من صفحة طلبات الفيديو، لأنها تحمل نسخة الطلب الحالية وتفصل ارتباطاته قبل الحذف.",
+        remains: "المنشور على المنصة، إن وُجد، يبقى ظاهرًا هناك حتى تحذفه من المنصة.",
+      });
+    }
+
+    if (canDeleteLocalSocialQueueItem(item)) {
+      options.push({
+        id: "local",
+        actionLabel: "احذف سجل الطابور",
+        heading: "حذف سجل الطابور المحلي",
+        effect: "يزيل صف الطابور المحلي فقط من هذه الصفحة.",
+        remains: "لا يمس المنشور على المنصة، ولا ملف Cloudinary، ولا سجل التدقيق.",
+      });
+    }
+
+    return options;
+  }, []);
+
+  const retryRowPlatforms = useCallback(async (item: QueueItem) => {
+    const platforms = failedPlatformsOf(item);
+    if (!platforms.length) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "retry", ids: [item.id], platforms }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        nextPath?: string;
+        affected?: number;
+        manualReconciliationSkipped?: number;
+        blocked?: Array<{ id: string; title?: string | null; reason: string }>;
+        workerDispatchFailed?: boolean;
+        auditRecorded?: boolean;
+      };
+      if (payload.error === "step_up_required" && redirectToAdminStepUp(payload.nextPath)) return;
+      if (!response.ok) throw new Error(payload.error || "تعذر إعادة المحاولة على المنصة.");
+      setMessage(
+        "أُعيدت محاولة " +
+          (payload.affected ?? 0) +
+          " عنصرًا على " +
+          platforms.map(platform => PLATFORM_LABELS[platform] ?? platform).join(" و") +
+          "." +
+          ((payload.manualReconciliationSkipped ?? 0) > 0
+            ? " تم تجاوز " + payload.manualReconciliationSkipped + " عنصرًا يحتاج تأكيدًا يدويًا بعدم وجود منشور مكرر."
+            : ""),
+      );
+      if (payload.blocked?.length) {
+        setError(payload.blocked.map(entry => (entry.title || entry.id) + ": " + entry.reason).join("\n"));
+      }
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "تعذر إعادة المحاولة على المنصة.");
+    } finally {
+      setBusy(false);
+    }
+  }, [load]);
+
+  const handleDeleteOption = useCallback(async (option: DeleteOption) => {
+    const item = deleteTarget;
+    if (!item) return;
+    setDeleteDialogError("");
+    if (option.id === "platform") {
+      const platforms = platformStateEntries(item, facebookReelsDeferredUntil(item))
+        .filter(entry => entry.state === "published")
+        .filter(entry => !deleteScope || deleteScope.includes(entry.platform))
+        .filter(entry => remoteDeletePlatforms.has(entry.platform))
+        .map(entry => entry.platform);
+      closeDelete();
+      await deletePublished([item.id], platforms, true);
+      return;
+    }
+    if (option.id === "asset") {
+      closeDelete();
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the asset delete lives on the video request page, which owns the request's current version and its links
+      window.location.href = "/admin/video/requests";
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch("/api/admin/social", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete", ids: [item.id], confirmedNoRemotePublication: true }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        nextPath?: string;
+        affected?: number;
+        preserved?: number;
+        blocked?: Array<{ id: string; title?: string | null; reason: string }>;
+      };
+      if (payload.error === "step_up_required" && redirectToAdminStepUp(payload.nextPath)) return;
+      if (!response.ok) throw new Error(payload.error || "تعذر حذف سجل الطابور.");
+      closeDelete();
+      setMessage(
+        "حُذف " + (payload.affected ?? 0) + " سجل طابور محلي. تم الاحتفاظ بـ" + (payload.preserved ?? 0) + " سجل يحمل نتيجة منصة أو نتيجة غير مؤكدة.",
+      );
+      if (payload.blocked?.length) {
+        setError(payload.blocked.map(entry => (entry.title || entry.id) + ": " + entry.reason).join("\n"));
+      }
+      await load();
+    } catch (cause) {
+      setDeleteDialogError(cause instanceof Error ? cause.message : "تعذر حذف سجل الطابور.");
+    } finally {
+      setBusy(false);
+    }
+  }, [closeDelete, deletePublished, deleteScope, deleteTarget, load]);
 
   function toggleVisibleRetryable() {
     const ids = visibleSelectable.map(item => item.id);
@@ -785,14 +996,11 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     );
   }
 
-  function togglePublishedSelection() {
-    const ids = publishedVideos.map(item => item.id);
-    setSelectedPublished(current =>
-      allPublishedSelected
-        ? current.filter(id => !ids.includes(id))
-        : [...new Set([...current, ...ids])]
-    );
-  }
+  const remoteDeletePlatforms = useMemo(() => {
+    const platforms = new Set<string>(REMOTE_DELETE_PLATFORMS);
+    if (health.youtubeDeleteReady) platforms.add("youtube");
+    return platforms;
+  }, [health.youtubeDeleteReady]);
 
   const tiktokLinked =
     health.tiktokConnectionStatus === "connected" || health.tiktokConnectionStatus === "degraded";
@@ -871,12 +1079,12 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <button type="button" onClick={() => setActiveView("queue")} className="rounded-2xl border border-sky-400/20 bg-sky-400/5 p-4 text-right transition hover:bg-sky-400/10">
+          <button type="button" onClick={() => setActiveView("publishing")} className="rounded-2xl border border-sky-400/20 bg-sky-400/5 p-4 text-right transition hover:bg-sky-400/10">
             <span className="text-xs text-brand-cream/55">جاهز أو قابل للمحاولة</span>
             <span className="mt-1 block text-2xl font-bold text-sky-200">{readiness.queuedEligible}</span>
             <span className="mt-1 block text-xs text-brand-cream/40">الطابور الذي يمكن للعامل معالجته</span>
           </button>
-          <button type="button" onClick={() => setActiveView("queue")} className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-right transition hover:bg-amber-400/10">
+          <button type="button" onClick={() => setActiveView("publishing")} className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-right transition hover:bg-amber-400/10">
             <span className="text-xs text-brand-cream/55">موقوف — فحوص الجودة الآلية غير مكتملة</span>
             <span className="mt-1 block text-2xl font-bold text-amber-200">{readiness.approvalPending}</span>
             <span className="mt-1 block text-xs text-brand-cream/40">فحوص الجودة الآلية الخمسة وسلامة محتوى الأطفال وبيانات السلسلة</span>
@@ -884,7 +1092,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               <span className="mt-1 block text-xs text-amber-200/80">منها {readiness.approvalPendingNoFile} بدون ملف فيديو (لا يمكن مراجعتها أو اعتمادها)</span>
             )}
           </button>
-          <button type="button" onClick={() => setActiveView("published")} className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-right transition hover:bg-emerald-400/10">
+          <button type="button" onClick={() => setActiveView("publishing")} className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-right transition hover:bg-emerald-400/10">
             <span className="text-xs text-brand-cream/55">فيديوهات منشورة</span>
             <span className="mt-1 block text-2xl font-bold text-emerald-200">{publishedVideos.length}</span>
             <span className="mt-1 block text-xs text-brand-cream/40">سجل المنشورات والإزالة الفعلية</span>
@@ -895,13 +1103,12 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       <div
         role="tablist"
         aria-label="أقسام مركز النشر"
-        className="grid grid-cols-2 gap-2 rounded-2xl border border-brand-gold/10 bg-black/20 p-1.5 sm:grid-cols-4"
+        className="grid grid-cols-1 gap-2 rounded-2xl border border-brand-gold/10 bg-black/20 p-1.5 sm:grid-cols-3"
       >
         {([
-          ["overview", "الاتصالات والملخص"],
-          ["queue", `قيد النشر (${items.filter(item => item.status !== "published").length})`],
-          ["published", `الفيديوهات المنشورة (${publishedVideos.length})`],
-          ["analytics", "التحليلات والتفاعل"],
+          ["publishing", "النشر"],
+          ["analytics", "التحليلات"],
+          ["linking", "الربط"],
         ] as const).map(([view, label]) => (
           <button
             key={view}
@@ -933,7 +1140,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
         </div>
       )}
 
-      {activeView === "overview" && (
+      {activeView === "linking" && (
         <>
       <section className="grid gap-3 md:grid-cols-3">
         <ConnectionCard
@@ -999,7 +1206,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             { label: "المشاهدات", value: health.youtubeTotalViews?.toLocaleString("ar-EG") ?? "غير متاح" },
             { label: "الفيديوهات", value: health.youtubeVideoCount?.toLocaleString("ar-EG") ?? "غير متاح" },
           ]}
-          grants="الربط يمنح ثلاث صلاحيات معًا: رفع الفيديو، وقراءة القناة، وقراءة التقارير. لا نطلب صلاحية الحذف. إعادة الربط تستبدل التوكن ولا تستأنف العناصر المحجوبة من تلقاء نفسها."
+          grants="الربط يمنح أربع صلاحيات: رفع الفيديو، وقراءة القناة، وقراءة التقارير، وحذف الفيديو عند الحاجة. صلاحية الحذف (youtube.force-ssl) مطلوبة صراحةً لأنك طلبت التحكم فيما نُشر؛ بدونها لا يظهر زر الحذف. إعادة الربط تستبدل التوكن ولا تستأنف العناصر المحجوبة من تلقاء نفسها."
           actions={
             <>
               <Button variant="outline" size="sm" disabled={busy} onClick={() => void connectYouTube()}>
@@ -1124,13 +1331,10 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             .filter(Boolean)
             .join(" · ")}
           facts={[
-            { label: "الحساب", value: health.tiktokDisplayName || "غير متاح" },
-            {
-              label: "الصلاحيات الممنوحة",
-              value: health.tiktokGrantedScopes?.length
-                ? health.tiktokGrantedScopes.length + " صلاحية"
-                : "غير متاح",
-            },
+            ...(health.tiktokDisplayName ? [{ label: "الحساب", value: health.tiktokDisplayName }] : []),
+            ...(health.tiktokGrantedScopes?.length
+              ? [{ label: "الصلاحيات الممنوحة", value: health.tiktokGrantedScopes.length + " صلاحية" }]
+              : []),
           ]}
           grants="الربط يمنح صلاحيتين: user.info.basic لقراءة اسم الحساب، وvideo.publish لنشر الفيديو. لا نطلب صلاحية الحذف، والنشر يخضع لاعتماد الفيديو نفسه الذي يمر عليه YouTube وFacebook."
           actions={
@@ -1211,7 +1415,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
         </>
       )}
 
-      {activeView === "overview" && (
+      {activeView === "publishing" && (
         <>
       <div className="flex items-center justify-between gap-3 pt-2">
         <h2 className="text-lg font-bold text-brand-cream">ملخص الطابور</h2>
@@ -1224,7 +1428,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             type="button"
             onClick={() => {
               setFilter(filter === status ? "all" : status);
-              setActiveView("queue");
+              setActiveView("publishing");
             }}
             className={`rounded-2xl border p-4 text-right ${filter === status ? "border-brand-gold/40 bg-brand-gold/10" : "border-brand-gold/10 bg-black/15"}`}
           >
@@ -1331,25 +1535,6 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                     </div>
                   </Card>;
                 })}
-                <Card key="tiktok" className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-bold text-brand-gold">TikTok</h3>
-                    <span className="text-xs text-brand-cream/45">{tiktokLinked ? "الحساب مربوط" : "الحساب غير مربوط"}</span>
-                  </div>
-                  <p className="text-xs leading-5 text-brand-cream/55">
-                    {tiktokLinked
-                      ? "الحساب مربوط، وأرقام المنشورات تُقرأ بعد أول مزامنة من TikTok."
-                      : "لا تُعرض أرقام TikTok قبل ربط الحساب: الصفر هنا سيعني «لم يُقرأ» لا «لا يوجد»."}
-                  </p>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {([["views", "مشاهدات"], ["likes", "إعجابات"], ["comments", "تعليقات"], ["shares", "مشاركات"]] as const).map(([key, label]) => (
-                      <div key={key} className="rounded-xl border border-brand-gold/10 p-3">
-                        <p className="text-[11px] text-brand-cream/45">{label}</p>
-                        <p className="mt-1 text-sm font-bold text-brand-cream/35">غير متاح</p>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
               </section>
               <section className="grid gap-3 md:grid-cols-2">
                 <Card className="space-y-3">
@@ -1383,7 +1568,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           ) : <Card><p className="text-sm text-brand-cream/50">لا تتوفر بيانات التحليلات حاليًا.</p></Card>}
         </section>
       )}
-      {activeView === "queue" && (
+      {activeView === "publishing" && (
       <Card className="space-y-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label="تصفية طابور النشر حسب المنصة">
           {([
@@ -1458,7 +1643,8 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                 </th>
                 <th className="p-3 text-right">العنوان</th>
                 <th className="p-3 text-right">النوع</th>
-                <th className="p-3 text-right">المنصات</th>
+                <th className="p-3 text-right">الحالة على المنصات</th>
+                <th className="p-3 text-right">إجراءات</th>
                 <th className="p-3 text-right">إحصاءات YouTube / Facebook Reels</th>
                 <th className="p-3 text-right">الحالة</th>
                 <th className="p-3 text-right">الموعد</th>
@@ -1493,8 +1679,30 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                     <td className="p-3 text-brand-cream/55">
                       {item.content_type}
                     </td>
-                    <td className="p-3 text-brand-cream/55">
-                      {item.target_platforms.join("، ")}
+                    <td className="p-3">
+                      <PlatformStateStrip entries={platformStateEntries(item, deferredAt)} />
+                    </td>
+                    <td className="p-3">
+                      <div className="flex flex-col items-start gap-1.5">
+                        {failedPlatformsOf(item).length > 0 && (
+                          <button
+                            type="button"
+                            disabled={busy || !canPublish}
+                            onClick={() => void retryRowPlatforms(item)}
+                            className="whitespace-nowrap rounded-lg border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-400/20 disabled:opacity-50"
+                          >
+                            ↻ أعد محاولة الفاشل ({failedPlatformsOf(item).length})
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => openDelete(item)}
+                          className="whitespace-nowrap rounded-lg border border-red-400/25 bg-red-400/10 px-2 py-1 text-[11px] font-semibold text-red-100 hover:bg-red-400/20 disabled:opacity-50"
+                        >
+                          حذف…
+                        </button>
+                      </div>
                     </td>
                     <td className="p-3 text-xs text-brand-cream/60">{[youtubeInsightsSummary(item), facebookReelsInsightsSummary(item, health.facebookInsightsPermissionGranted === true)].filter(value => value !== "—").join(" · ")}</td>
                     <td className="p-3">
@@ -1534,7 +1742,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               {!loading && filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={9}
                     className="p-8 text-center text-brand-cream/40"
                   >
                     لا توجد عناصر مطابقة.
@@ -1570,7 +1778,10 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                   />
                   <div className="min-w-0 flex-1">
                     <h3 className="break-words text-sm font-semibold leading-6 text-brand-cream">{item.title}</h3>
-                    <p className="mt-1 text-xs text-brand-cream/50">{item.content_type} · {item.target_platforms.join("، ")}</p>
+                    <p className="mt-1 text-xs text-brand-cream/50">{item.content_type}</p>
+                    <div className="mt-2">
+                      <PlatformStateStrip entries={platformStateEntries(item, deferredAt)} />
+                    </div>
                     <p className="mt-1 text-xs text-brand-cream/55">{[youtubeInsightsSummary(item), facebookReelsInsightsSummary(item, health.facebookInsightsPermissionGranted === true)].filter(value => value !== "—").join(" · ")}</p>
                   </div>
                   <span className={`shrink-0 rounded-full border px-2 py-1 text-[11px] ${STATUS_CLASSES[status]}`}>
@@ -1602,7 +1813,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       </Card>
       )}
 
-      {activeView === "published" && (
+      {activeView === "publishing" && (
         <section className="space-y-4">
           <Card className="space-y-3 border-brand-gold/15">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1613,26 +1824,14 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                 </p>
               </div>
               <p className="text-xs text-brand-cream/55">نسخة الفيديو داخل ZIKR لا تُحذف من هذا الإجراء؛ حذف النسخ الاحتياطية يخضع لمراجعة الاحتفاظ المنفصلة بعد التحقق من النسخ البديلة.</p>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" disabled={!publishedVideos.length || busy} onClick={togglePublishedSelection}>
-                  {allPublishedSelected ? "إلغاء تحديد الكل" : "تحديد كل المنشورات"}
-                </Button>
-                <Button variant="outline" className="border-red-400/30 text-brand-cream/60 hover:bg-red-400/10" size="sm" disabled={!selectedPublished.length || busy} onClick={() => void deletePublished(selectedPublished, [...REMOTE_DELETE_PLATFORMS])}>
-                  حذف المحدد من المنصات ({selectedPublished.length})
-                </Button>
-              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-2">
               <div className="rounded-xl border border-emerald-400/15 bg-emerald-400/5 p-3">
                 <p className="text-xs text-brand-cream/50">إجمالي المنشور</p>
                 <p className="mt-1 text-2xl font-bold text-emerald-200">{publishedVideos.length}</p>
               </div>
-              <div className="rounded-xl border border-brand-gold/10 bg-black/15 p-3">
-                <p className="text-xs text-brand-cream/50">محدد للحذف</p>
-                <p className="mt-1 text-2xl font-bold text-brand-gold">{selectedPublished.length}</p>
-              </div>
-              <div className="col-span-2 rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 sm:col-span-1">
-                <p className="text-xs leading-5 text-amber-100/75">المنشور القديم الذي لا يحتفظ بمعرّف المنصة لن يظهر له زر حذف فعال؛ لن نخمن المعرّف.</p>
+              <div className="rounded-xl border border-amber-400/15 bg-amber-400/5 p-3">
+                <p className="text-xs leading-5 text-amber-100/75">الحذف منشورًا منشورًا: لا يوجد حذف جماعي للمنشورات، لأن ما يُحذف من منصة لا يعود.</p>
               </div>
             </div>
           </Card>
@@ -1649,16 +1848,6 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             {publishedVideos.map(item => (
               <Card key={item.id} className="space-y-4 border-brand-gold/10 p-4 sm:p-5">
                 <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={selectedPublished.includes(item.id)}
-                    disabled={busy}
-                    onChange={() => setSelectedPublished(current =>
-                      current.includes(item.id) ? current.filter(id => id !== item.id) : [...current, item.id]
-                    )}
-                    aria-label={`تحديد الفيديو المنشور ${item.title}`}
-                    className="mt-1"
-                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="break-words font-bold text-brand-cream">{item.title}</h3>
@@ -1677,7 +1866,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                     const delivered = delivery?.ok === true && Boolean(remoteId);
                     const deleted = deletion?.status === "deleted";
                     const href = publishedPlatformUrl(item, platform);
-                    const remoteDeleteSupported = REMOTE_DELETE_PLATFORMS.has(platform);
+                    const remoteDeleteSupported = remoteDeletePlatforms.has(platform);
                     const hasSafeDeleteId = delivered && !deleted && remoteDeleteSupported;
                     return (
                       <div key={platform} className="space-y-2 rounded-xl border border-brand-gold/10 bg-black/15 p-3">
@@ -1689,7 +1878,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                         </div>
                         {remoteId ? <p className="break-all font-mono text-[11px] text-brand-cream/40" dir="ltr">{remoteId}</p> : <p className="text-xs leading-5 text-amber-100/65">لا يوجد معرّف منشور محفوظ لهذا السجل؛ لا يمكن تنفيذ حذف آمن.</p>}
                         {deletion?.status === "failed" && typeof deletion.error === "string" && <p className="text-xs leading-5 text-red-300/80">{deletion.error}</p>}
-                        {platform === "youtube" && <p className="text-xs leading-5 text-amber-200/80">الحذف عن بُعد من YouTube غير متاح حاليًا؛ لا نطلب صلاحية الحذف في تكامل OAuth الحالي.</p>}
+                        {platform === "youtube" && !health.youtubeDeleteReady && <p className="text-xs leading-5 text-amber-200/80">حذف فيديو YouTube يحتاج إعادة ربط بالموافقة على صلاحية الحذف (youtube.force-ssl). حتى ذلك الحين لا يظهر زر حذف، لأن الطلب سيرفض.</p>}
                         {deleted && typeof deletion.deletedAt === "string" && <p className="text-[11px] text-brand-cream/40">تاريخ الحذف: {new Date(deletion.deletedAt).toLocaleString("ar-EG")}</p>}
                         <div className="flex flex-wrap gap-2">
                           {href && !deleted && <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-lg border border-brand-gold/15 px-3 py-2 text-xs text-brand-gold underline underline-offset-2">فتح المنشور</a>}
@@ -1697,7 +1886,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                             size="sm"
                             variant="outline" className="border-red-400/30 text-brand-cream/60 hover:bg-red-400/10"
                             disabled={!hasSafeDeleteId || busy}
-                            onClick={() => void deletePublished([item.id], [platform])}
+                            onClick={() => openDelete(item, [platform])}
                           >
                             {remoteDeleteSupported ? `حذف من ${PLATFORM_LABELS[platform] ?? platform}` : "حذف YouTube غير متاح"}
                           </Button>
@@ -1710,6 +1899,26 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             ))}
           </div>
         </section>
+      )}
+      {deleteTarget && (
+        <DeletePostDialog
+          title={deleteTarget.title}
+          dateText={
+            deleteTarget.published_at
+              ? new Date(deleteTarget.published_at).toLocaleDateString("ar-EG")
+              : new Date(deleteTarget.created_at).toLocaleDateString("ar-EG")
+          }
+          platformText={
+            platformStateEntries(deleteTarget, facebookReelsDeferredUntil(deleteTarget))
+              .map(entry => entry.label + " (" + (entry.state === "published" ? "نُشر" : entry.state === "failed" ? "فشل" : entry.state === "pending" ? "قيد الانتظار" : entry.state === "deferred" ? "مؤجل" : "لم يُحاول") + ")")
+              .join(" · ") || "لا منصات مستهدفة"
+          }
+          options={deleteOptionsFor(deleteTarget, deleteScope)}
+          busy={busy}
+          error={deleteDialogError}
+          onCancel={closeDelete}
+          onConfirm={(option) => void handleDeleteOption(option)}
+        />
       )}
     </Container>
   );

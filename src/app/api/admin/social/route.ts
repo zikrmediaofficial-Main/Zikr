@@ -14,7 +14,7 @@ import {
   unblockFacebookAuthBlockedQueue,
 } from "@/features/social/services/facebook-credentials";
 import { getYouTubePublishingConnectionHealth } from "@/features/social/services/youtube-publishing-health";
-import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
+import { getYouTubeUploadRefreshToken, readStoredYouTubeDeleteScope } from "@/features/social/services/youtube-oauth-credentials";
 import { clearTikTokConnection, readTikTokConnection } from "@/features/social/services/tiktok-connection";
 import { unblockYouTubeAuthBlockedQueue } from "@/features/social/services/youtube-queue-recovery";
 import { getFacebookPageAudienceSnapshot } from "@/features/social/services/facebook-reels-insights";
@@ -406,6 +406,9 @@ export async function GET() {
     // TikTok's connection is read from the same credential table the publisher
     // uses, so the panel reports the account that exists rather than a guess.
     const tiktokConnection = await readTikTokConnection();
+    // Deleting a published video needs youtube.force-ssl in the stored grant.
+    // The panel offers the delete only when the grant proves it.
+    const youtubeDeleteReady = await readStoredYouTubeDeleteScope();
     return NextResponse.json(
       {
         items: rows,
@@ -421,6 +424,7 @@ export async function GET() {
           ),
           youtubeUploadReady,
           youtubeAuthBlocked,
+          youtubeDeleteReady,
           youtubeConnectionStatus: youtubeHealth.status,
           youtubeReadSource: youtubeHealth.readSource,
           youtubeConnectionMessage: youtubeHealth.message,

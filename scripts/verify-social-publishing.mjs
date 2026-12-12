@@ -415,14 +415,24 @@ for (const requiredCredentialFilter of [
     failures.push("social workflow readiness must require non-empty stored provider tokens and the YouTube channel ID without selecting token values: " + requiredCredentialFilter);
   }
 }
-for (const deleteCapableScope of [
+// The owner asked for control over what has been published, so youtube.force-ssl
+// is now part of the consent: it is the narrowest scope that allows videos.delete.
+// The two broader channel scopes stay refused, in the credential validator, in
+// the workflow readiness check and in the callback.
+for (const overbroadScope of [
   "https://www.googleapis.com/auth/youtube",
-  "https://www.googleapis.com/auth/youtube.force-ssl",
   "https://www.googleapis.com/auth/youtubepartner",
 ]) {
-  if (!youtubeCredentials.includes(deleteCapableScope) || !socialWorkflow.includes(deleteCapableScope)) {
-    failures.push("YouTube credential validation and workflow readiness must reject every delete-capable OAuth scope");
+  if (!youtubeCredentials.includes(overbroadScope) || !socialWorkflow.includes(overbroadScope)) {
+    failures.push("YouTube credential validation and workflow readiness must reject the over-broad channel OAuth scopes");
   }
+}
+if (!youtubeConnect.includes("https://www.googleapis.com/auth/youtube.force-ssl")) {
+  failures.push("YouTube consent must request youtube.force-ssl, otherwise the panel's delete control can never work");
+}
+if (!youtubeCredentials.includes('YOUTUBE_DELETE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"') ||
+    !youtubeCredentials.includes("hasYouTubeDeleteScope")) {
+  failures.push("the YouTube credential reader must name youtube.force-ssl as the delete scope it accepts");
 }
 if (!youtubeCredentials.includes("getYouTubeUploadRefreshToken") ||
     !youtubeCredentials.includes("https://www.googleapis.com/auth/youtube.upload") ||
@@ -523,17 +533,20 @@ if (!videoAutomation.includes("https://www.googleapis.com/upload/youtube/v3/vide
 }
 if (!(adminClient.includes("إعادة تفويض YouTube للرفع والتحليلات") ||
       adminClient.includes("ربط YouTube لقراءة القناة والإحصاءات")) ||
-    !adminClient.includes("لا نطلب صلاحية الحذف") ||
+    !adminClient.includes("صلاحية الحذف (youtube.force-ssl) مطلوبة صراحةً") ||
     adminClient.includes("scheduleMinutes")) {
-  failures.push("social center must describe YouTube authorization and the event-driven automated-QA publisher accurately");
+  failures.push("social center must describe YouTube authorization, including the delete scope it now asks for, and the event-driven automated-QA publisher accurately");
 }
-if (!adminClient.includes('const REMOTE_DELETE_PLATFORMS = new Set<string>(["facebook", "facebook_reels"])') ||
-    !adminClient.includes("REMOTE_DELETE_PLATFORMS.has(platform)") ||
-    !adminClient.includes('deletePublished(selectedPublished, [...REMOTE_DELETE_PLATFORMS])') ||
-    !adminClient.includes("لم يتم إرسال طلب حذف إلى YouTube") ||
-    !environmentVariablesDoc.includes("YouTube remote deletion is not supported by the current integration") ||
-    !socialOperationsDoc.includes("YouTube remote deletion: **disabled in the current integration**")) {
-  failures.push("YouTube remote deletion must remain disabled in the UI while the least-privilege OAuth policy excludes delete scopes");
+// YouTube deletion is offered only when the stored grant proves the delete scope,
+// and never as a bulk delete of published posts: one post, one confirmation.
+if (!adminClient.includes("youtubeDeleteReady") ||
+    !adminClient.includes("remoteDeletePlatforms") ||
+    adminClient.includes("deletePublished(selectedPublished")) {
+  failures.push("the UI must gate YouTube deletion on the stored grant (youtubeDeleteReady) and must not bulk-delete published posts");
+}
+if (!environmentVariablesDoc.includes("youtube.force-ssl") ||
+    !socialOperationsDoc.includes("youtube.force-ssl")) {
+  failures.push("the environment and operations docs must state that YouTube deletion requires the youtube.force-ssl consent");
 }
 if (adminClient.includes("اعتمد الفيديو أولًا") ||
     !adminClient.includes("فحوص الجودة الآلية غير مكتملة") ||
