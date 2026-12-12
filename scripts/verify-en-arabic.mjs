@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+/**
+ * Arabic on an English route is a reviewed decision, not an accident.
+ *
+ * The audit found the same defect over and over: an English page serving Arabic prose. It
+ * was found by a person reading the page, one route at a time, and the fixes were measured
+ * the same way. This turns that into a check that runs every night against production.
+ *
+ * Some Arabic on an English page is correct and has to stay: a Quran verse, a hadith, a
+ * poem, an Arabic letter being taught, a competition's real name, a video's published
+ * title. So the check does not demand zero. It demands that the number of Arabic strings on
+ * each English route is no higher than the number a person reviewed and wrote a reason for
+ * in scripts/en-arabic-baseline.json.
+ *
+ * A route that gains Arabic fails. A route that loses Arabic passes and is reported, so the
+ * budget can be lowered in the same pull request that fixed the page: the baseline only
+ * ratchets down.
+ *
+ *   node scripts/verify-en-arabic.mjs                       # check production
+ *   node scripts/verify-en-arabic.mjs --base http://localhost:3100
+ *   node scripts/verify-en-arabic.mjs --update              # rewrite budgets from what is live
+ *
+ * ZIKR_CI_SMOKE_TOKEN carries the header the canonical host's custom ruleset skips on;
+ * without it every route answers with a challenge page and the check says so instead of
+ * reporting a clean site.
+ */
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const enDir = join(root, "src", "app", "en");
+const baselineFile = join(root, "scripts", "en-arabic-baseline.json");
+const BASE = (process.argv.includes("--base")
+  ? process.argv[process.argv.indexOf("--base") + 1]
+  : "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
+const TOKEN = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
+const UPDATE = process.argv.includes("--update");
+const ARABIC = /[\u0600-\u06FF]/;
+
+/** Strings that are the same in both languages, and are not page copy. */
+const ALWAYS_ALLOWED = new Set(["العربية", "ZIKR | ذِكرٌ"]);
+
+function walk(dir, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, out);
+    else if (entry.name === "page.tsx") out.push(full);
+  }
+  return out;
+}
+
+const routes = walk(enDir)
+  .map((file) => relative(enDir, file).split(sep).join("/").replace(/\/?page\.tsx$/, ""))
+  .filter((route) => !route.includes("["))
+  .sort();
+
+function arabicStrings(html) {
+  const withoutCode = html.replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, " ");
+  const text = withoutCode.replace(/<[^>]+>/g, "\n");
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && ARABIC.test(line) && !ALWAYS_ALLOWED.has(line) && !line.startsWith("©"));
+}
+
+async function countFor(route) {
+  const url = `${BASE}/en${route ? "/" + route : ""}`;
+  const response = await fetch(url, {
+    headers: {
+      "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      ...(TOKEN ? { "x-zikr-ci-smoke": TOKEN } : {}),
+    },
+    redirect: "manual",
+  });
+  if (response.status >= 300 && response.status < 400) return { status: response.status, strings: [], redirected: true };
+  if (response.status !== 200) return { status: response.status, strings: [], failed: true };
+  const html = await response.text();
+  if (/Just a moment|Access denied|Worker exceeded resource limits/i.test(html.slice(0, 4000))) {
+    return { status: response.status, strings: [], challenged: true };
+  }
+  return { status: response.status, strings: arabicStrings(html) };
+}
+
+const baseline = JSON.parse(readFileSync(baselineFile, "utf8"));
+const results = [];
+for (const route of routes) {
+  const path = route ? "/" + route : "/";
+  const outcome = await countFor(route);
+  results.push({ path, ...outcome, count: outcome.strings.length });
+}
+
+const problems = [];
+const canLower = [];
+const rows = [];
+
+for (const result of results) {
+  const entry = baseline[result.path];
+  if (result.challenged) {
+    problems.push(`${result.path}: the host answered with a challenge page, so nothing was measured`);
+    continue;
+  }
+  if (result.failed) {
+    problems.push(`${result.path}: answered ${result.status}, so nothing was measured`);
+    continue;
+  }
+  if (result.redirected) {
+    rows.push(`${String(result.count).padStart(4)}  ${result.path}  (redirect ${result.status})`);
+    continue;
+  }
+  const budget = entry?.budget ?? 0;
+  rows.push(`${String(result.count).padStart(4)}  ${result.path}  budget ${budget}`);
+  if (result.count > budget) {
+    const extra = result.strings.slice(budget, budget + 3).map((s) => `"${s.slice(0, 60)}"`).join(", ");
+    problems.push(`${result.path}: ${result.count} Arabic strings, budget ${budget}. New: ${extra}`);
+  } else if (result.count < budget) {
+    canLower.push(`${result.path}: ${result.count} now, budget ${budget}`);
+  }
+}
+
+if (UPDATE) {
+  const next = {};
+  for (const result of results) {
+    if (result.failed || result.challenged) continue;
+    const previous = baseline[result.path];
+    if (!result.count) continue;
+    next[result.path] = {
+      budget: result.count,
+      reason: previous?.reason ?? "not yet translated; reviewed when the English copy lands",
+    };
+  }
+  writeFileSync(baselineFile, JSON.stringify(next, null, 2) + "\n");
+  console.log(`wrote ${Object.keys(next).length} budgets to ${relative(root, baselineFile)}`);
+  process.exit(0);
+}
+
+if (!TOKEN && !BASE.includes("localhost")) {
+  problems.push("ZIKR_CI_SMOKE_TOKEN is not set, so the canonical host answers with a challenge page");
+}
+
+console.log(rows.join("\n"));
+if (canLower.length) {
+  console.log(`\n${canLower.length} route(s) now carry fewer Arabic strings than their budget. Lower the budget in the same pull request:`);
+  for (const line of canLower) console.log(" - " + line);
+}
+if (problems.length) {
+  console.error(`\n${problems.length} English route(s) carry Arabic that nobody reviewed:`);
+  for (const problem of problems) console.error(" - " + problem);
+  process.exit(1);
+}
+console.log("\nno English route gained Arabic");
