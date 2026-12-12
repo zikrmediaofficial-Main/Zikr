@@ -13,9 +13,14 @@
  *     --baseline scripts/contrast-admin-baseline.json --json-out scripts/contrast-admin-captures.json
  *
  * captures.jsonl, one JSON object per line:
- *   { "route": "/admin/health", "width": 1280, "image": "/downloads/x.png", "status": 200,
- *     "pageTitle": "...", "pageText": "first few hundred characters of the page",
+ *   { "route": "/admin/health", "width": 1280, "innerWidth": 1280, "image": "/downloads/x.png",
+ *     "status": 200, "pageTitle": "...", "pageText": "first few hundred characters of the page",
  *     "boxes": [{ "label": "...", "text": "...", "x": 0, "y": 0, "w": 0, "h": 0 }] }
+ *
+ * innerWidth is the width the page actually laid out at, and it must equal width. Headless
+ * Chrome will not make a window narrower than about 500px from the command line, and a phone
+ * capture that quietly rendered at 500 and was labelled 390 would give sixty-four confident
+ * wrong measurements. A capture whose layout width disagrees with its label stops the run.
  *
  * A capture is refused, and the run stops, when the page is not the admin app. On 2026-12-12 the
  * panel answered Cloudflare Error 1027 ("temporarily rate limited") for every route, and a pass
@@ -60,18 +65,22 @@ const records = readFileSync(CAPTURES, "utf8")
   .filter((line) => line.trim())
   .map((line) => JSON.parse(line));
 
+// Why a capture is refused. Every one of these is a reason the pixels under a box are not the
+// panel, or not the layout the capture claims to be, so none of them may reach the baseline.
+function refusal(record) {
+  if (record.error) return `capture error: ${record.error}`;
+  if (typeof record.innerWidth !== "number") return "the capture does not say what width the page laid out at";
+  if (record.innerWidth !== record.width) return `labelled ${record.width}px but the page laid out at ${record.innerWidth}px`;
+  if (record.status && record.status !== 200) return `status ${record.status}`;
+  const text = `${record.pageTitle ?? ""}\n${record.pageText ?? ""}`;
+  if (NOT_THE_APP.some((pattern) => pattern.test(text))) return "the page is not the admin app (rate limit, block, login or error page)";
+  if (!Array.isArray(record.boxes) || record.boxes.length === 0) return "the page reported no text boxes";
+  return null;
+}
+
 const blocked = [];
 for (const record of records) {
-  const text = `${record.pageTitle ?? ""}\n${record.pageText ?? ""}`;
-  const reason = record.error
-    ? `capture error: ${record.error}`
-    : record.status && record.status !== 200
-      ? `status ${record.status}`
-      : NOT_THE_APP.some((pattern) => pattern.test(text))
-        ? "the page is not the admin app (rate limit, block, login or error page)"
-        : !Array.isArray(record.boxes) || record.boxes.length === 0
-          ? "the page reported no text boxes"
-          : null;
+  const reason = refusal(record);
   if (reason) blocked.push({ route: record.route, width: record.width, reason });
 }
 
