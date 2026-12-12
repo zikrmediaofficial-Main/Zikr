@@ -158,15 +158,49 @@ const emptyPages = [];
 const unmeasured = [];
 const perPage = [];
 
+let lastFetch = null;
+
 for (const path of PAGES) {
   const url = BASE + path;
+  lastFetch = null;
   // A page that navigates under the sweep destroys the execution context mid-evaluate and the
   // whole run dies with "Execution context was destroyed". That happened on the deployed net on
   // 2026-12-11: eleven of sixteen pages measured, the sweep crashed, no file was written, and the
   // step reported it as unmeasured and passed. One retry after the page settles, then it is a real
   // failure: a gate that dies on flake gets bypassed, and a gate that hides it protects nothing.
+  // What the fetch actually answered, kept for the report. "Could not measure" is what sent a
+  // whole night after the wrong cause on 2026-12-12: a page the net cannot read must say what
+  // came back, its status, the few headers that identify a challenge or an edge error, and the
+  // first bytes of the body, so the next reader is not left guessing.
+  const describeFetch = async (response) => {
+    if (!response) return { status: null, note: "no response object: the navigation failed before a document arrived" };
+    const headers = response.headers();
+    let firstBytes = "";
+    try {
+      const body = await response.text();
+      firstBytes = body.replace(/\s+/g, " ").trim().slice(0, 200);
+    } catch {
+      firstBytes = "(body not readable)";
+    }
+    return {
+      status: response.status(),
+      contentType: headers["content-type"] ?? null,
+      server: headers.server ?? null,
+      cfRay: headers["cf-ray"] ?? null,
+      cfMitigated: headers["cf-mitigated"] ?? null,
+      firstBytes,
+    };
+  };
+
   const loadPage = async () => {
-    const response = await page.goto(url, { waitUntil: "load", timeout: 60_000 });
+    let response;
+    try {
+      response = await page.goto(url, { waitUntil: "load", timeout: 60_000 });
+    } catch (error) {
+      lastFetch = { status: null, timedOut: /timeout/i.test(`${error?.name ?? ""} ${error?.message ?? ""}`), note: error?.message ?? "navigation failed" };
+      throw error;
+    }
+    lastFetch = await describeFetch(response);
     // A refusal is not a page. On 2026-12-12 the sweep was met with 429s and bot challenges on
     // 6,718 requests in one hour, and a sweep that measures the refusal page reports a number for
     // a document the visitor never sees. It is unmeasured, and it says why.
@@ -175,6 +209,13 @@ for (const path of PAGES) {
       refusal.refused = true;
       refusal.status = response.status();
       throw refusal;
+    }
+    // A 200 that is not the page: a challenge or an empty shell. The body is what says which.
+    if (response && lastFetch?.firstBytes && lastFetch.firstBytes.length < 40) {
+      const thin = new Error(`the host answered 200 with a body of ${lastFetch.firstBytes.length} bytes: "${lastFetch.firstBytes}"`);
+      thin.refused = true;
+      thin.status = 200;
+      throw thin;
     }
     // Client-rendered sections (the video grid) mount after load. Not networkidle: a page holding
     // one analytics connection open makes that wait its full thirty-second timeout.
@@ -226,8 +267,13 @@ for (const path of PAGES) {
     // Two retries and still unreadable: record it, name it, and let the verdict decide
     // whether a flake is a flake or the net losing sight of a page it needs.
     const reason = lastError?.message ?? "the page could not be read";
-    unmeasured.push({ path, error: reason, ...(lastError?.refused ? { refused: true, status: lastError.status } : {}) });
-    perPage.push({ path, elements: 0, below: 0, unmeasured: true, refused: Boolean(lastError?.refused), error: reason });
+    unmeasured.push({
+      path,
+      error: reason,
+      fetch: lastFetch ?? null,
+      ...(lastError?.refused ? { refused: true, status: lastError.status } : {}),
+    });
+    perPage.push({ path, elements: 0, below: 0, unmeasured: true, refused: Boolean(lastError?.refused), error: reason, fetch: lastFetch ?? null });
     console.warn(
       lastError?.refused
         ? `[contrast] ${path}: refused by the host (${reason}); not measured`
