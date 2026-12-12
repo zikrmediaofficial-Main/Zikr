@@ -57,6 +57,8 @@ export function decideMasterRetention({ record, youtubeId, hasMaster, createdAt,
   })();
 
   // A film that is not confirmed somewhere else is never deleted, whatever its age.
+  // This is the rule working, not a gap: an unpublished film's master is the only
+  // copy that exists, so it is kept forever. Do not "fix" this by purging them.
   if (typeof youtubeId !== "string" || !youtubeId.trim()) {
     return { action: "skip", reason: "not-confirmed-on-youtube", missing: [], ageDays };
   }
