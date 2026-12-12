@@ -26,12 +26,13 @@ assert.match(home, /layl\/companion-1024\.png/, "The hero must render the approv
 // He is the companion: tapping him opens the companion chat.
 assert.match(home, /href="\/spiritual-ai"[\s\S]{0,400}?data-hero-avatar-slot/, "The companion figure must link to the companion chat");
 assert.match(home, /aria-label=\{isEnglish \? .Open the companion chat with Layl/, "The companion link must say what it opens");
-assert.match(home, /h-auto w-\[150px\]/, "The pose frame sets width only so the 1:1 layer is never cropped");
+assert.match(home, /h-auto w-full max-w-\[320px\]/, "The phone band sets width only so the 1:1 layer is never cropped");
+assert.match(home, /h-auto w-auto lg:h-\[510px\]/, "The desktop figure is sized once, never cropped");
 assert.match(home, /grid w-full min-w-0 max-w-6xl grid-cols-1/, "The mobile hero must use one bounded, shrinkable grid column");
 assert.match(home, /w-full min-w-0 text-center lg:text-right/, "Hero copy must shrink within the mobile viewport");
 assert.match(home, /flex w-full min-w-0 flex-col items-stretch/, "Hero actions must stack and fit narrow screens");
 assert.match(home, /lg:grid-cols-\[minmax\(0,[\d.]+fr\)_minmax\(0,[\d.]+fr\)\]/, "Home hero must use a bounded two-column text and figure layout");
-assert.match(home, /max-w-\[320px\][^"]*sm:max-w-\[400px\]/, "The figure column must not exceed the available mobile width");
+assert.match(home, /max-w-\[320px\] max-w-\[320px\]|mx-auto flex w-full max-w-\[320px\]/, "The figure column must not exceed the available mobile width");
 // The hero frame is the avatar slot: the section portrait drops into it when the
 // placement spec lands, and the branded illustration fills it until then.
 assert.match(home, /data-hero-avatar-slot/, "The hero must expose a portrait slot so the avatar can replace the art without a redesign");

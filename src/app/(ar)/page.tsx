@@ -11,7 +11,6 @@ import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation
 import { resolveIcon as resolveCatalogIcon } from '@/components/ui/icon-registry';
 import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
-import { DualDate } from '@/components/ui/dual-date';
 
 import { withTimeout } from "@/lib/with-timeout";
 export const metadata: import("next").Metadata = { alternates: { canonical: "/" } };
@@ -277,7 +276,6 @@ export default async function HomePage() {
                 </button>
               </div>
             </form>
-            <DualDate locale={isEnglish ? 'en' : 'ar'} className="mt-6" />
             </div>
             {/* The portrait slot. The section pose drops into this frame at the same
                 aspect ratio, so the hero does not need a second redesign when the
@@ -286,26 +284,55 @@ export default async function HomePage() {
                 width only and the height follows: no crop, no object-cover, no filter, no
                 hover scale, and never mirrored in RTL. Cream paper ground, so no disc. */}
             {/* He is the companion, not decoration: tapping him opens the companion
-                chat. A real link with a real label, keyboard reachable, and the pose
-                itself keeps its 1:1 frame with width only. */}
+                chat. On desktop he is anchored to the band's bottom edge so his feet
+                land on the line and he fills the column; on a phone the hero cannot
+                hold both the copy and him, so he takes his own band below it. */}
             <Link
               href="/spiritual-ai"
               data-hero-avatar-slot
               aria-label={isEnglish ? 'Open the companion chat with Layl' : 'افتح شات الرفيق الروحي مع ليل'}
-              className="relative mx-auto flex w-full min-w-0 items-end justify-center max-w-[320px] rounded-2xl sm:max-w-[400px] lg:mx-0 lg:max-w-none lg:justify-start"
+              className="relative mx-auto hidden w-full min-w-0 items-end justify-start self-stretch lg:flex"
             >
               <Image
                 src="/video/shows/layl/companion-1024.png"
                 alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
                 width={1024}
                 height={1024}
-                sizes="(max-width: 640px) 180px, 300px"
+                sizes="(max-width: 1024px) 0px, 560px"
                 priority
-                className="h-auto w-[140px] sm:w-[220px] lg:w-[360px]"
+                className="h-auto w-auto lg:h-[510px]"
+              />
+              {/* The pose is drawn to the canvas edge, so it has no feet to stand on.
+                  He bleeds into the band's lower border instead, and this plate gives
+                  the crop a base so it reads as a ledge he stands behind, not a cut. */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 left-[8%] h-12 w-[84%] rounded-[50%] bg-[radial-gradient(ellipse_at_center,rgba(7,46,42,.30),rgba(7,46,42,0)_70%)]"
               />
             </Link>
           </div>
         </Container>
+      </section>
+
+      {/* The companion gets his own band on a phone: the hero cannot hold the copy,
+          the search and a full figure above the tab bar without shrinking him into a
+          sliver. Full width, cream ground, no disc. */}
+      <section className="lg:hidden bg-[linear-gradient(180deg,#f8f2e4_0%,#fbf7ef_100%)] px-4 pb-8 pt-2">
+        <Link
+          href="/spiritual-ai"
+          aria-label={isEnglish ? 'Open the companion chat with Layl' : 'افتح شات الرفيق الروحي مع ليل'}
+          className="mx-auto flex w-full max-w-[320px] justify-center rounded-2xl"
+        >
+          <Image
+            src="/video/shows/layl/companion-1024.png"
+            alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
+            width={1024}
+            height={1024}
+            sizes="320px"
+            priority
+            className="h-auto w-full max-w-[320px]"
+          />
+        </Link>
       </section>
 
       <main>
