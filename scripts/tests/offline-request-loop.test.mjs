@@ -88,4 +88,31 @@ for (const [name, source] of [["salawat", salawat], ["dhikr", dhikr]]) {
   );
 }
 
-console.log("offline loop: hourly update check, no forced reload, backoff, one reminder read per app start");
+// 7. Navigations are network-first. Removing skipWaiting leaves an old worker in control until
+// the next cold start, so a navigation served from cache could hand the reader HTML that
+// references a chunk the deploy has already replaced: a broken page, not a stale one. The
+// handler must try the network first and use the cache only when the network fails, so a reader
+// who is online always gets HTML matching the deployed chunks. Hashed static assets may stay
+// cache-first, because their content never changes under a name.
+const htmlBranchStart = sw.indexOf('if (request.headers.get("accept")?.includes("text/html"))');
+assert.ok(htmlBranchStart > 0, "the HTML branch of the fetch handler must exist");
+const htmlBranchEnd = sw.indexOf("return;", htmlBranchStart);
+assert.ok(htmlBranchEnd > htmlBranchStart, "the navigation branch must end with a return");
+const htmlBranch = sw.slice(htmlBranchStart, htmlBranchEnd);
+assert.match(htmlBranch, /fetch\(request\)\.catch\(/, "navigations must try the network first");
+assert.doesNotMatch(
+  htmlBranch,
+  /caches\.match\(request\)\.then\(cached => \{\s*if \(cached\) return cached;\s*return fetch/,
+  "navigations must not be cache-first: an old worker would serve HTML for chunks the deploy replaced",
+);
+assert.ok(
+  htmlBranch.indexOf("fetch(request)") < htmlBranch.indexOf("caches.match(request)"),
+  "the network call must come before the cache lookup in the navigation branch",
+);
+assert.match(
+  sw,
+  /url\.searchParams\.has\("_rsc"\)/,
+  "RSC payloads belong to one deploy and must go to the network, never the cache",
+);
+
+console.log("offline loop: hourly update check, no forced reload, network-first navigations, backoff, one reminder read per app start");
