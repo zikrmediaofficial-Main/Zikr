@@ -379,6 +379,9 @@
       "path": "/en/knowledge"
     },
     {
+      "path": "/en/layl"
+    },
+    {
       "path": "/en/lessons"
     },
     {
@@ -587,6 +590,9 @@
     },
     {
       "path": "/knowledge"
+    },
+    {
+      "path": "/layl"
     },
     {
       "path": "/lessons"
