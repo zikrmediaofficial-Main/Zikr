@@ -116,12 +116,6 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/verify-no-secret-in-client.mjs .open-next
 
-      # The free plan's asset-file cap is a hard upload failure, not a slow page, and this build
-      # writes every prerendered page twice so the asset layer can answer it. Check the count and
-      # the prerender floor before anything is uploaded, not after.
-      - name: Free-tier guards against the built output
-        run: pnpm cost:guards:check
-
       - name: Worker bundle composition
         run: |
           node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
@@ -239,6 +233,15 @@ jobs:
       # Require every file the admin build emitted in the merged set, byte for byte.
       - name: Every admin client asset reaches the public asset set
         run: node scripts/verify-admin-assets-served.mjs --admin-dir "$RUNNER_TEMP/admin-next" --merged .open-next/assets/_next
+
+      # The free plan's asset-file cap is a hard upload failure, not a slow page, and the public
+      # build writes every prerendered page twice so the asset layer can answer it. This has to
+      # measure the public build, which is the one that gets uploaded. Measured against the pruned
+      # admin build it reports 4 html files, because that build's whole point is to carry only the
+      # admin surface, and the floor then fails a release that is fine. It runs after the admin
+      # client assets are merged in, so the file count is the size of what actually gets uploaded.
+      - name: Free-tier guards against the built output
+        run: pnpm cost:guards:check
 
       # The build copies 76 MB of ffmpeg and a second copy of public/ into the server
       # function. Neither is reachable from the public Worker: ffmpeg runs in CI, and the
