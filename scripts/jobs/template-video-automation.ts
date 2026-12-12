@@ -60,6 +60,7 @@ import {
   buildVideoSocialQueueRecoveryLeaseFilter,
 } from "../../src/features/videos/services/video-queue-claim";
 import { chooseCoverageFirstAyah, countFilmsBySurah, rankSurahsByCoverage } from "../../src/features/videos/services/quran-coverage";
+import { buildVideoFilmSpec } from "../../src/features/videos/services/video-film-spec";
 import { createSerializedLeaseMutation, getVideoRequestLeaseHeartbeatIntervalMs, withVideoRequestLeaseHeartbeat } from "../../src/features/videos/services/video-lease-heartbeat";
 import { getVideoEngineConfig } from "../../src/features/videos/providers/types";
 import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../../src/features/videos/services/background-job-settings";
@@ -3740,6 +3741,17 @@ async function registerGeneratedVideoOnSite(
     hadyShowId: request.content.hadyShowId ?? null,
     hadyReview: request.content.hadyReview ?? null,
     hadySourceReference: request.content.hadySourceReference ?? null,
+    // Written forward, at the moment the film is made, from the request that made
+    // it. Reconstructing this later from the request row would rewrite history the
+    // first time a template or a palette changed, and "the exact text" would stop
+    // being exact. This is also the record the nightly master retention reads to
+    // decide whether a film can be rebuilt before its master is deleted.
+    videoSpec: buildVideoFilmSpec({
+      id: request.id,
+      category: request.category,
+      title: request.title,
+      content: request.content as Record<string, unknown> | null | undefined,
+    }),
     quality: {
       passed: true,
       checks: [
