@@ -1,0 +1,54 @@
+name: db-reindex-hadiths-search
+
+# Manual, no trigger, no deploy path.
+#
+# The planner estimates the hadith tsquery correctly (697 estimated, 607 actual) and still
+# chooses a Seq Scan over 36,370 rows / 173 MB, and `hadiths_searchable_normalized_idx` has
+# recorded four scans in its life. An index that exists but was left invalid by an
+# interrupted build is ignored by the planner exactly like that: present in pg_indexes,
+# never chosen, no scans.
+#
+# This prints the index flags, rebuilds the index, and measures the function again, so the
+# cause is proven or ruled out by the run rather than assumed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-reindex-hadiths-search
+  cancel-in-progress: false
+
+jobs:
+  reindex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+    steps:
+      - name: Inspect, rebuild, measure
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            printf '\n===== %s\n' "$1"
+            jq -n --arg q "$2" '{query:$q}' > /tmp/q.json
+            curl -s --max-time 300 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          ask "index flags" "select c.relname as index_name, i.indisvalid, i.indisready, i.indislive, pg_size_pretty(pg_relation_size(i.indexrelid)) as size, s.idx_scan from pg_index i join pg_class c on c.oid = i.indexrelid left join pg_stat_user_indexes s on s.indexrelid = i.indexrelid where c.relname like 'hadiths%' order by c.relname"
+          ask "before: function timing" "explain (analyze, costs off, format text) select count(*) from public.search_library('ما هي الغيبة؟', 8)"
+          ask "reindex" "reindex index public.hadiths_searchable_normalized_idx"
+          ask "index flags after" "select c.relname as index_name, i.indisvalid, i.indisready, pg_size_pretty(pg_relation_size(i.indexrelid)) as size from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname = 'hadiths_searchable_normalized_idx'"
+          ask "after: ghibah" "explain (analyze, costs off, format text) select count(*) from public.search_library('ما هي الغيبة؟', 8)"
+          ask "after: ghibah rows" "select count(*) as rows from public.search_library('ما هي الغيبة؟', 8)"
+          ask "after: smoking rows" "select count(*) as rows from public.search_library('ما حكم التدخين؟', 8)"
+          ask "after: witr rows" "select count(*) as rows from public.search_library('ما حكم صلاة الوتر؟', 8)"
+          ask "after: index usage" "select idx_scan, idx_tup_read from pg_stat_user_indexes where indexrelname = 'hadiths_searchable_normalized_idx'"
