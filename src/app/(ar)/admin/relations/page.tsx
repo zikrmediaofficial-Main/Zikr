@@ -49,6 +49,9 @@ function relationColumns({
     {
       key: "action",
       header: "إجراء",
+      // A button label that wraps makes the whole row three times taller than its text: the row
+      // height follows the tallest cell, and the tallest cell was this one.
+      className: "min-w-[7rem]",
       render: (row) =>
         canPublish ? (
           <form action={toggleRelationPublishedAction}>
@@ -56,7 +59,7 @@ function relationColumns({
             <input type="hidden" name="is_published" value={row.is_published ? "false" : "true"} />
             <button
               type="submit"
-              className="rounded-full border border-brand-gold/30 px-3 py-1 text-xs text-brand-gold hover:bg-brand-gold/10"
+              className="whitespace-nowrap rounded-full border border-brand-gold/30 px-3 py-1 text-xs text-brand-gold hover:bg-brand-gold/10"
             >
               {row.is_published ? "إلغاء النشر" : "نشر"}
             </button>

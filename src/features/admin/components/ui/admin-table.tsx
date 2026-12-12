@@ -12,6 +12,11 @@ type AdminColumnBase<T> = {
 
 /**
  * A cell that holds a value with spaces in it wraps: a title, a description, a note.
+ * A rule that suits one kind of cell decides the fate of another: padding, then break, then row
+ * height have each been that rule in this primitive. So there is a rule per cell type, and a
+ * fixture set that carries a long value in every column that can hold one, because a short value
+ * and an empty one both pass a layout that a real slug breaks.
+ *
  * A cell that holds a machine value does not: a slug, a permission, an id, a request id. Breaking
  * `social.publish_now` at an arbitrary character gives `social.pu blish_now`, which a reader
  * cannot recognise. So a machine value is `break: "keep"`: it stays on one line, keeps the
