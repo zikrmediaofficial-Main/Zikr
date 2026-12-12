@@ -1,0 +1,67 @@
+// Row fixtures for the admin tables, in the repo so a check can read them.
+//
+// The preview render and the tests read the same rows, and every column that can hold a slug,
+// an id or a permission carries a long value. That is deliberate: an empty fixture and a short
+// one both pass a layout that a real value breaks, which is how five tables were measured clean
+// against their empty states.
+export const contentRelationRows = [
+  {
+    id: "r1",
+    source_type: "article",
+    source_slug: "virtues-of-dhikr-in-the-morning-and-evening-with-commentary",
+    target_type: "occasion",
+    target_slug: "the-night-of-power-and-the-last-ten-nights-of-ramadan",
+    relation_kind: "related",
+    weight: 10,
+    is_published: true,
+  },
+  { id: "r2", source_type: "dhikr", source_slug: "subhanallah", target_type: "article", target_slug: "morning-adhkar", relation_kind: "related", weight: 5, is_published: true },
+  { id: "r3", source_type: "story", source_slug: "bilal-adhan", target_type: "video", target_slug: "fajr-lecture", relation_kind: "related", weight: 2, is_published: false },
+];
+
+export const adminAuditEventRows = [
+  { id: "1", action: "admin.video_audio_defaults.saved", permission: "video.manage", resource_type: "admin_settings", resource_id: "defaults", outcome: "success", request_id: "req-9f21c4", metadata: { changed: ["tts_voice"] }, created_at: "2026-12-12T19:12:00.000Z", actor_user_id: "fixture-user" },
+  { id: "2", action: "social.queue.publish_now", permission: "social.publish", resource_type: "social_publish_queue", resource_id: "q-1042", outcome: "success", request_id: "req-7a03be", metadata: { platform: "facebook" }, created_at: "2026-12-12T18:40:00.000Z", actor_user_id: "fixture-user" },
+  { id: "3", action: "admin.secrets.update", permission: "settings.manage", resource_type: "admin_settings", resource_id: "GA4_PROPERTY_ID", outcome: "denied", request_id: "req-51dd12", metadata: {}, created_at: "2026-12-12T17:02:00.000Z", actor_user_id: "fixture-user" },
+];
+
+export const occasionRows = [
+  {
+    id: "o1",
+    slug: "ramadan",
+    title_ar: "شهر رمضان المبارك",
+    hijri_month: 9,
+    hijri_day: 1,
+    gregorian_date: null,
+    recurrence: "hijri",
+    gregorian_month: null,
+    gregorian_day: null,
+    weekday: null,
+    hijri_day_start: null,
+    hijri_day_end: null,
+    is_published: true,
+    sort_order: 1,
+    occasion_reminders: [{ id: "rm1", days_before: 3, title_ar: "بعد ثلاثة أيام يبدأ شهر رمضان المبارك", is_enabled: true }],
+  },
+  {
+    id: "o2",
+    slug: "the-night-of-power-and-the-last-ten-nights",
+    title_ar: "ليلة القدر والعشر الأواخر",
+    hijri_month: 9,
+    hijri_day: 27,
+    gregorian_date: null,
+    recurrence: "hijri",
+    gregorian_month: null,
+    gregorian_day: null,
+    weekday: null,
+    hijri_day_start: 21,
+    hijri_day_end: 30,
+    is_published: false,
+    sort_order: 2,
+    occasion_reminders: [],
+  },
+];
+
+export const occasionReminderRows = [
+  { id: "rm1", occasion_id: "o1", days_before: 3, title_ar: "بعد ثلاثة أيام يبدأ شهر رمضان المبارك", is_enabled: true },
+];
