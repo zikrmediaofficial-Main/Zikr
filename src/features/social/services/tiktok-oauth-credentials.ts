@@ -27,6 +27,8 @@ export type TikTokCredential = {
   displayName: string | null;
   grantedScopes: string[];
   connectedAt: string | null;
+  /** The admin who authorised the connection; a rotated token is saved under them. */
+  connectedBy: string;
 };
 
 type StoredRow = {
@@ -35,6 +37,7 @@ type StoredRow = {
   channel_name?: string | null;
   granted_scopes?: string[] | null;
   connected_at?: string | null;
+  connected_by?: string | null;
 };
 
 export function hasTikTokPublishScopes(scopes: readonly string[]): boolean {
@@ -52,7 +55,7 @@ export function parseTikTokScopeList(value: unknown): string[] {
 
 export async function readTikTokCredential(): Promise<TikTokCredential | null> {
   const rows = await supabaseServerAdminRequest<StoredRow[]>(
-    `/rest/v1/youtube_oauth_credentials?provider=eq.${TIKTOK_PROVIDER}&select=refresh_token,channel_id,channel_name,granted_scopes,connected_at&limit=1`,
+    `/rest/v1/youtube_oauth_credentials?provider=eq.${TIKTOK_PROVIDER}&select=refresh_token,channel_id,channel_name,granted_scopes,connected_at,connected_by&limit=1`,
   );
   const row = rows?.[0];
   if (!row || typeof row.refresh_token !== "string" || !row.refresh_token.trim()) return null;
@@ -62,6 +65,7 @@ export async function readTikTokCredential(): Promise<TikTokCredential | null> {
     displayName: typeof row.channel_name === "string" ? row.channel_name : null,
     grantedScopes: Array.isArray(row.granted_scopes) ? row.granted_scopes : [],
     connectedAt: typeof row.connected_at === "string" ? row.connected_at : null,
+    connectedBy: typeof row.connected_by === "string" ? row.connected_by : "",
   };
 }
 

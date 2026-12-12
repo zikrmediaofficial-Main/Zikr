@@ -1,4 +1,4 @@
-export type SocialPlatform = "facebook" | "facebook_reels" | "youtube";
+export type SocialPlatform = "facebook" | "facebook_reels" | "youtube" | "tiktok";
 
 export type SocialPlatformEnvironment = Record<string, string | undefined>;
 
@@ -38,7 +38,7 @@ export function parseRequestedSocialPlatforms(value: unknown): RequestedSocialPl
   if (!Array.isArray(value)) {
     return { ok: false, error: "A platform list must be an array." };
   }
-  const supported = new Set<SocialPlatform>(["facebook", "facebook_reels", "youtube"]);
+  const supported = new Set<SocialPlatform>(["facebook", "facebook_reels", "youtube", "tiktok"]);
   if (value.some(platform => typeof platform !== "string" || !supported.has(platform as SocialPlatform))) {
     return { ok: false, error: "The platform list contains an unsupported target." };
   }
@@ -98,7 +98,7 @@ function metadataPlatforms(value: unknown): SocialPlatform[] {
   if (!Array.isArray(value)) return [];
   return value.filter(
     (platform): platform is SocialPlatform =>
-      platform === "facebook" || platform === "facebook_reels" || platform === "youtube",
+      platform === "facebook" || platform === "facebook_reels" || platform === "youtube" || platform === "tiktok",
   );
 }
 
@@ -108,6 +108,9 @@ export function getEnabledSocialPlatforms(env: SocialPlatformEnvironment): Socia
     enabled.push("facebook", "facebook_reels");
   }
   if (env.SOCIAL_PUBLISH_YOUTUBE_ENABLED === "true") enabled.push("youtube");
+  // Off by default: the adapter is wired, but a platform only becomes a publish
+  // target once someone deliberately turns it on for the environment.
+  if (env.SOCIAL_PUBLISH_TIKTOK_ENABLED === "true") enabled.push("tiktok");
   return enabled;
 }
 
@@ -140,7 +143,7 @@ export function mergeAuthBlockedPlatforms(
   attemptedPlatforms: readonly string[],
   currentFailures: readonly { platform: string; error?: unknown }[],
 ): SocialPlatform[] {
-  const supported = new Set<SocialPlatform>(["facebook", "facebook_reels", "youtube"]);
+  const supported = new Set<SocialPlatform>(["facebook", "facebook_reels", "youtube", "tiktok"]);
   const targets = targetPlatforms.filter((platform): platform is SocialPlatform =>
     supported.has(platform as SocialPlatform),
   );
@@ -184,7 +187,7 @@ export function isAmbiguousProviderOutcome(error: unknown): boolean {
 
 export function getManualReconciliationPlatforms(metadata: SocialPlatformMetadata): SocialPlatform[] {
   if (metadata?.sourceMediaMissing === true) return [];
-  const supported: readonly SocialPlatform[] = ["facebook", "facebook_reels", "youtube"];
+  const supported: readonly SocialPlatform[] = ["facebook", "facebook_reels", "youtube", "tiktok"];
   if (hasMalformedSocialPlatformResults(metadata?.platformResults)) return [...supported];
   const results = normalizeSocialPlatformResults(metadata?.platformResults);
   const declaredManualPlatforms = new Set(metadataPlatforms(metadata?.manualReconciliationPlatforms));
@@ -283,7 +286,7 @@ export function getRetryableSocialPlatforms(
   const hasPermanentFailureList = Array.isArray(metadata?.permanentFailurePlatforms);
   const manualReconciliation = new Set(getManualReconciliationPlatforms(metadata));
   const hasFacebookResult = Object.keys(results).some((target) => target.startsWith("facebook"));
-  const supported: readonly SocialPlatform[] = ["facebook", "facebook_reels", "youtube"];
+  const supported: readonly SocialPlatform[] = ["facebook", "facebook_reels", "youtube", "tiktok"];
 
   return targets.filter((target): target is SocialPlatform => {
     if (!supported.includes(target as SocialPlatform)) return false;
@@ -425,7 +428,7 @@ export function getLocalSocialQueueDeletionBlockers(
 
   const results = normalizeSocialPlatformResults(item.metadata?.platformResults);
   const unavailable = new Set(metadataPlatforms(item.metadata?.unavailablePlatforms));
-  const supported: readonly SocialPlatform[] = ["facebook", "facebook_reels", "youtube"];
+  const supported: readonly SocialPlatform[] = ["facebook", "facebook_reels", "youtube", "tiktok"];
 
   for (const target of targets) {
     if (!supported.includes(target as SocialPlatform)) {

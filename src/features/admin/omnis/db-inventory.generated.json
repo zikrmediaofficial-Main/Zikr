@@ -1,6 +1,6 @@
 {
- "migrationCount": 515,
- "latestMigration": "20261212083000_tiktok_oauth_provider_allowed",
+ "migrationCount": 516,
+ "latestMigration": "20261212093000_social_queue_tiktok_target",
  "tables": [
   {
    "table": "admin_audit_events",
