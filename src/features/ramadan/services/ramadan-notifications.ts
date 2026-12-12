@@ -48,6 +48,29 @@ export function ramadanNotificationsSupported(): boolean {
 }
 
 /**
+ * What to tell the reader after an attempt to schedule.
+ *
+ * "on" only when every reminder the plan asked for is on the device. A partial
+ * result names how many landed, because "on" with three of thirty set is the same
+ * lie in a smaller size, and zero is a failure the reader has to hear about: the
+ * console is a message to us, not to them.
+ */
+export type RamadanNotificationOutcome =
+  | { status: "idle" | "scheduling" }
+  | { status: "on" | "partial" | "failed"; scheduled: number; planned: number };
+
+export function ramadanNotificationOutcome(scheduled: number, planned: number): RamadanNotificationOutcome {
+  if (!Number.isFinite(planned) || planned <= 0) return { status: "idle" };
+  // A count that is not a number is not a success: Math.round(NaN) survives every
+  // comparison below and would have read as "on".
+  const counted = Number.isFinite(scheduled) ? Math.round(scheduled) : 0;
+  const landed = Math.max(0, Math.min(counted, planned));
+  if (landed === 0) return { status: "failed", scheduled: 0, planned };
+  if (landed < planned) return { status: "partial", scheduled: landed, planned };
+  return { status: "on", scheduled: landed, planned };
+}
+
+/**
  * Replace whatever Ramadan reminders exist on the device with this plan. The old
  * ones are cancelled only once the new plan has been resolved, so a failed lookup
  * cannot leave the reader with nothing.

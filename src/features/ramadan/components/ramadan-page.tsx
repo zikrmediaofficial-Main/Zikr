@@ -40,10 +40,12 @@ import { lastTenNights, ramadanSeason } from "@/features/ramadan/services/ramada
 import {
   buildRamadanNotificationPlan,
   cancelRamadanNotifications,
+  ramadanNotificationOutcome,
   ramadanNotificationsSupported,
   readRamadanNotificationPreference,
   scheduleRamadanNotifications,
   writeRamadanNotificationPreference,
+  type RamadanNotificationOutcome,
 } from "@/features/ramadan/services/ramadan-notifications";
 import { getPrayerTimesByCity } from "@/features/prayer/services/prayer-times";
 import "../ramadan-theme.css";
@@ -104,7 +106,10 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
   const [timingsLoading, setTimingsLoading] = useState(false);
   const [timingsError, setTimingsError] = useState<string | null>(null);
   const [khatmah, setKhatmah] = useState<KhatmahState | null>(null);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  // `requested` is the reader's wish; the card shows it, but nothing says the
+  // reminders are set until the device has answered. See the effect below.
+  const [notificationsRequested, setNotificationsRequested] = useState(false);
+  const [notificationOutcome, setNotificationOutcome] = useState<RamadanNotificationOutcome>({ status: "idle" });
   const [notificationsSupported, setNotificationsSupported] = useState(false);
 
   // The date and the saved choices are read after mount: the server renders this
@@ -113,7 +118,7 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
   useEffect(() => {
     setTodayIso(localIsoDate());
     setNotificationsSupported(ramadanNotificationsSupported());
-    setNotificationsEnabled(readRamadanNotificationPreference(window.localStorage));
+    setNotificationsRequested(readRamadanNotificationPreference(window.localStorage));
     try {
       const stored = window.localStorage.getItem(GOVERNORATE_STORAGE_KEY);
       if (stored && findGovernorate(stored)) setGovernorateId(stored);
@@ -209,22 +214,49 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
   // reminder with it. The signature keeps an unchanged plan from being rewritten on
   // every render.
   useEffect(() => {
-    if (!notificationsEnabled) {
+    if (!notificationsRequested) {
+      setNotificationOutcome({ status: "idle" });
       void cancelRamadanNotifications();
       return;
     }
     if (notificationPlan.length === 0) return;
-    void scheduleRamadanNotifications(notificationPlan).catch((error) => {
-      console.warn("[ramadan] Could not schedule reminders", error);
-    });
+    let cancelled = false;
+    setNotificationOutcome({ status: "scheduling" });
+    void scheduleRamadanNotifications(notificationPlan)
+      .then((result) => {
+        if (cancelled) return;
+        const outcome = ramadanNotificationOutcome(result.scheduled, notificationPlan.length);
+        setNotificationOutcome(outcome);
+        // The stored preference follows the device, not the tap: "on" only when a
+        // reminder is actually on it, so the next visit does not read a wish as a fact.
+        const set = outcome.status === "on" || outcome.status === "partial";
+        writeRamadanNotificationPreference(set, window.localStorage);
+        if (!set) setNotificationsRequested(false);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setNotificationOutcome({ status: "failed", scheduled: 0, planned: notificationPlan.length });
+        writeRamadanNotificationPreference(false, window.localStorage);
+        setNotificationsRequested(false);
+        console.warn("[ramadan] Could not schedule reminders", error);
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notificationsEnabled, notificationSignature]);
+  }, [notificationsRequested, notificationSignature]);
 
   const toggleNotifications = () => {
-    const next = !notificationsEnabled;
-    setNotificationsEnabled(next);
-    writeRamadanNotificationPreference(next, window.localStorage);
-    if (!next) void cancelRamadanNotifications();
+    if (notificationsRequested) {
+      setNotificationsRequested(false);
+      setNotificationOutcome({ status: "idle" });
+      writeRamadanNotificationPreference(false, window.localStorage);
+      void cancelRamadanNotifications();
+      return;
+    }
+    // Nothing claims "on" here: the switch waits for the device to answer.
+    setNotificationsRequested(true);
+    setNotificationOutcome({ status: "scheduling" });
   };
 
   return (
@@ -409,9 +441,10 @@ function RamadanInner({ ramadanStartDate, seasonRows, seasonError }: RamadanPage
       {season ? (
         <RamadanNotificationsCard
           isEnglish={isEnglish}
-          enabled={notificationsEnabled}
+          enabled={notificationsRequested}
           supported={notificationsSupported}
           plan={notificationPlan}
+          outcome={notificationOutcome}
           onToggle={toggleNotifications}
           timeZone={timingsToday?.timeZone ?? "Africa/Cairo"}
         />

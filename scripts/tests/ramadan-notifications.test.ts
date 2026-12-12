@@ -12,6 +12,7 @@ import {
   zonedDateTime,
 } from "../../src/features/ramadan/services/ramadan-notification-plan";
 import type { RamadanDayTimings } from "../../src/features/ramadan/services/day-timings";
+import { ramadanNotificationOutcome } from "../../src/features/ramadan/services/ramadan-notifications";
 
 const TIME_ZONE = "Africa/Cairo";
 const TODAY = "2027-02-20";
@@ -124,4 +125,33 @@ test("missing timings are not turned into reminders", () => {
     timingsTomorrow: null,
   });
   assert.deepEqual(entries, []);
+});
+
+// What the reader is told after the device answers. The rule: "on" only when every
+// reminder the plan asked for is set, a partial result names both numbers, and zero
+// is a failure rather than a quiet success.
+test("a full schedule is the only thing that reads as on", () => {
+  assert.deepEqual(ramadanNotificationOutcome(30, 30), { status: "on", scheduled: 30, planned: 30 });
+});
+
+test("three of thirty is partial and says both numbers", () => {
+  assert.deepEqual(ramadanNotificationOutcome(3, 30), { status: "partial", scheduled: 3, planned: 30 });
+});
+
+test("zero scheduled is a failure, not an on with nothing behind it", () => {
+  assert.deepEqual(ramadanNotificationOutcome(0, 30), { status: "failed", scheduled: 0, planned: 30 });
+});
+
+test("an empty plan is idle, never on", () => {
+  assert.deepEqual(ramadanNotificationOutcome(0, 0), { status: "idle" });
+  assert.deepEqual(ramadanNotificationOutcome(5, 0), { status: "idle" });
+});
+
+test("a count above the plan cannot claim more than the plan", () => {
+  assert.deepEqual(ramadanNotificationOutcome(40, 30), { status: "on", scheduled: 30, planned: 30 });
+});
+
+test("a nonsense count is treated as zero set", () => {
+  assert.deepEqual(ramadanNotificationOutcome(Number.NaN, 30), { status: "failed", scheduled: 0, planned: 30 });
+  assert.deepEqual(ramadanNotificationOutcome(-2, 30), { status: "failed", scheduled: 0, planned: 30 });
 });
