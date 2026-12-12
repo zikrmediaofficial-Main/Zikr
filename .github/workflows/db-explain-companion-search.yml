@@ -56,3 +56,12 @@ jobs:
           done
           ask "matched array cost on one row" "explain (analyze, costs off, format text) select array(select unnest(tsvector_to_array(t.searchable_normalized)) intersect select unnest(array['الغيبة','هي'])) from public.hadiths t where t.searchable_normalized @@ $TSQ limit 8"
           ask "function call" "explain (analyze, costs off, format text) select count(*) from public.search_library('ما هي الغيبة؟', 8)"
+          # The outer EXPLAIN only ever reports "Function Scan on search_library", so the
+          # statements inside the function have to be read from pg_stat_statements. Take a
+          # snapshot, run the function once, and print the snapshot again: the difference is
+          # where the seconds went.
+          STATS="select calls, round(total_exec_time::numeric,1) as total_ms, round(mean_exec_time::numeric,1) as mean_ms, left(regexp_replace(query, '\\s+', ' ', 'g'), 140) as stmt from pg_stat_statements where dbid = (select oid from pg_database where datname = current_database()) and (query ilike '%ts_rank%' or query ilike '%search_lexeme_stats%' or query ilike '%search_corpus_size%' or query ilike '%searchable_normalized%') order by total_exec_time desc limit 15"
+          ask "pg_stat_statements available" "select extname, extversion from pg_extension where extname = 'pg_stat_statements'"
+          ask "stats before" "$STATS"
+          ask "one call" "select count(*) from public.search_library('ما هي الغيبة؟', 8)"
+          ask "stats after" "$STATS"
