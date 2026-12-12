@@ -490,6 +490,7 @@ export async function publishToYoutube(
     selfDeclaredMadeForKids?: boolean;
     containsSyntheticMedia?: boolean;
     thumbnailUrl?: string | null;
+    privacyStatus?: "public" | "unlisted" | "private";
   } = {},
 ): Promise<string | { remoteId: string; thumbnail: YouTubeThumbnailOutcome | null }> {
   void videoId;
@@ -522,7 +523,7 @@ export async function publishToYoutube(
           categoryId: metadata.categoryId,
         },
         status: {
-          privacyStatus: resolveYouTubeUploadPrivacy(process.env.YOUTUBE_UPLOAD_PRIVACY),
+          privacyStatus: options.privacyStatus ?? resolveYouTubeUploadPrivacy(process.env.YOUTUBE_UPLOAD_PRIVACY),
           selfDeclaredMadeForKids: options.selfDeclaredMadeForKids === true,
           containsSyntheticMedia: options.containsSyntheticMedia === true,
         },
