@@ -103,11 +103,12 @@ export default async function DuaDetailPage({
       title={title ?? ""}
       facts={facts}
     >
-      <div dir={isEnglish ? "ltr" : "rtl"} className="space-y-8">
+      <div dir={locale === "en" ? "ltr" : "rtl"} className="space-y-8">
         {locale === "en" && dua.contentLocale === "ar" && (
           <aside
             className="rounded-2xl border border-brand-gold/30 bg-brand-gold/10 p-4 text-sm leading-7 text-brand-emeraldDeep/80"
             role="status"
+            dir="ltr"
           >
             The English translation is not available yet. The original Arabic supplication is shown below.
           </aside>
