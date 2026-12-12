@@ -1443,6 +1443,10 @@ export function buildDistrictChunk(
     const sideX = -frontZ;
     const sideZ = frontX;
     for (let f = 1; f < floors; f += 1) {
+      // Balconies belong where a player sees them: the bottom three floors. A
+      // stack on the seventh floor of a block is six triangles nobody can pick
+      // out from a car, and the dressings are where the triangles come from.
+      if (f >= 4) continue;
       if (rand() > 0.28) continue;
       const y = f * 3.2;
       const along = (rand() - 0.5) * Math.max(0, lot.w - 2.8);
@@ -1504,14 +1508,25 @@ export function buildDistrictChunk(
   // Thin the clutter evenly across the district instead of stopping when a
   // count is reached: a cap filled lot by lot leaves the last streets bare, and
   // the last streets are where the route runs.
-  if (clutterSpots.length > 300) {
-    for (let i = clutterSpots.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(rand() * (i + 1));
-      const swap = clutterSpots[i];
-      clutterSpots[i] = clutterSpots[j];
-      clutterSpots[j] = swap;
-    }
-    clutterSpots.length = 300;
+  // Thin the clutter by frontage, not by district: a random cut leaves a street
+  // evenly tidy, and clutter is the signal that a shop is used. Clutter nearest
+  // a shopfront stays, clutter on a stretch with no shop on it goes.
+  const CLUTTER_CAP = 140;
+  if (clutterSpots.length > CLUTTER_CAP) {
+    const anchors = [
+      ...awnings.map((a) => ({ x: a.x, z: a.z })),
+      ...signSpots.map((spot) => ({ x: spot.x, z: spot.z })),
+    ];
+    const distanceToShop = (spot: { x: number; z: number }): number => {
+      let best = Number.POSITIVE_INFINITY;
+      for (const anchor of anchors) {
+        const d = Math.hypot(anchor.x - spot.x, anchor.z - spot.z);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+    clutterSpots.sort((left, right) => distanceToShop(left) - distanceToShop(right));
+    clutterSpots.length = CLUTTER_CAP;
   }
 
   // Balcony: the slab in geometry, the railing as one textured quad. The bars
@@ -1839,14 +1854,23 @@ export function buildDistrictChunk(
     // so the trunk bends and the crown is eight frond cards.
     const TRUNK_H = 7.4;
     const LEAN = 1.15;
-    const trunk = new THREE.CylinderGeometry(0.2, 0.32, TRUNK_H, 5, 2, true);
-    trunk.translate(0, TRUNK_H / 2, 0);
-    const trunkPositions = trunk.getAttribute("position");
-    for (let i = 0; i < trunkPositions.count; i += 1) {
-      const t = trunkPositions.getY(i) / TRUNK_H;
-      trunkPositions.setX(i, trunkPositions.getX(i) + LEAN * t * t);
+    // Four sides, not a bent cylinder: eight triangles instead of twenty and the
+    // same silhouette at any distance a player sees a palm from.
+    const trunkBuilder = new MeshBuilder();
+    for (let i = 0; i < 4; i += 1) {
+      const a0 = (i / 4) * Math.PI * 2;
+      const a1 = ((i + 1) / 4) * Math.PI * 2;
+      const mid = (a0 + a1) / 2;
+      trunkBuilder.face(
+        [Math.cos(a0) * 0.32, 0, Math.sin(a0) * 0.32],
+        [Math.cos(a1) * 0.32, 0, Math.sin(a1) * 0.32],
+        [LEAN + Math.cos(a1) * 0.2, TRUNK_H, Math.sin(a1) * 0.2],
+        [LEAN + Math.cos(a0) * 0.2, TRUNK_H, Math.sin(a0) * 0.2],
+        [Math.cos(mid), 0, Math.sin(mid)],
+        0x8a6a44,
+      );
     }
-    trunk.computeVertexNormals();
+    const trunk = trunkBuilder.geometry();
     const fronds = new MeshBuilder();
     const FRONDS = 12;
     for (let i = 0; i < FRONDS; i += 1) {
@@ -1904,7 +1928,7 @@ export function buildDistrictChunk(
       });
       trunkMesh.instanceMatrix.needsUpdate = true;
       crownMesh.instanceMatrix.needsUpdate = true;
-      add(trunkMesh, spots.length * 30);
+      add(trunkMesh, spots.length * 8);
       add(crownMesh, spots.length * 14);
     }
 
