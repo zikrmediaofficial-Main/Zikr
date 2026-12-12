@@ -184,18 +184,18 @@ export default async function DuaDetailPage({
 
         <DetailCard className="space-y-4 border-brand-gold/40 bg-brand-gold/10">
           <h2 className="text-xl font-bold text-[#8a6828]">{isEnglish ? "Virtue of supplication" : "فضل الدعاء"}</h2>
+          {/* A hadith is Arabic by nature, so the English page shows it in Arabic under the
+              English heading rather than a note about where our translation lives. */}
+          <p
+            className="text-center text-lg leading-loose text-brand-emeraldDeep"
+            style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
+            dir="rtl"
+          >
+            قال رسول الله ﷺ: «الدعاء هو العبادة».
+          </p>
           {isEnglish ? (
-            <p className="text-center text-sm leading-relaxed text-brand-emeraldDeep/70">
-              The English translation of this supporting quotation is not stored in the current canonical content source.
-            </p>
-          ) : (
-            <p
-              className="text-center text-lg leading-loose text-brand-emeraldDeep"
-              style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
-            >
-              قال رسول الله ﷺ: «الدعاء هو العبادة».
-            </p>
-          )}
+            <p className="text-center text-xs text-brand-emeraldDeep/60">Narrated in the Sunnah; the Arabic text is shown as narrated.</p>
+          ) : null}
           <p className="text-center">
             <Link
               href="/dua"
