@@ -30,8 +30,14 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build the public worker and its assets
         env:
-          NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+          # The prerendered routes read the database the same way the Worker does, so
+          # the build needs the service key too; without it the pages freeze an empty
+          # block instead of failing loudly.
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: pnpm build
       - name: Write the prerendered pages onto the asset layer
