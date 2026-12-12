@@ -203,6 +203,25 @@ const loadCheck = readFileSync("scripts/load-check.mjs", "utf8");
 // plain fetch burst measures the challenge instead of the app. The burst is a real
 // browser now, and it still fails when a route never reached the app; it also names the
 // wall it hit: the edge challenge or the Worker.
+// And it told a second lie on 2026-12-12: it passed at a 23% failure rate because the
+// routes that were failing were detail routes the burst never touches. 950 requests in ten
+// minutes came back as Cloudflare 1102 (the Worker over its CPU limit) and the check called
+// the deploy green.
+assert.ok(
+  loadCheck.includes("DETAIL_ROUTES"),
+  "the load check must measure the Worker-rendered detail routes, not only the pages the asset layer answers",
+);
+for (const detailPath of ["/hadith/bukhari/3649", "/en/dua/zikr-dua-quran-002201"]) {
+  assert.ok(
+    loadCheck.includes(`"${detailPath}"`),
+    `the detail routes must include ${detailPath}: those are the routes that invoke the Worker`,
+  );
+}
+assert.ok(
+  loadCheck.includes("Cloudflare error code 1102"),
+  "a 1102 must be named as the Worker exceeding its CPU limit, not left to read as an application 5xx",
+);
+
 assert.ok(
   loadCheck.includes("no page load reached the app in"),
   "the load check must fail when a route answered no 2xx/3xx at all: a challenge page must never pass as load capacity",
