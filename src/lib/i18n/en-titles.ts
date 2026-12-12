@@ -33,6 +33,11 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "How to use ZIKR",
     description: "A short guide to reading, listening, saving and searching across ZIKR.",
   },
+  "/spiritual-ai": {
+    title: "Spiritual Companion",
+    description:
+      "An assistant that answers your questions of faith from the ZIKR library, shows the sources it used, and never issues a binding ruling.",
+  },
   "/terms": {
     title: "Terms of use",
     description: "The terms that govern the use of the ZIKR app and website.",
