@@ -2,13 +2,26 @@ import type { ReactNode } from "react";
 import { AdminEmptyState } from "./admin-empty-state";
 import { ADMIN_TYPE } from "./admin-type";
 
-export type AdminColumn<T> = {
+type AdminColumnBase<T> = {
   key: string;
   header: ReactNode;
   render: (row: T) => ReactNode;
   align?: "start" | "end";
   className?: string;
 };
+
+/**
+ * A cell that holds a value with spaces in it wraps: a title, a description, a note.
+ * A cell that holds a machine value does not: a slug, a permission, an id, a request id. Breaking
+ * `social.publish_now` at an arbitrary character gives `social.pu blish_now`, which a reader
+ * cannot recognise. So a machine value is `break: "keep"`: it stays on one line, keeps the
+ * column at its full width, and takes its share of the table's sideways scroll instead.
+ */
+export type AdminColumn<T> = AdminColumnBase<T> &
+  (
+    | { break?: "wrap" }
+    | { break: "keep" }
+  );
 
 /**
  * الجدول الواحد. كانت الشاشات تكتب `<table>` بيدها بمقاسات وخطوط مختلفة، وبعضها
@@ -72,14 +85,24 @@ export function AdminTable<T>({
         <tbody>
           {rows.map((row) => (
             <tr key={getRowKey(row)} className="border-b border-brand-gold/5 last:border-0 hover:bg-brand-gold/5">
-              {columns.map((column) => (
-                <td
-                  key={column.key}
-                  className={`px-2 ${dense ? "py-1.5" : "py-2.5"} align-top text-brand-cream/75 [overflow-wrap:anywhere] ${column.align === "end" ? "text-end" : "text-start"} ${column.className ?? ""}`}
-                >
-                  {column.render(row)}
-                </td>
-              ))}
+              {columns.map((column) => {
+                const truncates = column.break === "keep";
+                return (
+                  <td
+                    key={column.key}
+                    className={`px-2 ${dense ? "py-1.5" : "py-2.5"} align-top text-brand-cream/75 ${truncates ? "" : "[overflow-wrap:anywhere]"} ${column.align === "end" ? "text-end" : "text-start"} ${column.className ?? ""}`}
+                  >
+                    {truncates ? (
+                      // A machine value stays whole and takes its share of the sideways scroll: a
+                      // slug, a permission or an id broken anywhere is unreadable, and in an RTL
+                      // block an ellipsis lands at the wrong end of a Latin string.
+                      <span className="block whitespace-nowrap">{column.render(row)}</span>
+                    ) : (
+                      column.render(row)
+                    )}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>

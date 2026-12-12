@@ -96,12 +96,30 @@ export default async function AdminAuditPage({
             : undefined
         }
         columns={[
-          { key: "created_at", header: "التاريخ", render: (row) => <span className="text-xs text-ink-soft">{new Date(row.created_at).toLocaleString("ar-EG-u-nu-latn")}</span> },
-          { key: "action", header: "الإجراء", render: (row) => <span className="font-medium text-ink">{row.action}</span> },
-          { key: "permission", header: "الصلاحية", render: (row) => <span className="text-ink-soft">{row.permission ?? "—"}</span> },
+          {
+            key: "created_at",
+            header: "التاريخ",
+            // A date is one token: wrapped at 390 it reads 1/12 20/2 ,26 9:12: م 00. It keeps its
+            // own width and takes its share of the sideways scroll instead.
+            className: "min-w-[9rem] whitespace-nowrap",
+            render: (row) => <span className="text-xs text-ink-soft">{new Date(row.created_at).toLocaleString("ar-EG-u-nu-latn")}</span>,
+          },
+          {
+            key: "action",
+            header: "الإجراء",
+            break: "keep",
+            render: (row) => <span className="font-medium text-ink">{row.action}</span>,
+          },
+          {
+            key: "permission",
+            header: "الصلاحية",
+            break: "keep",
+            render: (row) => <span className="text-ink-soft">{row.permission ?? "—"}</span>,
+          },
           {
             key: "resource",
             header: "المورد",
+            break: "keep",
             render: (row) => (
               <span className="text-ink-soft">
                 {row.resource_type ?? "—"}
@@ -110,7 +128,12 @@ export default async function AdminAuditPage({
             ),
           },
           { key: "outcome", header: "النتيجة", render: (row) => <span className={`font-semibold ${outcomeClass(row.outcome)}`}>{row.outcome}</span> },
-          { key: "request_id", header: "معرّف الطلب", render: (row) => <span className="font-mono text-[11px] text-ink-faint">{row.request_id ?? "—"}</span> },
+          {
+            key: "request_id",
+            header: "معرّف الطلب",
+            break: "keep",
+            render: (row) => <span className="font-mono text-[11px] text-ink-faint">{row.request_id ?? "—"}</span>,
+          },
           {
             key: "metadata",
             header: "البيانات",

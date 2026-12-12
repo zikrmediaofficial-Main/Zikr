@@ -16,6 +16,7 @@ function relationColumns({
     {
       key: "source",
       header: "المصدر",
+      break: "keep",
       render: (row) => (
         <>
           <span className="block font-bold">{row.source_slug}</span>
@@ -26,6 +27,7 @@ function relationColumns({
     {
       key: "target",
       header: "الهدف",
+      break: "keep",
       render: (row) => (
         <>
           <span className="block font-bold">{row.target_slug}</span>
