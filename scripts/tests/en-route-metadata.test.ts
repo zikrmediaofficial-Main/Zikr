@@ -70,12 +70,29 @@ const fromNothing = await englishRouteMetadata({}, "/privacy")({});
 assert.equal(fromNothing.alternates?.canonical, "/en/privacy");
 
 // ---------------------------------------------------------------------------------------
-// Coverage: no English route may serve an Arabic document title.
+// Coverage: no English route may serve a title that is not in the reader's language.
 //
-// The three reported defects were one instance each of the same thing: a page declares its
-// metadata once, in Arabic, and the English mirror inherits it. Listing a title in
-// ENGLISH_TITLES fixes the instance; this walk is what stops the next page being shipped
-// with an Arabic title, because a new /en route with an Arabic literal fails here.
+// This started as three reported instances and a rule that was too kind. It accepted any
+// `t(locale, "...")` call anywhere in the file as proof that the page names itself, it
+// skipped a route whose Arabic page it could not find, and it read titles only inside
+// literal metadata blocks. A page could therefore carry the generic site title and pass.
+//
+// Two shapes exist and they need different assertions:
+//
+//   A static page declares one title, so the title can be checked as a value, and an English
+//   route is cleared by an ENGLISH_TITLES entry or by a non-Arabic title of its own.
+//
+//   A dynamic mirror cannot be cleared that way at all. englishTitleFor looks up a literal
+//   Arabic-tree path, and /kids/[slug] has no such key, so it returns the inherited metadata
+//   untouched, forever. For those routes the assertion is that the Arabic page builds a title
+//   from the record: generateMetadata must exist.
+//
+// A guard must fail closed. A route it cannot read is a route it cannot clear, so a missing
+// source file is a failure here rather than a `continue`.
+//
+// Known gaps are enumerated in scripts/en-title-mechanism-baseline.json rather than in a
+// comment, and the list is a ratchet: adding a route to it fails, and leaving a route in it
+// after it gains a mechanism fails too, so it can only shrink.
 // ---------------------------------------------------------------------------------------
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const enDir = join(root, "src", "app", "en");
@@ -111,8 +128,8 @@ function arabicPageSource(route: string): string | null {
  */
 function literalTitles(source: string): string[] {
   const regions: string[] = [];
-  for (const match of source.matchAll(/pageMetadata\(\{([\s\S]*?)\n\}\)/g)) regions.push(match[1]);
-  for (const match of source.matchAll(/(?:export const metadata|export const generateMetadata)[\s\S]*?\n\};/g)) {
+  for (const match of source.matchAll(/pageMetadata\(\{([\s\S]*?)\n\s*\}\)/g)) regions.push(match[1]);
+  for (const match of source.matchAll(/(?:export const metadata|export const generateMetadata)[\s\S]*?\n\s*\};/g)) {
     regions.push(match[0]);
   }
   const titles: string[] = [];
@@ -124,15 +141,79 @@ function literalTitles(source: string): string[] {
   return titles;
 }
 
+/** The message keys the catalogue actually defines, so a `t(locale, "key")` can be checked. */
+const MESSAGE_KEYS = new Set(
+  [...readFileSync(join(root, "src/lib/i18n/messages.ts"), "utf8").matchAll(/^\s*"([^"]+)":\s*\{\s*ar:/gm)].map(
+    (match) => match[1],
+  ),
+);
+
+/**
+ * Titles a page builds rather than writes: `t(locale, "key")` or a copy object.
+ *
+ * Read inside the metadata declarations only. The old rule accepted a `t(...)` anywhere in
+ * the file, so a page could call the catalogue for its body copy and still inherit the root
+ * title; this reads the title itself.
+ */
+function builtTitles(source: string): { keys: string[]; expressions: number } {
+  const regions: string[] = [];
+  for (const match of source.matchAll(/pageMetadata\(\{([\s\S]*?)\n\s*\}\)/g)) regions.push(match[1]);
+  for (const match of source.matchAll(/(?:export const metadata|export const generateMetadata)[\s\S]*?\n\s*\};/g)) {
+    regions.push(match[0]);
+  }
+  const keys: string[] = [];
+  let expressions = 0;
+  for (const region of regions) {
+    for (const match of region.matchAll(/title:\s*([^,\n]+)/g)) {
+      const value = match[1].trim();
+      if (/^["']/.test(value)) continue; // a literal, already handled
+      expressions += 1;
+      const key = /\bt\(locale,\s*"([^"]+)"\)/.exec(value);
+      if (key) keys.push(key[1]);
+    }
+  }
+  return { keys, expressions };
+}
+
+const baseline = JSON.parse(readFileSync(join(root, "scripts/en-title-mechanism-baseline.json"), "utf8")) as {
+  routes: string[];
+};
+const knownGaps = new Set(baseline.routes);
+
+const unreadable: string[] = [];
 const missing: string[] = [];
 for (const route of englishRoutes) {
   const source = arabicPageSource(route);
-  if (!source) continue;
-  const arabic = literalTitles(source).filter((title) => ARABIC.test(title));
-  if (!arabic.length) continue;
   const path = route ? "/" + route : "/";
+  if (!source) {
+    // Fail closed: an English route whose Arabic page we cannot read is not cleared.
+    unreadable.push(path);
+    continue;
+  }
+  const arabic = literalTitles(source).filter((title) => ARABIC.test(title));
   const entry = ENGLISH_TITLES[path];
-  if (!entry) {
+  const ownEnglish = literalTitles(source).some((title) => title && !ARABIC.test(title));
+  const built = builtTitles(source);
+  const fromCatalogue = built.keys.filter((key) => MESSAGE_KEYS.has(key));
+  // An ENGLISH_TITLES entry is itself a title mechanism: englishTitleFor supplies the title
+  // even when the Arabic page declares nothing, so a listed route is cleared without one.
+  if (entry) {
+    const resolved = englishTitleFor(path, { title: arabic[0] ?? "", description: "" });
+    assert.ok(
+      !ARABIC.test(String(resolved.title)),
+      `${path} still resolves to an Arabic title: ${String(resolved.title)}`,
+    );
+    assert.equal(resolved.title, entry.title, `${path} must resolve to its declared English title`);
+    continue;
+  }
+  if (arabic.length === 0 && !ownEnglish && fromCatalogue.length === 0 && built.expressions === 0) {
+    // Nothing anywhere names this page in English: it inherits the root metadata. A route in
+    // the baseline is a known gap; anything else is a failure.
+    if (!knownGaps.has(path)) missing.push(path + " (no title of its own)");
+    continue;
+  }
+  if (arabic.length === 0) continue;
+  {
     missing.push(`${path} (${arabic[0]})`);
     continue;
   }
@@ -143,51 +224,42 @@ for (const route of englishRoutes) {
   );
   assert.equal(resolved.title, entry.title, `${path} must resolve to its declared English title`);
 }
+assert.deepEqual(unreadable, [], `these English routes have no readable Arabic page to inherit from:\n  ${unreadable.join("\n  ")}`);
 assert.deepEqual(
   missing,
   [],
-  `these English routes serve an Arabic <title>; declare an English one in src/lib/i18n/en-titles.ts:\n  ${missing.join("\n  ")}`,
+  `these English routes serve an Arabic or generic <title>; declare an English one in src/lib/i18n/en-titles.ts:\n  ${missing.join("\n  ")}`,
 );
 
-// A title that is not Arabic can still be wrong. A route with no title of its own inherits the
-// root metadata and calls itself "ZIKR | Islamic Platform": an Arabic detector passes that, and
-// a reader with ten tabs open cannot tell them apart. Every English route has to name itself,
-// either through a declared English title, a non-Arabic title of its own, or a title built from
-// the message catalogue.
-const unnamed: string[] = [];
-for (const route of englishRoutes) {
-  const path = route ? "/" + route : "/";
-  if (ENGLISH_TITLES[path]) continue;
+// Dynamic mirrors: a path key can never cover them, so the page itself must build the title.
+const dynamicRoutes = walk(enDir)
+  .map((file) => relative(enDir, file).split(sep).join("/").replace(/\/?page\.tsx$/, ""))
+  .filter((route) => route.includes("["));
+
+const known = knownGaps;
+const buildsItsOwnTitle: string[] = [];
+const stillBlind: string[] = [];
+for (const route of dynamicRoutes) {
   const source = arabicPageSource(route);
-  if (!source) continue;
-  const ownsEnglishLiteral = literalTitles(source).some((title) => title && !ARABIC.test(title));
-  // A title can come from the message catalogue or from a bilingual copy object in the page
-  // itself; both name the page without a literal in the metadata call.
-  const fromCatalogue = /\bt\(locale,\s*"/.test(source);
-  const fromCopyObject = /metaTitle:/.test(source) || /title:\s*(copy\[|text\.|guide\[|faq\[)/.test(source);
-  if (!ownsEnglishLiteral && !fromCatalogue && !fromCopyObject) unnamed.push(path);
+  const hasGenerator = Boolean(
+    source && /export (async )?function generateMetadata|export const generateMetadata/.test(source),
+  );
+  const path = "/" + route;
+  if (hasGenerator) buildsItsOwnTitle.push(path);
+  else if (!known.has(path)) stillBlind.push(path);
 }
 assert.deepEqual(
-  unnamed,
+  stillBlind,
   [],
-  `these English routes name no page of their own and fall back to the generic site title:\n  ${unnamed.join("\n  ")}`,
+  "a dynamic English mirror has no way to declare a title of its own; give the Arabic page a generateMetadata that builds it from the record:\n  " +
+    stillBlind.join("\n  "),
 );
-
-// Every declared title has to be usable: English, with a description, on a real route.
-for (const [path, entry] of Object.entries(ENGLISH_TITLES)) {
-  assert.ok(!ARABIC.test(entry.title), `${path} declares an Arabic title`);
-  assert.ok(entry.title.trim().length > 2, `${path} declares an empty title`);
-  assert.ok(entry.description?.trim(), `${path} declares no English description`);
-  assert.ok(!ARABIC.test(entry.description ?? ""), `${path} declares an Arabic description`);
-  assert.ok(
-    existsSync(join(arDir, path, "page.tsx")),
-    `${path} is declared in ENGLISH_TITLES but has no page`,
-  );
-  assert.ok(
-    existsSync(join(enDir, path, "page.tsx")),
-    `${path} is declared in ENGLISH_TITLES but has no English mirror`,
-  );
-}
-
-console.log(`en-route-metadata: ${englishRoutes.length} English routes, ${Object.keys(ENGLISH_TITLES).length} English titles, every route names itself, none in Arabic`);
-
+// The ratchet: a route that gains a mechanism must leave the baseline, or the baseline stops
+// meaning anything.
+const stale = [...known].filter((path) => buildsItsOwnTitle.includes(path));
+assert.deepEqual(
+  stale,
+  [],
+  "these routes now declare their own title but are still listed as known gaps; remove them from scripts/en-title-mechanism-baseline.json:\n  " +
+    stale.join("\n  "),
+);

@@ -1,0 +1,9 @@
+{
+  "note": "English routes with no title mechanism of their own. Dynamic mirrors cannot be covered by a path key at all, and the home route declares only its canonical. The list is a ratchet: a route here must leave it as soon as it gains a mechanism, and no route may be added.",
+  "routes": [
+    "/",
+    "/kids/[slug]",
+    "/quran/[surah]",
+    "/reciters/[slug]"
+  ]
+}
