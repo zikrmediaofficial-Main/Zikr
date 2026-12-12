@@ -7,7 +7,8 @@
 // The two added are /about/founder and its English mirror, the founder page inside the
 // platform section.
 // Both route discovery and project-integrity checks import this single source of truth.
-export const EXPECTED_PLATFORM_PAGES = 247;
+// The taxonomy moves consolidate two page entries; the founder pages remain.
+export const EXPECTED_PLATFORM_PAGES = 245;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:

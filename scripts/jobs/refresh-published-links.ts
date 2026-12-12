@@ -15,7 +15,7 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { canonicalPublicOrigin } from "../../src/lib/site";
-import { RETIRED_PUBLIC_HOSTS, repairPublishedDescription } from "../../src/features/social/services/published-link-repair";
+import { RETIRED_PUBLIC_HOSTS, repairPublishedDescription, rowNeedsReconcile } from "../../src/features/social/services/published-link-repair";
 
 type QueueRow = {
   id: string;
@@ -47,6 +47,7 @@ type Summary = {
   duplicateLinksRemoved: number;
   quotaExceeded: boolean;
   queueRowsUpdated: number;
+  rowsPendingReconcile: number;
   failures: Array<{ id: string; reason: string }>;
 };
 
@@ -168,6 +169,7 @@ async function main(): Promise<Summary> {
     duplicateLinksRemoved: 0,
     quotaExceeded: false,
     queueRowsUpdated: 0,
+    rowsPendingReconcile: 0,
     failures: [],
   };
 
@@ -205,6 +207,22 @@ async function main(): Promise<Summary> {
       });
       if (!repair.changed) {
         summary.alreadyClean += 1;
+        // The video is already correct, but the row is the caption source and
+        // this row still matches the retired-host filter. Reconciling it costs
+        // no YouTube quota, and leaving it stale is what let a repaired video be
+        // republished with the old caption.
+        if (row && rowNeedsReconcile(row.body, video.snippet?.description ?? "")) {
+          if (dryRun) {
+            summary.rowsPendingReconcile += 1;
+            console.log("[refresh-published-links] dry run would reconcile row", row.id, video.id);
+            continue;
+          }
+          await supabaseServerAdminRequest(
+            "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id),
+            { method: "PATCH", body: JSON.stringify({ body: video.snippet?.description ?? "" }) },
+          );
+          summary.queueRowsUpdated += 1;
+        }
         continue;
       }
       if (dryRun) {
