@@ -1,7 +1,8 @@
 {
   "note": "Routes whose prerendered HTML is published as a static asset so the asset layer answers them before the Worker. A route here is frozen until the next deploy, so a page whose content moves on its own does not belong. Each prefix carries how new content reaches it and the check that catches a page disagreeing with its own row.",
   "pages": [
-    "/kids"
+    "/kids",
+    "/about"
   ],
   "prefixes": [
     "/mushaf/",
