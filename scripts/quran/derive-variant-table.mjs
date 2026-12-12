@@ -24,7 +24,7 @@
 // because it is a vowel-letter difference that also fails the systematic test.
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { tokenise } from './quran-tokenise.mjs';
+import { tokenise } from '../../src/features/quran/utils/quran-tokenise.mjs';
 
 // Ayah counts per surah (Hafs, the standard 6,236). Used only to name a line as
 // surah:ayah in the reports, so an unaligned ayah is a place someone can look at
