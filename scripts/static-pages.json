@@ -11,7 +11,10 @@
     "/auth/forgot",
     "/auth/register",
     "/auth/reset",
-    "/kids/achievements"
+    "/kids/achievements",
+    "/en",
+    "/quran",
+    "/hadith"
   ],
   "prefixes": [
     "/mushaf/",
@@ -41,6 +44,9 @@
     "/auth/login": "Not published: the route reads searchParams for the next param, so the build marks it dynamic (ƒ) and there is no prerendered HTML. /auth/forgot, /auth/register and /auth/reset are static and can be.",
     "/quran": "Not published yet: prerendered with a 1h revalidate, so its HTML is expected to change hourly and a published copy would be frozen until the next deploy. Candidate once its revalidate is false.",
     "/battles": "Not published yet: 15m revalidate, same reason as /quran.",
-    "/conquests": "Not published yet: 15m revalidate, same reason as /quran."
+    "/conquests": "Not published yet: 15m revalidate, same reason as /quran.",
+    "/videos": "Not published: 5m revalidate, a listing that is meant to move between deploys. Publishing it would freeze new videos out of the page until the next deploy.",
+    "/stories": "Not published: force-dynamic, so there is no prerendered HTML to publish.",
+    "/settings": "Not published: per-visitor settings, dynamic by design."
   }
 }
