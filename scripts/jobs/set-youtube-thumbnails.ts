@@ -6,7 +6,8 @@
  * this is the backfill for the videos that were published before that existed.
  *
  *   tsx scripts/jobs/set-youtube-thumbnails.ts --video-id YAlwcxkwWMw --cover https://...
- *   tsx scripts/jobs/set-youtube-thumbnails.ts --missing          # every published row with a cover
+ *   tsx scripts/jobs/set-youtube-thumbnails.ts --missing          # every published row with a generated cover
+ *   tsx scripts/jobs/set-youtube-thumbnails.ts --missing --folder zikr-covers
  */
 import { setYouTubeThumbnailForVideo } from "@/features/videos/services/video-automation";
 
@@ -41,8 +42,11 @@ async function coversToSet(): Promise<Array<{ youtubeId: string; cover: string; 
     }
     return [{ youtubeId: single, cover, title: single }];
   }
+  // The generated covers live in one Cloudinary folder. Filtering on it means a batch run sets the
+  // covers that were just rendered and leaves a cover that was made by hand exactly as it is.
+  const folder = arg("--folder") ?? "zikr-covers";
   const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/social_publish_queue?select=id,title,image_url,metadata&status=eq.published&image_url=not.is.null&limit=500`,
+    `${SUPABASE_URL}/rest/v1/social_publish_queue?select=id,title,image_url,metadata&status=eq.published&image_url=like.*${encodeURIComponent(folder)}*&limit=500`,
     { headers },
   );
   if (!response.ok) throw new Error(`queue read failed: ${response.status}`);
