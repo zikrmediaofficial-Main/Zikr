@@ -1,0 +1,58 @@
+name: db-explain-companion-search
+
+# Read-only diagnosis of public.search_library. Manual only: no push trigger, no schedule.
+#
+# Why it exists: the function takes 9.5-34.5s on production while the same filter applied to
+# one table over PostgREST takes 0.3-1.0s. Guessing at the cause has already cost one wrong
+# migration, so this prints where the time actually goes, per branch, before anything else
+# is changed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-explain-companion-search
+  cancel-in-progress: false
+
+jobs:
+  explain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+    steps:
+      - name: Run read-only diagnostics
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            printf '\n===== %s\n' "$1"
+            jq -n --arg q "$2" '{query:$q}' > /tmp/q.json
+            curl -s --max-time 180 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          TSQ="to_tsquery('simple','الغيبة | هي')"
+          ask "statement timeout and version" "select current_setting('statement_timeout') as timeout, version()"
+          ask "indexes on the ten tables" "select tablename, indexname, indexdef from pg_indexes where schemaname='public' and tablename in ('articles','battles','battle_events','duas','companions','companion_stories','prophets','quran_tafsir','hadiths','kids_content') and (indexdef ilike '%searchable_normalized%' or indexdef ilike '%published%') order by tablename, indexname"
+          ask "row counts" "select relname, n_live_tup, pg_size_pretty(pg_total_relation_size(relid)) as size from pg_stat_user_tables where relname in ('articles','battles','battle_events','duas','companions','companion_stories','prophets','quran_tafsir','hadiths','kids_content') order by pg_total_relation_size(relid) desc"
+          ask "idf part alone" "explain (analyze, buffers, costs off, format text) with lex as (select distinct lexeme from unnest(tsvector_to_array(to_tsvector('simple', private.normalize_arabic_search_text('ما هي الغيبة؟')))) as lexeme), scored as (select l.lexeme, coalesce(st.ndoc,1) as ndoc, ln((select total_documents from public.search_corpus_size)::numeric / greatest(coalesce(st.ndoc,1),1)) as idf from lex l left join public.search_lexeme_stats st on st.lexeme = l.lexeme), kept as (select lexeme from scored where idf >= 0.5 * (select max(idf) from scored)) select to_tsquery('simple', string_agg(lexeme,' | ' order by lexeme)) from (select lexeme from kept union select lexeme from scored where not exists (select 1 from kept)) c"
+          for t in hadiths duas articles quran_tafsir companions companion_stories prophets battles battle_events kids_content; do
+            case "$t" in
+              hadiths) extra="and coalesce(t.grade_ar,'') <> '' and t.grade_ar not like 'غير مذكور%'";;
+              articles|battles|duas|companions|prophets) extra="and t.published";;
+              kids_content) extra="and t.published and t.is_active";;
+              *) extra="";;
+            esac
+            ask "branch $t (with matched array)" "explain (analyze, costs off, format text) select to_jsonb(t) as row_data, ts_rank(t.searchable_normalized, $TSQ, 1) as rank, array(select unnest(tsvector_to_array(t.searchable_normalized)) intersect select unnest(array['الغيبة','هي'])) as matched from public.$t t where t.searchable_normalized @@ $TSQ $extra order by 2 desc limit 8"
+            ask "branch $t (filter only)" "explain (analyze, costs off, format text) select id from public.$t t where t.searchable_normalized @@ $TSQ $extra limit 8"
+          done
+          ask "matched array cost on one row" "explain (analyze, costs off, format text) select array(select unnest(tsvector_to_array(t.searchable_normalized)) intersect select unnest(array['الغيبة','هي'])) from public.hadiths t where t.searchable_normalized @@ $TSQ limit 8"
+          ask "function call" "explain (analyze, costs off, format text) select count(*) from public.search_library('ما هي الغيبة؟', 8)"
