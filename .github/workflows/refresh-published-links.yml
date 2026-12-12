@@ -1,0 +1,133 @@
+name: ZIKR Refresh Published Links
+
+# Repairs the app link inside descriptions that were published before the caption builder was
+# fixed: every caption written before 2026-12-10 carries the retired host
+# zikrmediaofficial.vercel.app, which now answers 404. 261 published rows are affected, 256 of
+# them on YouTube.
+#
+# Dry run by default. It reads the platform, compares each live description with the repair
+# rule, and reports; it writes nothing. A live repair needs mode=apply and the typed
+# confirmation, because it rewrites descriptions people have already published.
+#
+# YouTube charges 50 quota units per videos.update, and the day's whole quota is 10,000, shared
+# with uploads at 1,600 each. quota_units is therefore a required input rather than a constant:
+# the repair must never take the quota an upload needs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry_run reports only; apply rewrites live published descriptions"
+        required: true
+        type: choice
+        options: [dry_run, apply]
+        default: dry_run
+      quota_units:
+        description: "YouTube quota units this run may spend (50 per description, max 10000)"
+        required: true
+        type: string
+        default: "9500"
+      confirmation:
+        description: "Type APPLY_LINK_REPAIR to authorize rewriting published descriptions"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-refresh-published-links
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    # A dry run reads the platform and writes nothing, so it may run from any ref. Anything that
+    # rewrites a published description runs from main only.
+    if: github.ref == 'refs/heads/main' || inputs.mode == 'dry_run'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      REFRESH_LINK_QUOTA_UNITS: ${{ inputs.quota_units }}
+      REFRESH_LINK_DRY_RUN: ${{ inputs.mode == 'dry_run' }}
+    steps:
+      # The code under test is the code at the dispatched ref, so a dry run can verify a fix
+      # before it lands. Anything that writes is already restricted to main by the job condition
+      # above, so this cannot run unreviewed code with the ability to rewrite a description.
+      - name: Checkout the dispatched revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Require typed confirmation before rewriting published descriptions
+        if: inputs.mode == 'apply'
+        shell: bash
+        env:
+          REPAIR_CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          test "${REPAIR_CONFIRMATION}" = "APPLY_LINK_REPAIR" || {
+            echo "::error::Rewriting published descriptions requires typed confirmation APPLY_LINK_REPAIR." >&2
+            exit 1
+          }
+
+      - name: Validate the credentials this job needs
+        shell: bash
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET SUPABASE_SERVICE_ROLE_KEY; do
+            eval "value=\${$name:-}"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          test -z "$missing" || {
+            echo "::error::Missing required secret(s):$missing" >&2
+            exit 1
+          }
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+        timeout-minutes: 15
+
+      - name: Refresh published links
+        shell: bash
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ "${REFRESH_LINK_DRY_RUN}" = "true" ]; then
+            echo "Mode: dry run. Reads the platform, writes nothing."
+          else
+            echo "Mode: apply. Rewriting published descriptions under a budget of ${REFRESH_LINK_QUOTA_UNITS} quota units."
+          fi
+          pnpm exec tsx scripts/jobs/refresh-published-links.ts | tee /tmp/refresh-links.log
+          {
+            echo "### Refresh published links"
+            echo '```'
+            grep -o '\[refresh-published-links\] {.*}' /tmp/refresh-links.log | tail -1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        timeout-minutes: 25

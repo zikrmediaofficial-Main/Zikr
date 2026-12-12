@@ -31,8 +31,12 @@ type Prepared = {
   body: string;
 };
 
+// An unset variable has to fall back. `Number("")` is 0, which is finite, so an unset value used
+// to slip past this guard and the clamp turned it into the minimum instead of the default.
 function boundedNumber(name: string, fallback: number, min: number, max: number) {
-  const value = Number(process.env[name] ?? "");
+  const raw = (process.env[name] ?? "").trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
   if (!Number.isFinite(value)) return fallback;
   return Math.max(min, Math.min(max, Math.floor(value)));
 }
