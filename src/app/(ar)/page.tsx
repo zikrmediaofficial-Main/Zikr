@@ -289,12 +289,18 @@ export default async function HomePage() {
                 band's edge puts the soles exactly on the line and the empty margin
                 hangs outside it. No plate, because he now stands rather than bleeds. On
                 a phone the hero cannot hold both the copy and him, so he takes his own
-                band below it. */}
+                band below it.
+
+                The link's own box is only his body: the export is 320px of figure inside
+                a 1024px canvas, so at 560 tall he is 175 wide and the rest of the frame
+                is clear. Sizing the anchor to 175 and letting the frame hang 192 clear
+                pixels to either side puts him next to the copy instead of across a void,
+                while the clickable area stays on him and never covers the copy. */}
             <Link
               href="/spiritual-ai"
               data-hero-avatar-slot
               aria-label={isEnglish ? 'Open the companion chat with Layl' : 'افتح شات الرفيق الروحي مع ليل'}
-              className="relative mx-auto hidden w-full min-w-0 items-end justify-start self-stretch lg:flex"
+              className="relative hidden w-[175px] min-w-0 shrink-0 items-end justify-start justify-self-start lg:flex lg:h-[560px] lg:ms-6"
             >
               <Image
                 src="/video/shows/layl/layl-companion-full-1024.png"
@@ -303,7 +309,7 @@ export default async function HomePage() {
                 height={1024}
                 sizes="(max-width: 1024px) 0px, 560px"
                 priority
-                className="h-auto w-auto max-w-none lg:-mb-[22px] lg:h-[560px]"
+                className="pointer-events-none absolute bottom-[-22px] left-1/2 h-[560px] w-[560px] max-w-none -translate-x-1/2"
               />
             </Link>
           </div>

@@ -28,7 +28,9 @@ assert.match(home, /layl\/layl-companion-full-512\.png/, "The phone band must us
 assert.match(home, /href="\/spiritual-ai"[\s\S]{0,400}?data-hero-avatar-slot/, "The companion figure must link to the companion chat");
 assert.match(home, /aria-label=\{isEnglish \? .Open the companion chat with Layl/, "The companion link must say what it opens");
 assert.match(home, /h-auto w-full max-w-\[320px\]/, "The phone band sets width only so the 1:1 layer is never cropped");
-assert.match(home, /max-w-none lg:-mb-\[22px\] lg:h-\[560px\]/, "The desktop figure is sized once and dropped 22px so the soles land on the band edge");
+assert.match(home, /absolute bottom-\[-22px\] left-1\/2 h-\[560px\] w-\[560px\] max-w-none/, "The desktop figure is sized once and dropped 22px so the soles land on the band edge");
+assert.match(home, /pointer-events-none absolute bottom-/, "Only the figure's body is clickable, never the clear canvas around it");
+assert.match(home, /w-\[175px\]/, "The companion link is the figure's own width, so it sits beside the copy");
 assert.match(home, /grid w-full min-w-0 max-w-6xl grid-cols-1/, "The mobile hero must use one bounded, shrinkable grid column");
 assert.match(home, /w-full min-w-0 text-center lg:text-right/, "Hero copy must shrink within the mobile viewport");
 assert.match(home, /flex w-full min-w-0 flex-col items-stretch/, "Hero actions must stack and fit narrow screens");
