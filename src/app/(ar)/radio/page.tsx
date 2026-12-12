@@ -1,5 +1,6 @@
 'use client';
 
+import { ListeningLinks } from "@/components/layout/listening-links";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
@@ -204,6 +205,7 @@ export default function RadioPage() {
           </div>
         </div>
 
+      <ListeningLinks current="/radio" />
         <div className='grid gap-3 md:grid-cols-[1fr_auto]'>
           <input
             type='search'

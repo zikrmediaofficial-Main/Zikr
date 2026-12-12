@@ -8,6 +8,7 @@ import { surahs as FALLBACK_SURAHS } from '@/features/quran/data/fallback';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
 import { useLanguage } from '@/components/layout/language-provider';
+import { surahHref } from '@/lib/content/surah-pages';
 import { QuranAudioPlayer } from '@/features/quran/components/audio-player';
 
 const SURAHS = FALLBACK_SURAHS.map((surah) => ({
@@ -63,7 +64,12 @@ export default function ReciterPage() {
     reciter.nameAr,
     <div className="space-y-6">
       {currentSurah && (
-        <QuranAudioPlayer surahId={currentSurah} initialReciterId={reciter.id} />
+        <>
+          <QuranAudioPlayer surahId={currentSurah} initialReciterId={reciter.id} />
+          <Link href={surahHref(currentSurah)} prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-brand-emerald underline underline-offset-4">
+            {isEnglish ? "Read the selected surah in the Mushaf" : "اقرأ السورة المختارة في المصحف"}
+          </Link>
+        </>
       )}
 
       <input
