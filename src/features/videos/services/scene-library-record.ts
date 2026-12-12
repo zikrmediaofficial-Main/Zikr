@@ -9,6 +9,8 @@
 
 import { createHash } from "node:crypto";
 
+import { VIDEO_TEMPLATE_ASSETS, type VideoTemplateAsset } from "./template-config";
+
 export const SCENE_MOODS = ["calm", "reflective", "hopeful", "solemn", "warm", "dramatic"] as const;
 export type SceneMood = (typeof SCENE_MOODS)[number];
 
@@ -24,6 +26,12 @@ export type GeneratedSceneInput = {
   durationSeconds: number;
   /** Null for a seeded plate: no request produced it, and the column allows that. */
   requestId: string | null;
+  /**
+   * The look the pipeline asked the generator for, taken from the request rather than read back
+   * off the pixels. This is the tag a later composer matches on, so it is required whenever a
+   * request produced the scene: an untagged scene is one nothing can be served from.
+   */
+  visualTheme?: string;
   /** The render's own scene key when it has one; it only chooses the register. */
   planScene?: string;
   title: string;
@@ -39,6 +47,7 @@ export type GeneratedSceneRecord = {
   audio_muted: true;
   has_burned_text: false;
   origin: "generated";
+  visual_theme: VideoTemplateAsset | null;
   mood: SceneMood;
   topic: SceneTopic;
   content_hash: string;
@@ -50,6 +59,24 @@ export type GeneratedSceneRecord = {
   rights_reviewed_at: string;
   status: "approved";
 };
+
+/**
+ * Which providers make a new scene and which merely hand back a clip that is already stored.
+ *
+ * The clip library is deliberately excluded: its clips are already rows, and re-uploading one as a
+ * generated scene would duplicate it and misstate its provenance as ours outright.
+ */
+export function shouldCaptureGeneratedScene(provider: string): boolean {
+  return provider === "hf_ltx_fast" || provider === "hf_wan" || provider === "comfyui" || provider === "free_api" ||
+    /^hf_custom_[1-5]$/.test(provider);
+}
+
+/** A theme tag is only a tag when it comes from the closed vocabulary the renderer draws from. */
+export function sceneThemeTag(value: unknown): VideoTemplateAsset | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return (VIDEO_TEMPLATE_ASSETS as readonly string[]).includes(trimmed) ? (trimmed as VideoTemplateAsset) : null;
+}
 
 export function sceneContentHash(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
@@ -83,6 +110,11 @@ export function buildGeneratedSceneRecord(input: GeneratedSceneInput): Generated
   if (!Number.isFinite(input.durationSeconds) || input.durationSeconds < 2 || input.durationSeconds > 60) return null;
   const category = sceneTopicForCategory(input.category);
   const audience: "general" | "kids" = input.audience === "kids" || category === "kids" ? "kids" : "general";
+  const visualTheme = sceneThemeTag(input.visualTheme);
+  // A request-produced scene with no usable theme tag is refused rather than stored untagged: the
+  // composer would never be able to pick it, and a shelf of untagged clips looks full and serves
+  // nothing. Seeded plates may carry no theme because no request asked for them.
+  if (input.requestId !== null && visualTheme === null) return null;
   return {
     title: input.title.trim().slice(0, 120) || "مشهد مولّد",
     category,
@@ -93,6 +125,7 @@ export function buildGeneratedSceneRecord(input: GeneratedSceneInput): Generated
     audio_muted: true,
     has_burned_text: false,
     origin: "generated",
+    visual_theme: visualTheme,
     mood: sceneMoodForRequest(input.category, input.planScene),
     topic: category,
     content_hash: sceneContentHash(input.bytes),

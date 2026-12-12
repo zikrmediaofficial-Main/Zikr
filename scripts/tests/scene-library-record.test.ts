@@ -6,7 +6,9 @@ import {
   isGeneratedScene,
   sceneContentHash,
   sceneMoodForRequest,
+  sceneThemeTag,
   sceneTopicForCategory,
+  shouldCaptureGeneratedScene,
 } from "../../src/features/videos/services/scene-library-record";
 
 const bytes = new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]);
@@ -18,6 +20,7 @@ const base = {
   height: 1920,
   durationSeconds: 8.4,
   requestId: "11111111-1111-4111-8111-111111111111",
+  visualTheme: "oasis-dawn",
   title: "آية من سورة الشرح",
 };
 
@@ -58,6 +61,32 @@ assert.equal(buildGeneratedSceneRecord({ ...base, durationSeconds: 1.2 }), null)
 assert.equal(buildGeneratedSceneRecord({ ...base, durationSeconds: 61 }), null);
 assert.equal(buildGeneratedSceneRecord({ ...base, bytes: new Uint8Array(0) }), null);
 assert.equal(buildGeneratedSceneRecord({ ...base, audience: "kids" })?.audience, "kids");
+// The tag is what the request asked for, not something read back off the pixels.
+assert.equal(record?.visual_theme, "oasis-dawn");
+assert.equal(sceneThemeTag("manuscript-library"), "manuscript-library");
+assert.equal(sceneThemeTag("  rainy-window  "), "rainy-window");
+assert.equal(sceneThemeTag("oasis"), null, "a near-miss is not a theme");
+assert.equal(sceneThemeTag(undefined), null);
+
+// A request-produced scene with no usable theme is refused, because a composer could never pick
+// it: an untagged shelf looks full and serves nothing.
+assert.equal(buildGeneratedSceneRecord({ ...base, visualTheme: undefined }), null);
+assert.equal(buildGeneratedSceneRecord({ ...base, visualTheme: "oasis" }), null);
+// A seeded plate was not asked for by any request, so it may carry no theme at all.
+const seeded = buildGeneratedSceneRecord({ ...base, requestId: null, visualTheme: undefined });
+assert.ok(seeded, "a seeded plate needs no theme tag");
+assert.equal(seeded?.visual_theme, null);
+assert.equal(seeded?.source_request_id, null);
+
+// Only a provider that made the clip may store it. The clip library already holds its clips as
+// rows, so capturing one of its results would duplicate it and call it ours.
+for (const provider of ["hf_ltx_fast", "hf_wan", "comfyui", "free_api", "hf_custom_1", "hf_custom_5"]) {
+  assert.equal(shouldCaptureGeneratedScene(provider), true, provider + " generates new scenes");
+}
+for (const provider of ["clip_library", "template", "google-gemini", "hf_custom_6", ""]) {
+  assert.equal(shouldCaptureGeneratedScene(provider), false, provider + " does not produce a new scene");
+}
+
 assert.equal(isGeneratedScene({ origin: "generated" }), true);
 assert.equal(isGeneratedScene({ origin: "manual" }), false);
 

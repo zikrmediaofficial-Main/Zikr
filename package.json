@@ -133,7 +133,8 @@
     "cf:preview": "opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare deploy",
     "app:pack": "node scripts/build-app-pack.mjs",
-    "ramadan:streams:check": "node scripts/verify-ramadan-streams.mjs"
+    "ramadan:streams:check": "node scripts/verify-ramadan-streams.mjs",
+    "report:scene-capture": "tsx scripts/report-scene-capture-coverage.ts"
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",

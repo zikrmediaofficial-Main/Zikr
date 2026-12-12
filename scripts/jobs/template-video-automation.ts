@@ -35,7 +35,7 @@ import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
-import { buildGeneratedSceneRecord } from "../../src/features/videos/services/scene-library-record";
+import { buildGeneratedSceneRecord, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -249,6 +249,8 @@ async function captureGeneratedScene(input: {
   clipPath: string;
   request: GeneratedRequest;
   title: string;
+  /** The theme the request asked for. It is the scene's tag; nothing is inferred from pixels. */
+  visualTheme?: string;
   planScene?: string;
   signal?: AbortSignal;
 }) {
@@ -266,11 +268,12 @@ async function captureGeneratedScene(input: {
       height,
       durationSeconds,
       requestId: input.request.id,
+      visualTheme: input.visualTheme,
       planScene: input.planScene,
       title: input.title,
     });
     if (!record) {
-      console.warn("[video-worker] Scene capture skipped: the clip did not meet the library shape.");
+      console.warn("[video-worker] Scene capture skipped: the clip did not meet the library shape, or the request carried no theme to tag it with.");
       return;
     }
     const uploaded = await uploadGeneratedVideoToCloudinary(input.bytes, "scene-" + record.topic + "-" + record.content_hash.slice(0, 12), input.signal);
@@ -3021,6 +3024,26 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         aiVideoPath = null;
       } else if (aiResult.ok && aiResult.localPath) {
         aiVideoPath = aiResult.localPath;
+        // The same second write as the URL branch below: a provider that writes a local file is
+        // still making a scene that would otherwise be deleted with the temp directory.
+        if (shouldCaptureGeneratedScene(aiResult.provider)) {
+          try {
+            const size = (await stat(aiResult.localPath)).size;
+            if (size > 0 && size <= MAX_PROVIDER_VIDEO_BYTES) {
+              await captureGeneratedScene({
+                bytes: await readFile(aiResult.localPath),
+                clipPath: aiResult.localPath,
+                request,
+                title: request.title,
+                visualTheme,
+                planScene: typeof (aiResult as { scene?: unknown }).scene === "string" ? String((aiResult as { scene?: string }).scene) : undefined,
+                signal,
+              });
+            }
+          } catch (error) {
+            console.warn("[video-worker] Scene capture from the provider file failed and was ignored: " + (error instanceof Error ? error.message : String(error)));
+          }
+        }
       } else if (aiResult.ok && aiResult.videoUrl) {
         // A clip-library result can carry several approved clips. Each is downloaded and
         // cut into one sequence, so a two-minute episode changes shot instead of looping a
@@ -3059,15 +3082,19 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
           await writeFile(clipPath, videoBytes);
           downloadedPaths.push(clipPath);
           // Keep the scene. A clip that is cut into one render and dropped is paid for once and
-          // used once; the library is what makes the second video cheaper than the first.
-          await captureGeneratedScene({
-            bytes: videoBytes,
-            clipPath,
-            request,
-            title: request.title,
-            planScene: typeof (aiResult as { scene?: unknown }).scene === "string" ? String((aiResult as { scene?: string }).scene) : undefined,
-            signal,
-          });
+          // used once; the library is what makes the second video cheaper than the first. Only a
+          // provider that made this clip may store it: a clip-library result is already a row.
+          if (shouldCaptureGeneratedScene(aiResult.provider)) {
+            await captureGeneratedScene({
+              bytes: videoBytes,
+              clipPath,
+              request,
+              title: request.title,
+              visualTheme,
+              planScene: typeof (aiResult as { scene?: unknown }).scene === "string" ? String((aiResult as { scene?: string }).scene) : undefined,
+              signal,
+            });
+          }
         }
         const allowlistedUrls = remoteVideoUrls as string[];
         if (shouldBuildClipSequence(aiResult.provider, allowlistedUrls) && downloadedPaths.length > 1) {
