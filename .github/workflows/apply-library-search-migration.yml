@@ -25,7 +25,7 @@ jobs:
       # that is how a tf-idf body was applied and silently replaced by the ts_rank one in the
       # same run. The assert step below exists because of it.
       MIGRATIONS: >-
-        supabase/migrations/20261208130000_library_search_matched_lexemes.sql
+        supabase/migrations/20261212130000_library_search_uses_the_index.sql
     steps:
       - uses: actions/checkout@v7
 
@@ -79,6 +79,28 @@ jobs:
             --data-binary @/tmp/assert.json)
           echo "pg_proc says: $out"
           echo "$out" | grep -q '"has_matched":[1-9]' || { echo "ASSERT FAILED: search_library does not carry the expected body"; exit 1; }
+
+      - name: Measure the three questions the companion failed on
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            printf '\n----- %s\n' "$1"
+            jq -n --arg q "$2" '{query:$q}' > /tmp/q.json
+            curl -s --max-time 120 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          ask "غ plan" "explain (analyze, costs off, format text) select * from public.search_library('ما هي الغيبة؟', 8)"
+          ask "غ rows" "select kind, table_name, rank, row_data->>'ref' as ref from public.search_library('ما هي الغيبة؟', 8) limit 8"
+          ask "smoke plan" "explain (analyze, costs off, format text) select count(*) from public.search_library('ما حكم التدخين؟', 8)"
+          ask "smoke rows" "select kind, table_name, rank from public.search_library('ما حكم التدخين؟', 8) limit 8"
+          ask "witr rows" "select kind, table_name, rank, row_data->>'ref' as ref from public.search_library('ما حكم صلاة الوتر؟', 8) limit 8"
 
       - name: Report what is in place
         shell: bash
