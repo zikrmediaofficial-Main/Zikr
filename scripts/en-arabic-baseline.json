@@ -11,10 +11,6 @@
     "budget": 10,
     "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
   },
-  "/articles": {
-    "budget": 75,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
-  },
   "/audio": {
     "budget": 149,
     "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
@@ -31,9 +27,9 @@
     "budget": 40,
     "reason": "a competition's name and description are entered by an admin and are the competition's real name"
   },
-  "/conquests": {
+  "/battles/conquests": {
     "budget": 126,
-    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English; the route moved, and the budget moved with it"
   },
   "/contact": {
     "budget": 22,
@@ -99,9 +95,9 @@
     "budget": 216,
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
   },
-  "/memorization": {
+  "/wird/memorization": {
     "budget": 57,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands; the route moved, and the budget moved with it"
   },
   "/mushaf": {
     "budget": 104,
@@ -115,17 +111,17 @@
     "budget": 1,
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
   },
-  "/plans": {
+  "/wird/plan": {
     "budget": 37,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands; the route moved, and the budget moved with it"
   },
   "/platform": {
     "budget": 83,
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
   },
-  "/poetry": {
+  "/tawasheeh/poetry": {
     "budget": 97,
-    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English; the route moved, and the budget moved with it"
   },
   "/privacy": {
     "budget": 19,
@@ -150,10 +146,6 @@
   "/sections": {
     "budget": 1,
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
-  },
-  "/seerah": {
-    "budget": 147,
-    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
   },
   "/settings": {
     "budget": 33,
