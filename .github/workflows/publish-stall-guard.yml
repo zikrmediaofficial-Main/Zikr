@@ -7,8 +7,8 @@ name: ZIKR Publish Stall Guard
 # one publisher run and exits non-zero.
 
 on:
-  schedule:
-    - cron: "23 * * * *"
+  # Started by the scheduler watchdog on its own heartbeat window, so this guard no longer
+  # competes with the publishers it is supposed to watch.
   workflow_dispatch:
     inputs:
       grace_minutes:

@@ -6,8 +6,8 @@ name: ZIKR Site Content Publisher
 # compare-and-set checks. It takes no video or social credentials and generates
 # nothing.
 on:
-  schedule:
-    - cron: "9,24,39,54 * * * *"
+  # Started by the scheduler watchdog when this workflow's heartbeat is stale, never by
+  # a cron of its own: one scheduler owns every recurring start.
   workflow_dispatch:
 
 permissions:

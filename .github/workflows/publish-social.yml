@@ -3,16 +3,11 @@ name: ZIKR Automated Social Publisher
 on:
   # Drain only post-launch queue rows and retry deferred providers after cooldowns.
   # This bounded poll complements the immediate run after successful generation.
-  schedule:
-    # GitHub silently drops scheduled events while CI runs are in flight, and it
-    # drops whole stretches of them: on 2026-12-04 no tick fired between 05:46 and
-    # 06:10 UTC, so a slot that was due at 06:00 waited until someone dispatched it
-    # by hand. A five-minute cadence bounds that: a dropped tick is covered by the
-    # next one a few minutes later. The second entry keeps the older offsets alive
-    # for the runs that do land. Every run is bounded, claims at most one due row,
-    # and is serialized by the shared concurrency group.
-    - cron: "7,22,37,52 * * * *"
-    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
+  # One scheduler, not four. The watchdog is the only thing that starts a scheduled
+  # publisher now; this workflow is started by it when its own heartbeat says a slot is
+  # due, and by the event triggers below. The separate five-minute cron is gone because
+  # every tick costs a run and a set of site requests, and four independent timers were
+  # competing for the same rows.
   workflow_run:
     # The Quality Gate is the fallback trigger: GitHub drops scheduled events
     # while a burst of CI runs is in flight (2026-12-02: the 02:52 and 03:07

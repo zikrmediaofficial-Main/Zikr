@@ -26,6 +26,9 @@ export const WATCHDOG_TARGETS = Object.freeze([
   { workflow: "generate-ai-video.yml", name: "AI video worker", maxGapMinutes: 7 * 60 },
   { workflow: "generate-written-content.yml", name: "Site content generator", maxGapMinutes: 7 * 60 },
   { workflow: "publish-site-content.yml", name: "Site content publisher", maxGapMinutes: 40 },
+  // The stall guard used to own an hourly cron. It is now started from here like every other
+  // recurring job, so its window is the gap that keeps an hour-long check an hour-long check.
+  { workflow: "publish-stall-guard.yml", name: "Publish stall guard", maxGapMinutes: 65 },
   { workflow: "expand-held-articles.yml", name: "Held article expander", maxGapMinutes: 26 * 60 },
   { workflow: "english-content-sync.yml", name: "English content sync", maxGapMinutes: 26 * 60 },
   { workflow: "refresh-offline-content.yml", name: "Offline content snapshot", maxGapMinutes: 26 * 60 },
