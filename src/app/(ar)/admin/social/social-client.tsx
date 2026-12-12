@@ -418,7 +418,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     // TikTok's consent flow is the route the OAuth pair adds; until that code is
     // deployed the card says the account is not linked, which is the truth.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- OAuth must leave the current client route.
-    window.location.href = "/api/social/tiktok/connect";
+    window.location.href = "/api/admin/social/tiktok/connect";
   }, []);
 
   const disconnectTikTok = useCallback(async () => {

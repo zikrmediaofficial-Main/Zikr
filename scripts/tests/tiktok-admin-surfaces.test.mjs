@@ -64,8 +64,8 @@ check(
   `${SOCIAL_CLIENT}: expected exactly three ConnectionCard usages (YouTube, Facebook, TikTok)`,
 );
 check(
-  socialClient.includes('window.location.href = "/api/social/tiktok/connect"'),
-  `${SOCIAL_CLIENT}: the TikTok connect entry must be /api/social/tiktok/connect`,
+  socialClient.includes('window.location.href = "/api/admin/social/tiktok/connect"'),
+  `${SOCIAL_CLIENT}: the TikTok connect entry must be /api/admin/social/tiktok/connect`,
 );
 check(
   socialClient.includes('action: "disconnect_tiktok"') && socialRoute.includes('action === "disconnect_tiktok"'),
