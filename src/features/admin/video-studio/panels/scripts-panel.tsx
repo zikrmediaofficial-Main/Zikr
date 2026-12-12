@@ -1,21 +1,16 @@
-import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminSnapshot } from "@/features/admin/services/platform";
 
-export const dynamic = "force-dynamic";
-
-export default async function VideoFactoryScriptsPage() {
+export default async function ScriptsPanel() {
   await requireAdminPermission("video.manage");
   const snapshot = await getAdminSnapshot();
   const drafts = snapshot.metrics.find((metric) => metric.key === "drafts")?.value ?? 0;
 
   return (
-    <Container className="space-y-8 py-10 text-right" dir="rtl">
+    <div className="space-y-7 text-right" dir="rtl">
       <header className="space-y-2">
-        <Link href="/admin/video" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مصنع الفيديو</Link>
         <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">SCRIPT FACTORY</p>
-        <h1 className="text-3xl font-bold text-brand-gold">النصوص والسرد</h1>
+        <h2 className="text-2xl font-bold text-brand-gold">النصوص والسرد</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           هذه الطبقة تفصل بين الكتابة التحريرية والتوثيق الديني. النصوص المنسوبة للقرآن والحديث والأذكار لا يعاد توليدها من AI، بل تطابق المصدر المنشور حرفيًا بعد التطبيع الآمن.
         </p>
@@ -38,7 +33,6 @@ export default async function VideoFactoryScriptsPage() {
         </article>
       </section>
 
-      <Link href="/admin/video/studio" className="inline-flex rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15">فتح استوديو الفيديو</Link>
-    </Container>
+    </div>
   );
 }

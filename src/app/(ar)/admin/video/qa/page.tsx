@@ -53,7 +53,7 @@ export default async function VideoFactoryQaPage() {
 
       <div className="flex flex-wrap gap-3">
         <Link href="/admin/video/requests" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15">فتح طابور الفيديو</Link>
-        <Link href="/admin/video/voices" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/30 hover:text-brand-gold">فتح الأصوات</Link>
+        <Link href="/admin/video/studio?panel=voices" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/30 hover:text-brand-gold">فتح الأصوات</Link>
       </div>
     </Container>
   );

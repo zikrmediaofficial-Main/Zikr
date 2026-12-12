@@ -108,6 +108,15 @@ const nextConfig: NextConfig = {
     { source: '/battles/salasel', destination: '/battles/dhat-salasil', permanent: false },
     { source: '/prophets/dhul-kifl', destination: '/prophets/dhulkifl', permanent: true },
     { source: '/prophets/zakariyya', destination: '/prophets/zakariya', permanent: true },
+    // The video studio absorbed five admin doors as panels, and the stalled-review
+    // page became a filter on the queue. The pages are gone, so their URLs answer
+    // here instead of 404ing for a bookmark or a link in an older screen.
+    { source: '/admin/video/review', destination: '/admin/video/requests?filter=review', permanent: false },
+    { source: '/admin/video/sources', destination: '/admin/video/studio?panel=sources', permanent: false },
+    { source: '/admin/video/scripts', destination: '/admin/video/studio?panel=scripts', permanent: false },
+    { source: '/admin/video/voices', destination: '/admin/video/studio?panel=voices', permanent: false },
+    { source: '/admin/video/visuals', destination: '/admin/video/studio?panel=visuals', permanent: false },
+    { source: '/admin/video/assets', destination: '/admin/video/studio?panel=assets', permanent: false },
   ],
   productionBrowserSourceMaps: false,
   trailingSlash: false,
