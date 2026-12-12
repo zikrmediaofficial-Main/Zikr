@@ -25,6 +25,7 @@ export const DEVICE_KEYS = {
   audio: "zikr_audio_settings",
   readerPrefs: "zikr:mushaf:prefs",
   companion: "zikr-companion-listen-and-read-v1",
+  owner: "zikr_settings_owner_v1",
 } as const;
 
 function readJson(key: string): Record<string, unknown> {
@@ -171,6 +172,32 @@ export function readDeviceSettings(userId: string | null): SettingsDocument {
  * every live component know, so a change made on another phone shows up here
  * without a reload.
  */
+/**
+ * Which account last wrote these device keys.
+ *
+ * The device keys are shared by every account that signs in on this browser, so
+ * without this the first load of a second account would offer it the first
+ * account's location and reminders. With it, a different account never adopts
+ * them: its own account values are mirrored over the keys instead.
+ */
+export function readSettingsOwner(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(DEVICE_KEYS.owner);
+  } catch {
+    return null;
+  }
+}
+
+export function rememberSettingsOwner(userId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(DEVICE_KEYS.owner, userId);
+  } catch {
+    // Storage blocked: the account still holds everything that matters.
+  }
+}
+
 export function mirrorSettingsToDevice(settings: SettingsDocument, userId: string | null): void {
   if (typeof window === "undefined") return;
   const azan = readJson(DEVICE_KEYS.azan);
@@ -270,6 +297,8 @@ export function mirrorSettingsToDevice(settings: SettingsDocument, userId: strin
   } catch {
     // The language toggle keeps its own write path when storage is blocked.
   }
+
+  if (userId) rememberSettingsOwner(userId);
 
   window.dispatchEvent(new Event("zikr:prayer-settings-updated"));
   window.dispatchEvent(new Event("zikr:salawat-settings-updated"));

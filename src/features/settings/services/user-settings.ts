@@ -6,10 +6,15 @@ import {
   PRAYER_IDS,
   PRAYER_PROVIDER_KEY,
   adoptDeviceValues,
+  adoptableSections,
   normalizeSettingsDocument,
   type PrayerId,
   type SettingsDocument,
+  type SettingsSection,
+  type SettingsSources,
 } from "./settings-document";
+
+export type { SettingsSection, SettingsSources } from "./settings-document";
 
 /**
  * Reads and writes the settings document, field by field, into the table that
@@ -19,17 +24,6 @@ import {
  * prayer_locations owns the one location. user_preferences holds only what had
  * no column before this hub existed.
  */
-
-export type SettingsSection =
-  | "account"
-  | "location"
-  | "prayer"
-  | "reminders"
-  | "quran"
-  | "zakat"
-  | "kids"
-  | "audio"
-  | "companion";
 
 export type SaveSettingsResult =
   | { ok: true; settings: SettingsDocument }
@@ -60,7 +54,10 @@ function isMissingTable(error: { code?: string; message?: string } | null): bool
   return error.code === "42P01" || /does not exist/i.test(error.message ?? "");
 }
 
-export async function getCurrentSettings(): Promise<SettingsDocument | null> {
+export async function getCurrentSettingsWithSources(): Promise<{
+  settings: SettingsDocument;
+  sources: SettingsSources;
+} | null> {
   const session = await currentSession();
   if (!session) return null;
   const { supabase, user } = session;
@@ -189,7 +186,20 @@ export async function getCurrentSettings(): Promise<SettingsDocument | null> {
     },
   });
 
-  return document;
+  return {
+    settings: document,
+    sources: {
+      prayer: Boolean(prayer),
+      reminders: Boolean(reminder),
+      location: Boolean(location),
+      store: Boolean(storeRes.data),
+    },
+  };
+}
+
+export async function getCurrentSettings(): Promise<SettingsDocument | null> {
+  const result = await getCurrentSettingsWithSources();
+  return result ? result.settings : null;
 }
 
 async function updateStore(
@@ -389,26 +399,23 @@ export async function migrateDeviceSettings(
   const session = await currentSession();
   if (!session) return { ok: false, error: "Unauthorized" };
 
-  const current = await getCurrentSettings();
+  const current = await getCurrentSettingsWithSources();
   if (!current) return { ok: false, error: "Unauthorized" };
-  if (current.meta.deviceMigratedAt) return { ok: true, settings: current };
+  if (current.settings.meta.deviceMigratedAt) {
+    return { ok: true, settings: current.settings };
+  }
 
   const device = normalizeSettingsDocument(deviceDocument);
-  const merged = adoptDeviceValues(current, device);
+  const merged = adoptDeviceValues(current.settings, device);
+  const sources = current.sources;
 
-  const sections: SettingsSection[] = [
-    "account",
-    "location",
-    "prayer",
-    "reminders",
-    "quran",
-    "zakat",
-    "kids",
-    "audio",
-    "companion",
-  ];
-  for (const section of sections) {
-    if (section === "location" && !merged.location) continue;
+  // Never let a device value overwrite something the account already holds.
+  // A section is adoptable only when the account has never written it, which is
+  // stricter than "equals the default": a reader who deliberately picked the
+  // default method still has a prayer_preferences row, and their choice stands.
+  const adoptable = adoptableSections(sources, Boolean(merged.location));
+
+  for (const section of adoptable) {
     const result = await writeSection(session.supabase, session.user.id, section, merged);
     if (!result.ok) {
       console.error("[settings] device migration failed:", section, result.error);
