@@ -211,7 +211,17 @@ for (const item of workflowNames) {
 }
 
 assert.ok(video.includes('cron: "17 3,9,15,21 * * *"'), "GitHub must own the recurring video generation schedule");
-assert.ok(social.includes('cron: "7,22,37,52 * * * *"') && social.includes("github.event_name == 'schedule'") && !social.includes("\n  push:") && social.includes("workflow_run:"), "social publisher must retry the bounded queue every 15 minutes on main, while preserving the immediate post-generation trigger and avoiding push triggers");
+// One dispatcher owns every recurring start. The social publisher lost its own crons when the
+// scheduler watchdog became the only scheduler: four independent timers were firing on the same
+// queue rows, and every tick is a run plus a set of site requests. What must survive is the
+// immediate post-generation trigger, no push trigger, and the watchdog covering this workflow.
+assert.ok(
+  !/^\s{2}schedule:/m.test(social.slice(social.indexOf("\non:"), social.indexOf("\npermissions:"))) &&
+    !social.includes("\n  push:") &&
+    social.includes("workflow_run:") &&
+    social.includes("workflow_dispatch:"),
+  "the social publisher must not own a cron: the scheduler watchdog starts it, the immediate post-generation trigger stays, and there is still no push trigger",
+);
 // The nightly 04:17 UTC English content sync collided with the production
 // release gate: it posted a pending status onto whatever main pointed at and
 // failed release 9. #755 retired the cron and left the job behind a manual
