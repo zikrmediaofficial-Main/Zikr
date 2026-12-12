@@ -202,6 +202,9 @@ export async function TrafficRevenuePanel({
         <p className="text-xs leading-6 text-brand-cream/45">
           الربط يمنح ثلاث صلاحيات معًا: رفع الفيديو (youtube.upload)، وقراءة القناة (youtube.readonly)، وقراءة التقارير (yt-analytics.readonly). إعادة الربط تستبدل التوكن الحالي ولا تمسّ الطابور.
         </p>
+        {snapshot.youtubeAnalytics.failure ? (
+          <p dir="ltr" className="mt-2 text-xs leading-5 text-brand-cream/45">رد YouTube: {snapshot.youtubeAnalytics.failure}</p>
+        ) : null}
         {snapshot.youtubeAnalytics.status === "connected" ? (
           <>
             <p className="text-xs leading-5 text-brand-cream/45">
