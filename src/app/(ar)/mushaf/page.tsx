@@ -41,11 +41,14 @@ const copy = {
       "نص القرآن الكريم محفوظ محليًا ضمن المستودع مع إبقاء بيانات المصدر والترخيص. لا يُعد هذا بديلًا عن المراجعة بالمصحف المطبوع. للمراجعة والتدبر، يُرجى الرجوع إلى المصحف المطبوع وأهل الاختصاص.\nالتلاوات تُبث من سيرفرات mp3quran.net وتُحفظ على جهازك للاستخدام الشخصي غير التجاري، ولا نستضيف أي ملف صوتي على خوادمنا. وتلاوات everyayah.com للبث فقط دون حفظ، لأن الموقع لا ينشر شروطًا تسمح بالتنزيل.",
   },
   en: {
-    metaTitle: "The Quran",
+    // The Arabic pair distinguishes المصحف الشريف from القرآن الكريم; the English pair
+    // read "The Quran" and "The Holy Quran", which are the same name twice. This page is
+    // the book — page by page — so it keeps the transliteration the page's own intro uses.
+    metaTitle: "The Mushaf",
     metaDescription:
-      "The complete Quran: 114 surahs and 6,236 verses, with surah browsing, tafsir and recitations.",
-    eyebrow: "The Quran",
-    heading: "The Quran",
+      "The complete mushaf, page by page: 114 surahs and 6,236 verses, with a jump to any page, tafsir and recitations.",
+    eyebrow: "The Mushaf",
+    heading: "The Mushaf",
     verse: "﴿ كِتَابٌ أَنزَلْنَاهُ إِلَيْكَ مُبَارَكٌ ﴾",
     verseCaption: "Surah Sad, verse 29",
     intro:
