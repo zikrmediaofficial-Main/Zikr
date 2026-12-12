@@ -145,8 +145,8 @@ assert.equal(
 );
 assert.equal(
   hasYouTubeReadScopes([...requiredUploadScopes, "https://www.googleapis.com/auth/youtube.force-ssl"]),
-  false,
-  "analytics must reject a stored credential with delete-capable force-SSL scope",
+  true,
+  "the approved delete scope (force-ssl) is accepted; the panel only offers a delete when the grant proves it",
 );
 assert.equal(hasYouTubeUploadScopes(requiredUploadScopes), true, "publishing requires upload plus read and analytics scopes");
 assert.equal(
@@ -156,8 +156,8 @@ assert.equal(
 );
 assert.equal(
   hasYouTubeUploadScopes([...requiredUploadScopes, "https://www.googleapis.com/auth/youtube.force-ssl"]),
-  false,
-  "the delete-capable YouTube force-SSL scope must never be accepted for publishing",
+  true,
+  "publishing accepts the approved delete scope; it is the narrowest scope that allows videos.delete",
 );
 assert.equal(
   hasYouTubeReadScopes([...requiredUploadScopes, "https://www.googleapis.com/auth/youtubepartner"]),
@@ -322,7 +322,12 @@ assert.equal(
   2,
   "analytics and publishing credential reads must load the provider channel ID",
 );
-assert.match(credentialSource, /YOUTUBE_DELETE_CAPABLE_SCOPES/, "analytics and upload credentials must explicitly reject delete-capable YouTube scopes");
+assert.match(credentialSource, /YOUTUBE_OVERBROAD_SCOPES/, "analytics and upload credentials must explicitly reject the over-broad channel scopes");
+assert.match(
+  credentialSource,
+  /hasYouTubeDeleteScope/,
+  "the credential reader must name youtube.force-ssl as the one delete scope it accepts, so the panel can gate the delete on it",
+);
 assert.match(credentialSource, /if \(!hasYouTubeReadScopes\(scopes\)\) return null/, "the analytics token reader must reject an over-privileged stored credential");
 assert.match(credentialSource, /if \(!hasYouTubeUploadScopes\(credential\.grantedScopes\)\)/, "the credential store must reject over-privileged scopes before persistence");
 assert.match(credentialSource, /connectedBy: string/, "saving a YouTube OAuth credential must require an authenticated actor");

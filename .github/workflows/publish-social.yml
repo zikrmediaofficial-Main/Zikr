@@ -174,14 +174,15 @@ jobs:
                 "https://www.googleapis.com/auth/youtube.readonly",
                 "https://www.googleapis.com/auth/yt-analytics.readonly"
               ];
-              const deleteCapable = [
+              // youtube.force-ssl is the delete scope the owner approved; the
+              // two broader channel scopes stay refused.
+              const overbroad = [
                 "https://www.googleapis.com/auth/youtube",
-                "https://www.googleapis.com/auth/youtube.force-ssl",
                 "https://www.googleapis.com/auth/youtubepartner"
               ];
               process.stdout.write(String(
                 channelReady && required.every(scope => scopes.includes(scope)) &&
-                !scopes.some(scope => deleteCapable.includes(scope))
+                !scopes.some(scope => overbroad.includes(scope))
               ));
             ' "$youtube_json")"; then
               echo "::warning::YouTube credential response could not be evaluated; disabling only YouTube publishing for this run." >&2

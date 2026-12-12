@@ -8,10 +8,20 @@ import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version
 import { hasSocialPlatformResultLedger, isSocialPlatformDeliveryActive, isSocialPlatformDeletionCurrent } from "../../src/features/social/services/social-deletion-visibility";
 
 const socialClient = readFileSync("src/app/(ar)/admin/social/social-client.tsx", "utf8");
+// The confirmation is now the shared dialog, not a window.confirm: it names the
+// post, the platform and the date, and it states what stays behind.
 assert.match(
   socialClient,
-  /const confirmation = `تأكيد الحذف النهائي من \$\{targetText\}؟[\s\S]*?سجل النشر والتدقيق محفوظة\.`;\s*if \(!window\.confirm\(confirmation\)\) return;/,
-  "the admin remote-delete confirmation must close before the confirmation action and must state that the internal ZIKR copy is retained",
+  /<DeletePostDialog[\s\S]*?options=\{deleteOptionsFor\(deleteTarget, deleteScope\)\}/,
+  "the admin remote-delete confirmation must be the shared dialog that names the post, the platform and the date",
+);
+assert.ok(
+  socialClient.includes("نسخة ZIKR من الفيديو وسجل النشر وسجل التدقيق تبقى محفوظة"),
+  "the confirmation must state that the internal ZIKR copy is retained",
+);
+assert.ok(
+  !/window\.confirm\(`تأكيد الحذف النهائي/.test(socialClient),
+  "the delete must not fall back to a window.confirm that cannot name the platform, the title and the date",
 );
 
 const youtubeEnv = {
