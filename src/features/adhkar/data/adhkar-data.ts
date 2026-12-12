@@ -45,8 +45,8 @@ export const adhkarData: Record<AdhkarCategoryKey, AdhkarCategory> = {
       },
       {
         text: "اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ",
-        textEn: null,
-        enSource: null,
+        textEn: "O Allah, by You we enter the morning and by You we enter the evening, by You we live and by You we die, and to You is the Final Return.",
+        enSource: { label: "Hisn al-Muslim 78 - sunnah.com", url: "https://sunnah.com/hisn/79" },
         count: 1,
         reward: "",
         source: null,
@@ -72,8 +72,8 @@ export const adhkarData: Record<AdhkarCategoryKey, AdhkarCategory> = {
       },
       {
         text: "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
-        textEn: null,
-        enSource: null,
+        textEn: "None has the right to be worshipped but Allah alone, Who has no partner. His is the dominion and His is the praise and He is Able to do all things.",
+        enSource: { label: "Hisn al-Muslim 92 - sunnah.com", url: "https://sunnah.com/hisn/93" },
         count: 100,
         reward: "كانت له عدل عشر رقاب، وكتبت له مئة حسنة، ومحيت عنه مئة سيئة",
         source: null,
@@ -150,8 +150,8 @@ export const adhkarData: Record<AdhkarCategoryKey, AdhkarCategory> = {
       },
       {
         text: "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْجُبْنِ وَالْبُخْلِ، وَضَلَعِ الدَّيْنِ، وَغَلَبَةِ الرِّجَالِ",
-        textEn: null,
-        enSource: null,
+        textEn: "O Allah, I seek refuge in you from grief and sadness, from weakness and from laziness, from miserliness and from cowardice, from being overcome by debt and overpowered by men (i.e. others).",
+        enSource: { label: "Hisn al-Muslim 121 - sunnah.com", url: "https://sunnah.com/hisn/122" },
         count: 1,
         reward: "",
         source: "صحيح البخاري 6369",
@@ -192,8 +192,8 @@ export const adhkarData: Record<AdhkarCategoryKey, AdhkarCategory> = {
       },
       {
         text: "سُبْحَانَ اللَّهِ (33) وَالْحَمْدُ لِلَّهِ (33) وَاللَّهُ أَكْبَرُ (34)",
-        textEn: null,
-        enSource: null,
+        textEn: "Glory is to Allah (thirty-three times in Arabic), praise is to Allah (thirty-three times), Allah is the Most Great (thirty-four times)",
+        enSource: { label: "Hisn al-Muslim 106 - sunnah.com", url: "https://sunnah.com/hisn/107" },
         count: 1,
         reward: "خير لكما من خادم",
         source: null,
@@ -249,8 +249,8 @@ export const adhkarData: Record<AdhkarCategoryKey, AdhkarCategory> = {
     items: [
       {
         text: "أَسْتَغْفِرُ اللَّهَ",
-        textEn: null,
-        enSource: null,
+        textEn: "I seek the forgiveness of Allah (three times).",
+        enSource: { label: "Hisn al-Muslim 66 - sunnah.com", url: "https://sunnah.com/hisn/66" },
         count: 3,
         reward: "",
         source: "صحيح مسلم 591",
@@ -258,8 +258,8 @@ export const adhkarData: Record<AdhkarCategoryKey, AdhkarCategory> = {
       },
       {
         text: "اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ",
-        textEn: null,
-        enSource: null,
+        textEn: "O Allah, You are Peace and from You comes peace. Blessed are You, O Owner of majesty and honor.",
+        enSource: { label: "Hisn al-Muslim 66 - sunnah.com", url: "https://sunnah.com/hisn/66" },
         count: 1,
         reward: "",
         source: "صحيح مسلم 591",
@@ -294,8 +294,8 @@ export const adhkarData: Record<AdhkarCategoryKey, AdhkarCategory> = {
       },
       {
         text: "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ",
-        textEn: null,
-        enSource: null,
+        textEn: "None has the right to be worshipped but Allah alone, Who has no partner. His is the dominion and His is the praise and He is Able to do all things.",
+        enSource: { label: "Hisn al-Muslim 92 - sunnah.com", url: "https://sunnah.com/hisn/93" },
         count: 1,
         reward: "تمام المئة",
         source: null,
@@ -312,8 +312,8 @@ export const adhkarData: Record<AdhkarCategoryKey, AdhkarCategory> = {
       },
       {
         text: "اللَّهُمَّ لَا مَانِعَ لِمَا أَعْطَيْتَ وَلَا مُعْطِيَ لِمَا مَنَعْتَ وَلَا يَنْفَعُ ذَا الْجَدِّ مِنْكَ الْجَدُّ",
-        textEn: null,
-        enSource: null,
+        textEn: "O Allah, there is none who can withhold what You give, and none may give what You have withheld; and the might of the mighty person cannot benefit him against You.",
+        enSource: { label: "Hisn al-Muslim 67 - sunnah.com", url: "https://sunnah.com/hisn/67" },
         count: 1,
         reward: "",
         source: "صحيح البخاري — sunnah.com/bukhari/10/236",
