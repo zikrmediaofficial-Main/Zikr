@@ -1025,7 +1025,7 @@ export function buildDistrictChunk(
   // either side, so every street gets its share of the district's people, and
   // the junctions get a cluster on top of that: a corner with nobody on it
   // reads as a film set no matter how many people exist elsewhere.
-  const BUDGET = 220;
+  const BUDGET = 240;
   const totalLen = edges.reduce((n, e) => n + e.length, 0) || 1;
   const place = (px: number, pz: number) => {
     const look = Math.floor(rand() * PEOPLE.length);
@@ -1152,6 +1152,9 @@ export function buildDistrictChunk(
   const maskPad = 0.8;
   const blocked = new Set<number>();
   const cellKey = (gx: number, gz: number): number => gx * 8192 + gz;
+  // The coastal districts also mask the strip between their box and the sea,
+  // because the Corniche and the streets that meet it run through it.
+  const maskZ0 = district.box.z0 === 0 ? -210 : district.box.z0;
   for (const e of graph.edges) {
     const a = graph.nodes[e.a];
     const b = graph.nodes[e.b];
@@ -1159,7 +1162,7 @@ export function buildDistrictChunk(
     if (
       Math.max(a.x, b.x) < district.box.x0 - reach ||
       Math.min(a.x, b.x) > district.box.x1 + reach ||
-      Math.max(a.z, b.z) < district.box.z0 - reach ||
+      Math.max(a.z, b.z) < maskZ0 - reach ||
       Math.min(a.z, b.z) > district.box.z1 + reach
     ) {
       continue;
@@ -1182,8 +1185,16 @@ export function buildDistrictChunk(
       }
     }
   }
-  /** True when every corner of a footprint stands inside the district. */
-  const inDistrict = (cx: number, cz: number, w: number, d: number, rot: number): boolean => {
+  /**
+   * True when every corner of a footprint stands inside the district.
+   *
+   * The coastal districts own the strip between their box and the sea, because
+   * the Corniche runs through it: the box starts at z = 0 and the coast road
+   * runs out to 170 m seaward of that, so without the allowance the sea road
+   * had no buildings on its inland side for its whole length. The allowance
+   * only reaches the coast line itself; the sea side stays empty.
+   */
+  const inDistrict = (cx: number, cz: number, w: number, d: number, rot: number, coastAllow = false): boolean => {
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
     for (const sx of [-1, 1]) {
@@ -1193,7 +1204,8 @@ export function buildDistrictChunk(
         const px = cx + lx * cos - lz * sin;
         const pz = cz + lx * sin + lz * cos;
         if (px < district.box.x0 + 2 || px > district.box.x1 - 2) return false;
-        if (pz < district.box.z0 + 2 || pz > district.box.z1 - 2) return false;
+        const floor = coastAllow && district.box.z0 === 0 ? Math.min(district.box.z0 + 2, coastZ(px) + 6) : district.box.z0 + 2;
+        if (pz < floor || pz > district.box.z1 - 2) return false;
       }
     }
     return true;
@@ -1232,7 +1244,7 @@ export function buildDistrictChunk(
     const front = ROAD_WIDTH[e.street] / 2 + PAVEMENT + 0.4;
     for (const side of [1, -1] as const) {
       let along = 2;
-      while (along < len - 2 && lots.length < 430) {
+      while (along < len - 2 && lots.length < 350) {
         const frontage = 7 + rand() * 8;
         const depth = 9 + rand() * 9;
         const h = low + rand() * (high - low);
@@ -1247,7 +1259,7 @@ export function buildDistrictChunk(
           const cx = a.x + ux * (along + w / 2) + nx * side * (front + d / 2);
           const cz = a.z + uz * (along + w / 2) + nz * side * (front + d / 2);
           if (district.box.z0 === 0 && cz <= coastZ(cx) + 6) return null;
-          if (!inDistrict(cx, cz, w, d, rot)) return null;
+          if (!inDistrict(cx, cz, w, d, rot, true)) return null;
           if (onRoad(cx, cz, w, d, rot)) return null;
           if (!free(cx, cz, w, d)) return null;
           return { x: cx, z: cz };
