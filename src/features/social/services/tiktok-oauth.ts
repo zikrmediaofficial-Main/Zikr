@@ -7,7 +7,10 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
  */
 export const TIKTOK_AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/";
 export const TIKTOK_TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/";
-export const TIKTOK_USERINFO_URL = "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,username,avatar_url";
+// Only the fields the login scope actually covers. Asking for username or
+// avatar_url under user.info.basic makes TikTok reject the whole call, which is
+// how a connected account ended up stored with no display name at all.
+export const TIKTOK_USERINFO_URL = "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name";
 export const TIKTOK_REDIRECT_PATH = "/api/social/tiktok/callback";
 
 export function tiktokRedirectUri(origin: string): string {
