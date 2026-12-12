@@ -116,6 +116,12 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node scripts/verify-no-secret-in-client.mjs .open-next
 
+      # The free plan's asset-file cap is a hard upload failure, not a slow page, and this build
+      # writes every prerendered page twice so the asset layer can answer it. Check the count and
+      # the prerender floor before anything is uploaded, not after.
+      - name: Free-tier guards against the built output
+        run: pnpm cost:guards:check
+
       - name: Worker bundle composition
         run: |
           node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
