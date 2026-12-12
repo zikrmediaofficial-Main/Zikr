@@ -5,7 +5,13 @@
     "/about",
     "/",
     "/prayer-times",
-    "/adhkar"
+    "/adhkar",
+    "/audio",
+    "/contact",
+    "/auth/forgot",
+    "/auth/register",
+    "/auth/reset",
+    "/kids/achievements"
   ],
   "prefixes": [
     "/mushaf/",
@@ -32,6 +38,9 @@
   "excluded": {
     "/kids/": "Not published: /kids/[slug] is a client component with force-dynamic, so its build output is a shell and its content arrives from an API at runtime. Publishing it would serve an empty page as if it were the story.",
     "/sections": "Not published: the route reads searchParams and the database (section visibility and display order), so the build marks it dynamic (ƒ) and there is no prerendered HTML to publish.",
-    "/auth/login": "Not published: the route reads searchParams for the next param, so the build marks it dynamic (ƒ) and there is no prerendered HTML. /auth/forgot, /auth/register and /auth/reset are static and can be."
+    "/auth/login": "Not published: the route reads searchParams for the next param, so the build marks it dynamic (ƒ) and there is no prerendered HTML. /auth/forgot, /auth/register and /auth/reset are static and can be.",
+    "/quran": "Not published yet: prerendered with a 1h revalidate, so its HTML is expected to change hourly and a published copy would be frozen until the next deploy. Candidate once its revalidate is false.",
+    "/battles": "Not published yet: 15m revalidate, same reason as /quran.",
+    "/conquests": "Not published yet: 15m revalidate, same reason as /quran."
   }
 }
