@@ -343,7 +343,10 @@ export default function SavedVideosPanel({
               style={{ borderColor: "var(--s-line)", background: "var(--s-panel-sunk)" }}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
+                {/* basis-full keeps the title on its own line below sm. With only
+                    min-w-0 the text block could shrink to nothing and the buttons
+                    take the row, which is how a phone lost the titles entirely. */}
+                <div className="min-w-0 basis-full sm:basis-auto">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[13px] font-bold" style={{ color: "var(--s-ink)" }}>
                       {row.title}
@@ -376,7 +379,7 @@ export default function SavedVideosPanel({
                     </p>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
                   {REGENERABLE.has(row.category) && row.source_id && (
                     <button
                       type="button"
