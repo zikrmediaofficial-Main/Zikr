@@ -2,15 +2,10 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { getRequestLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n";
+import { getContentReferences, type ContentReference } from "@/lib/content/references";
 
-export type ContentReference = {
-  title_ar: string;
-  source_type: "quran" | "hadith" | "history" | "academic" | "editorial";
-  url?: string;
-  locator_ar?: string;
-  locator?: string;
-  note_ar?: string;
-};
+export { getContentReferences, type ContentReference };
+
 
 const SOURCE_LABELS: Record<Locale, Record<ContentReference["source_type"], string>> = {
   ar: {
@@ -49,14 +44,6 @@ const copy = {
   },
 } as const;
 
-function isReference(value: unknown): value is ContentReference {
-  if (!value || typeof value !== "object") return false;
-  const item = value as Record<string, unknown>;
-  return (
-    typeof item.title_ar === "string" && typeof item.source_type === "string"
-  );
-}
-
 /**
  * The references stored on a page, with the stored duplicates collapsed.
  *
@@ -71,26 +58,6 @@ function isReference(value: unknown): value is ContentReference {
  * carries the same link, the same locator and the same title; two rows that differ in any of
  * those are kept apart, because a different locator is a different passage.
  */
-export function getContentReferences(metadata: unknown): ContentReference[] {
-  if (!metadata || typeof metadata !== "object") return [];
-  const references = (metadata as Record<string, unknown>).references;
-  if (!Array.isArray(references)) return [];
-  const seen = new Set<string>();
-  const unique: ContentReference[] = [];
-  for (const reference of references.filter(isReference)) {
-    const key = [
-      reference.url ?? "",
-      reference.locator_ar ?? reference.locator ?? "",
-      reference.title_ar,
-      reference.note_ar ?? "",
-    ].join("|");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    unique.push(reference);
-  }
-  return unique;
-}
-
 export async function ContentReferences({
   references,
 }: {

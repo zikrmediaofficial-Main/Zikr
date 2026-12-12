@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { getContentReferences } from "../../src/components/content/content-references";
+// Imported from the pure module, not the component: the component reads the request locale
+// from a server-only module, and a test that imports it cannot load outside a server render.
+import { getContentReferences } from "../../src/lib/content/references";
 
 /**
  * The prophet pages store the same references many times over (musa 354 rows for 12 distinct
