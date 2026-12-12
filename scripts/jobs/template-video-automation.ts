@@ -2091,9 +2091,20 @@ export async function generateAiVideoPlan(
   void options;
   const audience = request.content?.audience;
   const planned = resolveDeterministicVideoScene({ id: request.id, category: request.category, audience });
+  const reflection = "";
+  const caption = "";
+  // The Kids personal-data guard stays even though this plan writes no editorial
+  // text: it is the gate any future reflection source has to pass, and a plan that
+  // bypassed it would be a regression the contract test would not catch on its own.
+  if (audience === "kids" && (
+    containsKidsPersonalDataSolicitation(reflection) ||
+    containsKidsPersonalDataSolicitation(caption)
+  )) {
+    return { reflection: "", socialCaption: "", scene: "calm", motion: "slow" };
+  }
   return {
-    reflection: "",
-    socialCaption: "",
+    reflection,
+    socialCaption: caption,
     scene: isVideoSceneAllowedForAudience(planned, audience) ? planned : "calm",
     motion: resolveDeterministicVideoMotion(request.id),
   };
