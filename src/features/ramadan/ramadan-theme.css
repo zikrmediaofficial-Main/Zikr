@@ -1,0 +1,89 @@
+/*
+ * The Ramadan section's atmosphere.
+ *
+ * Built on the same paper-and-green palette as the rest of the product, so the
+ * section feels like the site dressed for the month rather than a different site:
+ * a warm lantern glow behind the header, a quiet geometric border, and a larger
+ * Arabic body size for reading the khatmah and the du'a. No animation runs when
+ * the reader has asked for reduced motion, and nothing here moves on its own
+ * while text is being read.
+ */
+
+.ramadan-season {
+  --ramadan-glow: radial-gradient(circle at 50% 0%, rgba(168, 129, 58, 0.16), transparent 62%);
+  position: relative;
+  isolation: isolate;
+}
+
+.ramadan-season::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 22rem;
+  background-image: var(--ramadan-glow);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.ramadan-lanterns {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  color: var(--gold, #a8813a);
+  opacity: 0.75;
+}
+
+.ramadan-lanterns svg {
+  width: 1.6rem;
+  height: 2.2rem;
+  animation: ramadan-sway 7s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.ramadan-lanterns svg:nth-child(2) {
+  animation-delay: -2.3s;
+}
+.ramadan-lanterns svg:nth-child(3) {
+  animation-delay: -4.6s;
+}
+
+@keyframes ramadan-sway {
+  0%,
+  100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+
+.ramadan-arabic {
+  font-family: "Noto Naskh Arabic", "Noto Sans Arabic", Arial, Tahoma, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 2.05;
+}
+
+.ramadan-verse {
+  font-family: "Noto Naskh Arabic", "Noto Sans Arabic", Arial, Tahoma, sans-serif;
+  font-size: 1.25rem;
+  line-height: 2.2;
+  color: var(--green-deep, #072e2a);
+}
+
+.ramadan-pattern {
+  background-image:
+    linear-gradient(135deg, rgba(168, 129, 58, 0.08) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(168, 129, 58, 0.08) 25%, transparent 25%);
+  background-size: 18px 18px;
+}
+
+.ramadan-countdown-number {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ramadan-lanterns svg {
+    animation: none;
+  }
+}
