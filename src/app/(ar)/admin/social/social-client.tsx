@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isFacebookQueryNoticeStale, stripFacebookQueryParams } from "@/features/social/services/facebook-status-notice";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
@@ -303,6 +304,10 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The status word Meta sent us back with. It describes one past attempt, so it is kept apart from
+  // the live connection state and dropped as soon as the credential row says the connection is healthy.
+  const [facebookQueryStatus, setFacebookQueryStatus] = useState<string | null>(null);
+  const [facebookQueryMessage, setFacebookQueryMessage] = useState("");
   const [message, setMessage] = useState("");
   const [activeView, setActiveView] = useState<SocialView>("publishing");
 
@@ -399,8 +404,21 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       missing_code: "لم يُرجع Facebook رمز التفويض المطلوب. أعد الربط.",
       oauth_failed: "فشل تفويض Facebook. تحقق من إعدادات تطبيق Meta وحاول مرة أخرى.",
     };
-    setError(facebookMessages[facebookStatus] || "تعذر استكمال ربط Facebook.");
+    const facebookNotice = facebookMessages[facebookStatus] || "تعذر استكمال ربط Facebook.";
+    setFacebookQueryStatus(facebookStatus);
+    setFacebookQueryMessage(facebookNotice);
+    setError(facebookNotice);
+    // One-shot status: remove it from the address so a refresh does not bring it back.
+    window.history.replaceState(null, "", window.location.pathname + stripFacebookQueryParams(window.location.search) + window.location.hash);
   }, [load]);
+
+  useEffect(() => {
+    if (!facebookQueryStatus) return;
+    if (!isFacebookQueryNoticeStale(facebookQueryStatus, health.facebookConnectionStatus)) return;
+    setError(current => (current === facebookQueryMessage ? "" : current));
+    setFacebookQueryStatus(null);
+    setFacebookQueryMessage("");
+  }, [facebookQueryStatus, facebookQueryMessage, health.facebookConnectionStatus]);
 
   const connectFacebook = useCallback(() => {
     // Full-page navigation is intentional because this API route starts the server-side OAuth redirect to Meta.

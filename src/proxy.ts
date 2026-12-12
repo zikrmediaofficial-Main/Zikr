@@ -6,7 +6,7 @@ import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
 
-const PROTECTED_PREFIXES = ["/profile", "/favorites", "/admin", "/wird", "/memorization"];
+const PROTECTED_PREFIXES = ["/profile", "/favorites", "/admin", "/wird", "/wird/memorization"];
 
 const AUTH_ONLY_PATHS = ["/auth/login", "/auth/register"];
 const AUTH_CALLBACK_PREFIX = "/auth/callback";
