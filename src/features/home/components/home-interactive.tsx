@@ -128,7 +128,6 @@ function PrayerTimesPanel({ locale, compact = false }: { locale: Locale; compact
   const applyLocation = useCallback(async (location: SavedPrayerLocation, timings: PrayerTimes) => {
     setSavedLocation(location);
     setPrayerTimes(timings);
-    setUsingDefault(false);
     await persistPrayerLocation(location);
   }, []);
 
