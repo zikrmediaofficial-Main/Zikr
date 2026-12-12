@@ -80,3 +80,28 @@ pushed:
 
 The `+` matters, and so does the check: a force-push into a shared branch is the moment a stale
 read becomes someone else's broken branch.
+
+## A prefix rule quietly extends to every child a route move creates
+
+`NOINDEX_PATHS` in `src/lib/site.ts` matches by prefix: an entry blocks the path and everything
+under it. On 2026-12-12 the taxonomy moved the poetry page to `/tawasheeh/poetry`, whose parent
+`/tawasheeh` is on that list. The child inherited noindex and dropped out of the sitemap.
+
+Nothing failed. The page returned 200, every moved route resolved, every retired route answered
+a redirect, the gate was green, and the deploy's own post-deploy checks passed. The only place
+the loss was visible was the sitemap: 3,006 URLs, zero of them tawasheeh, while the retired
+`/poetry` was correctly absent. A page can be reachable, correct and invisible at the same time.
+
+The shape is the one that recurred all day: a rule written for one page quietly deciding
+another's fate, with nothing to notice it. It is the same failure as a guard that exempts what
+it cannot parse, and as a blocklist that misses the next wording.
+
+Two things to do about it, and the first one is the one that mattered here:
+
+- Check the rule's blast radius when a route moves. If a page's path gains or loses a parent,
+  ask what that parent's rules now say about it. `isNoindexPath` is not the only prefix rule.
+- Prefer an explicit exception over loosening the parent. A child that needs indexing is not a
+  reason to open a whole section, so `/tawasheeh/poetry` is named in its own set rather than
+  `/tawasheeh` being removed from the list.
+
+And check the artifact, not the status code. "The page returns 200" was true the whole time.
