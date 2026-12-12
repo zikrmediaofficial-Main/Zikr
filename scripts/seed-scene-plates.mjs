@@ -55,7 +55,7 @@ try {
     const bytes = new Uint8Array(readFileSync(outPath));
     const record = buildGeneratedSceneRecord({
       category: spec.topic,
-      audience: "general",
+      audience: spec.audience ?? "general",
       bytes,
       width: 1080,
       height: 1920,
