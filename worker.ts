@@ -38,15 +38,25 @@ const CACHEABLE_ROOTS = ["/hadith/", "/en/hadith/", "/dua/", "/en/dua/"];
 const CACHE_TTL_SECONDS = 86400;
 
 /**
- * Detail pages only: /hadith/<book>/<number> and /dua/<slug>, in both trees. A collection
- * page has one segment after the root and is left alone until it is measured the same way.
+ * The routes worth caching: /hadith/<book>/<number> and /hadith/<book> and /dua/<slug>, in
+ * both trees. The collection pages came in on measurement rather than on assumption: eight
+ * hadith paths, the first of each collection among them, answered 503 on every probe, and
+ * /hadith/bukhari was still landing in the analytics "none" bucket after the detail routes
+ * started hitting. A collection page is the same shape of work as a detail page — a database
+ * read and a long list — and its content is stable per locale.
+ *
+ * Anything deeper than two segments is not covered: /hadith/<book>/<number>/<anything> is
+ * not a route this app serves and has no business in a cache.
  */
 function cacheableDetailPath(pathname: string): boolean {
   for (const root of CACHEABLE_ROOTS) {
     if (!pathname.startsWith(root)) continue;
     const rest = pathname.slice(root.length).split("/").filter(Boolean);
-    const isAyahDetail = root.includes("hadith") ? rest.length === 2 : rest.length === 1;
-    if (isAyahDetail) return true;
+    if (root.includes("hadith")) {
+      if (rest.length === 1 || rest.length === 2) return true;
+    } else if (rest.length === 1) {
+      return true;
+    }
   }
   return false;
 }
