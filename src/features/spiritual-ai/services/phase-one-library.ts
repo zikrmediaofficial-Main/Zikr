@@ -1,13 +1,23 @@
 import 'server-only';
 import type { Locale } from '@/lib/i18n';
 import { getLesson } from '@/lib/content/lessons';
-import { supabaseServerAnonRequest } from '@/lib/supabase/server';
 import { adhkarData } from '@/features/adhkar/data/adhkar-data';
 import { hasReviewedVerse, verifiedVerseCard, verifiedBackbitingCard, type Intent, type Lookup } from './phase-one';
 
 const opts = { cache: 'no-store', retries: 0, timeoutMs: 1500 } as const;
 
+/**
+ * The Supabase server client is loaded when a lookup actually needs the database, not when
+ * this module is evaluated.
+ *
+ * It used to be a module-scope import, and that is what put the public handler 765 KB over its
+ * budget: the client's module graph was evaluated for every route that touched this file,
+ * including the companion page, whether or not the reader ever asked a question that needs a
+ * row. A module that needs a database client inside one function should import it inside that
+ * function.
+ */
 async function exactRow(path: string): Promise<Record<string, unknown> | null> {
+  const { supabaseServerAnonRequest } = await import('@/lib/supabase/server');
   const rows = await supabaseServerAnonRequest<unknown>(path, opts);
   if (!Array.isArray(rows) || rows.length > 1) throw new Error('Invalid exact lookup result');
   if (!rows.length) return null;
