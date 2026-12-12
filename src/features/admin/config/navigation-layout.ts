@@ -33,9 +33,9 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
     key: "omnis-automation",
     label: "أومنيس والأتمتة",
     icon: "workflow",
-    hrefs: ["/admin/omnis/project", "/admin/omnis/studio", "/admin/omnis/pages", "/admin/omnis/workflows", "/admin/automation", "/admin/omnis/agents", "/admin/omnis/database", "/admin/omnis/code", "/admin/omnis/cloud"],
+    hrefs: ["/admin/omnis/project", "/admin/omnis/studio", "/admin/omnis/pages", "/admin/omnis/workflows", "/admin/automation", "/admin/omnis/agents", "/admin/omnis/database", "/admin/omnis/code", "/admin/omnis/cloud", "/admin/free-tier"],
   },
-  { key: "system", label: "النظام والأمان", icon: "shield", hrefs: ["/admin/audit", "/admin/release", "/admin/users", "/admin/security", "/admin/android", "/admin/settings"] },
+  { key: "system", label: "النظام والأمان", icon: "shield", hrefs: ["/admin/audit", "/admin/release", "/admin/users", "/admin/security", "/admin/android", "/admin/settings", "/admin/secrets"] },
 ];
 
 export type AdminSidebarGroup = {
