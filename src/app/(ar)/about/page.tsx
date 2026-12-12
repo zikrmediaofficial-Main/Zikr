@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import {
   ExternalLink,
@@ -117,11 +118,23 @@ export default async function AboutPage() {
         </section>
 
         <section className="rounded-2xl border border-brand-gold/25 bg-brand-gold/5 p-8 md:p-10 space-y-5">
-          <div className="flex flex-col md:flex-row md:items-center gap-5">
-            <div className="w-16 h-16 rounded-full border border-brand-gold/40 bg-brand-gold/10 flex items-center justify-center text-2xl font-bold text-brand-gold" aria-hidden>م ع</div>
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            {/* The founder portrait, cropped from the reference he chose rather than
+                re-generated. The crop is 2:3 so the face and the lantern are both in
+                frame at every width: a square avatar would take the lantern out, and
+                the lantern is the platform's own symbol as well as his. */}
+            <Image
+              src="/branding/founder-portrait.jpg"
+              alt="محمد علاء"
+              width={600}
+              height={900}
+              sizes="(max-width: 640px) 132px, 192px"
+              className="h-[198px] w-[132px] shrink-0 rounded-2xl border border-brand-gold/30 object-cover sm:h-[288px] sm:w-[192px]"
+            />
             <div>
               <p className="text-sm text-brand-gold/70 mb-1">عن المؤسس</p>
               <h2 className="text-3xl font-bold text-brand-gold">محمد علاء</h2>
+              <p className="mt-2 max-w-md text-sm leading-7 text-brand-cream/55">مؤسس ذِكرٌ — طالب بكلية الأعمال، جامعة الإسكندرية.</p>
             </div>
           </div>
           <p className="leading-9 text-brand-cream/75">أُسست منصة ذِكرٌ على يد <strong className="text-brand-cream">محمد علاء</strong> بهدف تقديم مكتبة إسلامية رقمية عربية تجمع القرآن الكريم والحديث والسيرة والقصص النافعة في مكان واحد، مع عناية خاصة بسهولة الاستخدام ووضوح المصادر واحترام خصوصية الزائر.</p>
