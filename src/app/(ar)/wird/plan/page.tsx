@@ -237,7 +237,7 @@ export default async function PlansPage() {
               <p className="text-sm leading-7 text-brand-cream/70">
                 {text.savedTitle}
               </p>
-              <a href={loginHrefFor("/plans", locale)} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-brand-gold px-6 py-3 text-sm font-bold text-black transition hover:bg-[#e1c27d]">
+              <a href={loginHrefFor("/wird/plan", locale)} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-brand-gold px-6 py-3 text-sm font-bold text-black transition hover:bg-[#e1c27d]">
                 {text.signInCta}
               </a>
             </div>
