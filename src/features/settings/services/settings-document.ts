@@ -140,6 +140,48 @@ export type SettingsDocument = {
 
 export const SETTINGS_SCHEMA_VERSION = 1;
 
+export type SettingsSection =
+  | "account"
+  | "location"
+  | "prayer"
+  | "reminders"
+  | "quran"
+  | "zakat"
+  | "kids"
+  | "audio"
+  | "companion";
+
+export type SettingsSources = {
+  /** The account already holds a prayer_preferences row. */
+  prayer: boolean;
+  /** The account already holds a background_reminder_preferences row. */
+  reminders: boolean;
+  /** The account already holds a saved prayer location. */
+  location: boolean;
+  /** The account already holds a user_preferences row. */
+  store: boolean;
+};
+
+/**
+ * Which sections a device may hand to an account.
+ *
+ * A section is adoptable only when the account has never written it. That is
+ * stricter than comparing values to defaults on purpose: a reader who chose the
+ * default method still has a prayer_preferences row, and their choice must not
+ * be replaced by whatever a browser happened to remember.
+ */
+export function adoptableSections(
+  sources: SettingsSources,
+  hasDeviceLocation: boolean,
+): SettingsSection[] {
+  const sections: SettingsSection[] = [];
+  if (!sources.location && hasDeviceLocation) sections.push("location");
+  if (!sources.prayer) sections.push("prayer");
+  if (!sources.reminders) sections.push("reminders");
+  if (!sources.store) sections.push("quran", "zakat", "kids", "audio", "companion");
+  return sections;
+}
+
 export const DEFAULT_QURAN_REMINDER_MESSAGE =
   "اهدأ قليلًا… وافتح وردك اليومي. آية واحدة قد تغيّر يومك.";
 
@@ -401,6 +443,15 @@ export function adoptDeviceValues(
   }
   if (merged.prayer.asr === DEFAULT_SETTINGS.prayer.asr && next.prayer.asr !== DEFAULT_SETTINGS.prayer.asr) {
     merged.prayer.asr = next.prayer.asr;
+  }
+  if (
+    merged.prayer.adhanVolume === DEFAULT_SETTINGS.prayer.adhanVolume &&
+    next.prayer.adhanVolume !== DEFAULT_SETTINGS.prayer.adhanVolume
+  ) {
+    merged.prayer.adhanVolume = next.prayer.adhanVolume;
+  }
+  if (merged.prayer.adhanEnabled && !next.prayer.adhanEnabled) {
+    merged.prayer.adhanEnabled = false;
   }
   for (const id of PRAYER_IDS) {
     if (merged.prayer.prayers[id].sound === "" && next.prayer.prayers[id].sound !== "") {

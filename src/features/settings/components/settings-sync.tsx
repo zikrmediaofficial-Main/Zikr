@@ -4,7 +4,12 @@ import { useEffect, useRef } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import type { SettingsDocument } from "@/features/settings/services/settings-document";
-import { mirrorSettingsToDevice, readDeviceSettings } from "@/features/settings/services/device-mirror";
+import {
+  mirrorSettingsToDevice,
+  readDeviceSettings,
+  readSettingsOwner,
+  rememberSettingsOwner,
+} from "@/features/settings/services/device-mirror";
 
 /**
  * Pulls the account's settings once per page load and mirrors them into the
@@ -39,7 +44,12 @@ export function SettingsSync() {
           | null;
         if (cancelled || !payload?.settings) return;
 
-        if (payload.settings.meta.deviceMigratedAt === null) {
+        const previousOwner = readSettingsOwner();
+        const sameDeviceOwner = previousOwner === null || previousOwner === userId;
+
+        // The keys on this device may belong to another account that signed in
+        // here earlier. That account's values are never offered to this one.
+        if (payload.settings.meta.deviceMigratedAt === null && sameDeviceOwner) {
           const device = readDeviceSettings(userId);
           const migrated = await fetch("/api/user/settings", {
             method: "PUT",
@@ -53,11 +63,13 @@ export function SettingsSync() {
           if (cancelled) return;
           if (migrated.ok && migratedPayload?.settings) {
             mirrorSettingsToDevice(migratedPayload.settings, userId);
+            rememberSettingsOwner(userId);
             return;
           }
         }
 
         mirrorSettingsToDevice(payload.settings, userId);
+        rememberSettingsOwner(userId);
       } catch {
         // A signed-out or offline visit keeps the device values it already has.
       }
