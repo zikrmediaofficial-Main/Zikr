@@ -13,6 +13,12 @@
  * differing line from each side, so the fix is obvious, and nothing is sent to a
  * provider. A row with no prior successful YouTube publish is never checked: its
  * caption is the only caption there is.
+ *
+ * A caution for whoever verifies a repair: YouTube can accept a description
+ * update, echo the new text back in its response, and still serve the OLD
+ * description on reads for several minutes (SZp0o0zSZVI, 12 December). A check
+ * run straight after a write can therefore see its own shadow, so any
+ * verification of a description repair belongs well after the last write.
  */
 
 export type CaptionDrift = { drift: false } | { drift: true; line: number; bodyLine: string; liveLine: string; message: string };
