@@ -87,7 +87,7 @@ export const SCENE_PLATE_SPECS: readonly ScenePlateSpec[] = [
   { id: "adhkar-solemn", topic: "adhkar", mood: "solemn", label: "لوحة أذكار متأنية" },
   { id: "story-dramatic", topic: "story", mood: "dramatic", label: "لوحة حكاية مشوّقة" },
   { id: "story-hopeful", topic: "story", mood: "hopeful", label: "لوحة حكاية برجاء" },
-  { id: "kids-warm", topic: "kids", mood: "warm", audience: "kids", label: "لوحة أطفال دافئة" },
+  { id: "kids-calm", topic: "kids", mood: "calm", audience: "kids", label: "لوحة أطفال هادئة" },
   { id: "general-reflective", topic: "general", mood: "reflective", label: "لوحة تدبّر عامة" },
   { id: "general-hopeful", topic: "general", mood: "hopeful", label: "لوحة أمل عامة" },
 ] as const;

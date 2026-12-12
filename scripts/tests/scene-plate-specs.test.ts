@@ -57,7 +57,7 @@ const solemnArgs = scenePlateFfmpegArgs(SCENE_PLATE_SPECS.find((s) => s.id === "
 assert.notEqual(calmArgs, solemnArgs, "two moods of one category may not render identical plates");
 
 // Kids is addressed by audience, not by category, or it would silently take the editorial preset.
-const kids = SCENE_PLATE_SPECS.find((s) => s.id === "kids-warm")!;
+const kids = SCENE_PLATE_SPECS.find((s) => s.id === "kids-calm")!;
 assert.equal(kids.audience, "kids");
 
 console.log("scene-plate-specs: plates use the category palette, render as motion, and carry no text");
