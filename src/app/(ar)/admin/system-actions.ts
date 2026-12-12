@@ -123,14 +123,24 @@ export async function restoreAdminSettingVersionAction(formData: FormData) {
 
 export async function requestVideoAutomationRunAction() {
   const profile = await requireAdminStepUp("system.manage", "/admin/automation");
+  // حجم الدفعة يحدد عملًا حقيقيًا: تشغيل بثلاثة بدل العدد المضبوط يستهلك حصة
+  // التوليد على عدد لم يختره أحد. لذلك فشل القراءة يوقف الطلب ويقول سببه،
+  // ولا يُستبدل بقيمة افتراضية. الافتراضي 3 يبقى فقط عندما تنجح القراءة
+  // ولا يوجد صف مضبوط أصلًا.
   const batchRows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
     "/rest/v1/admin_settings?key=eq.video_automation_batch_size&select=value&limit=1",
-  ).catch(() => []);
+  ).catch((error) => {
+    console.error("[admin/automation] batch size read failed; refusing to start the run:", error);
+    throw new Error("تعذّرت قراءة حجم دفعة التشغيل من الإعدادات، فلم يُطلب أي تشغيل. أعد المحاولة بعد قليل.");
+  });
   const rawBatch = Number(batchRows?.[0]?.value ?? 3);
   const batchSize = Number.isInteger(rawBatch) ? Math.min(10, Math.max(1, rawBatch)) : 3;
   const enabledRows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
     "/rest/v1/admin_settings?key=eq.video_automation_enabled&select=value&limit=1",
-  );
+  ).catch((error) => {
+    console.error("[admin/automation] automation switch read failed; refusing to start the run:", error);
+    throw new Error("تعذّرت قراءة مفتاح التشغيل التلقائي، فلم يُطلب أي تشغيل. أعد المحاولة بعد قليل.");
+  });
   const configuredEnabled = enabledRows?.[0]?.value;
   if (!isVideoAutomationEnabled(configuredEnabled)) {
     throw new Error("أتمتة الفيديو متوقفة. فعّل «التشغيل التلقائي» أولاً ثم أعد طلب التشغيل.");
