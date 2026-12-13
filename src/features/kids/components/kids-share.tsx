@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { useLanguage } from '@/components/layout/language-provider';
 
 interface KidsShareProps {
   title: string;
@@ -18,7 +19,36 @@ export function KidsShare({
   slug,
   type,
 }: KidsShareProps) {
-  const [statusMessage, setStatusMessage] = useState('');
+  const { isEnglish } = useLanguage();
+  // The share card was Arabic in both trees: on /en/kids/zikr-runner an English reader met
+  // the Arabic title and Arabic buttons. The copy follows the page now, and so does the
+  // text handed to WhatsApp and X.
+  const copy = isEnglish
+    ? {
+        title: 'Share this content',
+        copied: 'Link copied',
+        copyFailed: 'Could not copy the link',
+        opened: 'Share window opened',
+        copy: 'Copy',
+        copyAria: 'Copy the link',
+        footer: 'Share this useful Islamic content with your children and family.',
+        whatsapp: (t: string, d?: string) =>
+          `🌟 Learning with the children: ${t}\n\n${d || 'A useful Islamic learning page from ZIKR'}`,
+        twitter: (t: string) => `Learn: ${t}`,
+      }
+    : {
+        title: 'شارك هذا المحتوى',
+        copied: 'تم نسخ الرابط',
+        copyFailed: 'تعذر نسخ الرابط',
+        opened: 'تم فتح نافذة المشاركة',
+        copy: 'نسخ',
+        copyAria: 'نسخ الرابط',
+        footer: 'شارك هذا المحتوى الإسلامي المفيد مع أطفالك والعائلة',
+        whatsapp: (t: string, d?: string) =>
+          `🌟 تعلم مع الأطفال: ${t}\n\n${d || 'محتوى تعليمي إسلامي مميز'}`,
+        twitter: (t: string) => `تعلم: ${t}`,
+      };
+  const [status, setStatus] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
   const getShareUrl = () => `${window.location.origin}/kids/${slug}`;
 
   const trackShare = (platform: 'facebook' | 'whatsapp' | 'twitter' | 'copy-link') => {
@@ -46,7 +76,7 @@ export function KidsShare({
     const facebookShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(title)}`;
     window.open(facebookShareUrl, 'facebook-share', 'width=600,height=400,noopener,noreferrer');
     trackShare('facebook');
-    setStatusMessage('تم فتح نافذة المشاركة');
+    setStatus({ text: copy.opened, tone: 'ok' });
 
   };
 
@@ -54,39 +84,39 @@ export function KidsShare({
     if (typeof window === 'undefined') return;
 
     const shareUrl = getShareUrl();
-    const message = `🌟 تعلم مع الأطفال: ${title}\n\n${description || 'محتوى تعليمي إسلامي مميز'}\n\n${shareUrl}`;
+    const message = `${copy.whatsapp(title, description)}\n\n${shareUrl}`;
     const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
     window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
     trackShare('whatsapp');
-    setStatusMessage('تم فتح نافذة المشاركة');
+    setStatus({ text: copy.opened, tone: 'ok' });
   };
 
   const handleTwitterShare = () => {
     if (typeof window === 'undefined') return;
 
     const shareUrl = getShareUrl();
-    const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(`تعلم: ${title}`)}&url=${encodeURIComponent(shareUrl)}&hashtags=kids,islamic,learning`;
+    const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(copy.twitter(title))}&url=${encodeURIComponent(shareUrl)}&hashtags=kids,islamic,learning`;
     window.open(twitterUrl, '_blank', 'noopener,noreferrer');
     trackShare('twitter');
-    setStatusMessage('تم فتح نافذة المشاركة');
+    setStatus({ text: copy.opened, tone: 'ok' });
   };
 
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(getShareUrl());
       trackShare('copy-link');
-      setStatusMessage('تم نسخ الرابط');
+      setStatus({ text: copy.copied, tone: 'ok' });
     } catch (error) {
       console.error('Failed to copy link:', error);
-      setStatusMessage('تعذر نسخ الرابط');
+      setStatus({ text: copy.copyFailed, tone: 'error' });
     }
   };
 
   return (
     <Card className="p-6 bg-gradient-to-r from-brand-gold/10 to-brand-emerald/10 border-brand-gold/20 space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold text-brand-gold">شارك هذا المحتوى</h3>
-        {statusMessage && <span className={`text-sm ${statusMessage === "تعذر نسخ الرابط" ? "text-red-400" : "text-green-400"}`}>{statusMessage}</span>}
+        <h3 className="text-lg font-bold text-brand-gold">{copy.title}</h3>
+        {status && <span className={`text-sm ${status.tone === "error" ? "text-red-400" : "text-green-400"}`}>{status.text}</span>}
       </div>
 
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
@@ -128,19 +158,19 @@ export function KidsShare({
 
         <Button
           onClick={handleCopyLink}
-          aria-label="نسخ الرابط"
+          aria-label={copy.copyAria}
           className="flex items-center justify-center gap-2 bg-brand-gold hover:bg-brand-gold/90 text-black rounded-lg min-h-11"
           size="sm"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.658 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
           </svg>
-          <span className="hidden sm:inline text-xs">نسخ</span>
+          <span className="hidden sm:inline text-xs">{copy.copy}</span>
         </Button>
       </div>
 
-      <p className="text-xs text-brand-cream/60 text-right">
-        شارك هذا المحتوى الإسلامي المفيد مع أطفالك والعائلة
+      <p className="text-xs text-brand-cream/60 text-start">
+        {copy.footer}
       </p>
     </Card>
   );
