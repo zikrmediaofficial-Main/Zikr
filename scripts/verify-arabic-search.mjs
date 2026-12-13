@@ -11,7 +11,6 @@ const files = {
   companions: "src/features/companions/services/companions.ts",
   scholars: "src/features/scholars/services/scholars.ts",
   search: "src/features/search/services/search.ts",
-  legacySearch: "src/features/search/services/legacy-search.ts",
   searchContract: "src/features/search/services/search-contract.ts",
   searchResults: "src/features/search/public-search-results.ts",
   migrationOne: "supabase/migrations/20261030043335_arabic_full_text_search_v2.sql",
@@ -34,7 +33,7 @@ for (const key of ["migrationOne", "migrationTwo"]) {
 }
 if (!contents.migrationOne.includes("private.normalize_arabic_search_text")) failures.push("canonical database normalizer is missing from migration history");
 if (!contents.searchContract.includes('"content"')) failures.push("public search result contract omits the content-library type");
-if (!contents.legacySearch.includes('getPublicContentLibrary(1000, "ar")')) failures.push("legacy search fallback omits approved content-library items");
+if (!contents.search.includes('getPublicContentLibrary(1000, "ar")')) failures.push("legacy search fallback omits approved content-library items");
 if (!contents.search.includes("mapPublicSearchRows(rows)")) failures.push("indexed search response does not use the shared safe result mapper");
 if (!contents.searchResults.includes("isPublicSearchResultType(type)")) failures.push("public search row mapper does not validate result types");
 for (const key of normalizedFields) {
