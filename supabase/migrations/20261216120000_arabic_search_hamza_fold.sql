@@ -8,13 +8,13 @@
 -- Measured through the public endpoint before this change, same limit:
 --   «ءادم» 9 rows (article, surah, content)   «آدم» 11 rows (adds prophet, hadith, story)
 --   «قرءان» 18 rows                            «قرآن» 39 rows
--- Two spellings of one name, two different corpora, and no way for a reader to know.
+--   «مسءلة» 0 rows                             «مسألة» 20 rows
+-- Two spellings of one word, two disjoint corpora, and no way for a reader to know.
 --
--- Two steps, in this order. The function loses the standalone hamza; then every stored
--- vector is rebuilt from its own definition, because a stored generated column keeps the
--- value it was written with and replacing the function does not rewrite existing rows.
--- The definitions and the indexes are read from the catalog rather than retyped here, so
--- the rebuild cannot drift from whatever each table carries today.
+-- Three steps, in this order. The function loses the standalone hamza; the assertions
+-- refuse to touch anything unless the fold took; then every vector built from that
+-- function is recomputed, because a stored vector keeps the lexemes it was written with
+-- and replacing the function does not rewrite existing rows.
 
 create or replace function private.normalize_arabic_search_text(input_text text)
 returns text
@@ -51,13 +51,15 @@ comment on function private.normalize_arabic_search_text(text) is
   'Canonical search-only Arabic normalization: NFKC, diacritic/tatweel removal, alef and ya/hamza normalization, and the standalone hamza dropped so Uthmani and ordinary spellings meet.';
 
 -- The rebuild below is expensive and pointless if the function did not take. Refuse to
--- touch a single vector unless the two spellings now agree.
+-- touch a single vector unless the two spellings now agree, and check that the hamza is
+-- gone rather than turned into an alef: «ءادم» must not come out with two alefs.
 do $$
 declare
   v_uthmani text := private.normalize_arabic_search_text('ءَادَمَ');
   v_plain   text := private.normalize_arabic_search_text('آدم');
   v_quran   text := private.normalize_arabic_search_text('قرءان');
   v_quran2  text := private.normalize_arabic_search_text('قرآن');
+  v_waw     text := private.normalize_arabic_search_text('مؤمن');
 begin
   if v_uthmani <> v_plain then
     raise exception 'hamza folding did not take: % <> %', v_uthmani, v_plain;
@@ -65,7 +67,13 @@ begin
   if v_quran <> v_quran2 then
     raise exception 'hamza folding did not take: % <> %', v_quran, v_quran2;
   end if;
-  raise notice 'hamza folding verified: % = %, % = %', v_uthmani, v_plain, v_quran, v_quran2;
+  if v_uthmani <> 'ادم' then
+    raise exception 'hamza was not deleted, it was mapped: ءادم -> %', v_uthmani;
+  end if;
+  if v_waw <> 'مومن' then
+    raise exception 'waw-hamza folding broke: مؤمن -> %', v_waw;
+  end if;
+  raise notice 'hamza folding verified: % = %, % = %, مؤمن -> %', v_uthmani, v_plain, v_quran, v_quran2, v_waw;
 end $$;
 
 do $$
@@ -73,6 +81,7 @@ declare
   v record;
   i record;
 begin
+  -- The columns to rebuild: every stored generated vector in public.
   create temp table _search_vectors on commit drop as
     select c.relname as tbl, pg_get_expr(d.adbin, d.adrelid) as expr
     from pg_attribute a
@@ -83,11 +92,25 @@ begin
       and a.attname = 'searchable_normalized'
       and a.attgenerated = 's';
 
+  -- The indexes to put back: exactly those that depend on the column being dropped, which
+  -- is exactly the set PostgreSQL drops with it. Matching on the index definition instead
+  -- also caught articles_tags_searchable_normalized_idx, whose name contains the string but
+  -- which indexes a different column, and re-creating it failed with "relation already
+  -- exists" because that column was never dropped.
   create temp table _search_indexes on commit drop as
-    select indexname, indexdef
-    from pg_indexes
-    where schemaname = 'public'
-      and indexdef ilike '%searchable_normalized%';
+    select distinct ci.relname as indexname, pg_get_indexdef(i.indexrelid) as indexdef
+    from pg_attribute a
+    join pg_class ct on ct.oid = a.attrelid
+    join pg_namespace n on n.oid = ct.relnamespace
+    join pg_depend d on d.refclassid = 'pg_class'::regclass
+                    and d.refobjid = ct.oid
+                    and d.refobjsubid = a.attnum
+                    and d.classid = 'pg_class'::regclass
+    join pg_index i on i.indexrelid = d.objid
+    join pg_class ci on ci.oid = d.objid
+    where n.nspname = 'public'
+      and a.attname = 'searchable_normalized'
+      and a.attgenerated = 's';
 
   for v in select * from _search_vectors loop
     execute format('alter table public.%I drop column searchable_normalized', v.tbl);
@@ -103,6 +126,18 @@ begin
     execute i.indexdef;
   end loop;
 end $$;
+
+-- articles carries a second vector, searchable_tags_normalized, which is maintained by a
+-- trigger rather than generated, and search_public_content unions it with the article
+-- vector (a.searchable_normalized @@ q OR a.searchable_tags_normalized @@ q). Left alone it
+-- keeps the old lexemes and the defect survives for every tag match, so it is recomputed
+-- here with the same expression its trigger uses. Its index is not touched: the column is
+-- not dropped.
+update public.articles
+set searchable_tags_normalized = to_tsvector(
+  'simple',
+  private.normalize_arabic_search_text(array_to_string(coalesce(tags, '{}'::text[]), ' '))
+);
 
 -- Fresh statistics so the planner sees the rebuilt vectors.
 analyze public.articles;
