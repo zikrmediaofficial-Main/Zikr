@@ -39,14 +39,29 @@ export function isChunkLoadFailure(message: unknown): boolean {
 export const CHUNK_RECOVERY_FLAG = 'zikr-chunk-recovery';
 
 type RecoveryHost = {
-  addEventListener: (type: string, listener: (event: Event) => void) => void;
-  removeEventListener: (type: string, listener: (event: Event) => void) => void;
+  addEventListener: (type: string, listener: (event: Event) => void, options?: { capture?: boolean }) => void;
+  removeEventListener: (type: string, listener: (event: Event) => void, options?: { capture?: boolean }) => void;
   sessionStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
   caches?: { keys(): Promise<string[]>; delete(name: string): Promise<boolean> };
   serviceWorker?: { getRegistrations(): Promise<readonly { unregister(): Promise<boolean> }[]> };
   location: { reload(): void };
   console?: { warn: (...args: unknown[]) => void };
 };
+
+/**
+ * True when the event is a resource that failed to load.
+ *
+ * A <script src> that 404s, or that comes back as an HTML interstitial the browser refuses to
+ * execute, fires `error` on the element itself. That event does not bubble, so a listener added
+ * on window in the bubble phase never sees it: it has to be added with capture. This is the case
+ * the module exists for, and the first version of it missed exactly this.
+ */
+function isFailedResource(event: Event): boolean {
+  const target = event.target as { tagName?: string } | null;
+  if (!target || typeof target.tagName !== 'string') return false;
+  const tag = target.tagName.toUpperCase();
+  return tag === 'SCRIPT' || tag === 'LINK';
+}
 
 function messageFromEvent(event: Event): string {
   const candidate = event as Event & {
@@ -95,17 +110,18 @@ export function installChunkLoadRecovery(host: RecoveryHost): () => void {
   };
 
   const onError = (event: Event) => {
-    if (isChunkLoadFailure(messageFromEvent(event))) void recover();
+    if (isFailedResource(event) || isChunkLoadFailure(messageFromEvent(event))) void recover();
   };
   const onRejection = (event: Event) => {
     if (isChunkLoadFailure(messageFromEvent(event))) void recover();
   };
 
-  host.addEventListener('error', onError);
+  // capture: a resource error fires on the element and does not bubble to window.
+  host.addEventListener('error', onError, { capture: true });
   host.addEventListener('unhandledrejection', onRejection);
 
   return () => {
-    host.removeEventListener('error', onError);
+    host.removeEventListener('error', onError, { capture: true });
     host.removeEventListener('unhandledrejection', onRejection);
   };
 }

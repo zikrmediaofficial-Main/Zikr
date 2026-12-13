@@ -31,8 +31,22 @@ test("the messages a missing chunk actually produces are recognised", () => {
   }
 });
 
+test("a script that fails to load is the case, and it only reaches a capture listener", async () => {
+  const { host, state, fire, options } = makeHost();
+  installChunkLoadRecovery(host);
+
+  // A resource error has no message: the event is fired on the <script> element and does not
+  // bubble, so the listener must be registered with capture.
+  fire("error", { target: { tagName: "SCRIPT" } });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.deepEqual(options.get("error"), { capture: true }, "the error listener must capture, or it never sees a failed script");
+  assert.equal(state.reloads, 1, "a script that failed to load must recover");
+});
+
 function makeHost() {
   const listeners = new Map();
+  const options = new Map();
   const state = {
     storage: new Map(),
     reloads: 0,
@@ -40,8 +54,9 @@ function makeHost() {
     unregistered: 0,
   };
   const host = {
-    addEventListener(type, listener) {
+    addEventListener(type, listener, opts) {
       listeners.set(type, listener);
+      options.set(type, opts);
     },
     removeEventListener(type) {
       listeners.delete(type);
@@ -67,7 +82,7 @@ function makeHost() {
     },
   };
   const fire = (type, event) => listeners.get(type)?.(event);
-  return { host, state, fire, listeners };
+  return { host, state, fire, listeners, options };
 }
 
 test("a chunk failure clears the caches, drops the worker and reloads once", async () => {
