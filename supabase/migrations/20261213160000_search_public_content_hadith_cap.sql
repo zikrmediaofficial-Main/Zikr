@@ -129,13 +129,24 @@ AS $function$
     -- ranked to choose the six the page shows. The cost is the number of matched rows touched,
     -- not the query, and a query can be correct, indexed and slow at the same time.
     --
-    -- 56 per book rather than one flat cap, so the rows are spread across the collections instead
-    -- of being the first N in whatever order the scan emits, and so the same word gives the same
-    -- six on every plan. The ceiling is 9 books x 56 = 504. Measured as anon on the live
-    -- database, the flat equivalent (500 rows capped before the rank) costs 165 ms for الله at
-    -- 34,363 matches and 1,576 ms for الصلاة at 2,150. The flatness the census patch claimed from
-    -- 100 to 2,000 does not hold: الصلاة costs 13,631 ms at 2,000. 500 is chosen on the
-    -- second-worst word, not on flatness.
+    -- 56 per book rather than one flat cap, so the candidates are spread across the collections
+    -- instead of being the first N in whatever order one table emits. The ceiling is 9 books x
+    -- 56 = 504.
+    --
+    -- No ORDER BY inside the lateral, and that is a measured decision rather than an omission.
+    -- The three forms, real function as anon on the live database, الله (34,363 hadith matches):
+    -- no ORDER BY 1,345 ms; ORDER BY id 7,790 ms; ORDER BY hadith_number 11,152 ms. Both ordered
+    -- forms make each book walk its rows in key order and test each one against the match, so the
+    -- scan stops after 56 hits only when the matches happen to be dense in that order. 500 is not
+    -- chosen on flatness: a flat 500 rows capped before the rank costs 165 ms for الله and 1,576
+    -- ms for الصلاة, and the same shape at 2,000 costs 13,631 ms for الصلاة. The census patch
+    -- argued for 500 on flatness and the value is right; the argument is the second-worst word.
+    --
+    -- What the reader pays for the fast form: which 56 rows per book survive is whatever the plan
+    -- emits, so for a word matching more than 56 hadiths in a book the six shown are the best six
+    -- of a sample, not the best six of everything, and a very common word can miss its best
+    -- matches. A rare word loses nothing, because it never reaches the cap. The page has to say so
+    -- when the cap bites, with the count taken from the 501st row.
     --
     -- The other branches are not capped and do not need to be: hadiths is the only branch here
     -- that can match thousands. quran_ayahs is capped by its own six-per-type result rank.
