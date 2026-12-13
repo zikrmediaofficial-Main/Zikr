@@ -25,7 +25,14 @@ test("a resolved boundary is not read as a stalled stream", () => {
   assert.match(guard, /if \(!resolved && main\.querySelector\('template\[id\^="B:"\]'\)\) return main;/);
 });
 
-test("the service worker reload is capped across documents", () => {
-  assert.match(sw, /zikr:sw-controller-reload-at/);
-  assert.match(sw, /Date\.now\(\) - last < 10 \* 60 \* 1000/);
+// This used to assert a reload capped to once per ten minutes. Main went further in 31d2dfc9
+// ("stop the request loop that cost a reader 12,769 requests in two hours"): a deploy must not
+// reload a page the reader did not ask for at all, so there is no cap to assert and no reload to
+// cap. The rule that survives is the stronger one, and it is what this checks now.
+test("a deploy never reloads the page on its own", () => {
+  const handler = sw.slice(sw.indexOf("const handleControllerChange"));
+  const body = handler.slice(0, handler.indexOf("};") + 2);
+  assert.ok(body.length > 0, "handleControllerChange must exist");
+  assert.doesNotMatch(body, /location\.reload\(/, "controller change must not reload the page");
+  assert.doesNotMatch(body, /zikr:sw-controller-reload-at/, "the reload cap is gone with the reload");
 });
