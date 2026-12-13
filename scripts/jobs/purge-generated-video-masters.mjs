@@ -57,7 +57,7 @@ async function listAssets() {
 }
 
 const rows = await (async () => {
-  const response = await fetch(`${supaUrl}/rest/v1/videos?select=id,slug,youtube_id,published,thumbnail_url,metadata`, {
+  const response = await fetch(`${supaUrl}/rest/v1/videos?select=id,slug,youtube_id,published,created_at,thumbnail_url,metadata`, {
     headers: supaHeaders,
     signal: AbortSignal.timeout(30000),
   });
@@ -94,11 +94,13 @@ for (const row of rows) {
   const pointer = [metadata.videoUrl, metadata.generatedVideoUrl].find((value) => typeof value === "string" && value.trim());
   const publicId = pointer ? cloudinaryId(pointer) : null;
   const asset = publicId ? assets.get(publicId) : undefined;
-  const createdAt = typeof metadata.createdAt === "string"
-    ? metadata.createdAt
-    : typeof row.published === "string" ? row.published : null;
+  const createdAt = typeof row.created_at === "string"
+    ? row.created_at
+    : typeof metadata.createdAt === "string" ? metadata.createdAt : null;
+  // The spec is written on the row when the film is made; older rows have none.
+  const spec = metadata.videoSpec && typeof metadata.videoSpec === "object" ? metadata.videoSpec : metadata;
   const decision = decideMasterRetention({
-    record: rebuildRecordFrom(metadata),
+    record: rebuildRecordFrom(spec),
     youtubeId: row.youtube_id,
     hasMaster: Boolean(asset),
     createdAt,

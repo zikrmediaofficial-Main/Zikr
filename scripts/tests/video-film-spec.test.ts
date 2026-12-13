@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   buildVideoFilmSpec,
   filmSpecReviewLine,
@@ -88,5 +89,24 @@ assert.equal(empty.sourceId, "");
 assert.equal(empty.durationSeconds, 0);
 assert.equal(empty.wordCount, 0);
 assert.ok(filmSpecReviewLine(empty).includes("بلا مصدر"));
+
+
+// The spec is written forward on the catalog row when the film is made, and the
+// retention job reads it from there. A worker that builds it later from a request
+// that may have changed is not a record, so the write is asserted here.
+const workerSource = readFileSync(new URL("../jobs/template-video-automation.ts", import.meta.url), "utf8");
+assert.ok(
+  workerSource.includes("videoSpec: buildVideoFilmSpec({"),
+  "the worker must persist the film spec on the catalog row at creation",
+);
+assert.ok(
+  workerSource.indexOf("videoSpec: buildVideoFilmSpec({") < workerSource.indexOf("quality: {\n      passed: true"),
+  "the spec must be part of the catalog metadata written with the film",
+);
+const retentionJob = readFileSync(new URL("../jobs/purge-generated-video-masters.mjs", import.meta.url), "utf8");
+assert.ok(
+  retentionJob.includes("metadata.videoSpec") && retentionJob.includes("rebuildRecordFrom(spec)"),
+  "the retention job must read the persisted spec rather than the raw metadata",
+);
 
 console.log("Film spec contract passed: one record per film, readable before render, honest about missing timing.");
