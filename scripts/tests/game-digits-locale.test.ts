@@ -44,7 +44,10 @@ const GAME_FILES = [
   "kids-action-runner-road.tsx",
   "kids-learning-games.tsx",
   "kids-letter-lab.tsx",
-  "kids-taxi-drive.tsx",
+  // The taxi was rebuilt as a 3D Corniche ride, so the file this list used to name no
+  // longer exists. The live game is checked in its place rather than the old one being
+  // dropped from the list: a game that changes shape keeps its coverage.
+  "taxi/alexandria-taxi-3d.tsx",
 ];
 
 for (const file of GAME_FILES) {

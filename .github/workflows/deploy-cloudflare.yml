@@ -318,6 +318,40 @@ jobs:
       - name: Assert the public bundle
         run: node scripts/verify-public-bundle.mjs .open-next
 
+      # Read-only diagnosis for the prerendered pages: the extraction that writes them
+      # into the asset directory runs after the upload today, so its files never ship.
+      # Whether it can simply move earlier depends on which cache directory exists at
+      # build time, and the two candidates are different paths. Three questions, one line
+      # each, printed unconditionally and never failing the release: a diagnostic that can
+      # fail a deploy is a diagnostic people disable.
+      #
+      #   .open-next/cache                     what scripts/extract-prerendered-html.mjs reads
+      #   .open-next/assets/cdn-cgi/_next_cache what wrangler uploads
+      #   the build ids under the first, so a mismatch is visible rather than inferred
+      #
+      # If the first exists with entries, the extraction can move before Deploy. If only
+      # the second exists, the fix is a second upload after the extraction instead.
+      - name: "Prerender cache: what the build produced"
+        if: success()
+        run: |
+          set -uo pipefail
+          {
+            if [ -d .open-next/cache ]; then
+              count=$(find .open-next/cache -name '*.cache' 2>/dev/null | wc -l)
+              pages=$(find .open-next/cache -path '*/route-cache/APP_PAGE/*' -name '*.cache' 2>/dev/null | wc -l)
+              echo "prerender-cache: .open-next/cache present, ${count} *.cache files, ${pages} APP_PAGE entries"
+              echo "prerender-cache: build ids: $(ls .open-next/cache 2>/dev/null | tr '\n' ' ')"
+            else
+              echo "prerender-cache: .open-next/cache absent at build time"
+            fi
+            if [ -d .open-next/assets/cdn-cgi/_next_cache ]; then
+              uploaded=$(find .open-next/assets/cdn-cgi/_next_cache -type f 2>/dev/null | wc -l)
+              echo "prerender-cache: .open-next/assets/cdn-cgi/_next_cache present, ${uploaded} files"
+            else
+              echo "prerender-cache: .open-next/assets/cdn-cgi/_next_cache absent at build time"
+            fi
+          } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
       # Let wrangler delegate to `opennextjs-cloudflare deploy`: its populate step
       # is what installs the prerendered pages into the cache the Worker reads.
       # The incremental cache is the static assets one, so populate writes into

@@ -84,7 +84,7 @@ export default async function AdminFreeTierPage() {
         <>
           <p className="font-bold text-brand-cream/80">{row.service.labelAr ?? row.service.name}</p>
           <p className="mt-1 text-xs text-ink-faint" dir="ltr">
-            <BreakableValue value={row.service.metric} boundaries="_." />
+            <BreakableValue value={row.service.metricAr ?? row.service.metric} boundaries="_." />
           </p>
         </>
       ),
