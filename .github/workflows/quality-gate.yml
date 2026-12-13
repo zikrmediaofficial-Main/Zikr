@@ -279,14 +279,24 @@ jobs:
 
   # The push lane on a branch that is not main exists for one reason: on 2026-12-12 the
   # pull_request event stopped firing, and a branch whose gate never ran could report nothing at
-  # all. It stays as that net, under the same check name, so the status a reviewer reads is the
-  # status this job publishes. It runs lint and types only.
+  # all. It runs lint and types only.
   #
-  # What it no longer does is run the full suite a second time on a commit whose pull request
-  # run has just run it. A branch that passes lint and types and breaks a test is caught on the
-  # pull request, and again on main after the merge, before anything is released.
+  # It used to publish under the canonical name, ZIKR / Quality Gate, and that made the checks
+  # list unreadable: on 2026-12-13 pull request #441 showed a green ZIKR / Quality Gate beside a
+  # red one on the same commit, which read as a contradiction and was not one. The green was this
+  # lane, which never runs the tests; the red was the pull-request gate, which found a test
+  # pinned to a line of source that had legitimately changed shape. Telling them apart took
+  # opening two run pages. A check whose name does not say what it checked is a check nobody can
+  # read, so this one now says what it does and the canonical name stays with the gate that runs
+  # the suite.
+  #
+  # Is the workaround still needed? Measured on 2026-12-13: the last twelve pull request heads
+  # all had a pull_request run of this workflow, so the event fires. What this lane still covers
+  # is the window before a pull request exists, when a pushed branch gets lint and types and the
+  # pull-request gate has nothing to run against. That is worth twenty minutes of runner time on
+  # a branch nobody has opened yet; it is not worth a second name that looks like the first.
   verify-push:
-    name: "ZIKR / Quality Gate"
+    name: "ZIKR / Lint and types (branch push)"
     if: github.event_name == 'push' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
