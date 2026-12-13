@@ -100,7 +100,6 @@ export function collectTextBoxes() {
     renderError: document.body.getAttribute("data-render-error"),
     unfixtured: window.__unfixtured ?? [],
     boxes: out.slice(0, MAX_BOXES),
-    rulesVersion: null,
   };
 }
 
