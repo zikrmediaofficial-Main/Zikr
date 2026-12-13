@@ -152,3 +152,24 @@ Read its header before using it. Three of its rules came from getting them wrong
 (that mistake produced a 327 where the truth was 299); English stored as `titleEn` is
 invisible to it, so finished files still appear; and Arabic used as input to parsing, such
 as `ARABIC_DIGITS` or a keyword table, is not copy at all.
+
+## Three ways a green check means nothing
+
+The route count is only as good as what the guard can see, and it cannot see three things:
+
+1. **Dynamic mirrors have no budget at all.** The guard walks static `page.tsx` files, so
+   `/seerah/[slug]`, `/battles/[slug]`, `/library/[slug]`, `/hadith/[book]/[id]` and twenty
+   more families are measured by nothing. `/battles/[slug]` carries a nine-line Arabic label
+   table and no budget anywhere.
+2. **Interactive pages measure only what is on screen.** `/kids/adventures` measures 5 and
+   holds eight missions of four fields each, because only the first mission renders until a
+   child taps one. A count of five for a page that size is not a small job, it is an
+   unmeasured one. The census now prints a `count is` column, `total` or `floor`, from a
+   `useState` check over the page and its import graph. `floor` means look at the items
+   behind the number before believing it.
+3. **Database-rendered copy is invisible without a database.** Those routes measure near
+   zero locally and their budget is the only record of what they carry.
+
+A fourth trap is not about the guard: **stored English can be filler.** Battles, conquests,
+prophets and the event tables carry `*_en` fields whose prose is one sentence repeated
+across every row, so a route can measure zero Arabic and still not be English.
