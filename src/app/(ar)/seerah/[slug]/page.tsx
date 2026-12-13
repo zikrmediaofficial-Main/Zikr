@@ -104,7 +104,11 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
         )}
 
         {narrative?.sections.map((section) => {
-          const translated = Boolean(section.body_en);
+          // A stage with no English yet is a real state while the corpus is being written, so
+          // narrow on the value itself rather than on a boolean derived from it: the page then
+          // shows the Arabic and says why, instead of asserting the English is there.
+          const bodyEn = section.body_en;
+          const translated = Boolean(bodyEn);
           return (
             <section key={section.key} className="space-y-3">
               <h2 className="text-xl font-bold text-brand-gold">
@@ -119,8 +123,8 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
                 className="rounded-2xl border border-brand-cream/10 bg-white p-6 text-[15px] leading-8 text-brand-cream/80"
                 dir={isEnglish && translated ? "ltr" : "rtl"}
               >
-                {isEnglish && translated
-                  ? section.body_en
+                {isEnglish && bodyEn
+                  ? bodyEn
                       .split(/\n{2,}/)
                       .map((paragraph, index) => {
                         // One rule for every quotation in the corpus: a paragraph that opens with
