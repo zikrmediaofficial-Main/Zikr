@@ -1,4 +1,4 @@
-// resource-gate: cost requests=13 bytes=275540
+// resource-gate: cost requests=13 bytes=276100
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TiyarFeed } from "@/features/tiyar/tiyar-feed";
