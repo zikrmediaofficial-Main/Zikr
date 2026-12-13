@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       MIGRATIONS: |
+        supabase/migrations/20261215990000_prophet_sections_section_type_widen.sql
         supabase/migrations/20261213080000_badr_narrative_corpus.sql
         supabase/migrations/20261213081000_uhud_narrative_corpus.sql
         supabase/migrations/20261213090000_khandaq_narrative_corpus.sql
