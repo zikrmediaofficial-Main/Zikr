@@ -24,6 +24,8 @@ const LABELS = {
     submit: 'بحث',
     suggestions: 'اقتراحات البحث',
     results: (count: number) => `${count} نتيجة`,
+    sampled: (count: number) =>
+      `${count} نتيجة من عيّنة المطابقات، والكلمات الشائعة جدًا قد يكون لها نتائج أدقّ خارجها`,
     noResults: (query: string) => `لا توجد نتائج لـ "${query}". جرب كلمات أخرى.`,
     tooShort: 'اكتب حرفين على الأقل للبحث.',
     searching: 'جارٍ البحث…',
@@ -36,6 +38,8 @@ const LABELS = {
     submit: 'Search',
     suggestions: 'Suggested searches',
     results: (count: number) => `${count} result${count === 1 ? '' : 's'}`,
+    sampled: (count: number) =>
+      `${count} result${count === 1 ? '' : 's'} from a sample of the matches. Very common words may have closer matches outside it.`,
     noResults: (query: string) => `No results for "${query}". Try different words.`,
     tooShort: 'Type at least two characters to search.',
     searching: 'Searching…',
@@ -52,7 +56,15 @@ const LABELS = {
  * that window read as "no results and no empty state". The page now renders what the
  * query found before any JavaScript runs; this component only handles the form.
  */
-export function SearchView({ query, results }: { query: string; results: PublicSearchResult[] }) {
+export function SearchView({
+  query,
+  results,
+  capped = false,
+}: {
+  query: string;
+  results: PublicSearchResult[];
+  capped?: boolean;
+}) {
   const { isEnglish } = useLanguage();
   const router = useRouter();
   const pathname = usePathname() ?? '/search';
@@ -134,7 +146,13 @@ export function SearchView({ query, results }: { query: string; results: PublicS
 
       {results.length > 0 && (
         <section className="space-y-4" aria-live="polite">
-          <p className="text-sm font-bold text-brand-cream/70">{copy.results(results.length)}</p>
+          {/* The count line doubles as the honesty line when the hadith branch answered from a
+              sample. It is not a warning banner: it belongs where a "showing 1-20 of 340" belongs,
+              and it appears only when the cap actually bit, because a line that shows up on every
+              search stops being read. */}
+          <p className="text-sm font-bold text-brand-cream/70">
+            {capped ? copy.sampled(results.length) : copy.results(results.length)}
+          </p>
           {/* grid-cols-1 compiles to repeat(1, minmax(0,1fr)). Without it the implicit auto
               track resolves to max-content and grows to the one-line width of the longest title
               in the result set, which pushed the cards past a 390px viewport and cut the hadith
