@@ -26,6 +26,13 @@ export type TikTokConnection = {
   displayName: string | null;
   openId: string | null;
   connectedAt: string | null;
+  /**
+   * When the stored credential was last checked against TikTok. Null means it
+   * has never been checked since the link: the row is the record of a consent,
+   * not a live connection, and the card has to say so rather than let a badge
+   * speak for a token nobody has asked TikTok about.
+   */
+  lastVerifiedAt: string | null;
   grantedScopes: string[];
   missingScopes: string[];
   /**
@@ -46,6 +53,12 @@ type StoredTikTokRow = {
   channel_name?: string | null;
   granted_scopes?: string[] | null;
   connected_at?: string | null;
+  /**
+   * Not in the table yet: no column records a credential check, so the read
+   * asks for it only once a migration adds it. Until then the field is absent
+   * and the card says the credential has never been checked, which is true.
+   */
+  last_validated_at?: string | null;
 };
 
 function emptyConnection(state: TikTokConnectionState, message: string): TikTokConnection {
@@ -54,6 +67,7 @@ function emptyConnection(state: TikTokConnectionState, message: string): TikTokC
     displayName: null,
     openId: null,
     connectedAt: null,
+    lastVerifiedAt: null,
     grantedScopes: [],
     missingScopes: [...TIKTOK_REQUIRED_SCOPES],
     publishReady: false,
@@ -94,6 +108,10 @@ export function evaluateTikTokRow(row: StoredTikTokRow | null | undefined): TikT
     displayName,
     openId,
     connectedAt: typeof row.connected_at === "string" ? row.connected_at : null,
+    lastVerifiedAt:
+      typeof row.last_validated_at === "string" && row.last_validated_at.trim()
+        ? row.last_validated_at
+        : null,
     grantedScopes,
     missingScopes,
     publishReady,

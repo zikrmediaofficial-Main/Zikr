@@ -58,6 +58,7 @@ type Health = {
   tiktokDisplayName?: string | null;
   tiktokOpenId?: string | null;
   tiktokConnectedAt?: string | null;
+  tiktokLastVerifiedAt?: string | null;
   tiktokGrantedScopes?: string[];
   /** Linking and publishing are separate grants; the card must not conflate them. */
   tiktokPublishReady?: boolean;
@@ -1447,6 +1448,9 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           message={[
             health.tiktokConnectionMessage,
             health.tiktokPublishMessage,
+            health.tiktokLastVerifiedAt
+              ? null
+              : "لم يُتحقق من الاعتماد منذ الربط: البطاقة تقرأ وجود اعتماد محفوظ، ولا شيء يعيد فحصه بعد.",
             health.tiktokConnectedAt
               ? "آخر ربط: " +
                 new Date(health.tiktokConnectedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
@@ -1455,22 +1459,21 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             .filter(Boolean)
             .join(" · ")}
           facts={[
-            ...(health.tiktokDisplayName ? [{ label: "الحساب", value: health.tiktokDisplayName }] : []),
-            ...(health.tiktokGrantedScopes?.length
-              ? [{ label: "الصلاحيات الممنوحة", value: health.tiktokGrantedScopes.join(" · ") }]
-              : []),
-            ...(health.tiktokConnectionStatus === "connected"
-              ? [
-                  {
-                    label: "النشر",
-                    value: health.tiktokPublishReady
-                      ? "ممنوح"
-                      : "غير ممنوح — " + (health.tiktokMissingPublishScopes?.join("، ") || "video.publish") + " مفقود",
-                  },
-                ]
-              : []),
+            {
+              label: "الصلاحيات الممنوحة",
+              value: health.tiktokGrantedScopes?.length
+                ? health.tiktokGrantedScopes.join(" · ")
+                : "لا صلاحيات مسجّلة",
+            },
+            {
+              label: "آخر تحقق",
+              value: health.tiktokLastVerifiedAt
+                ? new Date(health.tiktokLastVerifiedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
+                : "لم يُتحقق منه بعد",
+            },
+
           ]}
-          grants="الربط الحالي يمنح user.info.basic فقط: قراءة اسم الحساب وصورته. النشر إلى TikTok يحتاج video.publish، وهو غير ممنوح الآن؛ ويفتحه إعادة ربط توافق فيها على نشر الفيديو. وحتى ذلك الحين يبقى النشر متوقفًا، ومفتاح تشغيله ليس إعدادًا في هذه اللوحة. لا نطلب صلاحية الحذف."
+          grants="الربط الحالي يمنح user.info.basic فقط: قراءة اسم الحساب وصورته، ولا يمنح النشر. النشر إلى TikTok يحتاج video.publish، ويفتحه إعادة ربط توافق فيها على نشر الفيديو؛ وحتى ذلك الحين يبقى النشر متوقفًا. لا نطلب صلاحية الحذف."
           actions={
             <>
               <Button variant="outline" size="sm" disabled={busy || !canPublish} onClick={() => void connectTikTok()}>
