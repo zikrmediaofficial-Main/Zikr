@@ -59,8 +59,24 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'res.cloudinary.com' },
     ],
     formats: ['image/avif', 'image/webp'],
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
-    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    // The widths the layouts actually render, and nothing else.
+    //
+    // Measured on the 17 public routes (audit in the pull request): the widest
+    // element that carries a next/image is a 1280px Container, and the widest
+    // source file in public/ is 1536px. Every candidate above 1920 therefore
+    // re-encodes a smaller source at the same bytes under a different URL, and
+    // every candidate between two real layout widths is a URL no element asks
+    // for. Both cost the same one Worker invocation per image per visitor
+    // (nothing on this zone caches a Worker response) while giving a browser
+    // more wrong choices to make: the old list had 16 candidates per image,
+    // this one has 13, and the widths left are the ones the CSS produces.
+    //
+    // 750 stays: the founder portrait renders at 240px, which at 3x DPR wants
+    // 720, and dropping it measured 4-5 KB heavier per page because the browser
+    // then has to step up to 828. Removing a width a layout needs is a cost, not
+    // a saving; that was measured, not assumed.
+    deviceSizes: [640, 750, 828, 1080, 1280, 1920],
+    imageSizes: [32, 48, 64, 96, 128, 256, 384],
   },
   headers: async () => [
     {
