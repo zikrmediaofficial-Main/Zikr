@@ -1491,7 +1491,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             {
               label: "آخر تحقق",
               value: health.tiktokLastVerifiedAt
-                ? new Date(health.tiktokLastVerifiedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
+                ? formatAdminDateTime(health.tiktokLastVerifiedAt, { locale: "ar-EG", dateStyle: "medium", timeStyle: "short" })
                 : "لم يُتحقق منه بعد",
             },
 
