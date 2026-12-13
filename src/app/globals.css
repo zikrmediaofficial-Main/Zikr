@@ -1225,6 +1225,17 @@ footer {
   color: rgba(246, 240, 229, 0.9);
 }
 
+/* The game tile's category chip. It sits on the game art under a white/90
+   pill, and it inherited the kids room's teal (#1f7a63) from text-brand-emerald.
+   Measured on the preview at 390 against the pills the sweep actually sampled:
+   4.29:1 on rgb(231,233,235), 4.32:1 on rgb(231,234,237), 4.35:1 on
+   rgb(234,234,239) - a real AA miss at 12px on a page children use, and the same
+   chip on /kids and /en/kids. This teal is 6.12:1, 6.17:1 and 6.21:1 on those
+   three surfaces, and 7.45:1 on the white card. */
+.kids-game-category-chip {
+  color: #17604e;
+}
+
 /* Accents: bright teal instead of the dark-theme mint, warm coral for play. */
 #main-content .kids-room [class~="text-brand-emerald"],
 #main-content .kids-room [class*="text-brand-emerald/"],
