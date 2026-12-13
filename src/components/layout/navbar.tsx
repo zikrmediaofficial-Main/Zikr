@@ -59,6 +59,7 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
         >
           <Image
             src="/branding/zikr-logo-lockup-reversed.png"
+            unoptimized
             alt={isEnglish ? "ZIKR" : "ذِكرٌ"}
             width={150}
             height={40}

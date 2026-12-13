@@ -304,6 +304,7 @@ export default async function HomePage() {
             >
               <Image
                 src="/video/shows/layl/layl-companion-full-1024.png"
+                unoptimized
                 alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
                 width={1024}
                 height={1024}
@@ -650,6 +651,7 @@ export default async function HomePage() {
         >
           <Image
             src="/video/shows/layl/layl-companion-full-512.png"
+            unoptimized
             alt={isEnglish ? 'Layl on the ZIKR home page' : 'ليل في الصفحة الرئيسية'}
             width={512}
             height={512}
