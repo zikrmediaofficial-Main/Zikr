@@ -29,3 +29,26 @@ for (const channel of channels) {
 // next station in the list (which the page does when no fallback exists).
 assert.ok(channels.length > 1, "the player needs another station to fall back to");
 console.log("radio channel contracts passed");
+
+// The English page is the same stations, so every station carries English copy too, and
+// it is written rather than the Arabic reused. The descriptions must also differ from each
+// other: the content library shipped English prose that was one sentence repeated across
+// every row, which passes a "has English" check and fails every reader.
+const ARABIC_TEXT = /[\u0600-\u06FF]/;
+const englishDescriptions = new Set<string>();
+for (const channel of channels) {
+  assert.ok(channel.nameEn.trim().length > 0, `station ${channel.id} needs an English name`);
+  assert.ok(!ARABIC_TEXT.test(channel.nameEn), `station ${channel.id} English name still carries Arabic`);
+  assert.ok(channel.descriptionEn.trim().length > 20, `station ${channel.id} needs a real English description`);
+  assert.ok(!ARABIC_TEXT.test(channel.descriptionEn), `station ${channel.id} English description still carries Arabic`);
+  assert.ok(channel.tagsEn.length > 0, `station ${channel.id} needs English tags`);
+  for (const tag of channel.tagsEn) {
+    assert.ok(!ARABIC_TEXT.test(tag), `station ${channel.id} English tag still carries Arabic: ${tag}`);
+  }
+  englishDescriptions.add(channel.descriptionEn);
+}
+assert.equal(
+  englishDescriptions.size,
+  channels.length,
+  "two stations share one English description, so it is filler rather than a description",
+);
