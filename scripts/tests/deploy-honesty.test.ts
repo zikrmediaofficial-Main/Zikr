@@ -37,7 +37,7 @@ assert.ok(
   "the deploy job must assert that the worker serves the commit it just built",
 );
 assert.ok(
-  workflow.includes("VERCEL_GIT_COMMIT_SHA") && workflow.includes("/api/health"),
+  workflow.includes("ZIKR_COMMIT_SHA") && workflow.includes("/api/health"),
   "the commit assertion must read the commit back from the worker's own health route",
 );
 assert.ok(
