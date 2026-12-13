@@ -188,8 +188,13 @@ end $$;
 -- trigger rather than generated, and search_public_content unions it with the article
 -- vector (a.searchable_normalized @@ q OR a.searchable_tags_normalized @@ q). Left alone it
 -- keeps the old lexemes and the defect survives for every tag match, so it is recomputed
--- here with the same expression its trigger uses. Its index is not touched: the column is
--- not dropped.
+-- here with both folds. Its index is not touched: the column is not dropped.
+--
+-- Correction, 13 December: this comment used to say "the same expression its trigger uses".
+-- That was false. The trigger still wrote the strip fold only, so every insert and every tag
+-- edit undid this backfill one row at a time. The trigger is fixed in
+-- 20261216120001_article_tags_dual_fold_trigger.sql, which also recomputes the column again.
+-- The sentence described an invariant nobody had checked, and it is why nobody looked.
 update public.articles
 set searchable_tags_normalized = to_tsvector(
   'simple',

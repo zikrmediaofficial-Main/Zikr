@@ -315,6 +315,39 @@ jobs:
       - name: Publish prerendered pages as static assets
         run: node scripts/publish-prerendered-html.mjs
 
+      # The build prerenders pages into incremental-cache entries, which only the Worker can
+      # read: every page view is then a billed invocation with no cf-cache-status. Writing the
+      # same html out at the route path lets the asset layer answer it without invoking the
+      # Worker, but only if the files exist before the Deploy step uploads .open-next/assets.
+      # This step ran after Deploy until 2026-12-13, so everything it wrote stayed on the
+      # runner: the pages were built, written, and never uploaded, and every one of them still
+      # MISSed and rendered on the Worker. Only pages whose cache entry says they do not
+      # revalidate are written: a timed route stays on the Worker, because an asset would hold
+      # a new video or a corrected supplication back until the next deploy.
+      - name: Put the prerendered pages on the asset layer
+        id: prerender-assets
+        if: success()
+        run: |
+          set -euo pipefail
+          node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender-assets.json
+          node -e '
+            const report = require("/tmp/prerender-assets.json");
+            const lines = [
+              "### Prerendered pages on the asset layer",
+              "",
+              `- page cache entries: ${report.pageEntries}`,
+              `- files written: ${report.filesWritten}`,
+              `- assets files: ${report.assetsFilesBefore} -> ${report.assetsFilesAfter}`,
+              `- skipped, revalidates on a timer: ${report.skippedTimed}`,
+              `- skipped, no revalidate field in the entry: ${report.skippedUnknownRevalidate}`,
+              `- first entry keys: ${(report.shapeSample?.keys ?? []).join(", ")} (revalidate ${report.shapeSample?.revalidate ?? "absent"} from ${report.shapeSample?.revalidateFrom ?? "nowhere"})`,
+              `- failed: ${report.failed.length}`,
+            ];
+            for (const line of lines) console.log(line);
+            if (process.env.GITHUB_STEP_SUMMARY) require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            if (report.failed.length) console.log("::warning::some prerendered pages could not be written: " + report.failed.map((f) => f.routePath).join(", "));
+          '
+
       - name: Assert the public bundle
         run: node scripts/verify-public-bundle.mjs .open-next
 
@@ -427,7 +460,6 @@ jobs:
       - name: Deploy the admin worker
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
-        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -520,7 +552,6 @@ jobs:
       - name: Prove the admin Worker can read its data
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
-        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
         run: |
@@ -736,7 +767,6 @@ jobs:
       - name: Assert the public worker serves this commit
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
-        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -888,36 +918,6 @@ jobs:
         env:
           GUARD_BASE_URL: https://zikrmediaofficial.dpdns.org
         run: node scripts/postdeploy-guard.mjs "$GUARD_BASE_URL"
-
-      # The preview measures a branch; this measures what actually shipped, on the pages
-      # this commit touched, and rolls the deploy back when one of them regressed. It is the
-      # net for the case where preview and production disagree, which is the case that bit
-      # us on 2026-12-11.
-      # The build prerenders pages into incremental-cache entries, which only the
-      # Worker can read: every page view is then a billed invocation with no
-      # cf-cache-status. Writing the same html out at the route path lets the asset
-      # layer answer it without invoking the Worker. Reported, not asserted, because
-      # how many routes the build pre-populates is a property of the build.
-      - name: Put the prerendered pages on the asset layer
-        id: prerender-assets
-        if: success()
-        run: |
-          set -euo pipefail
-          node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender-assets.json
-          node -e '
-            const report = require("/tmp/prerender-assets.json");
-            const lines = [
-              "### Prerendered pages on the asset layer",
-              "",
-              `- page cache entries: ${report.pageEntries}`,
-              `- files written: ${report.filesWritten}`,
-              `- assets files: ${report.assetsFilesBefore} -> ${report.assetsFilesAfter}`,
-              `- failed: ${report.failed.length}`,
-            ];
-            for (const line of lines) console.log(line);
-            if (process.env.GITHUB_STEP_SUMMARY) require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
-            if (report.failed.length) console.log("::warning::some prerendered pages could not be written: " + report.failed.map((f) => f.routePath).join(", "));
-          '
 
       # The reference the net compares against. It used to be the committed
       # scripts/contrast-baseline.json, which nothing updates: it was measured on 2026-12-11 and

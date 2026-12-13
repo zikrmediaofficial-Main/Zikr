@@ -80,9 +80,11 @@ Three existing contracts asserted the *shape* of the code that this branch repla
 
 The owner's requirement is that every kids game has a distinct idea. Good Deeds does not have one: you pick a deed card and tap through three steps, nothing can be wrong, and every deed is always available, so there is no choice and no risk. It is values content with a card grid around it.
 
+**Built since this was written.** Good Deeds is a chain now, on the owner's approval: the deeds open one at a time in the level's order, a rail above the board shows the sequence and fills as it is built, and a line says what the sequence is ("سلسلة اليوم" / "كل عمل يفتح ما بعده"). Nothing can still be lost, and no deed copy changed, because the chain only reorders what already existed. The paragraph below records why it was not built that way first.
+
 It stays calm because the alternative needs an editorial decision nobody has made: for "which deed" to mean anything, a deed has to fit the scene or fail to, and that is a judgement on copy the manifest already records as repository-copy-reviewed. So the honest state is: calm and live, and the one game in the set without a distinct idea.
 
-One proposal that keeps it calm and gives it one, for the owner to decide rather than for this branch to build: make it a chain instead of a grid. Each deed you finish changes the scene you meet next (water the plant and the next scene is green; share and the friend is there), so the level is a sequence you build rather than a list you tick, with still nothing to lose. It needs no new copy, only ordering and state, because the deeds already exist.
+The mechanic that gave it one, now built: a chain instead of a grid. Only the next deed is open, the ones after it are visibly locked, and the rail fills as the child completes them, so the level is a sequence you build rather than a list you tick, with still nothing to lose. It needed no new copy, only ordering and state, because the deeds already existed.
 
 ### The original decision, kept for the record
 
