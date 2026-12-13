@@ -79,6 +79,24 @@ assert.equal(
   0,
 );
 
+// 4b. The same call shape on a Map is not a database write. A scene that evicts chunks in a loop
+// must not be told to batch a database statement, and it must not be taught to add the batched
+// escape comment to code that never touches the database.
+assert.equal(
+  findingsFor(
+    "city-stream.ts",
+    ["for (const id of wanted) {", "  this.live.delete(id);", "}"].join("\n"),
+    2,
+  ).length,
+  0,
+  "a Map delete inside a loop is not a database write",
+);
+assert.equal(
+  findingsFor("loop2.ts", ["for (const row of rows) {", '  await db.delete(row);', "}"].join("\n"), 2).length,
+  1,
+  "db.delete in a loop is still a database write",
+);
+
 // 5. The exemption has to name the bound it is claiming.
 const exempt = findingsFor(
   "exempt.ts",
