@@ -14,6 +14,8 @@ import {
 } from "@/features/prophets/services/prophets";
 import { pageMetadata } from "@/lib/site";
 import { getRequestLocale } from "@/lib/i18n/server";
+import { readFailureMark, skipPrerenderWhenReadFailed } from "@/lib/data/prerender-safety";
+
 
 export const revalidate = 3600;
 
@@ -34,7 +36,7 @@ const SECTION_TYPE_LABELS: Record<string, string> = {
   legacy: "ملاحظات ومراجع",
 };
 
-export async function generateStaticParams() {
+async function generateStaticParamsUnsafe() {
   const prophets = await getProphets();
   return prophets
     .filter((prophet) => prophet.slug)
@@ -239,4 +241,19 @@ export default async function ProphetDetailPage({
       </div>
     </DetailShell>
   );
+}
+
+/**
+ * Pages whose published read failed are not prerendered.
+ *
+ * The build renders ~1,750 pages and each one reads published content. When that read fails, the
+ * service falls back to repo data, and prerendering the page freezes that fallback into the static
+ * output where no page check can tell it apart from the published record. On 2026-12-13 that
+ * happened 384 times in one build. Returning no params instead makes the first request render the
+ * page at the Worker, which reaches the database.
+ */
+export async function generateStaticParams() {
+  const mark = readFailureMark();
+  const params = await generateStaticParamsUnsafe();
+  return skipPrerenderWhenReadFailed("/prophets/[slug]", mark, params);
 }

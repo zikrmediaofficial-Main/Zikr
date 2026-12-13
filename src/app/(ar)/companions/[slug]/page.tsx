@@ -14,6 +14,8 @@ import {
 import { pageMetadata } from "@/lib/site";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 import { getRequestLocale } from "@/lib/i18n/server";
+import { readFailureMark, skipPrerenderWhenReadFailed } from "@/lib/data/prerender-safety";
+
 
 // Prerendered at build from the published companion list (generateStaticParams
 // below); a slug that is not published yet still renders on demand.
@@ -21,7 +23,7 @@ export const dynamic = "force-static";
 
 const loadCompanion = cache((slug: string) => getCompanionBySlug(slug));
 
-export async function generateStaticParams() {
+async function generateStaticParamsUnsafe() {
   const companions = await getPublishedCompanions();
   return companions
     .filter((companion) => companion.slug)
@@ -180,4 +182,19 @@ export default async function CompanionDetailPage({
       </div>
     </DetailShell>
   );
+}
+
+/**
+ * Pages whose published read failed are not prerendered.
+ *
+ * The build renders ~1,750 pages and each one reads published content. When that read fails, the
+ * service falls back to repo data, and prerendering the page freezes that fallback into the static
+ * output where no page check can tell it apart from the published record. On 2026-12-13 that
+ * happened 384 times in one build. Returning no params instead makes the first request render the
+ * page at the Worker, which reaches the database.
+ */
+export async function generateStaticParams() {
+  const mark = readFailureMark();
+  const params = await generateStaticParamsUnsafe();
+  return skipPrerenderWhenReadFailed("/companions/[slug]", mark, params);
 }

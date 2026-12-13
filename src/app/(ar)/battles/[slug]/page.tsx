@@ -12,10 +12,12 @@ import {
 } from "@/features/battles/services/battles";
 import { getConquestBySlug, getConquests } from "@/features/conquests/services/conquests";
 import { ConquestDetail } from "@/features/conquests/components/conquest-detail";
+import { readFailureMark, skipPrerenderWhenReadFailed } from "@/lib/data/prerender-safety";
+
 
 export const revalidate = 3600;
 
-export async function generateStaticParams() {
+async function generateStaticParamsUnsafe() {
   // Conquest slugs are served here too, so they are prerendered with the
   // battles instead of falling through to an on-demand render on every visit.
   const [battles, conquests] = await Promise.all([getBattles(), getConquests()]);
@@ -177,4 +179,19 @@ export default async function BattleDetailPage({
       </div>
     </DetailShell>
   );
+}
+
+/**
+ * Pages whose published read failed are not prerendered.
+ *
+ * The build renders ~1,750 pages and each one reads published content. When that read fails, the
+ * service falls back to repo data, and prerendering the page freezes that fallback into the static
+ * output where no page check can tell it apart from the published record. On 2026-12-13 that
+ * happened 384 times in one build. Returning no params instead makes the first request render the
+ * page at the Worker, which reaches the database.
+ */
+export async function generateStaticParams() {
+  const mark = readFailureMark();
+  const params = await generateStaticParamsUnsafe();
+  return skipPrerenderWhenReadFailed("/battles/[slug]", mark, params);
 }
