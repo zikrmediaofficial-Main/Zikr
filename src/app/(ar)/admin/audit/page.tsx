@@ -118,9 +118,11 @@ export default async function AdminAuditPage({
             render: (row) => <span className="text-ink-soft">{row.permission ?? "—"}</span>,
           },
           {
+            // Two values with a separator between them, so it wraps at that separator rather than
+            // holding the table open on one line.
             key: "resource",
             header: "المورد",
-            break: "keep",
+            className: "min-w-[10rem]",
             render: (row) => (
               <span className="text-ink-soft">
                 {row.resource_type ?? "—"}

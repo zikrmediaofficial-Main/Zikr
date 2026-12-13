@@ -45,7 +45,7 @@ export default async function AdminSourcesPage() {
     {
       key: "name",
       header: "المصدر",
-      className: "min-w-[12rem]",
+      className: "min-w-[10rem]",
       render: (source) => (
         <>
           <div className="font-medium text-brand-cream/85">{source.name_ar || source.name_en || "بدون اسم"}</div>
@@ -56,10 +56,11 @@ export default async function AdminSourcesPage() {
     // A type is a machine value: wrapped anywhere it reads as "qu ra n".
     { key: "type", header: "النوع", break: "keep", className: "min-w-[6rem] text-brand-cream/45", render: (source) => source.source_type || "—" },
     {
+      // A source URL is long and the reader needs the whole of it, so it wraps instead of holding
+      // the table open on one line.
       key: "url",
       header: "الرابط",
-      break: "keep",
-      className: "max-w-[18rem]",
+      className: "min-w-[10rem] max-w-[18rem] text-xs",
       render: (source) =>
         source.url ? (
           <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-brand-gold/70 hover:text-brand-gold">
@@ -86,7 +87,7 @@ export default async function AdminSourcesPage() {
     {
       key: "updated",
       header: "آخر تحديث",
-      className: "min-w-[9rem] whitespace-nowrap text-xs text-brand-cream/40",
+      className: "min-w-[8rem] whitespace-nowrap text-xs text-brand-cream/40",
       render: (source) => (source.updated_at ? formatAdminDateTime(source.updated_at, { locale: "ar-EG-u-nu-latn" }) : "—"),
     },
     {
@@ -94,7 +95,7 @@ export default async function AdminSourcesPage() {
       header: "إجراء",
       // A button label that wraps makes the row as tall as the wrapped label: the row follows its
       // tallest cell, and this cell is the tallest whenever the column is squeezed.
-      className: "min-w-[7.5rem]",
+      className: "min-w-[6.5rem]",
       render: (source) => (
         <form action={setSourceVerifiedAction}>
           <input type="hidden" name="id" value={source.id} />

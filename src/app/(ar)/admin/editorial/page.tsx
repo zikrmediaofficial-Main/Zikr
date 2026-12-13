@@ -51,7 +51,7 @@ export default async function AdminEditorialPage({
     {
       key: "title",
       header: "العنوان",
-      className: "min-w-[14rem]",
+      className: "min-w-[11rem]",
       render: (row) => (
         <>
           <div className="font-medium text-brand-cream/80">{row.title_ar}</div>
@@ -69,8 +69,8 @@ export default async function AdminEditorialPage({
         </span>
       ),
     },
-    { key: "author", header: "الكاتب", className: "min-w-[8rem] text-brand-cream/45", render: (row) => row.author_name ?? "—" },
-    { key: "reviewer", header: "المراجع", className: "min-w-[8rem] text-brand-cream/45", render: (row) => row.reviewer_name ?? "—" },
+    { key: "author", header: "الكاتب", className: "min-w-[7rem] text-brand-cream/45", render: (row) => row.author_name ?? "—" },
+    { key: "reviewer", header: "المراجع", className: "min-w-[7rem] text-brand-cream/45", render: (row) => row.reviewer_name ?? "—" },
     {
       key: "source",
       header: "المصدر",
@@ -90,7 +90,7 @@ export default async function AdminEditorialPage({
       header: "الإجراء",
       // Several actions per row: the column takes a width and every label stays on one line, or
       // the wrapped labels set the height of the whole row.
-      className: "min-w-[12rem]",
+      className: "min-w-[9rem]",
       render: (row) => (
         <div className="flex flex-wrap items-center gap-2">
           {STATUS.filter((next) => canTransitionReview(row.review_status, next)).map((next) => (

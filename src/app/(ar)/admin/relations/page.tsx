@@ -16,7 +16,9 @@ function relationColumns({
     {
       key: "source",
       header: "المصدر",
-      break: "keep",
+      // Slugs are hyphenated, so a narrow column breaks them at their own hyphens rather than
+      // anywhere; holding them on one line made the two slug columns wider than the card.
+      className: "min-w-[9rem]",
       render: (row) => (
         <>
           <span className="block font-bold">{row.source_slug}</span>
@@ -27,7 +29,7 @@ function relationColumns({
     {
       key: "target",
       header: "الهدف",
-      break: "keep",
+      className: "min-w-[9rem]",
       render: (row) => (
         <>
           <span className="block font-bold">{row.target_slug}</span>
