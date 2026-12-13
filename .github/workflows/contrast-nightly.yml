@@ -1,11 +1,18 @@
 name: ZIKR Contrast Baseline
 
-# The reference the pull-request gate measures against. Measured once a night against the
-# live site, committed, and used by every pull request so a PR sweep measures one build
-# instead of two. A page that improves tightens the baseline on the next night.
+# Captures the whole-site contrast reference on demand. There is no schedule here on purpose.
+#
+# The reference used to come from a cron at 02:17 UTC. On 2026-12-13 that run never happened, and
+# nothing said so: the workflow stayed active, the artifact stayed two days old, and every deploy
+# that day was judged against numbers from 11 December. A scheduled workflow that silently misses
+# days is worse than no schedule, because it looks like a backstop and stops anyone checking for
+# one.
+#
+# The capture now runs in deploy-cloudflare.yml, after a deploy that shipped, whenever the newest
+# reference is older than twenty hours. Across roughly 19 successful deploys a day there is no gap
+# for a nightly to fill. This workflow stays for the one thing a deploy cannot do: measure the site
+# now, deliberately, without shipping anything.
 on:
-  schedule:
-    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,6 +27,10 @@ jobs:
   baseline:
     name: Measure the live site
     runs-on: ubuntu-latest
+    env:
+      # The canonical hostname challenges scripted clients, so every request the
+      # check makes to it carries the header the zone's custom ruleset skips on.
+      ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
     # Measured on 2026-12-11: the sweep costs about 33 seconds a page at 8000px, and the
     # full set is 78 pages, so forty minutes was not enough for the job that must succeed
     # unattended every night.
@@ -47,36 +58,35 @@ jobs:
       - name: Page list
         run: |
           set -euo pipefail
-          node -e '
-            const { readFileSync } = require("node:fs");
-            const baseline = JSON.parse(readFileSync("scripts/contrast-baseline.json", "utf8"));
-            const pages = Object.keys(baseline.pages);
-            if (pages.length === 0) { throw new Error("the baseline names no pages"); }
-            process.stdout.write("SWEEP_PAGES=" + pages.join(",") + "\n");
-          ' >> "$GITHUB_ENV"
+          pages=$(node scripts/contrast-pages.mjs)
+          if [ -z "$pages" ]; then
+            echo "::error::The route inventory produced no pages."
+            exit 1
+          fi
+          echo "SWEEP_PAGES=$pages" >> "$GITHUB_ENV"
+
+      # A single fetch from this runner, before the sweep, so the answer to "what does a runner
+      # get from this host" is one step and one second rather than an eighteen-minute sweep.
+      - name: What this runner gets from the host
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          URL="https://zikrmediaofficial.dpdns.org/"
+          echo "GET $URL"
+          curl -sS --max-time 30 -D /tmp/probe.headers -o /tmp/probe.body -w "status=%{http_code} bytes=%{size_download} time=%{time_total}s redirect=%{redirect_url}\n" "$URL" || echo "curl failed: $?"
+          head -8 /tmp/probe.headers || true
+          echo "--- first 200 bytes:"
+          head -c 200 /tmp/probe.body || true
+          echo
       - name: Sweep the live site
         continue-on-error: true
         env:
-          SWEEP_BASE_URL: https://zikr.mediaofficial.workers.dev
+          SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
           SWEEP_JSON_OUT: /tmp/contrast-live.json
+          SWEEP_EMIT_ALL: "1"
         run: node scripts/contrast-sweep.mjs
       - name: Write the baseline
-        run: |
-          set -euo pipefail
-          node -e '
-            const { readFileSync, writeFileSync } = require("node:fs");
-            const sweep = JSON.parse(readFileSync("/tmp/contrast-live.json", "utf8"));
-            const pages = {}, elements = {}, axe = {};
-            for (const page of sweep.pages) {
-              pages[page.path] = page.below;
-              elements[page.path] = page.elements;
-              if (typeof page.axeBelow === "number") axe[page.path] = page.axeBelow;
-            }
-            writeFileSync(
-              "/tmp/contrast-baseline.json",
-              JSON.stringify({ measuredAt: new Date().toISOString(), source: "live", floor: sweep.floor, pages, elements, axe }, null, 2) + "\n",
-            );
-          '
+        run: node scripts/write-contrast-baseline.mjs --sweep /tmp/contrast-live.json --out /tmp/contrast-baseline.json
 
       # Published as an artifact rather than committed: main is protected against direct
       # pushes, and a bot that cannot push is a bot whose numbers never arrive. The

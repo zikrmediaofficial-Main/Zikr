@@ -13,11 +13,19 @@
 const REPOSITORY = "zikrmediaofficial-Main/Zikr";
 const REF = "main";
 
-/** Workflows this trigger keeps alive, with the minute-offset each one is expected on. */
+/**
+ * Workflows this trigger keeps alive, with the minute-offset each one is expected on.
+ *
+ * The two five-minute entries were measured on 2026-12-13 over the repo's first three days:
+ * they started the watchdog 995 times and the publisher 958 times, 1,212 minutes of runner
+ * time between them, because GitHub drops nearly every five-minute cron in this repository
+ * and this Worker became the scheduler instead of the net. Fifteen minutes still covers a
+ * dropped tick and lets a due publish row wait that long.
+ */
 const TARGETS = [
-  { workflow: "scheduler-watchdog.yml", everyMinutes: 5 },
+  { workflow: "scheduler-watchdog.yml", everyMinutes: 15 },
   // Fallbacks: if the watchdog itself cannot run, the publishers still get started.
-  { workflow: "publish-social.yml", everyMinutes: 5 },
+  { workflow: "publish-social.yml", everyMinutes: 15 },
   { workflow: "publish-site-content.yml", everyMinutes: 10 },
 ];
 

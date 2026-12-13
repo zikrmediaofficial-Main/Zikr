@@ -1,0 +1,57 @@
+name: ZIKR YouTube Covers
+
+# Give published videos their own cover instead of the frame YouTube picks. A vertical film gets a
+# letterboxed still by default, and every video published before the publisher learned to set a
+# cover carries one. This runs the same code the publish path now runs.
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: "One YouTube video id. Empty means every published row that has a cover."
+        required: false
+        default: ""
+        type: string
+      cover_url:
+        description: "Cover for that one video. Empty means take the cover from the queue row."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-youtube-covers
+  cancel-in-progress: false
+
+jobs:
+  covers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prod=false
+      - name: Set covers
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -n "${{ inputs.video_id }}" ]; then
+            npx tsx scripts/jobs/set-youtube-thumbnails.ts --video-id "${{ inputs.video_id }}" --cover "${{ inputs.cover_url }}"
+          else
+            npx tsx scripts/jobs/set-youtube-thumbnails.ts --missing
+          fi

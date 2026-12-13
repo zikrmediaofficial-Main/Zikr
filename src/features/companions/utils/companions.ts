@@ -10,9 +10,23 @@ const CATEGORY_LABELS: Record<string, string> = {
   qada: 'القادة',
 };
 
-export function companionCategoryLabel(category: string | null) {
-  if (!category) return 'الصحابة الكرام';
-  return CATEGORY_LABELS[category] ?? category;
+// Some rows store the Arabic category itself rather than the slug, so the English map
+// covers both spellings.
+const CATEGORY_LABELS_EN: Record<string, string> = {
+  khulafa: 'The rightly guided caliphs',
+  sabiqun: 'The first to accept Islam',
+  qada: 'Commanders',
+  'أمهات المؤمنين': 'The Mothers of the Believers',
+  'الصحابة الكرام': 'The Companions',
+  'الخلفاء الراشدون': 'The rightly guided caliphs',
+  'السابقون إلى الإسلام': 'The first to accept Islam',
+  'القادة': 'Commanders',
+};
+
+export function companionCategoryLabel(category: string | null, locale: 'ar' | 'en' = 'ar') {
+  const labels = locale === 'en' ? CATEGORY_LABELS_EN : CATEGORY_LABELS;
+  if (!category) return locale === 'en' ? 'The Companions' : 'الصحابة الكرام';
+  return labels[category] ?? (locale === 'en' ? 'The Companions' : category);
 }
 
 function normalizedName(name: string) {

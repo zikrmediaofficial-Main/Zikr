@@ -1,3 +1,10 @@
+// Provenance of the local fallback recordings (adhan-01 … adhan-05, adhan.mp3,
+// adhan.m4a, salawat.m4a): supplied by Muhammed Abdulkader, the owner of this
+// site. On 12 December 2026 he confirmed they are from him and that he is their
+// source, and that they stay in place: «متشيلهمش». See
+// docs/audio/ADHAN_PROVENANCE_2026-12-12.md. The Fajr recording and the Eid
+// takbeerat keep the archive.org provenance in docs/audio/BUNDLED_AUDIO_2026-12-10.md.
+
 import { Capacitor } from "@capacitor/core";
 import { saveOfflinePreference } from "@/lib/offline-settings";
 import { CURATED_AUDIO_CHOICES } from "@/lib/audio/curated-library";

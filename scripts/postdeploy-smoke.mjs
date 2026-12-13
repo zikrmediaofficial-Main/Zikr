@@ -23,13 +23,14 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 const args = process.argv.slice(2);
 const BASE = (
   args.find((arg) => arg.startsWith("http")) ??
   process.env.SMOKE_BASE_URL ??
   process.env.PRODUCTION_URL ??
-  "https://zikr.mediaofficial.workers.dev"
+  "https://zikrmediaofficial.dpdns.org"
 ).replace(/\/$/, "");
 
 // No bypass header: this smoke drives the Worker's own hostname, where the edge guard's
@@ -80,12 +81,13 @@ function ok(message) {
 // not the site: checking only for 5xx let a challenge page pass as a healthy
 // deploy, which is exactly what happened on 2026-12-09 while the release looked
 // green.
-// /quran/{surah} is a deliberate permanent redirect to the Mushaf page that starts the
-// surah: next.config.ts builds it from SURAH_START_PAGE, because the retired surah reader
-// paid a full SSR pass on the Worker for every hit and the heavier ones failed with 1102.
-// A sweep that demands 200 on every public route fails on a route the app redirects on
-// purpose, so the redirect is asserted for what it is: the exact permanent redirect, and
-// then a 200 on the page the visitor actually lands on.
+// /quran/{surah} is a deliberate redirect to the Mushaf page that starts the surah. The asset
+// layer answers it from public/_redirects, before the Worker runs, because the retired surah
+// reader paid a full SSR pass for every hit and the heavier ones failed with 1102. A sweep
+// that demands 200 on every public route fails on a route the app redirects on purpose, so
+// the redirect is asserted for what it is: a 307 to the exact target, then a 200 on the page
+// the visitor lands on. 307 and not 308, because a browser keeps a permanent redirect longer
+// than we keep this decision.
 const EXPECTED_REDIRECTS = { "/quran/2": "/mushaf/2" };
 
 for (const route of PUBLIC_ROUTES) {
@@ -104,13 +106,13 @@ for (const route of PUBLIC_ROUTES) {
       lastStatus = 0;
       if (attempt === 3) fail(`${route} did not answer: ${String(error).slice(0, 120)}`);
     }
-    if (expectedRedirect ? lastStatus === 308 : lastStatus === 200) break;
+    if (expectedRedirect ? lastStatus === 307 : lastStatus === 200) break;
     if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 4000));
   }
   if (expectedRedirect) {
-    if (lastStatus !== 308) {
+    if (lastStatus !== 307) {
       fail(
-        `${route} answered ${lastStatus || "nothing"} instead of the permanent redirect to ${expectedRedirect} it must send a signed-out visitor`,
+        `${route} answered ${lastStatus || "nothing"} instead of the 307 to ${expectedRedirect} it must send a signed-out visitor`,
       );
       continue;
     }
@@ -268,6 +270,14 @@ try {
   const cdp = await connect(page.webSocketDebuggerUrl);
   await cdp.send("Page.enable");
   await cdp.send("Network.enable");
+  // The canonical host sits behind the zone's bot rules, and a browser navigation cannot
+  // carry what ci-fetch-header.mjs adds to Node's fetch. Without the header here the rules
+  // challenge every page load, and the run measures the edge's interstitial instead of the
+  // Worker. The token is the same one the custom ruleset's skip rule matches.
+  const smokeToken = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
+  if (smokeToken) {
+    await cdp.send("Network.setExtraHTTPHeaders", { headers: { "x-zikr-ci-smoke": smokeToken } });
+  }
   await cdp.send("Emulation.setDeviceMetricsOverride", VIEWPORT);
 
   if (cookie) {

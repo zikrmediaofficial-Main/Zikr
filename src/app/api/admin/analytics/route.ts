@@ -2,6 +2,8 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { requireAdminApi } from "@/features/admin/services/admin";
 import { NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 interface DatedRow {
   created_at?: string | null;
 }

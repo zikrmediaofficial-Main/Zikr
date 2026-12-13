@@ -80,6 +80,8 @@ function checkGuardedBlock({ block, label, allow405 = false }) {
 
 const CANONICAL_API_GUARDS = {
   "src/app/api/admin/analytics/route.ts GET": ["analytics.read"],
+  "src/app/api/admin/analytics/ga4/connect/route.ts GET": ["analytics.read"],
+  "src/app/api/admin/analytics/ga4/callback/route.ts GET": ["analytics.read"],
   "src/app/api/admin/cloudinary/image/route.ts POST": ["media.manage"],
   "src/app/api/admin/cloudinary/image/route.ts GET": [],
   "src/app/api/admin/content/route.ts GET": ["content.manage"],
@@ -88,6 +90,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/media/route.ts PATCH": ["media.manage"],
   "src/app/api/admin/overview/route.ts GET": ["dashboard.view"],
   "src/app/api/admin/page-view/route.ts POST": ["admin.access"],
+  "src/app/api/admin/secrets/export/route.ts POST": ["settings.manage"],
   "src/app/api/admin/sections/route.ts GET": ["sections.manage"],
   "src/app/api/admin/sections/route.ts POST": ["sections.manage"],
   "src/app/api/admin/site-audio/route.ts GET": ["audio.manage"],
@@ -102,6 +105,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/social/route.ts GET": ["social.manage"],
   "src/app/api/admin/social/route.ts POST": ["social.manage", "social.publish"],
   // Kids queue rows require the same administrator to also hold kids.manage; unknown legacy rows fail closed.
+  "src/app/api/admin/social/tiktok/connect/route.ts GET": ["social.publish"],
   "src/app/api/admin/social/written/route.ts GET": ["social.manage", "kids.manage"],
   // kids.manage is conditional: explicit Kids and auto source selection are checked before dispatch.
   "src/app/api/admin/social/written/route.ts POST": ["social.manage", "social.publish", "kids.manage"],
@@ -179,6 +183,7 @@ const activeSocialHandlers = [
   "GET /api/admin/social/facebook/connect",
   "GET /api/admin/social",
   "POST /api/admin/social",
+  "GET /api/admin/social/tiktok/connect",
   "GET /api/admin/social/written",
   "POST /api/admin/social/written",
   "GET /api/admin/social/youtube/connect",

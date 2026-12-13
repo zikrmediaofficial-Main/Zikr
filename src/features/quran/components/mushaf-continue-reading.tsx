@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { readBookmark, readPosition, type ReadingPosition } from "@/features/quran/services/reading-position";
 import { useLanguage } from "@/components/layout/language-provider";
+import { surahs as FALLBACK_SURAHS } from "@/features/quran/data/fallback";
 
 const AR_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
 const arabicNumber = (value: number) =>
@@ -18,6 +19,18 @@ const arabicNumber = (value: number) =>
  * stopped is only known in the browser. Until the reader has opened a page
  * there is nothing to resume, and the card stays out of the way.
  */
+/**
+ * The saved position carries the surah's Arabic name, because that is what the reader was
+ * reading. An English reader is told the page, the juz and "الفاتحة" — the one Arabic word
+ * in an English sentence. The name is resolved for display instead of being stored twice,
+ * so positions saved before this change are named too.
+ */
+function surahNameForReader(name: string, isEnglish: boolean): string {
+  if (!isEnglish) return name;
+  const match = FALLBACK_SURAHS.find((surah) => surah.nameAr.trim() === name.trim());
+  return match ? match.nameEn : name;
+}
+
 export function MushafContinueReading() {
   const { isEnglish } = useLanguage();
   const [last, setLast] = useState<ReadingPosition | null>(null);
@@ -33,7 +46,7 @@ export function MushafContinueReading() {
   const describe = (position: ReadingPosition) => {
     const page = isEnglish ? `Page ${position.page}` : `صفحة ${arabicNumber(position.page)}`;
     const juz = position.juz ? (isEnglish ? ` · Juz ${position.juz}` : ` · جزء ${arabicNumber(position.juz)}`) : "";
-    const surah = position.surah ? ` · ${position.surah}` : "";
+    const surah = position.surah ? ` · ${surahNameForReader(position.surah, isEnglish)}` : "";
     return `${page}${juz}${surah}`;
   };
 

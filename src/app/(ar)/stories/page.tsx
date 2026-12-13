@@ -6,6 +6,7 @@ import { Container } from '@/components/ui/container';
 import { Badge } from '@/components/ui/badge';
 import { SectionHeader } from '@/components/ui/section-header';
 import { getStories } from '@/features/stories/services/stories';
+import { storyCategoryLabel } from '@/features/stories/types/stories';
 import { getYoutubeChannelFeed } from '@/features/videos/integrations/youtube';
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site';
@@ -88,7 +89,8 @@ export default async function StoriesPage() {
                 <Card className="h-full space-y-4 hover:shadow-lg hover:border-brand-gold/40 transition-all">
                   <div className="flex items-start justify-between gap-2">
                     <Badge variant="secondary">
-                      {categories.find(c => c.id === story.category)?.label || story.category}
+                      {categories.find(c => c.id === story.category)?.label ??
+                        storyCategoryLabel(story.category)}
                     </Badge>
                   </div>
                   <h3 className="text-xl font-semibold text-brand-cream leading-8">

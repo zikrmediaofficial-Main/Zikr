@@ -190,7 +190,7 @@ for (const platformResults of malformedResultLedgers) {
   const metadata = { platformResults };
   assert.deepEqual(
     getManualReconciliationPlatforms(metadata),
-    ["facebook", "facebook_reels", "youtube"],
+    ["facebook", "facebook_reels", "youtube", "tiktok"],
     "malformed or ambiguous result-ledger shapes must require manual reconciliation for every supported target",
   );
   assert.equal(

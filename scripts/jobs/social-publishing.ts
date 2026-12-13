@@ -128,7 +128,7 @@ function completedVideoPublishPlatforms(metadata: Record<string, unknown> | null
   if (!results || typeof results !== "object" || Array.isArray(results)) return [];
   return Object.entries(results as Record<string, unknown>)
     .filter(([platform, value]) => {
-      if (!["youtube", "facebook_reels", "facebook"].includes(platform)) return false;
+      if (!["youtube", "facebook_reels", "facebook", "tiktok"].includes(platform)) return false;
       if (!value || typeof value !== "object" || Array.isArray(value)) return false;
       const result = value as Record<string, unknown>;
       return result.ok === true && typeof result.remoteId === "string" && result.remoteId.trim().length > 0;
@@ -203,12 +203,23 @@ async function rebalanceDueVideoPublishBacklog(): Promise<{ rescheduled: number;
 
 
 /**
- * Removes failed queue rows that are provably safe to delete once they have been
- * stuck for a day, so nothing sits in the queue forever (owner 47278369, 47290609).
- * The policy is the same one the owner's button uses; anything partial, successful,
- * ambiguous or missing platform data stays. A run that deletes records an audit event.
+ * Moves failed queue rows that have been stuck for a day into a dead-letter state, so
+ * nothing sits in the live queue forever and nothing unpublished is ever destroyed
+ * (owner 47278369, 47290609).
+ *
+ * This used to delete them. On 2026-12-13 that nearly cost a real video: a row that had
+ * never been attempted - no attempts, no platform results, a video that existed only in
+ * that row's content_id - was one cutoff away from being erased, and the row it belonged
+ * to was the only record that the video had been made. Unpublished work is not stale
+ * state; it is work that has not happened yet.
+ *
+ * The policy for what is eligible is unchanged (the same one the owner's button uses:
+ * anything partial, successful, ambiguous or missing platform data stays). What changed is
+ * the outcome: the row keeps its record and its metadata, gets status "dead_letter" and a
+ * deadLetteredAt marker, and is out of the claim path because the publisher only claims
+ * queued and partial rows. Deletion now applies only to rows that actually published.
  */
-export async function autoDeleteSafeFailedQueueRows(now = new Date()) {
+export async function deadLetterSafeFailedQueueRows(now = new Date()) {
   const cutoffIso = new Date(now.getTime() - AUTO_DELETE_SAFE_FAILED_AFTER_HOURS * 60 * 60 * 1000).toISOString();
   let rows: Array<{
     id: string;
@@ -239,16 +250,30 @@ export async function autoDeleteSafeFailedQueueRows(now = new Date()) {
       continue;
     }
     try {
-      const removed = await supabaseServerAdminRequest<Array<{ id: string }>>(
+      const marked = await supabaseServerAdminRequest<Array<{ id: string }>>(
         "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id) +
           "&status=eq.failed&updated_at=eq." + encodeURIComponent(expectedUpdatedAt) + "&select=id",
-        { method: "DELETE", headers: { Prefer: "return=representation" } },
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({
+            status: "dead_letter",
+            updated_at: new Date(now).toISOString(),
+            metadata: {
+              ...(row.metadata ?? {}),
+              deadLetteredAt: new Date(now).toISOString(),
+              deadLetterReason: "failed_without_publishing",
+              deadLetterNote:
+                "Moved out of the live queue, never deleted: an unpublished row is the only record that this work exists.",
+            },
+          }),
+        },
       );
-      if (Array.isArray(removed) && removed.some((entry) => entry.id === row.id)) deleted += 1;
+      if (Array.isArray(marked) && marked.some((entry) => entry.id === row.id)) deleted += 1;
       else stale += 1;
     } catch (error) {
       uncertain += 1;
-      console.error("[social-worker] Automatic deletion of a safe failed row is uncertain:", row.id, error);
+      console.error("[social-worker] Dead-lettering a safe failed row is uncertain:", row.id, error);
     }
   }
 
@@ -258,7 +283,7 @@ export async function autoDeleteSafeFailedQueueRows(now = new Date()) {
         method: "POST",
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
-          action: "social.queue.auto_delete_failed",
+          action: "social.queue.dead_letter_failed",
           resource_type: "social_publish_queue",
           outcome: "success",
           request_id: crypto.randomUUID(),
@@ -287,9 +312,9 @@ export async function processSocialPublishQueue(limit = 10) {
     return { processed: 0, succeeded: 0, deferred: 0, authBlocked: 0, approvalBlocked: 0, failed: 0, purgeLocked: true };
   }
   // Stuck failed rows that are provably safe to delete are cleared automatically.
-  const autoDeletion = await autoDeleteSafeFailedQueueRows();
-  if (autoDeletion.deleted > 0 || autoDeletion.uncertain > 0 || autoDeletion.failed) {
-    console.log("[social-worker] Automatic safe failed-row deletion:", JSON.stringify(autoDeletion));
+  const deadLettering = await deadLetterSafeFailedQueueRows();
+  if (deadLettering.deleted > 0 || deadLettering.uncertain > 0 || deadLettering.failed) {
+    console.log("[social-worker] Failed rows moved to dead letter:", JSON.stringify(deadLettering));
   }
   // A completed render can outlive the generation toggle. Recover its durable
   // social handoff here as well as in the video worker so the separate social

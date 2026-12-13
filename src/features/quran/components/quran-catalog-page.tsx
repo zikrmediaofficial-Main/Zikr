@@ -27,11 +27,12 @@ export async function QuranCatalogPage({ showHeader = true }: { showHeader?: boo
         {showHeader ? <QuranPageHeader /> : null}
 
         {isSupabaseConfigured() ? (
-          <div className="min-h-[72px]">
-            <Suspense fallback={<div className="h-[72px]" aria-hidden="true" />}>
-              <ContinueReadingBanner />
-            </Suspense>
-          </div>
+          // The fallback holds the banner's height while it resolves; the wrapper must
+          // not hold it afterwards. A reader with no saved place gets no banner, and the
+          // reserved 72px plus the two section gaps read as a section that failed to load.
+          <Suspense fallback={<div className="h-[72px]" aria-hidden="true" />}>
+            <ContinueReadingBanner />
+          </Suspense>
         ) : null}
 
         <SurahSearch

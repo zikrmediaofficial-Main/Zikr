@@ -120,7 +120,11 @@ async function loadViews(ids: string[]): Promise<Map<string, number>> {
   try {
     const rows = await supabaseServerAnonRequest<Array<{ id: string; views: number | null }>>(
       `/rest/v1/articles?select=id,views&id=in.(${ids.map((id) => `"${id}"`).join(",")})&limit=${ids.length}`,
-      { cache: "force-cache", next: { revalidate: 300, tags: ["public-article-views"] } },
+      // No timer: a fetch-level revalidate sets the route's revalidate, and the
+      // homepage renders this list, so the timer alone made "/" a 5-minute ISR page
+      // that the Worker answered on every request instead of the asset layer. The
+      // tag stays, so a write can still invalidate the counts explicitly.
+      { cache: "force-cache", next: { tags: ["public-article-views"] } },
     );
     for (const row of rows) {
       if (typeof row.views === "number") viewsCache.set(row.id, row.views);
@@ -264,7 +268,7 @@ export async function getArticles(categoryId?: string, limit = 100, locale?: Loc
 
       const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
         query,
-        { cache: "force-cache", next: { revalidate: 60, tags: ["public-articles"] } },
+        { cache: "force-cache", next: { tags: ["public-articles"] } },
       );
 
       if (rows.length === 0) {
@@ -336,8 +340,8 @@ export async function searchArticles(query: string, locale: Locale = "ar"): Prom
   if (hasSupabaseConfig()) {
     try {
       const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
-        `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&published=eq.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&order=created_at.desc&limit=6`,
-        { timeoutMs: 8000, retries: 1, cache: "no-store" },
+        `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&order=created_at.desc&limit=6`,
+        { timeoutMs: 5000, retries: 0, cache: "no-store" },
       );
       const matches = rows
         .map((row) => mapRow(row, locale))
@@ -407,7 +411,7 @@ export async function getArticleBySlug(slug: string, locale?: Locale): Promise<A
     try {
       rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
         `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&slug=eq.${encodeURIComponent(safeSlug)}&published=eq.true&limit=1`,
-        { timeoutMs: 8000, retries: 1, cache: "force-cache", next: { revalidate: 60, tags: ["public-articles"] } },
+        { timeoutMs: 5000, retries: 0, cache: "force-cache", next: { tags: ["public-articles"] } },
       );
     } catch (error) {
       databaseLookupFailed = true;

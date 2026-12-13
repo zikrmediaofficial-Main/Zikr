@@ -117,9 +117,14 @@ for (const token of [
   "automatedQa.status !== \"passed\"",
   "rightsReviewed",
   "automatedVideoQa: request.content.automatedVideoQa ?? null",
-  "gemini-3.8-flash",
 ]) {
   if (!worker.includes(token)) failures.push(`worker missing narration/video QA contract: ${token}`);
+}
+// Sixth contract tonight to assert an implementation this branch removes. Narration QA
+// no longer asks a paid model for a verdict: the checklist is built from the rendered
+// artifacts, so naming the model here would require putting it back.
+if (worker.includes("gemini-3.8-flash")) {
+  failures.push("narration QA must not name a paid model: the checklist is built from the rendered artifacts");
 }
 for (const token of [
   "force_original_aspect_ratio=increase",
@@ -190,8 +195,24 @@ const advancedStudio = read("src/features/admin/video-studio/components/advanced
 for (const token of ["workflow: \"kids-series\"", "workflow: \"promo-campaign\"", "workflow: \"prophet-story\"", "workflow: \"hady-program\""]) {
   if (!advancedStudio.includes(token)) failures.push("specialized video generator UI workflow missing: " + token);
 }
-const studioPage = read("src/features/admin/video-studio/components/admin-video-studio-client.tsx");
-if (!studioPage.includes("<AdvancedVideoGenerators />")) failures.push("specialized video generators must be mounted in the admin studio page");
+// The generators are peers of the studio's other panels now, so they are mounted by
+// the studio page's tab row rather than by the create form. The contract follows the
+// mount: every family must be a tab that renders its own generator, and none of them
+// may go back to being a collapsed section inside the create panel.
+const studioPage = read("src/app/(ar)/admin/video/studio/page.tsx");
+for (const [label, component] of [
+  ["ليل", "<LaylProgramPanel />"],
+  ["هادي", "<HadyGenerator />"],
+  ["قصص الأنبياء", "<ProphetsPanel />"],
+  ["قصص الأنبياء بالصلصال", "<ProphetGenerator />"],
+  ["قصص الأطفال", "<KidsGenerator />"],
+  ["الحملات", "<PromoGenerator />"],
+]) {
+  if (!studioPage.includes(`label: "${label}"`)) failures.push(`specialized video generator missing a studio tab: ${label}`);
+  if (!studioPage.includes(component)) failures.push(`specialized video generator tab renders nothing: ${label}`);
+}
+const createPanel = read("src/features/admin/video-studio/components/admin-video-studio-client.tsx");
+if (createPanel.includes("<AdvancedVideoGenerators />")) failures.push("specialized video generators must not be folded into the create panel");
 const approvalService = read("src/features/videos/services/video-publish-approval.ts");
 const kidsVideoPublication = read("src/features/videos/services/kids-video-publication.ts");
 const adminVideoRequestsClient = read("src/features/admin/video-requests/components/admin-video-requests-client.tsx");

@@ -672,3 +672,107 @@ export function isVideoQueueItemApprovedForPublishing(input: {
 }): boolean {
   return inspectVideoQueueItemExternalApproval(input).approved;
 }
+
+/**
+ * Merge a re-render's fresh fields over a published catalog row's metadata, and refuse the merge
+ * if the row would end up describing two different masters or a stale approval.
+ *
+ * This exists because the catalog document carries two master fields (`videoUrl` and
+ * `generatedVideoUrl`) and an approval fingerprint, and on 2026-12-13 a re-render refreshed one of
+ * the three: the catalog said `v1797114907` while the request said `v1797160672`, and the publish
+ * then failed its own approval gate with "The catalog automated QA snapshot does not match the
+ * current generation request." The video was correct; the row vouching for it was not.
+ *
+ * The check is inside the merge rather than beside it, so a caller cannot refresh the master and
+ * forget the fingerprint without throwing at the render instead of at the publish.
+ */
+export function mergePublishedCatalogRefresh(input: {
+  existingMetadata: Record<string, unknown> | null;
+  refreshed: Record<string, unknown>;
+}): Record<string, unknown> {
+  const merged = { ...(input.existingMetadata ?? {}), ...input.refreshed };
+  const videoUrl = typeof merged.videoUrl === "string" ? merged.videoUrl.trim() : "";
+  const generatedVideoUrl = typeof merged.generatedVideoUrl === "string" ? merged.generatedVideoUrl.trim() : "";
+  if (!videoUrl) throw new Error("Published catalog refresh would leave the row without a master URL.");
+  if (generatedVideoUrl !== videoUrl) {
+    throw new Error(
+      "Published catalog refresh left two masters on one row: videoUrl " + videoUrl +
+        " and generatedVideoUrl " + generatedVideoUrl +
+        ". Both must name the file this render produced.",
+    );
+  }
+  const snapshotHash = typeof merged.approvalSnapshotHash === "string" ? merged.approvalSnapshotHash.trim() : "";
+  const refreshedSnapshotHash =
+    typeof input.refreshed.approvalSnapshotHash === "string" ? input.refreshed.approvalSnapshotHash.trim() : "";
+  if (!snapshotHash || snapshotHash !== refreshedSnapshotHash) {
+    throw new Error(
+      "Published catalog refresh would keep a stale approval fingerprint: the row would carry " +
+        (snapshotHash || "none") + " while this render produced " + (refreshedSnapshotHash || "none") + ".",
+    );
+  }
+  return merged;
+}
+
+/**
+ * The four copies of one artifact, checked in one place before a publish pass.
+ *
+ * The pipeline stores the master and its approval in the generation request, in two fields of the
+ * published catalog row, and in the social queue row. Each of the four has been wrong separately
+ * on 2026-12-13. A publish reads whichever one its code path happens to select, so the only safe
+ * precondition is that all four agree.
+ */
+export function assertPublishRowsAgree(input: {
+  queueVideoUrl: string | null;
+  requestVideoUrl: string | null;
+  catalogVideoUrl: string | null;
+  catalogGeneratedVideoUrl: string | null;
+  requestSnapshotHash: string | null;
+  catalogSnapshotHash: string | null;
+  requestQaStatus?: string | null;
+  queueQaStatus?: string | null;
+}): void {
+  const normalize = (value: string | null | undefined) => (typeof value === "string" ? value.trim() : "");
+  const masters = {
+    queue: normalize(input.queueVideoUrl),
+    request: normalize(input.requestVideoUrl),
+    catalog: normalize(input.catalogVideoUrl),
+    catalogGenerated: normalize(input.catalogGeneratedVideoUrl),
+  };
+  const missing = Object.entries(masters).filter(([, value]) => !value).map(([key]) => key);
+  if (missing.length > 0) {
+    throw new Error(
+      "Refusing to publish: the master URL is missing from " + missing.join(", ") +
+        ". Four copies of one artifact, and a publish that reads an empty one goes out wrong.",
+    );
+  }
+  const distinct = new Set(Object.values(masters));
+  if (distinct.size !== 1) {
+    throw new Error(
+      "Refusing to publish: the master URL disagrees across rows — " +
+        Object.entries(masters).map(([key, value]) => key + "=" + value).join(", ") +
+        ". Refresh the catalog row from the render before publishing it.",
+    );
+  }
+  const requestHash = normalize(input.requestSnapshotHash);
+  const catalogHash = normalize(input.catalogSnapshotHash);
+  if (!requestHash || requestHash !== catalogHash) {
+    throw new Error(
+      "Refusing to publish: the approval fingerprint disagrees — request=" + (requestHash || "none") +
+        " catalog=" + (catalogHash || "none") + ". The catalog is describing a different render.",
+    );
+  }
+  // The QA verdict is copied onto the queue row at enqueue time and nothing refreshes it, so a
+  // re-render leaves the queue row vouching for a render that no longer exists. On 2026-12-13
+  // queue row a194a874 carried a 07:04 "passed" verdict for five and a half hours after its
+  // re-render had failed rights and visuals, and it did no harm only because the publisher
+  // happened to read the request row instead. That is an implementation detail, not a guard, so
+  // the disagreement is refused here rather than left to which row a code path selects.
+  const requestQa = normalize(input.requestQaStatus).toLowerCase();
+  const queueQa = normalize(input.queueQaStatus).toLowerCase();
+  if (requestQa && queueQa && requestQa !== queueQa) {
+    throw new Error(
+      "Refusing to publish: the QA verdict disagrees — request=" + requestQa + " queue=" + queueQa +
+        ". The queue row is describing an earlier render; refresh it from the request before publishing.",
+    );
+  }
+}

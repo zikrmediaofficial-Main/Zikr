@@ -2,6 +2,8 @@ import { getCurrentKidsGameProgress } from "@/features/kids/services/games";
 import { requireSupabaseAuth } from "@/lib/supabase/guard";
 import { NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const unavailable = requireSupabaseAuth();
   if (unavailable) return unavailable;

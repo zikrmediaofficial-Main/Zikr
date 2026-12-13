@@ -43,7 +43,10 @@ for (const field of ["seriesId:", "seriesTitle:", "seasonNumber:", "episodeNumbe
 }
 
 const router = read("src/features/videos/providers/provider-router.ts");
-if (!router.includes('!["hf_ltx_fast", "hf_wan", "template", "clip_library"].includes(name)')) failures.push("free-only mode must reject potentially billable/custom providers");
+// Free-only mode must still refuse anything that could bill, and the two Hugging
+// Face routes are retired, so the allowlist is the two that never cost anything.
+if (!router.includes('!["template", "clip_library"].includes(name)')) failures.push("free-only mode must reject potentially billable/custom providers");
+if (router.includes("hf_ltx_fast") || router.includes("hf_wan")) failures.push("a retired Hugging Face provider is back in the router's route list");
 if (!router.includes('if (name === "clip_library" && !config.clipLibraryEnabled) continue;')) failures.push("manual clip library must remain explicitly disabled until its feature flag is enabled");
 if (!router.includes("templateAttempted")) failures.push("local FFmpeg fallback must remain available");
 
@@ -54,8 +57,14 @@ if (!config.includes("isVideoAiPlanningEnabled") ||
     !config.includes("env.GEMINI_API_KEY?.trim()")) {
   failures.push("Gemini editorial planning must require the explicit AI switch, non-free mode, and a non-empty server key");
 }
-if (!worker.includes("return isVideoAiPlanningEnabled();")) {
-  failures.push("video worker must use the shared Gemini planning opt-in policy");
+// The worker plans without a model now, so there is no opt-in to honour. The
+// contract is the inverse: no model endpoint and no API key may appear in it, and
+// the Kids personal-data guard must survive on the plan it writes.
+if (worker.includes("isVideoAiPlanningEnabled") || worker.includes("GEMINI_API_KEY") || worker.includes("generativelanguage.googleapis.com")) {
+  failures.push("video worker must plan without a model: no opt-in policy, no model endpoint and no API key");
+}
+if (!worker.includes("containsKidsPersonalDataSolicitation(reflection)")) {
+  failures.push("video worker must keep the Kids personal-data guard on the plan it writes");
 }
 
 const curated = read("src/features/videos/data/curated-content.ts");
@@ -91,7 +100,14 @@ for (const name of ["kids-garden","kids-nature","kids-neighborhood","kids-worksh
 const pkg = JSON.parse(read("package.json"));
 if (!pkg.scripts["kids:video:check"]?.includes("scripts/tests/kids-video-series.test.ts")) failures.push("kids:video:check must run the episode test");
 if (!pkg.scripts["kids:video:check"]?.includes("scripts/verify-kids-video-factory.mjs")) failures.push("kids:video:check must run integration validation");
-if (!pkg.scripts.test?.includes("kids-video-series.test.ts")) failures.push("standard tests must include Kids Video Factory");
+// The rule, not the literal chain: the standard suite is discovered from scripts/tests, so the
+// episode test runs as long as the runner covers that directory and the file is in it. Pinning
+// the chain text here broke the moment the suite stopped being an enumerated list.
+const { plan } = await import("./run-tests.mjs");
+const plannedTests = plan().map((entry) => entry.label).join(" ");
+if (!plannedTests.includes("scripts/tests/kids-video-series.test.ts")) {
+  failures.push("standard tests must include Kids Video Factory");
+}
 if (!pkg.scripts["verify:pr"]?.includes("pnpm kids:video:check")) failures.push("PR verification must include Kids Video Factory");
 if (!pkg.scripts.verify?.includes("pnpm kids:video:check")) failures.push("full verification must include Kids Video Factory");
 

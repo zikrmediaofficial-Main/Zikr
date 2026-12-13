@@ -11,7 +11,7 @@ type Template = {
 type Version = {
   id: string; template_id: string; version: number; config: {
     assetKey?: string; defaultFormat?: "vertical" | "horizontal"; motion?: "slow" | "fade";
-    fontPreset?: "auto" | "naskh" | "sans";
+    fontPreset?: "auto" | "naskh" | "sans" | "uthmani";
     palette?: "template" | "gold" | "emerald" | "monochrome";
     safeArea?: "standard" | "wide";
     captionStyle?: "classic" | "minimal" | "boxed";
@@ -119,7 +119,7 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
   const [assetKey, setAssetKey] = useState("calm");
   const [defaultFormat, setDefaultFormat] = useState<"vertical" | "horizontal">("vertical");
   const [motion, setMotion] = useState<"slow" | "fade">("slow");
-  const [fontPreset, setFontPreset] = useState<"auto" | "naskh" | "sans">("auto");
+  const [fontPreset, setFontPreset] = useState<"auto" | "naskh" | "sans" | "uthmani">("auto");
   const [palette, setPalette] = useState<"template" | "gold" | "emerald" | "monochrome">("template");
   const [safeArea, setSafeArea] = useState<"standard" | "wide">("standard");
   const [captionStyle, setCaptionStyle] = useState<"classic" | "minimal" | "boxed">("classic");
@@ -173,7 +173,11 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
     setAssetKey(configAsset && availableAssets.includes(configAsset) ? configAsset : selectedTemplate.asset_key);
     setDefaultFormat(active?.config?.defaultFormat === "horizontal" ? "horizontal" : "vertical");
     setMotion(active?.config?.motion === "fade" ? "fade" : "slow");
-    setFontPreset(active?.config?.fontPreset === "naskh" || active?.config?.fontPreset === "sans" ? active.config.fontPreset : "auto");
+    setFontPreset(
+      active?.config?.fontPreset === "naskh" || active?.config?.fontPreset === "sans" || active?.config?.fontPreset === "uthmani"
+        ? active.config.fontPreset
+        : "auto",
+    );
     setPalette(active?.config?.palette === "gold" || active?.config?.palette === "emerald" || active?.config?.palette === "monochrome" ? active.config.palette : "template");
     setSafeArea(active?.config?.safeArea === "wide" ? "wide" : "standard");
     setCaptionStyle(active?.config?.captionStyle === "minimal" || active?.config?.captionStyle === "boxed" ? active.config.captionStyle : "classic");
@@ -241,16 +245,16 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
   return (
     <div className="space-y-8" dir={direction}>
       <header className="space-y-2">
-        <p className="text-xs tracking-[0.2em] text-brand-cream/35">VIDEO FACTORY / VERSIONED TEMPLATE STUDIO</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">VIDEO FACTORY / VERSIONED TEMPLATE STUDIO</p>
         <h1 className="text-3xl font-bold text-brand-gold">{t("استوديو قوالب الفيديو", "Video Template Studio")}</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/60">
           {t("كل تعديل ينشئ إصدارًا جديدًا غير قابل للتعديل. المعاينة تُنفذ بمحرك الفيديو الفعلي وتُحفظ كطلب داخلي مع تعطيل النشر الاجتماعي، ولا يصبح الإصدار نشطًا إلا بعد مراجعة مسؤول آخر.", "Every change creates an immutable version. Previews use the production video renderer and remain internal with social publishing disabled. A version becomes active only after an independent administrator review.")}
         </p>
       </header>
 
-      {message && <p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-emerald-200">{message}</p>}
-      {warning && <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-amber-100">{warning}</p>}
-      {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-red-200">{error}</p>}
+      {message && <p role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-sm text-brand-cream/85">{message}</p>}
+      {warning && <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm text-brand-cream/85">{warning}</p>}
+      {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/5 p-3 text-sm text-brand-cream/85">{error}</p>}
 
       <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.75fr)]">
         <div className="rounded-2xl border border-brand-gold/15 bg-black/15 p-5">
@@ -294,6 +298,7 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
                     <option value="auto">{t("تلقائي حسب الجمهور", "Automatic for audience")}</option>
                     <option value="naskh">{t("نسخ واضح", "Readable Naskh")}</option>
                     <option value="sans">{t("Sans حديث", "Modern sans-serif")}</option>
+                    <option value="uthmani">{t("عثماني (لآيات القرآن)", "Uthmani (for Quran verses)")}</option>
                   </select>
                 </label>
                 <label className="block text-sm text-brand-cream/75">
@@ -426,7 +431,7 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
                 {preview.video_url ? (
                   <video className="w-full rounded-xl bg-black" controls playsInline preload="metadata" src={preview.video_url} />
                 ) : <p className="text-xs text-brand-cream/45">{preview.error_message || t("المعاينة قيد التجهيز. حدّث القائمة لاحقًا.", "The preview is being prepared. Refresh the list shortly.")}</p>}
-                <p className="text-[10px] text-brand-cream/30" dir="ltr">{preview.id}</p>
+                <p className="text-[10px] text-ink-faint" dir="ltr">{preview.id}</p>
               </article>
             ))}
           </div>

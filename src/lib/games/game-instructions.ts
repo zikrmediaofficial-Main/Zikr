@@ -14,13 +14,13 @@ const GUIDES: Record<GameId, GuideRecord> = {
   "letter-lab": {
     title: ["مختبر الحروف", "Arabic Letter Lab"],
     intro: [
-      "تعرّف على الحرف الظاهر واختر البطاقة المطابقة.",
-      "Recognize the letter shown and choose the matching card.",
+      "احفظ الحرف في لمحة ثم اعثر عليه بين البطاقات.",
+      "Remember the letter from a brief glimpse, then find it among the cards.",
     ],
     steps: [
-      ["انظر إلى الحرف الكبير.", "Look at the large target letter."],
-      ["انطق الحرف بصوتك.", "Say the letter aloud."],
-      ["اختر البطاقة المطابقة.", "Choose the matching card."],
+      ["انظر إلى الحرف قبل أن يختفي.", "Watch the letter before it hides."],
+      ["احفظ شكله في ذاكرتك.", "Keep its shape in your memory."],
+      ["اعثر عليه بين البطاقات.", "Find it among the cards."],
     ],
     touch: [
       "المس البطاقة التي تحمل الحرف نفسه.",

@@ -35,13 +35,26 @@ if (!adminHealth.includes("getAdminSettings") || !adminHealth.includes("video_au
 if (!workflow.includes("VIDEO_PROVIDER_ORDER")) {
   throw new Error("Workflow must preserve the canonical provider priority contract");
 }
-const internalGenerationMode =
-  workflow.includes('VIDEO_AI_ENABLED: "true"') &&
-  workflow.includes('HF_WAN_VIDEO_ENABLED: "true"') &&
-  workflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "true"') &&
+// Two ways to generate, one way to deliver. Either the AI providers are on, or they are
+// explicitly off and the clip library is the source. Both keep the same delivery rule: the
+// automated source-locked QA checklist and the immutable media fingerprint, or nothing is
+// published unattended. The providers were switched off because they produced two requests
+// in ten days; that was never a decision to stop publishing, so the check must not read
+// "AI off" as "delivery off".
+const providerOrderPinned =
   workflow.includes('VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"') &&
   workflow.includes('CLIP_LIBRARY_ENABLED: "true"') &&
   workflow.includes('BACKGROUND_JOB_TARGET: "videos"');
+const aiGenerationMode =
+  workflow.includes('VIDEO_AI_ENABLED: "true"') &&
+  workflow.includes('HF_WAN_VIDEO_ENABLED: "true"') &&
+  workflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "true"');
+const clipLibraryGenerationMode =
+  workflow.includes('VIDEO_AI_ENABLED: "false"') &&
+  workflow.includes('HF_WAN_VIDEO_ENABLED: "false"') &&
+  workflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "false"');
+const internalGenerationMode =
+  providerOrderPinned && (aiGenerationMode || clipLibraryGenerationMode);
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
 const approval = readFileSync("src/features/videos/services/video-publish-approval.ts", "utf8");
 // Rendering stays separate. External delivery is unattended only after all five automated
@@ -54,7 +67,7 @@ if (!internalGenerationMode ||
     !worker.includes("automatedQa.status !== \"passed\"") ||
     !approval.includes("AUTOMATED_VIDEO_QA_VERSION") ||
     !approval.includes("buildVideoApprovalSnapshotHash")) {
-  throw new Error("Video worker must use automatic source-locked QA before enabling unattended delivery");
+  throw new Error("Video worker must use automatic source-locked QA before enabling unattended delivery, and must declare either the AI providers or the clip library as its generation source");
 }
 if ((process.env.VERIFY_VIDEO_RUNTIME_TOOLS ?? "false").toLowerCase() === "true") {
   execFileSync("ffprobe", ["-version"], { stdio: "ignore" });

@@ -16,6 +16,9 @@ import { getGoodDeedsRules } from "@/lib/games/good-deeds";
 import { getMosqueCleanupRules } from "@/lib/games/mosque-cleanup";
 import { getZikrColoringRules, getZikrColoringSheetIndex } from "@/lib/games/zikr-coloring";
 import { getKidsLevelMeta, KIDS_LEVEL_COUNT } from "@/lib/games/kids-level-system";
+import { getLevelPressure } from "@/lib/games/level-pressure";
+import { LevelRetryCard } from "@/features/kids/components/games/level-retry-card";
+import { ScarcityMeter } from "@/features/kids/components/games/scarcity-meter";
 import { accumulateGameLevel, createGameRunTotals } from "@/lib/games/run-stats";
 import { seededShuffle } from "@/lib/games/gameplay-helpers";
 import { KidsGameWorld } from "@/features/kids/components/games/kids-game-visuals";
@@ -177,6 +180,10 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
   const [selected, setSelected] = useState<string | null>(null);
   const [placed, setPlaced] = useState<Record<string, string>>({});
   const [mistakes, setMistakes] = useState(0);
+  const [levelFailed, setLevelFailed] = useState(false);
+  // The clock carries the level it belongs to, so a new level cannot inherit a
+  // spent clock and fail on its first frame.
+  const [clock, setClock] = useState<{ level: number; left: number }>({ level: -1, left: 0 });
   const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-an-item-then-select-its-matching-zo"));
   const advancingRef = useRef(false);
   const runTotalsRef = useRef(createGameRunTotals());
@@ -187,12 +194,50 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
     setLevelIndex(0);
   }, [difficulty, restartToken]);
   const rules = getMosqueCleanupRules(difficulty, levelIndex);
+  const pressure = getLevelPressure("mosque-cleanup", difficulty, levelIndex);
   const meta = getKidsLevelMeta("mosque-cleanup", difficulty, levelIndex);
-  const items = useMemo(() => seededShuffle(CLEANUP_ITEMS, "cleanup:" + meta.seed).slice(0, rules.itemCount), [meta.seed, rules.itemCount]);
+  // The room fills with more to sort as the levels climb, and there is less time
+  // to sort it. Both come from the same curve, so level 30 is a different job.
+  const itemCount = Math.max(3, Math.min(CLEANUP_ITEMS.length, pressure.goal ?? rules.itemCount));
+  const levelSeconds = Math.max(20, Math.round(pressure.allowance ?? 60));
+  const secondsLeft = clock.level === levelIndex ? clock.left : levelSeconds;
+  const items = useMemo(() => seededShuffle(CLEANUP_ITEMS, "cleanup:" + meta.seed).slice(0, itemCount), [meta.seed, itemCount]);
   const complete = Object.keys(placed).length === items.length;
   const score = Math.max(0, Object.keys(placed).length * 170 - mistakes * rules.mistakePenalty);
 
-  useEffect(() => { setSelected(null); setPlaced({}); setMistakes(0); setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr); levelResetPendingRef.current = true; advancingRef.current = false; }, [difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, restartToken]);
+  useEffect(() => { setSelected(null); setPlaced({}); setMistakes(0); setLevelFailed(false); setClock({ level: levelIndex, left: levelSeconds }); setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr); levelResetPendingRef.current = true; advancingRef.current = false; }, [difficulty, levelIndex, levelSeconds, meta.subtitleAr, meta.subtitleEn, restartToken]);
+
+  // The room fills while the child sorts: the level's clock is the level.
+  useEffect(() => {
+    if (paused || complete || levelFailed) return;
+    const timer = window.setInterval(() => {
+      setClock(current => ({
+        level: levelIndex,
+        left: Math.max(0, (current.level === levelIndex ? current.left : levelSeconds) - 1),
+      }));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [complete, levelFailed, levelIndex, levelSeconds, paused]);
+
+  useEffect(() => {
+    if (clock.level !== levelIndex || clock.left > 0) return;
+    if (paused || complete || levelFailed) return;
+    setLevelFailed(true);
+    onSound("miss");
+    setFeedback(isEnglish
+      ? "The room is full again. Nothing you sorted is lost: start this room over and finish it faster."
+      : "امتلأت الغرفة من جديد. لم يضع ما رتبته: ابدأ هذه الغرفة من أولها وأنهها أسرع.");
+  }, [clock, complete, isEnglish, levelFailed, levelIndex, onSound, paused]);
+
+  const retryLevel = () => {
+    setSelected(null);
+    setPlaced({});
+    setMistakes(0);
+    setLevelFailed(false);
+    setClock({ level: levelIndex, left: levelSeconds });
+    setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr);
+    onSound("move");
+  };
   useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-an-item-then-select-its-matching-zo")); }, [isEnglish]);
 
   useEffect(() => {
@@ -221,7 +266,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
   }, [complete, levelIndex, mistakes, onHud, onResult, onSound, placed, rules.completionBonus, scheduleTimeout, score]);
 
   const place = (zone: CleanupZone) => {
-    if (paused || !selected || placed[selected]) return;
+    if (paused || levelFailed || !selected || placed[selected]) return;
     const item = items.find(value => value.id === selected);
     if (!item) return;
     if (item.target !== zone.id) { setMistakes(value => value + 1); onSound("miss"); setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.this-item-belongs-in-a-different-area")); return; }
@@ -240,15 +285,28 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: score, tone: "text-brand-gold" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: Object.keys(placed).length + "/" + items.length, tone: "text-brand-emerald" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.mistakes"), value: mistakes, tone: "text-rose-100" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.streak"), value: Math.max(0, Object.keys(placed).length - mistakes), tone: "text-violet-200" },
+        { label: isEnglish ? "Time left" : "الوقت المتبقي", value: secondsLeft, tone: secondsLeft <= 10 ? "text-rose-200" : "text-violet-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-sky-200" },
       ]} /></div>
+      {levelFailed && (
+        <LevelRetryCard
+          title={isEnglish ? "The room filled up" : "امتلأت الغرفة"}
+          message={isEnglish
+            ? "Sorting takes a little longer than the room allows. Try this room again and start with the items you know."
+            : "الترتيب أخذ وقتًا أطول مما تسمح به الغرفة. جرّب هذه الغرفة مرة أخرى وابدأ بالعناصر التي تعرفها."}
+          spent={isEnglish ? "Sorted: " + Object.keys(placed).length + " of " + items.length + " in " + levelSeconds + " seconds" : "رتبت: " + formatGameNumber(Object.keys(placed).length) + " من " + formatGameNumber(items.length) + " في " + formatGameNumber(levelSeconds) + " ثانية"}
+          retryLabel={isEnglish ? "Sort this room again" : "رتّب هذه الغرفة مرة أخرى"}
+          onRetry={retryLevel}
+          paused={paused}
+        />
+      )}
+      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="clock" total={levelSeconds} remaining={Math.max(0, secondsLeft)} label={isEnglish ? "The room fills in" : "تمتلئ الغرفة بعد"}  isEnglish={isEnglish} /></div>
       <div className="mx-4 mt-4 grid gap-4 sm:mx-6 lg:grid-cols-[1fr_.9fr]">
         <div className="relative min-h-[420px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#092027] p-4 sm:p-5"><RoomScene theme={getRoomTheme(levelIndex)} total={items.length} placed={Object.keys(placed).length} /><div className="relative z-10"><div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-black tracking-[0.18em] text-[#6a4a12]">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.items")}</p><p className="mt-1 text-sm font-bold text-[#3a2a12]">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-an-item-then-choose-its-area")}</p></div><KidCharacter variant="helper" state="help" size={66} /></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {remaining.map(item => <button key={item.id} type="button" draggable={!paused} onDragStart={() => setSelected(item.id)} onClick={() => setSelected(item.id)} disabled={paused} className={["min-h-28 rounded-2xl border p-3 text-center transition", selected === item.id ? "border-brand-gold bg-[#fff3c4]/95 -translate-y-1 text-[#3a2a12]" : "border-black/20 bg-[#fffaf0]/90 text-[#3a2a12] shadow-[0_4px_0_rgba(0,0,0,.2)] hover:border-brand-gold"].join(" ")}><div className="text-3xl">{item.icon}</div><p className="mt-2 text-xs font-bold text-[#3a2a12]">{isEnglish ? item.nameEn : item.name}</p></button>)}
+          {remaining.map(item => <button key={item.id} type="button" draggable={!paused} onDragStart={() => setSelected(item.id)} onClick={() => setSelected(item.id)} disabled={paused || levelFailed} className={["min-h-28 rounded-2xl border p-3 text-center transition", selected === item.id ? "border-brand-gold bg-[#fff3c4]/95 -translate-y-1 text-[#3a2a12]" : "border-black/20 bg-[#fffaf0]/90 text-[#3a2a12] shadow-[0_4px_0_rgba(0,0,0,.2)] hover:border-brand-gold"].join(" ")}><div className="text-3xl">{item.icon}</div><p className="mt-2 text-xs font-bold text-[#3a2a12]">{isEnglish ? item.nameEn : item.name}</p></button>)}
         </div></div></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-          {CLEANUP_ZONES.map(zone => <button key={zone.id} type="button" onDrop={(event) => { event.preventDefault(); place(zone); }} onDragOver={(event) => event.preventDefault()} onClick={() => place(zone)} disabled={paused || !selected} className={"group min-h-28 rounded-[1.7rem] border border-white/10 bg-black/20 p-4 " + (isEnglish ? "text-left" : "text-right") + " transition hover:border-brand-gold/40 disabled:opacity-50"}><div className="flex items-center justify-between"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-brand-gold/15 bg-brand-gold/5 text-2xl">{zone.icon}</div><span className="text-xs text-brand-cream/40">{items.filter(item => placed[item.id] === zone.id).length} {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.items")}</span></div><h4 className="mt-3 font-black text-brand-cream">{isEnglish ? zone.titleEn : zone.title}</h4><p className="mt-1 text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.tap-or-drag-an-item-to-this-area")}</p></button>)}
+          {CLEANUP_ZONES.map(zone => <button key={zone.id} type="button" onDrop={(event) => { event.preventDefault(); place(zone); }} onDragOver={(event) => event.preventDefault()} onClick={() => place(zone)} disabled={paused || levelFailed || !selected} className={"group min-h-28 rounded-[1.7rem] border border-white/10 bg-black/20 p-4 " + (isEnglish ? "text-left" : "text-right") + " transition hover:border-brand-gold/40 disabled:opacity-50"}><div className="flex items-center justify-between"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-brand-gold/15 bg-brand-gold/5 text-2xl">{zone.icon}</div><span className="text-xs text-brand-cream/40">{items.filter(item => placed[item.id] === zone.id).length} {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.items")}</span></div><h4 className="mt-3 font-black text-brand-cream">{isEnglish ? zone.titleEn : zone.title}</h4><p className="mt-1 text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.tap-or-drag-an-item-to-this-area")}</p></button>)}
         </div>
       </div>
       <GameToast tone={complete && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>

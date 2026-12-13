@@ -386,7 +386,7 @@ export function resolveVideoComposition(input: {
   width: number;
   height: number;
   template?: {
-    fontPreset?: "auto" | "naskh" | "sans";
+    fontPreset?: "auto" | "naskh" | "sans" | "uthmani";
     palette?: "template" | "gold" | "emerald" | "monochrome";
     safeArea?: "standard" | "wide";
     captionStyle?: "classic" | "minimal" | "boxed";
@@ -499,9 +499,20 @@ export function resolveVideoComposition(input: {
           ? 0.00024
           : 0.00012 + stableIndex(`${input.seed}:zoom`, 5) * 0.000022;
   const fontPreset = template.fontPreset ?? "auto";
-  const fontFamily = fontPreset === "naskh" || (fontPreset === "auto" && input.audience !== "kids")
-    ? "Noto Naskh Arabic"
-    : "Noto Sans Arabic";
+  // Quran captions carry Uthmani orthography: alef wasla, small high marks, waqf
+  // signs. This used to default to Scheherazade New on the belief that Noto Naskh
+  // lacked those marks. On 2026-12-13 the vendored Scheherazade file was proved to
+  // draw notdef boxes for the whole of 2:255 through libass, while the vendored Noto
+  // Naskh drew the same verse with its alef wasla and small high marks intact. So the
+  // default is Naskh, the broken file is gone, and the family is no longer chosen by a
+  // comment: scripts/tests/caption-font-renders.test.mjs renders one frame per family
+  // and fails if the ink is boxes. An explicit sans request still wins, and kids keep sans.
+  const fontFamily =
+    fontPreset === "uthmani" || (fontPreset === "auto" && preset.key === "quran" && input.audience !== "kids")
+      ? "Noto Naskh Arabic"
+      : fontPreset === "sans" || (fontPreset === "auto" && input.audience === "kids")
+        ? "Noto Sans Arabic"
+        : "Noto Naskh Arabic";
 
   return {
     ...preset,

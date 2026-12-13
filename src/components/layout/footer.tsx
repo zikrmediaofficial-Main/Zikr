@@ -10,7 +10,7 @@ import { BookOpen, Scroll, Star } from "lucide-react";
 
 const FACEBOOK_PAGE_URL = "https://www.facebook.com/zikrmediaofficial1";
 const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@zikrmediaofficial";
-const APP_VERSION = "1.1.22";
+const APP_VERSION = "1.1.23";
 
 type FooterSocialLinks = {
   facebookPageUrl?: string | null;
@@ -48,19 +48,20 @@ const sectionLinks = [
   "/prophets",
   "/scholars",
   "/audio",
+  "/tawasheeh",
   "/occasions",
   "/ramadan",
   "/kids",
   "/sections",
-].map((href) =>
-  href === "/sections"
-    ? { href, ar: "دليل الأقسام", en: "All sections" }
-    : catalogLink(href),
-);
+].map((href) => {
+  if (href === "/sections") return { href, ar: "دليل الأقسام", en: "All sections" };
+  if (href === "/ramadan") return { href, ar: "رمضان", en: "Ramadan" };
+  return catalogLink(href);
+});
 
 const toolLinks = [
   "/prayer-times",
-  "/memorization",
+  "/wird",
   "/spiritual-ai",
   "/search",
   "/offline-library",
@@ -69,6 +70,8 @@ const toolLinks = [
 
 const supportLinks: FooterLink[] = [
   { href: "/about", ar: "عن المنصة", en: "About ZIKR" },
+  { href: "/about/founder", ar: "عن المؤسس", en: "About the founder" },
+  { href: "/knowledge", ar: "المنهجية", en: "Methodology" },
   { href: "/platform", ar: "دليل الاستخدام", en: "Platform guide" },
   { href: "/faq", ar: "الأسئلة الشائعة", en: "Frequently asked questions" },
   { href: "/contact", ar: "تواصل معنا", en: "Contact us" },

@@ -42,6 +42,14 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+// A database that accepts the connection and then says nothing used to hold the
+// request open until the platform killed it: on 2026-12-12 the REST API answered
+// nothing at all, and /ramadan waited past sixty seconds on every attempt and was
+// still waiting when the deploy sweep gave up. Eight seconds is longer than any
+// healthy read of this catalogue and far shorter than a page budget, so a silent
+// database now fails the read and the page renders its empty state instead.
+const ADMIN_FETCH_TIMEOUT_MS = 8_000;
+
 export function createAdminClient() {
   const { url, serviceKey } = getSupabaseConfig();
   if (!serviceKey) {
@@ -52,6 +60,15 @@ export function createAdminClient() {
   return createServerClient(url, serviceKey, {
     cookies: { getAll: () => [], setAll: () => {} },
     auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+        fetch(input, {
+          ...init,
+          signal: init?.signal
+            ? AbortSignal.any([init.signal, AbortSignal.timeout(ADMIN_FETCH_TIMEOUT_MS)])
+            : AbortSignal.timeout(ADMIN_FETCH_TIMEOUT_MS),
+        }),
+    },
   });
 }
 
@@ -163,10 +180,14 @@ async function restRequest<T>(
     );
   }
 
-  // Bound the default lifetime of GET/HEAD requests. The previous 30s timeout
-  // with 4 retries could keep a single page request alive for roughly 150s per
-  // lookup when Supabase returned repeated 504s, which is unsafe on Vercel.
-  const { timeoutMs = 12000, retries, ...fetchInit } = init ?? {};
+  // A request path must not outlive the reader's patience. The previous default
+  // was 12s with one retry, so a single uncached page could spend 24s (36s at the
+  // retry cap) waiting on a slow database, which is what produced the Cloudflare
+  // 1102s. The worst measured read on this database is 1.28s as anon, so 5s with
+  // no retry is generous for a read on a request path. Background work that can
+  // afford to wait passes its own numbers explicitly; see
+  // scripts/tests/supabase-request-budget.test.mjs, which fails when it does not.
+  const { timeoutMs = 5000, retries, ...fetchInit } = init ?? {};
   const method = (fetchInit.method ?? "GET").toUpperCase();
   const retryableMethod = method === "GET" || method === "HEAD";
   const retryCount = retryableMethod
@@ -174,7 +195,7 @@ async function restRequest<T>(
         2,
         Math.max(
           0,
-          Number.isFinite(retries) ? Math.floor(retries as number) : 1
+          Number.isFinite(retries) ? Math.floor(retries as number) : 0
         )
       )
     : 0;

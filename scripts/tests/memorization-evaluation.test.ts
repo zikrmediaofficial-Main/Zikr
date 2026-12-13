@@ -87,9 +87,9 @@ assert.equal(getTrustedClientAddress(null, "198.51.100.1, 10.0.0.1"), "10.0.0.1"
 assert.equal(getTrustedClientAddress(null, null), "unknown");
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
-const actionSource = read("src/app/(ar)/memorization/actions.ts");
-const recorderSource = read("src/app/(ar)/memorization/voice-recorder.tsx");
-const pageSource = read("src/app/(ar)/memorization/page.tsx");
+const actionSource = read("src/app/(ar)/wird/memorization/actions.ts");
+const recorderSource = read("src/app/(ar)/wird/memorization/voice-recorder.tsx");
+const pageSource = read("src/app/(ar)/wird/memorization/page.tsx");
 
 assert.ok(actionSource.includes("audioFile.size > MAX_MEMORIZATION_AUDIO_BYTES"));
 assert.ok(actionSource.includes("hasMemorizationAudioSignature(audioMimeType, audioBytes)"));

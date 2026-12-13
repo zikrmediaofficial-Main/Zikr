@@ -4,8 +4,10 @@ import { SITE_CATALOG } from "@/lib/navigation/catalog";
 import { SectionLanding } from "@/features/sections/components/section-landing";
 import { getRequestLocale } from "@/lib/i18n/server";
 
-// One page per section, prerendered like the rest of the public pages: the
-// section list only changes when the catalogue changes.
+// One prerendered page per catalogue group. SectionLanding also reads the
+// database-backed visibility and ordering settings. Do not publish these as
+// frozen static assets: the admin save revalidates the settings tag, but does
+// not trigger a deployment or verify the new snapshot.
 export const dynamic = "force-static";
 export const revalidate = false;
 

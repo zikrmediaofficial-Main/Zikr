@@ -2,6 +2,8 @@ import { getCurrentUserNotifications } from '@/features/notifications/services/u
 import { requireSupabaseAuth } from '@/lib/supabase/guard';
 import { NextResponse } from 'next/server';
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const unauthenticated = requireSupabaseAuth();
   if (unauthenticated) return unauthenticated;

@@ -210,6 +210,33 @@ h3 {
   background: rgba(199, 168, 107, 0.4);
 }
 
+/* The studio's tab row scrolls sideways by design, so its scrollbar has to read as
+   a scrollbar. The global one is a black track with a gold thumb, which on the cream
+   admin card looked like a divider drawn too dark. Scoped, thin, in the brand palette,
+   and never hidden: a row that scrolls silently is a row nobody scrolls. */
+.studio-tab-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(199, 168, 107, 0.55) transparent;
+}
+
+.studio-tab-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.studio-tab-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-tab-scroll::-webkit-scrollbar-thumb {
+  background: rgba(199, 168, 107, 0.45);
+  border: 0;
+  border-radius: 999px;
+}
+
+.studio-tab-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(199, 168, 107, 0.7);
+}
+
 /* Selection styling */
 ::selection {
   background-color: rgba(199, 168, 107, 0.3);
@@ -707,15 +734,26 @@ footer {
 }
 
 #main-content [class~="text-brand-cream/50"],
-#main-content [class~="text-brand-cream/45"] {
+#main-content [class~="text-brand-cream/45"],
+#main-content [class~="text-brand-cream/20"] {
   color: rgba(var(--surface-ink), 0.7) !important;
 }
 
+/* /20 was outside this remap, so on paper it kept the global #d8d2c4 rule and
+   measured 1.28:1: the "last refreshed" line at the foot of the admin dashboard
+   was invisible rather than faint. It joins the 70% tier because the 62% tier
+   measures 4.46:1 on paper, still under AA. */
+
+/* 66%, not 62%. This is the muted body tier: 4.46:1 on paper and 4.22:1 on the
+   admin's tinted card, both under the 4.5 floor, in 443 places of which 39 are
+   outside the admin. At 66% the same ink measures 5.05:1 on paper and 4.72:1 on
+   the card. Four points of opacity is not a visible change; it is the
+   difference between passing and not. */
 #main-content [class~="text-brand-cream/40"],
 #main-content [class~="text-brand-cream/35"],
 #main-content [class~="text-brand-cream/30"],
 #main-content [class~="text-brand-cream/25"] {
-  color: rgba(var(--surface-ink), 0.62) !important;
+  color: rgba(var(--surface-ink), 0.66) !important;
 }
 
 /* Gold: the decorative gold is too light for paper, so text uses deep gold. */
@@ -733,6 +771,10 @@ footer {
   color: rgb(var(--surface-gold));
 }
 
+#main-content [class~="text-brand-gold/35"],
+#main-content [class~="text-brand-gold/30"],
+#main-content [class~="text-brand-gold/25"],
+#main-content [class~="text-brand-gold/20"],
 #main-content [class~="text-brand-gold/90"],
 #main-content [class~="text-brand-gold/80"],
 #main-content [class~="text-brand-gold/75"],
@@ -745,7 +787,11 @@ footer {
 #main-content [class~="text-brand-gold/40"] {
   /* The lowest alpha that still measures 4.7:1 on the sunk card and 5.4:1 on
      white. At 0.86 the sunk card came to 4.22:1, and the home page link
-     «كيف تعمل ذِكر» measured 3.88:1 before this. */
+     «كيف تعمل ذِكر» measured 3.88:1 before this.
+     The /20 to /35 tiers were left out of this list, so on paper they kept the
+     global #e6d7b3 rule and measured 1.43:1 — the "اقرأ" badge and the section
+     route links on /admin/sections, 81 elements on that screen alone. They join
+     the same 0.9 alpha as the rest of the tier. */
   color: rgba(var(--surface-gold), 0.9) !important;
 }
 
@@ -1114,7 +1160,12 @@ footer {
 
 #main-content .kids-room {
   --surface-ink: 18, 33, 28;
-  --surface-gold: 138, 104, 40;
+  /* Gold as type, one step deeper than the adult pages' 116,85,26: the kids room puts
+     gold labels on pale gold and lilac chips, where the old 138,104,40 measured 3.58:1
+     on the hero eyebrow and 3.93:1 on the journey card. Measured against the surfaces
+     this room actually paints: 6.96:1 on paper, 6.26:1 on the gold chip, 5.19:1 on the
+     lilac card, 5.77:1 on the journey gradient. */
+  --surface-gold: 110, 80, 25;
   --kids-teal: #1f7a63;
   --kids-coral: #c9553f;
   --kids-sun: #b07c1e;
@@ -1273,6 +1324,28 @@ footer {
   font-size: 14px !important;
 }
 
+/*
+ * Do not remove this block to "tidy" the CSS. It is load-bearing.
+ *
+ * The HUD tiles read as roughly 1.1:1 without it: the labels and figures inherit a pale ink
+ * that disappears on the tile ground. That is why the colours here are forced rather than
+ * inherited.
+ *
+ * It is also wider than its own comment claims. These are !important overrides on utility
+ * classes inside a scoped ancestor, so they reach every .kids-hud descendant, not only the
+ * tile the colour was chosen for: on /en/kids the four game category chips render
+ * #1f7a63 over bg-white/90 with backdrop-blur on top of artwork, and measure 4.29, 4.32, 4.35
+ * and 4.35:1 against a 4.5:1 floor for 12px bold text. The chips were fixed with an explicit
+ * ink of their own; the override stayed because the tiles still need it.
+ *
+ * scripts/tests/contrast-tokens.test.ts cannot see this: it checks token pairs, and an
+ * !important override on a utility class inside a scoped ancestor is a composition it does
+ * not model. A guard built for tokens passing is not evidence that a rendered element is
+ * legible.
+ *
+ * The way out is to give the HUD components explicit ink classes and then delete this block,
+ * as its own change with the tiles measured before and after. Not as a tidy-up.
+ */
 #main-content .kids-hud .kids-hud-label {
   color: #1c2f28 !important;
   font-size: 12px !important;
@@ -1319,3 +1392,97 @@ footer {
   color: #f6f0e5 !important;
 }
 
+/* ─────────────────────────────────────────────────────────────────────────
+   لوحة الإدارة — the control panel's surface contract.
+
+   The admin was designed dark: cream type, black washes, gold accents. The
+   «نور» migration remapped those utilities to paper inside #main-content, and
+   the admin renders inside that scope (root-document wraps every route in
+   SiteShell), so its cards became white while its dark-theme type became ink.
+   What the migration does not touch is the plain Tailwind palette the admin
+   also uses for status. Measured against the paper under those cards:
+   amber-100 1.11:1, amber-200 1.25:1, emerald-200 1.28:1, sky-200 1.33:1,
+   red-300 1.90:1. Those numbers are not "faint", they are unreadable, and they
+   are on the queue counts, the connection states and the data-source badges.
+
+   This block gives the admin one status vocabulary and maps the old palette
+   names onto it, so a screen is fixed by the class it already uses instead of
+   by editing a hundred files. Every rule is scoped to .admin-surface, which
+   only the admin layout sets, so nothing here reaches the public site or the
+   kids room.
+   ───────────────────────────────────────────────────────────────────────── */
+
+.admin-surface {
+  --admin-ok: #0b5f46;
+  --admin-warn: #7a4e00;
+  --admin-danger: #992222;
+  --admin-info: #18547c;
+  --admin-muted: #46564f;
+}
+
+/* The sheet the cards sit on. #main-content turns the layout's dark green root
+   into a white page; sunk paper puts the cards back in front of the page and
+   matches the reading surface the rest of the site uses. */
+#main-content .admin-surface {
+  background-color: var(--paper-sunk, #f3ecdd) !important;
+}
+
+/* Status type, measured on --paper: ok 7.17:1, warn 6.74:1, danger 7.54:1,
+   info 7.56:1, muted 7.27:1. */
+.admin-surface [class*="text-emerald-"],
+.admin-surface [class*="text-green-"],
+.admin-surface [class*="text-teal-"],
+.admin-surface [class*="text-lime-"] {
+  color: var(--admin-ok) !important;
+}
+
+.admin-surface [class*="text-amber-"],
+.admin-surface [class*="text-yellow-"],
+.admin-surface [class*="text-orange-"] {
+  color: var(--admin-warn) !important;
+}
+
+.admin-surface [class*="text-red-"],
+.admin-surface [class*="text-rose-"] {
+  color: var(--admin-danger) !important;
+}
+
+.admin-surface [class*="text-sky-"],
+.admin-surface [class*="text-blue-"],
+.admin-surface [class*="text-cyan-"],
+.admin-surface [class*="text-indigo-"] {
+  color: var(--admin-info) !important;
+}
+
+.admin-surface [class*="text-slate-"],
+.admin-surface [class*="text-zinc-"],
+.admin-surface [class*="text-gray-"] {
+  color: var(--admin-muted) !important;
+}
+
+/* Tinted fills stay tints, but they are sized for a dark panel. Cap them so a
+   status chip reads as a chip on paper rather than as a slab of colour. */
+.admin-surface [class*="bg-emerald-4"],
+.admin-surface [class*="bg-emerald-5"],
+.admin-surface [class*="bg-green-4"],
+.admin-surface [class*="bg-teal-4"] {
+  background-color: rgba(11, 95, 70, 0.09) !important;
+}
+
+.admin-surface [class*="bg-amber-4"],
+.admin-surface [class*="bg-amber-5"],
+.admin-surface [class*="bg-yellow-4"] {
+  background-color: rgba(122, 78, 0, 0.10) !important;
+}
+
+.admin-surface [class*="bg-red-4"],
+.admin-surface [class*="bg-red-5"],
+.admin-surface [class*="bg-rose-4"] {
+  background-color: rgba(153, 34, 34, 0.09) !important;
+}
+
+.admin-surface [class*="bg-sky-4"],
+.admin-surface [class*="bg-blue-4"],
+.admin-surface [class*="bg-cyan-4"] {
+  background-color: rgba(24, 84, 124, 0.09) !important;
+}

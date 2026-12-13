@@ -14,9 +14,9 @@ pnpm deploy:check
 
 The lockfile must remain unchanged after installation. The repository integrity gate is local; Vercel executes the production build.
 
-## Vercel configuration
+## Deployment configuration
 
-The project must be linked to the `zikr` Vercel project and the canonical domain must be `https://zikrmediaofficial.vercel.app`. Confirm that the build uses `pnpm install --frozen-lockfile` and `pnpm build`, that the latest production deployment is `READY`, and that the custom domain is not password protected.
+Production is served by two Cloudflare Workers on `https://zikrmediaofficial.dpdns.org`: `zikr` for the public site and `zikr-admin` for `/admin*` and `/api/admin*`. The Vercel project this section used to describe was deleted on 2026-12-09, and `zikrmediaofficial.vercel.app` answers `404 DEPLOYMENT_NOT_FOUND`, so a check written against Vercel now checks a host that serves nothing. Deploy with `.github/workflows/deploy-cloudflare.yml`. Confirm that the build uses `pnpm install --frozen-lockfile` and `pnpm build`, that the deploy reports `Deployed zikr` and `Deployed zikr-admin`, and that `https://zikrmediaofficial.dpdns.org/api/health` answers with the commit you deployed.
 
 Set the required public and server-side variables in the correct Vercel environments. The public Supabase URL and anon/publishable key may be exposed to the browser; the service-role key, OAuth client secret, provider tokens, VAPID private key, and scheduler secret must remain server-only. Optional integrations should be configured only when their feature is intentionally enabled.
 
@@ -39,7 +39,7 @@ Review recent `cron.job_run_details` rows and Edge Function/runtime logs. The pr
 
 ## Authentication and OAuth
 
-Verify email registration, login, logout, password recovery, session refresh, protected-route redirects, and Google sign-in. Google Cloud and Supabase provider configuration must allow the canonical application callback `https://zikrmediaofficial.vercel.app/auth/callback`. The application’s Google initiation route must redirect to that app route and must not use the Supabase provider callback as its `redirectTo` value.
+Verify email registration, login, logout, password recovery, session refresh, protected-route redirects, and Google sign-in. Google Cloud and Supabase provider configuration must allow the canonical application callback `https://zikrmediaofficial.dpdns.org/auth/callback`. The application’s Google initiation route must redirect to that app route and must not use the Supabase provider callback as its `redirectTo` value.
 
 Test the flow from the canonical domain in a real browser session. Do not record or commit the account password or OAuth tokens in project files.
 

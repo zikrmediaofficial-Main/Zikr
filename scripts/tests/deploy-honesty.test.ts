@@ -37,7 +37,7 @@ assert.ok(
   "the deploy job must assert that the worker serves the commit it just built",
 );
 assert.ok(
-  workflow.includes("VERCEL_GIT_COMMIT_SHA") && workflow.includes("/api/health"),
+  workflow.includes("ZIKR_COMMIT_SHA") && workflow.includes("/api/health"),
   "the commit assertion must read the commit back from the worker's own health route",
 );
 assert.ok(
@@ -45,4 +45,55 @@ assert.ok(
   "a worker serving a different commit must fail the deploy job",
 );
 
-console.log("Deploy honesty gate passed: OpenNext deploy invocation, pipefail, deploy-line proof, commit assertion.");
+/*
+ * The other half of deploy honesty: a deploy that did land must not be reported as failed.
+ * On 2026-12-12 the account hit its daily Worker allowance, Cloudflare answered the health
+ * endpoint with error 1027 (HTTP 429, an HTML page), and the assertion above read that as
+ * "serves none". Three deploys (#264, #265, #266) had uploaded and deployed their build and
+ * were marked failures anyway, which is why main sat undeployed for hours. A quota page says
+ * nothing about which commit is deployed, so it must be its own outcome.
+ */
+assert.ok(
+  /code=\$\(curl[\s\S]{0,200}%\{http_code\}/.test(workflow),
+  "the commit assertion must read the health endpoint's status code, not only its body",
+);
+assert.ok(
+  workflow.includes("1027"),
+  "the commit assertion must recognise Cloudflare error 1027, the daily Worker allowance page",
+);
+assert.ok(
+  /if \[ -n "\$quota_blocked" \][\s\S]{0,1200}exit 0/.test(workflow),
+  "a quota page must leave the deploy green with a warning, because the deploy itself succeeded",
+);
+assert.ok(
+  /if \[ -n "\$quota_blocked" \][\s\S]{0,1200}exit 0[\s\S]*?if \[ "\$served" != "\$GITHUB_SHA" \]/.test(workflow),
+  "the quota branch must come before the wrong-commit failure, so a quota page never reaches it",
+);
+
+
+// A queued run on an older commit must not deploy over newer work, and it must skip rather than
+// fail: a red run on a healthy push trains people to ignore red. On 2026-12-13 the deploy queue
+// reached fourteen runs, each green for a commit three batches old.
+assert.ok(workflow.includes("freshness:"), "the deploy workflow carries a freshness job");
+assert.ok(
+  /tip=\$\(git ls-remote[\s\S]{0,200}refs\/heads\/main/.test(workflow),
+  "freshness must read main's tip from the remote rather than assuming it",
+);
+assert.ok(
+  workflow.includes("stale=true") && workflow.includes("stale=false"),
+  "freshness must report a stale flag either way",
+);
+assert.ok(
+  /needs: freshness\n    if: needs\.freshness\.outputs\.stale != 'true'/.test(workflow),
+  "the gate must skip a stale run instead of building it",
+);
+assert.ok(
+  /needs: \[freshness, gate\][\s\S]{0,80}needs\.freshness\.outputs\.stale != 'true'/.test(workflow),
+  "the deploy must skip a stale run instead of deploying it",
+);
+assert.ok(
+  /cancel-in-progress: false/.test(workflow),
+  "cancelling mid-flight breaks the paired public/admin upload, so concurrency must stay serialised",
+);
+
+console.log("Deploy honesty gate passed: OpenNext deploy invocation, pipefail, deploy-line proof, commit assertion, and a quota page that is not a deploy failure.");

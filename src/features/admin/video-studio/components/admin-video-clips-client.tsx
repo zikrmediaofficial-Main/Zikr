@@ -187,8 +187,8 @@ export function AdminVideoClipsClient() {
         </div>
       </div>
 
-      {error ? <div role="alert" className="rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">{error}</div> : null}
-      {notice ? <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-100">{notice}</div> : null}
+      {error ? <div role="alert" className="rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-brand-cream/85">{error}</div> : null}
+      {notice ? <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-brand-cream/85">{notice}</div> : null}
 
       <form onSubmit={createClip} className="space-y-4 rounded-2xl border border-brand-cream/10 bg-brand-cream/[0.03] p-4 sm:p-6">
         <div>

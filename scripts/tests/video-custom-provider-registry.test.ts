@@ -4,7 +4,7 @@ import { getVideoEngineConfig, isVideoAiPlanningEnabled, parseCustomVideoSpaces 
 
 const providerSource = readFileSync("src/features/videos/providers/hf-space-provider.ts", "utf8");
 const pythonSource = readFileSync("scripts/jobs/hf-space-video.py", "utf8");
-const visualsPageSource = readFileSync("src/app/(ar)/admin/video/visuals/page.tsx", "utf8");
+const visualsPageSource = readFileSync("src/features/admin/video-studio/panels/visuals-panel.tsx", "utf8");
 const environmentExample = readFileSync(".env.example", "utf8");
 assert.match(environmentExample, /^VIDEO_AUTOMATION_DRY_RUN=false$/m, "production example config must not leave video generation in dry-run mode");
 assert.match(environmentExample, /^AUTO_VIDEO_PUBLISH_ENABLED=true$/m, "production example config must enable automated publishing");
@@ -74,10 +74,29 @@ assert.equal(
   false,
   "free-only video generation must not make Gemini planning requests even when a key exists",
 );
+// The page now reads the worker's flags rather than the site's environment, which is what the
+// panel was getting wrong: it reported every generator off while the worker had LTX Fast on. The
+// intent this held is unchanged and is asserted against the new shape: nothing may be labelled
+// enabled while the switch that governs it is off.
 assert.ok(
-  visualsPageSource.includes("...(config.aiEnabled ? config.customSpaces.map((entry) => entry.name) : [])"),
+  /const customNames = config\.aiEnabled\s*\n?\s*\? config\.customSpaces/.test(visualsPageSource),
   "Admin visuals must not label custom providers enabled while the global AI switch is off",
 );
+for (const provider of ["comfyui", "free_api"]) {
+  assert.ok(
+    visualsPageSource.includes(`${provider}: WORKER_VIDEO_FLAGS.aiEnabled &&`),
+    `Admin visuals must gate ${provider} on the worker's AI switch, not the site's environment`,
+  );
+}
+// The two Hugging Face providers were retired: hf_ltx_fast had produced nothing in
+// eleven days and hf_wan never at all. The panel must not carry a row for a
+// generator that never runs, which is a stronger guarantee than gating it.
+for (const provider of ["hf_ltx_fast", "hf_wan"]) {
+  assert.ok(
+    !visualsPageSource.includes(`${provider}:`),
+    `Admin visuals must not carry a row for the retired provider ${provider}`,
+  );
+}
 const automaticPublishingDefaults = getVideoEngineConfig({
   NODE_ENV: "test",
   VIDEO_AUTOMATION_DRY_RUN: "false",

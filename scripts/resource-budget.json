@@ -1,0 +1,38 @@
+{
+  "$comment": "Ceilings for the resource gate. Every number carries the incident or the provider limit it comes from, because a rule with no reason is deleted by the first person it inconveniences.",
+  "publicHandler": {
+    "budgetMb": 34,
+    "startupMs": 1000,
+    "startupRegressionPercent": 25,
+    "perPullRequestGrowthKb": 250,
+    "why": "Cloudflare's platform ceiling is 64 MiB uncompressed and 1000 ms startup (both plans, no compressed-size limit). On 2026-12-10 the public Worker was rejected with 10021 Script startup exceeded CPU time limit at 37,227 KiB / 5,084 KiB gzip; the last good deploy is 16,972 KiB upload / 3,007 KiB gzip / 241 ms startup. The budget is a regression gate standing in for startup CPU, not a platform limit."
+  },
+  "adminHandler": {
+    "budgetMb": 40,
+    "startupMs": 1000,
+    "why": "Measured 38,770 KiB upload / 5,359 KiB gzip / 448 ms startup. Separate line from the public gate: it has its own budget and its own ceiling, so a number quoted for one is never read as the other."
+  },
+  "dependency": {
+    "maxUnpackedKb": 512,
+    "maxAddedPerPullRequest": 3,
+    "why": "A dependency is paid for on every install, in every build, and in the bundle if it reaches the server entry. 512 KB unpacked is the point where a package needs a written reason at the pull request rather than a review comment."
+  },
+  "database": {
+    "pollFloorSeconds": 60,
+    "maxUnboundedReadsAdded": 0,
+    "why": "PostgREST returns at most 1000 rows by default and the project's own limits are the thing that stops a full-table read from becoming a bill. A poll under 60 s multiplies by the number of open clients, and one write per row in a loop is the shape that turned a batch of 200 into 200 round trips."
+  },
+  "usage": {
+    "supabaseRowsPerDay": 2000000,
+    "supabaseBytesPerDay": 1073741824,
+    "cloudinaryBandwidthBytesPerDay": 26843545600,
+    "cloudinaryStorageBytes": 26843545600,
+    "why": "Free-tier headroom, set below the plan limit rather than at it so the daily check fails while there is still room to act. The metered Cloudflare number is WORKER INVOCATIONS: 100,000/day on Workers Free (\"Requests: 100,000/day\"), and \"Requests to static assets are free and unlimited\", so the zone's total request count is not the number that is spent. On 2026-12-12 the zone served 190,095 requests while the Workers took 128,296 invocations, of which 122,715 were the public Worker. Comparing zone requests to the Workers allowance is the wrong unit and this key exists so that mistake cannot be made twice. Cloudinary free is 25 GB bandwidth and 25 GB storage. Supabase row figures are the measured rolling volume of this project with headroom, not a published quota.",
+    "cloudflareWorkerInvocationsPerDay": 100000
+  },
+  "route": {
+    "maxRequestsPerView": 4,
+    "maxBytesPerView": 262144,
+    "why": "A page that costs N requests per view costs N invocations every time a crawler walks it. On 2026-12-12 /quran/* alone reached the Worker 9,575 times in nineteen hours and /kids* 5,082, so 4 requests per view is the point where a crawl of 5,000 URLs becomes 20,000 invocations. 256 KB is the point where a page view is also a bandwidth decision, not only a request one."
+  }
+}

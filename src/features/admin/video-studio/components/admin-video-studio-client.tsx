@@ -3,11 +3,8 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
-import LaylProgramPanel from "@/features/admin/video-studio/components/layl-program-panel";
-import AdvancedVideoGenerators from "@/features/admin/video-studio/components/advanced-video-generators";
 import QuranVersePicker, {
   type QuranVerseSelection,
 } from "@/features/admin/video-studio/components/quran-verse-picker";
@@ -26,6 +23,7 @@ import {
 } from "@/features/videos/services/voice-profiles";
 import { videoHookChoices } from "@/features/videos/services/video-creative-variation";
 import { MAX_AUTO_VIDEO_SECONDS } from "@/features/videos/services/render-duration";
+import { MAX_VIDEO_DAILY_TARGET } from "@/features/videos/config/daily-target";
 import {
   videoAudioVoiceAllowedForCategory,
   type VideoAudioDefaultCategory,
@@ -212,7 +210,9 @@ const AUDIO_TYPES = [
   "audio/webm",
 ];
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
-const DAILY_SHORT_VIDEO_CAP = 3;
+// The cap is the shared daily target, not a studio-local number: the studio, the
+// runner and the worker must agree or the queue and the button disagree.
+const DAILY_SHORT_VIDEO_CAP = MAX_VIDEO_DAILY_TARGET;
 const PUBLISH_SLOTS = VIDEO_PUBLISH_SLOTS.map(
   (slot) => `${String(slot.hour).padStart(2, "0")}:${String(slot.minute).padStart(2, "0")}`,
 );
@@ -243,6 +243,7 @@ const STUDIO_TOKENS: Record<"dark" | "light", CSSProperties> = {
     "--s-accent-strong": "#e6d7b3",
     "--s-accent-soft": "rgba(199,168,107,0.14)",
     "--s-accent-ink": "#072e2a",
+    "--s-ground": "#072e2a",
     "--s-good": "#6ee7b7",
     "--s-good-bg": "rgba(16,185,129,0.14)",
     "--s-warn": "#fcd34d",
@@ -263,6 +264,7 @@ const STUDIO_TOKENS: Record<"dark" | "light", CSSProperties> = {
     "--s-accent-soft": "rgba(199,168,107,0.18)",
     // White on this gold measures 3.58:1 on the small badges; near-black measures 5.16:1.
     "--s-accent-ink": "#1b1206",
+    "--s-ground": "#f3ecdd",
     "--s-good": "#0f6b4f",
     "--s-good-bg": "rgba(16,185,129,0.12)",
     "--s-warn": "#7a4b06",
@@ -1090,8 +1092,13 @@ export default function AdminVideoStudioClient({
     "w-full rounded-lg border px-3 py-2 text-sm outline-none placeholder:opacity-60";
 
   return (
-    <div style={STUDIO_TOKENS[theme]} data-studio-theme={theme} className="min-h-full" dir="rtl">
-      <Container className="space-y-6 py-8">
+    <div
+      style={{ ...STUDIO_TOKENS[theme], background: "var(--s-ground)" }}
+      data-studio-theme={theme}
+      className="min-h-full rounded-2xl p-4 md:p-6 lg:p-8"
+      dir="rtl"
+    >
+      <div className="space-y-6">
         <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-[11px] uppercase tracking-[0.3em]" style={{ color: "var(--s-ink-faint)" }}>
@@ -2399,23 +2406,6 @@ export default function AdminVideoStudioClient({
           </div>
         </details>
 
-        <details
-          className="rounded-2xl border px-4 py-3"
-          style={{ ...panelStyle, background: "transparent" }}
-        >
-          <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
-            <span className="text-sm font-bold" style={{ color: "var(--s-accent-strong)" }}>
-              أدوات متقدمة — مولّدات إضافية وبرنامج «ليل»
-            </span>
-            <span className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-              لا تدخل في الخطوات الست أعلاه
-            </span>
-          </summary>
-          <div className="mt-3 space-y-4">
-            <LaylProgramPanel />
-            <AdvancedVideoGenerators />
-          </div>
-        </details>
 
         <section
           className="rounded-2xl border px-4 py-4"
@@ -2444,7 +2434,7 @@ export default function AdminVideoStudioClient({
             </li>
           </ul>
         </section>
-      </Container>
+      </div>
     </div>
   );
 }

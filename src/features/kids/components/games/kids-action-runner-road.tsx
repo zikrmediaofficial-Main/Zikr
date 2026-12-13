@@ -5,6 +5,7 @@ import { RoadHazard, RoadScene, getRoadTheme, roadLaneLeft, roadScale } from "./
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useManagedTimeouts } from "@/features/kids/components/games/use-managed-timeouts";
+import { ScarcityMeter } from "@/features/kids/components/games/scarcity-meter";
 import type { GameDifficulty } from "@/lib/games/registry";
 import type { GameSoundEvent } from "@/lib/games/tone-feedback";
 import type { WorldHud } from "@/features/kids/components/games/world-game-stage";
@@ -748,6 +749,9 @@ type RoadModel = {
   checkpointIndex: number;
   questionOpen: boolean;
   completed: boolean;
+  /** What the run is carrying. The last one breaking ends the run. */
+  lanterns: number;
+  gameOver: boolean;
   objects: RoadObject[];
   seed: number;
   levelIndex: number;
@@ -781,6 +785,8 @@ export function ZikrRoadGame({
     checkpointIndex: 0,
     questionOpen: false,
     completed: false,
+    lanterns: rules.lanterns,
+    gameOver: false,
     objects: [],
     seed: difficulty.length * 71 + 4,
     levelIndex: 0,
@@ -799,6 +805,7 @@ export function ZikrRoadGame({
       : "غيّر المسار واجمع النجوم وتوقف عند محطات التعلم."
   );
   const completionRef = useRef(false);
+  const failureRef = useRef(false);
 
   const reset = () => {
     const next: RoadModel = {
@@ -811,6 +818,8 @@ export function ZikrRoadGame({
       checkpointIndex: 0,
       questionOpen: false,
       completed: false,
+      lanterns: rules.lanterns,
+      gameOver: false,
       objects: [],
       seed: difficulty.length * 71 + 4,
       levelIndex: 0,
@@ -825,6 +834,7 @@ export function ZikrRoadGame({
         : "غيّر المسار واجمع النجوم وتوقف عند محطات التعلم."
     );
     completionRef.current = false;
+    failureRef.current = false;
     onHud({
       score: 0,
       collectibles: 0,
@@ -843,7 +853,7 @@ export function ZikrRoadGame({
 
   const move = (delta: number) => {
     const current = stateRef.current;
-    if (paused || current.questionOpen || current.completed) return;
+    if (paused || current.questionOpen || current.completed || current.gameOver) return;
     const nextLane = Math.max(
       0,
       Math.min(ROAD_LANES - 1, current.lane + delta)
@@ -875,7 +885,7 @@ export function ZikrRoadGame({
   useEffect(() => {
     const interval = window.setInterval(() => {
       const current = stateRef.current;
-      if (paused || current.questionOpen || current.completed) return;
+      if (paused || current.questionOpen || current.completed || current.gameOver) return;
 
       const dt = 0.05;
       const levelSize = rules.goalDistance / rules.levelCount;
@@ -911,8 +921,8 @@ export function ZikrRoadGame({
         (current.seed * 1664525 + 1013904223 + levelMeta.seed) >>> 0;
 
       const stageHazardInterval = Math.max(
-        280,
-        rules.hazardInterval / (0.9 + (levelMeta.pattern % 5) * 0.08)
+        300,
+        rules.hazardInterval / (1 + nextLevelIndex * 0.02)
       );
       const stageStarInterval = Math.max(
         170,
@@ -979,12 +989,17 @@ export function ZikrRoadGame({
         } else {
           current.mistakes += 1;
           current.combo = 0;
+          current.lanterns = Math.max(0, current.lanterns - 1);
           current.score = Math.max(0, current.score - rules.mistakePenalty);
           onSound("miss");
           setFeedback(
-            isEnglishRef.current
-              ? "Obstacle! Change lanes before the next marker."
-              : "عائق! غيّر المسار قبل الإشارة التالية."
+            current.lanterns <= 0
+              ? (isEnglishRef.current
+                  ? "The last lantern broke. The road can be walked again."
+                  : "انكسر آخر فانوس. يمكن أن تمشي الطريق من جديد.")
+              : (isEnglishRef.current
+                  ? "A lantern broke! " + current.lanterns + " left: read the road before you move."
+                  : "انكسر فانوس! بقيت " + formatGameNumber(current.lanterns) + ": اقرأ الطريق قبل أن تتحرك.")
           );
         }
       }
@@ -1008,6 +1023,26 @@ export function ZikrRoadGame({
             ? "Learning checkpoint: choose an answer, then keep driving."
             : "محطة تعلم: اختر إجابة ثم أكمل القيادة."
         );
+      }
+
+      if (current.lanterns <= 0) {
+        current.gameOver = true;
+        const lostHud: WorldHud = {
+          score: Math.max(0, Math.floor(current.score)),
+          collectibles: current.collectibles,
+          distance: Math.floor(current.distance),
+          combo: 0,
+          level: current.levelIndex + 1,
+          completed: false,
+        };
+        setState({ ...current, objects: [...current.objects] });
+        onHud(lostHud);
+        if (!failureRef.current) {
+          failureRef.current = true;
+          onSound("miss");
+          onResult(lostHud);
+        }
+        return;
       }
 
       if (current.distance >= rules.goalDistance) {
@@ -1094,8 +1129,8 @@ export function ZikrRoadGame({
         title={isEnglish ? "ZIKR Road" : "طريق ذِكر"}
         description={
           isEnglish
-            ? "A three-lane driving adventure. Timing your decisions changes the outcome."
-            : "قيادة خيالية بثلاثة مسارات. القرار في اللحظة المناسبة يغير النتيجة."
+            ? "Three lanes, one cargo: deliver the mosque lanterns intact. Change lane before the obstacle, because every hit breaks a lantern and the run ends with the last one."
+            : "ثلاثة مسارات وحمولة واحدة: أوصل فوانيس المسجد سليمة. غيّر المسار قبل العائق، فكل اصطدام يكسر فانوسًا وتنتهي الرحلة بالأخير."
         }
         right={
           <div className="hidden w-52 sm:block">
@@ -1122,9 +1157,9 @@ export function ZikrRoadGame({
               tone: "text-brand-emerald",
             },
             {
-              label: isEnglish ? "Mistakes" : "الأخطاء",
-              value: state.mistakes,
-              tone: "text-rose-100",
+              label: isEnglish ? "Lanterns" : "الفوانيس",
+              value: isEnglish ? state.lanterns + "/" + rules.lanterns : formatGameNumber(state.lanterns) + "/" + formatGameNumber(rules.lanterns),
+              tone: state.lanterns <= 1 ? "text-rose-200" : "text-amber-200",
             },
             {
               label: isEnglish ? "Distance" : "المسافة",
@@ -1139,6 +1174,8 @@ export function ZikrRoadGame({
           ]}
         />
       </div>
+
+      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="lantern" total={rules.lanterns} remaining={state.lanterns} label={isEnglish ? "Lanterns to deliver" : "فوانيس للتوصيل"}  isEnglish={isEnglish} /></div>
 
       <div className="relative mx-4 mt-4 h-[580px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#0b2a34] sm:mx-6">
         <RoadScene theme={getRoadTheme(state.levelIndex)} distance={state.distance} />

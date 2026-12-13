@@ -15,6 +15,7 @@ The canonical variable-name source is `.env.example`. This list is generated fro
 | `NEXT_PUBLIC_SUPABASE_URL` | Public build/runtime | Platform / Supabase | Public identifier / flag | `.env.example` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public build/runtime | Platform / Supabase | Public identifier / flag | `.env.example` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server/worker | Platform / Supabase | Secret / credential | `.env.example` |
+| `ZIKR_SECRETS_KEY` | Server/worker, host only | Platform / Secrets vault | Secret / credential (master key; sealed copy in the vault) | `.env.example` |
 | `SUPABASE_PUBLIC_KEY` | Server/worker | Platform / Supabase | Public identifier / flag | `.env.example` |
 | `SUPABASE_URL` | Server/worker | Platform / Supabase | Server-side operational configuration | `.env.example` |
 | `SUPABASE_ANON_KEY` | Server/worker | Platform / Supabase | Public identifier / flag | `.env.example` |

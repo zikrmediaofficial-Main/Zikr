@@ -66,6 +66,8 @@ export function withEnglishCanonical(base: Metadata, fallbackPath: string): Meta
  * English tree inherits titles, descriptions, open graph and robots rules and only
  * rewrites the canonical/hreflang pair.
  */
+import { resolveRouteTemplate } from "./route-template";
+
 export function englishRouteMetadata(routeModule: RouteModule, fallbackPath: string) {
   return async function generateMetadata(props: RouteProps): Promise<Metadata> {
     setRequestLocale("en");
@@ -73,8 +75,9 @@ export function englishRouteMetadata(routeModule: RouteModule, fallbackPath: str
       | ((props: RouteProps) => Metadata | Promise<Metadata>)
       | undefined;
     const base = typeof generate === "function" ? await generate(props) : (routeModule.metadata ?? {});
-    const arabicPath = canonicalToPath(base.alternates?.canonical) ?? fallbackPath;
-    return withEnglishCanonical(englishTitleFor(arabicPath, base) as Metadata, fallbackPath);
+    const resolvedPath = resolveRouteTemplate(fallbackPath, (await props.params) ?? {});
+    const arabicPath = canonicalToPath(base.alternates?.canonical) ?? resolvedPath;
+    return withEnglishCanonical(englishTitleFor(arabicPath, base) as Metadata, resolvedPath);
   };
 }
 

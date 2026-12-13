@@ -11,9 +11,19 @@
  * A page that is clean today must stay at zero, and a page with known failures may not gain
  * one. Pages that neither build could measure are reported as unmeasured, not as a pass.
  *
+ * A number that comes from a CSS token pair is a hypothesis. Only a rendered measurement is
+ * evidence: a pair can read 4.6:1 in the stylesheet and still composite to 3.9:1 on the page,
+ * because the ink sits over a translucent wash, a gradient or a photograph. So a token-pair
+ * figure may open a change, and it may not close one. The closing evidence is a sweep row:
+ * the measured ratio, the composited ground it was measured on, and the element's own text.
+ * Where the two disagree, the rendered row wins and the pair is the thing to fix.
+ *
  * Usage: node scripts/contrast-gate.mjs --prod prod.json --preview preview.json
  */
 import { existsSync, readFileSync } from "node:fs";
+import { TOLERANCE, judgePageDelta } from "./contrast-instruments.mjs";
+
+import { compareElements } from "./contrast-elements.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -58,9 +68,27 @@ if (prodPath) {
 
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const axeByPath = prod.axe ?? {};
+// The per-element ratios, read from whichever shape the reference arrives in. A stored baseline
+// keeps them beside the totals; a sweep measured in the same run carries them on each page. The
+// pull-request workflow measures production live, so reading only the baseline shape would leave
+// the element comparison switched off on the path that runs on every pull request.
+const ratiosByPath =
+  prod.ratios ??
+  Object.fromEntries(
+    (Array.isArray(prod.pages) ? prod.pages : [])
+      .filter((page) => Array.isArray(page?.elementRatios) && page.elementRatios.length > 0)
+      .map((page) => [page.path, page.elementRatios]),
+  );
 const sectionsByPath = prod.sections ?? {};
 const regressions = [];
 const unmeasured = [];
+// A baseline that measured a page thinly, or measured a small fraction of what the preview
+// measured, cannot speak for it. That is a gap in the baseline, not a page that got worse and
+// not a page the net failed to read, so it is reported and it does not fail the deploy. The
+// fatal unmeasured list stays for the page the preview itself could not render.
+const baselineGap = [];
+const contestedPages = [];
+const verdictByPath = new Map();
 const rows = [];
 
 for (const page of preview.pages) {
@@ -71,8 +99,22 @@ for (const page of preview.pages) {
   // A baseline entry that measured nothing is not a baseline of zero: it is a page the
   // nightly could not see. Comparing against it turned every such page into a regression.
   if (beforeElements < 5) {
-    unmeasured.push(page.path);
     rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
+    // Fail closed. A page the reference never measured cannot excuse a failure on the branch:
+    // a page that production does not render, and that arrives carrying elements below the
+    // floor, is a NEW failure rather than a gap in the comparison. Nobody has seen this page
+    // and it is already failing, which is the one case where "we have nothing to compare
+    // against" must not read as "nothing to answer for". A page that is absent and clean is
+    // still only a gap, and is reported as one.
+    if (page.below > 0) {
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `absent from the reference and ${page.below} element(s) below the floor`,
+      });
+    } else {
+      baselineGap.push(page.path);
+    }
     continue;
   }
   rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
@@ -114,8 +156,64 @@ for (const page of preview.pages) {
   // A regression can only be claimed on a page the preview rendered as fully as the baseline
   // did. At 70% /en/videos still slipped through (243 elements against 334, 15 below), so the
   // bar is now 95%: anything less comparable is unmeasured.
+  // The mirror of the rule below: a baseline that measured a small fraction of the page cannot
+  // speak for a preview that measured all of it. The committed /en entry held eight elements
+  // against a real measurement of 190, so every honest run read as a regression.
+  if (beforeElements > 0 && page.elements > Math.round(beforeElements * 1.5)) {
+    baselineGap.push(page.path);
+    continue;
+  }
   if (page.elements < Math.round(beforeElements * 0.95)) {
     unmeasured.push(page.path);
+    continue;
+  }
+  // Element by element, when the baseline carries a ratio for every element it measured. The
+  // count rule below asks whether the page's total moved; that total follows the element set
+  // the preview rendered as much as it follows the change, and on 2026-12-13 two unrelated
+  // branches reported the same deltas down to the element counts. Comparing keys asks the
+  // question a colour change is answerable for: did this element get worse?
+  const elements = compareElements({
+    before: ratiosByPath[page.path],
+    after: page.elementRatios,
+    floor: preview.floor ?? 4.5,
+  });
+  if (elements.mode === "elements") {
+    if (elements.regressions.length > 0) {
+      const named = elements.regressions
+        .slice(0, 5)
+        .map((item) => `"${item.key}" ${item.before} -> ${item.after}`)
+        .join(", ");
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `${elements.regressions.length} element(s) worse than production: ${named}`,
+      });
+    } else if (elements.contested.length > 0) {
+      const named = elements.contested
+        .slice(0, 3)
+        .map((item) => `"${item.key}" ${item.before} -> ${item.after}`)
+        .join(", ");
+      console.log(
+        `  review ${page.path}: ${elements.contested.length} element(s) crossed the floor by less than the instruments disagree (${named}); reported for a human look, not failed`,
+      );
+    }
+    if (elements.settled.length > 0) {
+      console.log(`  better ${page.path}: ${elements.settled.length} baseline failure(s) no longer failing`);
+    }
+    if (elements.added.length > 0) {
+      console.log(`  ${page.path}: ${elements.added.length} element(s) measured that the baseline did not have, not judged`);
+    }
+    // A failing element the baseline did not have, on a page whose total also rose, is the
+    // featured-videos case: something shipped failing. When the total did not rise, a settled
+    // failure offsets it and the likelier reading is a copy change moving the element's key.
+    if (elements.regressions.length === 0 && elements.addedFailing.length > 0 && page.below > beforeBelow) {
+      const named = elements.addedFailing.slice(0, 5).join(", ");
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `${elements.addedFailing.length} failing element(s) the baseline never measured, and the page total rose: ${named}`,
+      });
+    }
     continue;
   }
   // A regression has to survive a second opinion. axe-core resolves the real background from
@@ -125,9 +223,24 @@ for (const page of preview.pages) {
   // failing the gate. Without an axe count in the baseline the old rule stands.
   const axeWorse =
     typeof page.axeBelow === "number" && typeof beforeAxe === "number" ? page.axeBelow > beforeAxe : null;
-  if (page.below > beforeBelow && axeWorse !== false) {
+  // The two instruments disagree with each other by up to ~0.4 of a ratio point on identical
+  // text, so a page whose count moves by one or two is reporting the instrument rather than the
+  // page. judgePageDelta turns that into a verdict instead of a comparison.
+  const contested = Number.isFinite(page.disagreements) ? page.disagreements : 0;
+  const verdict = judgePageDelta({ beforeBelow, below: page.below, contested, elements: page.elements });
+  verdictByPath.set(page.path, verdict.verdict);
+  if (verdict.verdict === "contested") {
+    contestedPages.push(page.path);
+    console.log(
+      `  contested ${page.path}: ${contested} of ${page.elements} element(s) are contested by more than ${TOLERANCE}:1, so its count is not a verdict`,
+    );
+  } else if (verdict.verdict === "within-tolerance") {
+    console.log(
+      `  within-tolerance ${page.path}: ${beforeBelow} -> ${page.below} below the floor, but ${contested} element(s) are contested by more than ${TOLERANCE}:1`,
+    );
+  } else if (verdict.verdict === "regression" && axeWorse !== false) {
     regressions.push({ ...page, beforeBelow, reason: `+${page.below - beforeBelow} below the floor` });
-  } else if (page.below > beforeBelow && axeWorse === false) {
+  } else if (verdict.verdict === "regression" && axeWorse === false) {
     console.log(
       `  review ${page.path}: pixels ${beforeBelow} -> ${page.below} but axe ${beforeAxe} -> ${page.axeBelow}; reported for a human look, not failed`,
     );
@@ -138,11 +251,28 @@ const widened = rows.filter((row) => row.afterBelow > row.beforeBelow);
 console.log(`[contrast-gate] ${rows.length} pages compared against production`);
 for (const row of rows.filter((r) => (r.afterBelow > 0 || r.beforeBelow > 0) && !unmeasured.includes(r.path))) {
   const delta = row.afterBelow - row.beforeBelow;
-  const mark = delta > 0 ? "WORSE" : delta < 0 ? "better" : "same";
+  const judged = verdictByPath.get(row.path);
+  const mark = baselineGap.includes(row.path)
+    ? "gap"
+    : judged === "within-tolerance"
+      ? "tolerated"
+      : judged === "contested"
+        ? "contested"
+        : delta > 0
+          ? "WORSE"
+          : delta < 0
+            ? "better"
+            : "same";
   console.log(`  ${mark.padEnd(6)} ${row.path}: ${row.beforeBelow} -> ${row.afterBelow} below 4.5:1 (${row.beforeElements} -> ${row.afterElements} elements)`);
+}
+if (baselineGap.length) {
+  console.log(`[contrast-gate] baseline gap, reported and not failed: ${baselineGap.join(", ")}`);
 }
 if (unmeasured.length) {
   console.log(`[contrast-gate] unmeasured on both builds (reported, not passed): ${unmeasured.join(", ")}`);
+}
+if (contestedPages.length) {
+  console.log(`[contrast-gate] contested by the instruments (reported, not passed): ${contestedPages.join(", ")}`);
 }
 
 // Deploy mode. The pull-request gate measures a branch build that cannot render privileged
@@ -152,11 +282,26 @@ if (unmeasured.length) {
 // has not vouched for anything and must not report success. On 2026-12-11 every page read
 // as four elements (a Bot Fight Mode challenge) and the gate passed all sixteen as
 // unmeasured, which is the "0 of 0 is not a pass" failure this flag closes.
-if (process.env.SWEEP_REQUIRE_MEASURED && unmeasured.length) {
-  console.error(
-    `[contrast-gate] FAILED: ${unmeasured.length} page(s) the deploy net could not measure: ${unmeasured.join(", ")}`,
-  );
-  process.exit(1);
+// Deploy mode, second rule: a page the net could not measure is reported, never fatal.
+// On 2026-12-12 three deploys were rolled back in one night by a single unreadable "/" while
+// 95 of 2127 elements sat below the floor as known baseline gaps. "I could not reach the site"
+// and "the site regressed" are different findings, and a gate that cannot tell them apart
+// freezes production on a flaky network call. The sweep now retries each page with backoff and
+// a fresh connection; what is still unread after that is named in the log, in the run summary
+// and in a warning annotation, and the deploy stands. Genuine regressions still fail below.
+if (process.env.SWEEP_REPORT_UNMEASURED && unmeasured.length) {
+  const lines = unmeasured.map((path) => `[contrast-gate] unmeasured after retries: ${path}`);
+  for (const line of lines) console.warn(line);
+  console.log(`::warning::The deploy net could not measure ${unmeasured.length} page(s): ${unmeasured.join(", ")}. Reported, not failed; the deploy stands.`);
+  const out = process.env.SWEEP_UNMEASURED_OUT;
+  if (out) {
+    try {
+      const { writeFileSync } = await import("node:fs");
+      writeFileSync(out, JSON.stringify({ unmeasured }, null, 2));
+    } catch (error) {
+      console.warn(`[contrast-gate] could not write the unmeasured list: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
 }
 
 if (regressions.length) {

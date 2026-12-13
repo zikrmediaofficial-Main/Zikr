@@ -123,12 +123,15 @@ export function isCacheableOfflinePageRoute(route: string): boolean {
 }
 
 const ESSENTIAL_ROUTES = [
-  "/", "/mushaf", "/quran", "/hadith", "/stories", "/articles", "/duas", "/adhkar",
+  "/", "/mushaf", "/quran", "/hadith", "/stories", "/library", "/duas", "/adhkar",
   "/dua", "/prayer-times", "/audio", "/library", "/knowledge", "/sections",
-  "/prophets", "/companions", "/scholars", "/battles", "/conquests", "/kids", "/videos",
+  "/prophets", "/companions", "/scholars", "/battles", "/battles/conquests", "/kids", "/videos",
   "/youtube", "/tawasheeh", "/tafsir", "/reciters", "/radio", "/qibla", "/tasbeeh",
-  "/wird", "/zakat", "/poetry", "/competitions", "/faq", "/platform", "/about", "/contact",
-  "/privacy", "/terms", "/editorial-policy", "/settings", "/offline-library",
+  "/wird", "/zakat", "/tawasheeh/poetry", "/competitions", "/faq", "/platform", "/about", "/contact",
+  // No authenticated pages in the public pack: /settings, /profile, /dashboard and /admin
+  // can never be cached for a signed-out device, so listing them made the pack's completion
+  // condition unsatisfiable and the hydration re-ran forever.
+  "/privacy", "/terms", "/editorial-policy", "/offline-library",
   "/scholars/ahmad-ibn-hanbal", "/scholars/albani", "/scholars/bukhari", "/scholars/ibn-baz",
   "/scholars/ibn-qayyim", "/scholars/ibn-taymiyyah", "/scholars/malik-ibn-anas", "/scholars/nawawi",
   "/scholars/saadi", "/scholars/shaarawi", "/scholars/shafii", "/scholars/uthaymin",

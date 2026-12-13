@@ -23,7 +23,12 @@ const videoBySlug = videoService.slice(
   videoService.indexOf("export async function getVideoBySlug"),
   videoService.indexOf("function hasPassedKidsVideoQa"),
 );
-assert.match(videoBySlug, /timeoutMs:\s*8000,\s*retries:\s*1,\s*cache:\s*["']no-store["']/,
+// The number moved from 8000 to 5000 when the request path took the 5s budget; the two
+// properties did not. `no-store` is what makes the read fresh after moderation, and the retry is
+// what stops a transient failure becoming an error page on a detail route. Neither of those is
+// about Worker budget, so neither moved: worst case is 10 seconds inside one invocation instead
+// of 16, and a stale read after a moderation change still cannot be served from a cache.
+assert.match(videoBySlug, /timeoutMs:\s*5000,\s*retries:\s*1,\s*cache:\s*["']no-store["']/,
   "video-by-slug Supabase lookup must bypass stale caches after moderation with a bounded timeout and one retry");
 assert.doesNotMatch(videoBySlug, /next:\s*\{\s*revalidate:/,
   "video-by-slug lookup must not retain a positive Next data-cache lifetime after moderation");

@@ -140,7 +140,13 @@ jobs:
           console.log(`${plugin}: ${version}`);
           NODE
 
-      - name: Prepare Capacitor webDir for remote-server app
+      - name: Build the in-app data pack
+        run: node scripts/build-app-pack.mjs
+
+      # The debug build used to write an empty index.html because the app loaded a
+      # remote origin. It now ships its own bundle, so the bundle has to be there
+      # and a server.url has to be absent, or the debug APK is not the app.
+      - name: Assert the app bundle is complete
         shell: bash
         run: |
           set -euo pipefail
@@ -148,17 +154,16 @@ jobs:
           import fs from 'node:fs';
           import path from 'node:path';
           const config = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
-          if (!config.server?.url) {
-            throw new Error('Expected capacitor.config.json server.url for this remote-server Android app.');
+          if (config.server?.url) {
+            throw new Error('capacitor.config.json must not set server.url: the app ships its own bundle.');
           }
-          const webDir = path.resolve(config.webDir || 'www');
-          fs.mkdirSync(webDir, { recursive: true });
-          const index = path.join(webDir, 'index.html');
-          if (!fs.existsSync(index)) {
-            fs.writeFileSync(index, '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>\\n');
+          const webDir = path.resolve(config.webDir || 'mobile-shell');
+          for (const file of ['index.html', 'app.js', 'styles.css', 'data/meta.json', 'data/quran/1.json']) {
+            if (!fs.existsSync(path.join(webDir, file))) {
+              throw new Error(`The app bundle is missing ${file} in ${webDir}`);
+            }
           }
-          console.log(`Capacitor webDir: ${webDir}`);
-          console.log(`Remote app URL: ${config.server.url}`);
+          console.log(`App bundle ready in ${webDir}`);
           NODE
 
       - name: Sync Capacitor Android plugins

@@ -32,6 +32,10 @@ assert.deepEqual(describeRoute("/quran/18"), { contentType: "quran_surah", ref: 
 assert.deepEqual(describeRoute("/hadith/bukhari/1"), { contentType: "hadith", ref: "bukhari/1" });
 assert.deepEqual(describeRoute("/hadith/muslim"), { contentType: "hadith_book", ref: "muslim" });
 assert.deepEqual(describeRoute("/articles/prayer-guide"), { contentType: "article", ref: "prayer-guide" });
+assert.deepEqual(describeRoute("/library/prayer-guide"), { contentType: "article", ref: "prayer-guide" });
+assert.deepEqual(describeRoute("/en/library/prayer-guide"), { contentType: "article", ref: "prayer-guide" });
+assert.deepEqual(describeRoute("/library/knowledge"), { contentType: "library", ref: "library/knowledge" });
+assert.deepEqual(describeRoute("/library/knowledge/source-guide"), describeRoute("/content/source-guide"));
 assert.deepEqual(describeRoute("/dua/morning"), { contentType: "dua", ref: "morning" });
 assert.deepEqual(describeRoute("/videos/abc123"), { contentType: "video", ref: "abc123" });
 assert.deepEqual(describeRoute("/"), { contentType: "home", ref: null });

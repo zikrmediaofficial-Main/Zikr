@@ -1,0 +1,60 @@
+name: ZIKR Static Preview (Pages)
+
+# Publishes the prerendered public pages to a Cloudflare Pages project so they can be
+# served without a Worker invocation. Nothing here touches the production hostname: the
+# custom domain stays on the Worker until the preview has been checked and the cutover is
+# approved separately. Manual only, so no push can move production by accident.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-pages-preview
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build the public worker and its assets
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+          # The prerendered routes read the database the same way the Worker does, so
+          # the build needs the service key too; without it the pages freeze an empty
+          # block instead of failing loudly.
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: pnpm cf:build
+      - name: Write the prerendered pages onto the asset layer
+        run: node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender.json
+      # A custom domain on a Pages project serves only the *production* deployment,
+      # so the deploy must land on the project's production branch (main) even though
+      # this project exists purely as the static preview for the cutover.
+      - name: Publish the asset layer to Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c5e28f5162f5ab81b66d765d0f19047d
+        run: |
+          npx wrangler pages deploy .open-next/assets \
+            --project-name=zikr-static \
+            --branch=main \
+            --commit-dirty=true
+      - name: Report the preview URL
+        run: |
+          echo "### Static preview" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://preview.zikrmediaofficial.dpdns.org" >> "$GITHUB_STEP_SUMMARY"

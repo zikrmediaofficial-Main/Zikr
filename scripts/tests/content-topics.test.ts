@@ -66,7 +66,7 @@ assert.deepEqual(
   edges.map(edge => `${edge.source_slug}->${edge.target_slug}:${edge.relation_kind}`).sort(),
 );
 
-assert.equal(relatedContentHref({ type: "article", slug: "abc" }), "/articles/abc");
+assert.equal(relatedContentHref({ type: "article", slug: "abc" }), "/library/abc");
 assert.equal(relatedContentHref({ type: "occasion", slug: "ramadan" }), "/occasions#ramadan");
 
 console.log("content topics and relations: ok");

@@ -167,7 +167,7 @@ async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> 
         labelAr: "مقال",
         title: item.title,
         subtitle: item.summary || item.author || "مقال تعليمي من مكتبة ذِكر",
-        href: `/articles/${item.slug}`,
+        href: `/library/${item.slug}`,
       });
       if (results.filter((r) => r.type === "article").length >= MAX_RESULTS_PER_TYPE) break;
     }
@@ -209,7 +209,9 @@ async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> 
 }
 
 
-async function searchIndexedContent(query: string): Promise<PublicSearchResult[] | null> {
+type IndexedOutcome = { results: PublicSearchResult[]; capped: boolean };
+
+async function searchIndexedContent(query: string): Promise<IndexedOutcome | null> {
   if (!isSupabaseConfigured()) return null;
 
   try {
@@ -226,22 +228,41 @@ async function searchIndexedContent(query: string): Promise<PublicSearchResult[]
 
     if (!Array.isArray(rows)) throw new Error("Search RPC returned an unexpected payload.");
 
-    return mapPublicSearchRows(rows);
+    // `capped` says the hadith branch answered from a sample because a book had more matches
+    // than the cap allows. It rides on every row, so reading it from the first row that carries it
+    // is enough; a mapper that does not know the key drops it, which is why the function could
+    // ship before this code did.
+    const mapped = mapPublicSearchRows(rows);
+    const capped = rows.some(
+      (row) => Boolean(row) && typeof row === 'object' && (row as Record<string, unknown>).capped === true,
+    );
+    return { results: mapped, capped };
   } catch (error) {
     console.error("[search] Indexed Supabase search failed; using bounded fallback:", error);
     return null;
   }
 }
 
-export async function globalSearch(query: string): Promise<PublicSearchResult[]> {
-  const cleanQuery = query.trim();
-  if (cleanQuery.length < 2 || cleanQuery.length > 100) return [];
+export type SearchPageOutcome = { results: PublicSearchResult[]; capped: boolean };
 
-  const [indexedResults, quran] = await Promise.all([
+/**
+ * The page needs one thing the API does not: whether the answer came from a sample.
+ *
+ * `capped` is true when the hadith branch hit its per-book cap, which means the six hadiths shown
+ * are the best six of the rows the cap allowed rather than the best six of everything that
+ * matched. A page that shows results without saying that tells a reader with a very common word
+ * that these are the best matches, and they are not necessarily.
+ */
+export async function searchPage(query: string): Promise<SearchPageOutcome> {
+  const cleanQuery = query.trim();
+  if (cleanQuery.length < 2 || cleanQuery.length > 100) return { results: [], capped: false };
+
+  const [indexed, quran] = await Promise.all([
     searchIndexedContent(cleanQuery),
     searchLocalQuran(cleanQuery, "ar").catch(() => [] as LocalQuranMatch[]),
   ]);
-  if (indexedResults !== null) {
+  if (indexed !== null) {
+    const indexedResults = indexed.results;
     const verses = ayahResults(quran);
     const knownHrefs = new Set(indexedResults.map((item) => item.href));
     const bundledArticles = getBundledLongformArticles("ar")
@@ -252,7 +273,7 @@ export async function globalSearch(query: string): Promise<PublicSearchResult[]>
           article.content ?? "",
           ...(article.tags ?? []),
         ].some((value) => normalizeArabicSearchText(value).includes(normalizeArabicSearchText(cleanQuery)));
-        return matches && !knownHrefs.has(`/articles/${article.slug}`);
+        return matches && !knownHrefs.has(`/library/${article.slug}`);
       })
       .slice(0, MAX_RESULTS_PER_TYPE)
       .map((article): PublicSearchResult => ({
@@ -261,11 +282,19 @@ export async function globalSearch(query: string): Promise<PublicSearchResult[]>
         labelAr: "مقال",
         title: article.title,
         subtitle: article.summary || article.author || "مقال تعليمي من مكتبة ذِكر",
-        href: `/articles/${article.slug}`,
+        href: `/library/${article.slug}`,
       }));
     const room = Math.max(0, 40 - verses.length - bundledArticles.length);
-    return normalizeSurahRows([...verses, ...indexedResults.slice(0, room), ...bundledArticles]).slice(0, 40);
+    return {
+      results: normalizeSurahRows([...verses, ...indexedResults.slice(0, room), ...bundledArticles]).slice(0, 40),
+      capped: indexed.capped,
+    };
   }
 
-  return normalizeSurahRows(await legacyGlobalSearch(cleanQuery));
+  // The corpus path reads whole files, so nothing there is capped and there is nothing to say.
+  return { results: normalizeSurahRows(await legacyGlobalSearch(cleanQuery)), capped: false };
+}
+
+export async function globalSearch(query: string): Promise<PublicSearchResult[]> {
+  return (await searchPage(query)).results;
 }

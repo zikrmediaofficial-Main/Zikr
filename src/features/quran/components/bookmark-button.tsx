@@ -45,23 +45,19 @@ export function BookmarkButton({
     startTransition(async () => {
       if (saved) {
         const res = await removeFavorite(keyRef, itemType);
-        if ("error" in res) {
-          toast.error(t("فشل في إزالة المفضلة", "Could not remove from favorites"));
-        } else {
-          setSaved(false);
-          toast.success(t("تمت الإزالة من المفضلة", "Removed from favorites"));
-        }
+        // On failure the icon stays filled, which is the feedback; a generic failure
+        // notice is not worth interrupting a reader for.
+        if (!("error" in res)) setSaved(false);
       } else {
         const res = await addFavorite(keyRef, itemType);
         if ("error" in res) {
+          // The one message worth a notice: it tells the reader what to do next. A generic
+          // failure stays silent, because the icon not filling is the feedback.
           if (res.error === "Unauthorized") {
             toast.error(t("يرجى تسجيل الدخول لحفظ المفضلة", "Sign in first to save favorites"));
-          } else {
-            toast.error(t("فشل في إضافة المفضلة", "Could not add to favorites"));
           }
         } else {
           setSaved(true);
-          toast.success(t("تمت الإضافة إلى المفضلة", "Added to favorites"));
         }
       }
     });

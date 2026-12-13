@@ -15,7 +15,7 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { canonicalPublicOrigin } from "../../src/lib/site";
-import { RETIRED_PUBLIC_HOSTS, repairPublishedDescription } from "../../src/features/social/services/published-link-repair";
+import { RETIRED_PUBLIC_HOSTS, repairPublishedDescription, rowNeedsReconcile } from "../../src/features/social/services/published-link-repair";
 
 type QueueRow = {
   id: string;
@@ -47,14 +47,20 @@ type Summary = {
   duplicateLinksRemoved: number;
   quotaExceeded: boolean;
   queueRowsUpdated: number;
+  rowsPendingReconcile: number;
   failures: Array<{ id: string; reason: string }>;
 };
 
 const LIST_BATCH_SIZE = 50;
 const UPDATE_QUOTA_UNITS = 50;
 
+// An unset variable has to fall back. `Number("")` is 0, which is finite, so the old guard let
+// an unset REFRESH_LINK_LIMIT through as zero and the clamp turned it into a limit of one: every
+// run repaired a single row however many were waiting.
 function boundedNumber(name: string, fallback: number, min: number, max: number) {
-  const value = Number(process.env[name] ?? "");
+  const raw = (process.env[name] ?? "").trim();
+  if (!raw) return fallback;
+  const value = Number(raw);
   if (!Number.isFinite(value)) return fallback;
   return Math.max(min, Math.min(max, Math.floor(value)));
 }
@@ -168,6 +174,7 @@ async function main(): Promise<Summary> {
     duplicateLinksRemoved: 0,
     quotaExceeded: false,
     queueRowsUpdated: 0,
+    rowsPendingReconcile: 0,
     failures: [],
   };
 
@@ -205,6 +212,22 @@ async function main(): Promise<Summary> {
       });
       if (!repair.changed) {
         summary.alreadyClean += 1;
+        // The video is already correct, but the row is the caption source and
+        // this row still matches the retired-host filter. Reconciling it costs
+        // no YouTube quota, and leaving it stale is what let a repaired video be
+        // republished with the old caption.
+        if (row && rowNeedsReconcile(row.body, video.snippet?.description ?? "")) {
+          if (dryRun) {
+            summary.rowsPendingReconcile += 1;
+            console.log("[refresh-published-links] dry run would reconcile row", row.id, video.id);
+            continue;
+          }
+          await supabaseServerAdminRequest(
+            "/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id),
+            { method: "PATCH", body: JSON.stringify({ body: video.snippet?.description ?? "" }) },
+          );
+          summary.queueRowsUpdated += 1;
+        }
         continue;
       }
       if (dryRun) {

@@ -21,6 +21,16 @@ const arDir = join(appDir, "(ar)");
 const enDir = join(appDir, "en");
 const EXCLUDED_TOP_LEVEL = new Set(["admin", "api", "auth", "en"]);
 
+/**
+ * The one English page that is not a generated mirror.
+ *
+ * /auth is Arabic-only in the generated set, but an English reader needs a sign-in URL in
+ * their own tree: the language switcher on /auth/login produces /en/auth/login by
+ * localising the route, and that URL answered 404. The file is hand-written, so the
+ * generator must neither rewrite it nor delete it as stale.
+ */
+const HANDWRITTEN = new Set([join(enDir, "auth", "login", "page.tsx")]);
+
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
@@ -52,8 +62,17 @@ function buildMirror(rel) {
   const modulePath = withoutFile ? `@/app/(ar)/${withoutFile}/page` : "@/app/(ar)/page";
   const path = routePath(rel);
   const hasStaticParams = /export\s+(const|async function|function)\s+generateStaticParams/.test(source);
+  // The resource gate reads the route file a pull request adds, and a mirror IS a new route
+  // file. The Arabic page declares its cache policy and its per-view cost in `// resource-gate:`
+  // comments rather than in exports, so a mirror that copies only the exports is an undeclared
+  // route and the gate fails it. Copy the markers with the exports: the mirror renders the same
+  // component under the same cache rules, so it spends the same invocation and the same bytes.
+  const gateMarkers = source
+    .split("\n")
+    .filter((line) => /^\/\/\s*resource-gate:/.test(line.trim()));
   const lines = [
     HEADER,
+    ...gateMarkers,
     `import * as arabicPage from "${modulePath}";`,
     `import ArabicPage from "${modulePath}";`,
     `import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";`,
@@ -99,7 +118,7 @@ for (const [file, contents] of wanted) {
 // Remove mirrors whose Arabic route no longer exists.
 if (existsSync(enDir)) {
   for (const file of walk(enDir)) {
-    if (wanted.has(file)) continue;
+    if (wanted.has(file) || HANDWRITTEN.has(file)) continue;
     if (check) {
       problems.push(`${relative(root, file)} (stale)`);
       continue;

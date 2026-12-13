@@ -107,8 +107,15 @@ const canonicalOrigin = (() => {
 })();
 const canonicalHost = canonicalOrigin ? canonicalOrigin.replace(/^https?:\/\//, "").replace(/\/$/, "") : "";
 if (!canonicalOrigin) failures.push("src/lib/site.ts must declare CUSTOM_DOMAIN_URL");
-else if (capacitor.server?.url !== canonicalOrigin) {
-  failures.push(`Capacitor server.url must point at the production SSR origin ${canonicalOrigin}`);
+// The app is its own product: it carries its own screens and data pack and must
+// not load the website inside a WebView. A server.url here would turn the APK
+// back into the site in a shell, which the owner ruled out.
+else if (capacitor.server?.url) {
+  failures.push("capacitor.config.json must not set server.url; the app ships its own bundle in mobile-shell");
+} else {
+  for (const file of ["mobile-shell/index.html", "mobile-shell/app.js", "mobile-shell/styles.css", "scripts/build-app-pack.mjs"]) {
+    if (!existsSync(file)) failures.push(`the app bundle is missing ${file}`);
+  }
 }
 
 for (const dependency of ["@capacitor/core", "@capacitor/android", "@capacitor/ios", "@capacitor/app"]) {
@@ -158,7 +165,7 @@ const httpsCallbackHost = new RegExp(
 if (httpsCallbackHost.test(androidManifest)) {
   failures.push("Android must leave the HTTPS OAuth callback in the browser for the server-side code exchange.");
 }
-for (const routePrefix of ["/quran", "/hadith", "/articles", "/dua", "/stories", "/kids"]) {
+for (const routePrefix of ["/quran", "/hadith", "/library", "/dua", "/stories", "/kids"]) {
   if (!androidManifest.includes('android:pathPrefix="' + routePrefix + '"')) {
     failures.push("Android App Links missing public route prefix " + routePrefix);
   }
