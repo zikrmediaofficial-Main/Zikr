@@ -114,6 +114,9 @@ jobs:
           SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
           SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
           SWEEP_JSON_OUT: /tmp/contrast-prod.json
+          # Both sides carry their per-element rows, so the gate compares the same element across
+          # two builds instead of comparing two totals that follow the element set.
+          SWEEP_EMIT_ALL: "1"
         run: |
           set -euo pipefail
           node scripts/contrast-sweep.mjs || echo "::warning::The production sweep reported page failures; its measurement is still the reference."
@@ -129,6 +132,7 @@ jobs:
           SWEEP_BASE_URL: http://127.0.0.1:3000
           SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
           SWEEP_JSON_OUT: /tmp/contrast-preview.json
+          SWEEP_EMIT_ALL: "1"
         run: node scripts/contrast-sweep.mjs
 
       # Both measurements, row by row, for the same page list taken minutes apart. The gate is

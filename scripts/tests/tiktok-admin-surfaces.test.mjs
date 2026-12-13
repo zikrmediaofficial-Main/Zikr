@@ -211,9 +211,15 @@ check(
   credentials.includes("missingLogin") && !credentials.includes("did not grant user.info.basic and video.publish"),
   `${CREDENTIALS}: saving a connection must not demand a publish scope the flow never asks for`,
 );
+// The card names the login scope the link actually asks for, never claims a
+// second granted scope, and names the publish scope the grant lacks: a linked
+// account without video.publish must not read as a publishing account.
 check(
-  socialClient.includes("user.info.basic") && socialClient.includes("صلاحية واحدة") && !socialClient.includes("الربط يمنح صلاحيتين"),
-  `${SOCIAL_CLIENT}: the TikTok card must describe the one scope the link actually asks for`,
+  socialClient.includes("user.info.basic") &&
+    !socialClient.includes("الربط يمنح صلاحيتين") &&
+    socialClient.includes("video.publish") &&
+    socialClient.includes("tiktokPublishReady"),
+  `${SOCIAL_CLIENT}: the TikTok card must name the login scope it asks for and the publish scope it lacks`,
 );
 
 

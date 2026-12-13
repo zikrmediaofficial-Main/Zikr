@@ -29,7 +29,7 @@ for (const title of [
 for (const label of ['"Score" : "النقاط"', '"Stars" : "النجوم"', '"Lives" : "المحاولات"', '"Distance" : "المسافة"']) {
   assert.ok(runnerRoad.includes(label), "runner/road HUD label is not bilingual: " + label);
 }
-for (const label of ['"Score" : "النقاط"', '"Stars" : "النجوم"', '"Stations" : "المحطات"', '"Mistakes" : "الأخطاء"']) {
+for (const label of ['"Score" : "النقاط"', '"Stars" : "النجوم"', '"Stations" : "المحطات"', '"Steps left" : "الخطوات المتبقية"']) {
   assert.ok(adventure.includes(label), "adventure HUD label is not bilingual: " + label);
 }
 

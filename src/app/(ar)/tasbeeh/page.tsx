@@ -1,28 +1,31 @@
 'use client';
 
 import { ContentGuide } from "@/components/content/content-guide";
+import { useLanguage } from "@/components/layout/language-provider";
+import { t } from "@/lib/i18n/messages";
 
 import { TasbeehPage } from '@/features/tasbeeh/components/tasbeeh-page';
 
 export default function Page() {
+  const { locale } = useLanguage();
   return (
     <>
       <TasbeehPage />
       <div className="container mx-auto px-4 pb-12">
         <ContentGuide
-          title="استخدام المسبحة الإلكترونية"
-          intro="المسبحة أداة للعد والمراجعة اليومية، وليست مرجعًا يحدد عددًا شرعيًا من تلقاء نفسه."
+          title={t(locale, "tasbeeh.page.guide-title")}
+          intro={t(locale, "tasbeeh.page.guide-intro")}
           items={[
-            "اختر الذكر والعدد المستهدف وفق المحتوى الموثق أو العادة التي تريد متابعتها.",
-            "استخدم العدّاد كوسيلة مساعدة على التركيز، مع إمكانية إعادة ضبط الجولة وبدء جلسة جديدة.",
-            "لا تُبنى فضيلة الذكر في المنصة على الرقم وحده؛ النص والمصدر هما الأساس عند ذكر فضيلة مخصوصة.",
-            "يمكن دمج المسبحة مع الأذكار اليومية أو بعد الصلاة بدل استخدامها كصفحة منفصلة بلا سياق.",
+            t(locale, "tasbeeh.page.guide-1"),
+            t(locale, "tasbeeh.page.guide-2"),
+            t(locale, "tasbeeh.page.guide-3"),
+            t(locale, "tasbeeh.page.guide-4"),
           ]}
           links={[
-            { label: "الأذكار", href: "/adhkar" },
-            { label: "القرآن", href: "/quran" },
+            { label: t(locale, "tasbeeh.page.link-adhkar"), href: "/adhkar" },
+            { label: t(locale, "tasbeeh.page.link-quran"), href: "/quran" },
           ]}
-          note="هذه الصفحة أداة تقنية للعد. أي نص يذكر فضلًا خاصًا أو عددًا محددًا يحتاج إلى مصدر ديني واضح."
+          note={t(locale, "tasbeeh.page.guide-note")}
         />
       </div>
     </>

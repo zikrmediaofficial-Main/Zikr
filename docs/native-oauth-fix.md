@@ -2,7 +2,7 @@
 
 ZIKR native Android OAuth starts from the canonical HTTPS application callback:
 
-`https://zikrmediaofficial.vercel.app/auth/callback?native=1`
+`https://zikrmediaofficial.dpdns.org/auth/callback?native=1`
 
 Supabase/Google completes the OAuth flow through the Supabase provider callback, then the application callback route forwards the authorization code to:
 
@@ -16,4 +16,4 @@ The custom scheme remains in the Supabase Auth redirect allowlist for the final 
 
 The web flow continues to use:
 
-`https://zikrmediaofficial.vercel.app/auth/callback`
+`https://zikrmediaofficial.dpdns.org/auth/callback`

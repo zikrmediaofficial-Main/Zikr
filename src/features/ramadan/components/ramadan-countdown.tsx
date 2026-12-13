@@ -28,6 +28,18 @@ function pad(value: number): string {
   return String(value).padStart(2, "0");
 }
 
+/**
+ * "58 days" is not "58 يوم": Arabic agrees the counted noun with the number, and the
+ * countdown passes through every case on its way to Ramadan. One day, two days, three to
+ * ten, and eleven and above each take a different form.
+ */
+function daysToRamadan(days: number): string {
+  if (days === 1) return "يوم واحد";
+  if (days === 2) return "يومان";
+  if (days >= 3 && days <= 10) return `${toArabicDigits(days)} أيام`;
+  return `${toArabicDigits(days)} يومًا`;
+}
+
 export function RamadanCountdown({
   isEnglish,
   governorateName,
@@ -53,7 +65,7 @@ export function RamadanCountdown({
     if (phase === "before") {
       return isEnglish
         ? `${daysToStart} ${daysToStart === 1 ? "day" : "days"} to Ramadan`
-        : `باقي ${toArabicDigits(daysToStart)} يوم على رمضان`;
+        : `باقي ${daysToRamadan(daysToStart)} على رمضان`;
     }
     if (phase === "after") {
       return isEnglish ? "Ramadan has ended. May Allah accept it." : "رمضان خلص. تقبّل الله منّا ومنكم.";

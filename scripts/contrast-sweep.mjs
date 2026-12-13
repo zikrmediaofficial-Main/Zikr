@@ -36,7 +36,7 @@ import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import AxeBuilder from "@axe-core/playwright";
 
-import { measureElement, sweepExitCode, sweepVerdict } from "./contrast-pixels.mjs";
+import { isHtmlDocument, measureElement, sweepExitCode, sweepVerdict } from "./contrast-pixels.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -228,6 +228,8 @@ const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
 let measured = 0;
 const emptyPages = [];
+// Routes that answer with something other than a document: named in the report, never failed.
+const nonHtmlPages = [];
 const unmeasured = [];
 const perPage = [];
 
@@ -274,6 +276,14 @@ for (const path of PAGES) {
       throw error;
     }
     lastFetch = await describeFetch(response);
+    // A route that is not a document is not a page to measure. Named, skipped, and not a failure:
+    // measuring /llms.txt reported "no measurable text" and failed a real job on 2026-12-12.
+    if (response && !isHtmlDocument(lastFetch?.contentType)) {
+      const notHtml = new Error(`not an HTML document: ${lastFetch?.contentType ?? "no content type"}`);
+      notHtml.notHtml = true;
+      notHtml.contentType = lastFetch?.contentType ?? null;
+      throw notHtml;
+    }
     // A refusal is not a page. On 2026-12-12 the sweep was met with 429s and bot challenges on
     // 6,718 requests in one hour, and a sweep that measures the refusal page reports a number for
     // a document the visitor never sees. It is unmeasured, and it says why.
@@ -346,7 +356,7 @@ for (const path of PAGES) {
       lastError = error;
       // A refusal is not a flake: retrying a 429 three times is how a sweep becomes the load
       // that produced the 429. One attempt, then it is recorded as refused.
-      if (error.refused) break;
+      if (error.refused || error.notHtml) break;
       if (attempt === ATTEMPTS) break;
       // A slow timeout is not the same failure as a fast connection error. Four attempts is
       // right for a socket that dropped immediately; on a page that burns its whole navigation
@@ -367,6 +377,13 @@ for (const path of PAGES) {
     // Two retries and still unreadable: record it, name it, and let the verdict decide
     // whether a flake is a flake or the net losing sight of a page it needs.
     const reason = lastError?.message ?? "the page could not be read";
+    if (lastError?.notHtml) {
+      const contentType = lastError.contentType ?? null;
+      nonHtmlPages.push({ path, contentType });
+      perPage.push({ path, elements: 0, below: 0, unmeasured: false, notHtml: true, contentType });
+      console.log(`[contrast] ${path}: not an HTML document (${contentType ?? "no content type"}); skipped, not a failure`);
+      continue;
+    }
     unmeasured.push({
       path,
       error: reason,
@@ -386,6 +403,10 @@ for (const path of PAGES) {
   const seen = new Set();
   const agreed = [];
   const disagreements = [];
+  // Every element measured, keyed, so the gate can compare the same element across two builds
+  // instead of comparing two totals. Emitted only when asked: the page totals are small and the
+  // per-element set is not, and only the gate reads this.
+  const elementRatios = [];
   let belowInk = 0;
   let belowPixels = 0;
   let belowNormal = 0;
@@ -407,6 +428,10 @@ for (const path of PAGES) {
     if (inkLow) belowInk += 1;
     if (pixelLow) belowPixels += 1;
     const row = {
+      // The element's identity across two renders: where it sits and what it says. A count
+      // cannot say which element moved, and on 2026-12-13 two unrelated branches reported the
+      // same page deltas down to the element counts, which is only possible if the set moved.
+      key: `${meta.section}|${meta.text}`,
       large,
       threshold,
       fontSize: meta.fontSize,
@@ -418,6 +443,7 @@ for (const path of PAGES) {
       section: meta.section,
       coverage: Number(sample.coverage.toFixed(2)),
     };
+    elementRatios.push(row);
     if (inkLow !== pixelLow) {
       disagreements.push({ ...row, inkSays: inkLow ? "below" : "above", pixelsSay: pixelLow ? "below" : "above" });
     } else if (inkLow) {
@@ -521,6 +547,7 @@ for (const path of PAGES) {
     disagreements: disagreements.length,
     disagreementDetail: disagreements.slice(0, 20),
     failing: low.slice(0, 40),
+    ...(process.env.SWEEP_EMIT_ALL ? { elementRatios } : {}),
     failingSections: [...new Set(low.map((item) => item.section))],
     sections,
     emptySections: sections.filter((section) => section.text === 0).map((section) => section.label),
@@ -574,7 +601,7 @@ if (JSON_OUT) {
   }
   const verdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages });
   finalVerdict = verdict;
-  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, verdict }, null, 2));
+  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, notHtml: nonHtmlPages, verdict }, null, 2));
   if (verdict.reasons.length > 0) {
     for (const reason of verdict.reasons) console.error(`[contrast] ${reason}`);
   }
@@ -583,6 +610,9 @@ if (JSON_OUT) {
 if (!finalVerdict) finalVerdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages: {} });
 const problems = [];
 for (const reason of finalVerdict.reasons) problems.push(reason);
+if (nonHtmlPages.length > 0) {
+  console.log(`[contrast] not HTML, not measured: ${nonHtmlPages.map((entry) => `${entry.path} (${entry.contentType ?? "no content type"})`).join(", ")}`);
+}
 if (emptyPages.length > 0) problems.push(`no measurable text on ${emptyPages.join(", ")}`);
 if (failures > 0) problems.push(`${failures} of ${measured} measured elements are below ${FLOOR}:1`);
 if (unmeasured.length > 0) {

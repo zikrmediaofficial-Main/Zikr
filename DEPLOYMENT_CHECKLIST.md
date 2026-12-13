@@ -82,3 +82,13 @@ Record the deployed commit SHA, Vercel deployment URL and state, GitHub worker/r
 A deployment is not considered fully validated solely because the Vercel state is `READY`; the smoke checks and scheduler evidence are required as well.
 
 **Last updated:** November 7, 2026
+
+## Known limitation: service worker registration behind bot protection (2026-12-13)
+
+On the production hostname, `fetch("/sw.js")` answers 200 but `navigator.serviceWorker.register("/sw.js")` answers 403 for clients the Cloudflare edge distrusts. Chrome's own netlog shows the failing request: `GET /sw.js` with `Accept: */*` and `Service-Worker: script`, answered 403 in 9 ms by the Cloudflare edge.
+
+It is not this repository. `curl` with the same service-worker request headers answers 200 with `text/javascript`, `src/proxy.ts` excludes any path ending `.js`, and two different same-origin JavaScript paths fail registration the same way, so it is origin-level rather than file-level.
+
+The consequence is the part worth keeping: **the offline pack may not register for those clients while every check stays green.** No gate measures service-worker registration, so a visitor can lose offline support and nothing reports it.
+
+The Free plan's Bot Fight Mode cannot be bypassed with a WAF skip rule, so the only supported fix is a zone-wide bot-protection change, which is a larger decision than this limitation warrants. Re-test before concluding it still holds: a browser that registers successfully on the hostname means it no longer applies.

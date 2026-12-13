@@ -93,6 +93,16 @@ const rawEnv: Record<string, string | undefined> = {
   YOUTUBE_CHANNEL_ID: pick("YOUTUBE_CHANNEL_ID"),
   YOUTUBE_REFRESH_TOKEN: pick("YOUTUBE_REFRESH_TOKEN"),
 
+  // ── GA4 reporting ─────────────────────────────────────────────────────────
+  // Read-only reporting can reuse the same OAuth client as the YouTube upload;
+  // the refresh token is separate and carries analytics.readonly only. The
+  // connect route stores it in the encrypted admin vault, and the environment
+  // is the fallback for a token set out of band.
+  GOOGLE_CLIENT_ID: pick("GOOGLE_CLIENT_ID"),
+  GOOGLE_CLIENT_SECRET: pick("GOOGLE_CLIENT_SECRET"),
+  GA4_PROPERTY_ID: pick("GA4_PROPERTY_ID"),
+  GA4_REFRESH_TOKEN: pick("GA4_REFRESH_TOKEN"),
+
   // ── Gemini AI ─────────────────────────────────────────────────────────────
   GEMINI_API_KEY: pick("GEMINI_API_KEY"),
   GEMINI_MODEL: pick("GEMINI_MODEL") || "gemini-3.1-flash-lite",
@@ -178,6 +188,10 @@ export function getServerEnv() {
       validatedEnv.HADITH_API_BASE_URL || "https://ummahapi.com/api/hadith",
     NOMINATIM_BASE_URL:
       validatedEnv.NOMINATIM_BASE_URL || "https://nominatim.openstreetmap.org",
+    GOOGLE_CLIENT_ID: validatedEnv.GOOGLE_CLIENT_ID || "",
+    GOOGLE_CLIENT_SECRET: validatedEnv.GOOGLE_CLIENT_SECRET || "",
+    GA4_PROPERTY_ID: validatedEnv.GA4_PROPERTY_ID || "",
+    GA4_REFRESH_TOKEN: validatedEnv.GA4_REFRESH_TOKEN || "",
     YOUTUBE_API_KEY: validatedEnv.YOUTUBE_API_KEY || "",
     YOUTUBE_CLIENT_ID: validatedEnv.YOUTUBE_CLIENT_ID || "",
     YOUTUBE_CLIENT_SECRET: validatedEnv.YOUTUBE_CLIENT_SECRET || "",

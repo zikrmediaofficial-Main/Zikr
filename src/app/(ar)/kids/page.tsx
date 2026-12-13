@@ -21,6 +21,9 @@ type KidsWrittenPost = {
   id: string;
   title: string;
   body: string;
+  sourceSlug?: string | null;
+  sourceTitleEn?: string | null;
+  sourceBodyEn?: string | null;
   publishedAt: string;
   ageGroup: string | null;
   publicPath: string;
@@ -233,6 +236,21 @@ export default function KidsPage() {
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-md">
+            {/* The kids room is themed to paper in globals.css: every dark fill,
+                including bg-[#061b24], is forced to a raised paper card there. So the sand
+                thobe is mounted on that card, which is the ground this page actually
+                paints. Width only, never cropped. */}
+            <div className="mx-auto mb-4 w-fit rounded-[1.5rem] border border-brand-cream/15 bg-white/[.06] p-3 sm:mb-5 sm:p-4">
+              <Image
+                src="/video/shows/layl/kids-1024.png"
+                alt="ليل مع الأطفال"
+                width={1024}
+                height={1024}
+                sizes="240px"
+                className="h-auto w-[170px] sm:w-[240px]"
+                priority={false}
+              />
+            </div>
             <div className="rounded-[1.5rem] border border-brand-cream/15 bg-white/[.06] p-3 shadow-2xl backdrop-blur-sm sm:rounded-[2rem] sm:p-5">
               <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-gradient-to-l from-fuchsia-500/25 via-violet-500/20 to-sky-400/20 p-3 sm:p-5">
                 <div><p className="text-sm text-brand-cream/70">{t(isEnglish ? "en" : "ar", "kids.page.your-journey-today")}</p><h2 className="mt-1 break-words text-xl font-black text-brand-gold sm:text-2xl">{t(isEnglish ? "en" : "ar", "kids.page.3-gentle-steps")}</h2></div><span className="shrink-0 text-4xl sm:text-5xl" aria-hidden="true">🪁</span>
@@ -360,15 +378,24 @@ export default function KidsPage() {
                 <Link key={item.id} href={item.publicPath} className="block h-full">
                   <Card className="surface-light h-full space-y-3 border-brand-emerald/20 bg-paper-raised p-5 transition hover:border-brand-gold/40">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-bold text-brand-gold">{item.title}</h3>
+                      <h3 className="font-bold text-brand-gold">
+                        {isEnglish ? (item.sourceTitleEn ?? item.title) : item.title}
+                      </h3>
                       {item.ageGroup && (
                         <span className="rounded-full border border-brand-gold/20 px-3 py-1 text-xs text-brand-gold">
                           {t(isEnglish ? "en" : "ar", "kids.page.age")} {item.ageGroup}
                         </span>
                       )}
                     </div>
-                    <p className="whitespace-pre-wrap text-sm leading-7 text-brand-cream/75">{item.body}</p>
-                    {item.sourceTitle && <p className="text-xs text-brand-cream/50">{t(isEnglish ? "en" : "ar", "kids.page.from")}{item.sourceTitle}</p>}
+                    <p className="whitespace-pre-wrap text-sm leading-7 text-brand-cream/75">
+                      {isEnglish ? (item.sourceBodyEn ?? item.body) : item.body}
+                    </p>
+                    {item.sourceTitle && (
+                      <p className="text-xs text-brand-cream/50">
+                        {t(isEnglish ? "en" : "ar", "kids.page.from")}
+                        {isEnglish ? (item.sourceTitleEn ?? item.sourceTitle) : item.sourceTitle}
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-cream/10 pt-3">
                       <span className="text-xs font-bold text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.published-on-2")} {item.platforms.map((platform) => socialPlatformLabel(platform, isEnglish)).join("، ")}</span>
                       <span className="text-xs font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.open-story")}</span>

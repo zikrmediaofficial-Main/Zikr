@@ -15,6 +15,7 @@ const PROVIDER_LABELS: Partial<Record<VideoProviderName, string>> = {
   comfyui: "ComfyUI",
   free_api: "Free API",
   template: "FFmpeg Template",
+  clip_library: "مكتبة المقاطع المعتمدة",
   hf_custom_1: "Hugging Face · Custom Space 1",
   hf_custom_2: "Hugging Face · Custom Space 2",
   hf_custom_3: "Hugging Face · Custom Space 3",
@@ -35,16 +36,33 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
       : process.env,
   );
 
-  const enabled = new Set<VideoProviderName>([
-    ...(config.aiEnabled ? config.customSpaces.map((entry) => entry.name) : []),
-    ...(config.aiEnabled && config.hfLtxFastEnabled ? ["hf_ltx_fast" as const] : []),
-    ...(config.aiEnabled && config.hfWanEnabled ? ["hf_wan" as const] : []),
-    ...(config.aiEnabled && config.comfyUiEnabled ? ["comfyui" as const] : []),
-    ...(config.aiEnabled && config.freeApiEnabled ? ["free_api" as const] : []),
+  // Generation runs in the GitHub Actions worker, not on this server, so the
+  // list below reports what the worker can actually run. Reading this
+  // deployment's own environment made every provider look switched off while
+  // the worker was rendering videos, which is the one thing a status page must
+  // never do.
+  const workerEnabled: Record<string, boolean> = {
+    hf_ltx_fast: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.hfLtxFastEnabled,
+    hf_wan: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.hfWanEnabled,
+    clip_library: WORKER_VIDEO_FLAGS.clipLibraryEnabled,
+    comfyui: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.comfyUiEnabled,
+    free_api: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.freeVideoProviderEnabled,
+    template: true,
+  };
+  // A provider that cannot run is not listed. ComfyUI needs a GPU host this
+  // deployment does not have and Free API needs an endpoint it is not given, so
+  // both are absent instead of shown as a switch nobody can turn on.
+  const ordered = (WORKER_VIDEO_FLAGS.order as readonly VideoProviderName[]).filter(
+    (name) => workerEnabled[name],
+  );
+  const customNames = config.aiEnabled
+    ? config.customSpaces.map((entry) => entry.name).filter((name) => !ordered.includes(name))
+    : [];
+  const visualProviders: VideoProviderName[] = [
+    ...ordered.filter((name) => name !== "template"),
+    ...customNames,
     "template",
-  ]);
-  const ordered = [...config.order];
-  const visualProviders = (["hf_ltx_fast", "hf_wan", "comfyui", "free_api", "template", ...config.customSpaces.map((entry) => entry.name)] as VideoProviderName[]);
+  ];
 
   return (
     <div className="space-y-7 text-right" dir="rtl">
@@ -57,15 +75,15 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
         <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">VIDEO FACTORY / VISUAL PROVIDERS</p>
         <h2 className="text-2xl font-bold text-brand-gold">المرئيات ومزوّدات التوليد</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          لوحة قراءة لإعدادات التشغيل الفعلية من بيئة الخادم. لا تعرض مفاتيح API ولا تسمح بتغييرها من المتصفح؛ تُدار الأسرار من إعدادات بيئة النشر.
+          لوحة قراءة لإعدادات المشغّل الذي يولّد الفيديوهات فعلًا (عامل GitHub Actions). لا تعرض مفاتيح API ولا تسمح بتغييرها من المتصفح؛ تُدار الأسرار من إعدادات بيئة النشر.
         </p>
       </header>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card><p className="text-xs text-brand-cream/40">توليد AI العام</p><p className={`mt-2 text-xl font-bold ${config.aiEnabled ? "text-emerald-300" : "text-amber-200"}`}>{config.aiEnabled ? "مفعّل" : "متوقف"}</p></Card>
+        <Card><p className="text-xs text-brand-cream/40">توليد AI العام (في المشغّل)</p><p className={`mt-2 text-xl font-bold ${WORKER_VIDEO_FLAGS.aiEnabled ? "text-emerald-300" : "text-amber-200"}`}>{WORKER_VIDEO_FLAGS.aiEnabled ? "مفعّل" : "متوقف"}</p></Card>
         <Card><p className="text-xs text-brand-cream/40">وضع المجاني فقط</p><p className="mt-2 text-xl font-bold text-brand-cream">{config.freeOnly ? "مفروض" : "غير مفروض"}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">وضع التجربة Dry Run</p><p className={`mt-2 text-xl font-bold ${config.dryRun ? "text-amber-200" : "text-emerald-300"}`}>{config.dryRun ? "مفعّل" : "متوقف"}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">الحد اليومي</p><p className="mt-2 text-xl font-bold text-brand-gold">{config.dailyLimit.toLocaleString("ar-EG-u-nu-latn")}</p></Card>
+        <Card><p className="text-xs text-brand-cream/40">وضع التجربة Dry Run</p><p className={`mt-2 text-xl font-bold ${WORKER_VIDEO_FLAGS.dryRun ? "text-amber-200" : "text-emerald-300"}`}>{WORKER_VIDEO_FLAGS.dryRun ? "مفعّل" : "متوقف"}</p></Card>
+        <Card><p className="text-xs text-brand-cream/40">الحد اليومي (في المشغّل)</p><p className="mt-2 text-xl font-bold text-brand-gold">{WORKER_VIDEO_FLAGS.dailyLimit.toLocaleString("ar-EG-u-nu-latn")}</p></Card>
       </section>
 
       <section className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-5">
@@ -82,21 +100,28 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
 
       <section className="grid gap-4 lg:grid-cols-2">
         {visualProviders.map((provider) => {
-          const isEnabled = enabled.has(provider);
+          const isEnabled = Boolean(workerEnabled[provider]);
           const isInOrder = ordered.includes(provider);
           return (
             <article key={provider} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-semibold text-brand-gold">{PROVIDER_LABELS[provider]}</h2>
                 <span className={`rounded-full border px-3 py-1 text-xs ${isEnabled ? "border-emerald-400/20 text-emerald-300" : "border-amber-400/20 text-amber-200"}`}>
-                  {isEnabled ? "مسموح بالإعدادات" : "غير مفعّل"}
+                  {isEnabled ? "مفعّل في المشغّل" : "متوقف"}
                 </span>
               </div>
               <p className="mt-3 text-sm leading-6 text-brand-cream/50">
                 {provider === "template"
-                  ? "مسار الرندر المحلي الاحتياطي؛ يعتمد على القوالب والأصول الموجودة داخل المشروع."
-                  : "مزوّد مرئي خارجي. ظهور المزوّد في قائمة الأولوية لا يعني أن بيانات اعتماده أو حصته متاحة لحظة التشغيل."}
+                  ? "مسار الرندر المحلي الاحتياطي؛ يعتمد على القوالب والأصول الموجودة داخل المشروع ولا يستهلك أي حصة."
+                  : provider === "clip_library"
+                    ? "لقطات معتمدة ومنزوعة الصوت من Cloudinary؛ لا تستهلك أي حصة AI."
+                    : "مزوّد مرئي خارجي. ظهور المزوّد في قائمة الأولوية لا يعني أن بيانات اعتماده أو حصته متاحة لحظة التشغيل."}
               </p>
+              {provider === "hf_ltx_fast" || provider === "hf_wan" ? (
+                <p className="mt-2 text-xs leading-6 text-amber-200/70">
+                  حصة ZeroGPU المجانية ٥ دقائق لكل حساب في اليوم، والتوليد الواحد من LTX يحجز ١٢٠ ثانية منها؛ ما يزيد على ذلك ينتقل تلقائيًا إلى مكتبة المقاطع ثم قالب FFmpeg.
+                </p>
+              ) : null}
               <p className="mt-3 text-xs text-ink-faint" dir="ltr">
                 {provider} · {isInOrder ? `Priority #${ordered.indexOf(provider) + 1}` : provider === "template" ? "Fallback" : "Not in priority order"}
               </p>
@@ -108,7 +133,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
       <section className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-semibold text-brand-gold">ترتيب المحاولة الحالي</h2>
-          <span className="text-xs text-ink-faint">من إعدادات الخادم</span>
+          <span className="text-xs text-ink-faint">من إعدادات المشغّل</span>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2" dir="ltr">
           {ordered.map((provider, index) => (

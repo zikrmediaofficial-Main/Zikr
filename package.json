@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/build-content-bundles.mjs && node scripts/verify-server-fs-imports.mjs && tsx scripts/generate-omnis-import-graph.ts && node scripts/verify-offline-content.mjs && node scripts/verify-lesson-quiz.mjs && node scripts/ensure-ffmpeg.mjs && node scripts/verify-ios-associated-domain.mjs",
+    "prebuild": "node scripts/build-content-bundles.mjs && node scripts/verify-server-fs-imports.mjs && tsx scripts/generate-omnis-import-graph.ts && node scripts/generate-db-inventory.mjs && node scripts/verify-offline-content.mjs && node scripts/verify-lesson-quiz.mjs && node scripts/ensure-ffmpeg.mjs && node scripts/verify-ios-associated-domain.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "check": "tsc --noEmit",
@@ -130,10 +130,13 @@
     "omnis:config-inventory:check": "node scripts/verify-omnis-config-inventory.mjs",
     "admin:settings:check": "tsx scripts/tests/admin-settings-registry.test.ts && tsx scripts/tests/video-daily-target-cap.test.ts && node scripts/tests/admin-settings-versioning.test.mjs",
     "cf:build": "opennextjs-cloudflare build",
+    "precf:build": "node scripts/generate-db-inventory.mjs",
     "cf:preview": "opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare deploy",
     "app:pack": "node scripts/build-app-pack.mjs",
-    "ramadan:streams:check": "node scripts/verify-ramadan-streams.mjs"
+    "ramadan:streams:check": "node scripts/verify-ramadan-streams.mjs",
+    "content:relations": "tsx scripts/link-related-content.ts",
+    "content:relations:dry": "tsx scripts/link-related-content.ts --dry-run"
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",
@@ -158,8 +161,6 @@
     "@google/generative-ai": "^0.24.1",
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.119.0",
-    "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.1.1",
     "ai": "^7.0.184",
     "clsx": "2.1.1",
     "hls.js": "1.6.15",
@@ -192,7 +193,6 @@
     "postcss": "^8.5.34",
     "prettier": "^3.10.1",
     "tailwindcss": "^4.3.3",
-    "tailwindcss-animate": "^1.0.7",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "wrangler": "4.171.0"

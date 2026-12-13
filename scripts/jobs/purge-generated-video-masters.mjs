@@ -57,7 +57,7 @@ async function listAssets() {
 }
 
 const rows = await (async () => {
-  const response = await fetch(`${supaUrl}/rest/v1/videos?select=id,slug,youtube_id,published,thumbnail_url,metadata`, {
+  const response = await fetch(`${supaUrl}/rest/v1/videos?select=id,slug,youtube_id,published,created_at,thumbnail_url,metadata`, {
     headers: supaHeaders,
     signal: AbortSignal.timeout(30000),
   });
@@ -94,16 +94,23 @@ for (const row of rows) {
   const pointer = [metadata.videoUrl, metadata.generatedVideoUrl].find((value) => typeof value === "string" && value.trim());
   const publicId = pointer ? cloudinaryId(pointer) : null;
   const asset = publicId ? assets.get(publicId) : undefined;
-  const createdAt = typeof metadata.createdAt === "string"
-    ? metadata.createdAt
-    : typeof row.published === "string" ? row.published : null;
+  const createdAt = typeof row.created_at === "string"
+    ? row.created_at
+    : typeof metadata.createdAt === "string" ? metadata.createdAt : null;
+  // The spec is written on the row when the film is made; older rows have none.
+  const spec = metadata.videoSpec && typeof metadata.videoSpec === "object" ? metadata.videoSpec : metadata;
+  // A Quran film's audio is Quran Foundation recitation, so its master is a
+  // recording file on our storage and the one-week licence window applies to it
+  // whether or not it is confirmed elsewhere.
+  const licenceBound = (spec.category ?? metadata.sourceType ?? row.category) === "quran";
   const decision = decideMasterRetention({
-    record: rebuildRecordFrom(metadata),
+    record: rebuildRecordFrom(spec),
     youtubeId: row.youtube_id,
     hasMaster: Boolean(asset),
     createdAt,
     now,
     retentionDays,
+    licenceBound,
   });
   decisions.push({ slug: row.slug, ...decision });
   if (decision.action === "purge") plan.push({ row, metadata, pointer, publicId, asset });
@@ -114,6 +121,7 @@ const totalBytes = plan.reduce((sum, entry) => sum + entry.asset.bytes, 0);
 console.log(`retention window: ${retentionDays} days`);
 console.log(`films examined: ${decisions.length}`);
 console.log(`purge now: ${summary.purge}, ${(totalBytes / 1048576).toFixed(1)} MiB`);
+console.log(`  of those, licence window: ${summary.licencePurge}; unrebuildable: ${summary.unrebuildable}`);
 for (const [reason, count] of Object.entries(summary.skipped).sort((a, b) => b[1] - a[1])) {
   console.log(`  skipped ${reason}: ${count}`);
 }

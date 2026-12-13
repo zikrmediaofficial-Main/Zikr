@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { hydrateOfflineContent } from '@/lib/offline-pack';
 import { getServiceWorkerScriptUrl } from '@/lib/ads/runtime-policy';
 import { PRODUCTION_URL } from '@/lib/site';
+import { toast } from 'sonner';
 
 /**
  * How often an open tab asks whether a new deploy exists. Hourly, and it must stay hourly:
@@ -19,6 +20,10 @@ export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
  * asking on a metered connection.
  */
 export const HYDRATION_BACKOFF_MINUTES = [1, 5, 15, 60] as const;
+
+/** Said to the reader when the offline pack has failed its last retry. Once, not per attempt. */
+const OFFLINE_PACK_FAILED_MESSAGE =
+  'لم يكتمل تحميل المحتوى للاستخدام دون اتصال. القراءة دون اتصال قد تنقص بعض الصفحات.';
 
 export function ServiceWorkerRegister() {
   useEffect(() => {
@@ -82,7 +87,13 @@ export function ServiceWorkerRegister() {
         } else {
           hydrationAttempts += 1;
           const delayMinutes = HYDRATION_BACKOFF_MINUTES[Math.min(hydrationAttempts - 1, HYDRATION_BACKOFF_MINUTES.length - 1)];
-          if (hydrationAttempts >= HYDRATION_BACKOFF_MINUTES.length) hydrationExhausted = true;
+          if (hydrationAttempts >= HYDRATION_BACKOFF_MINUTES.length) {
+            hydrationExhausted = true;
+            // Said once, quietly, and never on load: the pack could not be completed, so
+            // offline reading may be missing pages. A stable id means a remount cannot
+            // stack duplicates.
+            toast.error(OFFLINE_PACK_FAILED_MESSAGE, { id: "offline-pack", duration: 6000 });
+          }
           if (!hydrationExhausted) scheduleHydration(delayMinutes * 60 * 1000);
         }
       }

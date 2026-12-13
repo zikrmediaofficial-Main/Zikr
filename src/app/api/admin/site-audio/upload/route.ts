@@ -6,6 +6,8 @@ import { createAdminClient, supabaseServerAdminRequest } from '@/lib/supabase/se
 import { sanitizeStorageSegment, SIGNED_UPLOAD_URL_TTL_SECONDS } from '@/lib/services/storage';
 import { SITE_AUDIO_ALLOWED_MIME_TYPES, SITE_AUDIO_MAX_BYTES } from '@/features/audio/services/site-audio-upload-contract';
 
+export const dynamic = "force-dynamic";
+
 const ALLOWED_TYPES = new Set<string>(SITE_AUDIO_ALLOWED_MIME_TYPES);
 const MAX_BYTES = SITE_AUDIO_MAX_BYTES;
 

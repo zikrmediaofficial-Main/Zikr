@@ -59,7 +59,8 @@ export function getHilalFlyLevels(difficulty: GameDifficulty): HilalFlyLevel[] {
       backgroundB: c[1],
       accent: c[2],
       obstacleStyle: STYLES[index % STYLES.length],
-      gapScale: 0.92 - (index % 6) * 0.03 + (difficulty === "easy" ? 0.12 : difficulty === "hard" ? -0.05 : 0),
+      // Monotonic on purpose: 0.92 - (index % 6) * 0.03 reopened the gap every sixth level.
+      gapScale: 0.92 - Math.min(0.24, index * 0.008) + (difficulty === "easy" ? 0.12 : difficulty === "hard" ? -0.05 : 0),
     };
   });
   cache.set(difficulty, levels);

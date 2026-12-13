@@ -139,8 +139,8 @@ assert.ok(
 assert.ok(
   postdeploySmoke.includes("EXPECTED_REDIRECTS") &&
     postdeploySmoke.includes('"/quran/2": "/mushaf/2"') &&
-    postdeploySmoke.includes("lastStatus !== 308"),
-  "the signed-out sweep must assert the deliberate /quran/{surah} permanent redirect instead of failing on it",
+    postdeploySmoke.includes("lastStatus !== 307"),
+  "the signed-out sweep must assert the deliberate /quran/{surah} redirect instead of failing on it",
 );
 assert.ok(
   postdeploySmoke.includes("redirects to ${expectedRedirect}, which answered") &&
