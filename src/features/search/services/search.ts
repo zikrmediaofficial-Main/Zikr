@@ -1,49 +1,223 @@
 import "server-only";
 
+import { getArticles, getBundledLongformArticles } from "@/features/articles/services/articles";
+import { searchHadith } from "@/features/hadith/services/hadith";
+import { getDuas } from "@/features/dua/services/dua";
+import { getProphets } from "@/features/prophets/services/prophets";
+import { getPublishedCompanions } from "@/features/companions/services/companions";
+import { getStories } from "@/features/stories/services/stories";
+import { searchLocalQuran } from "@/features/quran/services/quran-server";
+import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
+import { searchScholars } from "@/features/scholars/services/scholars";
 import { isSupabaseConfigured, supabaseServerAnonRequest } from "@/lib/supabase/server";
+import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
+import { getPublicContentLibrary } from "@/features/content-library/services/content-library";
 import { mapPublicSearchRows, type PublicSearchResult } from "@/features/search/public-search-results";
-
-import { normalizeSurahRows } from "./surah-labels";
 
 export type { PublicSearchResult } from "@/features/search/public-search-results";
 
-const MAX_RESULTS = 40;
+const MAX_RESULTS_PER_TYPE = 6;
+
+type LocalQuranMatch = Awaited<ReturnType<typeof searchLocalQuran>>[number];
 
 /**
- * Search answers from the index, and from nothing else.
- *
- * It used to merge three more sources into every response inside the Worker: a
- * local scan of the Quran text, a filter over every bundled long-form article's
- * full content, and, when the index was unavailable, a fan-out to seven bundled
- * services. On a cold isolate that meant reading and parsing tens of megabytes of
- * JSON before the first result could be returned, which is what put this route
- * against the Worker's resource ceiling: measured on the deployed build,
- * /api/search took 11.0 s and 12.9 s cold against 0.97 s warm, and 4597
- * invocations were terminated for exceeding limits in one UTC day.
- *
- * The local scans were also redundant. The index returns every type the local
- * scan produced: a query for الصبر comes back with article 6, ayah 6, content 6,
- * dua 3, hadith 1, prophet 1, story 1. So the merge was adding rows the index had
- * already matched.
- *
- * The bundled readers are not imported here at all. If one comes back into this
- * file's import graph, scripts/tests/search-route-corpus-free.test.mjs fails.
+ * The Quran text lives in the repo, not in the search index, so its matches are
+ * mapped here and merged into both search paths. Without this the indexed path
+ * returned nothing for a verse and the mushaf's search entry led to a dead end.
  */
+const surahNameAr = (surahNumber: number): string =>
+  fallbackSurahs.find((row) => row.id === surahNumber)?.nameAr ?? "";
 
-type IndexOutcome =
-  | { state: "ok"; results: PublicSearchResult[] }
-  | { state: "unconfigured" }
-  | { state: "failed" };
+/**
+ * The indexed RPC returns a surah row whose title is the surah's opening verse
+ * text (basmala included) and whose badge says «آية». Read as a result it looks
+ * like a duplicate verse with the wrong text, so it is rendered as what it is:
+ * a link into the surah, named, with its ayah count.
+ */
+function normalizeSurahRows(results: PublicSearchResult[]): PublicSearchResult[] {
+  return results.map((result) => {
+    if (result.type !== "surah") return result;
+    const match = /^\/quran\/(\d{1,3})/.exec(result.href);
+    const surah = match ? fallbackSurahs.find((row) => row.id === Number(match[1])) : undefined;
+    if (!surah) return result;
+    return {
+      ...result,
+      labelAr: "سورة",
+      title: `سورة ${surah.nameAr}`,
+      subtitle: `${surah.ayahCount} آية — ${surah.revelationPlace === "medinan" ? "مدنية" : "مكية"}`,
+    };
+  });
+}
 
-async function searchIndexedContent(query: string): Promise<IndexOutcome> {
-  if (!isSupabaseConfigured()) return { state: "unconfigured" };
+function ayahResults(matches: LocalQuranMatch[]): PublicSearchResult[] {
+  return matches
+    .filter((ayah): ayah is LocalQuranMatch & { surahNumber: number } => Boolean(ayah.surahNumber))
+    .slice(0, MAX_RESULTS_PER_TYPE)
+    .map((ayah) => ({
+      id: `quran-${ayah.surahNumber}-${ayah.numberInSurah}`,
+      type: "ayah",
+      labelAr: "آية",
+      title: ayah.text.replace(/^\uFEFF/, "").slice(0, 90),
+      subtitle: `القرآن الكريم — سورة ${surahNameAr(ayah.surahNumber)} — آية ${ayah.numberInSurah}`,
+      href: `/quran/${ayah.surahNumber}/${ayah.numberInSurah}`,
+    }));
+}
+
+async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> {
+  const q = normalizeArabicSearchText(query);
+  if (q.length < 2) return [];
+
+  const [quran, hadith, duas, prophets, companions, stories, articles, scholars, contentLibrary] =
+    await Promise.all([
+      searchLocalQuran(query, "ar"),
+      searchHadith(query),
+      getDuas(undefined, 100),
+      getProphets(),
+      getPublishedCompanions(),
+      getStories(),
+      getArticles(undefined, 100),
+      searchScholars(query),
+      getPublicContentLibrary(1000, "ar"),
+    ]);
+
+  const results: PublicSearchResult[] = [...ayahResults(quran)];
+
+
+  for (const item of hadith.slice(0, MAX_RESULTS_PER_TYPE)) {
+    results.push({
+      id: `hadith-${item.id ?? item.number}`,
+      type: "hadith",
+      labelAr: "حديث",
+      title: item.arab?.slice(0, 90) || `حديث ${item.number}`,
+      subtitle: `حديث رقم ${item.number}`,
+      href: "/hadith",
+    });
+  }
+
+  const contains = (value: string | undefined) =>
+    Boolean(value && normalizeArabicSearchText(value).includes(q));
+
+  for (const item of duas) {
+    if (
+      contains(item.titleAr) ||
+      contains(item.textAr) ||
+      contains(item.occasionAr) ||
+      contains(item.sourceAr) ||
+      contains(item.benefitsAr)
+    ) {
+      results.push({
+        id: item.id,
+        type: "dua",
+        labelAr: "دعاء",
+        title: item.titleAr,
+        subtitle: item.occasionAr || item.sourceAr || "دعاء مأثور من مكتبة ذِكر",
+        href: `/dua/${item.slug}`,
+      });
+      if (results.filter((r) => r.type === "dua").length >= MAX_RESULTS_PER_TYPE) break;
+    }
+  }
+
+  for (const item of prophets) {
+    if (contains(item.nameAr) || contains(item.nameEn) || contains(item.bioAr) || contains(item.birthPlaceAr) || contains(item.deathPlaceAr)) {
+      results.push({
+        id: item.id,
+        type: "prophet",
+        labelAr: "نبي",
+        title: item.nameAr,
+        subtitle: item.nameEn || "قصة نبي",
+        href: `/prophets/${item.slug}`,
+      });
+      if (results.filter((r) => r.type === "prophet").length >= MAX_RESULTS_PER_TYPE) break;
+    }
+  }
+
+  for (const item of companions) {
+    if (contains(item.name_ar) || contains(item.name_en ?? undefined) || contains(item.bio_ar ?? undefined) || contains(item.birth_place_ar ?? undefined) || contains(item.death_place_ar ?? undefined) || contains(item.death_year ?? undefined)) {
+      results.push({
+        id: item.id,
+        type: "companion",
+        labelAr: "صحابي",
+        title: item.name_ar,
+        subtitle: item.title_ar || "من أعلام الصحابة",
+        href: `/companions/${item.slug}`,
+      });
+      if (results.filter((r) => r.type === "companion").length >= MAX_RESULTS_PER_TYPE) break;
+    }
+  }
+
+  for (const item of stories) {
+    if (contains(item.title) || contains(item.summary ?? undefined) || contains(item.content ?? undefined) || contains(item.slug) || contains(item.category)) {
+      results.push({
+        id: item.id,
+        type: "story",
+        labelAr: "قصة",
+        title: item.title,
+        subtitle: item.summary || item.category || "قصة من مكتبة ذِكر",
+        href: `/stories/${item.slug}`,
+      });
+      if (results.filter((r) => r.type === "story").length >= MAX_RESULTS_PER_TYPE) break;
+    }
+  }
+
+  for (const item of articles) {
+    if (contains(item.title) || contains(item.summary ?? undefined) || contains(item.content ?? undefined) || (item.tags ?? []).some(contains)) {
+      results.push({
+        id: item.id,
+        type: "article",
+        labelAr: "مقال",
+        title: item.title,
+        subtitle: item.summary || item.author || "مقال تعليمي من مكتبة ذِكر",
+        href: `/library/${item.slug}`,
+      });
+      if (results.filter((r) => r.type === "article").length >= MAX_RESULTS_PER_TYPE) break;
+    }
+  }
+
+  for (const item of contentLibrary) {
+    if (
+      contains(item.title_ar) ||
+      contains(item.summary_ar ?? undefined) ||
+      contains(item.body_ar ?? undefined) ||
+      contains(item.category) ||
+      contains(item.content_type) ||
+      (item.tags ?? []).some(contains)
+    ) {
+      results.push({
+        id: `content-${item.id}`,
+        type: "content",
+        labelAr: "مادة",
+        title: item.title_ar,
+        subtitle: item.summary_ar || item.category || item.content_type || "مادة منشورة من مكتبة ذِكر",
+        href: "/content/" + item.slug,
+      });
+      if (results.filter((result) => result.type === "content").length >= MAX_RESULTS_PER_TYPE) break;
+    }
+  }
+
+  for (const item of scholars.slice(0, MAX_RESULTS_PER_TYPE)) {
+    results.push({
+      id: item.id,
+      type: "scholar",
+      labelAr: "عالم",
+      title: item.nameAr,
+      subtitle: item.nameEn,
+      href: `/scholars/${item.slug}`,
+    });
+  }
+
+  return results.slice(0, 40);
+}
+
+
+async function searchIndexedContent(query: string): Promise<PublicSearchResult[] | null> {
+  if (!isSupabaseConfigured()) return null;
 
   try {
     const rows = await supabaseServerAnonRequest<unknown[]>(
       "/rest/v1/rpc/search_public_content",
       {
         method: "POST",
-        body: JSON.stringify({ p_query: query, p_limit: MAX_RESULTS }),
+        body: JSON.stringify({ p_query: query, p_limit: 40 }),
         timeoutMs: 12_000,
         retries: 0,
         cache: "no-store",
@@ -52,53 +226,46 @@ async function searchIndexedContent(query: string): Promise<IndexOutcome> {
 
     if (!Array.isArray(rows)) throw new Error("Search RPC returned an unexpected payload.");
 
-    return { state: "ok", results: mapPublicSearchRows(rows) };
+    return mapPublicSearchRows(rows);
   } catch (error) {
-    // A failed index is not an unconfigured index. This used to return the same thing for both,
-    // and the caller answered a timeout by loading the bundled corpus: the most expensive path in
-    // the Worker, taken because the cheap one was slow. A reader on a slow query then paid the
-    // timeout and the cold parse, which is how a slow request becomes a dead one.
-    console.error("[search] Indexed search failed; answering empty rather than loading the corpus:", error);
-    return { state: "failed" };
+    console.error("[search] Indexed Supabase search failed; using bounded fallback:", error);
+    return null;
   }
-}
-
-export type SearchOutcome = { results: PublicSearchResult[]; degraded: boolean };
-
-/**
- * The page uses this so a reader can be told the index is unavailable.
- *
- * An empty array and an unreachable index look identical to a caller that only gets an array, and
- * the empty state then tells a reader the library has nothing for their word when the truth is
- * that we could not ask. `degraded` is what lets the page say the second thing instead.
- */
-export async function searchContent(query: string): Promise<SearchOutcome> {
-  const cleanQuery = query.trim();
-  if (cleanQuery.length < 2 || cleanQuery.length > 100) return { results: [], degraded: false };
-
-  const indexed = await searchIndexedContent(cleanQuery);
-  if (indexed.state === "ok") {
-    return { results: normalizeSurahRows(indexed.results).slice(0, MAX_RESULTS), degraded: false };
-  }
-  if (indexed.state === "failed") return { results: [], degraded: true };
-
-  const { legacyGlobalSearch } = await import("./legacy-search");
-  return { results: await legacyGlobalSearch(cleanQuery), degraded: false };
 }
 
 export async function globalSearch(query: string): Promise<PublicSearchResult[]> {
   const cleanQuery = query.trim();
   if (cleanQuery.length < 2 || cleanQuery.length > 100) return [];
 
-  const indexed = await searchIndexedContent(cleanQuery);
-  if (indexed.state === "ok") return normalizeSurahRows(indexed.results).slice(0, MAX_RESULTS);
+  const [indexedResults, quran] = await Promise.all([
+    searchIndexedContent(cleanQuery),
+    searchLocalQuran(cleanQuery, "ar").catch(() => [] as LocalQuranMatch[]),
+  ]);
+  if (indexedResults !== null) {
+    const verses = ayahResults(quran);
+    const knownHrefs = new Set(indexedResults.map((item) => item.href));
+    const bundledArticles = getBundledLongformArticles("ar")
+      .filter((article) => {
+        const matches = [
+          article.title,
+          article.summary ?? "",
+          article.content ?? "",
+          ...(article.tags ?? []),
+        ].some((value) => normalizeArabicSearchText(value).includes(normalizeArabicSearchText(cleanQuery)));
+        return matches && !knownHrefs.has(`/library/${article.slug}`);
+      })
+      .slice(0, MAX_RESULTS_PER_TYPE)
+      .map((article): PublicSearchResult => ({
+        id: article.id,
+        type: "article",
+        labelAr: "مقال",
+        title: article.title,
+        subtitle: article.summary || article.author || "مقال تعليمي من مكتبة ذِكر",
+        href: `/library/${article.slug}`,
+      }));
+    const room = Math.max(0, 40 - verses.length - bundledArticles.length);
+    return normalizeSurahRows([...verses, ...indexedResults.slice(0, room), ...bundledArticles]).slice(0, 40);
+  }
 
-  // A failed index answers empty. Loading the corpus here would make the slow path pay for the
-  // fast path's failure, on the query that was already the expensive one.
-  if (indexed.state === "failed") return [];
-
-  // Only a deployment with no index configured gets here, and only then does the
-  // bundled corpus get loaded, on demand, so the indexed path never pays for it.
-  const { legacyGlobalSearch } = await import("./legacy-search");
-  return legacyGlobalSearch(cleanQuery);
+  return normalizeSurahRows(await legacyGlobalSearch(cleanQuery));
 }

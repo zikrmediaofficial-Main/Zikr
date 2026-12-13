@@ -1056,7 +1056,12 @@ function makeAss(
     composition,
   });
   const textPages = captionTrack.pages;
-  const captionCues = captionTrack.cues;
+  // The last page holds until the video ends. The panel is the verse's backdrop, not an end
+  // card, so a page that ended before the video did left the master finishing on an empty box:
+  // measured on the 2026-12-13 master, ink inside the panel at 24.3s and none at 24.5s against a
+  // 25.71s runtime. Scripture should not leave the screen before the video does.
+  const captionCues = captionTrack.cues.map((cue, index, cues) =>
+    index === cues.length - 1 ? { ...cue, end: Math.max(cue.end, duration) } : cue);
   const bodyFont = composition.fontFamily;
   const textEvents = captionCues.map((cue) =>
     "Dialogue: 1," + assTimestamp(cue.start) + "," + assTimestamp(cue.end) +
@@ -2692,7 +2697,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
   /**
  * Where libass looks for caption fonts.
  *
- * The repo vendors Scheherazade New under public/fonts because the Quran captions
+ * The repo vendors the Noto Arabic faces under public/fonts because the Quran captions
  * need a font with the Uthmani glyphs; libass is given that directory and still
  * finds the system fonts through fontconfig, so the non-Quran captions keep Noto.
  */

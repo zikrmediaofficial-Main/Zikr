@@ -73,6 +73,41 @@ export function sourceConfidence(authority: 'primary' | 'site' | undefined): 'hi
  * sentence. A label that reads متوسطة under a sentence written for عالية is the
  * same defect as the one that read منخفضة on a verified verse.
  */
+/**
+ * The opening words of a source, cut on a word boundary. The full text stays in
+ * the citation block, so a summary can open with the text without repeating it.
+ */
+function openingWords(text: string, words = 14): { text: string; truncated: boolean } {
+  const clean = (text ?? '').trim();
+  const parts = clean.split(/\s+/u);
+  if (parts.length <= words) return { text: clean, truncated: false };
+  return { text: parts.slice(0, words).join(' '), truncated: true };
+}
+
+/**
+ * The summary for a factual answer. الخلاصة means summary, so it says where this
+ * verse is and opens with its own words. The sentence about what kind of source
+ * it is belongs in the references block, where it reads as provenance instead of
+ * answering a question it does not answer.
+ */
+export function factualSummary(card: SourceCard, locale: Locale, surahName?: string, title?: string): string {
+  const en = locale === 'en';
+  const { text, truncated } = openingWords(card.source);
+  const quote = text ? `«${text}${truncated ? '…' : ''}»` : '';
+  const tail = quote
+    ? (en ? `: ${quote} The full text is in the source below.` : `: ${quote} والنص الكامل في المصدر أدناه.`)
+    : (en ? '. The full text is in the source below.' : '. والنص الكامل في المصدر أدناه.');
+  if (card.kind === 'quran') {
+    const [, ayah] = card.reference.split(':');
+    const place = surahName
+      ? (en ? `verse ${ayah} of Surah ${surahName}` : `الآية ${ayah} من سورة ${surahName}`)
+      : (en ? `verse ${card.reference}` : `الآية ${card.reference}`);
+    const head = title ? (en ? `${title} is ${place}` : `${title} هي ${place}`) : (en ? `This is ${place}` : place);
+    return head + tail;
+  }
+  return (en ? `From ${card.reference}` : `من ${card.reference}`) + tail;
+}
+
 export function foundSourceCopy(locale: Locale, authority: 'primary' | 'site'): string {
   const en = locale === 'en';
   if (authority === 'site') {

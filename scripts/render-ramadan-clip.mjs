@@ -6,7 +6,7 @@
  * Why a script and not the studio: the studio's caption font was Noto Naskh Arabic,
  * which has no glyphs for the Uthmani marks these verses carry. libass then fell
  * back per glyph and the letters came apart, so «الَّذِينَ» and «الصِّيَامُ» stopped
- * reading as words. This script sets the caption in Scheherazade New, which is
+ * reading as words. This script sets the caption in Noto Naskh Arabic, which is
  * vendored at public/fonts, and points libass at that directory. The studio path now
  * makes the same choice (see resolveVideoComposition in video-composition.ts), so a
  * studio render and this script should produce the same caption.
@@ -104,7 +104,7 @@ async function makeMeasurer() {
   const { chromium } = await import("playwright");
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  const fontUrl = `file://${path.join(FONT_DIR, "ScheherazadeNew-Regular.ttf")}`;
+  const fontUrl = `file://${path.join(FONT_DIR, "NotoNaskhArabic-Regular.ttf")}`;
   await page.setContent(
     `<html><head><style>@font-face{font-family:VerseFont;src:url("${fontUrl}");}</style></head><body></body></html>`,
   );
@@ -228,7 +228,7 @@ async function buildAss({ verse, surah, ayah, duration, measure }) {
     const to = index === cards.length - 1 ? last : from + slice;
     return `Dialogue: 0,${assTime(from)},${assTime(to)},Verse${index},,0,0,0,,{\\pos(${BAND_CENTRE_X},${BAND_TOP})\\fad(300,300)\\q2}${card.lines.join("\\N")}`;
   });
-  const verseStyles = cards.map((card, index) => `Style: Verse${index},Scheherazade New,${card.size},&H00F8F3E8,&H00F8F3E8,&H00102420,&H8C000000,0,0,0,0,100,100,0,0,1,3,0,8,70,70,0,1`);
+  const verseStyles = cards.map((card, index) => `Style: Verse${index},Noto Naskh Arabic,${card.size},&H00F8F3E8,&H00F8F3E8,&H00102420,&H8C000000,0,0,0,0,100,100,0,0,1,3,0,8,70,70,0,1`);
 
   const header = [
     "[Script Info]",
@@ -242,7 +242,7 @@ async function buildAss({ verse, surah, ayah, duration, measure }) {
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
     ...verseStyles,
-    "Style: Ref,Scheherazade New,56,&H00B3D7E6,&H00B3D7E6,&H00102420,&H8C000000,0,0,0,0,100,100,0,0,1,2.5,0,5,70,70,0,1",
+    "Style: Ref,Noto Naskh Arabic,56,&H00B3D7E6,&H00B3D7E6,&H00102420,&H8C000000,0,0,0,0,100,100,0,0,1,2.5,0,5,70,70,0,1",
     "Style: Credit,Noto Sans Arabic,44,&H00F6F0E5,&H00F6F0E5,&H00102420,&H00000000,0,0,0,0,100,100,0,0,3,12,0,5,70,70,0,1",
     "",
     "[Events]",

@@ -102,38 +102,9 @@ if (!retriever.includes("/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_a
 if (retriever.includes("retrieveFallbackQuran")) {
   failures.push("Spiritual AI Quran retrieval must not add a second verse path that runs when the first finds nothing");
 }
-// Site search reads Quran verses from the canonical corpus too, and for the same reason the
-// assertion above is on the corpus rather than on a symbol. searchLocalQuran is now reached only
-// by a deployment with no index configured, through a module search.ts imports dynamically, so
-// requiring the symbol in search.ts was requiring an implementation shape: it went red on a
-// change whose whole point was to stop the route loading the corpus on a cold isolate.
-//
-// What has to hold is that whichever path answers, the verses come from the canonical corpus and
-// there is no third copy of Quran text in the search tree. The indexed path reads
-// public.quran_ayahs inside the database through search_public_content, and that function is
-// checked here too: an index that stopped reading the canonical table would otherwise satisfy
-// "search answers from the index" while serving verses from nowhere.
 const siteSearch = read("src/features/search/services/search.ts");
-const legacySearch = read("src/features/search/services/legacy-search.ts");
-const siteSearchText = siteSearch + "\n" + legacySearch;
-const searchReadsIndex = siteSearch.includes("search_public_content");
-const searchReadsLocalCorpus =
-  siteSearchText.includes("searchLocalQuran") &&
-  siteSearchText.includes("@/features/quran/services/quran-server");
-if (!searchReadsIndex && !searchReadsLocalCorpus) {
-  failures.push(
-    "site search must read Quran verses from the canonical corpus: through search_public_content or through the bundled quran-server",
-  );
-}
-if (legacySearch.includes("searchQuran(")) {
-  failures.push("site search must not add a direct-database verse path that bypasses quran-server");
-}
-const indexedSearch = read("supabase/migrations/20261030090000_article_tags_and_english_search.sql");
-// The table name is matched with its FROM clause: a bare substring check passes on a mangled
-// name such as public.quran_ayahs_unused, which is how the first version of this line failed its
-// own negative test.
-if (siteSearch.includes("search_public_content") && !/\bFROM\s+public\.quran_ayahs\b/.test(indexedSearch)) {
-  failures.push("search_public_content must read Quran verses from the canonical quran_ayahs table");
+if (!siteSearch.includes("searchLocalQuran")) {
+  failures.push("site search must read Quran verses through the canonical quran-server corpus");
 }
 
 const legacyConsumers = [

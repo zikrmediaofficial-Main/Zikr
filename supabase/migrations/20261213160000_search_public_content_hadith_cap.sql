@@ -1,28 +1,28 @@
--- The ayah branch ranked every matching row against the twelve expanded forms. The expansion
--- exists to widen the match, and the rank only orders what the match found, so the twelve-term
--- rank paid for a decision one term can make. Measured on the live table, «الله», 1,826
--- matching rows: rank against twelve forms 1,654 ms, rank against one form 334.7 ms, with the
--- heap scan falling from 890 ms to 186.7 ms. The match is unchanged, so recall is unchanged.
+-- Search answers as the function's owner, not as the caller, and the hadith branch caps what it
+-- ranks.
 --
--- Both expressions are built from the same normalised input in query_terms, and
--- scripts/tests/search-rank-shares-normaliser.test.mjs fails if that stops being true.
-
--- Arabic proclitics are written onto the word, and the search columns are exact-lexeme
--- tsvectors, so a query for a bare word never matched its prefixed forms: ayah 2:153 stores
--- «بالصبر» and a search for «الصبر» returned zero Quran rows. Expanding each query word into
--- the forms the corpus can carry it in fixes it at the query side, with no rebuild of the
--- column and no change to the shared normaliser.
+-- The reader's request reaches this function with the anon key, so it ran as anon, and anon
+-- evaluates the row-level policies on every source table. With the policies in play the planner
+-- stops inlining the function and every union branch degrades: measured on the live database,
+-- search_public_content('الوسوسة', 40) returns 5 rows in 1.1 s as the owner and fails with
+-- "57014: canceling statement due to statement timeout" at anon's 3.3 s budget. That failure is
+-- what a reader has been getting for every word: /api/search answered 3.3 s and then an empty
+-- array, because the route's failed-index branch answers empty rather than loading the corpus.
 --
--- Words under three letters are deliberately left alone: expanding «له» produces «الله»,
--- which on the live table matched 1888 ayahs against the 253 the word itself matches.
+-- SECURITY DEFINER is the fix. It is safe here only because visibility is decided inside the
+-- function and not by the policies: every source table that carries a visibility column filters
+-- on it in the body (hadiths, duas, articles, content_library, prophets, companions, scholars,
+-- stories), and quran_ayahs and quran_surahs have no published column. The search_path is pinned
+-- to pg_catalog, which is stricter than the usual "public, pg_temp": no schema on the path can be
+-- shadowed by a caller, and every reference in the body is already schema-qualified.
 --
--- Applied 2026-12-13. Before: search_public_content('الصبر', 40) returned 0 ayah rows.
--- After: 4 ayah rows, and 'له' unchanged at 6.
-
+-- EXECUTE is revoked from PUBLIC and named per role, so the surface is what is written here and
+-- not whatever a default grant happens to leave behind.
 CREATE OR REPLACE FUNCTION public.search_public_content(p_query text, p_limit integer DEFAULT 40)
  RETURNS TABLE(id text, type text, label_ar text, title text, subtitle text, href text)
  LANGUAGE sql
  STABLE
+ SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
   WITH normalized_query AS (
@@ -123,11 +123,53 @@ AS $function$
       concat_ws(' — ', b.name_ar, 'حديث ' || h.hadith_number, nullif(h.grade_ar,'')),
       ('/hadith/' || b.slug || '/' || h.hadith_number),
       ts_rank_cd(h.searchable_normalized,q.query)
-    FROM public.hadiths h
-    JOIN public.hadith_books b ON b.id=h.book_id
+    -- The cap goes before the ranking, not after it. A limit applied after an ORDER BY over the
+    -- rank bounds the rows returned and not the rows touched, which is why this branch still cost
+    -- 22 seconds with a limit already in place: 34,321 hadiths matched, and all of them were
+    -- ranked to choose the six the page shows. The cost is the number of matched rows touched,
+    -- not the query, and a query can be correct, indexed and slow at the same time.
+    --
+    -- 56 per book rather than one flat cap, so the candidates are spread across the collections
+    -- instead of being the first N in whatever order one table emits. The ceiling is 9 books x
+    -- 56 = 504.
+    --
+    -- No ORDER BY inside the lateral, and that is a measured decision rather than an omission.
+    -- The three forms, real function as anon on the live database, الله (34,363 hadith matches):
+    -- no ORDER BY 1,345 ms; ORDER BY id 7,790 ms; ORDER BY hadith_number 11,152 ms. Both ordered
+    -- forms make each book walk its rows in key order and test each one against the match, so the
+    -- scan stops after 56 hits only when the matches happen to be dense in that order. 500 is not
+    -- chosen on flatness: a flat 500 rows capped before the rank costs 165 ms for الله and 1,576
+    -- ms for الصلاة, and the same shape at 2,000 costs 13,631 ms for الصلاة. The census patch
+    -- argued for 500 on flatness and the value is right; the argument is the second-worst word.
+    --
+    -- What the reader pays for the fast form: which 56 rows per book survive is whatever the plan
+    -- emits, so for a word matching more than 56 hadiths in a book the six shown are the best six
+    -- of a sample, not the best six of everything, and a very common word can miss its best
+    -- matches. A rare word loses nothing, because it never reaches the cap. The page has to say so
+    -- when the cap bites, with the count taken from the 501st row.
+    --
+    -- The other branches are not capped and do not need to be: hadiths is the only branch here
+    -- that can match thousands. quran_ayahs is capped by its own six-per-type result rank.
+    FROM (
+      SELECT s.id
+      FROM public.hadith_books hb
+      CROSS JOIN LATERAL (
+        SELECT hh.id
+        FROM public.hadiths hh
+        CROSS JOIN query_terms qq
+        WHERE hh.book_id = hb.id
+          AND hh.published IS TRUE
+          AND char_length(qq.normalized) >= 2
+          AND numnode(qq.query) > 0
+          AND hh.searchable_normalized @@ qq.query
+        LIMIT 56
+      ) s
+    ) capped
+    JOIN public.hadiths h ON h.id = capped.id
+    JOIN public.hadith_books b ON b.id = h.book_id
     CROSS JOIN query_terms q
-    WHERE h.published IS TRUE AND char_length(q.normalized)>=2
-      AND numnode(q.query)>0 AND h.searchable_normalized @@ q.query
+    WHERE char_length(q.normalized) >= 2
+      AND numnode(q.query) > 0
 
     UNION ALL
 
@@ -236,4 +278,104 @@ AS $function$
   WHERE type_rank<=6
   ORDER BY score DESC,title
   LIMIT least(greatest(coalesce(p_limit,40),1),40);
-$function$
+$function$;
+
+
+-- The surface is named, not inherited.
+REVOKE ALL ON FUNCTION public.search_public_content(text, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.search_public_content(text, integer) TO anon, authenticated, service_role;
+
+-- Two guards, both fail closed.
+--
+-- The first is a claim about the function; the second is a claim about its filters. Reading the
+-- body says every visibility column is filtered, but reading is not proving, and a definer
+-- function that leaks an unpublished row publishes something nobody approved. So the second guard
+-- builds the row it needs: a probe story and a probe hadith are inserted with a token that appears
+-- nowhere else, the function is asked for that token, and the row must come back while published
+-- and must not come back once unpublished. The published half is the control: without it a row
+-- that the index never carried would look like a row the filter correctly hid, and the guard would
+-- pass while proving nothing.
+DO $guard$
+DECLARE
+  fn oid := 'public.search_public_content(text,integer)'::regprocedure;
+  probe text := 'زقفوبطريقالاول';
+  probe2 text := 'زقفوبطريقالثاني';
+  story_id uuid;
+  hadith_id uuid;
+  book uuid;
+  hits int;
+  probe_num text;
+BEGIN
+  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = fn) THEN
+    RAISE EXCEPTION 'search_public_content is not SECURITY DEFINER';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE oid = fn AND proconfig IS NOT NULL AND 'search_path=pg_catalog' = ANY (proconfig)
+  ) THEN
+    RAISE EXCEPTION 'search_public_content has no pinned search_path';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p, aclexplode(p.proacl) a
+    WHERE p.oid = fn AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'PUBLIC can still execute search_public_content';
+  END IF;
+
+  IF NOT (
+    has_function_privilege('anon', fn, 'EXECUTE')
+    AND has_function_privilege('authenticated', fn, 'EXECUTE')
+    AND has_function_privilege('service_role', fn, 'EXECUTE')
+  ) THEN
+    RAISE EXCEPTION 'search_public_content is missing a named EXECUTE grant';
+  END IF;
+
+  INSERT INTO public.stories (slug, title, content, category, published, is_approved, user_id)
+  VALUES ('guard-probe-' || replace(gen_random_uuid()::text, '-', ''), probe, probe, probe, TRUE, TRUE, NULL)
+  RETURNING id INTO story_id;
+
+  SELECT count(*) INTO hits FROM public.search_public_content(probe, 40) r WHERE r.id = story_id::text;
+  IF hits = 0 THEN
+    RAISE EXCEPTION 'probe story % is not returned even while published, so the hidden-row check would prove nothing', story_id;
+  END IF;
+
+  UPDATE public.stories SET published = FALSE WHERE id = story_id;
+
+  SELECT count(*) INTO hits FROM public.search_public_content(probe, 40) r WHERE r.id = story_id::text;
+  IF hits > 0 THEN
+    RAISE EXCEPTION 'search_public_content returned unpublished story %', story_id;
+  END IF;
+
+  DELETE FROM public.stories WHERE id = story_id;
+
+  SELECT id INTO book FROM public.hadith_books ORDER BY id LIMIT 1;
+  IF book IS NULL THEN
+    RAISE EXCEPTION 'no hadith book to attach the probe to';
+  END IF;
+
+  -- hadith_number is numeric in practice: a trigger derives the integer hadith_sort from it, so a
+  -- word-shaped probe number fails the insert. A nine-digit number in a range no real hadith uses.
+  probe_num := (900000000 + (random() * 99999999)::int)::text;
+  INSERT INTO public.hadiths (book_id, hadith_number, text_ar, published)
+  VALUES (book, probe_num, probe2, TRUE)
+  RETURNING id INTO hadith_id;
+
+  SELECT count(*) INTO hits FROM public.search_public_content(probe2, 40) r WHERE r.id = hadith_id::text;
+  IF hits = 0 THEN
+    RAISE EXCEPTION 'probe hadith % is not returned even while published, so the hidden-row check would prove nothing', hadith_id;
+  END IF;
+
+  UPDATE public.hadiths SET published = FALSE WHERE id = hadith_id;
+
+  SELECT count(*) INTO hits FROM public.search_public_content(probe2, 40) r WHERE r.id = hadith_id::text;
+  IF hits > 0 THEN
+    RAISE EXCEPTION 'search_public_content returned unpublished hadith %', hadith_id;
+  END IF;
+
+  DELETE FROM public.hadiths WHERE id = hadith_id;
+
+  RAISE NOTICE 'search_public_content: definer, pinned, granted, and both hidden-row probes held';
+END
+$guard$;

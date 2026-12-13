@@ -1,0 +1,88 @@
+name: YouTube Video Privacy
+
+# Read, or withdraw, a single video on the connected channel.
+#
+# This exists because a video went public with notdef Arabic on 2026-12-13 and there was no way
+# to inspect or withdraw it except by hand in YouTube Studio. The only mutation it can perform
+# is `private`, which is reversible. It has no delete path and never will: deleting a video off
+# the user's channel is not an agent's call to make.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Comma-separated YouTube video ids to inspect"
+        required: false
+        default: ""
+        type: string
+      since:
+        description: "Instead of ids: list every upload (private included) published at or after this ISO time"
+        required: false
+        default: ""
+        type: string
+      set_private:
+        description: "Set the listed videos to private (type exactly: yes)"
+        required: false
+        default: "no"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-youtube-privacy
+  cancel-in-progress: false
+
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Inspect
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: |
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
+          test -n "${YOUTUBE_CLIENT_ID:-}" || { echo "::error::Missing YOUTUBE_CLIENT_ID." >&2; exit 1; }
+          test -n "${YOUTUBE_CLIENT_SECRET:-}" || { echo "::error::Missing YOUTUBE_CLIENT_SECRET." >&2; exit 1; }
+          if [[ -n "${{ inputs.since }}" ]]; then
+            pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --since="${{ inputs.since }}"
+          else
+            pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}"
+          fi
+
+      - name: Withdraw to private
+        if: ${{ inputs.set_private == 'yes' }}
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: |
+          if [[ -n "${{ inputs.since }}" ]]; then
+            pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --since="${{ inputs.since }}"
+          else
+            pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}"
+          fi --set-private
