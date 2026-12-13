@@ -12,7 +12,6 @@
     "src/app/(ar)/admin/omnis/database/page.tsx",
     "src/app/(ar)/admin/omnis/project/page.tsx",
     "src/app/(ar)/admin/social/social-client.tsx",
-    "src/app/(ar)/admin/sources/page.tsx",
     "src/features/admin/components/kids-content-manager.tsx",
     "src/features/admin/components/users-table.tsx"
   ],
@@ -47,7 +46,6 @@
     "src/app/(ar)/admin/settings/page.tsx",
     "src/app/(ar)/admin/social/social-client.tsx",
     "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx",
-    "src/app/(ar)/admin/sources/page.tsx",
     "src/app/(ar)/admin/video/page.tsx",
     "src/app/(ar)/admin/video/performance/page.tsx",
     "src/app/(ar)/admin/video/qa/page.tsx",
