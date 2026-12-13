@@ -15,13 +15,16 @@
 // generated: run scripts/generate-manus-routes.mjs whenever a page is added, moved or retired,
 // then move this number with it. The two are compared against a discovery that counts for
 // itself, so a hand-added route shows up as a red gate, not a warning.
-export const EXPECTED_PLATFORM_PAGES = 242;
+// Two retired: /quran/[surah] and its English mirror. The route is gone because
+// public/_redirects answers /quran/{surah} at the asset layer before the Worker runs, so the
+// page could never execute.
+export const EXPECTED_PLATFORM_PAGES = 240;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
 // /api/admin/video/look-defaults, audio-defaults, publish-defaults and
 // automation-defaults, each GET and POST, all guarded by video.manage.
-export const EXPECTED_PLATFORM_APIS = 96;
+export const EXPECTED_PLATFORM_APIS = 98;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

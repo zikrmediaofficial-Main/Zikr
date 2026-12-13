@@ -7,7 +7,6 @@ const root = process.cwd();
 const requiredRoutes = [
   'src/app/(ar)/page.tsx',
   'src/app/(ar)/quran/page.tsx',
-  'src/app/(ar)/quran/[surah]/page.tsx',
   'src/app/(ar)/quran/[surah]/[ayah]/page.tsx',
   'src/app/(ar)/hadith/page.tsx',
   'src/app/(ar)/hadith/[book]/page.tsx',

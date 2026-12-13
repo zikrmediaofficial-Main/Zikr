@@ -24,11 +24,13 @@ for (const token of ["loadLocalQuranCorpus", "getSurahFromDb", "getAyahFromDb", 
 const catalog = read("src/features/quran/components/quran-catalog-page.tsx");
 if (!catalog.includes("getAllSurahsFromDb")) failures.push("public Quran catalog must use quran-server");
 
-// The surah reader is retired: reading is served by the bundled Mushaf pages, so
-// the old route must only redirect and must not read Quran text any other way.
-const surahPage = read("src/app/(ar)/quran/[surah]/page.tsx");
-if (!surahPage.includes("readMushafIndex")) failures.push("retired surah page must resolve its target from the bundled Mushaf index");
-if (/getSurahFromDb|fetch\(/.test(surahPage)) failures.push("retired surah page must not read Quran text before redirecting");
+// The surah reader is retired and its route is removed: /quran/{surah} is answered by
+// public/_redirects at the asset layer, before the Worker runs, and
+// scripts/tests/surah-redirects-contract.test.mjs is the guard for that file. A page that came
+// back here would read Quran text on the Worker again, which is what 1102 was.
+if (existsSync("src/app/(ar)/quran/[surah]/page.tsx")) {
+  failures.push("the retired surah route must stay removed; public/_redirects answers /quran/{surah}");
+}
 
 const ayahPage = read("src/app/(ar)/quran/[surah]/[ayah]/page.tsx");
 if (!ayahPage.includes("getAyahFromDb")) failures.push("public ayah page must use quran-server");

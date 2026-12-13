@@ -771,7 +771,16 @@ assert.equal(
 );
 
 const kidsSocialPostsApi = readFileSync("src/app/api/kids/social-posts/route.ts", "utf8");
-assert.match(kidsSocialPostsApi, /process\.env\.VERCEL_ENV === "production"/, "a missing service-role key must be visible in production");
+// The route asked `process.env.VERCEL_ENV === "production"`, and VERCEL_ENV is never set on
+// Cloudflare Workers, so in production the route took the preview branch and answered an empty
+// feed: a misconfiguration presented as legitimate emptiness. The rule this asserts is that the
+// route tells production apart from preview, not which expression it uses to do it, so it accepts
+// either the old comparison or the shared environment helper.
+assert.match(
+  kidsSocialPostsApi,
+  /(?:process\.env\.VERCEL_ENV === "production"|isProductionDeployment\(\))/,
+  "a missing service-role key must be visible in production",
+);
 assert.match(kidsSocialPostsApi, /status: 503/, "a missing production service-role key must not silently produce an empty Kids posts feed");
 assert.match(kidsSocialPostsApi, /return NextResponse\.json\(\[\]/, "preview and development may retain their intentional empty-feed fallback");
 assert.equal(

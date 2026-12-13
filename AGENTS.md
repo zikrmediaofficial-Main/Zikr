@@ -35,6 +35,9 @@ That drift is the same mistake three of this week's failures shared. A test that
 - a **count**: "245 pages exist" failed the moment a route was added, though nothing was broken. Assert what a route must have, not how many routes there are.
 - a **literal list**: the enumerated test chain, and a page's exact markup (`<VideoRightsDisclosure />` when the page passes a tone). Assert that the thing is rendered, not the characters it was rendered with.
 - an **import**: a test that imported a component to reach a pure function pulled a server-only module into the test and threw before any assertion ran. Import the pure module; if a component is what you need, assert it from source text or render it, do not import it into Node.
+- a **distance**: a guard that measures how far apart two strings sit. `scripts/tests/contrast-tokens.test.ts` allowed 220 characters between a selector and its colour, so a comment above the declaration growing past that window failed the test with the alpha unchanged at 0.9 on both sides (#260). Read the rule's own block, not the space around it.
+- an **exact expression**: a guard that matches the literal a change exists to alter. `scripts/tests/videos-route-cache-without-sync.test.ts` pinned `const SYNC_LOCK_MS = 10 * 60 * 1000`, so the PR whose whole purpose was to change that interval failed the test that describes it (#88). Assert the rule — a lock of at least thirty minutes — not the number of the day.
+- a **single spelling**: two correct implementations, one accepted. `scripts/tests/admin-role-resolution.test.ts` matched `Boolean(assignmentRes.error)` inline and refused a named `roleUnresolved`, so extracting the variable for readability would have been reported as broken role resolution (#287). Accept both, and if the name is used, check where the name comes from.
 
 So: a test should fail when a rule is broken and keep passing when unrelated things are added. If a guard needs a number or a list to pass, that number or list is the thing that will next break, and it belongs in the code as a rule instead.
 
@@ -56,6 +59,12 @@ A branch that lands by `git apply` leaves its pull request behind, and the next 
 On 13 December, 28 of the 93 open pull requests conflicted with main, and 17 of those conflicts sat in two files nobody writes by hand: `package.json` (11 pull requests) and `db-inventory.generated.json` (6). This is the 316-entry test chain again, one file over: "Every new test edited that one line, so every merge to main conflicted with every open pull request, which cost a rebase and two workflow runs per merge." The chain was removed for that reason, and the inventory file inherited the job.
 
 A generated file belongs in CI rather than in the repository, and the generator has to be safe to run in every build that runs its hook, including a build that deletes the directory it writes into. On 13 December main was undeployable for two and a half hours because the inventory generator wrote into `src/features/admin` after the pruned public build had deleted that directory, and the Quality Gate stayed green the whole time because it runs the generator in a different order from the build. A green gate over a tree that cannot build is the most expensive kind of green there is.
+
+### A route change touches the route inventory in the same commit
+
+`public/manus-routes.json` and `EXPECTED_PLATFORM_PAGES` / `EXPECTED_PLATFORM_APIS` in `scripts/platform-route-baseline.mjs` are an inventory every page and API route change has to update, and nothing tells you until `pnpm routes:check` fails in the gate. It is the same class as the two files above: a generated inventory in the merge path of every route change.
+
+It is also the file that goes stale fastest, because two branches that each add a route disagree about a single integer. When a branch is red only here, the fix is a rebase onto current main and then the number the checker discovers, not a hand-merged constant: on 13 December #211 carried 245 pages against main's 240 and #281 carried 95 API routes against a tree with 97, and in both cases the correct value existed only on the rebased tree.
 
 ### A gate finishes or fails fast
 

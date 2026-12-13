@@ -112,3 +112,37 @@ assert.equal(
   "dispatch",
   "a superseded failure does not block or alarm",
 );
+
+// --- a cancelled run is not a failed deploy -----------------------------------
+// The deploy workflow cancels runs whose head is no longer main's tip, so the newest completed run
+// is often "cancelled" while the deploy that shipped finished green. That is not a failure and it
+// must not stop the publisher: on 13 December it failed the architecture gate on branches whose
+// only sin was being pushed after a burst of merges.
+const cancelledOnTop = [
+  { id: 12, status: "completed", conclusion: "cancelled", created_at: "2026-12-13T01:23:06Z" },
+  ...clean,
+];
+assert.equal(
+  decideDeploy({ published: 3, deploys: cancelledOnTop }).action,
+  "dispatch",
+  "a cancelled run above a successful deploy is not a failure",
+);
+const skippedOnTop = [
+  { id: 13, status: "completed", conclusion: "skipped", created_at: "2026-12-13T01:24:06Z" },
+  ...clean,
+];
+assert.equal(
+  decideDeploy({ published: 3, deploys: skippedOnTop }).action,
+  "dispatch",
+  "a freshness skip above a successful deploy is not a failure either",
+);
+const cancelledAboveFailure = [
+  { id: 14, status: "completed", conclusion: "cancelled", created_at: "2026-12-13T01:25:06Z" },
+  { id: 7, status: "completed", conclusion: "failure", created_at: "2026-12-07T06:48:41Z", updated_at: "2026-12-07T07:02:00Z" },
+  ...clean,
+];
+assert.equal(
+  decideDeploy({ published: 0, deploys: cancelledAboveFailure, previousRun: null }).action,
+  "alarm",
+  "a real failure under a cancelled run is still an alarm",
+);
