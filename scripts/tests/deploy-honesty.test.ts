@@ -70,4 +70,30 @@ assert.ok(
   "the quota branch must come before the wrong-commit failure, so a quota page never reaches it",
 );
 
+
+// A queued run on an older commit must not deploy over newer work, and it must skip rather than
+// fail: a red run on a healthy push trains people to ignore red. On 2026-12-13 the deploy queue
+// reached fourteen runs, each green for a commit three batches old.
+assert.ok(workflow.includes("freshness:"), "the deploy workflow carries a freshness job");
+assert.ok(
+  /tip=\$\(git ls-remote[\s\S]{0,200}refs\/heads\/main/.test(workflow),
+  "freshness must read main's tip from the remote rather than assuming it",
+);
+assert.ok(
+  workflow.includes("stale=true") && workflow.includes("stale=false"),
+  "freshness must report a stale flag either way",
+);
+assert.ok(
+  /needs: freshness\n    if: needs\.freshness\.outputs\.stale != 'true'/.test(workflow),
+  "the gate must skip a stale run instead of building it",
+);
+assert.ok(
+  /needs: \[freshness, gate\][\s\S]{0,80}needs\.freshness\.outputs\.stale != 'true'/.test(workflow),
+  "the deploy must skip a stale run instead of deploying it",
+);
+assert.ok(
+  /cancel-in-progress: false/.test(workflow),
+  "cancelling mid-flight breaks the paired public/admin upload, so concurrency must stay serialised",
+);
+
 console.log("Deploy honesty gate passed: OpenNext deploy invocation, pipefail, deploy-line proof, commit assertion, and a quota page that is not a deploy failure.");

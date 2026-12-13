@@ -22,14 +22,54 @@ permissions:
   contents: read
 
 concurrency:
+  # Serialised on purpose, and it must stay false. A deploy uploads the public Worker and then the
+  # admin Worker, and the admin panel's client chunks live in the public Worker's asset set, so
+  # cancelling between the two uploads leaves /admin asking for chunk hashes nobody serves. That is
+  # how a failed deploy on 2026-12-11 became a panel that could not open.
+  #
+  # The queue is kept short by the freshness job below instead: a run whose head is no longer main's
+  # tip skips its gate and its deploy, so a burst of merges becomes one real deploy and a set of
+  # cheap no-ops rather than fourteen queued deploys of older and older commits.
   group: deploy-cloudflare-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # A queued run whose head is no longer main's tip would deploy an older commit over newer work.
+  # On 2026-12-13 the queue reached fourteen such runs, each green for a commit three batches old,
+  # while the site fell hours behind main. This lets those runs skip rather than fail: a red run on
+  # a healthy push trains people to ignore red, and nothing is cancelled halfway through a paired
+  # upload.
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      stale: ${{ steps.tip.outputs.stale }}
+    steps:
+      - id: tip
+        run: |
+          set -euo pipefail
+          tip=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          if [ -z "$tip" ]; then
+            # Cannot see the tip, so cannot prove this run is current. Deploy rather than skip: a
+            # guard that stops the site shipping on a network error is worse than the risk.
+            echo "::warning::Could not read main's tip; this run proceeds."
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::notice::Skipping: this run is on $GITHUB_SHA but main's tip is $tip. The run on $tip ships instead."
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "This run is on main's tip ($GITHUB_SHA)."
+          echo "stale=false" >> "$GITHUB_OUTPUT"
+
   # A deploy must not land on red. These are the checks that were failing
   # silently while deploys went out: route inventory, lint errors and types.
   # The full Quality Gate still runs as its own workflow.
   gate:
+    needs: freshness
+    if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -58,7 +98,8 @@ jobs:
         run: pnpm test
 
   deploy:
-    needs: gate
+    needs: [freshness, gate]
+    if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
