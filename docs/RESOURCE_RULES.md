@@ -146,6 +146,11 @@ numbers fit `route.maxRequestsPerView` and `route.maxBytesPerView`. It does not 
 per-pull-request measurement without a build would be an invented number, which is the mistake this
 file exists to avoid. The measured comparison is the daily job's, below.
 
+The exemption is only honest because the declaration survives it: a force-static route still has to
+state its requests and bytes, and the gate prints the line, so the number stays visible and a
+reviewer can argue with it. If the declared cost of a force-static route ever climbs, that is a
+separate conversation, and it is not something the exemption covers.
+
 The declaration is required on every new route, and the ceiling is not. A route that carries
 `export const dynamic = "force-static"` is rendered to a file at build time, so a view costs no
 Worker invocation: the requests a browser makes for it are asset fetches, which the zone counts as
