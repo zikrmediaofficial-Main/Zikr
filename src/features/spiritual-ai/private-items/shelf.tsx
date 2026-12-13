@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { usePathname } from 'next/navigation';
+import Image from 'next/image';
 import { LocaleLink } from '@/components/layout/locale-link';
 import { useAuthState } from '@/components/layout/auth-state-provider';
 import { ITEMS_CHANGED, readShelf } from './store';
@@ -132,8 +133,7 @@ export function LaylShelf({ locale }: { locale: 'ar' | 'en' }) {
             }
           }}
           className="pointer-events-auto grid h-12 w-12 touch-none select-none place-items-center rounded-full border border-[#a18952] bg-[#fbf7ef] shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0e4b45]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/video/shows/layl/avatar-512.png" alt="" width={44} height={44} draggable={false} className="rounded-full object-cover" />
+          <Image src="/video/shows/layl/avatar-512.png" alt="" width={44} height={44} draggable={false} className="rounded-full object-cover" />
         </LocaleLink>
         {message && !preview && <div className={`pointer-events-auto absolute bottom-0 w-[min(14rem,calc(100dvw-5rem))] sm:w-[min(20rem,calc(100dvw-5rem))] rounded-2xl border border-[#cfc5a9] bg-[#fbf7ef] py-2 ps-3 pe-11 text-[#253b32] shadow-md ${left ? 'left-[calc(100%+0.5rem)]' : 'right-[calc(100%+0.5rem)]'}`} style={{ bottom: (placement.fraction < 0.18 ? 'auto' : 0), top: placement.fraction < 0.18 ? 0 : 'auto' }}>
           <LocaleLink href="/spiritual-ai" prefetch={false} className="block rounded-sm text-sm font-medium leading-5 focus-visible:outline-2 focus-visible:outline-[#0e4b45]" onClick={() => {
