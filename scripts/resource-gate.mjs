@@ -73,6 +73,8 @@ const PREFETCH =
 const VISIBILITY = /document\.(?:visibilityState|hidden)|visibilitychange|useDocumentVisibility|resource-gate:\s*visible\b/i;
 const BOUND = /\.(limit|range|single|maybeSingle|csv)\s*\(|count:\s*["']exact["']|head:\s*true|\.eq\(\s*["']id["']/;
 const EXEMPT = /resource-gate:\s*(bounded|batched|allowed)\b/i;
+/** A whole-line comment, in the three shapes this repository writes: //, /* and a leading *. */
+const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
 
 function git(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -131,6 +133,12 @@ export function codeFindings(cwd, added) {
   const findings = [];
   const floorMs = BUDGET.database.pollFloorSeconds * 1000;
   for (const l of added) {
+    // A comment is not code, and the file that documents a rule has to be able to quote it. The
+    // second half of the same lesson as the markdown scan: this gate's own explanation of rule 6b
+    // names `router.prefetch` in a comment, and the first run of the source-only reader flagged
+    // that comment. Commented-out code is not executed, so nothing is lost by skipping these
+    // lines; the exemption marker is read from the surrounding block, not from this line.
+    if (COMMENT_LINE.test(l.text)) continue;
     const ctx = context(cwd, l.file, l.line);
     const self = [...ctx.back, ...ctx.forward].join("\n");
     if (EXEMPT.test(self)) continue;

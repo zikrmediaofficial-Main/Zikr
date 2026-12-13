@@ -158,3 +158,19 @@ console.log("resource gate: 4 code rules and 2 route declarations catch their sh
     "a source line with the same shape must still reach the code rules",
   );
 }
+
+// 8. A comment is not code. The same lesson as the markdown scan, one layer in: this gate's own
+// explanation of rule 6b names `router.prefetch` in a comment, and the source-only reader flagged
+// that comment on its first run. Commented-out code is not executed, so a commented shape must
+// produce nothing while the live shape on the next line still fails.
+{
+  const commented = findingsFor(
+    "commented.tsx",
+    ['// the gate fails any `router.prefetch(` in an added line', 'router.prefetch("/next");'].join("\n"),
+    1,
+  );
+  assert.equal(commented.length, 0, "a comment must never be read as code");
+  const live = findingsFor("live.tsx", ['// explanation', 'router.prefetch("/next");'].join("\n"), 2);
+  assert.equal(live.length, 1, "the live line on the next line must still fail");
+  assert.equal(live[0].rule, "client/prefetch-beyond-viewport");
+}
