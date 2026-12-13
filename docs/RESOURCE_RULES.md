@@ -91,6 +91,16 @@ does not ship. It is counted toward the three-package limit and printed with its
 not weighed against 512 KB. Until 2026-12-13 the rule weighed both, which is how a type-only
 package (`@types/three`, 1.9 MB of type declarations) came to read as a 1.9 MB shipping decision.
 
+**A package over the ceiling.** The ceiling is where a package needs a written reason rather than a
+review comment, so the budget file accepts a named exception with its reason and a scope, and the
+scope is checked rather than trusted. `client-only` means every import of the package has a
+`"use client"` module between it and the app router: the gate reads the whole tree on every run and
+fails `dependency/server-reachable` when an import of the package appears in a server component, a
+route handler, or anywhere a server entry can reach. A library that must not reach the server is
+worth a rule that keeps proving it has not, and an exception with no check attached would be this
+rule deleted quietly. `three` is the one entry, and it is there because the taxi game is drawn with
+it.
+
 ## 5. No unbounded query, no polling under the floor, no repeated writes where one would do
 
 **Incident.** PostgREST answers a select with no bound with up to 1,000 rows, so one forgotten

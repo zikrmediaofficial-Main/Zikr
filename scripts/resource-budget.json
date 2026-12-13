@@ -15,7 +15,14 @@
   "dependency": {
     "maxUnpackedKb": 512,
     "maxAddedPerPullRequest": 3,
-    "why": "A dependency is paid for on every install, in every build, and in the bundle if it reaches the server entry. 512 KB unpacked is the point where a package needs a written reason at the pull request rather than a review comment."
+    "why": "A dependency is paid for on every install, in every build, and in the bundle if it reaches the server entry. 512 KB unpacked is the point where a package needs a written reason at the pull request rather than a review comment.",
+    "exceptions": [
+      {
+        "name": "three",
+        "scope": "client-only",
+        "why": "The taxi game's renderer and nothing else: 6,771 lines across city-scene, taxi-art, taxi-scenery and taxi-ride-engine build the whole 3D scene with it, and this repo has no other 3D renderer to draw that scene. The 20 MB unpacked figure is three's src and examples directories, not what the client bundle carries. It is allowed only behind a \"use client\" boundary: the gate fails on any import of three that a server component, a route handler or any server entry can reach, so the weight is accepted once and the reachability is proven on every run."
+      }
+    ]
   },
   "database": {
     "pollFloorSeconds": 60,

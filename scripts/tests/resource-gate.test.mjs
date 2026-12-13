@@ -7,11 +7,17 @@
  * the real repository, so the diff reader is proven on a real diff and not only on fixtures.
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { addedDependencies, addedLines, codeFindings, routeDeclarationFindings } from "../resource-gate.mjs";
+import {
+  addedDependencies,
+  addedLines,
+  codeFindings,
+  dependencyScopeFindings,
+  routeDeclarationFindings,
+} from "../resource-gate.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "resource-gate-"));
 const write = (name, body) => {
@@ -271,4 +277,60 @@ console.log("resource gate: 4 code rules and 2 route declarations catch their sh
   assert.equal(rows.length, 2, "both packages are new");
   assert.equal(rows.find((r) => r.name === "three").dev, false, "a runtime dependency is weighed");
   assert.equal(rows.find((r) => r.name === "@types/three").dev, true, "a devDependency is not");
+}
+
+// 10. A dependency over the weight ceiling is allowed only behind a "use client" boundary, and the
+// boundary is checked rather than trusted. The exception in resource-budget.json names `three`,
+// so these fixtures import `three`: a client module is the boundary and passes, a route handler
+// and a plain module a server page can reach both fail. Without this, the exception would be the
+// weight rule deleted with a comment next to it.
+{
+  const tree = (name) => {
+    const root = mkdtempSync(join(tmpdir(), `resource-scope-${name}-`));
+    const put = (rel, body) => {
+      const full = join(root, rel);
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, body);
+    };
+    return { root, put };
+  };
+
+  // Fixture import lines are composed rather than written out: this repository's own
+  // imports:check reads every .ts/.tsx/.mjs file for relative specifiers and cannot tell a
+  // fixture string from a real import, so a literal one here fails that check on this file.
+  const imp = (spec, names = "s") => ["import { ", names, " } from ", JSON.stringify(spec), ";"].join("");
+
+  // A client module importing three, loaded by a server page: the boundary holds, no finding.
+  const client = tree("client");
+  client.put("src/features/scene.ts", 'import * as THREE from "three";\nexport const s = THREE;\n');
+  client.put(
+    "src/features/view.tsx",
+    ['"use client";', imp("./scene"), "export const V = s;"].join("\n"),
+  );
+  client.put("src/app/page.tsx", [imp("../features/view", "V"), "export default function P() { return V; }"].join("\n"));
+  assert.equal(dependencyScopeFindings(client.root).length, 0, "a use-client boundary must pass");
+
+  // A route handler importing three directly: it runs in the Worker, so the exception is void.
+  const route = tree("route");
+  route.put("src/app/api/scene/route.ts", 'import * as THREE from "three";\nexport async function GET() { return THREE; }\n');
+  const routeFindings = dependencyScopeFindings(route.root);
+  assert.equal(routeFindings.length, 1, "a route handler importing the package must fail");
+  assert.equal(routeFindings[0].rule, "dependency/server-reachable");
+
+  // A plain module importing three, reached by a server page: the same failure one level out.
+  const plain = tree("plain");
+  plain.put("src/lib/scene.ts", 'import * as THREE from "three";\nexport const s = THREE;\n');
+  plain.put("src/app/page.tsx", [imp("../lib/scene"), "export default function P() { return s; }"].join("\n"));
+  const plainFindings = dependencyScopeFindings(plain.root);
+  assert.equal(plainFindings.length, 1, "a server component reaching the package must fail");
+  assert.equal(plainFindings[0].rule, "dependency/server-reachable");
+  assert.match(plainFindings[0].detail, /src\/app\/page\.tsx/, "the finding must name the server entry");
+
+  // Every exception in the real budget carries a reason long enough to be a reason.
+  const budget = JSON.parse(readFileSync(new URL("../resource-budget.json", import.meta.url), "utf8"));
+  for (const ex of budget.dependency.exceptions ?? []) {
+    assert.ok(ex.name, "an exception must name its package");
+    assert.ok(String(ex.why ?? "").trim().length >= 40, `${ex.name} must carry its reason`);
+    assert.equal(ex.scope, "client-only", `${ex.name} must name a scope the gate can check`);
+  }
 }
