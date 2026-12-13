@@ -117,9 +117,14 @@ for (const token of [
   "automatedQa.status !== \"passed\"",
   "rightsReviewed",
   "automatedVideoQa: request.content.automatedVideoQa ?? null",
-  "gemini-3.8-flash",
 ]) {
   if (!worker.includes(token)) failures.push(`worker missing narration/video QA contract: ${token}`);
+}
+// Sixth contract tonight to assert an implementation this branch removes. Narration QA
+// no longer asks a paid model for a verdict: the checklist is built from the rendered
+// artifacts, so naming the model here would require putting it back.
+if (worker.includes("gemini-3.8-flash")) {
+  failures.push("narration QA must not name a paid model: the checklist is built from the rendered artifacts");
 }
 for (const token of [
   "force_original_aspect_ratio=increase",

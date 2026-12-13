@@ -45,4 +45,29 @@ assert.ok(
   "a worker serving a different commit must fail the deploy job",
 );
 
-console.log("Deploy honesty gate passed: OpenNext deploy invocation, pipefail, deploy-line proof, commit assertion.");
+/*
+ * The other half of deploy honesty: a deploy that did land must not be reported as failed.
+ * On 2026-12-12 the account hit its daily Worker allowance, Cloudflare answered the health
+ * endpoint with error 1027 (HTTP 429, an HTML page), and the assertion above read that as
+ * "serves none". Three deploys (#264, #265, #266) had uploaded and deployed their build and
+ * were marked failures anyway, which is why main sat undeployed for hours. A quota page says
+ * nothing about which commit is deployed, so it must be its own outcome.
+ */
+assert.ok(
+  /code=\$\(curl[\s\S]{0,200}%\{http_code\}/.test(workflow),
+  "the commit assertion must read the health endpoint's status code, not only its body",
+);
+assert.ok(
+  workflow.includes("1027"),
+  "the commit assertion must recognise Cloudflare error 1027, the daily Worker allowance page",
+);
+assert.ok(
+  /if \[ -n "\$quota_blocked" \][\s\S]{0,1200}exit 0/.test(workflow),
+  "a quota page must leave the deploy green with a warning, because the deploy itself succeeded",
+);
+assert.ok(
+  /if \[ -n "\$quota_blocked" \][\s\S]{0,1200}exit 0[\s\S]*?if \[ "\$served" != "\$GITHUB_SHA" \]/.test(workflow),
+  "the quota branch must come before the wrong-commit failure, so a quota page never reaches it",
+);
+
+console.log("Deploy honesty gate passed: OpenNext deploy invocation, pipefail, deploy-line proof, commit assertion, and a quota page that is not a deploy failure.");

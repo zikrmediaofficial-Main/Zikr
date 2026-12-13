@@ -207,7 +207,7 @@ export function UsersTable({
                     >
                       {ROLE_LABELS[effectiveRole] ?? effectiveRole}
                     </span>
-                    <span className="mt-1 block text-[10px] text-brand-cream/35">
+                    <span className="mt-1 block text-[10px] text-ink-faint">
                       {ADMIN_ROLE_PERMISSIONS[effectiveRole]?.length ?? 0} صلاحية فعالة
                     </span>
                   </td>

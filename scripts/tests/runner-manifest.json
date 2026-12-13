@@ -1,0 +1,6 @@
+{
+  "$comment": "Per-file runner overrides for scripts/run-discovered-tests.mjs. A file that needs a particular runner says so here instead of in every caller's command line.",
+  "files": {
+    "youtube-oauth-actor.test.ts": { "runner": "tsx-react-server", "why": "imports a server-only module; needs the react-server condition" }
+  }
+}

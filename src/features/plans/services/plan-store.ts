@@ -177,7 +177,7 @@ export async function getActivePlan(
     .order("created_at", { ascending: false })
     .limit(1);
   // The children's plans live on the same account but must not take over the
-  // adult plan on /plans, so each surface asks for its own audience.
+  // adult plan on /wird/plan, so each surface asks for its own audience.
   const { data: plan } = await (audience ? activePlans.eq("audience", audience) : activePlans).maybeSingle();
   if (!plan)
     return {

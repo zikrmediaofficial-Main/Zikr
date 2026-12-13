@@ -17,17 +17,63 @@ on:
         required: false
         default: "false"
         type: string
+      alert_self_test:
+        description: "Send one forced alert through every configured channel and stop (proof run, no generation)"
+        required: false
+        default: "false"
+        type: string
 
 permissions:
   contents: read
+  # The queue-failure alert's issue channel opens an issue with this token, so a
+  # failed video reaches a person instead of ending as a log line.
+  issues: write
 
 concurrency:
   group: zikr-background-worker
   cancel-in-progress: false
 
 jobs:
+  # Proof run for the alert path. Dispatch it and read the issue it opens: a
+  # channel that has never carried a message is not a channel. It runs on any
+  # branch, so the channel can be proven before the change is merged.
+  alert-selftest:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.alert_self_test == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22 with pnpm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install production dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Send one forced alert through every configured channel
+        # Secrets and the workflow token are scoped to this step: a job-level env
+        # would hand them to every step in the job, which the CI gate rejects.
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: pnpm exec tsx scripts/alert-self-test.ts
+
   generate:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event.inputs.alert_self_test != 'true'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30
@@ -40,7 +86,6 @@ jobs:
       VIDEO_FREE_ONLY: "true"
       # Optional JSON GitHub environment variable: up to five public Gradio Spaces compatible with Wan 2.2 or LTX Fast.
       HF_VIDEO_CUSTOM_SPACES: ${{ vars.HF_VIDEO_CUSTOM_SPACES }}
-      GEMINI_MODEL: gemini-3.8-flash
       GEMINI_AUDIO_SMOKE_TEST: "false"
       # Video experiments, off unless the GitHub environment variable is "true".
       VIDEO_HOOK_EXPERIMENT_ENABLED: ${{ vars.VIDEO_HOOK_EXPERIMENT_ENABLED || 'false' }}
@@ -53,8 +98,10 @@ jobs:
       FACEBOOK_PUBLISHING_REQUESTED: ${{ vars.FACEBOOK_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_PUBLISHING_REQUESTED: ${{ vars.YOUTUBE_PUBLISHING_ENABLED || 'true' }}
       YOUTUBE_UPLOAD_PRIVACY: "public"
-      AUTO_VIDEO_BATCH_SIZE: ${{ inputs.batch_size || '4' }}
-      DAILY_VIDEO_TARGET: "4"
+      # A quarter of the 50/day target: the worker runs in four windows, and the
+      # batch must not cap a window below what the daily target allows.
+      AUTO_VIDEO_BATCH_SIZE: ${{ inputs.batch_size || '13' }}
+      DAILY_VIDEO_TARGET: "50"
       DAILY_VIDEO_PROGRAM: "quran-adhkar-series"
       QURAN_SERIES_START_DATE: "2026-12-04"
       PROMO_VIDEO_WEEKLY_TARGET: "0"

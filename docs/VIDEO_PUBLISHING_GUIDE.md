@@ -174,6 +174,8 @@ Do not substitute the application's post-login `/auth/callback` route for the Su
 
 Facebook Page publishing requests the least-privilege permissions required by the implemented workflow: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, and `read_insights`. The Page comment-moderation permission `pages_manage_engagement` is intentionally not requested or required for video posting. Add it only if a future, explicitly implemented comment-management feature needs it and Meta has enabled the permission for this app.
 
-## Daily volume: 4 videos a day (2026-12-01)
+## Daily volume: 50 generated a day, 4 published (2026-12-13)
 
 The owner raised the pilot cap from 2 to 4 videos a day (Telegram 44995136). The worker target (`DAILY_VIDEO_TARGET=4`, `MAX_VIDEO_DAILY_TARGET=4`) and the publish slots changed together: 11:22, 14:22, 17:52 and 20:52 Cairo time, one post per slot. Template videos publish to YouTube Shorts only: the Meta app is still in Development mode (owner, Dec 1 2026), so the worker keeps Facebook off for template renders. Layl episodes now publish automatically after QA like other videos. The editorial mix stays the stable 14-video cycle (Quran 4, Dua 4, Hadith 2, Kids 2, Adhkar 1, verified story 1). Providers stay free-only. Automated QA remains the publishing gate.
+
+**2026-12-13 update.** Generation and publishing are decoupled. The worker target is 50 a day (`DAILY_VIDEO_TARGET=50`, `MAX_VIDEO_DAILY_TARGET=50`, dated override up to 100); the publish schedule still runs four slots a day. Films made ahead of a slot wait as inventory on purpose: the backlog is what lets the feed exist. Fifty is a first number, not a target. After three nights measure films produced, storage per film and the projection to the full 114 surahs before raising it, because the render ceiling (~500 a night measured on one core) is far above the disk budget.

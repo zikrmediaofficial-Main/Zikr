@@ -291,7 +291,10 @@ self.addEventListener("install", event => {
       );
     })
   );
-  self.skipWaiting();
+  // No skipWaiting here. Activating a new worker the moment it installs fires
+  // controllerchange on every open tab, and the page then reloads for a deploy nobody asked
+  // for; the guard against a second reload was per page load, so it reset on each reload and
+  // the cycle could repeat. The new worker takes control on the next cold start instead.
 });
 
 self.addEventListener("activate", event => {

@@ -20,17 +20,17 @@ import type { Locale } from '@/lib/i18n';
 
 const ar = {
   title: 'الرفيق الروحاني',
-  subtitle: 'مساعدك الإسلامي — فتاوى · إرشاد روحاني · أذكار',
+  subtitle: 'مساعدك للقراءة والتعلّم والدعاء من مصادر ZIKR',
   intro:
-    'اسألني في القرآن والتفسير والحديث والسيرة والفقه والأخلاق والأذكار وقصص الأنبياء والغزوات والفتوحات، وسأبحث أولًا في مكتبة ZIKR وأعرض المصادر المتاحة بوضوح.',
+    'اسأل بطريقتك عن آية أو ذكر أو دعاء أو قصة أو درس. سأبحث في المصادر المراجعة المتاحة في ZIKR وأعرض المرجع.',
   chips: [
     'أشعر بالحزن والضيق هذه الأيام ولا أعرف ماذا أفعل',
-    'ما حكم الإسلام في الربا والقروض البنكية بالفائدة؟',
-    'عندي قلق شديد من المستقبل وأفكاري لا تهدأ',
+    'أريد أن أتعلم التجويد ومخارج الحروف',
+    'أريد أذكار الصباح',
     'أذنبت كثيرًا وأريد التوبة، كيف أبدأ؟',
-    'أحتاج أدعية وأذكار لتيسير الرزق',
-    'ما حكم الغيبة والنميمة في الإسلام؟',
-    'أريد شرحًا مبسطًا لحديث أو آية مع مصدرها',
+    'أريد دعاء لطلب العلم',
+    'ما هي الغيبة؟',
+    'اعرض لي آية الكرسي',
     'ما قصة غزوة بدر وما أهم دروسها؟',
     'اعمل لي خطة عبادة أسبوعية',
   ],
@@ -96,7 +96,7 @@ const ar = {
   serviceError:
     'تعذر الوصول إلى خدمة الإجابة الآن. حاول مرة أخرى، ويمكنك تصفح مصادر القرآن والحديث في مكتبة ZIKR مباشرة.',
   badges: {
-    fatwa: 'فتوى شرعية',
+    fatwa: 'سؤال فقهي',
     spiritual: 'إرشاد روحاني',
     dhikr: 'أذكار ودعاء',
     general: 'معلومة إسلامية',
@@ -119,17 +119,17 @@ type Copy = typeof ar;
 
 const en: Copy = {
   title: 'Spiritual Companion',
-  subtitle: 'Your Islamic assistant — rulings, spiritual guidance, remembrance',
+  subtitle: 'Read, learn, and find spiritual support with ZIKR',
   intro:
-    'Ask about the Quran, tafsir, hadith, the Prophet\'s life, fiqh, character, remembrance, the stories of the prophets, the battles and the conquests. I search the ZIKR library first and show the sources I found.',
+    'Ask in your own words about a verse, remembrance, a supplication, a story, or a lesson. I search the reviewed sources available in ZIKR and show the reference.',
   chips: [
     'I feel sad and low these days and I do not know what to do',
-    'What does Islam say about interest and bank loans?',
-    'I am very anxious about the future and my thoughts will not settle',
+    'Where should I start learning tajweed?',
+    'Show me a morning remembrance',
     'I have sinned a lot and want to repent. Where do I start?',
-    'I need supplications and remembrance for ease in provision',
-    'What is backbiting and tale-carrying in Islam?',
-    'Explain a hadith or a verse to me simply, with its source',
+    'Can you show me a supplication for learning?',
+    'What is backbiting?',
+    'Show me Ayatul Kursi',
     'What is the story of the Battle of Badr and its lessons?',
     'Make me a weekly worship plan',
   ],
@@ -195,7 +195,7 @@ const en: Copy = {
   serviceError:
     'The answer service cannot be reached right now. Try again; you can also read the Quran and hadith sources in the ZIKR library directly.',
   badges: {
-    fatwa: 'Fiqh ruling',
+    fatwa: 'Fiqh question',
     spiritual: 'Spiritual guidance',
     dhikr: 'Remembrance and supplication',
     general: 'Islamic knowledge',

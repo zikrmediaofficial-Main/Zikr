@@ -20,7 +20,7 @@ export default async function AdminNotificationsPage() {
     <Container className="py-10 space-y-6" dir="rtl">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs tracking-[0.2em] text-brand-cream/30">إدارة التنبيهات</p>
+          <p className="text-xs tracking-[0.2em] text-ink-faint">إدارة التنبيهات</p>
           <h1 className="mt-2 text-3xl font-bold text-brand-gold">تنبيهات الإدارة</h1>
           <p className="mt-2 text-sm leading-7 text-brand-cream/50">قناة تشغيلية للتنبيهات العامة الخاصة بالإدارة، مع سجل تدقيق.</p>
         </div>
@@ -39,7 +39,7 @@ export default async function AdminNotificationsPage() {
         {rows.map((row) => {
           const link = typeof row.metadata?.link === "string" ? row.metadata.link : null;
           return <article key={row.id} className={`rounded-2xl border p-4 ${row.read ? 'border-brand-gold/8 bg-black/10' : 'border-brand-gold/20 bg-brand-gold/5'}`}>
-            <div className="flex items-center justify-between gap-3"><h2 className="font-semibold text-brand-cream">{row.title}</h2><time className="text-[11px] text-brand-cream/30">{new Date(row.created_at).toLocaleString('ar-EG-u-nu-latn')}</time></div>
+            <div className="flex items-center justify-between gap-3"><h2 className="font-semibold text-brand-cream">{row.title}</h2><time className="text-[11px] text-ink-faint">{new Date(row.created_at).toLocaleString('ar-EG-u-nu-latn')}</time></div>
             <p className="mt-2 text-sm leading-7 text-brand-cream/55">{row.body}</p>
             {link && <a className="mt-2 inline-block text-xs text-brand-gold" href={link}>فتح الرابط</a>}
           </article>;

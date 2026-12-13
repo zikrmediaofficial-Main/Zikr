@@ -87,7 +87,7 @@ export default async function AdminCategoriesPage() {
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/content" className="text-xs text-brand-gold/60 hover:text-brand-gold">← إدارة المحتوى</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">CONTENT / TAXONOMY GOVERNANCE</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">CONTENT / TAXONOMY GOVERNANCE</p>
         <h1 className="text-3xl font-bold text-brand-gold">إدارة التصنيفات</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           مركز موحد لأربع مجموعات تصنيف مرتبطة بالمحتوى الفعلي. الإنشاء يبدأ كمسودة غير منشورة، والإيقاف أرشفة قابلة للعكس؛ لا يوجد حذف مباشر حتى لا تنكسر علاقات المحتوى.
@@ -176,7 +176,7 @@ export default async function AdminCategoriesPage() {
                           <tr key={row.id} className="border-t border-brand-gold/8">
                             <td className="px-4 py-3">
                               <p className="font-semibold text-brand-cream/85">{row.name_ar}</p>
-                              <p className="mt-1 text-[11px] text-brand-cream/35" dir="ltr">{row.slug}</p>
+                              <p className="mt-1 text-[11px] text-ink-faint" dir="ltr">{row.slug}</p>
                             </td>
                             <td className="px-4 py-3 text-brand-cream/65">{(group.usedCounts.get(row.id) ?? 0).toLocaleString("ar-EG-u-nu-latn")}</td>
                             <td className="px-4 py-3">{isActive ? <span className="text-emerald-300">نشط</span> : <span className="text-amber-300">مؤرشف / مخفي</span>}</td>

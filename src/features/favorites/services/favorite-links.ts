@@ -37,8 +37,21 @@ export function getFavoriteHref(type: string, ref: string): string {
     case "dua":
       return first ? "/dua/" + encodeSegment(cleanRef) : "/dua";
     // Retained for legacy URL resolution only; these are not members of the database enum.
-    case "article":
-      return first ? "/articles/" + encodeSegment(cleanRef) : "/articles";
+    case "article": {
+      const legacyMatch = /^\/articles\/([^/?#]+)\/?$/.exec(cleanRef);
+      let slug = cleanRef;
+      if (legacyMatch) {
+        try {
+          slug = decodeURIComponent(legacyMatch[1]);
+        } catch {
+          return "/library";
+        }
+      }
+      if (slug === "/articles" || slug === "/articles/" || !slug || slug === "." || slug === ".." || /[\/\\]/.test(slug)) {
+        return "/library";
+      }
+      return "/library/" + encodeSegment(slug);
+    }
     case "video":
       return first ? "/videos/" + encodeSegment(cleanRef) : "/videos";
     default:

@@ -130,8 +130,10 @@ const adminSettingsRegistry = readFileSync(
   resolve(process.cwd(), "src/features/admin/config/settings-registry.ts"),
   "utf8",
 );
-const videoVisualsPage = readFileSync(
-  resolve(process.cwd(), "src/app/(ar)/admin/video/visuals/page.tsx"),
+// The custom-space form moved into the studio's visuals panel when the five
+// video doors became panels; the system.manage gate had to move with it.
+const videoVisualsPanel = readFileSync(
+  resolve(process.cwd(), "src/features/admin/video-studio/panels/visuals-panel.tsx"),
   "utf8",
 );
 
@@ -403,6 +405,66 @@ assert.match(
   /hasAdminPermission\(admin\.role, "video\.manage"\)[\s\S]*?hasAdminPermission\(admin\.role, "social\.manage"\)/,
   "the operations page must not read module queues beyond the viewer's role permissions",
 );
+// The analytics hub gates each tab on the viewer's own permission. Ratified by the owner on
+// 2026-12-12: the old pair (video.manage AND social.manage) was wrong twice, because it hid
+// analytics from people who could read analytics and it made every tab as wide as two
+// unrelated powers. Per-tab gating is narrower on each tab even though more roles reach the
+// hub, so these assertions pin the tab-to-permission mapping one tab at a time: changing a
+// single tab's requirement must fail here.
+const analyticsHub = readFileSync(
+  resolve(process.cwd(), "src/app/(ar)/admin/analytics/page.tsx"),
+  "utf8",
+);
+assert.match(
+  analyticsHub,
+  /requireAnyAdminPermission\(TABS\.map\(\(tab\) => tab\.permission\)\)/,
+  "the analytics hub must guard the union of its tabs' permissions",
+);
+assert.match(
+  analyticsHub,
+  /const visibleTabs = TABS\.filter\(\(tab\) => hasAdminPermission\(admin\.role, tab\.permission\)\)/,
+  "each analytics tab must be visible only to a viewer who holds that tab's own permission",
+);
+for (const [key, permission] of [
+  ["platform", "analytics.read"],
+  ["kids", "kids.manage"],
+  ["growth", "system.manage"],
+]) {
+  assert.match(
+    analyticsHub,
+    new RegExp(`key: "${key}"[^}]*permission: "${permission}"`),
+    `the ${key} tab must require ${permission} and nothing else`,
+  );
+}
+assert.doesNotMatch(
+  analyticsHub,
+  /permission: "video\.manage"/,
+  "the analytics hub must not require video.manage: that hid analytics from readers who could read analytics",
+);
+assert.doesNotMatch(
+  analyticsHub,
+  /permission: "social\.manage"/,
+  "the analytics hub must not require social.manage: a social manager has no business in platform analytics",
+);
+assert.doesNotMatch(
+  analyticsHub,
+  /key: "platform"[^}]*permission: "kids\.manage"/,
+  "the platform tab must not be reachable on kids.manage",
+);
+// The negative, structurally: the active tab is chosen from visibleTabs and each section
+// renders only when it is active, so a role holding only kids.manage gets the kids section
+// and cannot reach the platform numbers.
+assert.match(
+  analyticsHub,
+  /const active = visibleTabs\.find\(\(tab\) => tab\.key === params\.tab\) \?\? visibleTabs\[0\]/,
+  "the active analytics tab must come from the viewer's visible tabs",
+);
+assert.match(
+  analyticsHub,
+  /\{active\.key === "platform" \? <PlatformAnalyticsSection/,
+  "the platform numbers must render only when the platform tab is the active one",
+);
+
 assert.match(
   socialRoute,
   /requireAdminApi\("social\.manage"\)[\s\S]*?requireAdminStepUpApi\("social\.publish"/,
@@ -560,11 +622,11 @@ const customSpacesAction = systemActions.match(
 )?.[0] ?? "";
 assert.match(
   customSpacesAction,
-  /requireAdminStepUp\("system\.manage", "\/admin\/video\/visuals"\)/,
+  /requireAdminStepUp\("system\.manage", "\/admin\/video\/studio\?panel=visuals"\)/,
   "custom Hugging Face Space configuration must require system-level permission and MFA step-up",
 );
 assert.match(customSpacesAction, /permission: "system\.manage"/);
-assert.match(videoVisualsPage, /hasAdminPermission\(admin\.role, "system\.manage"\)/);
+assert.match(videoVisualsPanel, /hasAdminPermission\(admin\.role, "system\.manage"\)/);
 
 
 const saveVideoAutomationAction = systemActions.match(

@@ -47,7 +47,7 @@ export default async function AdminEditorialPage({
   return (
     <Container className="py-10 space-y-6" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.2em] text-brand-cream/30">EDITORIAL WORKFLOW</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">EDITORIAL WORKFLOW</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">السير التحريري</h1>
         <p className="mt-2 text-sm leading-7 text-brand-cream/50">مسودة ← مراجعة تحريرية ← مراجعة شرعية ← اعتماد ← نشر. النشر لا يتم إلا بعد الاعتماد وربط مصدر.</p>
       </header>
@@ -66,15 +66,15 @@ export default async function AdminEditorialPage({
 
       <section className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-          <p className="text-xs text-brand-cream/35">بانتظار المراجعة</p>
+          <p className="text-xs text-ink-faint">بانتظار المراجعة</p>
           <p className="mt-2 text-3xl font-bold text-amber-200">{loaded ? pending : "غير متاح"}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-          <p className="text-xs text-brand-cream/35">معتمد وبانتظار النشر</p>
+          <p className="text-xs text-ink-faint">معتمد وبانتظار النشر</p>
           <p className="mt-2 text-3xl font-bold text-emerald-200">{loaded ? approved : "غير متاح"}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-          <p className="text-xs text-brand-cream/35">منشور</p>
+          <p className="text-xs text-ink-faint">منشور</p>
           <p className="mt-2 text-3xl font-bold text-brand-cream">{loaded ? published : "غير متاح"}</p>
         </div>
       </section>
@@ -94,7 +94,7 @@ export default async function AdminEditorialPage({
                 <tr key={row.id} className="border-t border-brand-gold/8">
                   <td className="px-4 py-3">
                     <div className="font-medium text-brand-cream/80">{row.title_ar}</div>
-                    {row.title_en && <div className="mt-1 text-xs text-brand-cream/30">{row.title_en}</div>}
+                    {row.title_en && <div className="mt-1 text-xs text-ink-faint">{row.title_en}</div>}
                   </td>
                   <td className="px-4 py-3">
                     <span className="rounded-full border border-brand-gold/15 px-2 py-1 text-xs text-brand-cream/60">{label[row.review_status] ?? row.review_status}</span>

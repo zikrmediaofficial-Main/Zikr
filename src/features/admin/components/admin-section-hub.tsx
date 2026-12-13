@@ -84,7 +84,7 @@ export function AdminSectionHub({
   return (
     <Container className="space-y-8 py-10" dir="rtl">
       <header className="space-y-2">
-        <p className="text-xs tracking-[0.18em] text-brand-cream/35">{translateEyebrow(eyebrow)}</p>
+        <p className="text-xs tracking-[0.18em] text-ink-faint">{translateEyebrow(eyebrow)}</p>
         <h1 className="text-3xl font-bold text-brand-gold">{translateLabel(title)}</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">{description}</p>
       </header>

@@ -1,9 +1,10 @@
+import type { Locale } from '@/lib/i18n';
 import { arabicDigits, generatePlan } from '@/lib/plans/generate';
 
 /**
  * A seven-day worship plan, built by the site's own plan engine rather than by a
  * model: the daily Quran portion comes from generatePlan (the same engine behind
- * /plans), and each day is paired with one section that already exists.
+ * /wird/plan), and each day is paired with one section that already exists.
  *
  * Two rules hold this file together:
  * 1. Nothing here is a ruling. It says what to read, listen to or remember, and
@@ -44,7 +45,7 @@ const BY_WEEKDAY: Record<number, { label: string; href: string }> = {
   3: { label: 'درس واحد في الفقه', href: '/lessons' },
   4: { label: 'استماع لسورة من مكتبة الصوت', href: '/audio' },
   5: { label: 'سورة الكهف', href: '/quran/18' },
-  6: { label: 'مراجعة ما قرأته هذا الأسبوع', href: '/plans' },
+  6: { label: 'مراجعة ما قرأته هذا الأسبوع', href: '/wird/plan' },
 };
 
 /** ISO date of "today" in the visitor's zone (Cairo), so the week starts on the right day. */
@@ -52,20 +53,22 @@ export function todayInCairo(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 }
 
-export function buildWeeklyPlan(startDate: string = todayInCairo()): WeeklyPlan {
+export function buildWeeklyPlan(startDate: string = todayInCairo(), locale: Locale = 'ar'): WeeklyPlan {
   const days = generatePlan({ kind: 'wird', perDay: 1 }, { kind: 'days', days: 7 }, startDate);
+  const english = locale === 'en';
+  const englishExtra = ['Read an extra page', 'Read one hadith', 'Read a supplication', 'Open the lessons', 'Listen to a surah', 'Read Surah Al-Kahf', 'Review your reading'];
   return {
-    daily: { label: 'أذكار الصباح والمساء', href: '/adhkar' },
+    daily: { label: english ? 'Morning and evening remembrance' : 'أذكار الصباح والمساء', href: '/adhkar' },
     days: days.map((day) => {
       const weekday = new Date(`${day.date}T00:00:00Z`).getUTCDay();
       const extra = BY_WEEKDAY[weekday] ?? BY_WEEKDAY[1];
       return {
-        day: DAY_NAMES[weekday],
+        day: english ? new Intl.DateTimeFormat('en', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${day.date}T00:00:00Z`)) : DAY_NAMES[weekday],
         date: day.date,
         // A one-page day reads «صفحة ٤», not the engine's range label «صفحة ٤–٤».
-        portion: day.amount === 1 && day.page ? `صفحة ${arabicDigits(day.page)}` : day.label,
+        portion: english && day.page ? `Page ${day.page}` : day.amount === 1 && day.page ? `صفحة ${arabicDigits(day.page)}` : day.label,
         href: day.page ? `/mushaf/${day.page}` : '/mushaf/1',
-        extra,
+        extra: english ? { ...extra, label: englishExtra[weekday] } : extra,
       };
     }),
   };

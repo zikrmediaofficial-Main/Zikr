@@ -87,7 +87,7 @@ export function ConnectionCard({
         <div className="min-w-0">
           <p className="text-xs text-brand-cream/50">
             {platform}
-            {platformNote ? <span className="text-brand-cream/30"> · {platformNote}</span> : null}
+            {platformNote ? <span className="text-ink-faint"> · {platformNote}</span> : null}
           </p>
           <p className="mt-1 break-words font-semibold text-brand-cream">{identity}</p>
           {identityNote ? <p className="mt-0.5 text-xs text-brand-cream/45">{identityNote}</p> : null}

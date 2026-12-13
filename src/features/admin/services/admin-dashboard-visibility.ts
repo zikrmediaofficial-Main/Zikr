@@ -35,6 +35,15 @@ export type AdminDashboardCountSection = {
   tables: readonly string[];
 };
 
+/**
+ * جدول بلا صلاحية مرتبطة كان يُسقَط بصمت من اللوحة: يختفي العدّاد ولا يقول أحد لماذا.
+ * الصمت هنا أسوأ من الرقم الناقص، لأن القارئ يستنتج أن الجدول لا وجود له. صار
+ * يُعاد في `unmapped` مع سببه، ويُعرض «غير متاح» بدل أن يختفي.
+ */
+export type AdminDashboardUnmappedCount<TCount> = TCount & {
+  unavailableReason: "no_permission_mapping";
+};
+
 export function getVisibleAdminDashboardCountSections<
   TCount extends { table: string },
   TSection extends AdminDashboardCountSection,
@@ -42,19 +51,27 @@ export function getVisibleAdminDashboardCountSections<
   role: AdminRole,
   sections: readonly TSection[],
   counts: readonly TCount[],
-): Array<TSection & { values: TCount[] }> {
+): Array<TSection & { values: TCount[]; unmapped: AdminDashboardUnmappedCount<TCount>[] }> {
   return sections
-    .map((section) => ({
-      ...section,
-      values: counts.filter((count) => {
-        if (!section.tables.includes(count.table)) return false;
+    .map((section) => {
+      const inSection = counts.filter((count) => section.tables.includes(count.table));
+      const values = inSection.filter((count) => {
         const permission = ADMIN_DASHBOARD_COUNT_PERMISSIONS[
           count.table as keyof typeof ADMIN_DASHBOARD_COUNT_PERMISSIONS
         ];
         return permission ? hasAdminPermission(role, permission) : false;
-      }),
-    }))
-    .filter((section) => section.values.length > 0);
+      });
+      const unmapped = inSection
+        .filter(
+          (count) =>
+            !ADMIN_DASHBOARD_COUNT_PERMISSIONS[
+              count.table as keyof typeof ADMIN_DASHBOARD_COUNT_PERMISSIONS
+            ],
+        )
+        .map((count) => ({ ...count, unavailableReason: "no_permission_mapping" as const }));
+      return { ...section, values, unmapped };
+    })
+    .filter((section) => section.values.length > 0 || section.unmapped.length > 0);
 }
 
 export type AdminVideoQueueStatusSnapshot = {

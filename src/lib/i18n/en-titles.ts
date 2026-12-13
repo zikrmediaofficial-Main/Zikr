@@ -58,7 +58,7 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "Islamic Competitions",
     description: "Quran and Islamic competitions on ZIKR.",
   },
-  "/conquests": {
+  "/battles/conquests": {
     title: "Islamic Conquests",
     description:
       "An index of the conquests and historical campaigns in the ZIKR library, with their dates, places, leaders and the teaching content available.",
@@ -85,12 +85,12 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     description:
       "Tajwid and fiqh lessons from the start: a rule, an example from the Quran, and a short exercise after each lesson.",
   },
-  "/library": {
+  "/library/knowledge": {
     title: "Islamic Library",
     description:
       "ZIKR's library for reading, learning and search, showing content only once it is approved.",
   },
-  "/memorization": {
+  "/wird/memorization": {
     title: "Quran Memorisation",
     description:
       "Practical plans for memorising and revising the Quran, with progress tracking and recorded recitation.",
@@ -100,7 +100,7 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     description:
       "The complete Quran: 114 surahs and 6,236 verses, with surah browsing, tafsir and recitations.",
   },
-  "/plans": {
+  "/wird/plan": {
     title: "Memorisation, Daily Portion and Completion Plans",
     description:
       "One plan sets your goal and your pace, and gives you each day's portion: memorising a juz or a surah, a daily portion, or a full reading.",
@@ -170,8 +170,12 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "Your Profile",
     description: "Manage your account details and reading preferences on ZIKR.",
   },
+  "/access-unavailable": {
+    title: "Could not verify your permissions",
+    description: "The admin panel could not read your role just now. Nothing changed in your account and no permission was withdrawn.",
+  },
   "/adhkar": { title: "Adhkar Guide", description: "The adhkar on ZIKR, arranged by occasion, with the sources behind them." },
-  "/articles": { title: "Islamic Articles", description: "Editorial articles on Islamic topics, shown with their sources." },
+  "/library": { title: "Islamic Articles", description: "Editorial articles on Islamic topics, shown with their sources." },
   "/contact": { title: "Contact us", description: "How to reach ZIKR, and how to send a correction or a question." },
   "/dua": { title: "Islamic Duas", description: "Supplications from the Quran and the Sunnah, with their sources." },
   "/faq": { title: "Frequently asked questions", description: "Answers to the questions ZIKR is asked most." },
@@ -180,7 +184,7 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
   "/kids/parent-dashboard": { title: "Parent Dashboard", description: "Follow a child's progress in ZIKR Kids without comparison or punishment." },
   "/kids/puzzle": { title: "Kids Puzzles", description: "Ordering puzzles for children: the pillars of Islam, wudu, the caliphs and more." },
   "/occasions": { title: "Islamic Occasions", description: "Islamic dates and occasions through the year, with their sources." },
-  "/poetry": { title: "Poetry", description: "Arabic poetry selected and shown with its attribution." },
+  "/tawasheeh/poetry": { title: "Poetry", description: "Arabic poetry selected and shown with its attribution." },
   "/prayer-times": { title: "Prayer Times", description: "Prayer times calculated for your city, with the calculation method you choose." },
   "/qibla": { title: "Qibla Direction", description: "The qibla direction from where you are, with the method explained." },
   "/radio": { title: "Radio", description: "Quran recitation streams you can listen to without downloading anything." },

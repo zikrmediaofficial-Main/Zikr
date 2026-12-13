@@ -268,7 +268,7 @@ export async function getRelatedContent(
 }
 
 const TYPE_PATHS: Record<RelatedContentType, string> = {
-  article: "/articles",
+  article: "/library",
   dua: "/dua",
   video: "/videos",
   occasion: "/occasions",
