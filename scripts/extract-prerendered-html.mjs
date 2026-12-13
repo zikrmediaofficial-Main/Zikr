@@ -15,6 +15,13 @@
  *
  * Read-only with respect to the build: it never overwrites a file that already
  * exists in the assets directory, and it reports every page it could not write.
+ *
+ * Only timeless pages are written. A page served from the asset layer is frozen until the
+ * next deploy, so a route that revalidates on a timer does not belong there: /videos moves
+ * every 300 seconds because videos publish, and an asset would hold a new video back until
+ * somebody pushed to main. The revalidate value is read from each cache entry rather than
+ * inferred from the route, and an entry whose value cannot be read is skipped and counted,
+ * so a wrong guess publishes nothing instead of freezing something that moves.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -66,37 +73,9 @@ if (!existsSync(cacheRoot)) {
 }
 
 const entries = findPageEntries(cacheRoot);
-const written = [];
-const skipped = [];
-const failed = [];
 
-for (const entry of entries) {
-  let html;
-  try {
-    const parsed = JSON.parse(readFileSync(entry.file, "utf8"));
-    html = typeof parsed.html === "string" ? parsed.html : null;
-  } catch (error) {
-    failed.push({ routePath: entry.routePath, reason: `unreadable cache entry: ${error.message}` });
-    continue;
-  }
-  if (!html || html.length < 200 || !html.includes("<html")) {
-    failed.push({ routePath: entry.routePath, reason: "cache entry carries no html document" });
-    continue;
-  }
-  for (const target of targetsFor(entry.routePath)) {
-    const destination = join(assetsRoot, target);
-    if (existsSync(destination)) {
-      skipped.push(target);
-      continue;
-    }
-    if (!DRY_RUN) {
-      mkdirSync(dirname(destination), { recursive: true });
-      writeFileSync(destination, html, "utf8");
-    }
-    written.push({ target, bytes: statSync(entry.file).size });
-  }
-}
-
+// Counted before anything is written: the delta this run added is the number the deploy
+// summary reports, and reading it after the writes reported the same set twice.
 const assetsBefore = existsSync(assetsRoot)
   ? Number(
       // Cheap count: the deploy already reports the total, this is only for the delta.
@@ -115,6 +94,81 @@ const assetsBefore = existsSync(assetsRoot)
     )
   : 0;
 
+const written = [];
+const skipped = [];
+const failed = [];
+const timed = [];
+const unknown = [];
+let shapeSample = null;
+
+// Where a revalidate lives in a cache entry is a property of the Next version that wrote it,
+// so the value is read from the entry in every shape it is known to take and reported. An
+// entry that carries none of them is not published: unknown is not timeless.
+const REVALIDATE_FIELDS = ["revalidate", "initialRevalidateSeconds", "revalidateSeconds"];
+
+function revalidateOf(parsed) {
+  for (const field of REVALIDATE_FIELDS) {
+    if (!(field in parsed)) continue;
+    const value = parsed[field];
+    if (value === false) return { value: false, from: field };
+    if (typeof value === "number") return { value, from: field };
+    if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) {
+      return { value: Number(value), from: field };
+    }
+  }
+  for (const [name, value] of Object.entries(parsed.headers ?? {})) {
+    if (!/revalidate/i.test(name)) continue;
+    const numeric = Number(value);
+    if (!Number.isNaN(numeric)) return { value: numeric, from: `headers.${name}` };
+  }
+  return { value: undefined, from: null };
+}
+
+for (const entry of entries) {
+  let html;
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(entry.file, "utf8"));
+    html = typeof parsed.html === "string" ? parsed.html : null;
+  } catch (error) {
+    failed.push({ routePath: entry.routePath, reason: `unreadable cache entry: ${error.message}` });
+    continue;
+  }
+  if (!html || html.length < 200 || !html.includes("<html")) {
+    failed.push({ routePath: entry.routePath, reason: "cache entry carries no html document" });
+    continue;
+  }
+  const revalidate = revalidateOf(parsed);
+  if (shapeSample === null) {
+    shapeSample = {
+      routePath: entry.routePath,
+      keys: Object.keys(parsed),
+      revalidate: revalidate.value === undefined ? null : revalidate.value,
+      revalidateFrom: revalidate.from,
+    };
+  }
+  if (revalidate.value === undefined) {
+    unknown.push({ routePath: entry.routePath, keys: Object.keys(parsed) });
+    continue;
+  }
+  if (revalidate.value !== false) {
+    timed.push({ routePath: entry.routePath, revalidate: revalidate.value });
+    continue;
+  }
+  for (const target of targetsFor(entry.routePath)) {
+    const destination = join(assetsRoot, target);
+    if (existsSync(destination)) {
+      skipped.push(target);
+      continue;
+    }
+    if (!DRY_RUN) {
+      mkdirSync(dirname(destination), { recursive: true });
+      writeFileSync(destination, html, "utf8");
+    }
+    written.push({ target, bytes: statSync(entry.file).size });
+  }
+}
+
 console.log(
   JSON.stringify(
     {
@@ -123,6 +177,10 @@ console.log(
       pageEntries: entries.length,
       filesWritten: written.length,
       filesSkippedBecausePresent: skipped.length,
+      skippedTimed: timed.length,
+      skippedTimedSample: timed.slice(0, 10),
+      skippedUnknownRevalidate: unknown.length,
+      shapeSample,
       failed,
       assetsFilesBefore: assetsBefore,
       assetsFilesAfter: assetsBefore + written.length,
