@@ -97,7 +97,7 @@ export default async function AdminFreeTierPage() {
             {attention.map((row) => (
               <li key={row.service.id}>
                 <span className="font-bold">{row.service.labelAr ?? row.service.name}</span> — {formatNumber(row.used)} من{" "}
-                {formatNumber(row.limit)} {row.service.unit} ({formatPercent(row.percent)}). البديل: {row.service.fallback || "غير محدد"}
+                {formatNumber(row.limit)} {row.service.unit} ({formatPercent(row.percent)}). البديل: {row.service.fallbackAr ?? row.service.fallback ?? "غير محدد"}
               </li>
             ))}
           </ul>
@@ -173,7 +173,7 @@ export default async function AdminFreeTierPage() {
                   </span>
                 </td>
                 <td className="px-4 py-3 text-xs leading-6 text-brand-cream/45">
-                  {row.service.fallback || "—"}
+                  {row.service.fallbackAr ?? row.service.fallback ?? "—"}
                   <a
                     href={row.service.source}
                     target="_blank"

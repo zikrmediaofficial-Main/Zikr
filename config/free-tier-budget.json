@@ -18,6 +18,7 @@
       "resetNote": "Not a rolling window: size is measured live. Writes fail once the project is over quota.",
       "usageSource": "dashboard",
       "fallback": "Keep large immutable text (tafsir, hadith bodies, Quran text) in the static offline bundle already in the repo and load it from the CDN instead of Postgres; archive finished rows.",
+      "fallbackAr": "انقل النصوص الكبيرة الثابتة (التفسير ومتون الحديث ونص القرآن) إلى حزمة المحتوى الثابت الموجودة في المستودع واقرأها من الشبكة بدل قاعدة البيانات، وأرشف الصفوف المنتهية.",
       "source": "https://supabase.com/pricing",
       "notes": "114 surahs, 6236 ayahs plus tafsir and 2964 hadiths live here. This is the most likely free limit to be hit first.",
       "selfCap": 450
@@ -35,6 +36,7 @@
       "resetNote": "Measured live; deleting files frees space immediately.",
       "usageSource": "dashboard",
       "fallback": "Cloudflare R2 free tier (10 GB, zero egress) for bulk media; Supabase Storage only for small authenticated files.",
+      "fallbackAr": "استخدم Cloudflare R2 (عشرة جيجابايت مجانًا وبلا تكلفة نقل) للملفات الكبيرة، واحفظ في Supabase Storage الملفات الصغيرة الخاصة بالمستخدمين فقط.",
       "source": "https://supabase.com/pricing",
       "notes": "Audio and images are the volume here, not database rows.",
       "selfCap": 900
@@ -52,6 +54,7 @@
       "resetNote": "Monthly billing cycle.",
       "usageSource": "dashboard",
       "fallback": "Serve media from a CDN with free egress (Cloudflare R2) and cache API responses at the edge.",
+      "fallbackAr": "قدّم الوسائط من شبكة توصيل بلا تكلفة نقل مثل Cloudflare R2، وخزّن ردود الواجهة عند الحافة بدل إعادة توليدها في كل طلب.",
       "source": "https://supabase.com/pricing"
     },
     {
@@ -68,6 +71,7 @@
       "resetNote": "Monthly billing cycle.",
       "usageSource": "dashboard",
       "fallback": "Move the prayer scheduler to a GitHub Actions cron if invocations climb.",
+      "fallbackAr": "إن ارتفعت الاستدعاءات، انقل جدولة مواقيت الصلاة إلى مهمة دورية على GitHub Actions.",
       "source": "https://supabase.com/pricing"
     },
     {
@@ -83,6 +87,7 @@
       "resetNote": "Monthly.",
       "usageSource": "dashboard",
       "fallback": "No action needed at current scale.",
+      "fallbackAr": "لا حاجة إلى إجراء عند الحجم الحالي.",
       "source": "https://supabase.com/pricing"
     },
     {
@@ -98,6 +103,7 @@
       "resetNote": "Paused projects do not count as active.",
       "usageSource": "manual",
       "fallback": "Keep one production project plus at most one staging project; pause staging when idle.",
+      "fallbackAr": "أبقِ مشروع إنتاج واحدًا ومشروع تجربة واحدًا على الأكثر، وأوقف مشروع التجربة وقت عدم الحاجة إليه.",
       "source": "https://supabase.com/pricing"
     },
     {
@@ -114,6 +120,7 @@
       "resetNote": "A free project pauses after one week with no activity.",
       "usageSource": "code",
       "fallback": "A scheduled keep-alive read every 3 days (GitHub Actions cron) keeps the project awake at zero cost.",
+      "fallbackAr": "مهمة دورية تقرأ من المشروع كل ثلاثة أيام تُبقيه مستيقظًا بلا تكلفة.",
       "source": "https://supabase.com/pricing",
       "notes": "A countdown, not consumption: the number must stay under 7, so a 3-day keep-alive is enough."
     },
@@ -130,6 +137,7 @@
       "resetNote": "Monthly allotment on Hobby.",
       "usageSource": "dashboard",
       "fallback": "Serve large media from Cloudflare R2 (zero egress) so page HTML and API traffic stay small.",
+      "fallbackAr": "قدّم الوسائط الكبيرة من Cloudflare R2 بلا تكلفة نقل، حتى يبقى حجم صفحات HTML وطلبات الواجهة صغيرًا.",
       "source": "https://vercel.com/docs/pricing/legacy-pricing",
       "notes": "Media files, not HTML, are what would push this."
     },
@@ -146,6 +154,7 @@
       "resetNote": "Monthly allotment on Hobby.",
       "usageSource": "dashboard",
       "fallback": "Cache API routes and prefer static or ISR rendering for public pages.",
+      "fallbackAr": "خزّن مسارات الواجهة، واعتمد التوليد الثابت أو المتجدد للصفحات العامة.",
       "source": "https://vercel.com/docs/pricing/legacy-pricing"
     },
     {
@@ -162,6 +171,7 @@
       "resetNote": "Rolling daily limit; exceeding it blocks deploys until the next day.",
       "usageSource": "dashboard",
       "fallback": "Batch merges and deploy on purpose instead of on every push.",
+      "fallbackAr": "اجمع الدمجات وانشر بقرار، لا مع كل دفعة.",
       "source": "https://vercel.com/docs/limits"
     },
     {
@@ -177,6 +187,7 @@
       "resetNote": "Per deployment cap; a longer build fails.",
       "usageSource": "dashboard",
       "fallback": "Keep the Next build lean; run heavy checks in CI rather than in the build.",
+      "fallbackAr": "أبقِ بناء Next خفيفًا، وشغّل الفحوص الثقيلة في التكامل المستمر لا في البناء.",
       "source": "https://vercel.com/docs/limits"
     },
     {
@@ -192,6 +203,7 @@
       "resetNote": "Per deployment.",
       "usageSource": "dashboard",
       "fallback": "Move large binaries out of the repo to R2 or Cloudinary; the 4.5 MB adhan audio should not ship in the build.",
+      "fallbackAr": "أخرج الملفات الثنائية الكبيرة من المستودع إلى R2 أو Cloudinary؛ صوت الأذان (٤٫٥ ميجابايت) ليس من ملفات البناء.",
       "source": "https://vercel.com/docs/limits"
     },
     {
@@ -207,6 +219,7 @@
       "resetNote": "Monthly credit reset.",
       "usageSource": "dashboard",
       "fallback": "Next/Image already resizes on demand, so transformations can drop to zero; move bulk files to Supabase Storage or R2.",
+      "fallbackAr": "Next/Image يغيّر المقاسات عند الطلب، فيمكن إسقاط التحويلات إلى الصفر، ونقل الملفات الكبيرة إلى Supabase Storage أو R2.",
       "source": "https://cloudinary.com/pricing",
       "notes": "Credits are shared across storage, transformations and bandwidth, so one large upload can eat a month."
     },
@@ -224,6 +237,7 @@
       "resetNote": "Monthly per billing account. Standard runners are unlimited for public repositories.",
       "usageSource": "dashboard",
       "fallback": "Reduce cron frequency, cap batch size per run, cancel superseded runs, or run the heavy video job on his own machine.",
+      "fallbackAr": "قلّل تكرار المهام الدورية، وحدّد حجم كل دفعة، وألغِ التشغيلات المتجاوَزة، وشغّل مهمة الفيديو الثقيلة على جهازه.",
       "source": "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
       "notes": "The repo is private, so minutes are metered. Publishing it would remove the limit but expose the code."
     },
@@ -241,6 +255,7 @@
       "resetNote": "Free ZeroGPU quota is per user per day. PRO adds 8x quota and queue priority, which this project does not need.",
       "usageSource": "code",
       "fallback": "The local FFmpeg template renderer needs no quota; the provider router already falls through to it.",
+      "fallbackAr": "مولّد القوالب المحلي عبر FFmpeg لا يستهلك حصة، وموجّه المزوّدين يعود إليه تلقائيًا.",
       "source": "https://huggingface.co/docs/hub/spaces-zerogpu",
       "notes": "6 is our own ceiling, set below the observed free daily quota so a run never dies mid-queue."
     },
@@ -258,6 +273,7 @@
       "resetNote": "Refreshes daily, observed around 6:20 AM Cairo.",
       "usageSource": "manual",
       "fallback": "Local upscale of the free 720p download with scripts/upscale-video.mjs instead of buying 1080p or 4K.",
+      "fallbackAr": "ارفع نسخة 720p المجانية محليًا بالسكربت scripts/upscale-video.mjs بدل شراء 1080p أو 4K.",
       "source": "https://labs.google/fx/tools/flow",
       "notes": "Observed 2026-11-28 on the signed-in account: 47 to 37 credits for one 8 second 720p clip (10 credits); 720p download free, 1080p and 4K downloads tagged Upgrade. A free day is 4 clips with 10 credits left."
     },
@@ -275,6 +291,7 @@
       "resetNote": "Daily cap on the free plan.",
       "usageSource": "dashboard",
       "fallback": "In-app admin queue alerts already exist; email is the optional second channel.",
+      "fallbackAr": "تنبيهات لوحة الإدارة موجودة داخل الموقع، والبريد قناة ثانية اختيارية.",
       "source": "https://resend.com/pricing"
     },
     {
@@ -290,6 +307,7 @@
       "resetNote": "Monthly.",
       "usageSource": "dashboard",
       "fallback": "Supabase Auth sends sign-in mail; Resend stays for admin alerts only.",
+      "fallbackAr": "رسائل الدخول ترسلها Supabase Auth، ويبقى Resend لتنبيهات الإدارة فقط.",
       "source": "https://resend.com/pricing"
     },
     {
@@ -306,6 +324,7 @@
       "resetNote": "Resets at midnight Pacific Time.",
       "usageSource": "dashboard",
       "fallback": "The cached channel feed already serves pages when the quota is exhausted.",
+      "fallbackAr": "خلاصة القناة المخزّنة تكفي لعرض الصفحات حين تنفد الحصة.",
       "source": "https://developers.google.com/youtube/v3/determine_quota_cost"
     },
     {
@@ -322,6 +341,7 @@
       "resetNote": "videos.insert has its own bucket of 100 per day.",
       "usageSource": "code",
       "fallback": "Queue surplus for the next day; the publishing queue already retries.",
+      "fallbackAr": "أجّل الزائد إلى الغد؛ طابور النشر يعيد المحاولة بنفسه.",
       "source": "https://developers.google.com/youtube/v3/determine_quota_cost"
     },
     {
@@ -337,6 +357,7 @@
       "resetNote": "Production runs with VIDEO_FREE_ONLY=true, so this must stay at zero.",
       "usageSource": "code",
       "fallback": "Template renderer and static content; no AI call is required for the site to work.",
+      "fallbackAr": "مولّد القوالب والمحتوى الثابت يكفيان لتشغيل الموقع بلا أي نداء ذكاء اصطناعي.",
       "source": "https://ai.google.dev/gemini-api/docs/rate-limits",
       "notes": "A limit of 0 is a guard, not a quota: any usage means the free-only switch was bypassed."
     },
@@ -353,6 +374,7 @@
       "resetNote": "Usage policy: at most one request per second, no bulk geocoding, identifying User-Agent required.",
       "usageSource": "code",
       "fallback": "Cache geocoding results in the database; self-host Nominatim if volume grows.",
+      "fallbackAr": "خزّن نتائج تحديد المواقع في قاعدة البيانات، واستضف Nominatim بنفسك إن كبر الحجم.",
       "source": "https://operations.osmfoundation.org/policies/nominatim/"
     },
     {
@@ -368,6 +390,7 @@
       "resetNote": "Monthly free allowance; egress is free at any volume.",
       "usageSource": "dashboard",
       "fallback": "Not in use yet. This is the escape hatch for Supabase Storage and Vercel bandwidth.",
+      "fallbackAr": "غير مستخدم بعد، وهو المخرج الاحتياطي لتخزين Supabase ونطاق Vercel.",
       "source": "https://developers.cloudflare.com/r2/pricing/",
       "status": "planned"
     },
@@ -384,6 +407,7 @@
       "resetNote": "Monthly.",
       "usageSource": "dashboard",
       "fallback": "Writes are rare; reads dominate and use the Class B allowance.",
+      "fallbackAr": "الكتابة نادرة، والقراءة هي الغالبة وهي محسوبة على حصة النوع B.",
       "source": "https://developers.cloudflare.com/r2/pricing/",
       "status": "planned"
     },
@@ -400,6 +424,7 @@
       "resetNote": "Monthly.",
       "usageSource": "dashboard",
       "fallback": "Put a CDN cache in front so repeat reads never reach the bucket.",
+      "fallbackAr": "ضع ذاكرة تخزين أمام الحاوية حتى لا تصل القراءات المتكررة إلى الدلو.",
       "source": "https://developers.cloudflare.com/r2/pricing/",
       "status": "planned"
     },
@@ -418,6 +443,7 @@
       "resetNote": "Resets at 00:00 UTC. Requests past the limit are refused, which is what the site shows as errors.",
       "usageSource": "api",
       "fallback": "Challenge scrapers at the edge, cache static sections, and stop any client that polls on a timer.",
+      "fallbackAr": "تحدَّ الزواحف عند الحافة، وخزّن الأقسام الثابتة، وأوقف أي عميل يستعلم بمؤقت.",
       "source": "https://developers.cloudflare.com/workers/platform/limits/",
       "notes": "Measured from the Workers analytics GraphQL dataset by scripts/collect-free-tier-usage.mjs."
     },
@@ -436,6 +462,7 @@
       "resetNote": "Free plan allows 10 ms CPU per invocation; an invocation that needs more is terminated and reported as exceededResources. Resets at 00:00 UTC.",
       "usageSource": "api",
       "fallback": "Move work out of the request path, cache the rendered page, and keep per-request JSON small.",
+      "fallbackAr": "أخرج العمل من مسار الطلب، وخزّن الصفحة المولّدة، وأبقِ بيانات كل طلب صغيرة.",
       "source": "https://developers.cloudflare.com/workers/platform/limits/",
       "notes": "Count of invocations whose status is exceededResources for the previous UTC day, summed across the account's Workers. Zero is the only acceptable value on a normal day."
     },
@@ -454,6 +481,7 @@
       "resetNote": "No vendor ceiling on p99; this row tracks the tail so a regression shows up before it starts terminating invocations.",
       "usageSource": "api",
       "fallback": "Move work out of the request path, cache the rendered page, and keep per-request JSON small.",
+      "fallbackAr": "أخرج العمل الثقيل من مسار الطلب، وخزّن الصفحة المولّدة، وأبقِ بيانات كل طلب صغيرة.",
       "source": "https://developers.cloudflare.com/workers/platform/limits/",
       "notes": "p99 across the busiest Worker for the measured day. Warns above the line and never fails a release on its own: the exceededResources row is what fails."
     }
