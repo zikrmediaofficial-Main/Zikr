@@ -282,7 +282,9 @@ export default async function AdminLibraryPage({
     {
       key: "actions",
       header: "إجراء",
-      className: "min-w-[15rem]",
+      // The destructive control sits at the end of the row, where the pointer is already heading for
+      // the edge; a little trailing padding keeps delete off the cell boundary.
+      className: "min-w-[15rem] pe-4",
       render: (item) => (
         <div className="flex flex-wrap gap-2">
           {canSetReviewStatus && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="status"/><input type="hidden" name="id" value={item.id}/><select name="review_status" defaultValue={item.review_status} className="rounded-lg border border-brand-gold/15 bg-black/30 p-1.5 text-xs"><option value="draft">مسودة</option><option value="editorial_review">مراجعة تحريرية</option><option value="scholarly_review">مراجعة علمية</option><option value="approved">معتمد</option><option value="rejected">مرفوض</option></select><button className="rounded-lg border border-brand-gold/20 px-2 py-1 text-xs">حفظ</button></form>}
