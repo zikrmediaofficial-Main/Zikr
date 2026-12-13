@@ -17,9 +17,9 @@ const copy = {
     intro:
       'استمع لأشهر القراء والمقرئين المعروفين بجودة قراءتهم للقرآن الكريم. هذه صفحة استماع تفاعلية وليست صفحة محتوى تحريري.',
     searchPlaceholder: 'ابحث عن قارئ...',
-    listen: '{text.listen}',
-    loading: '{text.loading}',
-    empty: '{text.empty}',
+    listen: 'استمع إلى التلاوات',
+    loading: 'جارٍ تحميل القراء…',
+    empty: 'لا توجد نتائج مطابقة.',
   },
   en: {
     heading: 'Reciters',
