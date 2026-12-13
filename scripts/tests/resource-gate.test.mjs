@@ -239,3 +239,36 @@ console.log("resource gate: 4 code rules and 2 route declarations catch their sh
   assert.equal(live.length, 1, "the live line on the next line must still fail");
   assert.equal(live[0].rule, "client/prefetch-beyond-viewport");
 }
+
+// 9. A devDependency is counted and not weighed. The count ceiling is the install cost and the
+// weight ceiling is the shipping cost, and a package erased at build never ships: `@types/three`
+// is 1.9 MB of type declarations, and reading that as a 1.9 MB shipping decision is the rule
+// answering a different question than the one it asks.
+{
+  const repo = mkdtempSync(join(tmpdir(), "resource-devdep-"));
+  const git = (args) =>
+    execFileSync("git", args, {
+      cwd: repo,
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "gate",
+        GIT_AUTHOR_EMAIL: "gate@example.invalid",
+        GIT_COMMITTER_NAME: "gate",
+        GIT_COMMITTER_EMAIL: "gate@example.invalid",
+      },
+    });
+  const write = (deps, dev) =>
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "x", dependencies: deps, devDependencies: dev }, null, 2));
+  git(["init", "-q"]);
+  write({}, {});
+  git(["add", "."]);
+  git(["commit", "-qm", "base"]);
+  write({ three: "^0.187.0" }, { "@types/three": "^0.187.0" });
+  git(["add", "."]);
+  git(["commit", "-qm", "deps"]);
+  const rows = addedDependencies(repo, "HEAD~1");
+  assert.equal(rows.length, 2, "both packages are new");
+  assert.equal(rows.find((r) => r.name === "three").dev, false, "a runtime dependency is weighed");
+  assert.equal(rows.find((r) => r.name === "@types/three").dev, true, "a devDependency is not");
+}

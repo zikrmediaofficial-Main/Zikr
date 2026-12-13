@@ -352,9 +352,19 @@ export function addedDependencies(cwd, base) {
   const flat = (pkg) => ({ ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) });
   const b = flat(before);
   const a = flat(after);
+  const runtime = (pkg) => pkg.dependencies ?? {};
+  const beforeRuntime = runtime(before);
+  const afterRuntime = runtime(after);
   return Object.keys(a)
     .filter((name) => !(name in b))
-    .map((name) => ({ name, range: a[name] }));
+    .map((name) => ({
+      name,
+      range: a[name],
+      // A devDependency is installed in CI and erased at build: never installed in production
+      // and never bundled. It is counted toward the count ceiling, which is the install cost,
+      // and it is not weighed against the weight ceiling, which is the shipping cost.
+      dev: !(name in afterRuntime) && !(name in beforeRuntime),
+    }));
 }
 
 async function registryWeight({ name, range }) {
@@ -400,6 +410,10 @@ async function runDeps(cwd, base) {
   for (const r of rows) {
     if (r.error) {
       findings.push({ rule: "dependency/unmeasured", detail: `${r.name}: ${r.error}` });
+    } else if (r.dev) {
+      console.log(
+        `  ${r.name}@${r.version ?? "?"} ${r.unpackedKb ?? "?"} KB unpacked is a devDependency: counted, not weighed, because it is erased at build and never bundled`,
+      );
     } else if (r.unpackedKb > BUDGET.dependency.maxUnpackedKb) {
       findings.push({
         rule: "dependency/weight",
