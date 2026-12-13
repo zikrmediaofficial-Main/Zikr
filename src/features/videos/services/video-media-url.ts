@@ -97,12 +97,17 @@ export function isHookFramePosterEnabled(env: Record<string, string | undefined>
 }
 
 /**
- * Poster for a rendered video. Default is the first frame (so_0), which sits
- * inside the fade-in and is usually dark. With VIDEO_THUMBNAIL_HOOK_FRAME_ENABLED
- * it uses the frame at 1.6s, after the fade-in and while the opening hook line is
- * on screen, so the thumbnail carries the hook text. Same Cloudinary URL
- * validation as the default poster; no upload and no extra network call.
+ * Crop a poster for a 16:9 card.
+ *
+ * The generated frames are 1080x1920 portrait, so a 16:9 box that simply centres
+ * one shows the middle 31% of it and cuts the hook line and the corner mark off
+ * the top. Measured on the live shelf at 287x160, asking Cloudinary for a 16:9
+ * fill from the top keeps the headline line and the mark on all four posters,
+ * where the centred crop leaves fragments of them. Costs one transformation
+ * component in the URL: no re-render, no upload.
  */
+export const POSTER_CARD_CROP = "c_fill,ar_16:9,g_north";
+
 /**
  * Move a stored Cloudinary first-frame poster to the hook frame.
  *
@@ -115,9 +120,19 @@ export function isHookFramePosterEnabled(env: Record<string, string | undefined>
 export function hookFramePoster(posterUrl: string | null | undefined): string | null {
   if (typeof posterUrl !== "string" || !posterUrl.trim()) return null;
   if (!posterUrl.includes("/video/upload/so_0/")) return posterUrl;
-  return posterUrl.replace("/video/upload/so_0/", "/video/upload/so_" + HOOK_FRAME_POSTER_SECONDS + "/");
+  return posterUrl.replace(
+    "/video/upload/so_0/",
+    "/video/upload/so_" + HOOK_FRAME_POSTER_SECONDS + "," + POSTER_CARD_CROP + "/",
+  );
 }
 
+/**
+ * Poster for a rendered video. Default is the first frame (so_0), which sits
+ * inside the fade-in and is usually dark. With VIDEO_THUMBNAIL_HOOK_FRAME_ENABLED
+ * it uses the frame at 1.6s, after the fade-in and while the opening hook line is
+ * on screen, so the thumbnail carries the hook text. Same Cloudinary URL
+ * validation as the default poster; no upload and no extra network call.
+ */
 export function resolveVideoPoster(videoUrl: string | null | undefined, env: Record<string, string | undefined> = process.env): string | null {
   const poster = resolveCloudinaryVideoPoster(videoUrl);
   if (!poster || !isHookFramePosterEnabled(env)) return poster;
