@@ -1,5 +1,5 @@
 {
-  "comment": "English for prophet_sections. 'quranText' applies to every section whose section_type is 'stories': those 25 rows hold the Quranic passages of the story in Arabic, and their English used to say 'This section is an original editorial summary for educational use', which claims the Quran as our summary. 'shared' holds sections whose Arabic is the same on every prophet page (the reading method), so it is written once. 'prophets' holds the rest per prophet, keyed by the Arabic title so a section that changes shape fails loudly instead of receiving the wrong English.",
+  "comment": "English for prophet_sections. 'quranText' applies to every section whose section_type is 'stories': those 25 rows hold the Quranic passages of the story in Arabic, and their English used to say 'This section is an original editorial summary for educational use', which claims the Quran as our summary. 'shared' holds sections whose Arabic is the same on every prophet page (the reading method), so it is written once. 'prophets' holds the rest per prophet, keyed by the Arabic title so a section that changes shape fails loudly instead of receiving the wrong English. The shared entry also corrects the English title, which was 'Lessons and reflections' on all 25 rows while the Arabic title and body were both the reading method.",
   "version": 1,
   "quranText": {
     "titleEn": "The Quranic text of this story",
@@ -561,7 +561,9 @@
   "shared": [
     {
       "expectedTitleAr": "منهج القراءة والتحقق من الروايات",
-      "contentEn": "Start with what is established in the Quran, then check the authentic Sunnah where a hadith touches the event. Tafsir, sirah and history books explain the context and gather reports, keeping clear the difference between a report with a chain, a disputed report, and Israelite lore. Never attribute dialogues, dates or miracles to a prophet because they are famous, and never present a disputed account as settled. Read the verses in the context of their surah, return to a reliable tafsir, then weigh historical reports against their sources and chains. Verse links appear in the page references; hadith and book citations are added when independent tafsir material is edited."
+      "contentEn": "Start with what is established in the Quran, then check the authentic Sunnah where a hadith touches the event. Tafsir, sirah and history books explain the context and gather reports, keeping clear the difference between a report with a chain, a disputed report, and Israelite lore. Never attribute dialogues, dates or miracles to a prophet because they are famous, and never present a disputed account as settled. Read the verses in the context of their surah, return to a reliable tafsir, then weigh historical reports against their sources and chains. Verse links appear in the page references; hadith and book citations are added when independent tafsir material is edited.",
+      "titleEn": "How to read and verify the reports",
+      "titleNote": "The Arabic title of this section is 'the method of reading and verifying reports' and its Arabic body is that method. The English title on all 25 rows said 'Lessons and reflections', which promises something the section does not contain; this fixes the label to match the section."
     }
   ]
 }

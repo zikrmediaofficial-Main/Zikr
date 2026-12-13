@@ -74,7 +74,11 @@ async function main() {
       const row = rows.find((item) => item.id === id);
       if (!row) { plan.push({ id, status: 'missing-row' }); continue; }
       plan.push({ id, title_ar: row.title_ar, status: 'revert' });
-      if (APPLY) await patch(supabase, id, { content_en: values.content_en });
+      if (APPLY) {
+        const body = { content_en: values.content_en };
+        if (typeof values.title_en === 'string') body.title_en = values.title_en;
+        await patch(supabase, id, body);
+      }
     }
     return report(plan, APPLY, 'revert');
   }
@@ -88,8 +92,18 @@ async function main() {
     if (!row) {
       throw new Error(`No section of "${PROPHET}" titled "${entry.expectedTitleAr}". Refusing to write: the section changed shape.`);
     }
-    if (row.content_en === entry.contentEn) { plan.push({ id: row.id, title_ar: row.title_ar, status: 'unchanged' }); continue; }
-    plan.push({ id: row.id, title_ar: row.title_ar, from: row.content_en ?? '', to: entry.contentEn, status: 'write' });
+    const nextTitle = entry.titleEn ?? row.title_en;
+    const titleChanges = Boolean(entry.titleEn) && row.title_en !== entry.titleEn;
+    if (row.content_en === entry.contentEn && !titleChanges) { plan.push({ id: row.id, title_ar: row.title_ar, status: 'unchanged' }); continue; }
+    plan.push({
+      id: row.id,
+      title_ar: row.title_ar,
+      from: row.content_en ?? '',
+      to: entry.contentEn,
+      titleFrom: titleChanges ? row.title_en : undefined,
+      titleTo: titleChanges ? nextTitle : undefined,
+      status: 'write',
+    });
   }
   for (const row of rows.filter((item) => item.section_type === 'stories')) plan.push({ id: row.id, title_ar: row.title_ar, status: 'quran-text-section' });
 
@@ -98,10 +112,14 @@ async function main() {
     const prev = { comment: `Previous English for ${PROPHET}'s sections, recorded by --apply.`, recordedAt: new Date().toISOString(), sections: {} };
     for (const item of writes) {
       const row = rows.find((entry) => entry.id === item.id);
-      prev.sections[item.id] = { title_ar: row.title_ar, content_en: row.content_en };
+      prev.sections[item.id] = { title_ar: row.title_ar, title_en: row.title_en, content_en: row.content_en };
     }
     await writeFile(PREV_PATH, `${JSON.stringify(prev, null, 2)}\n`, 'utf8');
-    for (const item of writes) await patch(supabase, item.id, { content_en: item.to });
+    for (const item of writes) {
+      const body = { content_en: item.to };
+      if (item.titleTo) body.title_en = item.titleTo;
+      await patch(supabase, item.id, body);
+    }
   }
   return report(plan, APPLY, 'apply');
 }
@@ -111,7 +129,10 @@ function report(plan, applied, mode) {
   const counts = plan.reduce((acc, item) => { acc[item.status] = (acc[item.status] ?? 0) + 1; return acc; }, {});
   console.log(`${mode === 'revert' ? 'Revert' : 'Apply'} plan for ${PROPHET} (${applied ? 'writing' : 'dry run, nothing written'}):`);
   for (const item of plan) {
-    if (item.status === 'write') console.log(`  ${item.title_ar}: ${JSON.stringify((item.from ?? '').slice(0, 50))} -> ${JSON.stringify(item.to.slice(0, 50))}`);
+    if (item.status === 'write') {
+      if (item.titleTo) console.log(`  title: ${JSON.stringify(item.titleFrom)} -> ${JSON.stringify(item.titleTo)}`);
+      console.log(`  ${item.title_ar}: ${JSON.stringify((item.from ?? '').slice(0, 50))} -> ${JSON.stringify(item.to.slice(0, 50))}`);
+    }
     else if (item.status !== 'unchanged') console.log(`  ${item.title_ar}: ${item.status}`);
   }
   console.log(`\n${Object.entries(counts).map(([status, count]) => `${count} ${status}`).join(', ') || 'nothing to do'}`);

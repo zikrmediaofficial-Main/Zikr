@@ -58,3 +58,9 @@ test("the reading-method section is written once, because its Arabic is the same
     );
   }
 });
+
+test("the shared reading-method section is not labelled as lessons and reflections", () => {
+  const entry = shared[0];
+  assert.equal(entry.titleEn, "How to read and verify the reports");
+  assert.doesNotMatch(entry.titleEn, /lessons and reflections/i);
+});
