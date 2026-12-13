@@ -35,7 +35,7 @@ Run: python3 audit_pages.py /tmp/pageindex2.json . [--vocalised /tmp/vraw.json]
 import json, re, sys, glob, os
 
 CHECKER = 'audit_pages.py'
-VERSION = '2.0'
+VERSION = '2.1'
 RULE = ('span rule: every «…» span is split on the ellipsis and must appear verbatim on a '
         'page the station cites, under one of three exact folds; a span found only on a page '
         'two pages away is reported separately, never passed silently')
@@ -174,6 +174,11 @@ def main(index_path, corpus_dir, vocalised_path=None):
                     # it only produced failures where the author's verse and the page's
                     # typesetting differ. The prose around it stays checkable.
                     span = re.sub(r'﴿[^﴾]*﴾', ' ', span)
+                    # A reference sitting inside the author's sentence is apparatus, not
+                    # words: «ولهذا قال تعالى: ﴿…﴾ (البقرة: ٤٥)، فعصمها» quotes the page and
+                    # then cites it. Matching the citation as if it were the author's text
+                    # reported 29 spans as misquoted when every one of them is verbatim.
+                    span = re.sub(r'\([^()]{1,30}?\s*:\s*[٠-٩]+(?:\s*[-–]\s*[٠-٩]+)?\)', ' ', span)
                     q = letters(span)
                     if len(q) < MIN_LETTERS:
                         continue
