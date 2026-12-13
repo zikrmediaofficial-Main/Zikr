@@ -517,11 +517,14 @@ if (!backgroundRunner.includes("processScheduledContent(20)") ||
   failures.push("Scheduled internal content publication must run before external social publishing");
 }
 
-if (!worker.includes("VIDEO_PLAN_SYSTEM_INSTRUCTION") ||
-    !worker.includes("systemInstruction: { parts: [{ text: systemInstruction }] }") ||
-    !worker.includes('contents: [{ role: "user", parts: [{ text: userPayload }] }]') ||
-    !worker.includes("sourceText,")) {
-  failures.push("video planning must isolate fixed editorial policy from untrusted source data in the Gemini system-instruction channel");
+// Planning is deterministic now: the scene and motion come from the request's own
+// stable hash. A model endpoint or an API key reappearing in the worker means a
+// paid dependency came back into the chain, which is the one thing the owner ruled out.
+if (!worker.includes("export async function generateAiVideoPlan") ||
+    !worker.includes("resolveDeterministicVideoScene({ id: request.id, category: request.category, audience })") ||
+    worker.includes("generativelanguage.googleapis.com") ||
+    worker.includes("GEMINI_API_KEY")) {
+  failures.push("video planning must stay deterministic: the worker must plan from the request's own hash and carry no model endpoint or API key");
 }
 
 const atomicVideoApprovalStart = approvalRoute.indexOf("if (action === 'approve_publish')");

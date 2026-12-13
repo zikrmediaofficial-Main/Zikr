@@ -86,7 +86,6 @@ jobs:
       VIDEO_FREE_ONLY: "true"
       # Optional JSON GitHub environment variable: up to five public Gradio Spaces compatible with Wan 2.2 or LTX Fast.
       HF_VIDEO_CUSTOM_SPACES: ${{ vars.HF_VIDEO_CUSTOM_SPACES }}
-      GEMINI_MODEL: gemini-3.8-flash
       GEMINI_AUDIO_SMOKE_TEST: "false"
       # Video experiments, off unless the GitHub environment variable is "true".
       VIDEO_HOOK_EXPERIMENT_ENABLED: ${{ vars.VIDEO_HOOK_EXPERIMENT_ENABLED || 'false' }}
