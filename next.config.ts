@@ -10,8 +10,11 @@ import { SURAH_START_PAGE } from './src/lib/content/surah-pages';
  * the heavier ones intermittently failed with 1102 (resource limits).
  */
 const surahRedirects = Object.entries(SURAH_START_PAGE).flatMap(([surah, page]) => [
-  { source: `/quran/${surah}`, destination: `/mushaf/${page}`, permanent: true },
-  { source: `/en/quran/${surah}`, destination: `/en/mushaf/${page}`, permanent: true },
+  // 307, not 308. "Permanent" here means a routing decision we can change in a deploy, and a
+  // 308 is a promise the browser keeps longer than we do: these are exactly the URLs that
+  // could become real surah pages again. The edge saving does not depend on the status code.
+  { source: `/quran/${surah}`, destination: `/mushaf/${page}`, permanent: false },
+  { source: `/en/quran/${surah}`, destination: `/en/mushaf/${page}`, permanent: false },
 ]);
 
 const canonicalClientSiteUrl = PRODUCTION_URL;
@@ -97,6 +100,17 @@ const nextConfig: NextConfig = {
     // The signed-in exclusion lives in the zone rule, not here: it skips any
     // request carrying an sb- cookie, so a rendered page for a signed-in user can
     // never be served to a stranger.
+    // The retired surah routes are 307s the Worker emits, and a 3xx is only cacheable when the
+    // response itself says so. s-maxage lets the edge store it for a day; max-age=0 keeps it
+    // out of the browser, because a shared cache can be purged and a browser cache cannot.
+    {
+      source: '/quran/:path*',
+      headers: [{ key: 'Cache-Control', value: 'public, s-maxage=86400, max-age=0' }],
+    },
+    {
+      source: '/en/quran/:path*',
+      headers: [{ key: 'Cache-Control', value: 'public, s-maxage=86400, max-age=0' }],
+    },
     ...CONTENT_ROUTES.map((route) => ({
       source: `${route}/:path*`,
       headers: [
