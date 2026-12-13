@@ -43,8 +43,19 @@ function safeGameNumber(value: number) {
   return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(value)));
 }
 
-export function formatGameNumber(value: number) {
-  return new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 0 }).format(safeGameNumber(value));
+/**
+ * Format a game number in the language of the page that renders it.
+ *
+ * `locale` has no default on purpose: the formatter used to decide the language
+ * itself, so a call site that forgot to ask rendered Arabic-Indic digits on an
+ * English page, and Arabic-Indic zero is a raised dot, which reads as a missing
+ * value rather than as a wrong numeral. With no default, a call site that does not
+ * say which language it is does not compile.
+ */
+export function formatGameNumber(value: number, locale: "ar" | "en") {
+  return new Intl.NumberFormat(locale === "en" ? "en-US" : "ar-EG", { maximumFractionDigits: 0 }).format(
+    safeGameNumber(value)
+  );
 }
 
 export function KidsGameStage({
@@ -159,6 +170,8 @@ export function KidsGameHud({
 }: {
   items: Array<{ label: string; value: ReactNode; tone?: string }>;
 }) {
+  const { isEnglish } = useLanguage();
+  const locale = isEnglish ? "en" : "ar";
   return (
     <div className="kids-hud relative z-20 grid grid-cols-3 gap-2 px-3 sm:grid-cols-5 sm:px-6" aria-live="polite">
       {items.map(item => (
@@ -171,7 +184,7 @@ export function KidsGameHud({
             className={"mt-1 block truncate text-lg font-black tabular-nums " + (item.tone ?? "text-brand-cream")}
             title={typeof item.value === "number" ? String(safeGameNumber(item.value)) : undefined}
           >
-            {typeof item.value === "number" ? formatGameNumber(item.value) : item.value}
+            {typeof item.value === "number" ? formatGameNumber(item.value, locale) : item.value}
           </strong>
         </div>
       ))}
@@ -186,12 +199,16 @@ export function KidsProgress({
   value: number;
   label?: string;
 }) {
+  const { isEnglish } = useLanguage();
   const percent = Number.isFinite(value) ? clamp(Math.round(value), 0, 100) : 0;
   return (
     <div className="kids-progress rounded-2xl border border-white/10 bg-black/20 p-3">
       <div className="kids-hud-label flex items-center justify-between text-[11px] text-brand-cream/50">
         <span>{label}</span>
-        <strong className="text-brand-gold">{formatGameNumber(percent)}٪</strong>
+        <strong className="text-brand-gold">
+          {formatGameNumber(percent, isEnglish ? "en" : "ar")}
+          {isEnglish ? "%" : "٪"}
+        </strong>
       </div>
       <div className="kids-progress-track mt-2 h-2 overflow-hidden rounded-full bg-white/8">
         <div

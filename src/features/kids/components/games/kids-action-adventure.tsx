@@ -1060,7 +1060,7 @@ export function MosqueAdventureGame({
       }
       setFeedback(isEnglish
         ? (rules.mistakePenalty > 0 ? "Not quite, but the journey continues: " + left + " spare steps left." : "Not quite. " + left + " spare steps left.")
-        : (rules.mistakePenalty > 0 ? "إجابة غير صحيحة، لكن الرحلة مستمرة: بقيت " + formatGameNumber(left) + " خطوات." : "إجابة غير صحيحة. بقيت " + formatGameNumber(left) + " خطوات."));
+        : (rules.mistakePenalty > 0 ? "إجابة غير صحيحة، لكن الرحلة مستمرة: بقيت " + formatGameNumber(left, isEnglish ? "en" : "ar") + " خطوات." : "إجابة غير صحيحة. بقيت " + formatGameNumber(left, isEnglish ? "en" : "ar") + " خطوات."));
     }
     scheduleTimeout(() => {
       setQuestion(null);
@@ -1081,14 +1081,14 @@ export function MosqueAdventureGame({
 
   return (
     <KidsGameStage theme="mosque" ariaLabel={isEnglish ? "Mosque Adventure" : "مغامرة المسجد"}><KidsGameWorld gameId="mosque-adventure" />
-      <KidsGameHeader eyebrow="MOSQUE ADVENTURE" title={isEnglish ? "Mosque Adventure" : "مغامرة المسجد"} description={isEnglish ? levelMeta.subtitleEn : levelMeta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={progress} label={isEnglish ? "Level " + (levelIndex + 1) + "/" + rules.levelCount : "المستوى " + formatGameNumber(levelIndex + 1) + "/" + formatGameNumber(rules.levelCount)} /></div>} />
+      <KidsGameHeader eyebrow="MOSQUE ADVENTURE" title={isEnglish ? "Mosque Adventure" : "مغامرة المسجد"} description={isEnglish ? levelMeta.subtitleEn : levelMeta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={progress} label={isEnglish ? "Level " + (levelIndex + 1) + "/" + rules.levelCount : "المستوى " + formatGameNumber(levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(rules.levelCount, isEnglish ? "en" : "ar")} /></div>} />
       <div className="px-4 sm:px-6">
         <KidsGameHud items={[
           { label: isEnglish ? "Score" : "النقاط", value: score, tone: "text-brand-gold" },
           { label: isEnglish ? "Stations" : "المحطات", value: position + "/" + Math.max(1, nodes.length - 1), tone: "text-brand-emerald" },
           { label: isEnglish ? "Streak" : "السلسلة", value: combo, tone: "text-violet-200" },
           { label: isEnglish ? "Steps left" : "الخطوات المتبقية", value: sparesLeft, tone: sparesLeft <= 1 ? "text-rose-200" : "text-rose-100" },
-          { label: isEnglish ? "Level" : "المستوى", value: isEnglish ? (levelIndex + 1) + "/" + rules.levelCount : formatGameNumber(levelIndex + 1) + "/" + formatGameNumber(rules.levelCount), tone: "text-amber-200" },
+          { label: isEnglish ? "Level" : "المستوى", value: isEnglish ? (levelIndex + 1) + "/" + rules.levelCount : formatGameNumber(levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(rules.levelCount, isEnglish ? "en" : "ar"), tone: "text-amber-200" },
         ]} />
       </div>
 
