@@ -56,6 +56,8 @@ export type AdminWorkflowRun = {
 };
 
 export type AdminGitHubHealth = {
+  /** Whether a token exists at all. A check with no token is not a check that failed. */
+  tokenConfigured: boolean;
   statusesAvailable: boolean;
   workflowsAvailable: boolean;
   /** Why a source could not be read: the HTTP status or the transport error, never a guess. */
@@ -356,6 +358,7 @@ async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
   }
 
   return {
+    tokenConfigured: Boolean(token),
     statusesAvailable,
     workflowsAvailable,
     statusesUnavailableReason,

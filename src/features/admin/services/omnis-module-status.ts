@@ -142,11 +142,13 @@ export async function getOmnisModuleStatusSnapshot(): Promise<OmnisModuleStatusS
         // Check runs first: the CI writes there, and the combined commit-status endpoint answers
         // 200 with an empty list on this repository, which used to leave this card permanently
         // unknown. Commit statuses are still read as a fallback for any context that writes one.
-        state: health.github.checksAvailable && health.github.checks.length
-          ? githubCommitState(health.github.checksOverall)
-          : health.github.statusesAvailable
-            ? githubCommitState(health.github.overall)
-            : "unknown",
+        state: !health.github.tokenConfigured && !health.github.checksAvailable && !health.github.statusesAvailable
+          ? "unconfigured"
+          : health.github.checksAvailable && health.github.checks.length
+            ? githubCommitState(health.github.checksOverall)
+            : health.github.statusesAvailable
+              ? githubCommitState(health.github.overall)
+              : "unknown",
         source: health.github.checksAvailable && health.github.checks.length
           ? "GitHub check runs on main"
           : "GitHub commit status API (main)",
@@ -155,9 +157,11 @@ export async function getOmnisModuleStatusSnapshot(): Promise<OmnisModuleStatusS
               .slice(0, 4)
               .map((run) => `${run.name} ${run.conclusion ?? run.status}`)
               .join("، ")}.`
-          : health.github.statusesAvailable
-            ? `حالة GitHub الحالية: ${health.github.overall ?? "غير محددة"}؛ عدد الفحوص: ${health.github.statuses.length}.`
-            : `تعذر قراءة حالة GitHub: ${health.github.checksUnavailableReason ?? health.github.statusesUnavailableReason ?? "سبب غير معروف"}.`,
+          : !health.github.tokenConfigured && !health.github.checksAvailable && !health.github.statusesAvailable
+            ? "لا يوجد رمز GitHub مُهيّأ لهذا الفحص؛ هذه ليست حالة غير معروفة بل فحص لم يُضبط، ولا يُصلحها إلا إضافة الرمز."
+            : health.github.statusesAvailable
+              ? `حالة GitHub الحالية: ${health.github.overall ?? "غير محددة"}؛ عدد الفحوص: ${health.github.statuses.length}.`
+              : `تعذر قراءة حالة GitHub: ${health.github.checksUnavailableReason ?? health.github.statusesUnavailableReason ?? "سبب غير معروف"}.`,
         checkedAt: timestamp,
         latencyMs: null,
       },
@@ -165,11 +169,15 @@ export async function getOmnisModuleStatusSnapshot(): Promise<OmnisModuleStatusS
         dependencyId: "github-workflows",
         state: health.github.workflowsAvailable
           ? githubWorkflowState(health.github.workflows)
-          : "unknown",
+          : health.github.tokenConfigured
+            ? "unknown"
+            : "unconfigured",
         source: "GitHub Actions workflow runs (main)",
         summary: health.github.workflowsAvailable
           ? `تمت قراءة ${health.github.workflows.length} مسار عمل مراقب.`
-          : `تعذر قراءة تشغيلات GitHub Actions: ${health.github.workflowsUnavailableReason ?? "سبب غير معروف"}.`,
+          : health.github.tokenConfigured
+            ? `تعذر قراءة تشغيلات GitHub Actions: ${health.github.workflowsUnavailableReason ?? "سبب غير معروف"}.`
+            : "لا يوجد رمز GitHub مُهيّأ لهذا الفحص؛ تشغيلات Actions تُقرأ بالرمز ولا تُقرأ بدونه.",
         checkedAt: timestamp,
         latencyMs: null,
       },
@@ -209,6 +217,7 @@ export async function getOmnisModuleStatusSnapshot(): Promise<OmnisModuleStatusS
     degraded: 0,
     unavailable: 0,
     unknown: 0,
+    unconfigured: 0,
     maintenance: 0,
   };
   for (const moduleStatus of modules) counts[moduleStatus.state] += 1;

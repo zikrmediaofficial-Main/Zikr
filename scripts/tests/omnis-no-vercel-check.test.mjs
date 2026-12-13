@@ -27,3 +27,16 @@ test("the CI card reads check runs, which is where the CI actually writes", () =
   assert.match(status, /github\.checksAvailable/);
   assert.match(status, /githubCommitState\(health\.github\.checksOverall\)/);
 });
+
+// The panel's rule: checked and healthy, checked and failing, and not checked at all are three
+// different facts. Rendering the third as a soft version of the first is what makes a panel that
+// looks like monitoring and reads like decoration.
+const stateModule = readFileSync("src/features/admin/omnis/module-status.ts", "utf8");
+
+test("a check with no source is its own state, not a quiet unknown", () => {
+  assert.match(stateModule, /\| "unconfigured"/);
+  assert.match(stateModule, /unconfigured: "غير مُهيّأ"/);
+  assert.match(stateModule, /if \(states\.includes\("unconfigured"\)\) return "unconfigured";/);
+  assert.match(status, /tokenConfigured/);
+  assert.match(status, /"unconfigured"/);
+});
