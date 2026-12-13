@@ -88,3 +88,9 @@ export const contentLibraryRows = [
   { id: "c2", title_ar: "أحكام الصيام للمبتدئين", title_en: null, review_status: "approved", published: false, source_id: null, updated_at: "2026-12-12T18:40:00.000Z", author_name: "هيئة التحرير", reviewer_name: "د. سارة" },
   { id: "c3", title_ar: "سيرة النبي ﷺ: الغزوات", title_en: "Seerah: the battles", review_status: "approved", published: true, source_id: "s2", updated_at: "2026-12-11T09:20:00.000Z", author_name: "هيئة التحرير", reviewer_name: "د. أحمد" },
 ];
+
+export const kidsGameRows = [
+  { id: "g1", slug: "zikr-runner", title_ar: "عدّاء الذكر", title_en: "Zikr Runner", genre: "runner", age_min: 6, age_max: 10, difficulty: "سهل", engine: "phaser", published: true, featured: true, order_index: 1, reward_xp: 40 },
+  { id: "g2", slug: "wudu-challenge", title_ar: "تحدي الوضوء", title_en: "Wudu Challenge", genre: "quiz", age_min: 5, age_max: 9, difficulty: "سهل", engine: "react", published: true, featured: false, order_index: 2, reward_xp: 30 },
+  { id: "g3", slug: "letter-lab", title_ar: "معمل الحروف", title_en: "Letter Lab", genre: "letters", age_min: 4, age_max: 7, difficulty: "سهل", engine: "react", published: false, featured: false, order_index: 3, reward_xp: 20 },
+];
