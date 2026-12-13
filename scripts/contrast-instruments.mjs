@@ -107,5 +107,8 @@ export function describeDelta(element) {
   const was = rgb(element?.backdropBefore);
   const after = now ? `${element.after} on ${now}` : `${element.after} (backdrop not recorded)`;
   const before = was ? `${element.before} on ${was}` : `${element.before}`;
-  return `"${element?.key}" ${before} -> ${after}`;
+  // A key that matches more than one element is paired by occurrence, so the line has to say
+  // which occurrence it is: five badges under one heading are five lines, not one repeated.
+  const occurrence = Number.isInteger(element?.occurrence) ? `#${element.occurrence}` : "";
+  return `"${element?.key}${occurrence}" ${before} -> ${after}`;
 }

@@ -106,7 +106,49 @@ assert.match(
   "the line still names the surface measured now",
 );
 
-// 4. The sweep and the gate actually use them. A helper nothing calls guards nothing.
+// 4. A key that matches more than one element is paired by occurrence, in document order.
+//    /videos carries one "داخل ذِكر" badge per card under the same section heading, so five
+//    elements shared one key and the first version kept the last of them: a header was paired
+//    with whichever badge happened to be last, and the delta named a key five times over.
+// The values differ per occurrence on purpose: three identical readings cannot tell a
+// positional pairing from a last-wins one, and a test that cannot fail is not a guard.
+const collidedBefore = [
+  { key: "A|b", ratio: 6.87, threshold: 4.5, bg: [255, 255, 255] },
+  { key: "A|b", ratio: 6.87, threshold: 4.5, bg: [255, 255, 255] },
+  { key: "A|b", ratio: 3.0, threshold: 4.5, bg: [0, 0, 0] },
+];
+const collidedAfter = [
+  { key: "A|b", ratio: 6.9, threshold: 4.5, bg: [255, 255, 255] },
+  { key: "A|b", ratio: 3.06, threshold: 4.5, bg: [0, 0, 0] },
+  { key: "A|b", ratio: 3.06, threshold: 4.5, bg: [0, 0, 0] },
+];
+const paired = compareElements({ before: collidedBefore, after: collidedAfter });
+assert.equal(paired.mode, "elements", "collided keys are still judged element by element");
+assert.deepEqual(paired.collided, ["A|b"], "the comparison must report that the key matches more than one element");
+assert.equal(paired.regressions.length, 1, "only the occurrence that fell is a regression");
+assert.deepEqual(paired.regressions.map((item) => item.occurrence), [1], "occurrences are paired in document order, first with first");
+assert.equal(paired.regressions[0].before, 6.87, "the falling occurrence must be compared with its own prior value, not a sibling's");
+assert.equal(
+  describeDelta(paired.regressions[0]),
+  '"A|b#1" 6.87 on rgb(255,255,255) -> 3.06 on rgb(0,0,0)',
+  "the line names the occurrence, so five badges are five lines rather than one repeated",
+);
+// The first occurrence held: it was 6.87 and it is 6.9. It must not be dragged down by its
+// neighbours, which is what last-wins did.
+assert.equal(
+  paired.regressions.some((item) => item.occurrence === 0),
+  false,
+  "an occurrence that held must not be reported as a regression because a sibling fell",
+);
+
+// A page where every key is unique reports no collision, so "positional" is only said when true.
+const unique = compareElements({
+  before: [{ key: "x|y", ratio: 6.0, threshold: 4.5 }],
+  after: [{ key: "x|y", ratio: 6.0, threshold: 4.5 }],
+});
+assert.deepEqual(unique.collided, [], "a page with unique keys reports no positional pairing");
+
+// 5. The sweep and the gate actually use them. A helper nothing calls guards nothing.
 const sweep = readFileSync("scripts/contrast-sweep.mjs", "utf8");
 assert.match(sweep, /import \{[^}]*settleVerdict[^}]*\} from "\.\/contrast-instruments\.mjs"/, "the sweep must import the settle verdict");
 assert.match(sweep, /await settle\(\);/, "the sweep must wait for the page to settle before it measures");
@@ -115,6 +157,8 @@ assert.ok(sweep.indexOf("await settle();") < sweep.indexOf("const record = (box,
 
 const gate = readFileSync("scripts/contrast-gate.mjs", "utf8");
 assert.match(gate, /\.map\(describeDelta\)/, "the gate's delta lines must go through describeDelta");
+assert.match(gate, /positional \$\{page\.path\}/, "the gate must say when a page's pairing is positional");
+assert.match(gate, /OFF: \$\{countOnly\.length\}/, "a page judged by count alone must be reported as off, not passed as green");
 
 const writer = readFileSync("scripts/write-contrast-baseline.mjs", "utf8");
 assert.match(writer, /\.\.\.\(Array\.isArray\(bg\) \? \{ bg \} : \{\}\)/, "the baseline must keep the backdrop for the next comparison");
