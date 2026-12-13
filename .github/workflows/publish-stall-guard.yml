@@ -16,6 +16,14 @@ on:
         required: false
         default: ""
         type: string
+      issue_only:
+        description: "Force the alarm path and open the STALL issue, but send no webhook, no email and no publisher dispatch. For proving the alarm fires."
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
       alert_dry_run:
         description: "Report which alert channels are configured without sending anything."
         required: false
@@ -50,6 +58,7 @@ jobs:
       STALL_GRACE_MINUTES: ${{ inputs.grace_minutes || '90' }}
       STALL_SILENCE_HOURS: "14"
       STALL_ALERT_DRY_RUN: ${{ inputs.alert_dry_run || 'false' }}
+      STALL_ALERT_ISSUE_ONLY: ${{ inputs.issue_only || 'false' }}
 
     steps:
       - name: Checkout main
@@ -77,6 +86,10 @@ jobs:
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          # The script falls back to GITHUB_TOKEN, and a run step only has it if it is named
+          # here. Without this line the fallback is dead code and the issue the workflow
+          # promises can never open - which is why the repo had no STALL issue in any state.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ADMIN_QUEUE_ALERT_WEBHOOK_URL: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_URL }}
           ADMIN_QUEUE_ALERT_WEBHOOK_SECRET: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_SECRET }}
           ADMIN_QUEUE_ALERT_EMAIL_TO: ${{ vars.ADMIN_QUEUE_ALERT_EMAIL_TO || secrets.ADMIN_QUEUE_ALERT_EMAIL_TO }}
