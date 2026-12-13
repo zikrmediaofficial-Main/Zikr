@@ -21,6 +21,12 @@ import {
   type RidePlan,
 } from "@/lib/games/taxi-ride";
 import { stageAt } from "@/lib/games/taxi-ride";
+import { issueTicket, payFare, type Ticket } from "@/lib/games/taxi-consequences";
+
+/** A fare can come out negative when a ticket is bigger than the ride, and "+-528" is not a number anyone reads. */
+function signed(amount: number): string {
+  return amount >= 0 ? `+${amount}` : `${amount}`;
+}
 import {
   createCarModel,
   createHazardModel,
@@ -224,6 +230,8 @@ export class TaxiRideEngine {
   private delivered = 0;
   private fares = 0;
   private mistakes = 0;
+  /** Tickets taken during this shift, settled out of the next fare. */
+  private tickets: Ticket[] = [];
   private invulnerable = 0;
   private stage = 0;
   private district = 0;
@@ -680,9 +688,12 @@ export class TaxiRideEngine {
     const stop = this.activeStop;
     const seconds = Math.max(0, this.time - this.fareStartedAt);
     const payout = farePayout({ seconds, combo: this.combo });
-    this.fares += payout.total;
+    const settled = payFare(payout.total, this.tickets.map((ticket) => ticket.fine));
+    this.fares += settled.net;
+    const fined = settled.tickets;
     this.delivered += 1;
     this.combo += 1;
+    this.tickets = [];
     this.activeStop = null;
     this.activeDestinationAt = 0;
     this.fareSeconds = 0;
@@ -690,8 +701,12 @@ export class TaxiRideEngine {
     this.callbacks.onSound("success");
     const place = this.districtName(stop.destinationAt);
     this.say(
-      `وصلت ${place.ar}. +${payout.total} جنيه${this.combo > 1 ? ` · تركيبة ×${this.combo}` : ""}`,
-      `Arrived at ${place.en}. +${payout.total}${this.combo > 1 ? ` · combo x${this.combo}` : ""}`,
+      fined > 0
+        ? `وصلت ${place.ar}. ${signed(settled.net)} جنيه بعد ${fined} جنيه مخالفات`
+        : `وصلت ${place.ar}. ${signed(settled.net)} جنيه${this.combo > 1 ? ` · تركيبة ×${this.combo}` : ""}`,
+      fined > 0
+        ? `Arrived at ${place.en}. ${signed(settled.net)} after ${fined} in tickets`
+        : `Arrived at ${place.en}. ${signed(settled.net)}${this.combo > 1 ? ` · combo x${this.combo}` : ""}`,
     );
     const running = rideScore({ fares: this.fares, travelled: this.travelled, hearts: this.hearts });
     if (running > this.best) {
@@ -1002,6 +1017,10 @@ export class TaxiRideEngine {
   }
 
   private hit(kind: string) {
+    // A mistake has to cost something. The ride for children ends in money and
+    // time, never in anyone getting hurt: a knock is a ticket, the ticket comes
+    // off the next fare, and the line says so when it is paid.
+    this.tickets.push(issueTicket(kind === "car" ? "collision" : "kerb", this.time));
     this.hearts -= 1;
     this.combo = 0;
     this.callbacks.onLives(this.hearts);
