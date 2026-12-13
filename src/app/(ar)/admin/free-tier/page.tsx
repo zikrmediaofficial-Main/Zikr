@@ -147,7 +147,7 @@ export default async function AdminFreeTierPage() {
                 <td className="px-4 py-3">
                   <p className="font-bold text-brand-cream/80">{row.service.labelAr ?? row.service.name}</p>
                   <p className="mt-1 text-xs text-ink-faint" dir="ltr">
-                    {row.service.metric}
+                    {row.service.metricAr ?? row.service.metric}
                   </p>
                 </td>
                 <td className="px-4 py-3 text-xs text-brand-cream/50" dir="ltr">

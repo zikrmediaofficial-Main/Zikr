@@ -23,6 +23,8 @@ export type FreeTierService = {
   provider: string;
   plan: string;
   metric: string;
+  /** The same metric in Arabic, for the admin screen; the CLI report keeps `metric`. */
+  metricAr?: string;
   unit: string;
   limit: number;
   window: FreeTierWindow;
