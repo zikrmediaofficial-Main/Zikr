@@ -112,7 +112,7 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
       <AdminCard title="تحليل الأثر قبل التغيير" className="space-y-3">
         <p className="text-xs leading-6 text-brand-cream/45">أدخل مسارًا داخل المستودع. عند توفر خريطة الاستيراد المطابقة للـ Commit سيُحسب المستوردون المباشرون والانتقاليون والاختبارات المرتبطة؛ أما الترحيلات والموارد غير البرمجية فتستخدم قواعد الملكية النطاقية.</p>
         <form method="get" className="flex flex-wrap gap-2">
-          <input name="path" defaultValue={resourcePath} maxLength={500} placeholder="مثال: src/features/video/services/generator.ts" className="min-w-0 flex-1 rounded-lg border border-brand-gold/15 bg-black/20 px-3 py-2 text-sm text-brand-cream" dir="ltr" />
+          <input name="path" defaultValue={resourcePath} maxLength={500} placeholder={"مثال: \u2066src/features/video/services/generator.ts\u2069"} className="min-w-0 flex-1 rounded-lg border border-brand-gold/15 bg-black/20 px-3 py-2 text-sm text-brand-cream" dir="ltr" />
           <button type="submit" className="rounded-lg border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-xs font-semibold text-brand-gold">تحليل الأثر</button>
         </form>
         {impact ? (

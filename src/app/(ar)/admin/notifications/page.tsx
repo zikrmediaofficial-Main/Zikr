@@ -35,7 +35,7 @@ export default async function AdminNotificationsPage() {
         <input name="title" required placeholder="عنوان التنبيه" className="rounded-xl border border-brand-gold/10 bg-black/20 px-3 py-2.5 text-sm text-brand-cream" />
         <input name="type" defaultValue="admin" placeholder="النوع" className="rounded-xl border border-brand-gold/10 bg-black/20 px-3 py-2.5 text-sm text-brand-cream" />
         <textarea name="body" required placeholder="نص التنبيه" rows={3} className="md:col-span-2 rounded-xl border border-brand-gold/10 bg-black/20 px-3 py-2.5 text-sm text-brand-cream" />
-        <input name="link" placeholder="رابط اختياري مثل /admin/health" className="rounded-xl border border-brand-gold/10 bg-black/20 px-3 py-2.5 text-sm text-brand-cream" />
+        <input name="link" placeholder={"رابط اختياري مثل \u2066/admin/health\u2069"} className="rounded-xl border border-brand-gold/10 bg-black/20 px-3 py-2.5 text-sm text-brand-cream" />
         <button type="submit" className="rounded-xl border border-brand-gold/25 px-4 py-2.5 text-sm font-semibold text-brand-gold hover:bg-brand-gold/10">إنشاء تنبيه</button>
       </form>
       </AdminCard>
