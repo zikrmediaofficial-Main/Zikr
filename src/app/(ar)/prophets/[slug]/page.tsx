@@ -218,7 +218,7 @@ export default async function ProphetDetailPage({
                 </div>
 
                 <p className="whitespace-pre-wrap pr-11 text-base leading-9 text-brand-cream/85">
-                  {isEnglish ? section.contentEn : section.contentAr}
+                  {isEnglish ? (section.contentEn ?? section.contentAr) : section.contentAr}
                 </p>
               </DetailCard>
             ))}

@@ -1,0 +1,31 @@
+{
+  "comment": "Previous bio_en values, recorded by apply-prophet-bios-en.mjs --apply. --revert restores these.",
+  "recordedAt": "2026-12-13T07:12:38.316Z",
+  "bios": {
+    "adam": "A prophet mentioned in the Quran and Islamic tradition.",
+    "idris": "A prophet mentioned in the Quran and Islamic tradition.",
+    "nuh": "A prophet mentioned in the Quran and Islamic tradition.",
+    "hud": "A prophet mentioned in the Quran and Islamic tradition.",
+    "salih": "A prophet mentioned in the Quran and Islamic tradition.",
+    "ibrahim": "A prophet mentioned in the Quran and Islamic tradition.",
+    "lut": "A prophet mentioned in the Quran and Islamic tradition.",
+    "ismail": "A prophet mentioned in the Quran and Islamic tradition.",
+    "ishaq": "A prophet mentioned in the Quran and Islamic tradition.",
+    "yaqub": "A prophet mentioned in the Quran and Islamic tradition.",
+    "yusuf": "A prophet mentioned in the Quran and Islamic tradition.",
+    "ayyub": "A prophet mentioned in the Quran and Islamic tradition.",
+    "shuayb": "A prophet mentioned in the Quran and Islamic tradition.",
+    "musa": "A prophet mentioned in the Quran and Islamic tradition.",
+    "harun": "A prophet mentioned in the Quran and Islamic tradition.",
+    "dawud": "A prophet mentioned in the Quran and Islamic tradition.",
+    "sulayman": "A prophet mentioned in the Quran and Islamic tradition.",
+    "yunus": "A prophet mentioned in the Quran and Islamic tradition.",
+    "alyasa": "A prophet mentioned in the Quran and Islamic tradition.",
+    "ilyas": "A prophet mentioned in the Quran and Islamic tradition.",
+    "dhulkifl": "A prophet mentioned in the Quran and Islamic tradition.",
+    "zakariya": "A prophet mentioned in the Quran and Islamic tradition.",
+    "yahya": "A prophet mentioned in the Quran and Islamic tradition.",
+    "isa": "A prophet mentioned in the Quran and Islamic tradition.",
+    "muhammad": "A prophet mentioned in the Quran and Islamic tradition."
+  }
+}

@@ -57,3 +57,58 @@ export function judgePageDelta({ beforeBelow, below, contested = 0, elements = 0
   if (delta <= contestedCount) return { verdict: "within-tolerance", delta, contested: contestedCount };
   return { verdict: "regression", delta, contested: contestedCount };
 }
+
+/**
+ * Whether the camera may go off yet.
+ *
+ * On 2026-12-13 the same header on /videos measured 6.87:1 in one capture, 3.06:1 in the next
+ * and 2.8:1 on rgb(19,14,7) in a third, on a page no diff of the branch touched: a header over
+ * a grid of thumbnails that load asynchronously. A value that moves by a factor of two between
+ * captures is not measuring the page; it is measuring what had loaded when the shot was taken.
+ *
+ * So a capture waits for the page to be settled - fonts finished, the images in the viewport
+ * complete - and if it is not settled within the budget the capture FAILS rather than being
+ * recorded. A half-loaded page has no numbers to report, and reporting them anyway is how a
+ * random delta gets chased for a day.
+ *
+ * A broken image is complete with no pixels; it will never settle and it cannot change again,
+ * so it does not hold the camera. Only an image that is still loading does.
+ *
+ * @param {{fontsLoaded:boolean, pendingImages:number, brokenImages?:number, waitedMs:number, timeoutMs:number}} input
+ * @returns {{settled:boolean, reason:string}}
+ */
+export function settleVerdict({ fontsLoaded, pendingImages, brokenImages = 0, waitedMs = 0, timeoutMs = 0 }) {
+  const broken = Number.isFinite(brokenImages) && brokenImages > 0 ? ` (${brokenImages} broken image(s) ignored)` : "";
+  if (!fontsLoaded) {
+    return { settled: false, reason: `fonts had not finished loading after ${waitedMs}ms of ${timeoutMs}ms${broken}` };
+  }
+  if (Number.isFinite(pendingImages) && pendingImages > 0) {
+    return { settled: false, reason: `${pendingImages} image(s) in the viewport were still loading after ${waitedMs}ms of ${timeoutMs}ms${broken}` };
+  }
+  return { settled: true, reason: `settled after ${waitedMs}ms${broken}` };
+}
+
+/**
+ * One line for a delta, naming the backdrop it was measured against.
+ *
+ * "6.87 -> 3.06" is a number a person can only guess at. "6.87 on rgb(19,14,7) -> 3.06 on
+ * rgb(40,40,40)" says the backdrop moved, which is a different finding from the text getting
+ * darker. When a side has no backdrop recorded, it says so rather than printing the number
+ * alone: an unnamed backdrop is missing data, not agreement.
+ *
+ * @param {{key:string, before:number, after:number, backdrop?:number[]|null, backdropBefore?:number[]|null}} element
+ */
+export function describeDelta(element) {
+  const rgb = (value) =>
+    Array.isArray(value) && value.length === 3 && value.every((channel) => Number.isFinite(channel))
+      ? `rgb(${value.map((channel) => Math.round(channel)).join(",")})`
+      : null;
+  const now = rgb(element?.backdrop);
+  const was = rgb(element?.backdropBefore);
+  const after = now ? `${element.after} on ${now}` : `${element.after} (backdrop not recorded)`;
+  const before = was ? `${element.before} on ${was}` : `${element.before}`;
+  // A key that matches more than one element is paired by occurrence, so the line has to say
+  // which occurrence it is: five badges under one heading are five lines, not one repeated.
+  const occurrence = Number.isInteger(element?.occurrence) ? `#${element.occurrence}` : "";
+  return `"${element?.key}${occurrence}" ${before} -> ${after}`;
+}

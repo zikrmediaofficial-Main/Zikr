@@ -396,11 +396,13 @@ export function TiyarFeed({
                 ) : (
                   <p className={`card__script ${scaleOf(item)}`} lang={bodyLang(item)}>
                     {item.matn ?? bodyOf(item)}
-                    {item.kind === "ayah" && (
+                    {item.kind === "ayah" && item.ayahNumber !== undefined && (
                       /* The mushaf marks the end of an ayah with a rosette carrying its
-                         number. Without it a wrapped ayah reads like two verses. */
+                         number. Without it a wrapped ayah reads like two verses. The number
+                         comes from the record; a card without one shows no rosette rather
+                         than a number parsed out of its id. */
                       <span className="card__ayah-end" aria-hidden="true">
-                        {`\u06DD${arDigits(Number(item.id.split("-").pop()))}`}
+                        {`\u06DD${arDigits(item.ayahNumber)}`}
                       </span>
                     )}
                   </p>

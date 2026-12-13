@@ -100,28 +100,44 @@ const failed = [];
 const timed = [];
 const unknown = [];
 let shapeSample = null;
+const manifest = timelessFrom(ROOT);
 
 // Where a revalidate lives in a cache entry is a property of the Next version that wrote it,
 // so the value is read from the entry in every shape it is known to take and reported. An
 // entry that carries none of them is not published: unknown is not timeless.
 const REVALIDATE_FIELDS = ["revalidate", "initialRevalidateSeconds", "revalidateSeconds"];
 
-function revalidateOf(parsed) {
-  for (const field of REVALIDATE_FIELDS) {
-    if (!(field in parsed)) continue;
-    const value = parsed[field];
-    if (value === false) return { value: false, from: field };
-    if (typeof value === "number") return { value, from: field };
-    if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) {
-      return { value: Number(value), from: field };
+// Which routes are timeless is a property of the build, not of a response header, so it is
+// read from the prerender manifest the build writes: a route whose initialRevalidateSeconds is
+// false never revalidates and belongs on the asset layer. The first attempt read
+// meta.headers["x-nextjs-stale-time"], and that header said 300 on all 1,746 entries, so every
+// page looked timed and nothing was published. A header every response carries cannot tell a
+// timeless page from a timed one.
+function timelessFrom(root) {
+  const candidates = [
+    join(root, "server-functions/default/.next/prerender-manifest.json"),
+    join(root, ".next/prerender-manifest.json"),
+  ];
+  for (const candidate of candidates) {
+    if (!existsSync(candidate)) continue;
+    try {
+      const manifest = JSON.parse(readFileSync(candidate, "utf8"));
+      const timeless = new Set();
+      const timed = new Set();
+      for (const [route, value] of Object.entries(manifest.routes ?? {})) {
+        const key = route === "/" ? "" : route.replace(/^\/+|\/+$/g, "");
+        if (value && value.initialRevalidateSeconds === false) timeless.add(key);
+        else timed.add(key);
+      }
+      for (const route of Object.keys(manifest.dynamicRoutes ?? {})) {
+        timed.add(route.replace(/^\/+|\/+$/g, ""));
+      }
+      return { timeless, timed, from: candidate };
+    } catch (error) {
+      return { timeless: new Set(), timed: new Set(), from: null, error: error.message };
     }
   }
-  for (const [name, value] of Object.entries(parsed.headers ?? {})) {
-    if (!/revalidate/i.test(name)) continue;
-    const numeric = Number(value);
-    if (!Number.isNaN(numeric)) return { value: numeric, from: `headers.${name}` };
-  }
-  return { value: undefined, from: null };
+  return { timeless: new Set(), timed: new Set(), from: null };
 }
 
 for (const entry of entries) {
@@ -138,21 +154,21 @@ for (const entry of entries) {
     failed.push({ routePath: entry.routePath, reason: "cache entry carries no html document" });
     continue;
   }
-  const revalidate = revalidateOf(parsed);
   if (shapeSample === null) {
     shapeSample = {
       routePath: entry.routePath,
       keys: Object.keys(parsed),
-      revalidate: revalidate.value === undefined ? null : revalidate.value,
-      revalidateFrom: revalidate.from,
+      metaKeys: parsed.meta && typeof parsed.meta === "object" ? Object.keys(parsed.meta) : null,
+      metaHeaderKeys:
+        parsed.meta && parsed.meta.headers && typeof parsed.meta.headers === "object"
+          ? Object.keys(parsed.meta.headers)
+          : null,
     };
   }
-  if (revalidate.value === undefined) {
-    unknown.push({ routePath: entry.routePath, keys: Object.keys(parsed) });
-    continue;
-  }
-  if (revalidate.value !== false) {
-    timed.push({ routePath: entry.routePath, revalidate: revalidate.value });
+  const routeKey = entry.routePath.replace(/^\/+|\/+$/g, "");
+  if (!manifest.timeless.has(routeKey)) {
+    if (manifest.timed.has(routeKey)) timed.push({ routePath: entry.routePath });
+    else unknown.push({ routePath: entry.routePath, keys: Object.keys(parsed) });
     continue;
   }
   for (const target of targetsFor(entry.routePath)) {
@@ -180,6 +196,9 @@ console.log(
       skippedTimed: timed.length,
       skippedTimedSample: timed.slice(0, 10),
       skippedUnknownRevalidate: unknown.length,
+      manifestFrom: manifest.from,
+      manifestError: manifest.error ?? null,
+      timelessRoutes: manifest.timeless.size,
       shapeSample,
       failed,
       assetsFilesBefore: assetsBefore,

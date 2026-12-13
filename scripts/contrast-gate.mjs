@@ -24,6 +24,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { TOLERANCE, judgePageDelta } from "./contrast-instruments.mjs";
 
 import { compareElements } from "./contrast-elements.mjs";
+import { describeDelta } from "./contrast-instruments.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -82,6 +83,7 @@ const ratiosByPath =
 const sectionsByPath = prod.sections ?? {};
 const regressions = [];
 const unmeasured = [];
+const countOnly = [];
 // A baseline that measured a page thinly, or measured a small fraction of what the preview
 // measured, cannot speak for it. That is a gap in the baseline, not a page that got worse and
 // not a page the net failed to read, so it is reported and it does not fail the deploy. The
@@ -178,21 +180,28 @@ for (const page of preview.pages) {
     floor: preview.floor ?? 4.5,
   });
   if (elements.mode === "elements") {
+    // A key is the section heading plus the element's text, and a page can repeat that text.
+    // The comparison then pairs occurrences in document order, which is positional rather than
+    // by identity: it must say so, or the next person reads a positional pairing as identity.
+    if (Array.isArray(elements.collided) && elements.collided.length > 0) {
+      console.log(
+        `  positional ${page.path}: ${elements.collided.length} key(s) match more than one element (${elements.collided
+          .slice(0, 3)
+          .map((key) => `"${key}"`)
+          .join(", ")}); occurrences are paired in document order`,
+      );
+    }
     if (elements.regressions.length > 0) {
-      const named = elements.regressions
-        .slice(0, 5)
-        .map((item) => `"${item.key}" ${item.before} -> ${item.after}`)
-        .join(", ");
+      // The backdrop travels with the number: a delta that cannot name what it measured
+      // against is a number the next person has to guess at (see describeDelta).
+      const named = elements.regressions.slice(0, 5).map(describeDelta).join(", ");
       regressions.push({
         ...page,
         beforeBelow,
         reason: `${elements.regressions.length} element(s) worse than production: ${named}`,
       });
     } else if (elements.contested.length > 0) {
-      const named = elements.contested
-        .slice(0, 3)
-        .map((item) => `"${item.key}" ${item.before} -> ${item.after}`)
-        .join(", ");
+      const named = elements.contested.slice(0, 3).map(describeDelta).join(", ");
       console.log(
         `  review ${page.path}: ${elements.contested.length} element(s) crossed the floor by less than the instruments disagree (${named}); reported for a human look, not failed`,
       );
@@ -226,6 +235,10 @@ for (const page of preview.pages) {
   // The two instruments disagree with each other by up to ~0.4 of a ratio point on identical
   // text, so a page whose count moves by one or two is reporting the instrument rather than the
   // page. judgePageDelta turns that into a verdict instead of a comparison.
+  // This page is being judged by its total because the baseline carries no per-element ratios
+  // for it. That is a comparison of counts, not of values: it is off, and it says so below
+  // rather than passing quietly as green.
+  countOnly.push(page.path);
   const contested = Number.isFinite(page.disagreements) ? page.disagreements : 0;
   const verdict = judgePageDelta({ beforeBelow, below: page.below, contested, elements: page.elements });
   verdictByPath.set(page.path, verdict.verdict);
@@ -270,6 +283,11 @@ if (baselineGap.length) {
 }
 if (unmeasured.length) {
   console.log(`[contrast-gate] unmeasured on both builds (reported, not passed): ${unmeasured.join(", ")}`);
+}
+if (countOnly.length) {
+  // The count rule is a fallback, not a verdict. A page judged by it has not been compared value
+  // by value, and the run says so instead of letting "no regression" stand for "measured".
+  console.log(`[contrast-gate] OFF: ${countOnly.length} page(s) compared by count only, not by element value: ${countOnly.join(", ")}`);
 }
 if (contestedPages.length) {
   console.log(`[contrast-gate] contested by the instruments (reported, not passed): ${contestedPages.join(", ")}`);

@@ -76,9 +76,33 @@ calls = stubGithub({
 });
 const previousExit = process.exitCode;
 process.exitCode = undefined;
+// The alarm path writes an `::error::Last deploy on main finished failure ...` line, which is
+// exactly what a real deploy failure writes. Printed from a test it lands in the job log in the
+// same shape as the real thing, and a lane reading that log cannot tell them apart — it cost one
+// lane a detour today. Capture it here and assert on it instead of printing it.
+const alarmErrors = [];
+const alarmLogs = [];
+const originalError = console.error;
+const originalLog = console.log;
+console.error = (...args) => {
+  alarmErrors.push(args.map(String).join(" "));
+};
+console.log = (...args) => {
+  alarmLogs.push(args.map(String).join(" "));
+};
 await main();
+console.error = originalError;
+console.log = originalLog;
 assert.equal(dispatches(calls).length, 0, "a failed deploy is never retried from a publisher tick");
 assert.equal(process.exitCode, 1, "a failed deploy is loud");
+assert.ok(
+  alarmErrors.some((line) => line.startsWith("::error::Last deploy on main finished failure")),
+  "the failed deploy must still produce the alarm annotation",
+);
+assert.ok(
+  alarmLogs.some((line) => line.includes("action=alarm")),
+  "the decision must still be logged for the operator",
+);
 process.exitCode = previousExit;
 
 console.log("publish-rebuild-dispatch: both paths proven");
