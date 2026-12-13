@@ -64,4 +64,15 @@ const leaked = LATIN_IN_ARABIC.filter((word) =>
 );
 assert.deepEqual(leaked, [], "Latin technical words inside Arabic copy: " + leaked.join(", "));
 
+// 4. A counter made of two figures is one left-to-right run, and says so in the markup.
+//    /adhkar rendered "0 / 1" and an Arabic reader saw "1 / 0", because the pair inherited
+//    the page's right-to-left direction and the numbers swapped places. The group declares
+//    its own direction; removing that attribute is the failure this assertion names.
+const ADHKAR = readFileSync(join(root, "src/features/adhkar/components/adhkar-page.tsx"), "utf8");
+assert.match(
+  ADHKAR,
+  /dir="ltr"[\s\S]{0,240}\{current\}/,
+  "the adhkar counter pair must sit in a group that declares dir=\"ltr\", or its two figures swap in Arabic",
+);
+
 console.log("numeric-direction: ok (figures isolated, units from the copy table, Arabic copy free of Latin terms)");

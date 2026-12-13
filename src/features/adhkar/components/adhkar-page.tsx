@@ -38,7 +38,7 @@ const COPY = {
     virtueSource: 'المصدر: جامع الترمذي 3377 — حسن (دارالسلام)',
     // Present in both shapes so the union type stays simple; the Arabic page never
     // needs it, because every Arabic card has its text.
-    noTranslation: '',
+    noTranslation: (_count: number) => '',
   },
   en: {
     title: 'Remembrance and supplication',
@@ -53,7 +53,10 @@ const COPY = {
     virtueText:
       'قال رسول الله ﷺ: "أَلَا أُنَبِّئُكُمْ بِخَيْرِ أَعْمَالِكُمْ، وَأَزْكَاهَا عِنْدَ مَلِيكِكُمْ، وَأَرْفَعِهَا فِي دَرَجَاتِكُمْ، وَخَيْرٍ لَكُمْ مِنْ إِنْفَاقِ الذَّهَبِ وَالْوَرِقِ، وَخَيْرٍ لَكُمْ مِنْ أَنْ تَلْقَوْا عَدُوَّكُمْ فَتَضْرِبُوا أَعْنَاقَهُمْ وَيَضْرِبُوا أَعْنَاقَكُمْ؟" قَالُوا: بَلَى، قَالَ: "ذِكْرُ اللَّهِ تَعَالَى"',
     virtueSource: 'Jami\u2019 at-Tirmidhi 3377 — hasan (Darussalam). The hadith is shown in Arabic; no published translation is reproduced here.',
-    noTranslation: 'No published English translation is reproduced for this one yet. The Arabic is below, with its hadith reference.',
+    noTranslation: (count: number) =>
+      count === 1
+        ? 'One remembrance here has no published English translation yet. The Arabic is shown for it, with its hadith reference.'
+        : `${count} of these remembrances have no published English translation yet. The Arabic is shown for them, with its hadith reference.`,
   },
 } as const;
 
@@ -151,6 +154,13 @@ export function AdhkarPage() {
     setCounters(newCounters);
   };
 
+  // One note for the collection, not one under every card: the apology was repeating
+  // per item, which reads as a page with a problem rather than a guide that is honest
+  // about the two remembrances it has not translated yet.
+  const missingTranslations = isEnglish
+    ? currentAdhkar.items.filter((item) => !item.textEn).length
+    : 0;
+
   const getProgress = (index: number, maxCount: number) => {
     const key = `${selectedCategory}-${index}`;
     const current = counters[key] || 0;
@@ -191,6 +201,12 @@ export function AdhkarPage() {
         <h2 className="text-2xl font-bold text-brand-gold text-center">
           {isEnglish ? currentAdhkar.titleEn : currentAdhkar.title}
         </h2>
+
+        {missingTranslations > 0 && (
+          <p className="mx-auto max-w-2xl text-xs leading-6 text-brand-cream/60 text-center" dir="ltr">
+            {copy.noTranslation(missingTranslations)}
+          </p>
+        )}
 
         {currentAdhkar.items.map((dhikr, idx) => {
           const key = `${selectedCategory}-${idx}`;
@@ -244,11 +260,6 @@ export function AdhkarPage() {
                 </>
               ) : (
                 <>
-                  {isEnglish && (
-                    <p className="text-xs leading-6 text-brand-cream/50 text-center" dir="ltr">
-                      {copy.noTranslation}
-                    </p>
-                  )}
                   <p className="text-xl font-arabic leading-relaxed text-brand-cream text-center" dir="rtl">
                     {dhikr.text}
                   </p>
@@ -271,7 +282,12 @@ export function AdhkarPage() {
               )}
 
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
+                {/* A counter is one left-to-right figure: "0 / 1". Inside the page's
+                    right-to-left direction the two numbers swapped places and an Arabic
+                    reader saw the total as the current count ("1 / 0"), which is the
+                    numeric-direction class the bidi-figures guard covers. The group
+                    declares its own direction instead of inheriting the paragraph's. */}
+                <div className="flex items-center gap-3" dir="ltr">
                   <span className="text-2xl font-bold text-brand-gold">{current}</span>
                   <span className="text-brand-cream/60">/ {dhikr.count}</span>
                 </div>
