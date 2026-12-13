@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { OMNIS_CENTERS } from "@/features/admin/omnis/registry";
 import { OMNIS_DEPENDENCY_DEFINITIONS, OMNIS_MODULE_DEPENDENCIES } from "@/features/admin/omnis/module-dependencies";
@@ -27,6 +29,31 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
   const resources = index.resources.filter((item) => !query || item.path.toLowerCase().includes(query)).slice(0, 80);
   const dependencyLabels = new Map(OMNIS_DEPENDENCY_DEFINITIONS.map((item) => [item.id, item.label]));
   const centerLabels = new Map(OMNIS_CENTERS.map((item) => [item.id, item.title]));
+  const columns: readonly AdminColumn<(typeof resources)[number]>[] = [
+    {
+      key: "path",
+      header: "المورد",
+      className: "min-w-[16rem] font-mono text-brand-cream/75",
+      // A repository path is read in full or not at all: it wraps instead of truncating.
+      render: (item) => <span dir="ltr">{item.path}</span>,
+    },
+    { key: "category", header: "النوع", className: "min-w-[6rem] text-brand-cream/55", render: (item) => OMNIS_RESOURCE_CATEGORY_LABELS[item.category] },
+    {
+      key: "source",
+      header: "فتح المصدر",
+      className: "min-w-[6rem]",
+      render: (item) => (
+        <a
+          href={"https://github.com/zikrmediaofficial-Main/Zikr/blob/" + index.commitSha + "/" + item.path}
+          target="_blank"
+          rel="noreferrer"
+          className="text-brand-gold underline"
+        >
+          GitHub
+        </a>
+      ),
+    },
+  ];
 
   return (
     <Container className="space-y-7 py-8 md:py-10" dir="rtl">
@@ -61,30 +88,23 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
         </div>
       ) : null}
 
-      <section className="space-y-3 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-        <h2 className="text-lg font-bold text-brand-gold">بحث الموارد</h2>
+      <AdminCard title="بحث الموارد" className="space-y-3">
         <form method="get" className="flex flex-wrap gap-2">
           <input name="q" defaultValue={params.q ?? ""} maxLength={120} placeholder="ابحث باسم ملف أو مسار" className="min-w-0 flex-1 rounded-lg border border-brand-gold/15 bg-black/20 px-3 py-2 text-sm text-brand-cream" />
           <button type="submit" className="rounded-lg border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-xs font-semibold text-brand-gold">بحث</button>
         </form>
-        {!index.available ? null : resources.length === 0 ? <p className="text-xs text-brand-cream/40">لا توجد موارد مطابقة ضمن الموارد المفهرسة.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-right text-xs">
-              <thead><tr className="border-b border-brand-gold/10 text-brand-gold/65"><th className="px-2 py-3">المورد</th><th className="px-2 py-3">النوع</th><th className="px-2 py-3">فتح المصدر</th></tr></thead>
-              <tbody>{resources.map((item) => (
-                <tr key={item.path} className="border-b border-brand-gold/5 last:border-0">
-                  <td className="max-w-[38rem] break-all px-2 py-3 font-mono text-brand-cream/70" dir="ltr">{item.path}</td>
-                  <td className="px-2 py-3 text-brand-cream/45">{OMNIS_RESOURCE_CATEGORY_LABELS[item.category]}</td>
-                  <td className="px-2 py-3"><a href={"https://github.com/zikrmediaofficial-Main/Zikr/blob/" + index.commitSha + "/" + item.path} target="_blank" rel="noreferrer" className="text-brand-gold underline">GitHub</a></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
+        {!index.available ? null : (
+          <AdminTable
+            rows={resources}
+            getRowKey={(item) => item.path}
+            emptyTitle="لا توجد موارد مطابقة ضمن الموارد المفهرسة."
+            emptyDescription="جرّب مسارًا أقصر أو امسح خانة البحث."
+            columns={columns}
+          />
         )}
-      </section>
+      </AdminCard>
 
-      <section className="space-y-3 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-        <h2 className="text-lg font-bold text-brand-gold">تحليل الأثر قبل التغيير</h2>
+      <AdminCard title="تحليل الأثر قبل التغيير" className="space-y-3">
         <p className="text-xs leading-6 text-brand-cream/45">أدخل مسارًا داخل المستودع. عند توفر خريطة الاستيراد المطابقة للـ Commit سيُحسب المستوردون المباشرون والانتقاليون والاختبارات المرتبطة؛ أما الترحيلات والموارد غير البرمجية فتستخدم قواعد الملكية النطاقية.</p>
         <form method="get" className="flex flex-wrap gap-2">
           <input name="path" defaultValue={resourcePath} maxLength={500} placeholder="مثال: src/features/video/services/generator.ts" className="min-w-0 flex-1 rounded-lg border border-brand-gold/15 bg-black/20 px-3 py-2 text-sm text-brand-cream" dir="ltr" />
@@ -119,10 +139,9 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
         ) : resourcePath ? (
           <p role="alert" className="text-xs text-amber-200">مسار غير صالح. استخدم مسارًا نسبيًا من دون مقاطع traversal أو شرطة عكسية.</p>
         ) : null}
-      </section>
+      </AdminCard>
 
-      <section className="space-y-3 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-        <h2 className="text-lg font-bold text-brand-gold">خريطة اعتماديات مراكز OMNIS</h2>
+      <AdminCard title="خريطة اعتماديات مراكز OMNIS" className="space-y-3">
         <p className="text-xs leading-6 text-brand-cream/45">هذه علاقات ملكية واعتماديات معتمدة في السجل المعماري الحالي، وليست خريطة import graph لكل ملف.</p>
         <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
           {OMNIS_MODULE_DEPENDENCIES.map((relation) => (
@@ -132,7 +151,7 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
             </article>
           ))}
         </div>
-      </section>
+      </AdminCard>
     </Container>
   );
 }

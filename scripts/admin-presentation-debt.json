@@ -3,7 +3,6 @@
     "src/app/(ar)/admin/analytics/analytics-dashboard.tsx",
     "src/app/(ar)/admin/content/content-console.tsx",
     "src/app/(ar)/admin/free-tier/page.tsx",
-    "src/app/(ar)/admin/omnis/project/page.tsx",
     "src/app/(ar)/admin/social/social-client.tsx",
     "src/features/admin/components/users-table.tsx"
   ],
@@ -23,7 +22,6 @@
     "src/app/(ar)/admin/omnis/experience/page.tsx",
     "src/app/(ar)/admin/omnis/page.tsx",
     "src/app/(ar)/admin/omnis/pages/page.tsx",
-    "src/app/(ar)/admin/omnis/project/page.tsx",
     "src/app/(ar)/admin/omnis/push/page.tsx",
     "src/app/(ar)/admin/omnis/studio/page.tsx",
     "src/app/(ar)/admin/omnis/workflows/page.tsx",

@@ -123,3 +123,14 @@ export const mediaLibraryRows = [
   { id: "a3", name: "homepage-hero.webp", title: null, media_type: "image", asset_type: "homepage", url: "https://res.cloudinary.com/zikr/image/upload/v1734000200/homepage/homepage-hero.webp", mime_type: "image/webp", size_bytes: 821_248, license: "مملوك", attribution: "استوديو ذِكر", rights_verified: true, verified_rights: true, published: true, source_id: null },
   { id: "a4", name: "article-cover-dhikr.jpg", title: "غلاف مقال الذكر", media_type: "image", asset_type: "articles", url: "https://res.cloudinary.com/zikr/image/upload/v1734000300/articles/article-cover-dhikr.jpg", mime_type: "image/jpeg", size_bytes: 204_800, license: null, attribution: null, rights_verified: false, verified_rights: false, published: false, source_id: "s2" },
 ];
+
+// The project explorer's resource list, in the shape the GitHub-backed index returns.
+export const omnisResourceRows = [
+  { path: "src/app/(ar)/admin/omnis/project/page.tsx", category: "page", size: 5_412 },
+  { path: "src/app/api/admin/media/route.ts", category: "api", size: 2_108 },
+  { path: "src/features/admin/services/omnis-project-index.ts", category: "service", size: 9_874 },
+  { path: "src/features/kids/components/game-runtime/phaser-runner-scene.tsx", category: "component", size: 14_206 },
+  { path: "supabase/migrations/20261213190000_quran_ayahs_searchable_normalized_mapped.sql", category: "migration", size: 3_120 },
+  { path: "scripts/tests/admin-table-fixtures.test.mjs", category: "test", size: 2_960 },
+  { path: ".github/workflows/quality-gate.yml", category: "workflow", size: 4_480 },
+];
