@@ -5,6 +5,7 @@ import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
+import { deploymentEnvironment } from "@/lib/deployment-environment";
 
 const PROTECTED_PREFIXES = ["/profile", "/favorites", "/admin", "/wird", "/wird/memorization"];
 
@@ -56,7 +57,7 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.hostname;
   const requestHost = rawRequestHost.split(",")[0].trim().toLowerCase();
   const canonicalHost = new URL(PRODUCTION_URL).hostname.toLowerCase();
-  const isProductionDeployment = process.env.VERCEL_ENV === "production";
+  const isProductionDeployment = deploymentEnvironment() === "production";
   if (
     isProductionDeployment &&
     requestHost !== canonicalHost
