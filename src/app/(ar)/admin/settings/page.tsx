@@ -9,6 +9,7 @@ import { resolveDestructiveMfaRequirement } from "@/features/admin/services/secu
 import { ADMIN_SETTING_REGISTRY, getIntegerAdminSettingDefinition, type BooleanAdminSettingDefinition } from "@/features/admin/config/settings-registry";
 import { getAdminSettingVersionHistory } from "@/features/admin/services/setting-versions";
 import { AdminSettingVersionHistoryPanel } from "@/features/admin/components/admin-setting-version-history";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 
 export const metadata: Metadata = { title: "إعدادات الإدارة | الأدمن" };
 
@@ -47,7 +48,7 @@ export default async function AdminSettingsPage() {
         </p>
       </header>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <AdminCardGrid columns={3}>
         {BOOLEAN_SETTINGS.map((definition) => {
           const { key, label, description } = definition;
           const storedValue = values[key];
@@ -59,25 +60,24 @@ export default async function AdminSettingsPage() {
                 ? storedValue.trim().toLowerCase() === "true"
                 : definition.runtimeFallback;
           return (
-            <form key={key} action={saveAdminSettingAction} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-              <input type="hidden" name="key" value={key} />
-              <h2 className="font-semibold text-brand-cream">{label}</h2>
-              <p className="mt-2 text-sm leading-6 text-brand-cream/45">{description}</p>
-              <label className="mt-5 flex items-center gap-3 text-sm text-brand-cream/70">
-                <input type="hidden" name="value" value="false" />
-                <input type="checkbox" name="value" value="true" defaultChecked={enabled} className="h-4 w-4 accent-brand-gold" />
-                مفعّل
-              </label>
-              <button type="submit" className="mt-4 rounded-xl border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">حفظ</button>
-            </form>
+            <AdminCard key={key} title={label} description={description}>
+              <form action={saveAdminSettingAction}>
+                <input type="hidden" name="key" value={key} />
+                <label className="mt-1 flex items-center gap-3 text-sm text-brand-cream/70">
+                  <input type="hidden" name="value" value="false" />
+                  <input type="checkbox" name="value" value="true" defaultChecked={enabled} className="h-4 w-4 accent-brand-gold" />
+                  مفعّل
+                </label>
+                <button type="submit" className="mt-4 rounded-xl border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">حفظ</button>
+              </form>
+            </AdminCard>
           );
         })}
-      </section>
+      </AdminCardGrid>
 
-      <form action={saveAdminSettingAction} className="max-w-xl rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+      <AdminCard title="حد نتائج البحث المركزي" description="قيمة من 10 إلى 100 لتجنب استعلامات ضخمة داخل مركز الإدارة." className="max-w-xl">
+        <form action={saveAdminSettingAction}>
         <input type="hidden" name="key" value="search_result_limit" />
-        <h2 className="font-semibold text-brand-gold">حد نتائج البحث المركزي</h2>
-        <p className="mt-2 text-sm leading-6 text-brand-cream/45">قيمة من 10 إلى 100 لتجنب استعلامات ضخمة داخل مركز الإدارة.</p>
         <input
           name="value"
           type="number"
@@ -91,16 +91,19 @@ export default async function AdminSettingsPage() {
           className="mt-4 w-full rounded-xl border border-brand-gold/15 bg-black/20 px-3 py-2 text-sm text-brand-cream outline-none focus:border-brand-gold/40"
         />
         <button type="submit" className="mt-4 rounded-xl border border-brand-gold/25 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">حفظ حد البحث</button>
-      </form>
+        </form>
+      </AdminCard>
 
       <AdminSettingVersionHistoryPanel
         history={versionHistory}
         emptyLabel="لا توجد نسخ محفوظة لهذه الإعدادات بعد."
       />
 
-      <section className="rounded-2xl border border-sky-400/15 bg-sky-400/5 p-5 text-sm leading-7 text-brand-cream/60">
-        إعدادات الأتمتة الخاصة بالفيديو لها مركز مستقل في <a href="/admin/automation" className="text-brand-gold hover:underline">الأتمتة والتشغيل</a> حتى لا تختلط إعدادات الحسابات والأمن مع تشغيل مصنع الفيديو.
-      </section>
+      <AdminCard className="ring-1 ring-sky-400/15">
+        <p className="text-sm leading-7 text-brand-cream/60">
+          إعدادات الأتمتة الخاصة بالفيديو لها مركز مستقل في <a href="/admin/automation" className="text-brand-gold hover:underline">الأتمتة والتشغيل</a> حتى لا تختلط إعدادات الحسابات والأمن مع تشغيل مصنع الفيديو.
+        </p>
+      </AdminCard>
     </Container>
   );
 }
