@@ -1010,6 +1010,11 @@ jobs:
     needs: [freshness, deploy]
     if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
+    # One capture at a time. A manual dispatch of contrast-nightly.yml measures the same site, and
+    # two sweeps at once would both load the host and race to write the newest artifact.
+    concurrency:
+      group: contrast-baseline
+      cancel-in-progress: false
     # 131 pages at the sweep's measured 15 to 18 seconds a page is 33 to 39 minutes, against 19 to
     # 23 for the 78 pages the committed baseline named. The timeout is set from that, not from
     # taste.

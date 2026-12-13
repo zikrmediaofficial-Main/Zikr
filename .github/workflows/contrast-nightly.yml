@@ -1,18 +1,18 @@
 name: ZIKR Contrast Baseline
 
-# Measures the live site once a night and publishes the numbers as an artifact.
+# Captures the whole-site contrast reference on demand. There is no schedule here on purpose.
 #
-# This is the backup, not the mechanism. The baseline the deploy net compares against is captured
-# in deploy-cloudflare.yml from the build that just shipped, because deploys are constant and a
-# scheduled workflow on this repo is not: on 2026-12-13 the 02:17 UTC run never fired at all and
-# every deploy that day was judged against a reference from two days before.
+# The reference used to come from a cron at 02:17 UTC. On 2026-12-13 that run never happened, and
+# nothing said so: the workflow stayed active, the artifact stayed two days old, and every deploy
+# that day was judged against numbers from 11 December. A scheduled workflow that silently misses
+# days is worse than no schedule, because it looks like a backstop and stops anyone checking for
+# one.
 #
-# It stays for the night with no deploys, which would otherwise leave the reference to age, and
-# because the per-page numbers it prints are the only full record of the live site. Both this job
-# and the deploy write the same artifact name, and the reader takes the newest.
+# The capture now runs in deploy-cloudflare.yml, after a deploy that shipped, whenever the newest
+# reference is older than twenty hours. Across roughly 19 successful deploys a day there is no gap
+# for a nightly to fill. This workflow stays for the one thing a deploy cannot do: measure the site
+# now, deliberately, without shipping anything.
 on:
-  schedule:
-    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
