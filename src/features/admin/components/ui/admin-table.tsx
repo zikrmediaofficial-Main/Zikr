@@ -51,6 +51,7 @@ export function AdminTable<T>({
   emptyDescription,
   unavailable = false,
   dense = false,
+  minWidthClassName = "min-w-[36rem]",
 }: {
   columns: readonly AdminColumn<T>[];
   rows: readonly T[];
@@ -60,6 +61,16 @@ export function AdminTable<T>({
   emptyDescription?: string;
   unavailable?: boolean;
   dense?: boolean;
+  /**
+   * How narrow the table may get before it scrolls instead of compressing.
+   *
+   * A table with four columns fits anywhere; a table with eight does not, and a browser asked to
+   * fit eight columns into one card does not shrink the text, it shrinks the columns: the widest
+   * cell becomes a strip one character wide and the row grows to a page. So a screen that carries
+   * many columns says so here, and the table keeps its width and scrolls inside its card, which
+   * the scroll container already announces with an edge shadow.
+   */
+  minWidthClassName?: string;
 }) {
   if (!rows.length) {
     return (
@@ -81,7 +92,7 @@ export function AdminTable<T>({
           overflow-wrap a long value pushes out of its cell and collides with the next one, which
           on a phone reads as two values run together. Wrapping beats clipping here because the
           full value stays readable without a hover. */}
-      <table className="w-full min-w-[36rem] border-collapse text-start text-sm">
+      <table className={`w-full ${minWidthClassName} border-collapse text-start text-sm`}>
         {caption ? <caption className={`pb-2 text-start ${ADMIN_TYPE.meta}`}>{caption}</caption> : null}
         <thead>
           <tr className="border-b border-brand-gold/15 text-[11px] text-brand-cream/60">

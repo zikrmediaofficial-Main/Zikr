@@ -10,6 +10,8 @@ import { StatCard, StatGrid } from "@/features/admin/components/stat-card";
 import { Button } from "@/components/ui/button";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
 import { ConnectionCard } from "@/features/admin/components/connection-card";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
+import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { PlatformStateStrip, type PlatformStateEntry } from "@/features/admin/components/platform-state-strip";
 import { DeletePostDialog, type DeleteOption } from "@/features/admin/components/delete-post-dialog";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
@@ -649,6 +651,19 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
   }, [load]);
 
   const queueOpenItems = useMemo(() => items.filter(item => item.status !== "published"), [items]);
+  // The queue table needs three facts about a row in more than one cell: its normalised status,
+  // the Reels deferral and whether the row can be selected. They are computed once here so the
+  // cells cannot disagree about the same row.
+  const queueRowFacts = (item: QueueItem) => {
+    const status = STATUS_ORDER.includes(item.status as Status) ? (item.status as Status) : "failed";
+    const deferredAt = facebookReelsDeferredUntil(item);
+    const selectable =
+      status === "failed" ||
+      status === "partial" ||
+      (status === "queued" && (!isVideoQueueItem(item) || item.videoApproval?.approved === true));
+    return { status, deferredAt, selectable };
+  };
+
   const filtered = useMemo(() => queueOpenItems.filter(item => {
     const matchesStatus = filter === "all" || item.status === filter;
     const matchesPlatform = platformFilter === "all" || item.target_platforms.includes(platformFilter);
@@ -1718,20 +1733,49 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               </section>
               <Card className="space-y-3">
                 <div className="flex items-center justify-between gap-2"><h3 className="font-bold text-brand-gold">المنشورات المنشورة والتفاعل لكل منشور</h3><span className="text-xs text-brand-cream/40">آخر {socialAnalytics.posts.length} سجل</span></div>
-                <div className="overflow-x-auto">
-                  <table className="min-w-[850px] w-full text-sm">
-                    <thead className="text-xs text-brand-cream/45"><tr><th className="p-2 text-right">المحتوى</th><th className="p-2 text-right">المنصة</th><th className="p-2 text-right">تاريخ النشر</th><th className="p-2 text-right">مشاهدات</th><th className="p-2 text-right">إعجابات</th><th className="p-2 text-right">تعليقات</th><th className="p-2 text-right">مشاركات</th><th className="p-2 text-right">الرابط</th></tr></thead>
-                    <tbody className="divide-y divide-brand-gold/10">{socialAnalytics.posts.map(post => <tr key={`${post.id}-${post.platform}`}><td className="max-w-[240px] truncate p-2">{post.title}</td><td className="p-2">{post.platform === "youtube" ? "YouTube" : post.platform === "facebook_reels" ? "Facebook Reels" : "Facebook"}</td><td className="p-2 text-xs" dir="ltr">{formatAdminDate(post.publishedAt, { locale: "ar-EG" })}</td><td className="p-2 tabular-nums">{post.views?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2 tabular-nums">{post.likes?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2 tabular-nums">{post.comments?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2 tabular-nums">{post.shares?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2">{post.url ? <a href={post.url} target="_blank" rel="noreferrer" className="text-brand-gold underline">فتح</a> : "—"}</td></tr>)}</tbody>
-                  </table>
-                </div>
-                {!socialAnalytics.posts.length && <p className="py-8 text-center text-sm text-brand-cream/45">لا توجد منشورات منشورة مسجلة بعد.</p>}
+                <AdminTable
+                  rows={socialAnalytics.posts}
+                  getRowKey={(post) => `${post.id}-${post.platform}`}
+                  emptyTitle="لا توجد منشورات منشورة مسجلة بعد."
+                  emptyDescription="يظهر هنا كل منشور نُشر فعلًا، بمشاهداته وتفاعله."
+                  columns={[
+                    {
+                      key: "title",
+                      header: "المحتوى",
+                      render: (post) => <span className="font-semibold text-brand-cream">{post.title}</span>,
+                    },
+                    {
+                      key: "platform",
+                      header: "المنصة",
+                      break: "keep",
+                      render: (post) => post.platform === "youtube" ? "YouTube" : post.platform === "facebook_reels" ? "Facebook Reels" : "Facebook",
+                    },
+                    {
+                      key: "published",
+                      header: "تاريخ النشر",
+                      break: "keep",
+                      render: (post) => <span className="text-xs text-brand-cream/70">{formatAdminDate(post.publishedAt, { locale: "ar-EG" })}</span>,
+                    },
+                    { key: "views", header: "مشاهدات", align: "end", render: (post) => <span className="tabular-nums">{post.views?.toLocaleString("ar-EG") ?? "—"}</span> },
+                    { key: "likes", header: "إعجابات", align: "end", render: (post) => <span className="tabular-nums">{post.likes?.toLocaleString("ar-EG") ?? "—"}</span> },
+                    { key: "comments", header: "تعليقات", align: "end", render: (post) => <span className="tabular-nums">{post.comments?.toLocaleString("ar-EG") ?? "—"}</span> },
+                    { key: "shares", header: "مشاركات", align: "end", render: (post) => <span className="tabular-nums">{post.shares?.toLocaleString("ar-EG") ?? "—"}</span> },
+                    {
+                      key: "link",
+                      header: "الرابط",
+                      break: "keep",
+                      render: (post) => post.url ? <a href={post.url} target="_blank" rel="noreferrer" className="text-brand-gold underline">فتح</a> : "—",
+                    },
+                  ]}
+                />
               </Card>
             </>
           ) : <Card><p className="text-sm text-brand-cream/50">لا تتوفر بيانات التحليلات حاليًا.</p></Card>}
         </section>
       )}
       {activeView === "publishing" && (
-      <Card className="space-y-4">
+      <div className="space-y-4">
+      <AdminCard className="space-y-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label="تصفية طابور النشر حسب المنصة">
           {([
             ["all", "كل المنصات"],
@@ -1797,130 +1841,154 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             </Button>
           </div>
         </div>
-        <div className="hidden overflow-auto rounded-xl border border-brand-gold/10 sm:block">
-          <table className="min-w-[900px] w-full text-sm">
-            <thead className="bg-black/20 text-brand-cream/50">
-              <tr>
-                <th className="p-3 text-right">
-                  <input
-                    type="checkbox"
-                    checked={allVisibleRetryableSelected}
-                    onChange={toggleVisibleRetryable}
-                    disabled={!visibleSelectable.length || busy}
-                    aria-label="تحديد العناصر القابلة للنشر الظاهرة"
-                  />
-                </th>
-                <th className="p-3 text-right">العنوان</th>
-                <th className="p-3 text-right">النوع</th>
-                <th className="p-3 text-right">الحالة على المنصات</th>
-                <th className="p-3 text-right">إجراءات</th>
-                <th className="p-3 text-right">إحصاءات YouTube / Facebook Reels</th>
-                <th className="p-3 text-right">الحالة</th>
-                <th className="p-3 text-right">الموعد</th>
-                <th className="p-3 text-right">الخطأ</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-brand-gold/10">
-              {filtered.map(item => {
-                const status = STATUS_ORDER.includes(item.status as Status)
-                  ? (item.status as Status)
-                  : "failed";
-                const deferredAt = facebookReelsDeferredUntil(item);
-                const selectable = status === "failed" || status === "partial" || (status === "queued" && (!isVideoQueueItem(item) || item.videoApproval?.approved === true));
-                return (
-                  <tr key={item.id} className="align-top hover:bg-black/10">
-                    <td className="p-3">
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(item.id)}
-                        disabled={!selectable || busy}
-                        onChange={() =>
-                          setSelected(current =>
-                            current.includes(item.id)
-                              ? current.filter(id => id !== item.id)
-                              : [...current, item.id]
-                          )
-                        }
-                        aria-label={`تحديد ${item.title}`}
-                      />
-                    </td>
-                    <td className="p-3 text-brand-cream">{item.title}</td>
-                    <td className="p-3 text-brand-cream/55">
-                      {item.content_type}
-                    </td>
-                    <td className="p-3">
-                      <PlatformStateStrip entries={platformStateEntries(item, deferredAt)} />
-                    </td>
-                    <td className="p-3">
-                      <div className="flex flex-col items-start gap-1.5">
-                        {failedPlatformsOf(item).length > 0 && (
-                          <button
-                            type="button"
-                            disabled={busy || !canPublish}
-                            onClick={() => void retryRowPlatforms(item)}
-                            className="whitespace-nowrap rounded-lg border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-400/20 disabled:opacity-50"
-                          >
-                            ↻ أعد محاولة الفاشل ({failedPlatformsOf(item).length})
-                          </button>
-                        )}
+      </AdminCard>
+        <AdminCard padded={false} className="hidden sm:block">
+          {loading ? (
+            <p className="p-8 text-center text-sm text-brand-cream/45">جاري تحميل طابور النشر…</p>
+          ) : (
+            <AdminTable
+              rows={filtered}
+              getRowKey={(item) => item.id}
+              minWidthClassName="min-w-[52rem]"
+              emptyTitle="لا توجد عناصر مطابقة."
+              emptyDescription="غيّر تصفية المنصة أو الحالة لرؤية عناصر أخرى."
+              columns={[
+                {
+                  key: "select",
+                  header: (
+                    <input
+                      type="checkbox"
+                      checked={allVisibleRetryableSelected}
+                      onChange={toggleVisibleRetryable}
+                      disabled={!visibleSelectable.length || busy}
+                      aria-label="تحديد العناصر القابلة للنشر الظاهرة"
+                    />
+                  ),
+                  render: (item) => (
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(item.id)}
+                      disabled={!queueRowFacts(item).selectable || busy}
+                      onChange={() =>
+                        setSelected(current =>
+                          current.includes(item.id)
+                            ? current.filter(id => id !== item.id)
+                            : [...current, item.id]
+                        )
+                      }
+                      aria-label={`تحديد ${item.title}`}
+                    />
+                  ),
+                },
+                {
+                  key: "title",
+                  header: "العنوان",
+                  className: "min-w-[12rem]",
+                  // The content type is a machine slug that qualifies the title, so it sits under the
+                  // title instead of holding a column of its own: at nine columns the table had no
+                  // width left for the error block and the browser answered by squeezing it into a
+                  // strip one character wide.
+                  render: (item) => (
+                    <div>
+                      <span className="font-semibold text-brand-cream">{item.title}</span>
+                      <span className="mt-0.5 block text-[11px] text-brand-cream/45">{item.content_type}</span>
+                    </div>
+                  ),
+                },
+                {
+                  key: "platforms",
+                  header: "المنصات والإحصاءات",
+                  // What happened on each platform and what it did there are one question about one
+                  // platform, so they share a cell. As two columns the pair needed 330px of an 884px
+                  // card and the title was left with 111px, which broke every Arabic title mid-word.
+                  render: (item) => (
+                    <div>
+                      <PlatformStateStrip entries={platformStateEntries(item, queueRowFacts(item).deferredAt)} />
+                      <p className="mt-1 text-[11px] leading-4 text-brand-cream/50">
+                        {[youtubeInsightsSummary(item), facebookReelsInsightsSummary(item, health.facebookInsightsPermissionGranted === true)].filter(value => value !== "—").join(" · ")}
+                      </p>
+                    </div>
+                  ),
+                },
+                {
+                  key: "actions",
+                  header: "إجراءات",
+                  render: (item) => (
+                    <div className="flex flex-col items-start gap-1.5">
+                      {failedPlatformsOf(item).length > 0 && (
                         <button
                           type="button"
-                          disabled={busy}
-                          onClick={() => openDelete(item)}
-                          className="whitespace-nowrap rounded-lg border border-red-400/25 bg-red-400/10 px-2 py-1 text-[11px] font-semibold text-red-100 hover:bg-red-400/20 disabled:opacity-50"
+                          disabled={busy || !canPublish}
+                          onClick={() => void retryRowPlatforms(item)}
+                          className="whitespace-nowrap rounded-lg border border-amber-400/25 bg-amber-400/10 px-2 py-1 text-[11px] font-semibold text-amber-100 hover:bg-amber-400/20 disabled:opacity-50"
                         >
-                          حذف…
+                          ↻ أعد محاولة الفاشل ({failedPlatformsOf(item).length})
                         </button>
-                      </div>
-                    </td>
-                    <td className="p-3 text-xs text-brand-cream/60">{[youtubeInsightsSummary(item), facebookReelsInsightsSummary(item, health.facebookInsightsPermissionGranted === true)].filter(value => value !== "—").join(" · ")}</td>
-                    <td className="p-3">
-                      <span
-                        className={`rounded-full border px-2 py-1 text-xs ${STATUS_CLASSES[status]}`}
+                      )}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => openDelete(item)}
+                        className="whitespace-nowrap rounded-lg border border-red-400/25 bg-red-400/10 px-2 py-1 text-[11px] font-semibold text-red-100 hover:bg-red-400/20 disabled:opacity-50"
                       >
-                        {deferredAt && status === "partial" ? "نشر جزئي — Reels مؤجل" : STATUS_LABELS[status]}
-                      </span>
-                    </td>
-                    <td className="p-3 text-xs text-brand-cream/40" dir="ltr">
-                      {item.scheduled_at ?? "فوري"}
-                    </td>
-                    <td className="p-3 text-xs">
-                      {item.videoApproval && !item.videoApproval.approved && (
-                        <div className="mb-2 space-y-1 rounded-lg border border-amber-400/20 bg-amber-400/5 p-2 text-brand-cream/60">
-                          <p className="font-semibold">موقوف — فحوص الجودة الآلية غير مكتملة</p>
-                          <p className="leading-5">{item.videoApproval.reason}</p>
-                          {!!item.videoApproval.missingChecks.length && (
-                            <p className="text-[11px] text-amber-100/70">الناقص: {item.videoApproval.missingChecks.map(key => QA_CHECK_LABELS[key] ?? key).join("، ")}</p>
-                          )}
-                          <Link href="/admin/video/requests" className="inline-flex font-semibold text-brand-gold underline underline-offset-2">عرض تشخيص فحوص الفيديو</Link>
-                        </div>
-                      )}
-                      {deferredAt && (
-                        <p className="mb-1 text-amber-300/80">
-                          مؤجل تلقائيًا حتى {formatDeferredAt(deferredAt)}
-                        </p>
-                      )}
-                      {item.error_message && !(/Facebook Reels publishing paused by provider cooldown until/i.test(item.error_message)) && (
-                        <p className="text-red-300/80">{item.error_message}</p>
-                      )}
-                      {!deferredAt && !item.error_message && "—"}
-                    </td>
-                  </tr>
-                );
-              })}
-              {!loading && filtered.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={9}
-                    className="p-8 text-center text-brand-cream/40"
-                  >
-                    لا توجد عناصر مطابقة.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                        حذف…
+                      </button>
+                    </div>
+                  ),
+                },
+                {
+                  key: "status",
+                  header: "الحالة والموعد",
+                  className: "min-w-[6rem]",
+                  // When a row goes out is part of its state, not a separate fact, so the chip and the
+                  // time share a cell: scheduled rows read as a date, immediate ones as "فوري".
+                  render: (item) => {
+                    const { status, deferredAt } = queueRowFacts(item);
+                    return (
+                      <div>
+                        <span className={`inline-block rounded-full border px-2 py-1 text-xs ${STATUS_CLASSES[status]}`}>
+                          {STATUS_LABELS[status]}
+                        </span>
+                        <span className="mt-1 block text-[11px] text-brand-cream/40" dir="ltr">{item.scheduled_at ?? "فوري"}</span>
+                      </div>
+                    );
+                  },
+                },
+                {
+                  key: "error",
+                  header: "الخطأ",
+                  className: "min-w-[11rem]",
+                  render: (item) => {
+                    const { deferredAt } = queueRowFacts(item);
+                    return (
+                      <div className="text-xs">
+                        {item.videoApproval && !item.videoApproval.approved && (
+                          <div className="mb-2 space-y-1 rounded-lg border border-amber-400/20 bg-amber-400/5 p-2 text-brand-cream/60">
+                            <p className="font-semibold">موقوف — فحوص الجودة الآلية غير مكتملة</p>
+                            <p className="leading-5">{item.videoApproval.reason}</p>
+                            {!!item.videoApproval.missingChecks.length && (
+                              <p className="text-[11px] text-amber-100/70">الناقص: {item.videoApproval.missingChecks.map(key => QA_CHECK_LABELS[key] ?? key).join("، ")}</p>
+                            )}
+                            <Link href="/admin/video/requests" className="inline-flex font-semibold text-brand-gold underline underline-offset-2">عرض تشخيص فحوص الفيديو</Link>
+                          </div>
+                        )}
+                        {deferredAt && (
+                          <p className="mb-1 text-amber-300/80">
+                            مؤجل تلقائيًا حتى {formatDeferredAt(deferredAt)}
+                          </p>
+                        )}
+                        {item.error_message && !(/Facebook Reels publishing paused by provider cooldown until/i.test(item.error_message)) && (
+                          <p className="text-red-300/80">{item.error_message}</p>
+                        )}
+                        {!deferredAt && !item.error_message && "—"}
+                      </div>
+                    );
+                  },
+                },
+              ]}
+            />
+          )}
+        </AdminCard>
         <div className="space-y-2 sm:hidden">
           {filtered.map(item => {
             const status = STATUS_ORDER.includes(item.status as Status)
@@ -1979,7 +2047,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             </p>
           )}
         </div>
-      </Card>
+      </div>
       )}
 
       {activeView === "publishing" && (
