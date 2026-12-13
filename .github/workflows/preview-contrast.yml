@@ -16,6 +16,18 @@ name: ZIKR Preview Contrast
 # different site at a different moment; that morning every pull request was failed against a
 # baseline taken at 03:49Z, before the homepage those branches carried was live. An artifact
 # cannot go stale if nothing is stored: both sides are measured here and compared row by row.
+#
+# The 2026-12-13 lessons, both from measuring the bill:
+#
+# 1. The diff scope was read after the install, the browser download and the build. In sixteen
+#    sampled runs, eight found no routable page changed and did nothing, having already paid
+#    3.3 minutes for a build nobody compared. The scope is now its own job, and the sweep job
+#    does not start without pages.
+# 2. The production sweep carried no skip header, so the canonical host answered every page
+#    with a challenge: "16 of 16 pages could not be read", in under two seconds, reported as a
+#    warning. The gate then said "no page is worse than production" about a comparison that
+#    compared nothing. The header is sent now, and a production measurement that lost its pages
+#    fails the step instead of annotating it.
 
 on:
   pull_request:
@@ -24,14 +36,69 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  # The empty-scope path publishes the check the sweep job would have published.
+  statuses: write
 
 concurrency:
   group: preview-contrast-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
+  # Cheap on purpose: checkout and one script, so a diff that touches no routable page costs
+  # seconds instead of a full Next build. touched-pages.mjs reads the diff with git and needs
+  # nothing installed.
+  scope:
+    name: Contrast scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      pages: ${{ steps.diff.outputs.pages }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The diff against the base branch decides which pages are in scope.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Pages in scope from the diff
+        id: diff
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          pages=$(node scripts/touched-pages.mjs --base "origin/${GITHUB_BASE_REF}")
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+          if [ -z "$pages" ]; then
+            echo "No routable page changed in this diff; the required sweep has nothing to assert."
+          else
+            echo "In scope: $pages"
+          fi
+
+      # The sweep job is skipped when the diff touches no routable page, and a skipped job
+      # publishes nothing. The check still has to exist, or a required context silently
+      # disappears on exactly the pull requests that changed nothing a visitor sees.
+      - name: Publish the check when there is nothing to sweep
+        if: steps.diff.outputs.pages == ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "/repos/${GITHUB_REPOSITORY}/statuses/${TARGET_SHA}" \
+            -f state="success" \
+            -f context="Preview contrast sweep" \
+            -f description="No routable page changed in this diff; nothing to sweep" \
+            -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --jq '.context + "=" + .state + " on " + .sha'
+
   contrast:
     name: Preview contrast sweep
+    needs: scope
+    if: needs.scope.outputs.pages != ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -86,20 +153,6 @@ jobs:
           tail -40 /tmp/next-start.log
           exit 1
 
-      - name: Pages in scope from the diff
-        id: scope
-        env:
-          GITHUB_BASE_REF: ${{ github.base_ref }}
-        run: |
-          set -euo pipefail
-          pages=$(node scripts/touched-pages.mjs --base "origin/${GITHUB_BASE_REF}")
-          echo "pages=$pages" >> "$GITHUB_OUTPUT"
-          if [ -z "$pages" ]; then
-            echo "No routable page changed in this diff; the required sweep has nothing to assert."
-          else
-            echo "In scope: $pages"
-          fi
-
       # The host matters: production answers on https://zikrmediaofficial.dpdns.org, and
       # https://zikr.mediaofficial.workers.dev answers 404 for the same path. A sweep pointed at
       # the wrong host reports a page of refusals that look like failures and are neither.
@@ -108,15 +161,20 @@ jobs:
       # different moment, and a branch is then failed for a difference it did not introduce.
       # The sweep exits non-zero when a page carries failures, so its exit code is not the
       # signal here; the file it writes is. No file means no baseline, and that fails the job.
+      # A file whose pages could not be read is not a baseline either, and the last step below
+      # is what says so.
       - name: Measure production now, with the same sweep
-        if: steps.scope.outputs.pages != ''
         env:
           SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
-          SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
+          SWEEP_PAGES: ${{ needs.scope.outputs.pages }}
           SWEEP_JSON_OUT: /tmp/contrast-prod.json
           # Both sides carry their per-element rows, so the gate compares the same element across
           # two builds instead of comparing two totals that follow the element set.
           SWEEP_EMIT_ALL: "1"
+          # The canonical host answers a scripted client with a challenge page unless the request
+          # carries the header the zone's custom ruleset skips on. quality-gate.yml already sends
+          # it for the same host; without it here every production page came back unreadable.
+          SWEEP_HEADERS: x-zikr-ci-smoke:${{ vars.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           set -euo pipefail
           node scripts/contrast-sweep.mjs || echo "::warning::The production sweep reported page failures; its measurement is still the reference."
@@ -124,13 +182,13 @@ jobs:
             echo "::error::Production produced no measurement in this run, so there is nothing to compare the branch against."
             exit 1
           fi
+          node scripts/assert-production-measured.mjs /tmp/contrast-prod.json
 
       - name: Pixel contrast sweep, this branch
-        if: steps.scope.outputs.pages != ''
         continue-on-error: true
         env:
           SWEEP_BASE_URL: http://127.0.0.1:3000
-          SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
+          SWEEP_PAGES: ${{ needs.scope.outputs.pages }}
           SWEEP_JSON_OUT: /tmp/contrast-preview.json
           SWEEP_EMIT_ALL: "1"
         run: node scripts/contrast-sweep.mjs
@@ -138,7 +196,6 @@ jobs:
       # Both measurements, row by row, for the same page list taken minutes apart. The gate is
       # required: no page may be worse than production as measured in this run.
       - name: Contrast gate
-        if: steps.scope.outputs.pages != ''
         env:
           SWEEP_PREVIEW_JSON: /tmp/contrast-preview.json
           SWEEP_PROD_JSON: /tmp/contrast-prod.json
@@ -147,7 +204,7 @@ jobs:
       # The per-element rows for both sides, so a delta is always nameable without re-running
       # the sweep. Kept even when the gate fails, which is exactly when it is needed.
       - name: Keep both measurements as an artifact
-        if: always() && steps.scope.outputs.pages != ''
+        if: always()
         uses: actions/upload-artifact@v5
         with:
           name: contrast-sweeps

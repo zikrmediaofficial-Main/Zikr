@@ -23,8 +23,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The full suite belongs to the pull request, which is the run a reviewer waits on, and to
+  # main, which is the run the release reads. A push to any other branch is the insurance lane
+  # below, not a second copy of the suite: in the repo's first three days the same commit ran
+  # the suite twice, 590 runs and 2,727 minutes, and the second copy of a suite that has just
+  # passed is the one nobody reads.
   verify:
     name: "ZIKR / Quality Gate"
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     env:
@@ -270,3 +276,72 @@ jobs:
           fi
           echo "Vercel automatic Git deployments are disabled."
           echo "Production deployment is available only through the manual release workflow."
+
+  # The push lane on a branch that is not main exists for one reason: on 2026-12-12 the
+  # pull_request event stopped firing, and a branch whose gate never ran could report nothing at
+  # all. It stays as that net, under the same check name, so the status a reviewer reads is the
+  # status this job publishes. It runs lint and types only.
+  #
+  # What it no longer does is run the full suite a second time on a commit whose pull request
+  # run has just run it. A branch that passes lint and types and breaks a test is caught on the
+  # pull request, and again on main after the merge, before anything is released.
+  verify-push:
+    name: "ZIKR / Quality Gate"
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm config set fetch-retries 5
+          pnpm config set fetch-timeout 120000
+          pnpm config set fetch-retry-mintimeout 20000
+          pnpm config set fetch-retry-maxtimeout 120000
+          pnpm config set network-concurrency 8
+          pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+        timeout-minutes: 15
+
+      # db-inventory.generated.json is derived and gitignored, and the type step imports it.
+      - name: Generate db inventory
+        shell: bash
+        run: node scripts/generate-db-inventory.mjs
+        timeout-minutes: 2
+
+      - name: Lint
+        shell: bash
+        run: pnpm lint
+        timeout-minutes: 10
+
+      - name: Type-check
+        shell: bash
+        run: pnpm check
+        timeout-minutes: 10
+
+      - name: Report push-lane scope
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "QUALITY_GATE=PASSED_PUSH (lint and types on a branch push; the full suite runs on the pull request and on main)"
