@@ -4,12 +4,6 @@
  * it to woff2 is the first thing to do in the build; it is not done here because this
  * environment has no woff2 encoder.
  */
-@font-face {
-  font-family: "Scheherazade New";
-  src: url("/fonts/ScheherazadeNew-Regular.ttf") format("truetype");
-  font-display: swap;
-}
-
 :root {
   --paper: #fbf7ef;
   --paper-sunk: #f3ecdd;
@@ -65,7 +59,7 @@ body {
   align-items: baseline;
   gap: 8px;
   flex: 0 0 auto;
-  font-family: "Scheherazade New", "Noto Naskh Arabic", serif;
+  font-family: var(--font-scheherazade-loaded), "Noto Naskh Arabic", serif;
   font-size: 26px;
   line-height: 1;
   color: var(--green);
@@ -158,7 +152,7 @@ body {
 }
 
 .card__script {
-  font-family: "Scheherazade New", "Noto Naskh Arabic", serif;
+  font-family: var(--font-scheherazade-loaded), "Noto Naskh Arabic", serif;
   font-size: clamp(24px, 7.6vw, 40px);
   line-height: 1.8;
   text-align: center;
@@ -234,7 +228,7 @@ body {
 }
 
 .card__title-scene {
-  font-family: "Scheherazade New", "Noto Naskh Arabic", serif;
+  font-family: var(--font-scheherazade-loaded), "Noto Naskh Arabic", serif;
   font-size: clamp(30px, 8.6vw, 46px);
   line-height: 1.25;
   margin: 0 0 14px;
@@ -295,7 +289,7 @@ body {
 .card--question .card__body { flex-direction: column; gap: 18px; align-items: stretch; justify-content: center; }
 
 .card__question {
-  font-family: "Scheherazade New", "Noto Naskh Arabic", serif;
+  font-family: var(--font-scheherazade-loaded), "Noto Naskh Arabic", serif;
   font-size: clamp(24px, 6.4vw, 34px);
   line-height: 1.5;
   text-align: center;
@@ -542,7 +536,7 @@ body {
 
 .card__chain-text {
   margin: 0;
-  font-family: "Scheherazade New", "Noto Naskh Arabic", serif;
+  font-family: var(--font-scheherazade-loaded), "Noto Naskh Arabic", serif;
   font-size: clamp(16px, 4.4vw, 20px);
   line-height: 1.95;
   color: var(--ink);

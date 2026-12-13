@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@/features/tiyar/tiyar.css";
+import { scheherazade } from "@/features/tiyar/font";
 
 export const metadata: Metadata = {
   title: "تيار الذكر",
@@ -20,7 +21,7 @@ export const viewport: Viewport = {
  */
 export default function FeedRootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" className={scheherazade.variable}>
       <body>{children}</body>
     </html>
   );
