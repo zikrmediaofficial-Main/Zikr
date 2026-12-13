@@ -63,6 +63,29 @@ async function searchIndexedContent(query: string): Promise<IndexOutcome> {
   }
 }
 
+export type SearchOutcome = { results: PublicSearchResult[]; degraded: boolean };
+
+/**
+ * The page uses this so a reader can be told the index is unavailable.
+ *
+ * An empty array and an unreachable index look identical to a caller that only gets an array, and
+ * the empty state then tells a reader the library has nothing for their word when the truth is
+ * that we could not ask. `degraded` is what lets the page say the second thing instead.
+ */
+export async function searchContent(query: string): Promise<SearchOutcome> {
+  const cleanQuery = query.trim();
+  if (cleanQuery.length < 2 || cleanQuery.length > 100) return { results: [], degraded: false };
+
+  const indexed = await searchIndexedContent(cleanQuery);
+  if (indexed.state === "ok") {
+    return { results: normalizeSurahRows(indexed.results).slice(0, MAX_RESULTS), degraded: false };
+  }
+  if (indexed.state === "failed") return { results: [], degraded: true };
+
+  const { legacyGlobalSearch } = await import("./legacy-search");
+  return { results: await legacyGlobalSearch(cleanQuery), degraded: false };
+}
+
 export async function globalSearch(query: string): Promise<PublicSearchResult[]> {
   const cleanQuery = query.trim();
   if (cleanQuery.length < 2 || cleanQuery.length > 100) return [];
