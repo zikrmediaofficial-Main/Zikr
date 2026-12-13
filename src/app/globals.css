@@ -210,6 +210,33 @@ h3 {
   background: rgba(199, 168, 107, 0.4);
 }
 
+/* The studio's tab row scrolls sideways by design, so its scrollbar has to read as
+   a scrollbar. The global one is a black track with a gold thumb, which on the cream
+   admin card looked like a divider drawn too dark. Scoped, thin, in the brand palette,
+   and never hidden: a row that scrolls silently is a row nobody scrolls. */
+.studio-tab-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(199, 168, 107, 0.55) transparent;
+}
+
+.studio-tab-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.studio-tab-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-tab-scroll::-webkit-scrollbar-thumb {
+  background: rgba(199, 168, 107, 0.45);
+  border: 0;
+  border-radius: 999px;
+}
+
+.studio-tab-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(199, 168, 107, 0.7);
+}
+
 /* Selection styling */
 ::selection {
   background-color: rgba(199, 168, 107, 0.3);

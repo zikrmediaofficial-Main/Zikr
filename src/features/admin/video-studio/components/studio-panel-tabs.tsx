@@ -39,7 +39,7 @@ export default function StudioPanelTabs({
         // the first line and four on the second, which reads as a second, lesser row
         // of options. The row is already the full width of its card, so the honest
         // answer is one scrolling row rather than smaller type nobody can read.
-        className="flex flex-nowrap items-center gap-2 overflow-x-auto rounded-2xl border border-brand-gold/10 bg-black/20 p-2"
+        className="studio-tab-scroll flex flex-nowrap items-center gap-2 overflow-x-auto rounded-2xl border border-brand-gold/10 bg-black/20 p-2"
       >
         {tabs.map((tab) => {
           const selected = tab.id === active;
