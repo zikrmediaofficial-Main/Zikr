@@ -3,6 +3,8 @@ import { getSupabaseUser } from '@/lib/supabase/server';
 import { consumePoetryInsightRateLimit } from '@/features/spiritual-ai/services/rate-limit';
 import { readBoundedJsonBody } from '@/lib/request/bounded-json-body';
 
+export const dynamic = "force-dynamic";
+
 const MAX_POETRY_INSIGHT_REQUEST_BYTES = 64 * 1024;
 
 function jsonNoStore(body: unknown, init: ResponseInit = {}) {
