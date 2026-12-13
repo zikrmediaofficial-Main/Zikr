@@ -1,9 +1,37 @@
 {
-  "comment": "English framing for the prophet_sections rows. The 'quranText' block applies to every section whose section_type is 'stories': those 25 rows hold the Quranic passages of the story in Arabic, and their English used to say 'This section is an original editorial summary for educational use', which claims the Quran as our summary. One framing for all 25, applied by scripts/i18n/apply-prophet-section-framing-en.mjs.",
+  "comment": "English for prophet_sections. 'quranText' applies to every section whose section_type is 'stories': those 25 rows hold the Quranic passages of the story in Arabic, and their English used to say 'This section is an original editorial summary for educational use', which claims the Quran as our summary. 'prophets' holds the editorial sections per prophet, keyed by the Arabic title so a section that changes shape fails loudly instead of receiving the wrong English. Applied by scripts/i18n/apply-prophet-section-framing-en.mjs and scripts/i18n/apply-prophet-sections-en.mjs.",
   "version": 1,
   "quranText": {
     "titleEn": "The Quranic text of this story",
     "contentEn": "This section holds the Quranic passages of this story in Arabic, with the surah and ayah references shown beside each passage. The Arabic is the revealed text; the English around it is ours. Nothing here paraphrases or replaces revelation.",
     "expectedTitleAr": "النص القرآني الكامل للقصة ومواضعها"
+  },
+  "prophets": {
+    "musa": [
+      {
+        "expectedTitleAr": "منهج القراءة والتحقق من الروايات",
+        "contentEn": "Start with what is established in the Quran, then check the authentic Sunnah where a hadith touches the event. Tafsir, sirah and history books explain the context and gather reports, keeping clear the difference between a report with a chain, a disputed report, and Israelite lore. Never attribute dialogues, dates or miracles to a prophet because they are famous, and never present a disputed account as settled. Read the verses in the context of their surah, return to a reliable tafsir, then weigh historical reports against their sources and chains. Verse links appear in the page references; hadith and book citations are added when independent tafsir material is edited."
+      },
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Moses's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Moses was born when the Children of Israel were held weak. God kept him safe in the river and raised him in Pharaoh's own house; later he left for Midian and came back with the message, with his brother Aaron beside him."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "He faced Pharaoh with argument and with signs, led the Children of Israel out, and God parted the sea for them. He was tried by his people's stubbornness and by the calf, and he kept teaching and warning them anyway."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Courage before tyranny; taking a brother and a helper; freeing people and then teaching them, because a victory does not end the responsibility that follows it. Quranic references in brief: al-Qasas, Ta-Ha, al-A'raf, al-Shu'ara and Yunus."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: Ta-Ha 9-98; al-Qasas 3-46; al-A'raf 103-156. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
+    ]
   }
 }
