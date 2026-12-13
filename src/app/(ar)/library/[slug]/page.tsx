@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { AdSenseSlot } from "@/components/layout/adsense-slot";
 import { getArticleBySlug } from "@/features/articles/services/articles";
+import { articleCoverFor } from "@/features/articles/services/article-cover";
 import { RelatedContent } from "@/components/content/related-content";
 import type { Article } from "@/features/articles/types/articles";
 import { pageMetadata, siteConfig } from "@/lib/site";
@@ -111,6 +112,9 @@ export async function generateMetadata({
     description: article.summary || `اقرأ مقال ${article.title} في منصة ذِكرٌ.`,
     path: `/library/${article.slug}`,
     noindex: !qualityApproved,
+    // No article carries a stored image, so every share preview was text-only. The same derived
+    // cover the page shows is what a link preview should show.
+    images: [article.featuredImageUrl || articleCoverFor({ slug: article.slug, tags: article.tags, titleAr: article.title })],
   });
 
   return {
@@ -182,8 +186,8 @@ export default async function ArticleDetailPage({
           </aside>
         )}
 
-        {article.featuredImageUrl ? (
-          <div className="w-full overflow-hidden rounded-2xl border border-brand-gold/25">
+        <div className="w-full overflow-hidden rounded-2xl border border-brand-gold/25">
+          {article.featuredImageUrl ? (
             <Image
               src={article.featuredImageUrl}
               width={1200}
@@ -193,8 +197,18 @@ export default async function ArticleDetailPage({
               className="h-auto w-full object-cover"
               priority
             />
-          </div>
-        ) : null}
+          ) : (
+            <Image
+              src={articleCoverFor({ slug: article.slug, tags: article.tags, titleAr: article.title })}
+              width={800}
+              height={450}
+              sizes="(max-width: 768px) 100vw, 896px"
+              alt={article.title}
+              className="h-auto w-full object-cover"
+              priority
+            />
+          )}
+        </div>
 
         <script
           type="application/ld+json"
