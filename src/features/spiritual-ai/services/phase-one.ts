@@ -66,6 +66,25 @@ export function sourceConfidence(authority: 'primary' | 'site' | undefined): 'hi
   return 'low';
 }
 
+/**
+ * The sentence beside the confidence label. The two have to agree: a card that
+ * quotes a reviewed record may speak plainly, and a card built on ZIKR's own
+ * editorial page has to say that instead of borrowing the same confident
+ * sentence. A label that reads متوسطة under a sentence written for عالية is the
+ * same defect as the one that read منخفضة on a verified verse.
+ */
+export function foundSourceCopy(locale: Locale, authority: 'primary' | 'site'): string {
+  const en = locale === 'en';
+  if (authority === 'site') {
+    return en
+      ? 'This is ZIKR editorial content, not a checked primary text. Open the reference to read it in context.'
+      : 'هذا محتوى من مكتبة ZIKR، وليس نصًّا أصليًّا محقًّقًا. افتح المرجع للاطلاع عليه في سياقه.';
+  }
+  return en
+    ? 'I found this source in the ZIKR library. Open the reference to read it in context.'
+    : 'هذا مصدر مطابق من مكتبة ZIKR. افتح المرجع للاطلاع على النص في سياقه.';
+}
+
 export function lookupIntent(question: string): Intent | null {
   const q = normalize(question);
   const matches = (pattern: RegExp) => pattern.test(q);

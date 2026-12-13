@@ -7,7 +7,7 @@ import { getTrustedClientAddress } from '@/lib/request/client-address';
 import { classifyQuestion, isCrisisMessage } from '@/features/spiritual-ai/services/policy';
 import { recordAnswerRating } from '@/features/spiritual-ai/services/answer-ratings';
 import { buildWeeklyPlan, type WeeklyPlan } from '@/features/spiritual-ai/services/weekly-plan';
-import { answerFromLibrary, isEnglishCrisis, isPersonalFiqh, lookupIntent, sourceConfidence, verifiedOutsideLink, type OutsideReference, type SourceCard } from '@/features/spiritual-ai/services/phase-one';
+import { answerFromLibrary, foundSourceCopy, isEnglishCrisis, isPersonalFiqh, lookupIntent, sourceConfidence, verifiedOutsideLink, type OutsideReference, type SourceCard } from '@/features/spiritual-ai/services/phase-one';
 import { searchReviewedLibrary } from '@/features/spiritual-ai/services/phase-one-library';
 
 export interface ChatResult {
@@ -90,7 +90,7 @@ export async function sendChatMessage(userMessage: string, locale: unknown): Pro
   const dua = intent?.kind === 'ayah' && intent.dua;
   const message = comfort
     ? copy('آسف إنك بتمرّ بده. دي آية من مكتبة ZIKR ممكن تقرأها بهدوء، وممكن تتكلم مع حد بتثق فيه لو حابب.', 'I’m sorry you’re going through this. Here is a verse from ZIKR you can read at your own pace. You can also talk with someone you trust.')
-    : copy('هذا مصدر مطابق من مكتبة ZIKR. افتح المرجع للاطلاع على النص في سياقه.', 'I found this source in the ZIKR library. Open the reference to read it in context.');
+    : foundSourceCopy(lang, result.card.authority);
   return { ...reply(message, comfort ? 'spiritual' : dua || intent?.kind === 'dhikr' ? 'dhikr' : 'general', undefined, sourceConfidence(result.card.authority)),
     citations: [result.card], layers: { summary: message, step: copy('افتح المصدر واقرأه في سياقه.', 'Open the source and read it in context.') } };
 }
