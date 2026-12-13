@@ -41,7 +41,10 @@ assert.match(
 );
 assert.ok(page.includes("clearTimeout(deadline)"), "the deadline timer must be cleared when the request settles");
 assert.ok(
-  (page.match(/await useBundledContent\(\)/g) ?? []).length >= 2,
+  // The helper is not a React hook; it was named `useBundledContent`, which eslint reads as one
+  // and refuses to see called from a plain async function. The assertion is about the two
+  // fallback call sites, not about the name.
+  (page.match(/await renderFromBundledContent\(\)/g) ?? []).length >= 2,
   "an aborted request must fall back to bundled content, not return silently"
 );
 

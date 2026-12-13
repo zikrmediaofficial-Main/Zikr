@@ -149,7 +149,7 @@ export default function KidsDetailPage() {
     // this case was never reached because nothing had failed yet.
     const deadline = window.setTimeout(() => controller.abort(), CONTENT_DEADLINE_MS);
 
-    const useBundledContent = async () => {
+    const renderFromBundledContent = async () => {
       const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
       if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
     };
@@ -206,7 +206,7 @@ export default function KidsDetailPage() {
           );
         } catch (error) {
           if (error instanceof DOMException && error.name === "AbortError") {
-            await useBundledContent();
+            await renderFromBundledContent();
             return;
           }
           if (shouldUseOfflineKidsContentForNetworkError(error)) {
@@ -250,7 +250,7 @@ export default function KidsDetailPage() {
         if (active) setContent(null);
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
-          await useBundledContent();
+          await renderFromBundledContent();
           return;
         }
         console.error("[kids] Failed to load content detail:", error);
