@@ -14,6 +14,7 @@ import {
   SEERAH_ERAS,
 } from "@/features/seerah/services/seerah";
 import { getSeerahNarrative } from "@/features/seerah/services/seerah-narratives";
+import { getRequestLocale } from "@/lib/i18n/server";
 
 export const dynamic = "force-static";
 
@@ -42,9 +43,11 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
 
   const { previous, next } = getSeerahNeighbours(slug);
   const narrative = await getSeerahNarrative(slug);
+  const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
 
   return (
-    <main dir="rtl" className="min-h-screen">
+    <main dir={isEnglish ? "ltr" : "rtl"} className="min-h-screen">
       <section className="on-dark bg-gradient-to-b from-[#0A2A1E] to-[#071A13] py-14">
         <Container className="space-y-3">
           <p className="text-sm text-brand-gold/60">
@@ -94,14 +97,27 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
           <p className="text-lg leading-9 text-brand-cream/80">{stage.summary}</p>
         </section>
 
-        {narrative?.sections.map((section) => (
-          <section key={section.key} className="space-y-3">
-            <h2 className="text-xl font-bold text-brand-gold">{section.title}</h2>
-            <div className="whitespace-pre-line rounded-2xl border border-brand-cream/10 bg-white p-6 text-[15px] leading-8 text-brand-cream/80">
-              {section.body}
-            </div>
-          </section>
-        ))}
+        {narrative?.sections.map((section) => {
+          const translated = Boolean(section.body_en);
+          return (
+            <section key={section.key} className="space-y-3">
+              <h2 className="text-xl font-bold text-brand-gold">
+                {isEnglish ? section.title_en ?? section.title : section.title}
+              </h2>
+              {isEnglish && !translated && (
+                <p className="text-xs font-bold uppercase tracking-wide text-brand-gold/60">
+                  Not translated yet: the Arabic text of this section is shown below.
+                </p>
+              )}
+              <div
+                className="whitespace-pre-line rounded-2xl border border-brand-cream/10 bg-white p-6 text-[15px] leading-8 text-brand-cream/80"
+                dir={isEnglish && translated ? "ltr" : "rtl"}
+              >
+                {isEnglish && translated ? section.body_en : section.body}
+              </div>
+            </section>
+          );
+        })}
 
         {(narrative?.contested.length ?? 0) ? (
           <section className="space-y-3">
