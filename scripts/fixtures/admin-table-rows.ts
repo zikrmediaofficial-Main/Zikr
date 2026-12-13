@@ -331,3 +331,36 @@ export const omnisCustomPageVersionRows = [
     created_at: "2026-12-12T17:40:00.000Z",
   },
 ];
+
+/**
+ * حملات الإشعارات: مسودة وواحدة معتمدة.
+ *
+ * The branches this exists to render: a draft shows the approve/reject pair, an approved campaign
+ * shows only cancel, and neither shows a sender because the screen has none.
+ */
+export const omnisPushCampaignRows = [
+  {
+    id: "campaign-1",
+    title: "تذكير بورد اليوم",
+    body: "اقرأ وردك اليومي من القرآن الكريم قبل أن ينتهي اليوم.",
+    link: "/quran",
+    audience: "all",
+    status: "draft",
+    created_by: "fixture@zikrlocal",
+    approved_by: null,
+    approved_at: null,
+    created_at: "2026-12-13T20:10:00.000Z",
+  },
+  {
+    id: "campaign-2",
+    title: "أذكار الصباح",
+    body: "أذكار الصباح متاحة الآن في التطبيق.",
+    link: "/adhkar",
+    audience: "android",
+    status: "approved",
+    created_by: "fixture@zikrlocal",
+    approved_by: "reviewer@zikrlocal",
+    approved_at: "2026-12-12T06:00:00.000Z",
+    created_at: "2026-12-11T21:00:00.000Z",
+  },
+];
