@@ -138,7 +138,22 @@ export default async function AdminFreeTierPage() {
       key: "fallback",
       header: "البديل المجاني",
       className: "min-w-[18rem] text-xs leading-6 text-brand-cream/55",
-      render: (row) => row.service.fallback || "—",
+      // The remedy is guidance written for the person reading this screen, so the Arabic sentence
+      // wins and the English original stays as the fallback for a service nobody has translated yet.
+      render: (row) => (
+        <>
+          {row.service.fallbackAr ?? row.service.fallback ?? "—"}
+          <a
+            href={row.service.source}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="mt-1 block text-brand-gold/60 underline-offset-4 hover:underline"
+            dir="ltr"
+          >
+            المصدر
+          </a>
+        </>
+      ),
     },
   ];
 
@@ -167,7 +182,7 @@ export default async function AdminFreeTierPage() {
             {attention.map((row) => (
               <li key={row.service.id}>
                 <span className="font-bold">{row.service.labelAr ?? row.service.name}</span> — {formatNumber(row.used)} من{" "}
-                {formatNumber(row.limit)} {row.service.unit} ({formatPercent(row.percent)}). البديل: {row.service.fallback || "غير محدد"}
+                {formatNumber(row.limit)} {row.service.unit} ({formatPercent(row.percent)}). البديل: {row.service.fallbackAr ?? row.service.fallback ?? "غير محدد"}
               </li>
             ))}
           </ul>
@@ -206,6 +221,23 @@ export default async function AdminFreeTierPage() {
           emptyDescription="تُقرأ الخدمات من سجل الحدود في المستودع."
           columns={columns}
         />
+      </AdminCard>
+      <AdminCard className="text-sm leading-7 text-brand-cream/55">
+        <h2 className="text-base font-bold text-brand-gold">قواعد الاستهلاك</h2>
+        <p className="mt-2">
+          الفيديو: {String((rules.video ?? {}).dailyVideoLimit ?? "—")} فيديو يوميًا، و
+          {String((rules.video ?? {}).hfRunsPerDay ?? "—")} تشغيل على Hugging Face، و
+          {String((rules.video ?? {}).flowClipsPerDay ?? "—")} مقطع من Flow. عند خطأ حصة من مزود، يُستبعد لبقية اليوم
+          وينتقل المسار إلى القالب المحلي.
+        </p>
+        <p className="mt-1">{String((rules.video ?? {}).upscale ?? "")}</p>
+        <p className="mt-1">
+          النشر: {String((rules.publishing ?? {}).youtubeUploadsPerDay ?? "—")} رفع يوميًا على يوتيوب مع الاحتفاظ بحصة للفحص.
+        </p>
+        <p className="mt-1 text-xs text-ink-faint">
+          لتحديث الأرقام: يُكتب استهلاك كل خدمة في إعداد <span dir="ltr">free_tier_usage</span> بصيغة JSON، وتُقرأ هنا.
+          ويمكن تشغيل التقرير من الطرفية: <span dir="ltr">node scripts/free-tier-budget.mjs --usage usage.json</span>
+        </p>
       </AdminCard>
     </Container>
   );

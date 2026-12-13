@@ -183,60 +183,11 @@ jobs:
           tail -40 /tmp/next-start.log
           exit 1
 
-      # The host matters: production answers on https://zikrmediaofficial.dpdns.org, and
-      # https://zikr.mediaofficial.workers.dev answers 404 for the same path. A sweep pointed at
-      # the wrong host reports a page of refusals that look like failures and are neither.
-      # Production, measured now, with the same sweep and the same page list as the branch.
-      # This replaces downloading the nightly artifact: a stored baseline is a measurement of a
-      # different moment, and a branch is then failed for a difference it did not introduce.
-      # The sweep exits non-zero when a page carries failures, so its exit code is not the
-      # signal here; the file it writes is. No file means no baseline, and that fails the job.
-      # A file whose pages could not be read is not a baseline either, and the last step below
-      # is what says so.
-      # The reference. Production first, because a measurement of the site is the truest thing to
-      # compare a branch against, and because it costs one sweep when the host cooperates.
-      #
-      # But a gate whose result depends on a rate-limited host is measuring the host. On
-      # 2026-12-13 the canonical host answered 13 of 18 pages with 429 and every pull request in
-      # the queue became "unmeasured": eleven hours of blocked merges, including the two that put
-      # a reader-facing surface back. So when production cannot be measured, the reference falls
-      # back to the base branch built and served here (the step below). The comparison is then
-      # local against local, which is what the branch side has always been.
-      #
-      # This step never fails the job. It records whether it produced a usable reference; the
-      # assertion below decides, and it says which reference it is asserting.
-      - name: Measure production now, with the same sweep
+      # PR code is not trusted with the production CI bypass credential.
+      # Compare the two locally built branches instead of probing production.
+      - name: Select local base reference for pull requests
         id: production
-        continue-on-error: true
-        env:
-          SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
-          SWEEP_PAGES: ${{ needs.scope.outputs.pages }}
-          SWEEP_JSON_OUT: /tmp/contrast-prod.json
-          # Both sides carry their per-element rows, so the gate compares the same element across
-          # two builds instead of comparing two totals that follow the element set.
-          SWEEP_EMIT_ALL: "1"
-          # The canonical host answers a scripted client with a challenge page unless the request
-          # carries the header the zone's custom ruleset skips on. quality-gate.yml already sends
-          # it for the same host; without it here every production page came back unreadable.
-          SWEEP_HEADERS: x-zikr-ci-smoke:${{ vars.ZIKR_CI_SMOKE_TOKEN }}
-        run: |
-          set -uo pipefail
-          echo "usable=false" >> "$GITHUB_OUTPUT"
-          node scripts/contrast-sweep.mjs || echo "::warning::The production sweep reported page failures; its measurement may still be the reference."
-          if [ ! -s /tmp/contrast-prod.json ]; then
-            echo "::warning::Production produced no measurement in this run; falling back to the base branch built locally."
-            exit 0
-          fi
-          # Exit 2 is the host refusing the pages, exit 1 is a real finding on production itself.
-          # Neither is this pull request's regression, and neither is a reason to compare the
-          # branch against nothing: both send the reference to the local base build.
-          if node scripts/assert-production-measured.mjs /tmp/contrast-prod.json; then
-            echo "usable=true" >> "$GITHUB_OUTPUT"
-            echo "reference=production" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::Production could not serve as a reference in this run (see the line above for whether the host refused the pages or production itself has findings). Building the base branch and measuring that instead."
-            rm -f /tmp/contrast-prod.json
-          fi
+        run: echo "usable=false" >> "$GITHUB_OUTPUT"
 
       # The fallback reference: the base branch, built and served on this runner. Same sweep,
       # same page list, same emit-all rows, so the gate compares two local builds rather than a

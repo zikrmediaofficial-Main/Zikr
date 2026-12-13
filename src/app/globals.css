@@ -1207,6 +1207,24 @@ footer {
   border-color: rgba(14, 75, 69, 0.14) !important;
 }
 
+/* The shared loading line (src/features/kids/components/kids-loading-line.tsx).
+   The room paints dark panels as paper but leaves the type alone, so a loading
+   line written for the dark theme lands cream-on-white: cream 246,240,229 at
+   70% over the room's paper #fbf7ef measures 1.04:1, and over the raised
+   #fffdf8 it measures 1.08:1. That is the near-invisible loading line. One
+   class with a measured value per surface, so a new loading line inherits a
+   colour that was measured instead of choosing its own alpha:
+   ink 18,33,28 at 0.82 = 8.94:1 on #fbf7ef, 9.24:1 on #fffdf8, 9.39:1 on
+   #ffffff; cream 246,240,229 at 0.9 = 10.41:1 on the game stage #0b302f,
+   11.40:1 on #102631, 12.73:1 on #071b24. */
+.kids-loading-line {
+  color: rgba(18, 33, 28, 0.82);
+}
+
+.kids-game-stage .kids-loading-line {
+  color: rgba(246, 240, 229, 0.9);
+}
+
 /* Accents: bright teal instead of the dark-theme mint, warm coral for play. */
 #main-content .kids-room [class~="text-brand-emerald"],
 #main-content .kids-room [class*="text-brand-emerald/"],

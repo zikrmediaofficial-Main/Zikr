@@ -97,7 +97,7 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
   }, [isEnglish]);
 
   // Arabic copy carries Arabic-Indic digits; the English copy keeps Latin ones.
-  const num = (value: number) => (isEnglish ? String(value) : formatGameNumber(value));
+  const num = (value: number) => (isEnglish ? String(value) : formatGameNumber(value, "ar"));
 
   const rules = useMemo(() => getAlexandriaTaxiRules(difficulty), [difficulty]);
   const questions = useMemo(() => getApprovedRoadQuestions(), []);

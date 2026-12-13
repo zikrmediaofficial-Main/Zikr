@@ -368,19 +368,24 @@ export function addedDependencies(cwd, base) {
     }));
 }
 
-async function registryWeight({ name, range }) {
+export async function registryWeight({ name, range, dev }) {
   const res = await fetch(`https://registry.npmjs.org/${name.replace("/", "%2f")}`, {
     headers: { accept: "application/vnd.npm.install-v1+json" },
   });
-  if (!res.ok) return { ...name, ...range, error: `registry ${res.status}` };
+  // `dev` is carried through every return, including the failures. It was dropped here once:
+  // addedDependencies set it, the weight rule read it, and this function rebuilt the row without
+  // it, so a type-only package was weighed as if it shipped while the test that watched the flag
+  // watched it where it was set and not where it was read.
+  if (!res.ok) return { name: name, range: range.range, dev: Boolean(dev), error: `registry ${res.status}` };
   const meta = await res.json();
   const versions = meta.versions ?? {};
   const exact = String(range.range).replace(/^[~^=]/, "");
   const pick = versions[exact] ?? versions[meta["dist-tags"]?.latest] ?? null;
-  if (!pick) return { ...name, ...range, error: "no version resolved" };
+  if (!pick) return { name: name, range: range.range, dev: Boolean(dev), error: "no version resolved" };
   return {
     name: name,
     range: range.range,
+    dev: Boolean(dev),
     version: pick.version,
     unpackedKb: Math.round((pick.dist?.unpackedSize ?? 0) / 1024),
     directDeps: Object.keys(pick.dependencies ?? {}).length,
@@ -565,6 +570,16 @@ async function runDeps(cwd, base) {
       detail: `${rows.length} added, ceiling ${BUDGET.dependency.maxAddedPerPullRequest}`,
     });
   }
+  return [...findings, ...dependencyWeightFindings(rows)];
+}
+
+/**
+ * The weight decision as a function of the rows, so a test can make the call without the network.
+ * A row carries `dev` from addedDependencies through registryWeight, and this is the only place
+ * that decides what it means.
+ */
+export function dependencyWeightFindings(rows) {
+  const findings = [];
   const excepted = new Set((BUDGET.dependency.exceptions ?? []).map((e) => e.name));
   for (const r of rows) {
     if (r.error) {

@@ -179,10 +179,14 @@ rmSync(adminDir, { recursive: true, force: true });
   const step = workflow.split("\n      - name: ").find((chunk) => chunk.startsWith("Prove every admin client asset"));
   assert.ok(step, "the proof step is still in the deploy workflow");
   assert.match(step, /timeout-minutes: \d+/, "the proof step carries a timeout so it cannot hold the concurrency group");
+  // From `secrets`, not `vars`: a var is not masked in run logs, which is how this token
+  // reached a public log at 12:08:56Z on 2026-12-13 and had to be rotated. The rule the test
+  // is protecting is unchanged - the proof step names the token it needs rather than
+  // inheriting it from the job - and the source is named so it cannot drift back silently.
   assert.match(
     step,
-    /ZIKR_CI_SMOKE_TOKEN: \$\{\{ vars\.ZIKR_CI_SMOKE_TOKEN \}\}/,
-    "the proof step names the token it needs instead of inheriting it silently",
+    /ZIKR_CI_SMOKE_TOKEN: \$\{\{ secrets\.ZIKR_CI_SMOKE_TOKEN \}\}/,
+    "the proof step names the token it needs instead of inheriting it silently, from secrets so it is masked",
   );
 }
 

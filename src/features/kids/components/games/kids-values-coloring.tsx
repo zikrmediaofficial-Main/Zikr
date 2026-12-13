@@ -25,7 +25,7 @@ import { KidsGameWorld } from "@/features/kids/components/games/kids-game-visual
 
 type Props = { difficulty: GameDifficulty; restartToken: number; paused: boolean; onHud: (hud: WorldHud) => void; onResult: (result: WorldHud) => void; onSound: (event: GameSoundEvent) => void };
 
-const levelLabel = (n: number, en = false) => en ? "Level " + (n + 1) + "/" + KIDS_LEVEL_COUNT : "المستوى " + formatGameNumber(n + 1) + "/" + formatGameNumber(KIDS_LEVEL_COUNT);
+const levelLabel = (n: number, en = false) => en ? "Level " + (n + 1) + "/" + KIDS_LEVEL_COUNT : "المستوى " + formatGameNumber(n + 1, en ? "en" : "ar") + "/" + formatGameNumber(KIDS_LEVEL_COUNT, en ? "en" : "ar");
 const difficultyLabel = (d: GameDifficulty, en: boolean) => en ? (d === "easy" ? "Easy" : d === "normal" ? "Normal" : "Advanced") : (d === "easy" ? "سهل" : d === "normal" ? "متوسط" : "متقدم");
 
 type Deed = { id: string; title: string; titleEn: string; description: string; descriptionEn: string; icon: string; color: string };
@@ -122,7 +122,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
       <KidsGameHeader eyebrow="GOOD DEEDS" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.good-deeds-adventure")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(done.length / Math.max(1, deeds.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: complete ? score + rules.completionBonus : score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.scenes"), value: isEnglish ? done.length + "/" + deeds.length : formatGameNumber(done.length) + "/" + formatGameNumber(deeds.length), tone: "text-brand-emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.scenes"), value: isEnglish ? done.length + "/" + deeds.length : formatGameNumber(done.length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(deeds.length, isEnglish ? "en" : "ar"), tone: "text-brand-emerald" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.streak"), value: done.length, tone: "text-violet-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-amber-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.difficulty"), value: difficultyLabel(difficulty, isEnglish), tone: "text-sky-200" },
@@ -134,7 +134,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
             const doneAlready = done.includes(deed.id), isActive = active === deed.id;
             return <div key={deed.id} className={["rounded-[1.7rem] border p-4 transition", doneAlready ? "border-brand-emerald/30 bg-brand-emerald/10 opacity-65" : isActive ? "border-brand-gold/60 bg-brand-gold/10 -translate-y-1" : "border-white/10 bg-black/20 hover:border-brand-cream/20"].join(" ")}>
               <button type="button" disabled={paused || doneAlready} onClick={() => setActive(isActive ? null : deed.id)} className={"w-full " + (isEnglish ? "text-left" : "text-right")}>
-                <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-sm text-brand-cream/60">{isEnglish ? "Scene " + (index + 1) : "مشهد " + formatGameNumber(index + 1)}</span></div>
+                <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-sm text-brand-cream/60">{isEnglish ? "Scene " + (index + 1) : "مشهد " + formatGameNumber(index + 1, isEnglish ? "en" : "ar")}</span></div>
                 <h4 className="mt-4 text-lg font-black text-brand-cream">{isEnglish ? deed.titleEn : deed.title}</h4><p className="mt-2 text-sm leading-7 text-brand-cream/60">{isEnglish ? deed.descriptionEn : deed.description}</p>
               </button>
               {isActive && !doneAlready && <div className="mt-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/[0.05] p-3">
@@ -142,7 +142,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
   <div className="mt-3 grid grid-cols-3 gap-2">
     {[1,2,3].map(step => <div key={step} className={"h-2 rounded-full " + (step <= (actionSteps[deed.id] ?? 0) ? "bg-brand-emerald" : "bg-white/10")} />)}
   </div>
-  <button type="button" onClick={() => finish(deed.id)} disabled={paused} className="mt-3 w-full rounded-xl bg-brand-gold px-4 py-3 text-sm font-black text-[#241c08] disabled:opacity-40">{(actionSteps[deed.id] ?? 0) < 2 ? (isEnglish ? "Complete step " + ((actionSteps[deed.id] ?? 0) + 1) : "تنفيذ الخطوة " + formatGameNumber((actionSteps[deed.id] ?? 0) + 1)) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.complete-scene"))}</button>
+  <button type="button" onClick={() => finish(deed.id)} disabled={paused} className="mt-3 w-full rounded-xl bg-brand-gold px-4 py-3 text-sm font-black text-[#241c08] disabled:opacity-40">{(actionSteps[deed.id] ?? 0) < 2 ? (isEnglish ? "Complete step " + ((actionSteps[deed.id] ?? 0) + 1) : "تنفيذ الخطوة " + formatGameNumber((actionSteps[deed.id] ?? 0) + 1, isEnglish ? "en" : "ar")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.complete-scene"))}</button>
 </div>}
             </div>;
           })}
@@ -283,7 +283,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
       <KidsGameHeader eyebrow="MOSQUE CLEANUP" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.organize-the-place")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(Object.keys(placed).length / Math.max(1, items.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: Object.keys(placed).length + "/" + items.length, tone: "text-brand-emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: formatGameNumber(Object.keys(placed).length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(items.length, isEnglish ? "en" : "ar"), tone: "text-brand-emerald" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.mistakes"), value: mistakes, tone: "text-rose-100" },
         { label: isEnglish ? "Time left" : "الوقت المتبقي", value: secondsLeft, tone: secondsLeft <= 10 ? "text-rose-200" : "text-violet-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-sky-200" },
@@ -294,7 +294,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
           message={isEnglish
             ? "Sorting takes a little longer than the room allows. Try this room again and start with the items you know."
             : "الترتيب أخذ وقتًا أطول مما تسمح به الغرفة. جرّب هذه الغرفة مرة أخرى وابدأ بالعناصر التي تعرفها."}
-          spent={isEnglish ? "Sorted: " + Object.keys(placed).length + " of " + items.length + " in " + levelSeconds + " seconds" : "رتبت: " + formatGameNumber(Object.keys(placed).length) + " من " + formatGameNumber(items.length) + " في " + formatGameNumber(levelSeconds) + " ثانية"}
+          spent={isEnglish ? "Sorted: " + Object.keys(placed).length + " of " + items.length + " in " + levelSeconds + " seconds" : "رتبت: " + formatGameNumber(Object.keys(placed).length, isEnglish ? "en" : "ar") + " من " + formatGameNumber(items.length, isEnglish ? "en" : "ar") + " في " + formatGameNumber(levelSeconds, isEnglish ? "en" : "ar") + " ثانية"}
           retryLabel={isEnglish ? "Sort this room again" : "رتّب هذه الغرفة مرة أخرى"}
           onRetry={retryLevel}
           paused={paused}
