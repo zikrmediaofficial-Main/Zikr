@@ -446,7 +446,9 @@ export function QuranAudioPlayer({
 
         <div className="flex justify-between text-xs arabic-muted">
           <span>{formatTime(currentTime)}</span>
-          <span>{formatTime(duration)}</span>
+          {/* Until the file's metadata arrives the total is unknown. It used to print
+              0:00, which is a length, not a loading state, and read as a broken player. */}
+          <span>{duration > 0 ? formatTime(duration) : "…"}</span>
         </div>
       </div>
 
