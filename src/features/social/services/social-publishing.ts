@@ -26,7 +26,7 @@ import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtub
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
-import { buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
+import { assertPublishRowsAgree, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
@@ -223,6 +223,29 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
       return { status: "blocked", reason: "The video generation request maps to multiple catalog rows." };
     }
 
+    // The four copies of one artifact, checked together before anything is sent. Each has been
+    // wrong separately on 2026-12-13: the catalog's videoUrl, its generatedVideoUrl, the request's
+    // master and the queue's video_url. A publish reads whichever one its path selects, so the only
+    // safe precondition is that all four agree — and that the fingerprint the catalog carries is
+    // the one this request produced.
+    const catalogMetadata = (rows[0]?.metadata && typeof rows[0].metadata === "object")
+      ? rows[0].metadata as Record<string, unknown>
+      : {};
+    try {
+      assertPublishRowsAgree({
+        queueVideoUrl: item.video_url,
+        requestVideoUrl: request.video_url,
+        catalogVideoUrl: typeof catalogMetadata.videoUrl === "string" ? catalogMetadata.videoUrl : null,
+        catalogGeneratedVideoUrl: typeof catalogMetadata.generatedVideoUrl === "string" ? catalogMetadata.generatedVideoUrl : null,
+        requestSnapshotHash: expectedApprovalSnapshotHash,
+        catalogSnapshotHash: typeof catalogMetadata.approvalSnapshotHash === "string" ? catalogMetadata.approvalSnapshotHash : null,
+      });
+    } catch (agreementError) {
+      return {
+        status: "blocked",
+        reason: agreementError instanceof Error ? agreementError.message : "The publish rows disagree.",
+      };
+    }
     return evaluateVideoCatalogPublication({
       contentId: item.content_id,
       queuedVideoUrl: item.video_url,

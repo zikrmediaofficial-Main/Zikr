@@ -61,6 +61,7 @@ import {
   buildVideoSocialQueueRecoveryLeaseFilter,
 } from "../../src/features/videos/services/video-queue-claim";
 import { chooseCoverageFirstAyah, countFilmsBySurah, rankSurahsByCoverage } from "../../src/features/videos/services/quran-coverage";
+import { mergePublishedCatalogRefresh } from "../../src/features/videos/services/video-publish-approval";
 import { buildVideoFilmSpec } from "../../src/features/videos/services/video-film-spec";
 import { createSerializedLeaseMutation, getVideoRequestLeaseHeartbeatIntervalMs, withVideoRequestLeaseHeartbeat } from "../../src/features/videos/services/video-lease-heartbeat";
 import { getVideoEngineConfig } from "../../src/features/videos/providers/types";
@@ -3820,7 +3821,12 @@ async function registerGeneratedVideoOnSite(
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=representation" },
         body: JSON.stringify({
-          metadata: { ...(existingVideo?.metadata ?? {}), ...refreshed },
+          // The merge refuses to produce a row with two masters or a stale approval fingerprint,
+          // so a mistake here fails the render rather than the publish three steps later.
+          metadata: mergePublishedCatalogRefresh({
+            existingMetadata: existingVideo?.metadata ?? null,
+            refreshed,
+          }),
           thumbnail_url: resolveCloudinaryVideoPoster(rendered.videoUrl),
           updated_at: buildNextRowVersionUpdatedAt(existingVideo?.updated_at ?? null),
         }),

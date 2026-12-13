@@ -1,97 +1,122 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
+import {
+  assertPublishRowsAgree,
+  mergePublishedCatalogRefresh,
+} from "@/features/videos/services/video-publish-approval";
 
 /**
- * A re-render of an already-published video must refresh the catalog row it is published under.
+ * The negative test for the catalog write-back, written as the thing that would have caught
+ * 2026-12-13.
  *
- * This is the test the fix needed and the reason it exists: on 2026-12-13 the catalog registration
- * path returned early for an already-published row, which preserved the row by never refreshing it.
- * The catalog then described the previous render — its master, its approval fingerprint, its QA
- * snapshot — while the generation request described the new one. The publisher reads the catalog,
- * so a correct re-render failed its own approval gate with
+ * The catalog registration path returned early for an already-published video, so a re-render left
+ * the catalog describing the previous render. The catalog document carries two master fields and an
+ * approval fingerprint, and a refresh that moves one of them and not the others produces a row that
+ * disagrees with itself. The publisher reads that row, so the failure surfaced at publish time as
  *
  *   "The catalog automated QA snapshot does not match the current generation request."
  *
- * and could never go out. The video was fine; the row that vouched for it was stale.
- *
- * The assertions are about behaviour the code must keep, not about the shape of the fix:
- *   1. the published branch does not return before it writes,
- *   2. the write is fenced on the published row and on its revision,
- *   3. the write carries the media and its approval, not only the URL,
- *   4. the write leaves everything the site shows alone.
+ * three steps after the mistake. These assertions put the failure at the render instead.
  */
 
-const source = readFileSync(
-  path.join(process.cwd(), "scripts", "jobs", "template-video-automation.ts"),
-  "utf8",
+const OLD_MASTER = "https://res.cloudinary.com/dcuveyab9/video/upload/v1797114907/old.mp4";
+const NEW_MASTER = "https://res.cloudinary.com/dcuveyab9/video/upload/v1797160672/new.mp4";
+const OLD_SNAPSHOT = "412e2d263531ee0ebff77b88b25aa4f30cbd3be218429327f9b027c9d98a710a";
+const NEW_SNAPSHOT = "ddef55b7e0ed1efcab452a30a4d42deb845a0149e068abccdddad9a407246cbe";
+
+const existingMetadata = {
+  videoUrl: OLD_MASTER,
+  generatedVideoUrl: OLD_MASTER,
+  approvalSnapshotHash: OLD_SNAPSHOT,
+  published: true,
+  slug: "zikr-2fec6ed1",
+};
+
+const refreshed = {
+  videoUrl: NEW_MASTER,
+  generatedVideoUrl: NEW_MASTER,
+  approvalSnapshotHash: NEW_SNAPSHOT,
+};
+
+// 1. The honest refresh: one master, one fingerprint, and the row's other fields kept.
+const merged = mergePublishedCatalogRefresh({ existingMetadata, refreshed });
+assert.equal(merged.videoUrl, NEW_MASTER, "the refresh must move the master");
+assert.equal(merged.generatedVideoUrl, NEW_MASTER, "both master fields must move together");
+assert.equal(merged.approvalSnapshotHash, NEW_SNAPSHOT, "the fingerprint must move with the master");
+assert.equal(merged.slug, "zikr-2fec6ed1", "the refresh must not drop what the site shows");
+
+// 2. The bug, exactly: the master moves and generatedVideoUrl is left stale. This is the state the
+//    catalog was actually in, and it must fail at the render rather than at the publish.
+assert.throws(
+  () =>
+    mergePublishedCatalogRefresh({
+      existingMetadata,
+      refreshed: { videoUrl: NEW_MASTER, approvalSnapshotHash: NEW_SNAPSHOT },
+    }),
+  /two masters on one row/,
+  "a refresh that leaves generatedVideoUrl stale must fail, not pass with one field moved",
 );
 
-const branchStart = source.indexOf("const existingPublished = existingVideo?.published === true;");
-assert.ok(branchStart > 0, "the published-record branch must exist");
-const branchEnd = source.indexOf("if (options.recoverPurgedRecord === true", branchStart);
-assert.ok(branchEnd > branchStart, "the published-record branch must end before the recovery path");
-const branch = source.slice(branchStart, branchEnd);
-
-// 1. It must not return before writing. A `return` that appears before the PATCH is the exact
-//    shape of the bug: preserving the row by never touching it.
-const patchAt = branch.indexOf('"/rest/v1/videos?id=eq."');
-assert.ok(patchAt > 0, "a published re-render must PATCH the catalog row rather than return early");
-const returnBeforePatch = branch.slice(0, patchAt).includes("return {");
-assert.equal(
-  returnBeforePatch,
-  false,
-  "the published branch must not return before it writes, or a re-render leaves the catalog stale",
+// 3. A master with no fingerprint is the same class: the row would vouch for a render it cannot
+//    describe.
+assert.throws(
+  () =>
+    mergePublishedCatalogRefresh({
+      existingMetadata,
+      refreshed: { videoUrl: NEW_MASTER, generatedVideoUrl: NEW_MASTER },
+    }),
+  /stale approval fingerprint/,
+  "a refresh that keeps the old fingerprint must fail",
 );
 
-// 2. Fenced on the published row and on the revision that was read.
-assert.ok(
-  branch.includes('"&published=eq.true"'),
-  "the refresh must be fenced on published=eq.true so it cannot touch an unpublished record",
-);
-assert.ok(
-  branch.includes("buildNextRowVersionUpdatedAt(existingVideo?.updated_at ?? null)"),
-  "the refresh must be fenced on the row revision it read, or it overwrites a concurrent change",
-);
-assert.ok(
-  branch.includes("changed during a re-render refresh"),
-  "a refresh that matches no row must fail loudly rather than silently leave the catalog stale",
+// 4. A row with no master at all is not a refresh.
+assert.throws(
+  () =>
+    mergePublishedCatalogRefresh({
+      existingMetadata: { published: true },
+      refreshed: { approvalSnapshotHash: NEW_SNAPSHOT },
+    }),
+  /without a master URL/,
+  "a refresh that produces a row with no master must fail",
 );
 
-// 3. The media and its approval travel together. A write that moved the URL but not the snapshot
-//    hash would pass the first gate and fail the second, which is how this was found.
-for (const field of [
-  "generatedVideoUrl",
-  "videoUrl",
-  "contentHash",
-  "sourceHash",
-  "approvalSnapshotHash",
-  "automatedVideoQa",
-]) {
-  assert.ok(
-    branch.includes(field),
-    `the refresh must carry ${field}; a re-render that moves the master must move the approval with it`,
+// 5. The four copies of one artifact, in the place a publish pass checks them.
+const agreeing = {
+  queueVideoUrl: NEW_MASTER,
+  requestVideoUrl: NEW_MASTER,
+  catalogVideoUrl: NEW_MASTER,
+  catalogGeneratedVideoUrl: NEW_MASTER,
+  requestSnapshotHash: NEW_SNAPSHOT,
+  catalogSnapshotHash: NEW_SNAPSHOT,
+};
+assert.doesNotThrow(() => assertPublishRowsAgree(agreeing), "four agreeing copies must publish");
+
+// 6. Each of the four has been wrong separately today. Each one alone must stop the publish.
+for (const field of ["queueVideoUrl", "requestVideoUrl", "catalogVideoUrl", "catalogGeneratedVideoUrl"] as const) {
+  assert.throws(
+    () => assertPublishRowsAgree({ ...agreeing, [field]: OLD_MASTER }),
+    /master URL disagrees across rows/,
+    `${field} disagreeing with the others must stop the publish`,
+  );
+  assert.throws(
+    () => assertPublishRowsAgree({ ...agreeing, [field]: null }),
+    /master URL is missing/,
+    `${field} missing must stop the publish`,
   );
 }
-assert.ok(
-  branch.includes("...(existingVideo?.metadata ?? {})"),
-  "the refresh must merge over the existing metadata rather than replacing the row's whole document",
-);
 
-// 4. What the site shows is not the renderer's to change. This is checked against the PATCH body
-//    rather than the whole branch: `published: true` appears in the return value, which is a
-//    statement about the row, not a write to it.
-const bodyAt = branch.indexOf("body: JSON.stringify({");
-assert.ok(bodyAt > 0, "the refresh must have an explicit request body");
-const body = branch.slice(bodyAt, branch.indexOf("}),", bodyAt));
-for (const field of ["published:", "slug:", "title:"]) {
-  assert.equal(
-    body.includes(field),
-    false,
-    `the refresh must not write ${field}; the guard was right to protect what the site shows`,
-  );
-}
+// 7. A stale fingerprint is its own refusal, because the master can agree while the approval does
+//    not — which is what the catalog held for four hours today.
+assert.throws(
+  () => assertPublishRowsAgree({ ...agreeing, catalogSnapshotHash: OLD_SNAPSHOT }),
+  /approval fingerprint disagrees/,
+  "a catalog carrying the previous render's fingerprint must stop the publish",
+);
+assert.throws(
+  () => assertPublishRowsAgree({ ...agreeing, requestSnapshotHash: null }),
+  /approval fingerprint disagrees/,
+  "a request with no fingerprint must stop the publish",
+);
 
 console.log(
-  "video catalog write-back: a published re-render refreshes master, snapshot and QA on the row the publisher reads",
+  "video catalog write-back: a stale master or fingerprint fails at the render, and four disagreeing copies stop the publish",
 );
