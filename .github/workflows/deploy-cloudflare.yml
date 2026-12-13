@@ -653,7 +653,7 @@ jobs:
             echo "Cloudflare secrets are not set; nothing was deployed to assert."
             exit 0
           fi
-          jq -n --arg v "$GITHUB_SHA" '{name:"VERCEL_GIT_COMMIT_SHA",text:$v,type:"secret_text"}' > /tmp/commit-secret.json
+          jq -n --arg v "$GITHUB_SHA" '{name:"ZIKR_COMMIT_SHA",text:$v,type:"secret_text"}' > /tmp/commit-secret.json
           curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             -H "Content-Type: application/json" \
