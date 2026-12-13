@@ -153,7 +153,7 @@ Read its header before using it. Three of its rules came from getting them wrong
 invisible to it, so finished files still appear; and Arabic used as input to parsing, such
 as `ARABIC_DIGITS` or a keyword table, is not copy at all.
 
-## Three ways a green check means nothing
+## Ways a green check means nothing
 
 The route count is only as good as what the guard can see, and it cannot see three things:
 
@@ -173,6 +173,21 @@ The route count is only as good as what the guard can see, and it cannot see thr
 A fourth trap is not about the guard: **stored English can be filler.** Battles, conquests,
 prophets and the event tables carry `*_en` fields whose prose is one sentence repeated
 across every row, so a route can measure zero Arabic and still not be English.
+
+A fifth trap is also not about the guard: **English copy inside an RTL shell.** On
+`/kids/adventures` the page was translated and still read as broken, because five wrappers
+carried `dir="rtl"` and, one level deeper, two option buttons carried `text-right`. The
+English rendered right to left: the mission counter read "8 / 0" for 0 of 8, the question
+mark sat at the start of the sentence, and the answer labels sat flush against the right
+edge under a question flush left. Fixing the wrappers alone was not enough, which is the
+part worth remembering: the direction of the container and the alignment of the text inside
+it are two separate decisions.
+
+A string count cannot see any of this. It sees English and passes. The check is cheap when
+somebody writes it: for each route, compare the computed `direction` of the text container
+against the locale, and compare each text node's computed `text-align` against the same. The
+evidence pair from this page is in the pull request that fixed it: not one string changed
+between the broken frame and the correct one.
 
 ## Reconciliation: every budget that disagrees with its route
 
