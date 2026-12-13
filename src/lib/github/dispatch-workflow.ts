@@ -1,5 +1,5 @@
 import "server-only";
-import { getServerEnv } from "@/lib/env";
+import { getSecretValue } from "@/lib/secrets/secret-resolver";
 import { isGitHubWorkflowDispatchAllowed } from "./workflow-dispatch-policy";
 
 const GITHUB_API = "https://api.github.com";
@@ -7,16 +7,19 @@ const DEFAULT_REPOSITORY = "zikrmediaofficial-Main/Zikr";
 
 type WorkflowInputs = Record<string, string>;
 
-function githubToken() {
-  const env = getServerEnv();
-  return (
-    env.GITHUB_DISPATCH_TOKEN?.trim() ||
-    process.env.GITHUB_PAT?.trim() ||
-    process.env.GITHUB_DISPATCH_TOKEN?.trim() ||
-    process.env.GH_DISPATCH_TOKEN?.trim() ||
-    process.env.GITHUB_TOKEN?.trim() ||
-    ""
-  );
+/**
+ * The token, in the order the project has always tried these names.
+ *
+ * Each name goes through the vault resolver, which returns a stored value first
+ * and the environment second, so a token rotated on the admin screen takes
+ * effect without a redeploy while an un-migrated deployment keeps working.
+ */
+async function githubToken(): Promise<string> {
+  for (const name of ["GITHUB_DISPATCH_TOKEN", "GITHUB_PAT", "GH_DISPATCH_TOKEN", "GITHUB_TOKEN"]) {
+    const value = await getSecretValue(name);
+    if (value) return value.trim();
+  }
+  return "";
 }
 
 export async function dispatchGitHubWorkflow(
@@ -39,7 +42,7 @@ export async function dispatchGitHubWorkflow(
     );
   }
 
-  const token = githubToken();
+  const token = await githubToken();
   if (!token) {
     throw new Error("GitHub workflow dispatch token is not configured.");
   }

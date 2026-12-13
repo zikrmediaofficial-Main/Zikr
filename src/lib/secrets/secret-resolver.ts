@@ -5,60 +5,89 @@
  * same way they import the Supabase REST helper. The rule is one line: a value
  * stored in the vault wins, the environment is the fallback, and a value that
  * cannot be decrypted falls back silently so the app still starts.
+ *
+ * The master key comes from master-key.ts, which knows both sources: the host
+ * environment and the sealed copy in the database. That is what keeps the store
+ * readable after the site moves host.
  */
-import { VAULT_KEY_ENV, decryptSecret, isVaultKeyConfigured, parseVaultKey } from "@/lib/secrets/secret-crypto";
+import { VAULT_KEY_ENV, decryptSecret, isVaultKeyConfigured } from "./secret-crypto";
+import { envValue } from "./env-value";
+import { resolveMasterKey } from "./master-key";
+import { vaultRest } from "./vault-rest";
+
+export { envValue };
+export { vaultReady } from "./master-key";
 
 const TABLE = "admin_secrets";
 const CACHE_TTL_MS = 60_000;
-const REQUEST_TIMEOUT_MS = 8_000;
 
 export type ResolvedSecret = { value: string; source: "stored" | "environment" };
 
 const cache = new Map<string, { resolved: ResolvedSecret | null; at: number }>();
 
-export function envValue(name: string): string | null {
-  const raw = process.env[name];
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed : null;
+/** True when a master key exists, in the host environment or as the sealed copy. */
+export async function vaultAvailable(): Promise<boolean> {
+  return (await resolveMasterKey()).key !== null;
 }
 
+/**
+ * The synchronous form answers only the environment question. It stays for the
+ * callers that render a status line before awaiting anything; anything that
+ * writes or reads a value uses vaultAvailable().
+ */
 export function vaultKeyPresent(): boolean {
   return isVaultKeyConfigured(envValue(VAULT_KEY_ENV));
 }
 
-function vaultBase(): { url: string; key: string } | null {
-  const url = (envValue("SUPABASE_URL") ?? envValue("NEXT_PUBLIC_SUPABASE_URL") ?? "")
-    .replace(/\/rest\/v1\/?$/, "")
-    .replace(/\/$/, "");
-  const key = envValue("SUPABASE_SERVICE_ROLE_KEY");
-  if (!url || !key) return null;
-  return { url, key };
-}
-
 /** Read one stored value straight from the vault table. Null when absent or unreadable. */
 export async function readStoredSecret(key: string): Promise<string | null> {
-  const keyBytes = parseVaultKey(envValue(VAULT_KEY_ENV));
-  if (!keyBytes) return null;
-  const base = vaultBase();
-  if (!base) return null;
+  const master = await resolveMasterKey();
+  if (!master.key) return null;
   try {
-    const response = await fetch(
-      `${base.url}/rest/v1/${TABLE}?select=ciphertext,iv&key=eq.${encodeURIComponent(key)}&limit=1`,
-      {
-        headers: { apikey: base.key, Authorization: `Bearer ${base.key}` },
-        cache: "no-store",
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      },
+    const response = await vaultRest(
+      `${TABLE}?select=ciphertext,iv&key=eq.${encodeURIComponent(key)}&limit=1`,
+      {},
+      8_000,
     );
     if (!response.ok) return null;
     const rows = (await response.json()) as { ciphertext: string; iv: string }[];
     const row = rows[0];
     if (!row) return null;
-    return await decryptSecret({ ciphertext: row.ciphertext, iv: row.iv, algorithm: "AES-256-GCM" }, keyBytes);
+    return await decryptSecret({ ciphertext: row.ciphertext, iv: row.iv, algorithm: "AES-256-GCM" }, master.key);
   } catch {
     return null;
   }
+}
+
+/**
+ * Every stored value, decrypted in one pass.
+ *
+ * Only the plaintext export uses this: it needs the whole store at once, and a
+ * request per key would be both slow and noisy. A row that will not decrypt is
+ * left out rather than exported as a broken line.
+ */
+export async function readAllStoredSecrets(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const master = await resolveMasterKey();
+  if (!master.key) return out;
+  try {
+    const response = await vaultRest(`${TABLE}?select=key,ciphertext,iv`, {}, 15_000);
+    if (!response.ok) return out;
+    const rows = (await response.json()) as { key: string; ciphertext: string; iv: string }[];
+    for (const row of rows) {
+      try {
+        out.set(
+          row.key,
+          await decryptSecret({ ciphertext: row.ciphertext, iv: row.iv, algorithm: "AES-256-GCM" }, master.key),
+        );
+      } catch {
+        // Skip it: a value we cannot open is not a value to hand over.
+      }
+    }
+  } catch {
+    return out;
+  }
+  return out;
 }
 
 export async function resolveSecret(key: string): Promise<ResolvedSecret | null> {
@@ -66,10 +95,8 @@ export async function resolveSecret(key: string): Promise<ResolvedSecret | null>
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.resolved;
 
   let resolved: ResolvedSecret | null = null;
-  if (vaultKeyPresent()) {
-    const stored = await readStoredSecret(key);
-    if (stored !== null) resolved = { value: stored, source: "stored" };
-  }
+  const stored = await readStoredSecret(key);
+  if (stored !== null) resolved = { value: stored, source: "stored" };
   if (!resolved) {
     const fromEnv = envValue(key);
     if (fromEnv) resolved = { value: fromEnv, source: "environment" };
