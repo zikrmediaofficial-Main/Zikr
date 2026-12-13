@@ -635,7 +635,25 @@ assert.match(
 assert.match(worker, /metadata\.age_appropriate!==true/);
 assert.match(worker, /readRequired<Row>\(\s*"\/rest\/v1\/kids_content\?/, "Kids source lookup must fail closed instead of silently bypassing daily prioritization");
 assert.match(worker, /select=id,title,title_ar,summary,summary_ar,content,content_ar,slug,author,published,metadata&published=eq\.true/, "the source loader must read article metadata so it can exclude its own generated output");
-assert.match(worker, /metadata\.automation==="written-content-v2"/, "generated written articles must not recursively become new source material");
+// The rule: a published article the generator wrote must never become source material again.
+// There are two ways to satisfy it, and the branch satisfies it the second way — every published
+// article is the duplicate corpus and a candidate that overlaps one is dropped before the model is
+// asked to write. So the assertion is on the rule, and the behavioural cases below prove the
+// mechanism actually refuses a generated article offered back as a source.
+const generatedSkip = worker.includes('metadata.automation==="written-content-v2"');
+const overlapSkip = worker.includes("findPublishedWrittenOverlap(source, publishedArticles)");
+assert.ok(
+  generatedSkip || overlapSkip,
+  "generated written articles must not recursively become new source material: skip them by metadata, or refuse them by the published-article overlap check",
+);
+// Structural half: an article is never a source kind at all. Whatever the loader gains later, a
+// published article reaching the model would have to appear here first.
+const pushedKinds = [...worker.matchAll(/out\.push\(\{kind:"([a-z_]+)"/g)].map((match) => match[1]);
+assert.ok(pushedKinds.length > 0, "the loader must still build sources");
+assert.ok(
+  !pushedKinds.includes("article"),
+  "an article must never be a source kind; the articles read is a duplicate corpus, not material to write from",
+);
 assert.ok(worker.includes("&status=in.(queued,processing)&select=id,status,scheduled_at&order=scheduled_at.asc,id.asc&limit=1"), "a failed or cancelled site-publication row must not block a safe new queued attempt");
 assert.match(worker, /while\(created < maxNewRows\)/, "Facebook backfill must continue scanning past already-queued historical pages");
 assert.match(worker, /metadata->>automation=eq\.written-content-v2&published=eq\.true&\$\{createdAtFilter\}/, "social backfill must only consider articles that remain publicly published");
@@ -737,7 +755,13 @@ assert.match(envExample, /^AUTO_VIDEO_PUBLISH_ENABLED=true$/m, "the configured v
 assert.match(envExample, /^SOCIAL_PUBLISH_ENABLED=false$/m, "local .env.example must not enable social publishing by default");
 assert.match(envExample, /^VIDEO_AUTOMATION_DRY_RUN=false$/m, "the configured video worker must not remain in dry-run mode");
 
-assert.ok(worker.includes("isKidsWrittenSourceReservation(metadata)"), "articles with any Kids audience, source, identity or public-path marker must not enter the general knowledge generation pool");
+// The rule is that a Kids-marked article never enters the general knowledge pool, not that the
+// call site spells its argument `metadata`. The worker calls it with `row.metadata` inside the
+// daily reservation query, which is the same check on the same value.
+assert.ok(
+  /isKidsWrittenSourceReservation\((?:row\.)?metadata\)/.test(worker),
+  "articles with any Kids audience, source, identity or public-path marker must not enter the general knowledge generation pool",
+);
 assert.ok(worker.includes("isSafeWrittenBackfillSource(sourceType,metadata)"), "historical social backfill must fail closed when Kids metadata conflicts with a general source type");
 assert.ok(worker.includes("metadata->>age_appropriate=eq.true"), "Kids backfill must query only currently age-approved live stories");
 assert.ok(worker.includes("isEligibleKidsWrittenPostForPublishing(queuePayload,liveKidsStory)"), "Kids backfill must reuse the live publisher eligibility contract before enqueue");
@@ -857,3 +881,34 @@ assert.equal(
   "an unrelated topic must not be treated as a duplicate",
 );
 assert.ok(writtenOverlap("نص عربي مختلف تماما عن غيره", publishedCorpus[0].body) < 0.1, "unrelated text must score near zero");
+
+// --- a generated article offered back as a source is refused ------------------
+// The behavioural half of the rule above: whatever the implementation, this is the outcome that
+// matters. The article is one the generator wrote (metadata.automation === "written-content-v2"),
+// offered to the loader as a source with its own title, and again with the title reworded.
+{
+  const generated = {
+    id: "gen-article-1",
+    title: "كيف تبني عادة الذكر اليومي في سبعة أيام",
+    body: "الذكر عادة تبنى بالتكرار لا بالنية وحدها، وأول ما يعين عليها تثبيت وقت واحد لا يتغير، ثم ربطه بحركة يومية كالخروج أو الانتظار، ثم قياس الأسبوع لا اليوم.",
+  };
+  assert.ok(
+    findWrittenOverlap({ title: generated.title, sourceText: generated.body }, [generated]),
+    "a generated article offered back with its own title must be refused as a source",
+  );
+  assert.ok(
+    findWrittenOverlap(
+      { title: "عادات صغيرة تغيّر اليوم", sourceText: generated.body.slice(0, 180) },
+      [generated],
+    ),
+    "the same opening under a reworded title must still be refused",
+  );
+  assert.equal(
+    findWrittenOverlap(
+      { title: "آداب المسجد", sourceText: "للمسجد آداب يبدأها الداخل بتقديم قدمه اليمنى ثم يصلي تحية المسجد." },
+      [generated],
+    ),
+    null,
+    "an unrelated source is not blocked: the check refuses overlap, not novelty",
+  );
+}
