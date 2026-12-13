@@ -91,3 +91,31 @@ await assert.rejects(
 );
 
 console.log("video-caption-probe: ok");
+
+// The end card is where the three masters were unreadable, and the poster is
+// frame 0, so the gate has to score the last card too.
+{
+  const { endCardTime, assertEndCardHasText } = await import("../../src/features/videos/services/caption-render-probe");
+  const withEndCard = [
+    "[Script Info]",
+    "[V4+ Styles]",
+    "Style: Verse,Noto Naskh Arabic,72",
+    "",
+    "[Events]",
+    "Dialogue: 0,0:00:00.00,0:00:05.00,Verse,,0,0,0,,verse line",
+    "Dialogue: 0,0:00:23.80,0:00:30.00,EndCard,,0,0,0,,end card line",
+    "Dialogue: 0,0:00:24.60,0:00:30.00,EndCard,,0,0,0,,second end card line",
+  ].join("\n");
+  assert.equal(endCardTime(withEndCard), 24.6, "latest end card start wins");
+  assert.equal(endCardTime("[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Verse,,0,0,0,,x"), null, "no end card, no time");
+
+  const badEndCard = { width: bad.width, height: bad.height, gray: bad.gray };
+  assert.throws(() => assertEndCardHasText(badEndCard, 24.7), /boxes instead of Arabic/);
+
+  const empty = { width: 400, height: 300, gray: new Uint8Array(400 * 300).fill(20) };
+  assert.throws(() => assertEndCardHasText(empty, 24.7), /carries no text/);
+
+  const real = assertEndCardHasText({ width: good.width, height: good.height, gray: good.gray }, 24.7);
+  assert.ok(real.textComponents >= 15, "a real text frame has hundreds of glyph marks: " + real.textComponents);
+  console.log("end card probe: ok — " + real.textComponents + " glyph marks on the good frame");
+}

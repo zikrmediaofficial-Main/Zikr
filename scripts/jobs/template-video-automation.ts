@@ -84,7 +84,7 @@ import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type Tex
 import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
 import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
 import { PNG } from "pngjs";
-import { assertCaptionRendersArabic, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
+import { assertCaptionRendersArabic, assertEndCardHasText, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -2504,6 +2504,40 @@ async function assertPlayableOutput(outputPath: string, expectedWidth: number, e
   return duration;
 }
 
+/**
+ * Score the end card of the finished master, not the poster.
+ *
+ * The poster is frame 0, and the three unreadable masters were unreadable at 24.7
+ * seconds: every check that looked at the poster was green. This extracts the frame
+ * the end card occupies and requires text that is not boxes.
+ */
+async function assertEndCardReadable(
+  videoPath: string,
+  assPath: string,
+  durationSeconds: number,
+  width: number,
+  height: number,
+  temp: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const ass = await readFile(assPath, "utf8");
+  const start = endCardTime(ass);
+  const at = start === null ? Math.max(0.1, durationSeconds - 0.6) : Math.min(start + 0.2, Math.max(0.1, durationSeconds - 0.2));
+  const rawPath = path.join(temp, "end-card.gray");
+  await execFileAsync(
+    "ffmpeg",
+    ["-v", "error", "-y", "-ss", at.toFixed(2), "-i", videoPath, "-frames:v", "1",
+     "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
+    { maxBuffer: 8 * 1024 * 1024, signal },
+  );
+  const bytes = new Uint8Array(await readFile(rawPath));
+  const expected = width * height;
+  if (bytes.length < expected) {
+    throw new Error("end card frame at " + at.toFixed(1) + "s came back short: " + bytes.length + " of " + expected + " bytes.");
+  }
+  assertEndCardHasText({ width, height, gray: bytes.subarray(0, expected) }, at);
+}
+
 async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
   const { stderr } = await execFileAsync("ffmpeg", [
     "-hide_banner", "-i", pathname, "-vn", "-af", "volumedetect", "-f", "null", "-",
@@ -3208,6 +3242,7 @@ const assPath = temp + "/captions.ass";
     await execFileAsync("ffmpeg", args, { maxBuffer: 4 * 1024 * 1024, signal });
     const renderedDurationSeconds = await assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal);
     await assertAudibleAudio(outputPath, signal);
+    await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
     throwIfVideoLeaseAborted(signal);
     const renderDurationMs = Date.now() - renderStartedAt;
 

@@ -1,4 +1,4 @@
-import { scorePosterGlyphs, type PosterGlyphReport } from "./poster-glyph-gate";
+import { countTextComponents, scorePosterGlyphs, type PosterGlyphReport, type PosterFrame } from "./poster-glyph-gate";
 
 /**
  * Does this render actually put Arabic glyphs on the frame?
@@ -85,4 +85,48 @@ export function assertCaptionRendersArabic(result: ProbeResult, fontDir: string)
         fontDir + ", so the probe proves nothing about the Arabic. Check the filter before trusting it.",
     );
   }
+}
+
+/** Start of the end card in a generated ASS, in seconds, or null if it has none. */
+export function endCardTime(assSource: string): number | null {
+  const eventsAt = assSource.indexOf("[Events]");
+  if (eventsAt < 0) return null;
+  let latest: number | null = null;
+  for (const line of assSource.slice(eventsAt).split("\n")) {
+    if (!line.startsWith("Dialogue:")) continue;
+    const fields = line.slice("Dialogue:".length).split(",");
+    if (fields.length < 10) continue;
+    const style = (fields[3] ?? "").trim().toLowerCase();
+    if (style !== "endcard") continue;
+    const stamp = (fields[1] ?? "").trim();
+    const m = stamp.match(/^(\d+):(\d{2}):(\d{2})(?:\.(\d+))?$/);
+    if (!m) continue;
+    const seconds = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + (m[4] ? Number("0." + m[4]) : 0);
+    if (latest === null || seconds > latest) latest = seconds;
+  }
+  return latest;
+}
+
+/**
+ * The end card is where this went wrong: the poster is frame 0, so a gate that
+ * scores the poster was green while the last card of the master was boxes. This
+ * takes the frame the end card actually occupies and requires both that it is not
+ * boxes and that it carries text at all.
+ */
+export function assertEndCardHasText(frame: PosterFrame, atSeconds: number): { report: PosterGlyphReport; textComponents: number } {
+  const report = scorePosterGlyphs(frame);
+  const textComponents = countTextComponents(frame);
+  if (report.tofu) {
+    throw new Error(
+      "end card at " + atSeconds.toFixed(1) + "s rendered boxes instead of Arabic (" + report.boxRow +
+        " identical boxes on one line, " + report.lineShare + " of it); refusing to publish an unreadable master.",
+    );
+  }
+  if (textComponents < 15) {
+    throw new Error(
+      "end card at " + atSeconds.toFixed(1) + "s carries no text (" + textComponents +
+        " glyph-sized marks); the master would publish with an empty end card.",
+    );
+  }
+  return { report, textComponents };
 }

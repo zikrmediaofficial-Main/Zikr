@@ -129,3 +129,31 @@ export function scorePosterGlyphs(frame: PosterFrame): PosterGlyphReport {
     tofu: boxRow >= POSTER_TOFU_MIN_ROW && lineShare >= POSTER_TOFU_MIN_LINE_SHARE,
   };
 }
+
+/**
+ * Glyph-sized connected components in a frame. Text produces hundreds of small
+ * marks; a panel border, a divider line or a bare background produces a handful.
+ * Used to prove that a frame which should carry a line of text actually does,
+ * which a notdef check alone cannot do: a blank frame has no boxes either.
+ */
+export function countTextComponents(frame: PosterFrame): number {
+  const { width, height, gray } = frame;
+  if (width < 32 || height < 32) return 0;
+  const mask = new Uint8Array(width * height);
+  const rowSample = new Array<number>(width);
+  for (let y = 0; y < height; y += 1) {
+    const base = y * width;
+    for (let x = 0; x < width; x += 1) rowSample[x] = gray[base + x];
+    rowSample.sort((a, b) => a - b);
+    const threshold = rowSample[Math.floor(width * 0.6)] + 22;
+    for (let x = 0; x < width; x += 1) {
+      if (gray[base + x] > threshold) mask[base + x] = 1;
+    }
+  }
+  return components(mask, width, height, 15, 3000).filter((c) => {
+    if (c.w < 4 || c.h < 4) return false;
+    if (c.w > 120 || c.h > 120) return false; // a border or a divider, not a letter
+    const aspect = c.w / c.h;
+    return aspect >= 0.12 && aspect <= 8;
+  }).length;
+}
