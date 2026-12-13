@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/build-content-bundles.mjs && node scripts/verify-server-fs-imports.mjs && tsx scripts/generate-omnis-import-graph.ts && node scripts/generate-db-inventory.mjs && node scripts/verify-offline-content.mjs && node scripts/verify-lesson-quiz.mjs && node scripts/ensure-ffmpeg.mjs && node scripts/verify-ios-associated-domain.mjs",
+    "prebuild": "node scripts/build-content-bundles.mjs && node scripts/build-tiyar-feed.mjs --check && node scripts/verify-server-fs-imports.mjs && tsx scripts/generate-omnis-import-graph.ts && node scripts/generate-db-inventory.mjs && node scripts/verify-offline-content.mjs && node scripts/verify-lesson-quiz.mjs && node scripts/ensure-ffmpeg.mjs && node scripts/verify-ios-associated-domain.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "check": "tsc --noEmit",
@@ -33,6 +33,8 @@
     "supabase:migrations:duplicates:check": "node scripts/verify-migration-duplicates.mjs",
     "supabase:migrations:replay": "SIMULATE_LEGACY=1 node scripts/validate-migrations.mjs",
     "routes:check": "node scripts/verify-platform-routes.mjs",
+    "feed:build": "node scripts/build-tiyar-feed.mjs",
+    "feed:drift:check": "node scripts/build-tiyar-feed.mjs --check",
     "adsense:check": "node scripts/verify-adsense-readiness.mjs && node scripts/verify-article-sources.mjs",
     "search-console:check": "node scripts/verify-google-search-console.mjs",
     "hygiene:check": "node scripts/verify-hygiene.mjs",

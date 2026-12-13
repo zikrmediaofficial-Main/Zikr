@@ -32,6 +32,12 @@ type Base = {
   matn?: string;
   /** The chain of transmission, shown whole behind a disclosure. */
   isnad?: string;
+  /**
+   * The ayah's number within its surah, taken from the record the text came from, never
+   * parsed out of the id. The rosette prints it, and a rosette with the wrong number in it
+   * is a reference error of exactly the kind this card was fixed for.
+   */
+  ayahNumber?: number;
 };
 
 export type FeedItem =

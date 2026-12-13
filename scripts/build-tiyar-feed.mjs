@@ -45,6 +45,7 @@ const ayahCards = AYAH_REFS.map(([s, a]) => {
     family: "word",
     text: clean(row.text_uthmani || row.text_ar),
     textEn: row.text_en ? clean(row.text_en) : undefined,
+    ayahNumber: row.ayah_number,
     title: `سورة ${surahName(s)}`,
     source: `${surahName(s)} · الآية ${a}`,
     sourceEn: `${surahNameEn(s)} · verse ${a}`,
@@ -65,7 +66,11 @@ const duaCards = duas
     title: clean(d.title_ar),
     titleEn: d.title_en,
     source: clean(d.source_ar || "دعاء من مجموعة ذكر"),
-    sourceEn: "Dua from the Zikr collection",
+    // The record carries its own English source line, and it is the same claim the Arabic
+    // makes: "Composed by the ZIKR team. Not a transmitted text." for the compositions,
+    // "Jami` at-Tirmidhi 2140" and "Quran 25:74." for the two transmitted ones. A single
+    // hardcoded English line stripped the source off a transmitted dua on the English mirror.
+    sourceEn: clean(d.source_en || "Dua from the Zikr collection"),
     href: `/duas/${d.slug}`,
   }));
 
@@ -353,11 +358,62 @@ for (const family of Object.keys(queues)) {
   while (cursor[family] < queues[family].length) feed.push(queues[family][cursor[family]++]);
 }
 
+const TARGET = join(ROOT, "src/features/tiyar/feed.generated.json");
+const generatedFrom = "public/offline-content/v1 (ayahs, surahs, duas, hadith, hadith_books, stories, battles)";
+
+/**
+ * The committed feed is a snapshot, so a content correction made after the last
+ * regeneration never reaches the page and nobody notices: five cards shipped with a
+ * dua attributed to us that the corpus already gives a source. `--check` rebuilds the
+ * feed in memory and compares it to the committed file, so a stale snapshot is a red
+ * build rather than a quiet lie. `generatedAt` is excluded because it is a timestamp.
+ */
+if (process.argv.includes("--check")) {
+  const committed = JSON.parse(readFileSync(TARGET, "utf8"));
+  const before = Array.isArray(committed.items) ? committed.items : [];
+  const problems = [];
+
+  if (before.length !== feed.length) {
+    problems.push(`card count: committed ${before.length}, built ${feed.length}`);
+  }
+  const orderBefore = before.map((item) => item.id).join(",");
+  const orderAfter = feed.map((item) => item.id).join(",");
+  if (orderBefore !== orderAfter) problems.push("card order differs");
+
+  for (const item of feed) {
+    const old = before.find((candidate) => candidate.id === item.id);
+    if (!old) {
+      problems.push(`${item.id}: built but missing from the committed feed`);
+      continue;
+    }
+    for (const field of new Set([...Object.keys(old), ...Object.keys(item)])) {
+      if (JSON.stringify(old[field]) === JSON.stringify(item[field])) continue;
+      problems.push(`${item.id}: ${field} differs`);
+    }
+  }
+  for (const old of before) {
+    if (!feed.some((item) => item.id === old.id)) {
+      problems.push(`${old.id}: in the committed feed, no longer produced`);
+    }
+  }
+
+  if (problems.length) {
+    console.error(
+      `feed drift: the committed feed no longer matches the content it is built from (${problems.length} difference${problems.length === 1 ? "" : "s"})`,
+    );
+    for (const problem of problems) console.error(`  ${problem}`);
+    console.error("Run `node scripts/build-tiyar-feed.mjs`, then re-read every card the diff touches.");
+    process.exit(1);
+  }
+  console.log(`feed drift: none (${feed.length} cards match the content)`);
+  process.exit(0);
+}
+
 const out = {
-  generatedFrom: "public/offline-content/v1 (ayahs, surahs, duas, hadith, hadith_books, stories, battles)",
+  generatedFrom,
   generatedAt: new Date().toISOString(),
   name: "تيار الذكر",
   items: feed,
 };
-writeFileSync(join(ROOT, "src/features/tiyar/feed.generated.json"), JSON.stringify(out, null, 2) + "\n");
+writeFileSync(TARGET, JSON.stringify(out, null, 2) + "\n");
 console.log(`wrote ${feed.length} cards`, feed.map((f) => f.kind).join(","));
