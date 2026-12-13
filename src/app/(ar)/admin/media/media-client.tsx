@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
-import { AdminCard } from "@/features/admin/components/ui/admin-card";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
@@ -213,14 +213,13 @@ export default function AdminMediaPage() {
 
       <PurgeGeneratedVideosControl onCompleted={load} />
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5"><p className="text-xs text-ink-faint">إجمالي الأصول</p><p className="mt-2 text-3xl font-bold text-brand-cream">{totalCount ?? "غير متاح"}</p></div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5"><p className="text-xs text-ink-faint">حقوق تحتاج مراجعة ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-amber-200">{pendingRights}</p></div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5"><p className="text-xs text-ink-faint">منشور ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-emerald-200">{published}</p></div>
-      </section>
+      <AdminCardGrid columns={3}>
+        <AdminCard><p className="text-xs text-ink-faint">إجمالي الأصول</p><p className="mt-2 text-3xl font-bold text-brand-cream">{totalCount ?? "غير متاح"}</p></AdminCard>
+        <AdminCard><p className="text-xs text-ink-faint">حقوق تحتاج مراجعة ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-amber-200">{pendingRights}</p></AdminCard>
+        <AdminCard><p className="text-xs text-ink-faint">منشور ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-emerald-200">{published}</p></AdminCard>
+      </AdminCardGrid>
 
-      <section className="rounded-2xl border border-brand-gold/15 bg-black/20 p-5 space-y-4">
-        <h2 className="text-lg font-bold text-brand-gold">رفع أصل جديد</h2>
+      <AdminCard title="رفع أصل جديد" className="space-y-4">
         <div className="grid gap-3 md:grid-cols-2">
           <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="عنوان الأصل" className="rounded-xl border border-brand-gold/15 bg-black/30 p-3 text-brand-cream" />
           <input value={altText} maxLength={500} onChange={(e) => setAltText(e.target.value)} placeholder="النص البديل بالعربية" className="rounded-xl border border-brand-gold/15 bg-black/30 p-3 text-brand-cream" />
@@ -230,7 +229,7 @@ export default function AdminMediaPage() {
           <input id="media-file" type="file" accept={MEDIA_IMAGE_ACCEPT} onChange={(e) => selectFile(e.target.files?.[0] ?? null, e.currentTarget)} className="rounded-xl border border-brand-gold/15 bg-black/30 p-2 text-xs text-brand-cream" />
         </div>
         <Button variant="primary" disabled={busy || !file} onClick={() => void upload()}>{busy ? "جاري التنفيذ..." : "رفع وتسجيل الأصل"}</Button>
-      </section>
+      </AdminCard>
 
       <p className="text-xs text-ink-faint">يعرض الجدول أحدث 300 أصل؛ إجمالي العدد أعلاه محسوب من قاعدة البيانات. مؤشرا الحقوق وحالة النشر محسوبان على هذه الـ300 فقط.</p>
 
