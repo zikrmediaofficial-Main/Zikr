@@ -36,6 +36,10 @@ const SECTION_TYPE_LABELS: Record<string, string> = {
   teachings: "الدروس والعبر",
   context: "السياق",
   legacy: "ملاحظات ومراجع",
+  death: "الوفاة",
+  virtues: "الفضائل والمناقب",
+  weak_reports: "روايات ضعيفة",
+  contested: "موضع خلاف",
 };
 
 export async function generateStaticParams() {
