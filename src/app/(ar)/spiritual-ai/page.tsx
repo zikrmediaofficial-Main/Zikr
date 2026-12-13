@@ -1,6 +1,8 @@
 'use client';
 
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { LaylReplyContext } from '@/features/spiritual-ai/private-items/reply-context';
+import { LaylPrivatePanel } from '@/features/spiritual-ai/private-items/panel';
 import Image from 'next/image';
 import { Container } from '@/components/ui/container';
 import { Button } from '@/components/ui/button';
@@ -445,6 +447,9 @@ export default function SpiritualAIPage() {
               )}
             </div>
           )}
+
+          <LaylReplyContext locale={locale} />
+          <LaylPrivatePanel locale={locale} />
 
           {/* Empty state */}
           {messages.length === 0 && (

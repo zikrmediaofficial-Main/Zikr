@@ -1,3 +1,5 @@
+import { AuthStateProvider } from "./auth-state-provider";
+import { LaylShelf } from "@/features/spiritual-ai/private-items/shelf";
 import dynamic from 'next/dynamic';
 import { Footer } from './footer';
 import { Navbar } from './navbar';
@@ -49,32 +51,35 @@ export async function SiteShell({
 
   return (
     <LanguageProvider initialLocale={initialLocale}>
-      <ShellFrame>
-        <a
-          href="#main-content"
-          className="sr-only z-[100] rounded-md bg-background px-4 py-3 text-foreground focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:outline-none focus:ring-2 focus:ring-primary"
-        >
-          {initialLocale === 'ar' ? 'تخطي إلى المحتوى' : 'Skip to content'}
-        </a>
-        <Navbar locale={initialLocale} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} labelOverrides={labelOverrides} />
-        <main id="main-content" tabIndex={-1}>
-          {children}
-          <EditorialBlocks locale={initialLocale} />
-        </main>
-        <Footer socialLinks={{
-          facebookPageUrl: socialSettings?.facebookPageUrl,
-          youtubeChannelUrl: socialSettings?.youtubeChannelUrl,
-          instagramUrl: socialSettings?.instagramUrl,
-          twitterUrl: socialSettings?.twitterUrl,
-          xUrl: socialSettings?.xUrl,
-        }} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} />
-        {/* Non-critical client integrations stay code-split from the shell. */}
-        <NotificationPermissionBanner />
-        <InAppHidden>
-          <InstallPrompt />
-        </InAppHidden>
-        <OfflineIndicator />
-      </ShellFrame>
+      <AuthStateProvider>
+        <ShellFrame>
+          <a
+            href="#main-content"
+            className="sr-only z-[100] rounded-md bg-background px-4 py-3 text-foreground focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:outline-none focus:ring-2 focus:ring-primary"
+          >
+            {initialLocale === 'ar' ? 'تخطي إلى المحتوى' : 'Skip to content'}
+          </a>
+          <Navbar locale={initialLocale} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} labelOverrides={labelOverrides} />
+          <main id="main-content" tabIndex={-1}>
+            {children}
+            <EditorialBlocks locale={initialLocale} />
+          </main>
+          <Footer socialLinks={{
+            facebookPageUrl: socialSettings?.facebookPageUrl,
+            youtubeChannelUrl: socialSettings?.youtubeChannelUrl,
+            instagramUrl: socialSettings?.instagramUrl,
+            twitterUrl: socialSettings?.twitterUrl,
+            xUrl: socialSettings?.xUrl,
+          }} hiddenHrefs={hiddenHrefs} sectionOrder={sectionOrder} />
+          {/* Non-critical client integrations stay code-split from the shell. */}
+          <NotificationPermissionBanner />
+          <InAppHidden>
+            <InstallPrompt />
+          </InAppHidden>
+          <OfflineIndicator />
+          <LaylShelf locale={initialLocale} />
+        </ShellFrame>
+      </AuthStateProvider>
     </LanguageProvider>
   );
 }
