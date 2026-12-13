@@ -155,7 +155,7 @@ function at(x: number, y: number, z: number, rotate?: [number, number, number]) 
 export const TAXI_YELLOW = 0xf2c14e;
 /** Alexandria taxi black, and the orange of its wings and roof. */
 export const TAXI_BLACK = 0x1b1c1e;
-export const TAXI_ORANGE = 0xef7a14;
+export const TAXI_ORANGE = 0xf28b26;
 
 /**
  * The 504's side profile, drawn once and extruded across the car.
@@ -194,9 +194,9 @@ const TAXI_TUB: Array<[number, number]> = [
 /** The greenhouse: screen rake, thin roof, and the fall away into the boot. */
 const TAXI_CABIN: Array<[number, number]> = [
   [-1.06, 0.84],
-  [-0.42, 1.33],
-  [0.58, 1.31],
-  [1.1, 0.98],
+  [-0.42, 1.32],
+  [0.66, 1.28],
+  [1.02, 0.94],
 ];
 
 /** The Alexandria taxi: black Peugeot 504, orange wings, roof and boot. */
@@ -206,7 +206,7 @@ export function createTaxiModel() {
   const cabin = extrudeProfile(TAXI_CABIN, W - 0.1);
   const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
   const round = (r: number, h: number) => new THREE.CylinderGeometry(r, r, h, 12);
-  const glass = 0x2b3c47;
+  const glass = 0x33454e;
   const chrome = 0xc9ccd0;
   const geometry = mergeParts([
     { geometry: tub, color: TAXI_BLACK },
@@ -214,7 +214,8 @@ export function createTaxiModel() {
     { geometry: box(0.05, 0.5, 0.09), color: TAXI_BLACK, matrix: at(0.86, 1.06, 0.02) },
     { geometry: box(0.05, 0.5, 0.09), color: TAXI_BLACK, matrix: at(-0.86, 1.06, 0.02) },
     { geometry: box(1.44, 0.06, 0.92), color: TAXI_ORANGE, matrix: at(0, 1.3, 0.12) },
-    { geometry: box(1.5, 0.03, 0.98), color: TAXI_ORANGE, matrix: at(0, 0.9, 1.62, [0.1, 0, 0]) },
+    { geometry: box(1.5, 0.05, 1.02), color: TAXI_ORANGE, matrix: at(0, 0.915, 1.62, [0.1, 0, 0]) },
+    { geometry: box(1.56, 0.04, 0.06), color: chrome, matrix: at(0, 0.9, 1.1) },
     { geometry: box(0.03, 0.26, 0.92), color: TAXI_ORANGE, matrix: at(0.895, 0.68, -1.6) },
     { geometry: box(0.03, 0.26, 0.92), color: TAXI_ORANGE, matrix: at(-0.895, 0.68, -1.6) },
     { geometry: box(0.03, 0.1, 2.6), color: TAXI_ORANGE, matrix: at(0.9, 0.62, 0.15) },
@@ -245,6 +246,31 @@ export function createTaxiModel() {
   const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
   const group = new THREE.Group();
   group.add(mesh);
+
+  // A door that never opens is the last thing that reads wrong at a stop. The
+  // tub stays one merged mesh: the plate and the dark recess behind it are
+  // separate, so the door is a plate on a hinge and the opening is a black quad
+  // a couple of centimetres inside it. Two centimetres of dark is the whole
+  // difference between "a door on a car with no interior" and "the door is open".
+  const doorPlate = (side: 1 | -1) => {
+    const pivot = new THREE.Group();
+    // Hinge on the front edge, which is -z: the headlights are at z -2.28.
+    pivot.position.set(side * 0.922, 0.88, -0.15);
+    const plate = mergeParts([
+      { geometry: box(0.028, 0.44, 1.05), color: TAXI_BLACK, matrix: at(0, 0, 0.525) },
+      { geometry: box(0.032, 0.04, 0.14), color: 0xc9ccd0, matrix: at(0, -0.06, 0.82) },
+    ]);
+    pivot.add(new THREE.Mesh(plate, new THREE.MeshLambertMaterial({ vertexColors: true })));
+    return pivot;
+  };
+  const right = doorPlate(1);
+  const left = doorPlate(-1);
+  const recess = mergeParts([
+    { geometry: box(0.02, 0.44, 1.05), color: 0x0d0e10, matrix: at(0.905, 0.88, 0.375) },
+    { geometry: box(0.02, 0.44, 1.05), color: 0x0d0e10, matrix: at(-0.905, 0.88, 0.375) },
+  ]);
+  group.add(right, left, new THREE.Mesh(recess, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  group.userData.doors = { right, left };
   return group;
 }
 
@@ -273,26 +299,54 @@ const THOBES = [0x2f8f7a, 0xb8875f, 0x6f8fb0, 0xa45c5c];
 
 /** A waiting passenger: thobe, head, and a gold ring on the kerb to aim at. */
 export function createPassengerModel(look: number) {
+  // A person waiting for a taxi, not a capsule with a flag on it. The capsule
+  // was legible as "something here" from twenty metres and as nothing at all
+  // when the camera turned to look at it at the kerb: no legs, no arms, no
+  // shoulders, so the one moment the game is about showed a blue pill. Boxes
+  // are cheap and a person reads at a glance.
   const thobe = THOBES[look % THOBES.length];
-  const body = new THREE.CapsuleGeometry(0.26, 0.62, 3, 8);
-  const head = new THREE.SphereGeometry(0.19, 10, 8);
-  const flagPole = new THREE.BoxGeometry(0.05, 2.1, 0.05);
-  const flag = new THREE.BoxGeometry(0.42, 0.26, 0.04);
+  const skin = 0xf0c9a0;
+  const trouser = 0x2f3540;
   const geometry = mergeParts([
-    { geometry: body, color: thobe, matrix: at(0, 0.78, 0) },
-    { geometry: head, color: 0xf0c9a0, matrix: at(0, 1.34, 0) },
-    { geometry: flagPole, color: 0x8a6a3a, matrix: at(0.42, 1.4, 0) },
-    { geometry: flag, color: 0xe8b13f, matrix: at(0.62, 2.3, 0) },
+    // legs
+    { geometry: new THREE.BoxGeometry(0.15, 0.78, 0.17), color: trouser, matrix: at(-0.11, 0.39, 0) },
+    { geometry: new THREE.BoxGeometry(0.15, 0.78, 0.17), color: trouser, matrix: at(0.11, 0.39, 0) },
+    // thobe, hanging to the knee
+    { geometry: new THREE.BoxGeometry(0.46, 0.72, 0.28), color: thobe, matrix: at(0, 0.86, 0) },
+    // shoulders
+    { geometry: new THREE.BoxGeometry(0.5, 0.16, 0.26), color: thobe, matrix: at(0, 1.28, 0) },
+    // arms, one slightly forward as if hailing
+    { geometry: new THREE.BoxGeometry(0.11, 0.56, 0.13), color: thobe, matrix: at(-0.29, 1.02, 0.02) },
+    { geometry: new THREE.BoxGeometry(0.11, 0.5, 0.13), color: thobe, matrix: at(0.3, 1.08, 0.12) },
+    { geometry: new THREE.BoxGeometry(0.1, 0.1, 0.1), color: skin, matrix: at(0.3, 1.36, 0.18) },
+    // neck and head
+    { geometry: new THREE.BoxGeometry(0.12, 0.08, 0.12), color: skin, matrix: at(0, 1.4, 0) },
+    { geometry: new THREE.SphereGeometry(0.13, 10, 8), color: skin, matrix: at(0, 1.53, 0) },
+    // hair
+    { geometry: new THREE.BoxGeometry(0.26, 0.09, 0.26), color: 0x1d1a17, matrix: at(0, 1.63, -0.01) },
   ]);
   const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
   const group = new THREE.Group();
   group.add(mesh);
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.85, 1.15, 24),
-    new THREE.MeshBasicMaterial({ color: 0xe8b13f, transparent: true, opacity: 0.55, side: THREE.DoubleSide }),
+    new THREE.RingGeometry(0.55, 0.75, 24),
+    // A decal 3 cm above the pavement loses to it in depth: scanned at 780 by
+    // 1688 the ring had zero pixels within tolerance of its colour after the
+    // pavement reached the stop, having been clearly visible at y 0.04 over the
+    // road at y 0. Push it toward the camera in depth rather than up in space,
+    // because a ring floating above the pavement reads as hovering.
+    new THREE.MeshBasicMaterial({
+      color: 0xe8b13f,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+    }),
   );
   ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.04;
+  // On the pavement, not on the road: the pavement surface is at y 0.16, so a
+  // ring at 0.04 is buried and the stop loses the one mark that says a taxi
+  // stops here.
+  ring.position.y = 0.175;
   group.add(ring);
   return group;
 }

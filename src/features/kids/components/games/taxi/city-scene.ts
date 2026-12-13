@@ -1206,7 +1206,13 @@ export function buildDistrictChunk(
   for (const e of edges) {
     const w = ROAD_WIDTH[e.street];
     for (const side of [1, -1] as const) {
-      const [p0, p1, p2, p3] = edgeGeometry(e, graph, w, 0, w * 0.5 + PAVEMENT);
+      // The inset used to be w/2 + PAVEMENT, 11.2 m at each end, so the kerb and
+      // the pavement stopped 11 m short of every junction. That is the gap a
+      // passenger standing near a corner stands in: the ray from his feet hit the
+      // road ribbon at y 0 while the pavement mesh sat at y 0.16 thirteen metres
+      // back. A kerb that stops short of the corner is wrong everywhere, so it
+      // runs nearly the full edge and the crossing street's own kerb meets it.
+      const [p0, p1, p2, p3] = edgeGeometry(e, graph, w, 0, 1.2);
       // The two long sides of the carriageway are p0-p3 and p1-p2.
       const inner0 = side === 1 ? p0 : p1;
       const inner1 = side === 1 ? p3 : p2;

@@ -228,6 +228,13 @@ export class TaxiRideEngine {
   private district = 0;
   private outcome: "driving" | "won" | "lost-hearts" | "lost-time" = "driving";
   private activeStop: PassengerStop | null = null;
+  /** When the car came to rest at the current stop, for the arrival-then-boarding shot. */
+  private dwellStart = 0;
+  /** Smoothed ground speed in m/s, so the stop camera can tell rest from driving. */
+  private restSpeed = 99;
+  private prevTravelled = 0;
+  /** Seconds left holding at a kerb while the passenger gets in. */
+  private stopHold = 0;
   private activeDestinationAt = 0;
   private fareStartedAt = 0;
   private fareSeconds = 0;
@@ -328,6 +335,10 @@ export class TaxiRideEngine {
           this.lane = Math.max(0, Math.min(TAXI_LANES - 1, lane)) as TaxiLane;
         }
         this.travelled = Math.max(0, Math.min(0.999, progress)) * this.plan.goalDistance;
+        // A jump is not speed. Without this the rest estimate carries the jump
+        // for seconds of frames and the stop camera refuses to engage.
+        this.prevTravelled = this.travelled;
+        this.restSpeed = 0;
         this.district = stageAt(this.travelled, this.plan);
         this.stage = rideStage(this.travelled / this.plan.goalDistance, this.plan);
         const place = this.districtName(this.travelled);
@@ -768,7 +779,34 @@ export class TaxiRideEngine {
       }
       const speed = rideSpeed(this.plan, stage);
       this.audio.setSpeed(speed / Math.max(1, this.plan.maxSpeed));
-      this.travelled += speed * dt;
+      // A taxi that never slows down cannot pick anyone up, and every frame of
+      // the pickup was being shot at 18 m/s with the camera blamed for moving.
+      // The ride now eases into the next stop on this lane, stands at the kerb
+      // while they get in, and pulls away again.
+      const nextStop = this.stops.find(
+        (s) => !this.servedStop.has(s.id) && !this.missedStop.has(s.id) && s.lane === this.lane && s.at > this.travelled - 1,
+      );
+      let step = speed * dt;
+      if (this.stopHold > 0) {
+        this.stopHold = Math.max(0, this.stopHold - dt);
+        step = 0;
+      } else if (nextStop && nextStop.at - this.travelled < 45) {
+        const remaining = Math.max(0, nextStop.at - this.travelled);
+        step = Math.min(step, remaining * 1.6 * dt + 0.02 * dt);
+        if (remaining < 0.35) {
+          this.travelled = nextStop.at;
+          step = 0;
+          if (this.activeStop?.id === nextStop.id) {
+            // 3.0 s: the walk takes 2.4 and the car must not pull away in the same
+            // frame he disappears, or it reads as a glitch rather than as a pickup.
+            this.stopHold = 3.0;
+            // Retire the stop as it is served, or it stays the next one for ever
+            // and the car parks at the kerb with nowhere to go.
+            this.servedStop.add(nextStop.id);
+          }
+        }
+      }
+      this.travelled += step;
 
       const district = stageAt(this.travelled, this.plan);
       if (district !== this.district) {
@@ -832,9 +870,37 @@ export class TaxiRideEngine {
       if (!group) continue;
       const gap = stop.at - this.travelled;
       const gone = this.servedStop.has(stop.id);
-      group.visible = !gone && gap < 22 && gap > -46 && this.outcome === "driving";
+      const aboard = this.activeStop?.id === stop.id;
+      // A stop is retired from the route the moment the car halts at it, but the
+      // person is still standing there and still has to get in. Retiring the stop
+      // must not delete him from the picture at the one moment he matters.
+      group.visible = (!gone || aboard) && gap < 22 && gap > -46 && this.outcome === "driving";
       if (!group.visible) continue;
       const spot = this.route.at(stop.at, this.kerbOffset(stop.lane, stop.at));
+      if (aboard && this.stopHold > 0) {
+        // The walk. From the kerb to the open door, over the first 1.6 s of the
+        // hold, then he is inside and out of the picture. Without this the stop
+        // is a car standing at a pavement next to a man who never moves.
+        const age = this.time - this.dwellStart;
+        // 2.4 s, not 1.6: the push-in starts at 1.5 s and a walk that ends at 1.6
+        // leaves a tenth of a second in which he is at the door and the close
+        // camera is on him. Measured: the push-in frame at 1.75 s had nobody in it.
+        const t = Math.min(1, Math.max(0, age / 2.4));
+        let dx = spot.x - this.taxi.position.x;
+        let dz = spot.z - this.taxi.position.z;
+        const len = Math.hypot(dx, dz) || 1;
+        dx /= len;
+        dz /= len;
+        // Stand in the opening, not at the front edge of it: the door swings out
+        // behind him and reads as an open door instead of a sliver at his hip.
+        const doorX = this.taxi.position.x + dx * 1.05 + Math.sin(this.taxi.rotation.y) * 0.38;
+        const doorZ = this.taxi.position.z + dz * 1.05 + Math.cos(this.taxi.rotation.y) * 0.38;
+        const ease = t * t * (3 - 2 * t);
+        group.position.set(spot.x + (doorX - spot.x) * ease, Math.abs(Math.sin(ease * Math.PI)) * 0.06, spot.z + (doorZ - spot.z) * ease);
+        group.rotation.y = Math.atan2(this.taxi.position.x - group.position.x, this.taxi.position.z - group.position.z);
+        if (t >= 1) group.visible = false;
+        continue;
+      }
       group.position.set(spot.x, Math.sin(this.time * 2.6 + stop.id) * 0.04, spot.z);
       group.rotation.y = spot.heading;
     }
@@ -850,6 +916,7 @@ export class TaxiRideEngine {
       group.rotation.y = spot.heading + Math.PI;
     }
 
+    this.updateDoors();
     this.city.update(cursor.x, cursor.z);
     this.updateCamera(dt);
   }
@@ -878,6 +945,7 @@ export class TaxiRideEngine {
 
   private boardPassenger(stop: PassengerStop) {
     this.activeStop = stop;
+    this.dwellStart = this.time;
     this.activeDestinationAt = stop.destinationAt;
     this.fareStartedAt = this.time;
     this.audio.door();
@@ -992,7 +1060,34 @@ export class TaxiRideEngine {
     this.composer = composer;
   }
 
+  /**
+   * The door opens as he walks, and it is already open by the time he reaches
+   * the sill. A passenger who arrives at a door that is still swinging reads as
+   * a bug; a door that is open when he gets there reads as him opening it.
+   */
+  private updateDoors() {
+    const doors = (this.taxi.userData as { doors?: { right: THREE.Object3D; left: THREE.Object3D } }).doors;
+    if (!doors) return;
+    let target = 0;
+    let side = 0;
+    if (this.activeStop && this.stopHold > 0) {
+      const age = this.time - this.dwellStart;
+      const open = Math.min(1, Math.max(0, (age - 1) / 0.8));
+      target = open * open * (3 - 2 * open) * (75 * Math.PI) / 180;
+      const spot = this.route.at(this.activeStop.at, this.kerbOffset(this.activeStop.lane, this.activeStop.at));
+      const heading = this.taxi.rotation.y;
+      const dx = spot.x - this.taxi.position.x;
+      const dz = spot.z - this.taxi.position.z;
+      side = dx * Math.cos(heading) - dz * Math.sin(heading) >= 0 ? 1 : -1;
+    }
+    doors.right.rotation.y = side === 1 ? target : 0;
+    doors.left.rotation.y = side === -1 ? -target : 0;
+  }
+
   private updateCamera(dt: number) {
+    const moved = (this.travelled - this.prevTravelled) / Math.max(dt, 1e-4);
+    this.prevTravelled = this.travelled;
+    this.restSpeed += (Math.abs(moved) - this.restSpeed) * 0.25;
     const shake = this.shake > 0 ? (Math.random() - 0.5) * this.shake * 0.3 : 0;
     // Behind on the route, so the camera stays in the street instead of cutting
     // the corner through a wall; aimed past the taxi rather than down the route,
@@ -1012,6 +1107,68 @@ export class TaxiRideEngine {
     // the picture at the moment the car draws level. It never applies through a
     // turn: a yaw bias fighting the player's own steering is worse than a marker
     // out of shot.
+    // At rest at a stop the camera looks at the person getting in. A yaw bias
+    // cannot do this job: the passenger stands beside the car by then, sixty
+    // degrees off the axis, and no clamp that still reads as driving can hold
+    // him. Measured with the bias alone he sat at screen x 519 on a 390 frame
+    // at the moment the taxi came to rest, which is the one moment a game about
+    // picking people up cannot afford to lose.
+    // Carrying a passenger is not the same as being at a stop. activeStop stays
+    // set for the whole ride to their destination, so keying the stop camera on
+    // it alone kept the camera pulled back and re-aimed for minutes of driving,
+    // which is why a frame taken "at the stop" showed the car 16 m further on.
+    // The stop camera now needs both: a passenger aboard and the car not moving.
+    const boarding = this.activeStop ? this.passengerGroups.get(this.activeStop.id) : null;
+    if (boarding && this.restSpeed < 0.6) {
+      const age = this.time - this.dwellStart;
+      if (age < 1.5) {
+        // Arrival: far enough back that the taxi and the person on the kerb are
+        // both inside the central 60 per cent. At 8.4 m back they are 32 degrees
+        // apart against a 30 degree frame; at 18 m, 21.7 against the 18 degree
+        // band; at 24 m the pair fits with room either side. Distance is the only
+        // lever, because it shrinks the angle without moving either of them.
+        const backX = this.taxi.position.x - Math.sin(heading) * 24;
+        const backZ = this.taxi.position.z - Math.cos(heading) * 24;
+        this.camera.position.set(backX, 6.0, backZ);
+        this.camera.lookAt(
+          boarding.position.x * 0.5 + this.taxi.position.x * 0.5,
+          1.3,
+          boarding.position.z * 0.5 + this.taxi.position.z * 0.5,
+        );
+        return;
+      }
+      // Boarding: the passenger is the subject now, at the open door, with the
+      // flank and name board carrying which car this is. The camera sits out on
+      // the pavement side of him rather than in the carriageway.
+      let dx = boarding.position.x - this.taxi.position.x;
+      let dz = boarding.position.z - this.taxi.position.z;
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len;
+      dz /= len;
+      // Distance from the floor, not from a guess about what looks close. The
+      // passenger measures 6.0 per cent of the frame height at 24 m, so height
+      // goes as one over distance: 8.4 m reads about 17 per cent, which leaves
+      // the door, the flank and the name board in frame around him.
+      // Behind the rear quarter on his side, not out on the pavement looking at
+      // his back: the flank, the open door and the roof sign have to be in the
+      // frame with him, and a camera on his own side of the car puts him between
+      // the lens and the taxi. Distance to him comes out about 8 m, which holds
+      // him near the 17 per cent the floor and the framing agree on.
+      this.camera.position.set(
+        this.taxi.position.x - Math.sin(heading) * 5.2 + dx * 8.1,
+        // 2.9 m up, not 2.2: the camera sits out over the pavement, and at eye
+        // height a passing pedestrian walks through the lens as a ghost across
+        // the bottom of the frame.
+        2.9,
+        this.taxi.position.z - Math.cos(heading) * 5.2 + dz * 8.1,
+      );
+      this.camera.lookAt(
+        boarding.position.x * 0.65 + this.taxi.position.x * 0.35,
+        1.05,
+        boarding.position.z * 0.65 + this.taxi.position.z * 0.35,
+      );
+      return;
+    }
     const bias = this.eyeBiasFor(dt);
     if (Math.abs(bias) > 0.001) {
       const dx = targetX - this.camera.position.x;
@@ -1035,14 +1192,24 @@ export class TaxiRideEngine {
    * being the direction the taxi is going.
    */
   private eyeBiasFor(dt: number): number {
-    const MAX = 0.23;
+    // 13 degrees held the stop at the edge of the frame, not in it: the kerb is
+    // 28 degrees off the axis at 15 m and the frame half width is 15. 24 degrees
+    // is a driver turning his head to the person getting in.
+    const MAX = 0.42;
     let desired = 0;
     const next = this.activeStop ?? this.nextStop();
     if (next) {
       const aboard = this.activeStop !== null && this.activeStop.id === next.id;
       const gap = next.at - this.travelled;
       const approaching = gap > -6 && gap < 40;
-      if (approaching && !aboard && !this.inTurn()) {
+      // A stop sits on a bend more often than not, and suppressing the turn
+      // there meant the head came back round exactly when the passenger was at
+      // the kerb: measured, he sat at screen x 565 at 15.6 m and was gone by the
+      // time the car stopped. A bias that fights the steering is wrong while the
+      // car is moving; with the car at rest there is nothing to fight, so the
+      // turn is held whenever the taxi is nearly stopped.
+      const settled = gap < 10;
+      if (approaching && !aboard && (settled || !this.inTurn())) {
         const spot = this.route.at(next.at, this.kerbOffset(next.lane, next.at));
         const toStop = Math.atan2(
           spot.x - this.camera.position.x,
