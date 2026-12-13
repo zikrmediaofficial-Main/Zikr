@@ -33,6 +33,12 @@ AS $function$
     -- Words shorter than three letters are not expanded. «له» expanded naively produces
     -- «الله», which is a different word: on the live table that took the match count from
     -- 253 ayahs to 1888. The length guard is what keeps the expansion from over-matching.
+    --
+    -- Do not "optimise" these forms away by moving them into the stored vector. Measured on the
+    -- live table 2026-12-13, for «الصبر»: the stored lexemes keep their clitics, so a query with
+    -- one form returns 0 ayah rows and these twelve return 4, on both the old column and the
+    -- mapped one. The variants exist only at query time, and deleting them is a silent recall
+    -- loss that no test would have caught before this comment existed.
     SELECT w.word, f.form
     FROM query_words w
     CROSS JOIN LATERAL (
