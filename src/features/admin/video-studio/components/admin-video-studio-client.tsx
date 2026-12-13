@@ -1097,7 +1097,7 @@ export default function AdminVideoStudioClient({
     <div
       style={{ ...STUDIO_TOKENS[theme], background: "var(--s-ground)" }}
       data-studio-theme={theme}
-      className="min-h-full rounded-2xl"
+      className="min-h-full rounded-2xl p-4 md:p-6 lg:p-8"
       dir="rtl"
     >
       <div className="space-y-6">
