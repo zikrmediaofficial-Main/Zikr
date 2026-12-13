@@ -14,6 +14,7 @@
  * Usage: node scripts/contrast-gate.mjs --prod prod.json --preview preview.json
  */
 import { existsSync, readFileSync } from "node:fs";
+import { TOLERANCE, judgePageDelta } from "./contrast-instruments.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -66,6 +67,8 @@ const unmeasured = [];
 // not a page the net failed to read, so it is reported and it does not fail the deploy. The
 // fatal unmeasured list stays for the page the preview itself could not render.
 const baselineGap = [];
+const contestedPages = [];
+const verdictByPath = new Map();
 const rows = [];
 
 for (const page of preview.pages) {
@@ -137,9 +140,24 @@ for (const page of preview.pages) {
   // failing the gate. Without an axe count in the baseline the old rule stands.
   const axeWorse =
     typeof page.axeBelow === "number" && typeof beforeAxe === "number" ? page.axeBelow > beforeAxe : null;
-  if (page.below > beforeBelow && axeWorse !== false) {
+  // The two instruments disagree with each other by up to ~0.4 of a ratio point on identical
+  // text, so a page whose count moves by one or two is reporting the instrument rather than the
+  // page. judgePageDelta turns that into a verdict instead of a comparison.
+  const contested = Number.isFinite(page.disagreements) ? page.disagreements : 0;
+  const verdict = judgePageDelta({ beforeBelow, below: page.below, contested, elements: page.elements });
+  verdictByPath.set(page.path, verdict.verdict);
+  if (verdict.verdict === "contested") {
+    contestedPages.push(page.path);
+    console.log(
+      `  contested ${page.path}: ${contested} of ${page.elements} element(s) are contested by more than ${TOLERANCE}:1, so its count is not a verdict`,
+    );
+  } else if (verdict.verdict === "within-tolerance") {
+    console.log(
+      `  within-tolerance ${page.path}: ${beforeBelow} -> ${page.below} below the floor, but ${contested} element(s) are contested by more than ${TOLERANCE}:1`,
+    );
+  } else if (verdict.verdict === "regression" && axeWorse !== false) {
     regressions.push({ ...page, beforeBelow, reason: `+${page.below - beforeBelow} below the floor` });
-  } else if (page.below > beforeBelow && axeWorse === false) {
+  } else if (verdict.verdict === "regression" && axeWorse === false) {
     console.log(
       `  review ${page.path}: pixels ${beforeBelow} -> ${page.below} but axe ${beforeAxe} -> ${page.axeBelow}; reported for a human look, not failed`,
     );
@@ -150,7 +168,18 @@ const widened = rows.filter((row) => row.afterBelow > row.beforeBelow);
 console.log(`[contrast-gate] ${rows.length} pages compared against production`);
 for (const row of rows.filter((r) => (r.afterBelow > 0 || r.beforeBelow > 0) && !unmeasured.includes(r.path))) {
   const delta = row.afterBelow - row.beforeBelow;
-  const mark = baselineGap.includes(row.path) ? "gap" : delta > 0 ? "WORSE" : delta < 0 ? "better" : "same";
+  const judged = verdictByPath.get(row.path);
+  const mark = baselineGap.includes(row.path)
+    ? "gap"
+    : judged === "within-tolerance"
+      ? "tolerated"
+      : judged === "contested"
+        ? "contested"
+        : delta > 0
+          ? "WORSE"
+          : delta < 0
+            ? "better"
+            : "same";
   console.log(`  ${mark.padEnd(6)} ${row.path}: ${row.beforeBelow} -> ${row.afterBelow} below 4.5:1 (${row.beforeElements} -> ${row.afterElements} elements)`);
 }
 if (baselineGap.length) {
@@ -158,6 +187,9 @@ if (baselineGap.length) {
 }
 if (unmeasured.length) {
   console.log(`[contrast-gate] unmeasured on both builds (reported, not passed): ${unmeasured.join(", ")}`);
+}
+if (contestedPages.length) {
+  console.log(`[contrast-gate] contested by the instruments (reported, not passed): ${contestedPages.join(", ")}`);
 }
 
 // Deploy mode. The pull-request gate measures a branch build that cannot render privileged
