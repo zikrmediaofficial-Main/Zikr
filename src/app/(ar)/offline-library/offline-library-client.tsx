@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { useLanguage } from "@/components/layout/language-provider";
+import { t } from "@/lib/i18n/messages";
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -108,6 +110,7 @@ async function discoverSupplementalRoutes(): Promise<string[]> {
 }
 
 export default function OfflineLibraryClient() {
+  const { locale } = useLanguage();
   const [manifest, setManifest] = useState<Manifest>(null);
   const [discoveredRoutes, setDiscoveredRoutes] = useState<string[]>([]);
   const [status, setStatus] = useState('جاري فحص مكتبة ذِكر ومصادر المحتوى…');
@@ -282,7 +285,7 @@ export default function OfflineLibraryClient() {
     <Container className="space-y-8 py-10 text-right">
       <section className="space-y-5">
         <p className="text-sm font-medium tracking-wide text-brand-gold">PWA · IndexedDB · Cache Storage · Sitemap</p>
-        <h1 className="text-4xl font-bold text-foreground">مكتبة ذِكر الكاملة دون إنترنت</h1>
+        <h1 className="text-4xl font-bold text-foreground">{t(locale, "offline-library.page.title")}</h1>
         <p className="max-w-4xl text-lg leading-9 text-muted-foreground">
           هذه ليست حزمة لجزء من الموقع فقط. تقوم المكتبة باكتشاف المحتوى العام من manifest المحلي، والـ routes الإضافية، وملف sitemap الفعلي، ثم تحفظ قواعد البيانات والصفحات العامة في دفعات صغيرة حتى لا تسقط العملية بسبب حد عدد الصفحات في طلب واحد.
         </p>

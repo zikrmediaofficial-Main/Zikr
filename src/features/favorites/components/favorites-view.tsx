@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { useLanguage } from "@/components/layout/language-provider";
+import { t } from "@/lib/i18n/messages";
 import { usePathname, useRouter } from "next/navigation";
 import { loginHrefFor } from "@/lib/auth/login-path";
 import { createClient } from "@/lib/supabase/client";
@@ -41,11 +43,12 @@ function formatRef(type: string, ref: string) {
 }
 
 function Heading() {
+  const { locale } = useLanguage();
   return (
     <section className="text-center space-y-4">
-      <h1 className="text-4xl font-bold text-brand-gold">المفضلة</h1>
+      <h1 className="text-4xl font-bold text-brand-gold">{t(locale, "favorites.page.title")}</h1>
       <p className="max-w-2xl mx-auto text-lg leading-8 arabic-muted">
-        جميع العناصر التي قمت بحفظها من القرآن والأحاديث والقصص
+        {t(locale, "favorites.page.intro")}
       </p>
     </section>
   );
@@ -58,6 +61,7 @@ function Heading() {
  * resolves so a signed-in visitor never sees the signed-out view first.
  */
 export function FavoritesView() {
+  const { locale } = useLanguage();
   const router = useRouter();
   const pathname = usePathname() ?? "/favorites";
   // undefined = session not read yet. The shell's AuthStateProvider wraps only the
@@ -181,9 +185,9 @@ export function FavoritesView() {
   return (
     <Container className="py-12 space-y-10">
       <section className="text-center space-y-4">
-        <h1 className="text-4xl font-bold text-brand-gold">المفضلة</h1>
+        <h1 className="text-4xl font-bold text-brand-gold">{t(locale, "favorites.page.title")}</h1>
         <p className="max-w-2xl mx-auto text-lg leading-8 arabic-muted">
-          جميع العناصر التي قمت بحفظها من القرآن والأحاديث والقصص
+          {t(locale, "favorites.page.intro")}
         </p>
         {favorites.length > 0 && (
           <Badge variant="outline" className="text-lg px-4 py-2">

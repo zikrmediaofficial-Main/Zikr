@@ -14,7 +14,7 @@ export type MessageEntry = { readonly ar: string; readonly en: string };
 export const messages = {
   "kids.page.facebook-reels": { ar: "ريلز فيسبوك", en: "Facebook Reels" },
   "kids.page.zikr-kids": { ar: "🌈 عالم ذِكر للأطفال", en: "🌈 ZIKR Kids" },
-  "kids.page.learn-play": { ar: "نتعلم، نلعب،", en: "Learn, play," },
+  "kids.page.learn-play": { ar: "نتعلم، نلعب، ", en: "Learn, play, " },
   "kids.page.and-grow-one-good-step-at-a-time": { ar: "ونكبر بخطوة جميلة", en: "and grow one good step at a time" },
   "kids.page.a-calm-safe-space-for-children-short-stori": { ar: "مساحة هادئة وآمنة للأطفال: قصص قصيرة، أذكار وأدعية، أنشطة تعليمية، وألعاب تنمي المهارات دون مقارنات أو ضغط.", en: "A calm, safe space for children: short stories, remembrance and supplications, learning activities, and games that build skills without comparison or pressure." },
   "kids.page.start-playing": { ar: "ابدأ اللعب 🎮", en: "Start playing 🎮" },
@@ -485,6 +485,9 @@ export const messages = {
   "lessons.page.in-the-curriculum": { ar: " · {count} في المنهج", en: " · {count} in the curriculum" },
   "lessons.page.start": { ar: "ابدأ من الدرس الأول ←", en: "Start from the first lesson →" },
   "lessons.page.soon": { ar: "هننشر أول درس قريب", en: "The first lesson is coming soon" },
+  "favorites.page.title": { ar: "المفضلة", en: "Favourites" },
+  "favorites.page.intro": { ar: "جميع العناصر التي قمت بحفظها من القرآن والأحاديث والقصص", en: "Everything you have saved from the Quran, the hadith and the stories." },
+  "offline-library.page.title": { ar: "مكتبة ذِكر الكاملة دون إنترنت", en: "The whole ZIKR library, offline" },
   "features.quran.components.mushaf-reader.favourite-2": { ar: "☆ مفضلة", en: "☆ Favourite" },
 } as const satisfies Record<string, MessageEntry>;
 
