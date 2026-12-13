@@ -25,6 +25,18 @@ was created, matched its trigger, and then executed nothing at all.
 - 17:08:09Z #488 merged as `c89c66b3`.
 - 17:08:14Z run 49138473660 on main at `c89c66b3` - two jobs, `freshness`
   success and `gate` running. The file parses again.
+- 17:23Z that run completed: `freshness` success, `gate` success, `deploy`
+  failed at step 43, the post-deploy load check. Both Worker uploads succeeded
+  (3,236 files, then 12), the admin asset checks and the contrast sweep passed.
+  The load check failed because the edge answered every route with "Attention
+  Required! | Cloudflare" - Bot Fight Mode challenged the runner, so the step
+  says nothing about the Worker. Two earlier steps had already warned that the
+  health endpoint and search answered error 1027, the account's daily Worker
+  allowance, and that the served commit stays unverified until 00:00Z.
+
+  Run 49138473660 is the proof that the pipeline was alive again. "A deploy ran
+  with steps inside it" is the thing that was false for twenty-three minutes and
+  that no run could show.
 
 ## The failure shape
 
@@ -49,9 +61,16 @@ be read as wrong. That includes this lane's own statements.
 
 Two specific consequences:
 
-- The prerender-cache question is open and unmeasured. The diagnostic added in
-  #481 (merged as `55c13129`) has never printed, because the last run with jobs
-  was 16:42:52Z and every run after 16:45:06Z had none.
+- The prerender-cache question was open and unmeasured until run 49138473660,
+  the first run that could print the diagnostic added in #481. It printed, and
+  the answer is not "sparse": `.open-next/assets/cdn-cgi/_next_cache` is absent
+  from the build output, while the build's incremental cache holds 1,749 entries
+  (the prerender-floor guard counted assets 4, cache 1749, server functions 4).
+  Nothing carries those 1,749 entries into the deployed asset set, so every page
+  MISSes and renders per request. Separately, the step that writes prerendered
+  pages onto the asset layer ran at 17:16:43 and wrote 20 files, after the
+  Deploy step uploaded at 17:15:30, so those 20 are not in that deploy either.
+  The fix is the order: extract before Deploy, or upload again after it.
 - A green deploy conclusion before 16:45:06Z describes the tree it deployed,
   not the tree on main now. The two are not interchangeable.
 
