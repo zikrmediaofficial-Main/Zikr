@@ -799,8 +799,18 @@ jobs:
             && [ -s /tmp/baseline/contrast-baseline.json ]; then
             echo "path=/tmp/baseline/contrast-baseline.json" >> "$GITHUB_OUTPUT"
             echo "Baseline artifact $id, written $created."
+            # A reference old enough to be measured against a different site judges less than it
+            # appears to: a page whose element count has moved since comes back "unmeasured
+            # (reported, not passed)" rather than judged. A green net then means either the site
+            # was judged or nothing was, and the run looks identical. Say the age out loud.
+            hours=$(node -e 'const h = (Date.now() - Date.parse(process.argv[1])) / 3600000; console.log(Math.round(h * 10) / 10)' "$created")
+            if node -e 'process.exit(Number(process.argv[1]) > 20 ? 0 : 1)' "$hours"; then
+              echo "::warning::The contrast reference is ${hours}h old. Pages whose element counts moved since it was measured come back unmeasured rather than judged, so this net judges less than its page count suggests."
+            fi
           else
             echo "::warning::Baseline artifact $id could not be read; the net falls back to the committed file."
+            age=$(node -e 'const b = JSON.parse(require("node:fs").readFileSync("scripts/contrast-baseline.json", "utf8")); const h = (Date.now() - Date.parse(b.measuredAt)) / 3600000; console.log(Math.round(h * 10) / 10)' 2>/dev/null || echo "unknown")
+            echo "::warning::The committed reference was measured ${age}h ago. Pages whose element counts moved since then come back unmeasured rather than judged."
           fi
 
       - name: Contrast sweep on the deployed commit
