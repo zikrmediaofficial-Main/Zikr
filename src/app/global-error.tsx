@@ -3,6 +3,11 @@
 import { useEffect } from 'react';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 
+// A chunk that fails to load is not a rendering error, and reset() re-renders the same tree
+// without asking the browser for the missing file again: the retry button then does nothing,
+// which is how a transient network blip dead-ends. For that case the retry reloads the page.
+const CHUNK_ERROR = /Loading chunk|ChunkLoadError|Importing a module script failed|error loading dynamically imported module/i;
+
 export default function GlobalError({
   error,
   reset,
@@ -11,6 +16,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   const showDiagnostics = process.env.NODE_ENV !== 'production';
+  const chunkFailed = CHUNK_ERROR.test(error?.message ?? "");
 
   useEffect(() => {
     console.error('[global-error-boundary]', {
@@ -77,7 +83,9 @@ export default function GlobalError({
               حدث خطأ غير متوقع
             </h1>
             <p style={{ color: '#d4d0c5', lineHeight: 1.8, margin: '0 0 24px' }}>
-              تعذر تحميل جزء من التطبيق. يمكنك إعادة المحاولة أو الرجوع إلى الصفحة الرئيسية.
+              {chunkFailed
+                ? "تعذر تحميل جزء من التطبيق. غالبًا انقطع الاتصال أثناء التحميل؛ إعادة المحاولة تعيد تحميل الصفحة كاملة."
+                : "تعذر تحميل جزء من التطبيق. يمكنك إعادة المحاولة أو الرجوع إلى الصفحة الرئيسية."}
             </p>
 
             {showDiagnostics && error.message ? (
@@ -108,7 +116,10 @@ export default function GlobalError({
             <div style={{ display: 'grid', gap: '12px', marginTop: '24px' }}>
               <button
                 type="button"
-                onClick={reset}
+                onClick={() => {
+                  if (chunkFailed) window.location.reload();
+                  else reset();
+                }}
                 style={{
                   ...buttonStyle,
                   background: '#e8c982',

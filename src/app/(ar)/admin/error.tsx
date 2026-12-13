@@ -4,6 +4,11 @@ import { useEffect } from "react";
 import { Container } from "@/components/ui/container";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 
+// A failed chunk is not a rendering error: reset() re-renders the same tree and never asks the
+// browser for the missing file again, so the retry button does nothing. For that case the retry
+// reloads the page.
+const CHUNK_ERROR = /Loading chunk|ChunkLoadError|Importing a module script failed|error loading dynamically imported module/i;
+
 export default function AdminError({
   error,
   reset,
@@ -11,6 +16,8 @@ export default function AdminError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const chunkFailed = CHUNK_ERROR.test(error?.message ?? "");
+
   useEffect(() => {
     console.error("[admin] route error:", error);
   }, [error]);
@@ -21,12 +28,17 @@ export default function AdminError({
         <p className="text-xs tracking-[0.2em] text-red-300/55">ADMIN ERROR</p>
         <h1 className="mt-3 text-2xl font-bold text-brand-gold">تعذر تحميل وحدة الإدارة</h1>
         <p className="mt-3 text-sm leading-7 text-brand-cream/55">
-          حدث خطأ غير متوقع أثناء تحميل الصفحة. يمكنك إعادة المحاولة دون مغادرة مركز الإدارة.
+          {chunkFailed
+            ? "تعذر تحميل جزء من وحدة الإدارة، وغالبًا انقطع الاتصال أثناء التحميل. إعادة المحاولة تعيد تحميل الصفحة كاملة."
+            : "حدث خطأ غير متوقع أثناء تحميل الصفحة. يمكنك إعادة المحاولة دون مغادرة مركز الإدارة."}
         </p>
         {error.digest ? <p className="mt-3 font-mono text-[11px] text-brand-cream/25" dir="ltr">مرجع الخطأ: {error.digest}</p> : null}
         <button
           type="button"
-          onClick={() => reset()}
+          onClick={() => {
+            if (chunkFailed) window.location.reload();
+            else reset();
+          }}
           className="mt-6 rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-5 py-2.5 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15"
         >
           إعادة المحاولة
