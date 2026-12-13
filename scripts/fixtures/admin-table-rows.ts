@@ -251,3 +251,19 @@ export const adhanRows = [
     updated_at: null,
   },
 ];
+
+/**
+ * القراء: قائمة فيها القارئ الإنتاجي، وقارئ بلا اسم، وقارئ بلا رمز.
+ *
+ * The branches this exists to render: the production reciter highlighted by code, a row with no
+ * name_ar (falls back to the code), and a row with neither (falls back to قارئ and an em dash).
+ */
+export const quranReciterRows = [
+  { id: "reciter-1", code: "alafasy", name_ar: "مشاري العفاسي" },
+  { id: "reciter-2", code: "abdulbasit", name_ar: "عبد الباسط عبد الصمد" },
+  { id: "reciter-3", code: "husary", name_ar: "محمود خليل الحصري" },
+  { id: "reciter-4", code: "minshawi", name_ar: "محمد صديق المنشاوي" },
+  { id: "reciter-5", code: "sudais", name_ar: "عبد الرحمن السديس" },
+  { id: "reciter-6", code: "shuraym", name_ar: null },
+  { id: "reciter-7", code: null, name_ar: null },
+];

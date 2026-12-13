@@ -1,5 +1,6 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { supabaseServerAdminCount } from "@/lib/supabase/server";
@@ -30,43 +31,55 @@ export default async function AudioQuranPage() {
         </p>
       </header>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+      <AdminCardGrid columns={3}>
+        <AdminCard>
           <p className="text-xs text-ink-faint">عدد القراء</p>
           <p className="mt-2 text-3xl font-bold text-brand-gold">{recitersRes.ok ? reciters.length : "غير متاح"}</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+        </AdminCard>
+        <AdminCard>
           <p className="text-xs text-ink-faint">سجلات quran_audio</p>
           <p className="mt-2 text-3xl font-bold text-brand-gold">{audioRows === null ? "غير متاح" : audioRows.toLocaleString("ar-EG-u-nu-latn")}</p>
-        </div>
-        <div className="rounded-2xl border border-emerald-400/15 bg-emerald-400/5 p-5">
+        </AdminCard>
+        <AdminCard className="ring-1 ring-emerald-400/15">
           <p className="text-xs text-ink-faint">القارئ الإنتاجي</p>
           <p className="mt-2 text-xl font-bold text-brand-gold">{defaultReciter?.name_ar || defaultReciterCode}</p>
           <p className="mt-1 text-xs text-ink-faint" dir="ltr">{defaultReciterCode}</p>
-        </div>
-      </section>
+        </AdminCard>
+      </AdminCardGrid>
 
-      <section className="rounded-2xl border border-brand-gold/10 bg-black/15 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold text-brand-gold">القراء المتاحون</h2>
-            <p className="mt-1 text-sm text-brand-cream/45">المصنع يثبت قارئًا واحدًا تلقائيًا ويمكن تغييره عبر QURAN_VIDEO_RECITER_CODE بعد المراجعة.</p>
-          </div>
+      <AdminCard
+        title="القراء المتاحون"
+        description="المصنع يثبت قارئًا واحدًا تلقائيًا ويمكن تغييره عبر QURAN_VIDEO_RECITER_CODE بعد المراجعة."
+        action={
           <Link href="/admin/video/studio?panel=voices" className="rounded-xl border border-brand-gold/15 px-3 py-2 text-xs text-brand-gold hover:bg-brand-gold/10">مصنع الأصوات</Link>
-        </div>
-        <div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        }
+      >
+        {!recitersRes.ok && (
+          <p role="alert" className="mb-4 text-sm leading-7 text-brand-cream/60">
+            تعذر قراءة قائمة القراء من قاعدة البيانات. القائمة أدناه ليست فارغة، بل لم تُقرأ.
+          </p>
+        )}
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {reciters.slice(0, 60).map((reciter) => (
-            <div key={reciter.id} className={`rounded-xl border p-3 ${reciter.code === defaultReciterCode ? "border-brand-gold/30 bg-brand-gold/5" : "border-brand-gold/8 bg-black/10"}`}>
+            <div key={reciter.id} className={`rounded-xl border p-3 ${reciter.code === defaultReciterCode ? "ring-1 ring-brand-gold/30" : "border-brand-gold/8 bg-black/10"}`}>
               <p className="font-semibold text-brand-cream/80">{reciter.name_ar || reciter.code || "قارئ"}</p>
-              <p className="mt-1 text-xs text-ink-faint" dir="ltr">{reciter.code || "—"}</p>
+              {/* A reciter with no Arabic name already shows the code as its title; printing it twice says nothing. */}
+              {reciter.name_ar ? <p className="mt-1 text-xs text-ink-faint" dir="ltr">{reciter.code || "—"}</p> : null}
             </div>
           ))}
         </div>
-      </section>
+        {reciters.length === 0 && (
+          <p className="text-sm leading-7 text-brand-cream/60">
+            {recitersRes.ok ? "لا يوجد قراء مسجلون في الكتالوج." : "لم تُقرأ القائمة، فلا يمكن القول إنها فارغة."}
+          </p>
+        )}
+      </AdminCard>
 
-      <div className="rounded-2xl border border-sky-400/15 bg-sky-400/5 p-5 text-sm leading-7 text-brand-cream/60">
-        لا تعتمد صفحة القرآن على ملفات MP3 داخل Supabase Storage. البيانات المرجعية في quran_audio، وروابط التلاوة الخارجية تُستخدم دون نسخ كتلة صوتية كاملة إلى التخزين.
-      </div>
+      <AdminCard className="ring-1 ring-sky-400/15">
+        <p className="text-sm leading-7 text-brand-cream/60">
+          لا تعتمد صفحة القرآن على ملفات MP3 داخل Supabase Storage. البيانات المرجعية في quran_audio، وروابط التلاوة الخارجية تُستخدم دون نسخ كتلة صوتية كاملة إلى التخزين.
+        </p>
+      </AdminCard>
     </Container>
   );
 }

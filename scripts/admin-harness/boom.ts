@@ -62,4 +62,7 @@ export function applyReadBoom(path: string): void {
   if (flag === "adhan" && path.includes("site_audio_assets")) {
     throw new Error("fixture: the adhan read fails on purpose");
   }
+  if (flag === "quran" && (path.includes("quran_reciters") || path.includes("quran_audio"))) {
+    throw new Error("fixture: the quran reads fail on purpose");
+  }
 }
