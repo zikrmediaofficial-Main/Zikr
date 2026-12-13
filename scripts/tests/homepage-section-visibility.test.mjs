@@ -126,4 +126,14 @@ assert.match(
 assert.match(featuredVideos, /<Image[\s\S]{0,200}?unoptimized/, "the video shelf must render a real image element, unoptimised");
 assert.match(homeVideosApi, /usableThumbnail\(video\)/, "the home video route must resolve a usable poster");
 
+// The personal layer is the client's job on a prerendered page: the greeting
+// comes from the clock, the reading card from the mushaf's own stored position,
+// and the wird card from the wird hook. It must not add a second data path.
+const personal = readFileSync("src/features/home/components/home-personal.tsx", "utf8");
+assert.match(home, /<HomePersonal /, "Home must render the personal layer");
+assert.match(personal, /from '@\/features\/quran\/services\/reading-position'/, "the personal layer reads the mushaf's own position, not a copy");
+assert.match(personal, /useQuranWird/, "the personal layer reuses the wird hook rather than its own progress");
+assert.doesNotMatch(personal, /localStorage/, "the personal layer must not read storage directly");
+assert.doesNotMatch(personal, /fetch\(|supabase/, "the personal layer must not add a request to the most visited page");
+
 console.log("Homepage section visibility and discovery contract passed.");

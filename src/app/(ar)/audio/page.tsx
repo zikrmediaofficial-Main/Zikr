@@ -25,14 +25,16 @@ export default function AudioPage() {
         </div>
         {/* Same grammar as a section landing: the pose stands on a cream disc whose
             bottom is clipped by the panel edge, so the artwork's canvas edge reads as
-            ground instead of a hard cut. Width only, never cropped. */}
+            ground instead of a hard cut. Width only, never cropped.
+            The state is listening, not remembering: this is the page where a reader
+            chooses something to hear, and the listening pose was drawn for it. */}
         <div className="relative shrink-0 overflow-hidden rounded-[1.75rem] bg-[#0E4B45] px-4 pt-5 sm:px-6 sm:pt-7">
           <span
             aria-hidden="true"
             className="absolute bottom-0 left-1/2 h-[118px] w-[118px] -translate-x-[47%] translate-y-[42%] rounded-full bg-[#FBF7EF] sm:h-[176px] sm:w-[176px]"
           />
           <Image
-            src="/video/shows/layl/remembering-1024.png"
+            src="/video/shows/layl/listening-1024.png"
             alt="ليل يستمع إلى الذكر"
             width={1024}
             height={1024}

@@ -19,6 +19,10 @@ const SECTION_POSES: Record<string, string> = {
   read: "reading",
   remember: "remembering",
   worship: "worship",
+  // Both poses already existed and nothing pointed at them: listening was drawn for
+  // the audio library, kids for the kids page, and the section landings showed neither.
+  listen: "listening",
+  kids: "kids",
 };
 
 /**
