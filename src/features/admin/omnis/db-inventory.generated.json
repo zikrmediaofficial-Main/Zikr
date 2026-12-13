@@ -1,6 +1,6 @@
 {
- "migrationCount": 519,
- "latestMigration": "20261212140000_library_search_off_the_seq_scan",
+ "migrationCount": 520,
+ "latestMigration": "20261213020000_quran_uthmani_basmala_as_a_field",
  "tables": [
   {
    "table": "admin_audit_events",
