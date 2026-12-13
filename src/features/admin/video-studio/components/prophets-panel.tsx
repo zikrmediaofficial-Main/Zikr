@@ -58,6 +58,17 @@ export default function ProphetsPanel() {
 
   async function create() {
     if (!prophet || !beat) return;
+    // A refusal, not a message: a beat with no reference is not a story we are
+    // allowed to tell, whatever the data looks like today. The button is disabled
+    // in that state, and this catches the state arriving another way.
+    if (beat.references.length === 0) {
+      setStatus({
+        loading: false,
+        error: "هذا المقطع بلا مرجع قرآني، ولا يُنتج منه فيديو حتى يُوثَّق.",
+        message: "",
+      });
+      return;
+    }
     setStatus({ loading: true, error: "", message: "" });
     try {
       const response = await fetch("/api/admin/videos/create", {
