@@ -6,7 +6,7 @@ import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/f
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
 import { aggregateHookStyleStats, chooseHookStyle, isHookExperimentEnabled, type HookExperimentInsightRow, type HookExperimentQueueRow, type HookExperimentRequestRow } from "../../src/features/videos/services/hook-experiment";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -84,6 +84,7 @@ import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type Tex
 import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
 import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
 import { PNG } from "pngjs";
+import { assertCaptionRendersArabic, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -3107,6 +3108,38 @@ const assPath = temp + "/captions.ass";
       ),
       "utf8",
     );
+
+    // Prove a glyph actually reaches the frame before the encode spends minutes on
+    // it. Every check above this line reads a shape: the family is vendored, the
+    // file exists, the filter has a fontsdir. Three videos shipped with notdef
+    // boxes while all of those were true, so the probe renders one frame with this
+    // composition's own styles and reads the pixels.
+    {
+      const probeFontDir = captionFontDirFor(composition.fontFamily);
+      const probe = await probeCaptionRendering({
+        assSource: await readFile(assPath, "utf8"),
+        fontDir: probeFontDir,
+        width,
+        height,
+        writeProbe: (ass: string) => {
+          const probePath = path.join(temp, "caption-probe.ass");
+          writeFileSync(probePath, ass, "utf8");
+          return probePath;
+        },
+        run: async ({ assPath: probePath, fontDir, width: probeWidth, height: probeHeight }) => {
+          const rawPath = path.join(temp, "caption-probe.gray");
+          await execFileAsync(
+            "ffmpeg",
+            ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=" + probeWidth + "x" + probeHeight + ":d=0.1",
+             "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir, "-frames:v", "1",
+             "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
+            { maxBuffer: 8 * 1024 * 1024, signal },
+          );
+          return new Uint8Array(await readFile(rawPath));
+        },
+      });
+      assertCaptionRendersArabic(probe, probeFontDir);
+    }
 
     const fadeOutStart = Math.max(0, duration - 0.8);
     const motionFilters = motion === "fade"
