@@ -148,9 +148,11 @@ const releaseStart = adminRoute.indexOf('if (action === "release_auth_blocked_qu
 const releaseEnd = adminRoute.indexOf("\n    if (action ===", releaseStart + 10);
 const releaseBranch = adminRoute.slice(releaseStart, releaseEnd > releaseStart ? releaseEnd : undefined);
 assert.match(releaseBranch, /if \(body\.confirmed !== true\)/);
-assert.match(releaseBranch, /getEnabledSocialPlatforms\(env\)\.includes\("youtube"\)/);
+// Readiness is the stored credential plus a channel that answers (isYouTubeUploadReady), not a
+// per-run workflow flag the admin Worker never receives. The release must still gate on it.
 assert.match(releaseBranch, /getYouTubeUploadRefreshToken\(\)/);
-assert.match(releaseBranch, /health\.status !== "connected"/);
+assert.match(releaseBranch, /isYouTubeUploadReady\(\{ uploadRefreshToken, channelHealthStatus: health\.status \}\)/);
+assert.ok(!releaseBranch.includes("youtube_publishing_disabled"), "release must not refuse on a flag the admin Worker lacks");
 assert.ok(
   releaseBranch.indexOf("if (body.confirmed !== true)") < releaseBranch.indexOf("unblockYouTubeAuthBlockedQueue()"),
   "explicit confirmation must be checked before the recovery service can write",

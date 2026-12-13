@@ -231,7 +231,7 @@ export default function LaylProgramPanel() {
                     <a href={latestRequest.video_url} target="_blank" rel="noreferrer" className="inline-block text-xs text-brand-gold underline underline-offset-4">فتح ملف الفيديو</a>
                   </div>
                 )}
-                <p className="text-[11px] text-brand-cream/35">رقم الطلب: {latestRequest.id}</p>
+                <p className="text-[11px] text-ink-faint">رقم الطلب: {latestRequest.id}</p>
               </div>
             ) : <p className="mt-3 text-xs leading-6 text-brand-cream/45">لم يتم إنشاء طلب لهذه الحلقة حتى الآن.</p>}
           </div>

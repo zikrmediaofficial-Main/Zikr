@@ -56,11 +56,14 @@ export default async function AdminReleasePage({
     supabaseServerAdminRequest<Array<{ value?: unknown }>>(
       "/rest/v1/admin_settings?key=eq.android_release_operation&select=value&limit=1",
       { method: "GET" },
-    ).catch(() => []),
+    ).catch(() => null),
     getLatestStableAndroidRelease().catch(() => null),
     getAndroidReleaseSigningPreflightStatus().catch(() => null),
   ]);
 
+  // A failed read used to become an empty list, which renders as "no operation is
+  // running" - the one thing this screen exists to report. null now means unknown.
+  const operationUnavailable = operationRows === null;
   const storedOperation = (operationRows?.[0]?.value ?? null) as Operation | null;
   // Nothing outside the admin updates the stored row (the signer, CircleCI and the
   // publisher run on GitHub), so while it says signing/building the real state is
@@ -128,7 +131,7 @@ export default async function AdminReleasePage({
   return (
     <Container className="py-10 space-y-6" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.18em] text-brand-cream/30">إدارة الإصدار</p>
+        <p className="text-xs tracking-[0.18em] text-ink-faint">إدارة الإصدار</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">مركز الإصدار</h1>
         <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/50">
           لوحة متابعة للإصدار المستقر ومتطلبات إطلاق Android. إنشاء إصدار جديد
@@ -136,6 +139,12 @@ export default async function AdminReleasePage({
           والهوية قبل تجهيز الإصدار.
         </p>
       </header>
+
+      {operationUnavailable ? (
+        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
+          تعذّرت قراءة حالة عملية الإصدار المحفوظة، فهذه الشاشة لا تعرف الآن إن كان هناك إصدار يعمل. هذا ليس «لا يوجد إصدار»: أعد تحميل الصفحة قبل أن تبدأ عملية جديدة.
+        </section>
+      ) : null}
 
       {releaseError ? (
         <section role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/5 p-5 text-sm leading-7 text-brand-cream/60">
@@ -311,7 +320,7 @@ export default async function AdminReleasePage({
 
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-xl border border-brand-gold/10 bg-black/10 p-4">
-            <p className="text-xs text-brand-cream/35">حالة العملية</p>
+            <p className="text-xs text-ink-faint">حالة العملية</p>
             <p className="mt-2 font-semibold text-brand-cream/80">
               {operationIsActive
                 ? "توقيع Git ثم بناء APK/AAB والتحقق"
@@ -323,11 +332,11 @@ export default async function AdminReleasePage({
             </p>
           </div>
           <div className="rounded-xl border border-brand-gold/10 bg-black/10 p-4">
-            <p className="text-xs text-brand-cream/35">آخر عملية مسجلة</p>
+            <p className="text-xs text-ink-faint">آخر عملية مسجلة</p>
             <p className="mt-2 font-mono text-sm text-brand-gold">{operation?.tag ?? "لا توجد عملية سابقة"}</p>
           </div>
           <div className="rounded-xl border border-brand-gold/10 bg-black/10 p-4">
-            <p className="text-xs text-brand-cream/35">Commit آخر عملية مسجلة</p>
+            <p className="text-xs text-ink-faint">Commit آخر عملية مسجلة</p>
             <p className="mt-2 break-all font-mono text-xs text-brand-cream/60">
               {operation?.commitSha ?? commit}
             </p>
@@ -343,11 +352,11 @@ export default async function AdminReleasePage({
 
       <section className="grid gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-          <p className="text-xs text-brand-cream/35">الفرع الحالي</p>
+          <p className="text-xs text-ink-faint">الفرع الحالي</p>
           <p className="mt-2 font-mono text-sm text-brand-cream/70">{branch}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5 md:col-span-2">
-          <p className="text-xs text-brand-cream/35">Commit الواجهة الحالية</p>
+          <p className="text-xs text-ink-faint">Commit الواجهة الحالية</p>
           <p className="mt-2 break-all font-mono text-sm text-brand-cream/70">{commit}</p>
         </div>
       </section>
@@ -361,7 +370,7 @@ export default async function AdminReleasePage({
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-gold/8 bg-black/10 px-4 py-3"
             >
               <span className="text-sm text-brand-cream/75">{name}</span>
-              <span className="font-mono text-xs text-brand-cream/35">{value}</span>
+              <span className="font-mono text-xs text-ink-faint">{value}</span>
               <span className="text-[11px] text-brand-cream/25">يتم إثباته من CI/Release</span>
             </div>
           ))}
@@ -403,11 +412,11 @@ export default async function AdminReleasePage({
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-brand-gold/10 bg-black/10 p-4">
-            <p className="text-xs text-brand-cream/35">Tag</p>
+            <p className="text-xs text-ink-faint">Tag</p>
             <p className="mt-2 font-mono text-brand-gold">{latestAndroidRelease?.tag_name ?? "لا يوجد"}</p>
           </div>
           <div className="rounded-xl border border-brand-gold/10 bg-black/10 p-4">
-            <p className="text-xs text-brand-cream/35">التاريخ</p>
+            <p className="text-xs text-ink-faint">التاريخ</p>
             <p className="mt-2 text-sm text-brand-cream/70">
               {latestAndroidRelease?.published_at
                 ? new Date(latestAndroidRelease.published_at).toLocaleString("ar-EG-u-nu-latn")
@@ -415,7 +424,7 @@ export default async function AdminReleasePage({
             </p>
           </div>
           <div className="rounded-xl border border-brand-gold/10 bg-black/10 p-4">
-            <p className="text-xs text-brand-cream/35">قاعدة البيانات</p>
+            <p className="text-xs text-ink-faint">قاعدة البيانات</p>
             <p className="mt-2 text-sm text-emerald-300">Supabase control plane</p>
           </div>
         </div>

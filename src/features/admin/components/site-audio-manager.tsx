@@ -180,7 +180,7 @@ export function SiteAudioManager() {
           </label>
           <label className="grid gap-2 text-sm text-brand-cream/75">
             اسم المقطع
-            <input value={title} onChange={event => setTitle(event.target.value)} maxLength={120} disabled={busy} placeholder="مثال: أذان الشيخ …" className="rounded-xl border border-brand-gold/25 bg-black/35 px-3 py-2.5 text-brand-cream placeholder:text-brand-cream/30" />
+            <input value={title} onChange={event => setTitle(event.target.value)} maxLength={120} disabled={busy} placeholder="مثال: أذان الشيخ …" className="rounded-xl border border-brand-gold/25 bg-black/35 px-3 py-2.5 text-brand-cream placeholder:text-ink-faint" />
           </label>
         </div>
 

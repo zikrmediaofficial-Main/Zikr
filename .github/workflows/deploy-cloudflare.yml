@@ -619,13 +619,36 @@ jobs:
             jq -r '.errors[]?.message' /tmp/commit-secret-response.json
             exit 1
           fi
+          # A quota page is not evidence about which commit is deployed. When the account is
+          # over its daily Worker allowance, Cloudflare answers with error 1027: HTTP 429 and an
+          # HTML page, before the Worker runs. On 2026-12-12 that failed three deploys (#264,
+          # #265, #266) that had in fact uploaded and deployed their build, which is a lie in the
+          # other direction and it kept main undelivered for hours. So: a wrong commit from a
+          # health endpoint that answered is a failure; a quota page is a warning, and the deploy
+          # keeps the upload proof from the step above. Zone rules cannot exempt this — the smoke
+          # header's skip rule is already in place and error 1027 still comes back — so there is
+          # nothing to retry and no reason to hold the queue for an allowance that resets.
           served=""
+          quota_blocked=""
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            served=$(curl -sS -m 20 -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" https://zikrmediaofficial.dpdns.org/api/health | jq -r '.commit // ""' || true)
+            code=$(curl -sS -m 20 -o /tmp/health.json -w '%{http_code}' -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" https://zikrmediaofficial.dpdns.org/api/health || echo "000")
+            if [ "$code" = "429" ] || grep -q "1027" /tmp/health.json 2>/dev/null; then
+              quota_blocked="$code"
+              break
+            fi
+            served=$(jq -r '.commit // ""' /tmp/health.json 2>/dev/null || true)
             if [ "$served" = "$GITHUB_SHA" ]; then break; fi
             sleep 6
           done
           echo "worker serves commit: ${served:-<none>} (expected $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
+            echo "::warning::The deploy could not be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), which is the account's daily Worker allowance, not our Worker. The upload and the deploy in the step above succeeded; the served commit stays unverified until the allowance resets."
+            {
+              echo ""
+              echo "**Deploy not verified** — the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself succeeded."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$served" != "$GITHUB_SHA" ]; then
             echo "::error::the public worker is not serving this commit (serves '${served:-none}', built '$GITHUB_SHA'). The deploy step did not reach the Worker."
             exit 1
@@ -639,6 +662,26 @@ jobs:
         if: always()
         run: |
           node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log >> "$GITHUB_STEP_SUMMARY"
+
+      # A six-hour edge TTL means a deploy can leave yesterday's HTML on the edge,
+      # so the cache is cleared on every deploy and the guard immediately below
+      # warms it again. Purge before the warm, never after: purging after the warm
+      # would hand visitors a cold Worker, which is the 1102 burst the guard exists
+      # to prevent.
+      - name: Purge the edge cache
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set, so the edge cache still holds the previous build"
+            exit 1
+          fi
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}' | tee /tmp/purge.json | jq -e '.success == true' > /dev/null
 
       # Warm the cache and prove the deploy is healthy before anything else runs.
       # A cold Worker on the free plan (10ms CPU/request against a 16-19ms p50)

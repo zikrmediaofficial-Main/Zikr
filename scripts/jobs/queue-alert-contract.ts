@@ -2,14 +2,29 @@ export type QueueAlertDelivery = {
   delivered_at: string | null;
   webhook_sent: boolean;
   email_sent: boolean;
+  /** The ledger payload; it carries the issue-channel result, which has no column. */
+  payload?: Record<string, unknown> | null;
 };
 
-export type QueueAlertChannel = "webhook" | "email";
+export type QueueAlertChannel = "webhook" | "email" | "issue";
 
 export type QueueAlertConfiguredChannels = {
   webhookConfigured: boolean;
   emailConfigured: boolean;
+  /**
+   * The GitHub-issue channel needs no secret beyond the workflow's own token, so
+   * in Actions it is configured whenever a token and repository are present.
+   */
+  issueConfigured?: boolean;
 };
+
+/**
+ * The issue channel has no ledger column: its result is recorded inside the
+ * delivery payload, so a delivered issue is not commented on again on every run.
+ */
+export function issueAlertDelivered(delivery: QueueAlertDelivery | null | undefined): boolean {
+  return delivery?.payload?.issueSent === true;
+}
 
 export const QUEUE_ALERT_RETRY_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 export const QUEUE_ALERT_FAILURE_PAGE_SIZE = 50;
@@ -42,7 +57,8 @@ export function shouldSkipQueueAlertDelivery(
 
   return (
     (!channels.webhookConfigured || delivery.webhook_sent) &&
-    (!channels.emailConfigured || delivery.email_sent)
+    (!channels.emailConfigured || delivery.email_sent) &&
+    (!channels.issueConfigured || issueAlertDelivered(delivery))
   );
 }
 
@@ -50,19 +66,21 @@ export function shouldSendQueueAlertChannel(
   delivery: QueueAlertDelivery | null | undefined,
   channel: QueueAlertChannel,
 ): boolean {
-  return channel === "webhook"
-    ? delivery?.webhook_sent !== true
-    : delivery?.email_sent !== true;
+  if (channel === "webhook") return delivery?.webhook_sent !== true;
+  if (channel === "email") return delivery?.email_sent !== true;
+  return !issueAlertDelivered(delivery);
 }
 
 export function isQueueAlertDeliveryComplete(input: QueueAlertConfiguredChannels & {
   webhookSent: boolean;
   emailSent: boolean;
+  issueSent?: boolean;
 }): boolean {
-  const hasConfiguredChannel = input.webhookConfigured || input.emailConfigured;
+  const hasConfiguredChannel = Boolean(input.webhookConfigured || input.emailConfigured || input.issueConfigured);
   return (
     hasConfiguredChannel &&
     (!input.webhookConfigured || input.webhookSent) &&
-    (!input.emailConfigured || input.emailSent)
+    (!input.emailConfigured || input.emailSent) &&
+    (!input.issueConfigured || input.issueSent === true)
   );
 }

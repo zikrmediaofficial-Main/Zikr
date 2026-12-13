@@ -110,9 +110,19 @@ export const KIDS_AUDIO_CATEGORY_LABELS: Record<KidsAudioCategory, string> = {
   dhikr: 'تدريب الأذكار',
 };
 
+/** The same three labels in English. A category name is our label, not the content's own words. */
+export const KIDS_AUDIO_CATEGORY_LABELS_EN: Record<KidsAudioCategory, string> = {
+  story: 'Audio stories',
+  nasheed: 'Nasheeds',
+  dhikr: 'Dhikr practice',
+};
+
 export type KidsAchievement = {
   id: string;
   title: string;
+  /** The badge's own words in English. Our copy, not scripture, so it is written here once. */
+  titleEn?: string;
+  descriptionEn?: string;
   description: string;
   icon: string;
   threshold: number;
@@ -120,12 +130,12 @@ export type KidsAchievement = {
 };
 
 export const KIDS_ACHIEVEMENTS: KidsAchievement[] = [
-  { id: 'first-star', title: 'أول نجمة', description: 'اكسب أول نجمة من نشاط آمن.', icon: '★', threshold: 1, kind: 'stars' },
-  { id: 'kind-heart', title: 'قلب رحيم', description: 'اكسب خمس نجوم من مهام القيم.', icon: '♥', threshold: 5, kind: 'stars' },
-  { id: 'story-listener', title: 'مستمع الحكايات', description: 'استمع إلى ثلاث مواد صوتية.', icon: '♫', threshold: 3, kind: 'audio' },
-  { id: 'dhikr-voice', title: 'صوت الذاكر', description: 'سجّل قراءة ذكر مرة واحدة على جهازك.', icon: '◉', threshold: 1, kind: 'recording' },
-  { id: 'adventure-finished', title: 'بطل المغامرة', description: 'أكمل ثماني مهام قيم.', icon: '◆', threshold: 8, kind: 'activity' },
-  { id: 'bright-path', title: 'طريق مشرق', description: 'اجمع عشرين نجمة من الأنشطة المختلفة.', icon: '✦', threshold: 20, kind: 'stars' },
+  { id: 'first-star', title: 'أول نجمة', titleEn: 'First star', description: 'اكسب أول نجمة من نشاط آمن.', descriptionEn: 'Earn your first star from a safe activity.', icon: '★', threshold: 1, kind: 'stars' },
+  { id: 'kind-heart', title: 'قلب رحيم', titleEn: 'A kind heart', description: 'اكسب خمس نجوم من مهام القيم.', descriptionEn: 'Earn five stars from the values tasks.', icon: '♥', threshold: 5, kind: 'stars' },
+  { id: 'story-listener', title: 'مستمع الحكايات', titleEn: 'Story listener', description: 'استمع إلى ثلاث مواد صوتية.', descriptionEn: 'Listen to three audio pieces.', icon: '♫', threshold: 3, kind: 'audio' },
+  { id: 'dhikr-voice', title: 'صوت الذاكر', titleEn: 'A voice of dhikr', description: 'سجّل قراءة ذكر مرة واحدة على جهازك.', descriptionEn: 'Record yourself reciting a dhikr once, on your device.', icon: '◉', threshold: 1, kind: 'recording' },
+  { id: 'adventure-finished', title: 'بطل المغامرة', titleEn: 'Adventure champion', description: 'أكمل ثماني مهام قيم.', descriptionEn: 'Finish eight values tasks.', icon: '◆', threshold: 8, kind: 'activity' },
+  { id: 'bright-path', title: 'طريق مشرق', titleEn: 'A bright path', description: 'اجمع عشرين نجمة من الأنشطة المختلفة.', descriptionEn: 'Collect twenty stars from different activities.', icon: '✦', threshold: 20, kind: 'stars' },
 ];
 
 export const KIDS_ACHIEVEMENT_STORAGE_KEY = 'zikr-kids-achievements-v1';

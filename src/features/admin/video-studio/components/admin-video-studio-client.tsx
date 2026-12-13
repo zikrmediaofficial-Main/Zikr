@@ -3,7 +3,6 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 import LaylProgramPanel from "@/features/admin/video-studio/components/layl-program-panel";
@@ -26,6 +25,7 @@ import {
 } from "@/features/videos/services/voice-profiles";
 import { videoHookChoices } from "@/features/videos/services/video-creative-variation";
 import { MAX_AUTO_VIDEO_SECONDS } from "@/features/videos/services/render-duration";
+import { MAX_VIDEO_DAILY_TARGET } from "@/features/videos/config/daily-target";
 import {
   videoAudioVoiceAllowedForCategory,
   type VideoAudioDefaultCategory,
@@ -212,7 +212,9 @@ const AUDIO_TYPES = [
   "audio/webm",
 ];
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
-const DAILY_SHORT_VIDEO_CAP = 3;
+// The cap is the shared daily target, not a studio-local number: the studio, the
+// runner and the worker must agree or the queue and the button disagree.
+const DAILY_SHORT_VIDEO_CAP = MAX_VIDEO_DAILY_TARGET;
 const PUBLISH_SLOTS = VIDEO_PUBLISH_SLOTS.map(
   (slot) => `${String(slot.hour).padStart(2, "0")}:${String(slot.minute).padStart(2, "0")}`,
 );
@@ -1091,7 +1093,7 @@ export default function AdminVideoStudioClient({
 
   return (
     <div style={STUDIO_TOKENS[theme]} data-studio-theme={theme} className="min-h-full" dir="rtl">
-      <Container className="space-y-6 py-8">
+      <div className="space-y-6">
         <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-[11px] uppercase tracking-[0.3em]" style={{ color: "var(--s-ink-faint)" }}>
@@ -2444,7 +2446,7 @@ export default function AdminVideoStudioClient({
             </li>
           </ul>
         </section>
-      </Container>
+      </div>
     </div>
   );
 }
