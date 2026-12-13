@@ -98,7 +98,11 @@ async function restRequest<T>(
   const callerAbortedAtEntry = callerSignal?.aborted ?? false;
   const url = await getSupabaseUrl();
   const key = await getServiceKey();
-  const { timeoutMs = 12000, retries, ...fetchInit } = init ?? {};
+  // Same budget as src/lib/supabase/server.ts. This is a second, parallel
+  // implementation of the same request loop, so a default changed in only one of
+  // them is a default that did not change. Job scripts must pass their own
+  // timeoutMs and retries; see scripts/tests/supabase-request-budget.test.mjs.
+  const { timeoutMs = 5000, retries, ...fetchInit } = init ?? {};
   const method = (fetchInit.method ?? "GET").toUpperCase();
   const retryableMethod = method === "GET" || method === "HEAD" || init?.retryable === true;
   const retryCount = retryableMethod
@@ -106,7 +110,7 @@ async function restRequest<T>(
         2,
         Math.max(
           0,
-          Number.isFinite(retries) ? Math.floor(retries as number) : 1,
+          Number.isFinite(retries) ? Math.floor(retries as number) : 0,
         ),
       )
     : 0;
