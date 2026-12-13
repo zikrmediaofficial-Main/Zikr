@@ -80,8 +80,12 @@ export default async function DuaPage() {
               className="min-w-0"
             >
               <Card className="p-6 space-y-4 hover:border-brand-gold/50 transition-colors cursor-pointer">
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="min-w-0 text-xl font-bold text-brand-gold">{isEnglish ? (dua.titleEn || "English translation unavailable.") : dua.titleAr}</h3>
+                <h3 className="min-w-0 text-xl font-bold text-brand-gold">{isEnglish ? (dua.titleEn || "English translation unavailable.") : dua.titleAr}</h3>
+                {/* The chip carries what the reader is about to read: a hadith reference, or the
+                    disclosure that this wording is ours rather than transmitted. It sits on its own
+                    full-width line before the text for that reason, and because beside the title it
+                    had about 140px and wrapped every long reference onto three lines at 320. */}
+                <div className="flex">
                   {!isEnglish && dua.sourceAr && (
                     <Badge variant="outline" className="text-xs">
                       {dua.sourceUrl ? (
