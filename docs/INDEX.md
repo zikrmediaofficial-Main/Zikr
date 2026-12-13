@@ -14,6 +14,7 @@ Nothing was moved or deleted. Several scripts and tests read files under docs/, 
 - YOUTUBE_WEEKLY_LONG_FORM_PLAN_2026-12-02.md: weekly long-form slate built from our own content.
 - FACEBOOK_PAGE_CONTENT_PACK_2026-12-02.md: page settings, About, pinned post and first four posts.
 - DB_WORKFLOW_PROJECT_REF_2026-12-13.md: why the corpus migrations never applied, and how to prove a migration landed.
+- DEPLOY_PIPELINE_REFUSED_2026-12-13.md: the 23 minutes when the deploy workflow was refused by a duplicate YAML key, what was not deployed in that window, and the correction to "a guard whose alarm cannot speak".
 
 ## Historical (kept for reference, not current instructions)
 - archive/: older deliveries and audits.
