@@ -8,6 +8,7 @@ import { AdSense, ADSENSE_CONFIGURED } from "./adsense";
 import { AppUpdateChecker } from "./app-update-checker";
 import { PrayerAlertProvider } from "./prayer-alert-provider";
 import { ServiceWorkerRegister } from "./service-worker-register";
+import { Toaster } from "sonner";
 
 function adsAllowedOnPath(pathname: string | null): boolean {
   if (!pathname) return false;
@@ -53,6 +54,10 @@ export function RuntimeEffects() {
       <AppUpdateChecker />
       <PrayerAlertProvider />
       <DeferredThirdPartyRuntime />
+      {/* One notice at a time, bottom, dismissible, and nothing here fires on load. The two
+          components that call toast() had no mounted Toaster, so their messages rendered
+          nothing at all; this is the surface they were written for. */}
+      <Toaster position="bottom-center" visibleToasts={1} closeButton duration={4000} />
     </>
   );
 }
