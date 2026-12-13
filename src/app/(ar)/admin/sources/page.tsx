@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
@@ -141,7 +142,7 @@ export default async function AdminSourcesPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
+      <AdminCard padded={false}>
         <AdminTable
           rows={sources}
           getRowKey={(source) => source.id}
@@ -149,7 +150,7 @@ export default async function AdminSourcesPage() {
           emptyDescription="أضف مصدرًا ليظهر في هذا الجدول."
           columns={columns}
         />
-      </section>
+      </AdminCard>
     </Container>
   );
 }
