@@ -160,11 +160,22 @@ try {
     Array.isArray(s3.json) && s3.json.length === 0);
 
   const s3b = await call("POST", "/rest/v1/user_preferences", { token: B.token, body: { user_id: A.id, settings: { stolen: true } } });
-  record("3b. B tries to write A's row", "refused by policy (401/403)", `${s3b.status}`, s3b.status === 401 || s3b.status === 403);
+  // 403 only. A 401 means the request was not authenticated at all, which would make the step
+  // prove nothing about the policy: B was signed in, so the only correct answer is a refusal by
+  // row-level security, and that is 403.
+  record("3b. B tries to write A's row", "refused by policy, 403 and not 401", `${s3b.status}`, s3b.status === 403);
 
   const s3c = await call("PATCH", `/rest/v1/user_preferences?user_id=eq.${A.id}`, { token: B.token, body: { settings: { stolen: true } }, prefer: "return=representation" });
   record("3c. B tries to update A's row", "0 rows updated", `${Array.isArray(s3c.json) ? s3c.json.length : "?"} row(s)`,
     Array.isArray(s3c.json) && s3c.json.length === 0);
+
+  // 0 rows is B's view. It is not proof that A's row survived, so read it back as A and compare
+  // the whole object: an update that silently succeeded and a policy that hid the row both look
+  // like "0 rows" from B's side.
+  const s3cA = await call("GET", "/rest/v1/user_preferences?select=settings", { token: A.token });
+  record("3c. A's row is still A's after B's attempt", "the whole object A wrote, unchanged",
+    JSON.stringify(s3cA.json?.[0]?.settings),
+    Array.isArray(s3cA.json) && s3cA.json.length === 1 && JSON.stringify(s3cA.json[0].settings) === JSON.stringify(A_DOC));
 
   // step 4: B saves his own settings
   const s4 = await call("POST", "/rest/v1/user_preferences", { token: B.token, body: { user_id: B.id, settings: B_DOC }, prefer: "return=representation" });
@@ -175,13 +186,17 @@ try {
 
   // step 5: A signs back in: his values intact, B's row invisible
   const s5 = await call("GET", "/rest/v1/user_preferences?select=settings", { token: A.token });
-  record("5. A signs back in", "1 row, alexandria, readerScale 1.25",
-    `${Array.isArray(s5.json) ? s5.json.length : "?"} row(s), governorate ${s5.json?.[0]?.settings?.location?.governorate}, readerScale ${s5.json?.[0]?.settings?.quran?.readerScale}`,
-    Array.isArray(s5.json) && s5.json.length === 1 && s5.json[0].settings?.location?.governorate === "alexandria" && s5.json[0].settings?.quran?.readerScale === 1.25);
+  // The whole object, not two keys. Two keys agree while a third field is wrong, and the field
+  // that goes missing is never one of the two somebody chose to check.
+  record("5. A signs back in", "1 row whose settings deep-equal the object A wrote",
+    `${Array.isArray(s5.json) ? s5.json.length : "?"} row(s), ${JSON.stringify(s5.json?.[0]?.settings)}`,
+    Array.isArray(s5.json) && s5.json.length === 1 && JSON.stringify(s5.json[0].settings) === JSON.stringify(A_DOC));
 
   // anon must not reach the table at all
   const s6 = await call("GET", "/rest/v1/user_preferences?select=user_id", { token: ANON, key: ANON });
-  record("6. anon reads the table", "refused (401/403)", `${s6.status}`, s6.status === 401 || s6.status === 403);
+  // 403 only, for the same reason as 3b: anon is a signed-out role, and 401 here would mean the
+  // request carried no key at all rather than that the table refused it.
+  record("6. anon reads the table", "refused by policy, 403 and not 401", `${s6.status}`, s6.status === 403);
 
   // the whole table holds exactly one row per account
   const total = await call("GET", "/rest/v1/user_preferences?select=user_id", { token: SERVICE });
