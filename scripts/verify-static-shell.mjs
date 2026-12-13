@@ -135,11 +135,22 @@ for (const file of navFiles) {
     );
   }
 }
+// The property is that the header and the drawer resolve one auth state, not that the
+// provider lives in one particular file. It moved from navbar.tsx to site-shell.tsx on
+// 13 December, where it wraps the header, and the drawer is rendered inside the header's
+// component, so the shell encloses both. Either arrangement satisfies the property; what
+// must not happen is neither.
 try {
   const navbar = readFileSync(join(root, "src/components/layout/navbar.tsx"), "utf8");
-  if (!navbar.includes("AuthStateProvider")) {
+  const shell = readFileSync(join(root, "src/components/layout/site-shell.tsx"), "utf8");
+  const inNavbar = navbar.includes("AuthStateProvider");
+  const shellOpen = shell.indexOf("<AuthStateProvider");
+  const shellClose = shell.indexOf("</AuthStateProvider>");
+  const header = shell.indexOf("<Navbar");
+  const enclosed = shellOpen !== -1 && shellClose !== -1 && header > shellOpen && header < shellClose;
+  if (!inNavbar && !(enclosed && navbar.includes("<MobileNav"))) {
     failures.push(
-      "src/components/layout/navbar.tsx: no longer wraps the header and drawer in AuthStateProvider — both surfaces must read one auth state.",
+      "src/components/layout: no AuthStateProvider encloses both the header and the drawer — navbar.tsx does not wrap them, and site-shell.tsx does not wrap the header whose component renders the drawer.",
     );
   }
 } catch {
