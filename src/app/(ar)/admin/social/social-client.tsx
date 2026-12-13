@@ -15,6 +15,8 @@ import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { AdminPanelBoundary } from "@/features/admin/components/ui/admin-panel-boundary";
 import { SocialAnalyticsPanel } from "./analytics-panel";
 import { QueueHealthPanel } from "./queue-health-panel";
+import { QueueSummaryTiles } from "./queue-summary-tiles";
+import { QueueCards } from "./queue-cards";
 import { PlatformStateStrip, type PlatformStateEntry } from "@/features/admin/components/platform-state-strip";
 import { DeletePostDialog, type DeleteOption } from "@/features/admin/components/delete-post-dialog";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
@@ -24,8 +26,8 @@ import type {
 } from "@/features/social/services/social-publishing";
 import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, canDeleteLocalSocialQueueItem, getManualReconciliationPlatforms } from "@/features/social/services/platform-availability";
 
-type Status = SocialQueueStatus;
-type QueueItem = SocialPublishQueueItem & {
+export type Status = SocialQueueStatus;
+export type QueueItem = SocialPublishQueueItem & {
   videoApproval?: {
     approved: boolean;
     reason: string | null;
@@ -96,198 +98,25 @@ type AutomationStatus = {
   note: string;
 };
 
-const STATUS_ORDER: readonly Status[] = [
-  "queued",
-  "processing",
-  "published",
-  "partial",
-  "failed",
-];
-
-const QA_CHECK_LABELS: Record<string, string> = {
-  sourceVerified: "مراجعة المصدر",
-  audioReviewed: "مراجعة الصوت",
-  visualsReviewed: "مراجعة الصورة",
-  captionsReviewed: "مراجعة الترجمة",
-  rightsReviewed: "مراجعة الحقوق",
-};
-const PLATFORM_LABELS: Record<string, string> = {
-  youtube: "YouTube",
-  facebook: "Facebook",
-  facebook_reels: "Facebook Reels",
-};
-const REMOTE_DELETE_PLATFORMS = new Set<string>(["facebook", "facebook_reels"]);
-
-function isVideoQueueItem(item: QueueItem) {
-  const value = item.content_type.trim().toLowerCase();
-  return value === "video" || value.endsWith("_video") || value === "video_generation";
-}
-
-function recordValue(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
-function platformDelivery(item: QueueItem, platform: string): Record<string, unknown> | null {
-  const results = item.metadata?.platformResults;
-  if (Array.isArray(results)) {
-    return recordValue(results.find(value => recordValue(value)?.platform === platform));
-  }
-  return recordValue(recordValue(results)?.[platform]);
-}
-
-function platformDeletion(item: QueueItem, platform: string): Record<string, unknown> | null {
-  return recordValue(recordValue(item.metadata?.platformDeletions)?.[platform]);
-}
-
-function publishedPlatformUrl(item: QueueItem, platform: string): string | null {
-  const delivery = platformDelivery(item, platform);
-  if (typeof delivery?.url === "string" && /^https:\/\//i.test(delivery.url)) return delivery.url;
-  const remoteId = typeof delivery?.remoteId === "string" ? delivery.remoteId : "";
-  if (platform === "youtube" && /^[A-Za-z0-9_-]{11}$/.test(remoteId)) {
-    return "https://www.youtube.com/watch?v=" + remoteId;
-  }
-  if ((platform === "facebook" || platform === "facebook_reels") && /^[0-9_]{8,128}$/.test(remoteId)) {
-    return "https://www.facebook.com/" + remoteId;
-  }
-  return null;
-}
-
-const STATUS_LABELS: Record<Status, string> = {
-  queued: "في الانتظار",
-  processing: "قيد المعالجة",
-  published: "نُشر",
-  partial: "نشر جزئي",
-  failed: "فشل",
-};
-const STATUS_CLASSES: Record<Status, string> = {
-  queued: "border-sky-500/25 bg-sky-500/10 text-sky-300",
-  processing: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-  published: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
-  partial: "border-yellow-500/25 bg-yellow-500/10 text-yellow-300",
-  failed: "border-red-500/25 bg-red-500/10 text-red-300",
-};
-
-function facebookReelsDeferredUntil(item: QueueItem): string | null {
-  const metadata = item.metadata ?? {};
-  const deferredPlatforms = metadata.deferredPlatforms;
-  const legacyCooldownMessage = /Facebook Reels publishing paused by provider cooldown until/i.test(item.error_message ?? "");
-  const isDeferred =
-    (Array.isArray(deferredPlatforms) && deferredPlatforms.includes("facebook_reels")) ||
-    legacyCooldownMessage;
-  if (!isDeferred) return null;
-
-  const candidate = metadata.nextRetryAt ?? metadata.facebookReelsNextAllowedAt ?? item.scheduled_at;
-  return typeof candidate === "string" && Number.isFinite(Date.parse(candidate)) ? candidate : null;
-}
-
-function formatDeferredAt(value: string): string {
-  return formatAdminDateTime(value, { locale: "ar-EG", ...({ dateStyle: "short", timeStyle: "short" }) });
-}
-
-/**
- * The row's real per-platform state, derived from the delivery ledger the
- * publisher writes, not from the row's single status word.
- */
-function platformStateEntries(item: QueueItem, deferredAt: string | null): PlatformStateEntry[] {
-  const targets = Array.isArray(item.target_platforms) ? (item.target_platforms as readonly string[]) : [];
-  return targets.map((platform) => {
-    const label = PLATFORM_LABELS[platform] ?? platform;
-    const delivery = platformDelivery(item, platform);
-    const ok = delivery?.ok;
-    const detail = typeof delivery?.error === "string" ? delivery.error : null;
-    if (ok === true) {
-      return {
-        platform,
-        label,
-        state: "published" as const,
-        detail: typeof delivery?.url === "string" ? delivery.url : null,
-      };
-    }
-    if (ok === false) return { platform, label, state: "failed" as const, detail };
-    if (platform === "facebook_reels" && deferredAt) {
-      return {
-        platform,
-        label,
-        state: "deferred" as const,
-        detail: "مؤجل تلقائيًا حتى " + formatDeferredAt(deferredAt),
-      };
-    }
-    if (item.status === "queued" || item.status === "processing") {
-      return { platform, label, state: "pending" as const, detail: null };
-    }
-    return { platform, label, state: "not_attempted" as const, detail };
-  });
-}
-
-function failedPlatformsOf(item: QueueItem): string[] {
-  return platformStateEntries(item, facebookReelsDeferredUntil(item))
-    .filter(entry => entry.state === "failed")
-    .map(entry => entry.platform);
-}
-
-function youtubeInsightsSummary(item: QueueItem): string {
-  const raw = item.metadata?.platformInsights;
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return item.target_platforms.includes("youtube") && item.status === "published"
-      ? "إحصاءات YouTube ستظهر بعد أول مزامنة"
-      : "—";
-  }
-  const youtube = (raw as Record<string, unknown>).youtube;
-  if (!youtube || typeof youtube !== "object" || Array.isArray(youtube)) {
-    return item.target_platforms.includes("youtube") && item.status === "published"
-      ? "إحصاءات YouTube ستظهر بعد أول مزامنة"
-      : "—";
-  }
-  const stats = youtube as Record<string, unknown>;
-  const count = (value: unknown) =>
-    typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-      ? new Intl.NumberFormat("ar-EG").format(value)
-      : null;
-  const views = count(stats.views);
-  const likes = count(stats.likes);
-  const comments = count(stats.comments);
-  if (views === null && likes === null && comments === null) return "لا توجد إحصاءات عامة متاحة";
-  return [
-    views === null ? null : views + " مشاهدة",
-    likes === null ? null : likes + " إعجاب",
-    comments === null ? null : comments + " تعليق",
-  ].filter(Boolean).join(" · ");
-}
-
-function facebookReelsInsightsSummary(item: QueueItem, permissionGranted: boolean): string {
-  const raw = item.metadata?.platformInsights;
-  const reels = raw && typeof raw === "object" && !Array.isArray(raw)
-    ? (raw as Record<string, unknown>).facebookReels
-    : null;
-  if (!reels || typeof reels !== "object" || Array.isArray(reels)) {
-    return item.target_platforms.includes("facebook_reels") && item.status === "published"
-      ? permissionGranted ? "إحصاءات Reels تنتظر أول مزامنة" : "إحصاءات Reels تنتظر صلاحية read_insights"
-      : "—";
-  }
-  const metrics = (reels as Record<string, unknown>).metrics;
-  if (!metrics || typeof metrics !== "object" || Array.isArray(metrics)) return "لا توجد إحصاءات Reels متاحة";
-  const values = metrics as Record<string, unknown>;
-  const count = (value: unknown) =>
-    typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-      ? new Intl.NumberFormat("ar-EG").format(value)
-      : null;
-  const plays = count(values.fb_reels_total_plays);
-  const averageMs = typeof values.post_video_avg_time_watched === "number"
-    ? values.post_video_avg_time_watched
-    : null;
-  const averageSeconds = averageMs !== null && Number.isFinite(averageMs) && averageMs >= 0
-    ? (averageMs / 1000).toFixed(1) + " ث مشاهدة/متوسط"
-    : null;
-  const replays = count(values.fb_reels_replay_count);
-  return [
-    plays === null ? null : plays + " تشغيل Reels",
-    averageSeconds,
-    replays === null ? null : replays + " إعادة تشغيل",
-  ].filter(Boolean).join(" · ") || "لا توجد إحصاءات Reels متاحة";
-}
-
+import {
+  STATUS_ORDER,
+  QA_CHECK_LABELS,
+  PLATFORM_LABELS,
+  REMOTE_DELETE_PLATFORMS,
+  isVideoQueueItem,
+  recordValue,
+  platformDelivery,
+  STATUS_LABELS,
+  STATUS_CLASSES,
+  facebookReelsDeferredUntil,
+  formatDeferredAt,
+  platformStateEntries,
+  platformDeletion,
+  publishedPlatformUrl,
+  failedPlatformsOf,
+  youtubeInsightsSummary,
+  facebookReelsInsightsSummary,
+} from "./queue-row-view";
 export default function AdminSocialClient({ canPublish, canReviewVideos = false }: { canPublish: boolean; canReviewVideos?: boolean }) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [health, setHealth] = useState<Health>({
@@ -1601,26 +1430,20 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
         <h2 className="text-lg font-bold text-brand-cream">ملخص الطابور</h2>
         <p className="text-xs text-brand-cream/45">{loading ? "جارٍ التحديث..." : "آخر قراءة مباشرة"}</p>
       </div>
-      <section className="grid grid-cols-2 gap-2 md:grid-cols-5">
-        {STATUS_ORDER.map(status => (
-          <button
-            key={status}
-            type="button"
-            onClick={() => {
-              setFilter(filter === status ? "all" : status);
-              setActiveView("publishing");
-            }}
-            className={`rounded-2xl border p-4 text-right ${filter === status ? "border-brand-gold/40 bg-brand-gold/10" : "border-brand-gold/10 bg-black/15"}`}
-          >
-            <div className="text-xs text-brand-cream/50">
-              {STATUS_LABELS[status]}
-            </div>
-            <div className="mt-1 text-2xl font-bold text-brand-gold">
-              {countOrPending(items.filter(item => item.status === status).length)}
-            </div>
-          </button>
-        ))}
-      </section>
+      <AdminPanelBoundary title="ملخص الطابور">
+        <QueueSummaryTiles
+          tiles={STATUS_ORDER.map(status => ({
+            status,
+            label: STATUS_LABELS[status],
+            count: countOrPending(items.filter(item => item.status === status).length),
+          }))}
+          activeFilter={filter}
+          onToggle={(status) => {
+            setFilter(filter === status ? "all" : status);
+            setActiveView("publishing");
+          }}
+        />
+      </AdminPanelBoundary>
       <AdminPanelBoundary title="حالة النشر لكل منصة">
         <QueueHealthPanel
           platformStats={platformStats}
@@ -1712,6 +1535,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           </div>
         </div>
       </AdminCard>
+        <AdminPanelBoundary title="طابور النشر">
         <AdminCard padded={false} className="hidden sm:block">
           {loading ? (
             <p className="p-8 text-center text-sm text-brand-cream/45">جاري تحميل طابور النشر…</p>
@@ -1859,64 +1683,21 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             />
           )}
         </AdminCard>
-        <div className="space-y-2 sm:hidden">
-          {filtered.map(item => {
-            const status = STATUS_ORDER.includes(item.status as Status)
-              ? (item.status as Status)
-              : "failed";
-            const deferredAt = facebookReelsDeferredUntil(item);
-            const selectable = status === "failed" || status === "partial" || (status === "queued" && (!isVideoQueueItem(item) || item.videoApproval?.approved === true));
-            return (
-              <article key={item.id} className="space-y-3 rounded-2xl border border-brand-gold/10 bg-black/15 p-3">
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(item.id)}
-                    disabled={!selectable || busy}
-                    onChange={() =>
-                      setSelected(current =>
-                        current.includes(item.id)
-                          ? current.filter(id => id !== item.id)
-                          : [...current, item.id]
-                      )
-                    }
-                    aria-label={`تحديد ${item.title}`}
-                    className="mt-1"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="break-words text-sm font-semibold leading-6 text-brand-cream">{item.title}</h3>
-                    <p className="mt-1 text-xs text-brand-cream/50">{item.content_type}</p>
-                    <div className="mt-2">
-                      <PlatformStateStrip entries={platformStateEntries(item, deferredAt)} />
-                    </div>
-                    <p className="mt-1 text-xs text-brand-cream/55">{[youtubeInsightsSummary(item), facebookReelsInsightsSummary(item, health.facebookInsightsPermissionGranted === true)].filter(value => value !== "—").join(" · ")}</p>
-                  </div>
-                  <span className={`shrink-0 rounded-full border px-2 py-1 text-[11px] ${STATUS_CLASSES[status]}`}>
-                    {deferredAt && status === "partial" ? "نشر جزئي — Reels مؤجل" : STATUS_LABELS[status]}
-                  </span>
-                </div>
-                <div className="space-y-1 border-t border-brand-gold/10 pt-2 text-xs leading-5">
-                  <p className="text-brand-cream/45">الموعد: <span dir="ltr">{item.scheduled_at ?? "فوري"}</span></p>
-                  {item.videoApproval && !item.videoApproval.approved && (
-                    <div className="space-y-1 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-brand-cream/60">
-                      <p className="font-semibold">موقوف — فحوص الجودة الآلية غير مكتملة</p>
-                      <p>{item.videoApproval.reason}</p>
-                      {!!item.videoApproval.missingChecks.length && <p className="text-[11px]">الناقص: {item.videoApproval.missingChecks.map(key => QA_CHECK_LABELS[key] ?? key).join("، ")}</p>}
-                      <Link href="/admin/video/requests" className="inline-flex font-semibold text-brand-gold underline underline-offset-2">عرض تشخيص فحوص الفيديو</Link>
-                    </div>
-                  )}
-                  {deferredAt && <p className="break-words text-amber-300/80">مؤجل تلقائيًا حتى {formatDeferredAt(deferredAt)}</p>}
-                  {item.error_message && !(/Facebook Reels publishing paused by provider cooldown until/i.test(item.error_message)) && <p className="break-words text-red-300/80">الخطأ: {item.error_message}</p>}
-                </div>
-              </article>
-            );
-          })}
-          {!loading && filtered.length === 0 && (
-            <p className="rounded-xl border border-brand-gold/10 p-8 text-center text-sm text-brand-cream/40">
-              لا توجد عناصر مطابقة.
-            </p>
-          )}
-        </div>
+        </AdminPanelBoundary>
+        <AdminPanelBoundary title="طابور النشر — بطاقات الهاتف">
+          <QueueCards
+            items={filtered}
+            selected={selected}
+            busy={busy}
+            loading={loading}
+            insightsGranted={health.facebookInsightsPermissionGranted === true}
+            onToggleSelect={(id) =>
+              setSelected(current =>
+                current.includes(id) ? current.filter(value => value !== id) : [...current, id]
+              )
+            }
+          />
+        </AdminPanelBoundary>
       </div>
       )}
 

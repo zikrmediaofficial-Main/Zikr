@@ -29,6 +29,15 @@ export function applyBoom(path: string, payload: unknown, flag: string | null): 
     return payload;
   }
 
+  if (flag === "queue") {
+    // A row title the table cannot render. AdminTable calls each column's render inside its own
+    // render, which is below the boundary, so this fires the queue panel rather than the screen.
+    const items = value.items as Array<Payload> | undefined;
+    if (!Array.isArray(items) || !items.length) return payload;
+    items[0] = { ...items[0], title: { fixtureBoom: "queue table" } };
+    return payload;
+  }
+
   if (flag === "queue-health") {
     value.platformStats = new Proxy({}, { get(): never { throw new Error("fixture: queue health panel boom"); } });
     return payload;

@@ -21,7 +21,6 @@
     "src/app/(ar)/admin/search/page.tsx",
     "src/app/(ar)/admin/seo/page.tsx",
     "src/app/(ar)/admin/settings/page.tsx",
-    "src/app/(ar)/admin/social/social-client.tsx",
     "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx",
     "src/app/(ar)/admin/video/page.tsx",
     "src/app/(ar)/admin/video/performance/page.tsx",
