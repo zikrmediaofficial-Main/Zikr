@@ -3,6 +3,15 @@ import { getSecretValue } from "@/lib/secrets/secret-resolver";
 type RestRequestInit = RequestInit & {
   timeoutMs?: number;
   retries?: number;
+  /**
+   * Opt a non-idempotent method into the retry path.
+   *
+   * A PATCH is only retried when the caller's filter makes it safe to repeat, which is the case for
+   * a lease-guarded claim: the filter carries the id, the status and the row version, so a second
+   * attempt either claims the same row or matches nothing. Without this, one transient 500 on the
+   * claim (a statement timeout while another writer held the row) lost the whole run's videos.
+   */
+  retryable?: boolean;
 };
 
 function normalizeSupabaseUrl(value: string | undefined): string {
@@ -77,7 +86,7 @@ async function restRequest<T>(
   const key = await getServiceKey();
   const { timeoutMs = 12000, retries, ...fetchInit } = init ?? {};
   const method = (fetchInit.method ?? "GET").toUpperCase();
-  const retryableMethod = method === "GET" || method === "HEAD";
+  const retryableMethod = method === "GET" || method === "HEAD" || init?.retryable === true;
   const retryCount = retryableMethod
     ? Math.min(
         2,
