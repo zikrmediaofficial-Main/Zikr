@@ -221,3 +221,26 @@ and measures 0 because #213 made its chrome English in source. Its own commit sa
 should land at 0 once the sweep measures it. That is a production measurement, not a local
 one, and ratcheting a kids budget on a local guess is how the nightly check goes red for a
 reason nobody can explain later, so it waits for a green deploy.
+
+## State of the lane, so this document does not go stale the way the baseline did
+
+Fixed and measured 0 on `/en`, one pull request each: `/seerah` and its 22 stage pages,
+`/radio`, `/audio`, `/qibla`, `/lessons`, `/favorites`, and `/kids/puzzle` (five puzzles,
+written as content with a test that the English answer is a permutation of the English
+pieces). `/tasbeeh` is 53 to 22 and `/adhkar` 10 to 8, both lowered with the remainder named
+because the remainder is the subject of the page. `/kids/games` is 7 single letters, which
+are the game.
+
+Still open, in the order they should be taken:
+- `/offline-library`, 47 strings and a budget of 1. A real page: the introduction, the mushaf
+  download block, the version and status labels.
+- `/kids/adventures`, a floor: eight missions of four fields each plus six scenarios, of
+  which one mission renders until a child taps.
+- The content library (`/battles`, `/conquests`, `/prophets`, `/companions`, `/stories`) needs
+  its English written as content and landed where the site reads it, which is a decision
+  about the database before it is a translation job.
+- The article corpus, 95,628 Arabic words, which is a product decision rather than a task.
+
+When a route is finished, its budget comes out of `scripts/en-arabic-baseline.json` in the
+same pull request. When a route cannot be finished because what is left is the subject of the
+page, the budget drops to the measurement and its reason names the remainder.
