@@ -13,7 +13,6 @@ const searchService = read("src/features/search/services/search.ts");
 const quranTypes = read("src/features/quran/types/quran.ts");
 const quranService = read("src/features/quran/services/quran.ts");
 const quranServer = read("src/features/quran/services/quran-server.ts");
-const surahPage = read("src/app/(ar)/quran/[surah]/page.tsx");
 const siteShell = read("src/components/layout/site-shell.tsx");
 const hadithFallback = read("src/features/hadith/data/fallback.ts");
 
@@ -50,14 +49,10 @@ assert.match(quranPage, /getRequestLocale\(\)/, "individual ayah pages must resp
 assert.match(quranPage, /textEn/, "English ayah pages must render their attributed English translation");
 assert.match(quranPage, /en\.pickthall/, "English Quran must identify its translation edition");
 assert.match(quranPage, /translationAvailable/, "missing English translations must not render as empty text");
-// The surah reader is retired: reading lives on the Mushaf page, so the old route
-// must permanently redirect to the page that starts that surah.
-// The redirect keeps the reader in the language the URL was opened in, so the
-// target carries the /en prefix on the English tree.
-assert.match(surahPage, /const prefix = locale === "en" \? "\/en" : "";/, "the surah redirect must keep the /en prefix on the English tree");
-assert.match(surahPage, /permanentRedirect\(`\$\{prefix\}\/mushaf\/\$\{row\.page\}`\)/, "retired surah pages must permanently redirect to the Mushaf page in the same language");
-assert.match(surahPage, /readMushafIndex\(\)/, "the redirect must resolve the surah start page from the bundled Mushaf index");
-assert.doesNotMatch(surahPage, /getSurahFromDb/, "the retired surah page must not read Quran text from the database");
+// The surah reader is retired and its route is gone: /quran/{surah} is answered by
+// public/_redirects at the asset layer, before the Worker runs, and
+// scripts/tests/surah-redirects-contract.test.mjs guards that file. There is no page left
+// to assert, which is the point: a route that cannot run is not a fallback.
 assert.match(quranService, /translationAvailable: Boolean\(ayah\.text_en\?\.trim\(\)\)/, "Quran data mapping must expose translation availability");
 assert.match(quranService, /text_en\.ilike/, "Quran search must include the English translation");
 assert.match(quranServer, /text_en_edition/, "Quran data mapping must preserve edition provenance");
@@ -84,7 +79,6 @@ assert.match(quranPage, /getRequestLocale\(\)/, "English Quran verse routes must
 assert.match(quranPage, /textEn/, "English ayah details must expose the selected translation text");
 assert.match(quranPage, /translationAvailable/, "untranslated verses must not render as blank");
 assert.match(quranPage, /en\.pickthall|Marmaduke Pickthall/, "English Quran must show its translation edition");
-assert.match(surahPage, /permanentRedirect/, "surah reading must move to the Mushaf page permanently");
 assert.match(quranService, /text_en_edition/, "the Quran service must preserve translation provenance");
 assert.match(quranService, /translationAvailable: Boolean\(ayah\.text_en\?\.trim\(\)\)/, "Quran mapping must expose translation availability");
 assert.match(quranService, /text_en\.ilike/, "Quran search must include English translations");
