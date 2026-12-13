@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { hasAdminPermission, resolveAdminRole } from "../../src/features/admin/services/permissions";
 import { resolveDestructiveMfaRequirement } from "../../src/features/admin/services/security-policy";
 import { getEditableAdminSettingDefinition } from "../../src/features/admin/config/settings-registry";
@@ -47,7 +47,15 @@ const kidsOverviewPage = readFileSync("src/app/(ar)/admin/kids/page.tsx", "utf8"
 assert.match(kidsOverviewPage, /hasAdminPermission\(admin\.role, "content\.publish"\)/);
 assert.match(kidsOverviewPage, /hasAdminPermission\(admin\.role, "media\.manage"\)/);
 assert.match(kidsOverviewPage, /canPublish=\{canPublish\} canManageMedia=\{canManageMedia\}/);
-const kidsContentPage = readFileSync("src/app/(ar)/admin/kids/content/page.tsx", "utf8");
+// One kids content screen, one URL. The content route was folded into the section page, so the
+// permission contract is asserted against that page, and the old URL must not come back as a
+// second screen with its own copy of the same checks.
+const kidsContentPage = kidsOverviewPage;
+assert.equal(
+  existsSync("src/app/(ar)/admin/kids/content/page.tsx"),
+  false,
+  "the kids content screen must not exist at a second URL",
+);
 const kidsContentManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
 const kidsContentActions = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
 assert.match(kidsContentPage, /hasAdminPermission\(admin\.role, "content\.publish"\)/);
