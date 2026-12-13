@@ -59,6 +59,7 @@ import {
   buildVideoSocialQueueRecoveryClaimFilter,
   buildVideoSocialQueueRecoveryLeaseFilter,
 } from "../../src/features/videos/services/video-queue-claim";
+import { chooseCoverageFirstAyah, countFilmsBySurah, rankSurahsByCoverage } from "../../src/features/videos/services/quran-coverage";
 import { createSerializedLeaseMutation, getVideoRequestLeaseHeartbeatIntervalMs, withVideoRequestLeaseHeartbeat } from "../../src/features/videos/services/video-lease-heartbeat";
 import { getVideoEngineConfig } from "../../src/features/videos/providers/types";
 import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../../src/features/videos/services/background-job-settings";
@@ -1106,10 +1107,63 @@ function makeAss(
     "",
   ].join("\n");
 }
+/**
+ * The next ayah the library is missing, or null when coverage cannot be read.
+ *
+ * Coverage is counted from the requests already made, so the queue asks for what
+ * has no film rather than for whatever ordinal comes next. The surah with the
+ * fewest films is tried first, so a chapter gets its first film before any
+ * chapter gets its tenth. Anything unexpected here returns null and the caller
+ * falls back to the old ordinal walk rather than failing the run: a queue that
+ * cannot rank must still be able to make a video.
+ */
+async function getCoverageQuranRow(): Promise<QuranRow | null> {
+  const FILM_PAGE = 2000;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ content?: { sourceId?: unknown } | null }>>(
+      `/rest/v1/video_generation_requests?category=eq.quran&select=content&limit=${FILM_PAGE}`,
+    );
+    if ((rows ?? []).length >= FILM_PAGE) {
+      console.warn("[video-worker] Quran coverage inventory hit its page limit; falling back to the ordinal walk rather than risking a repeat.");
+      return null;
+    }
+    const filmed = new Set<string>();
+    for (const row of rows ?? []) {
+      const sourceId = row.content?.sourceId;
+      if (typeof sourceId === "string" && sourceId.startsWith("quran:")) filmed.add(sourceId);
+    }
+    for (const surahId of rankSurahsByCoverage(countFilmsBySurah(filmed))) {
+      const ayahs = await supabaseServerAdminRequest<QuranRow[]>(
+        `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&surah_id=eq.${surahId}&order=ayah_number.asc&limit=300`,
+      );
+      const candidates = (ayahs ?? []).map((row) => ({
+        surahId: row.surah_id,
+        ayahNumber: row.ayah_number,
+        textLength: (row.text_uthmani || row.text_ar || "").length,
+      }));
+      const pick = chooseCoverageFirstAyah(candidates, filmed);
+      if (!pick) continue;
+      const row = (ayahs ?? []).find((entry) => entry.ayah_number === pick.ayahNumber);
+      if (row) {
+        console.log(`[video-worker] coverage pick: surah ${row.surah_id} ayah ${row.ayah_number} (surah films so far: ${countFilmsBySurah(filmed).get(row.surah_id) ?? 0})`);
+        return row;
+      }
+    }
+    return null;
+  } catch (error) {
+    console.warn("[video-worker] Quran coverage ranking unavailable; falling back to the ordinal walk:", error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
 async function getQuranRow(index: number, strict = false): Promise<QuranRow> {
   const total = await supabaseServerAdminCount("quran_ayahs");
   if (!total) throw new Error("quran_ayahs is empty; cannot create an automatic video.");
   if (strict && (index < 0 || index >= total)) throw new Error(`Quran series complete: no ayah at ordinal ${index}.`);
+  if (!strict) {
+    const covered = await getCoverageQuranRow();
+    if (covered) return covered;
+  }
   for (let attempt = 0; attempt < Math.min(total, 40); attempt += 1) {
     const offset = strict ? index : (index + attempt * 97) % total;
     const rows = await supabaseServerAdminRequest<QuranRow[]>(
