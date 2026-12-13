@@ -13,6 +13,12 @@ name: apply-corpus-narrative-migrations
 # and asserts them after, so the state on both sides of the mutation is on the record.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Apply only these migration filenames (space or newline separated). Empty = the whole list."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -73,7 +79,12 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -uo pipefail
-          for file in $MIGRATIONS; do
+          # The battles half of this corpus was already applied before this workflow existed.
+          # Re-running it is a scoped delete plus an insert, which is safe but is not free, so
+          # `only` lets a caller apply one file at a time and read the page between files.
+          files="$MIGRATIONS"
+          if [ -n "${{ inputs.only }}" ]; then files="${{ inputs.only }}"; fi
+          for file in $files; do
             echo "applying $file"
             test -f "$file" || { echo "migration file missing: $file"; exit 1; }
             jq -Rs '{query: ("begin;\n" + . + "\ncommit;")}' "$file" > /tmp/body.json
