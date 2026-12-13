@@ -167,6 +167,17 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: '4mb' },
     optimizePackageImports: ['lucide-react'],
+    // One prerender worker, not os.cpus() - 1, which is 3 on the runner.
+    //
+    // The public build prerenders 1,748 database-backed pages and reaches Supabase through a
+    // session-mode pool, where a client holds its connection for the life of the session. On
+    // 13 December three workers held that pool full: the build aborted 384 content reads, the
+    // deploy failed twice on the pooler's ECHECKOUTTIMEOUT waiting 15 s for a slot, and the
+    // build that did finish took 16.4 minutes for pages that take 2.4 when the pool is free.
+    //
+    // One worker cannot exhaust the pool. Measured cost of the trade: 0.24 s per page per
+    // worker, so 1,748 pages is roughly 7 minutes against the deploy job's 40-minute timeout.
+    cpus: 1,
   },
 };
 
