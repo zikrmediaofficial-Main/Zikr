@@ -58,6 +58,9 @@ export type AdminWorkflowRun = {
 export type AdminGitHubHealth = {
   statusesAvailable: boolean;
   workflowsAvailable: boolean;
+  /** Why a source could not be read: the HTTP status or the transport error, never a guess. */
+  statusesUnavailableReason: string | null;
+  workflowsUnavailableReason: string | null;
   overall: string | null;
   commitSha: string | null;
   statuses: AdminGitHubStatus[];
@@ -212,8 +215,11 @@ async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
         ? { ...publicHeaders, Authorization: `Bearer ${token}` }
         : publicHeaders,
     });
-    if (authenticated.status === 401 && token) {
-      console.warn("[admin/health] GitHub rejected the optional dispatch token; retrying public CI status without authentication.");
+    // 403 is GitHub's rate-limit answer as well as its "bad credentials" answer, and the panel
+    // used to treat it as "source not available" without saying which. Retry unauthenticated on
+    // both, and let the caller report the status when it still fails.
+    if ((authenticated.status === 401 || authenticated.status === 403) && token) {
+      console.warn("[admin/health] GitHub rejected the optional dispatch token; retrying public CI status without authentication.", authenticated.status);
       return fetch(url, { ...request, headers: publicHeaders });
     }
     return authenticated;
@@ -226,10 +232,18 @@ async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
 
   let statusesAvailable = false;
   let workflowsAvailable = false;
+  let statusesUnavailableReason: string | null = null;
+  let workflowsUnavailableReason: string | null = null;
   let overall: string | null = null;
   let commitSha: string | null = null;
   let statuses: AdminGitHubStatus[] = [];
   let workflows: AdminWorkflowRun[] = [];
+
+  if (statusResult.status !== "fulfilled") {
+    statusesUnavailableReason = statusResult.reason instanceof Error ? statusResult.reason.message : "فشل طلب GitHub.";
+  } else if (!statusResult.value.ok) {
+    statusesUnavailableReason = `GitHub رد بـ ${statusResult.value.status}${statusResult.value.status === 403 ? " (حد الطلبات أو صلاحية الرمز)" : ""}.`;
+  }
 
   if (statusResult.status === "fulfilled" && statusResult.value.ok) {
     try {
@@ -248,9 +262,16 @@ async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
         targetUrl: item.target_url ?? null,
         updatedAt: item.updated_at ?? null,
       }));
-    } catch {
+    } catch (cause) {
       statusesAvailable = false;
+      statusesUnavailableReason = cause instanceof Error ? `رد GitHub لم يُقرأ: ${cause.message}` : "رد GitHub لم يُقرأ.";
     }
+  }
+
+  if (runsResult.status !== "fulfilled") {
+    workflowsUnavailableReason = runsResult.reason instanceof Error ? runsResult.reason.message : "فشل طلب GitHub.";
+  } else if (!runsResult.value.ok) {
+    workflowsUnavailableReason = `GitHub رد بـ ${runsResult.value.status}${runsResult.value.status === 403 ? " (حد الطلبات أو صلاحية الرمز)" : ""}.`;
   }
 
   if (runsResult.status === "fulfilled" && runsResult.value.ok) {
@@ -278,12 +299,22 @@ async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
           createdAt: run.created_at ?? "",
           url: run.html_url ?? "",
         }));
-    } catch {
+    } catch (cause) {
       workflowsAvailable = false;
+      workflowsUnavailableReason = cause instanceof Error ? `رد GitHub لم يُقرأ: ${cause.message}` : "رد GitHub لم يُقرأ.";
     }
   }
 
-  return { statusesAvailable, workflowsAvailable, overall, commitSha, statuses, workflows };
+  return {
+    statusesAvailable,
+    workflowsAvailable,
+    statusesUnavailableReason,
+    workflowsUnavailableReason,
+    overall,
+    commitSha,
+    statuses,
+    workflows,
+  };
 }
 
 async function getExactStatusCounts(

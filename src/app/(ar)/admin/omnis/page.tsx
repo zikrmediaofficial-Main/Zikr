@@ -67,7 +67,7 @@ export default async function AdminOmnisPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-brand-gold">الحالة التشغيلية الموحدة</h2>
-            <p className="mt-1 text-xs leading-6 text-brand-cream/45">فحوص مباشرة من Supabase وGitHub والطوابير وحالة Vercel المنشورة في Commit Status؛ كل نتيجة تعرض مصدرها ووقت فحصها.</p>
+            <p className="mt-1 text-xs leading-6 text-brand-cream/45">فحوص مباشرة من Supabase وGitHub والطوابير وحالة النشر على Cloudflare؛ كل نتيجة تعرض مصدرها وسبب تعذرها إن تعذرت.</p>
           </div>
           <p className="text-[11px] text-ink-faint" dir="ltr">Last probe: {formatAdminDateTime(moduleStatusSnapshot.checkedAt, { locale: "en-GB" })}</p>
         </div>

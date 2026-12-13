@@ -170,7 +170,7 @@ export default async function AdminHealthPage() {
       <section className="space-y-4 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
         <header>
           <h2 className="text-lg font-bold text-brand-gold">حالة النشر والتكاملات</h2>
-          <p className="mt-1 text-sm text-brand-cream/45">قراءة مباشرة لحالة Vercel وCircleCI وعمليات GitHub Actions من آخر حالة على main.</p>
+          <p className="mt-1 text-sm text-brand-cream/45">قراءة مباشرة لحالات الفحص على main وعمليات GitHub Actions، من آخر حالة مسجلة على الفرع الأساسي.</p>
         </header>
 
         {!health.github.statusesAvailable && !health.github.workflowsAvailable && (
@@ -206,7 +206,7 @@ export default async function AdminHealthPage() {
         )}
 
         {health.github.statusesAvailable && !health.github.workflowsAvailable && (
-          <p role="status" className="text-xs text-amber-200/70">تمت قراءة حالات Vercel وCircleCI، لكن تعذرت قراءة GitHub Actions. تحقق من صلاحية actions:read للرمز.</p>
+          <p role="status" className="text-xs text-amber-200/70">تمت قراءة حالات الفحص على main، لكن تعذرت قراءة GitHub Actions؛ السبب مطبوع بجانب البطاقة.</p>
         )}
         {!health.github.statusesAvailable && health.github.workflowsAvailable && (
           <p role="status" className="text-xs text-amber-200/70">تمت قراءة GitHub Actions، لكن تعذرت قراءة حالة Commit checks.</p>
