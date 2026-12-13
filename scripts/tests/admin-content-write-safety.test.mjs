@@ -40,7 +40,9 @@ const ageReviewStart = kidsActions.indexOf("export async function reviewKidsStor
 const ageReviewAction = kidsActions.slice(ageReviewStart);
 assert.ok(ageReviewStart >= 0, "existing Kids stories must have a controlled age-review action");
 assert.match(ageReviewAction, /requireAdminPermission\("kids.manage"\)/);
-assert.match(ageReviewAction, /requireAdminStepUp\("content[.]publish", "\/admin\/kids\/content"\)/);
+// /admin/kids/content redirects into /admin/kids now, so the step-up return path
+// follows the surviving URL: a step-up that returns to a redirect is a wasted round trip.
+assert.match(ageReviewAction, /requireAdminStepUp\("content[.]publish", "\/admin\/kids"\)/);
 assert.match(ageReviewAction, /confirm_review/);
 assert.match(ageReviewAction, /decision === "rejected" && reviewNote[.]length < 10/);
 assert.match(ageReviewAction, /&updated_at=eq[.]" \+ encodeURIComponent\(current[.]updated_at\)/,

@@ -40,7 +40,7 @@ export default async function AdminSettingsPage() {
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.2em] text-brand-cream/30">إعدادات الإدارة</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">إعدادات الإدارة</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">إعدادات لوحة الإدارة</h1>
         <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/50">
           إعدادات typed بدل إدخال JSON حر. كل تعديل يمر عبر صلاحية settings.manage ويسجل في سجل التدقيق.

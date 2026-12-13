@@ -1,6 +1,7 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
+import { isQuranContentType, preflightSlot, repairQuranCredit, type QuranCreditOutcome } from "@/features/social/services/quran-credit";
 import { publishFacebookReelWithIds, publishToFacebook, publishToYoutube } from "@/features/videos/services/video-automation";
 import {
   fetchPostStatus,
@@ -20,6 +21,7 @@ import { getServerEnv } from "@/lib/env";
 import { canonicalPublicOrigin } from "@/lib/site";
 import { withPublicUrl } from "@/features/social/services/publish-link";
 import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
+import { describeCaptionDrift } from "@/features/social/services/published-caption-drift";
 import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtube-video-disclosure";
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
@@ -570,6 +572,78 @@ async function publishFacebookPost(item: SocialPublishQueueItem): Promise<string
   return data.id ?? null;
 }
 
+/**
+ * Record that a slot declined to publish, without failing it and without spinning: the row keeps
+ * its place with a later schedule and the reason on it, so the next slot takes the next candidate.
+ */
+async function markSlotDeferred(
+  item: SocialPublishQueueItem,
+  kind: string,
+  reason: string,
+): Promise<void> {
+  const existing = (item.metadata ?? {}) as Record<string, unknown>;
+  const deferrals = Array.isArray(existing.deferredSlots) ? existing.deferredSlots : [];
+  await supabaseServerAdminRequest(
+    `/rest/v1/social_publish_queue?id=eq.${encodeURIComponent(item.id)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "queued",
+        scheduled_at: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+        metadata: {
+          ...existing,
+          deferredSlots: [...deferrals, { at: new Date().toISOString(), kind, reason }],
+        },
+      }),
+    },
+  );
+}
+
+/**
+ * Write the repair onto the row and log it, so repairs are countable from the database rather than
+ * from log retention. A gate that silently fixes things is how a wrong value becomes normal.
+ */
+async function recordQuranCreditRepair(
+  item: SocialPublishQueueItem,
+  outcome: Extract<QuranCreditOutcome, { status: "repaired" }>,
+): Promise<void> {
+  const existing = (item.metadata ?? {}) as Record<string, unknown>;
+  const repairs = Array.isArray(existing.creditRepairs) ? existing.creditRepairs : [];
+  await supabaseServerAdminRequest(
+    `/rest/v1/social_publish_queue?id=eq.${encodeURIComponent(item.id)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        body: outcome.caption,
+        metadata: {
+          ...existing,
+          reciter: outcome.metadataReciter,
+          creditRepairs: [
+            ...repairs,
+            {
+              at: new Date().toISOString(),
+              reason: outcome.reason,
+              previous: outcome.previous,
+              repaired: outcome.caption,
+            },
+          ],
+        },
+      }),
+    },
+  );
+  console.info(
+    `quran credit repaired row=${item.id} reciter=${outcome.metadataReciter} reason=${outcome.reason}`,
+  );
+}
+
+/** The source audio the row was rendered from, when the row recorded it. */
+function quranAudioUrlOf(item: SocialPublishQueueItem): string | null {
+  const value = item.metadata?.audioUrl;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 async function publishFacebookVideoItem(
   item: SocialPublishQueueItem,
   asReel: boolean
@@ -582,11 +656,41 @@ async function publishFacebookVideoItem(
     throw new Error(asReel ? "Facebook Reels publishing requires video_url" : "Facebook video publishing requires video_url");
   }
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "facebook");
+  const preflight = preflightSlot({
+    contentType: item.content_type,
+    audioUrls: [quranAudioUrlOf(item)],
+    sourceHash: typeof item.metadata?.sourceHash === "string" ? item.metadata.sourceHash : null,
+    lastPublishedSourceHash: typeof item.metadata?.lastPublishedSourceHash === "string"
+      ? item.metadata.lastPublishedSourceHash
+      : null,
+  });
+  if (preflight.status === "defer") {
+    // Declining to spend the slot, not stopping the publisher: the next slot takes the next
+    // candidate row. One line, naming the slot and the reason.
+    console.info(`slot ${item.scheduled_at ?? item.id} deferred (${preflight.kind}): ${preflight.reason}`);
+    await markSlotDeferred(item, preflight.kind, preflight.reason);
+    return null;
+  }
+  let facebookBody = item.body ?? "";
+  if (isQuranContentType(item.content_type)) {
+    const outcome = repairQuranCredit({
+      caption: facebookBody,
+      audioUrls: [quranAudioUrlOf(item)],
+      metadataReciter: typeof item.metadata?.reciter === "string" ? item.metadata.reciter : null,
+    });
+    if (outcome.status === "escalate") {
+      throw new Error(`Quran credit escalated (${outcome.kind}): ${outcome.reason}`);
+    }
+    if (outcome.status === "repaired") {
+      facebookBody = outcome.caption;
+      await recordQuranCreditRepair(item, outcome);
+    }
+  }
   // Both feed videos and Reels use the verified OAuth-managed Page token stored in Supabase.
   // GitHub Actions must never need a duplicate Facebook Page token secret.
   const metadata = {
     title: item.title,
-    description: item.body ?? "",
+    description: facebookBody,
   };
   if (asReel) {
     return publishFacebookReelWithIds(item.id, metadata, mediaUrl, credentials.pageId);
@@ -620,6 +724,59 @@ async function getYouTubeVideoDisclosure(item: SocialPublishQueueItem): Promise<
   });
 }
 
+/**
+ * The video this row published before, if it published one. A row that has never
+ * published has no description to compare against, so it is never checked.
+ */
+function priorPublishedYoutubeId(metadata: Record<string, unknown> | null): string | null {
+  const results = normalizeSocialPlatformResults(metadata?.platformResults);
+  const youtube = results.youtube as Record<string, unknown> | undefined;
+  const remoteId = youtube?.remoteId;
+  return typeof remoteId === "string" && remoteId.trim() ? remoteId.trim() : null;
+}
+
+/**
+ * The description already on a published video, or null when it cannot be read.
+ *
+ * A guard that cannot read must not block every publish in the queue, so an
+ * unreadable description is reported and the publish continues: the case this
+ * exists for is a stale row overwriting a corrected caption, not a provider
+ * outage.
+ */
+async function readPublishedYoutubeDescription(
+  videoId: string,
+  clientId: string,
+  clientSecret: string,
+  refreshToken: string,
+): Promise<string | null> {
+  try {
+    const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+    if (!tokenResponse.ok) return null;
+    const token = (await tokenResponse.json()) as { access_token?: string };
+    if (!token.access_token) return null;
+    const response = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${encodeURIComponent(videoId)}`,
+      { headers: { Authorization: `Bearer ${token.access_token}` } },
+    );
+    if (!response.ok) return null;
+    const body = (await response.json()) as { items?: Array<{ snippet?: { description?: string } }> };
+    const description = body.items?.[0]?.snippet?.description;
+    return typeof description === "string" ? description : null;
+  } catch (error) {
+    console.error("[social-publishing] Could not read the published caption for drift check:", videoId, error);
+    return null;
+  }
+}
+
 async function publishYoutubeItem(
   item: SocialPublishQueueItem,
 ): Promise<string | { remoteId: string; thumbnail: { set: boolean; error?: string } | null } | null> {
@@ -629,6 +786,52 @@ async function publishYoutubeItem(
   const refreshToken = await getYouTubeUploadRefreshToken();
   if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !refreshToken) {
     throw new Error("YouTube OAuth is not configured: YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET and a stored credential with youtube.upload, youtube.readonly and yt-analytics.readonly scopes are required.");
+  }
+  const preflight = preflightSlot({
+    contentType: item.content_type,
+    audioUrls: [quranAudioUrlOf(item)],
+    sourceHash: typeof item.metadata?.sourceHash === "string" ? item.metadata.sourceHash : null,
+    lastPublishedSourceHash: typeof item.metadata?.lastPublishedSourceHash === "string"
+      ? item.metadata.lastPublishedSourceHash
+      : null,
+  });
+  if (preflight.status === "defer") {
+    // Declining to spend the slot, not stopping the publisher: the next slot takes the next
+    // candidate row. One line, naming the slot and the reason.
+    console.info(`slot ${item.scheduled_at ?? item.id} deferred (${preflight.kind}): ${preflight.reason}`);
+    await markSlotDeferred(item, preflight.kind, preflight.reason);
+    return null;
+  }
+  let captionBody = item.body ?? "";
+  if (isQuranContentType(item.content_type)) {
+    const outcome = repairQuranCredit({
+      caption: captionBody,
+      audioUrls: [quranAudioUrlOf(item)],
+      metadataReciter: typeof item.metadata?.reciter === "string" ? item.metadata.reciter : null,
+    });
+    if (outcome.status === "escalate") {
+      // The row cannot answer, so nothing is repaired and nothing is published. One line naming
+      // the kind, so a self-healed row and a row that needs a person are never confused.
+      throw new Error(`Quran credit escalated (${outcome.kind}): ${outcome.reason}`);
+    }
+    if (outcome.status === "repaired") {
+      captionBody = outcome.caption;
+      await recordQuranCreditRepair(item, outcome);
+    }
+  }
+  const caption = withPublicUrl(captionBody, publicUrl(item));
+  const priorVideoId = priorPublishedYoutubeId(item.metadata);
+  if (priorVideoId) {
+    const liveDescription = await readPublishedYoutubeDescription(
+      priorVideoId,
+      env.YOUTUBE_CLIENT_ID,
+      env.YOUTUBE_CLIENT_SECRET,
+      refreshToken,
+    );
+    if (liveDescription !== null) {
+      const drift = describeCaptionDrift(caption, liveDescription);
+      if (drift.drift) throw new Error(drift.message);
+    }
   }
   const disclosure = await getYouTubeVideoDisclosure(item);
   const cover = typeof item.image_url === "string" && item.image_url.trim()
@@ -642,7 +845,7 @@ async function publishYoutubeItem(
     item.id,
     {
       title: item.title,
-      description: withPublicUrl(item.body, publicUrl(item)),
+      description: caption,
       tags: [
         "zikr",
         "islamic",

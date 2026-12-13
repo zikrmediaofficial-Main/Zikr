@@ -1,5 +1,9 @@
 {
   "floor": 4.5,
+  "themes": [
+    "light"
+  ],
+  "themeNote": "The admin has one theme, not two. Checked 2026-12-12: src/app/globals.css declares `color-scheme: light` on :root, `.admin-surface` paints the panel on --paper-sunk (a light surface), there is no `prefers-color-scheme` rule and no `data-theme` attribute anywhere under src, and the admin chrome has no theme control (the only toggle is language). A baseline that claims two themes would pass on one; this one names the theme it measured. scripts/tests/admin-contrast-baseline.test.mjs fails if a second theme ever appears here without this file being re-measured.",
   "note": "Measured from a signed-in screenshot with scripts/contrast-admin-check.mjs, which uses the same measurement as contrast-sweep.mjs. Boxes for each screen live in scripts/contrast-admin-boxes/<screen>.json and are read from the live page with getBoundingClientRect after scrolling the element into view. The sweep cannot reach these pages until it can carry a session, so this file is the admin equivalent of scripts/contrast-baseline.json.",
   "pages": {
     "/admin/health": [
@@ -51,5 +55,8 @@
     ]
   },
   "measuredAt": "2026-12-11",
-  "source": "https://zikrmediaofficial.dpdns.org/admin/health @ 5c8f4cb (deviceScaleFactor 1, 1280x720)"
+  "source": "https://zikrmediaofficial.dpdns.org/admin/health @ 5c8f4cb (deviceScaleFactor 1, 1280x720)",
+  "widths": [
+    1280
+  ]
 }

@@ -55,7 +55,7 @@ export default async function AdminAuditPage({
   return (
     <Container className="space-y-6 py-10" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.18em] text-brand-cream/30">الأمن والتدقيق</p>
+        <p className="text-xs tracking-[0.18em] text-ink-faint">الأمن والتدقيق</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">سجل الإدارة المركزي</h1>
         <p className="mt-2 text-sm leading-7 text-brand-cream/50">
           سجل append-only للعمليات الإدارية مع البحث والتصفية ومعاينة metadata دون تعديل السجل الأصلي.
@@ -80,7 +80,7 @@ export default async function AdminAuditPage({
         </button>
       </form>
 
-      <p className="text-xs text-brand-cream/35">
+      <p className="text-xs text-ink-faint">
         {loadFailed ? "تعذر تحميل سجل التدقيق." : `المعروض: ${filteredRows.length} من ${rows.length}`}
       </p>
 
@@ -103,13 +103,13 @@ export default async function AdminAuditPage({
                     <td className="px-4 py-3 text-brand-cream/50">{row.permission ?? "—"}</td>
                     <td className="px-4 py-3 text-brand-cream/45">{row.resource_type ?? "—"}{row.resource_id ? ` / ${row.resource_id}` : ""}</td>
                     <td className={`px-4 py-3 font-semibold ${outcomeClass(row.outcome)}`}>{row.outcome}</td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-brand-cream/35">{row.request_id ?? "—"}</td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-ink-faint">{row.request_id ?? "—"}</td>
                   </tr>
                   <tr className="border-t border-brand-gold/5 bg-black/10">
                     <td colSpan={6} className="px-4 py-2">
                       <details>
-                        <summary className="cursor-pointer text-[11px] text-brand-cream/30">عرض metadata</summary>
-                        <pre className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] leading-5 text-brand-cream/35">
+                        <summary className="cursor-pointer text-[11px] text-ink-faint">عرض metadata</summary>
+                        <pre className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap break-words font-mono text-[10px] leading-5 text-ink-faint">
                           {JSON.stringify(row.metadata ?? {}, null, 2)}
                         </pre>
                       </details>

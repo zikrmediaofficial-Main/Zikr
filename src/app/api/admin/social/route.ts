@@ -7,6 +7,7 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { getServerEnv } from "@/lib/env";
 import { buildNextRowVersionUpdatedAt } from "@/lib/supabase/row-version";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
+import { isYouTubeUploadReady } from "@/features/social/services/youtube-upload-readiness";
 import { dispatchSocialWorkerSafely, socialWorkerDispatchErrorText } from "@/features/social/services/social-worker-dispatch";
 import {
   adoptServerConfiguredFacebookPageToken,
@@ -25,7 +26,7 @@ import { buildKidsCatalogDeletionSyncPatch } from "@/features/social/services/ki
 import { deleteSocialPlatformPost, type SocialDeletionPlatform } from "@/features/social/services/social-deletion";
 import { claimSocialQueuePlatformDeletion, patchSocialQueueMetadataWithCas } from "@/features/social/services/social-queue-metadata";
 import { hasSocialPlatformResultLedger, isSocialPlatformDeliveryActive, isSocialPlatformDeletionCurrent } from "@/features/social/services/social-deletion-visibility";
-import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, getEnabledSocialPlatforms, getLocalSocialQueueDeletionBlockers, getManualReconciliationPlatforms, getRetryableSocialPlatforms, isAuthBlocked, normalizeSocialPlatformResults, parseRequestedSocialPlatforms, type SocialPlatform } from "@/features/social/services/platform-availability";
+import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, getLocalSocialQueueDeletionBlockers, getManualReconciliationPlatforms, getRetryableSocialPlatforms, isAuthBlocked, normalizeSocialPlatformResults, parseRequestedSocialPlatforms, type SocialPlatform } from "@/features/social/services/platform-availability";
 
 export const dynamic = "force-dynamic";
 
@@ -329,9 +330,10 @@ export async function GET() {
       getFacebookPageConnectionHealth(), getFacebookPageAudienceSnapshot(), getYouTubePublishingConnectionHealth(), getTrafficRevenueSnapshot(),
     ]);
     const youtubeUploadRefreshToken = await getYouTubeUploadRefreshToken().catch(() => null);
-    const youtubeUploadReady = Boolean(youtubeUploadRefreshToken) &&
-      youtubeHealth.status === "connected" &&
-      getEnabledSocialPlatforms(env).includes("youtube");
+    const youtubeUploadReady = isYouTubeUploadReady({
+      uploadRefreshToken: youtubeUploadRefreshToken,
+      channelHealthStatus: youtubeHealth.status,
+    });
     const facebookAuthBlocked = rows.filter(
       item =>
         retryableStatuses.has(item.status) &&
@@ -598,18 +600,14 @@ export async function POST(request: NextRequest) {
       }
 
       if (recoveryPlatform === "youtube") {
-        const env = getServerEnv();
-        if (!getEnabledSocialPlatforms(env).includes("youtube")) {
-          return NextResponse.json(
-            { error: "youtube_publishing_disabled" },
-            { status: 409, headers: { "Cache-Control": "no-store" } },
-          );
-        }
+        // Readiness comes from the stored credential and the channel check below, the same
+        // rule the card uses. The workflow's per-run YouTube enable flag is
+        // not present on this Worker and must not gate the release.
         const [health, uploadRefreshToken] = await Promise.all([
           getYouTubePublishingConnectionHealth(),
           getYouTubeUploadRefreshToken().catch(() => null),
         ]);
-        if (!uploadRefreshToken || health.status !== "connected") {
+        if (!isYouTubeUploadReady({ uploadRefreshToken, channelHealthStatus: health.status })) {
           return NextResponse.json(
             { error: "youtube_upload_connection_not_ready", health },
             { status: 409, headers: { "Cache-Control": "no-store" } },

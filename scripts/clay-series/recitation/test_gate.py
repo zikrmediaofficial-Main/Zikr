@@ -1,0 +1,167 @@
+"""Proof that the recitation gate refuses what it is supposed to refuse.
+
+Each case builds a small fixture in a temp directory, points the gate at it, and asserts the
+refusal message. Run: python3 test_gate.py
+"""
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, "/downloads/recitation")
+import gate
+
+FF = "ffmpeg"
+
+
+def tone(path, seconds=2.0):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run([FF, "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                    "-i", "sine=frequency=440:duration=%s" % seconds, str(path)], check=True)
+
+
+def sha(p):
+    import hashlib
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def spec(units=("v1",), source_id="__absent__"):
+    seg = {"img": "x.png", "cam": "in", "items": [["q", u] for u in units]}
+    s = {"id": "t", "segments": [seg], "verses": {u: {"chapter": 8} for u in units}}
+    if source_id != "__absent__":
+        s["audio_source"] = {"source_id": source_id}
+    return s
+
+
+def run(name, expect, mutate, sources=None, spec_units=("v1",), spec_source="__absent__"):
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    gate.APPROVED_PATH = tmp / "approved.json"
+    entry = {
+        "id": "rec-a", "name": "Reciter A", "licence": "CC BY 4.0",
+        "licence_url": "https://example.org/licence", "source_url": "https://example.org/src",
+        "dir": str(tmp / "audio"), "coverage": "verses", "work_title": "Work A",
+        "missing_chapters": [],
+    }
+    audio = tmp / "audio" / "v1.mp3"
+    tone(audio)
+    side = audio.with_suffix(".json")
+    side.write_text(json.dumps({
+        "source_id": "rec-a", "reciter_id": "rec-a", "sha256": sha(audio),
+        "work_title": "Work A", "chapter": 8, "verse": 1}))
+    srcs = sources if sources is not None else [entry]
+    if mutate:
+        mutate(tmp, entry, audio, side, srcs)
+    gate.APPROVED_PATH.write_text(json.dumps({"version": 1, "sources": srcs}))
+    s = spec(spec_units, spec_source)
+    try:
+        gate.resolve(s)
+        got = "PASSED"
+    except SystemExit as e:
+        got = str(e)
+    ok = (expect in got)
+    print(("  ok   " if ok else "  FAIL ") + name + "\n         -> " + got[:160])
+    shutil.rmtree(tmp)
+    return ok
+
+
+results = []
+
+results.append(run("clean verses source passes", "PASSED", None))
+
+results.append(run("empty approved list stops the render",
+                   "no approved recitation source is configured",
+                   lambda t, e, a, s, srcs: srcs.clear()))
+
+results.append(run("source named but not approved",
+                   "is not on the approved list",
+                   None, spec_source="rec-zzz"))
+
+results.append(run("chapter the source does not cover",
+                   "does not cover chapter",
+                   lambda t, e, a, s, srcs: e.__setitem__("missing_chapters", [8])))
+
+results.append(run("file missing for the verse",
+                   "no file for v1",
+                   lambda t, e, a, s, srcs: a.unlink()))
+
+results.append(run("sidecar missing",
+                   "no sidecar for v1",
+                   lambda t, e, a, s, srcs: s.unlink()))
+
+results.append(run("sidecar names another reciter",
+                   "names reciter",
+                   lambda t, e, a, s, srcs: s.write_text(json.dumps(
+                       json.loads(s.read_text()) | {"reciter_id": "someone-else"}))))
+
+results.append(run("file does not hash to the recorded hash",
+                   "hashes to",
+                   lambda t, e, a, s, srcs: tone(a, 2.5)))
+
+results.append(run("sidecar records no hash",
+                   "records no hash",
+                   lambda t, e, a, s, srcs: s.write_text(json.dumps(
+                       {k: v for k, v in json.loads(s.read_text()).items() if k != "sha256"}))))
+
+
+def chapter_level(tmp, entry, audio, side, srcs):
+    entry["coverage"] = "chapters"
+
+
+results.append(run("chapter-level source with no in/out timecodes",
+                   "records no in/out timecodes",
+                   chapter_level))
+
+
+def chapter_level_bad_range(tmp, entry, audio, side, srcs):
+    entry["coverage"] = "chapters"
+    m = json.loads(side.read_text()) | {"in": 1.0, "out": 99.0}
+    side.write_text(json.dumps(m))
+
+
+results.append(run("chapter-level cut outside the file",
+                   "but the file runs",
+                   chapter_level_bad_range))
+
+
+def chapter_level_ok(tmp, entry, audio, side, srcs):
+    entry["coverage"] = "chapters"
+    m = json.loads(side.read_text()) | {"in": 0.2, "out": 1.8, "out_minus_in": 1.6}
+    side.write_text(json.dumps(m))
+
+
+results.append(run("chapter-level cut inside the file passes", "PASSED", chapter_level_ok))
+
+
+def defaulted(tmp, entry, audio, side, srcs):
+    pass
+
+
+tmp = pathlib.Path(tempfile.mkdtemp())
+gate.APPROVED_PATH = tmp / "approved.json"
+e = {"id": "rec-a", "name": "Reciter A", "licence": "CC BY 4.0",
+     "licence_url": "https://example.org/licence", "source_url": "https://example.org/src",
+     "dir": str(tmp / "audio"), "coverage": "verses", "work_title": "Work A",
+     "missing_chapters": []}
+a = tmp / "audio" / "v1.mp3"
+tone(a)
+a.with_suffix(".json").write_text(json.dumps({
+    "source_id": "rec-a", "reciter_id": "rec-a", "sha256": sha(a), "work_title": "Work A"}))
+gate.APPROVED_PATH.write_text(json.dumps({"version": 1, "sources": [e]}))
+s = spec()
+gate.resolve(s)
+ok = s["audio_source"].get("defaulted") is True and s["audio_source"]["source_id"] == "rec-a"
+print(("  ok   " if ok else "  FAIL ") + "silence takes the first approved source and records it")
+results.append(ok)
+print("         -> audio_source = %s" % json.dumps(s["audio_source"], ensure_ascii=False))
+shutil.rmtree(tmp)
+
+credit = gate.credit(s, e, {"v1": (a, {"work_title": "Work A"})})
+ok = credit.startswith("تلاوة:") and "CC BY" in credit and "example.org" in credit
+print(("  ok   " if ok else "  FAIL ") + "credit is generated with the four fields")
+results.append(ok)
+print("         -> " + credit)
+
+print("\n%d/%d checks passed" % (sum(1 for r in results if r), len(results)))
+sys.exit(0 if all(results) else 1)

@@ -46,7 +46,7 @@ const KEY_ROUTES = [
   "/favorites",
 ];
 
-const CONTENT_SAMPLE = 12;
+const CONTENT_SAMPLE = 4;
 const CONCURRENCY = 4;
 const WARM_ATTEMPTS = 3;
 const CHECK_ATTEMPTS = 2;

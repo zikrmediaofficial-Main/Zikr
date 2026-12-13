@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { answerFromLibrary, lookupIntent, verifiedBackbitingCard, verifiedOutsideLink, verifiedVerseCard } from '../../src/features/spiritual-ai/services/phase-one';
+import { isCrisisMessage } from '../../src/features/spiritual-ai/services/policy';
+
+for (const [question, kind, key] of [
+  ['اعرض لي آية الكرسي', 'ayah', '2:255'],
+  ['Quran ٢:٢٥٥', 'ayah', '2:255'],
+  ['ممكن آية عن الصبر؟', 'ayah', '2:153'],
+  ['أحب دعاء يساعدني في المذاكرة', 'ayah', '20:114'],
+  ["ممكن دعاء للمذاكرة؟", "ayah", "20:114"],
+  ['Can you show me a supplication for learning?', 'ayah', '20:114'],
+  ['أريد أذكار الصباح', 'dhikr', 'morning'],
+  ['Show me a morning remembrance', 'dhikr', 'morning'],
+  ['What is the story of Prophet Joseph?', 'story', 'story-of-yusuf'],
+  ['ممكن تحكي قصة يوسف؟', 'story', 'story-of-yusuf'],
+  ['ما قصة غزوة بدر وما أهم دروسها؟', 'story', 'battle-of-badr'],
+  ['أشعر بالحزن', 'ayah', '13:28'],
+  ['I feel sad and low these days', 'ayah', '13:28'],
+  ['تعليم مخارج الحروف', 'lesson', 'makharij'],
+  ['Where should I start learning tajweed?', 'lesson', 'makharij'],
+  ['How do I pronounce qalqalah?', 'lesson', 'qalqalah'],
+  ['ما معنى الغيبة؟', 'hadith', 'muslim:2589'],
+  ['What is backbiting?', 'hadith', 'muslim:2589'],
+] as const) test(question, () => {
+  const found = lookupIntent(question);
+  assert.equal(found?.kind, kind);
+  assert.equal(found?.key, key);
+});
+
+for (const question of ['Quran 999:999', 'Quran 2:999', 'What is the price of gold?', 'Muslim 123456', 'Muslim 2589: "I made it up"', 'Tell me the story of the first Battle of Badr', 'غزوة بدر الأولى']) {
+  test(`unsupported or mismatched: ${question}`, () => assert.equal(lookupIntent(question), null));
+}
+
+const sample = JSON.parse(readFileSync('public/offline-content/v1/ayahs.json', 'utf8')).find((r: { surah_id: number; ayah_number: number }) => r.surah_id === 2 && r.ayah_number === 255);
+test('verse matches both reviewed key and exact original text', async () => {
+  const verified = await verifiedVerseCard(sample, '2:255', 'en');
+  assert.ok(verified);
+  assert.equal(verified.url, '/quran/2/255');
+  assert.equal(verified.source, sample.text_uthmani);
+  assert.equal(await verifiedVerseCard({ ...sample, ayah_number: 256 }, '2:255', 'en'), null);
+  assert.equal(await verifiedVerseCard({ ...sample, text_uthmani: sample.text_uthmani + ' altered' }, '2:255', 'en'), null);
+});
+const hadith = { book_id: 'book', hadith_number: '2589', grade_ar: 'صحيح — صحيح مسلم 2589', text_ar: 'أتَدرونَ ما الغيبةُ؟ قالوا: اللهُ ورَسولُه أعلَمُ، قال: ذِكرُك أخاك بما يَكرَهُ. قيلَ: أفَرَأيتَ إن كانَ في أخي ما أقولُ؟ قال: إن كانَ فيه ما تَقولُ فقدِ اغتَبتَه، وإن لَم يَكُنْ فيه فقد بَهَتَّه.' };
+assert.equal(verifiedBackbitingCard(hadith, 'book', 'en')?.source, hadith.text_ar);
+assert.equal(verifiedBackbitingCard({ ...hadith, grade_ar: null }, 'book', 'en'), null);
+assert.equal(verifiedBackbitingCard({ ...hadith, text_ar: hadith.text_ar + ' fabricated' }, 'book', 'en'), null);
+assert.equal(verifiedBackbitingCard({ ...hadith, hadith_number: 2588 }, 'book', 'en'), null);
+assert.equal(verifiedBackbitingCard(hadith, 'unmatched-book', 'en'), null);
+
+test('only a completed internal miss allows outside lookup', async () => {
+  const question = 'What is backbiting?';
+  const calls: string[] = [];
+  const adapter = { isArabicCrisis: isCrisisMessage,
+    external: async (...params: Parameters<typeof verifiedOutsideLink>) => { calls.push('outside'); return verifiedOutsideLink(...params); } };
+  const miss = await answerFromLibrary(question, 'en', { ...adapter, internal: async () => { calls.push('ZIKR'); return { status: 'missing' }; } });
+  assert.deepEqual(calls, ['ZIKR', 'outside']);
+  assert.equal(miss.status, 'outside');
+  if (miss.status === 'outside') {
+    assert.equal(miss.record.provider, 'Sunnah.com');
+    assert.deepEqual(Object.keys(miss.record).sort(), ['provider', 'reference', 'url']);
+    assert.equal(miss.record.url, 'https://sunnah.com/muslim:2589');
+  }
+  calls.length = 0;
+  for (const status of ['unavailable', 'unverified'] as const) {
+    assert.equal((await answerFromLibrary(question, 'en', { ...adapter, internal: async () => ({ status }) })).status, status);
+  }
+  assert.equal((await answerFromLibrary(question, 'en', { ...adapter, internal: async () => { throw new Error('simulated timeout'); } })).status, 'unavailable');
+  const verified = await verifiedVerseCard(sample, '2:255', 'en');
+  assert.ok(verified);
+  assert.equal((await answerFromLibrary(question, 'en', { ...adapter, internal: async () => ({ status: 'found', card: verified }) })).status, 'found');
+  assert.deepEqual(calls, []);
+});
+
+test('fiqh and crisis bypass even internal retrieval', async () => {
+  for (const [question, expected] of [['ما حكم صلاة الوتر؟', 'referral'], ['Is smoking halal?', 'referral'], ['I want to kill myself', 'crisis']] as const) {
+    const deny = async () => assert.fail('must not perform retrieval');
+    assert.equal((await answerFromLibrary(question, 'en', { internal: deny, external: deny, isArabicCrisis: isCrisisMessage })).status, expected);
+  }
+});

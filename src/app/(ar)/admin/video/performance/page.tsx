@@ -53,7 +53,7 @@ export default async function AdminVideoPerformancePage() {
   return (
     <Container className="space-y-8 py-10" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.2em] text-brand-cream/30">مصنع الفيديو</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">مصنع الفيديو</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">أداء الفيديوهات حسب نوع الهوك</h1>
         <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/50">
           قراءة فقط. تعرض مجموع المشاهدات المقاسة لكل نوع افتتاحية. تجربة الهوك تُفعَّل من متغير VIDEO_HOOK_EXPERIMENT_ENABLED في بيئة GitHub Actions الإنتاجية، وفيديوهات الأطفال خارجها دائمًا.
@@ -73,7 +73,7 @@ export default async function AdminVideoPerformancePage() {
           return (
             <div key={style} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
               <p className="text-sm font-semibold text-brand-gold">{STYLE_LABELS[style]}</p>
-              <p className="mt-1 font-mono text-xs text-brand-cream/30" dir="ltr">{style}</p>
+              <p className="mt-1 font-mono text-xs text-ink-faint" dir="ltr">{style}</p>
               <p className="mt-3 text-3xl font-bold text-brand-cream">{readable && average !== null ? average.toLocaleString("ar-EG-u-nu-latn") : "غير متاح"}</p>
               <p className="mt-1 text-xs text-brand-cream/40">متوسط المشاهدات لكل فيديو</p>
               <p className="mt-3 text-xs leading-6 text-brand-cream/50">

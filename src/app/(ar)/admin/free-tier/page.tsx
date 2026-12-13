@@ -75,7 +75,7 @@ export default async function AdminFreeTierPage() {
   return (
     <Container className="py-10 space-y-6" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.18em] text-brand-cream/30">حدود الخطط المجانية</p>
+        <p className="text-xs tracking-[0.18em] text-ink-faint">حدود الخطط المجانية</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">ميزانية الخطط المجانية</h1>
         <p className="mt-2 text-sm leading-7 text-brand-cream/50">
           كل خدمة مجانية يعتمد عليها المشروع، بحدها الحقيقي من صفحة المزود، وما استُهلك منها، والبديل المجاني لو وصلت للحد.
@@ -106,24 +106,24 @@ export default async function AdminFreeTierPage() {
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">الخدمات المرصودة</p>
+          <p className="text-xs text-ink-faint">الخدمات المرصودة</p>
           <p className="mt-1 text-2xl font-bold text-brand-gold">{rows.length}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">داخل الحد</p>
+          <p className="text-xs text-ink-faint">داخل الحد</p>
           <p className="mt-1 text-2xl font-bold text-emerald-200/80">{totals.ok}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">قريب من الحد أو متجاوز</p>
+          <p className="text-xs text-ink-faint">قريب من الحد أو متجاوز</p>
           <p className="mt-1 text-2xl font-bold text-amber-200/85">{totals.warn + totals.critical}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">غير مسجل</p>
+          <p className="text-xs text-ink-faint">غير مسجل</p>
           <p className="mt-1 text-2xl font-bold text-brand-cream/60">{totals.unknown}</p>
         </div>
       </section>
 
-      <p className="text-xs leading-6 text-brand-cream/35">
+      <p className="text-xs leading-6 text-ink-faint">
         آخر تسجيل للاستهلاك: {recordedAt ?? "لا يوجد تسجيل بعد"} · الحدود مأخوذة من صفحات المزودين في{" "}
         {freeTierRegistry.verifiedAt} · وقت المشروع {freeTierRegistry.timezone}
       </p>
@@ -146,7 +146,7 @@ export default async function AdminFreeTierPage() {
               <tr key={row.service.id} className="border-t border-brand-gold/5 align-top">
                 <td className="px-4 py-3">
                   <p className="font-bold text-brand-cream/80">{row.service.labelAr ?? row.service.name}</p>
-                  <p className="mt-1 text-xs text-brand-cream/35" dir="ltr">
+                  <p className="mt-1 text-xs text-ink-faint" dir="ltr">
                     {row.service.metric}
                   </p>
                 </td>
@@ -154,11 +154,11 @@ export default async function AdminFreeTierPage() {
                   {row.service.provider} · {row.service.plan}
                 </td>
                 <td className="px-4 py-3 text-brand-cream/70">
-                  {formatNumber(row.used)} <span className="text-xs text-brand-cream/35">{row.service.unit}</span>
+                  {formatNumber(row.used)} <span className="text-xs text-ink-faint">{row.service.unit}</span>
                 </td>
                 <td className="px-4 py-3 text-brand-cream/70">
-                  {formatNumber(row.limit)} <span className="text-xs text-brand-cream/35">{row.service.unit}</span>
-                  <p className="mt-1 text-xs text-brand-cream/30">
+                  {formatNumber(row.limit)} <span className="text-xs text-ink-faint">{row.service.unit}</span>
+                  <p className="mt-1 text-xs text-ink-faint">
                     {WINDOW_LABELS[row.service.window] ?? row.service.window}
                     {row.service.selfCap !== undefined ? " · سقفنا الداخلي" : ""}
                   </p>
@@ -202,7 +202,7 @@ export default async function AdminFreeTierPage() {
         <p className="mt-1">
           النشر: {String((rules.publishing ?? {}).youtubeUploadsPerDay ?? "—")} رفع يوميًا على يوتيوب مع الاحتفاظ بحصة للفحص.
         </p>
-        <p className="mt-1 text-xs text-brand-cream/35">
+        <p className="mt-1 text-xs text-ink-faint">
           لتحديث الأرقام: يُكتب استهلاك كل خدمة في إعداد <span dir="ltr">free_tier_usage</span> بصيغة JSON، وتُقرأ هنا.
           ويمكن تشغيل التقرير من الطرفية: <span dir="ltr">node scripts/free-tier-budget.mjs --usage usage.json</span>
         </p>

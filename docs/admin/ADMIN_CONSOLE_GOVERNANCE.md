@@ -13,14 +13,9 @@
 - مركز الطوابير: `/admin/queues` بصلاحية `dashboard.view`.
 - مركز الفيديو والإنتاج: `/admin/video` بصلاحية `video.manage`.
 - طلبات الفيديو والطابور: `/admin/video/requests` بصلاحية `video.manage`.
-- مراجعة الفيديوهات المتوقفة: `/admin/video/review` بصلاحية `video.manage`؛ الحذف يتطلب `video.delete` وتحققًا خادميًا من عدم وجود مراجع.
-- استوديو الفيديو: `/admin/video/studio` بصلاحية `video.manage`.
+- مراجعة الفيديوهات المتوقفة صارت مرشّحًا داخل `/admin/video/requests?filter=review` بدل باب ثانٍ: المسار القديم `/admin/video/review` يحوّل إليه، والحذف يتطلب `video.delete` وتحققًا خادميًا من عدم وجود مراجع.
+- استوديو الفيديو: `/admin/video/studio` بصلاحية `video.manage`. هو الباب الوحيد لإنشاء الفيديو، ويضم لوحات: الإنشاء، المصادر، النصوص، الأصوات، المرئيات، الأصول والحقوق. تُفتح اللوحة عبر `?panel=`، والمسارات القديمة للمصادر والنصوص والأصوات والمرئيات والأصول تحوّل إليها.
 - مكتبة المحتوى الموثق: `/admin/video/studio/curated` بصلاحية `video.manage`.
-- مصادر الفيديو: `/admin/video/sources` بصلاحية `video.manage`.
-- نصوص السرد: `/admin/video/scripts` بصلاحية `video.manage`.
-- ملفات الأصوات: `/admin/video/voices` بصلاحية `video.manage`.
-- العناصر المرئية: `/admin/video/visuals` بصلاحية `video.manage`.
-- مراجعة حقوق الأصول: `/admin/video/assets` بصلاحية `video.manage`.
 - القوالب: `/admin/video/templates` بصلاحية `video.manage`.
 - ضبط الجودة: `/admin/video/qa` بصلاحية `video.manage`.
 
@@ -30,34 +25,22 @@
 
 ## 1. جرد المسارات والصلاحيات
 
-هذا الجرد يطابق مجموعات التنقل العشر في لوحة الإدارة. يفحص `pnpm admin:governance:check` وجود كل مسار وصلاحيته، ويمنع انفصال التوثيق عن الكود.
+هذا الجرد يطابق مجموعات التنقل السبع في لوحة الإدارة، بنفس الترتيب الذي يراه المشرف: يبدأ من ما يُفتح كل يوم وينتهي بما يُلمس مرة في الشهر. يفحص `pnpm admin:governance:check` وجود كل مسار وصلاحيته، ويمنع انفصال التوثيق عن الكود، ويفحص `pnpm admin:architecture:check` أن أسماء الأقسام وصلاحياتها لم تتغيّر من تحت أيدي المالك.
 
-### التشغيل والمراقبة
+### اليوم
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
 | `/admin` | لوحة التحكم | `dashboard.view` |
 | `/admin/omnis` | ZIKR OMNIS — مركز القيادة وسجل التنفيذ | `system.manage` |
-| `/admin/omnis/project` | مستكشف المشروع — فهرس الموارد وخريطة الاعتماديات وتحليل الأثر | `system.manage` |
-| `/admin/omnis/pages` | منشئ الصفحات | `system.manage` |
-| `/admin/omnis/workflows` | مصمم سير العمل | `system.manage` |
-| `/admin/omnis/database` | استوديو قاعدة البيانات | `system.manage` |
-| `/admin/omnis/agents` | وكلاء أومنيس | `system.manage` |
-| `/admin/omnis/code` | مركز تطوير الكود | `system.manage` |
-| `/admin/omnis/cloud` | مركز الخدمات السحابية | `system.manage` |
-| `/admin/omnis/push` | حملات الإشعارات | `system.manage` |
-| `/admin/omnis/experience` | تجربة الموقع | `system.manage` |
-| `/admin/omnis/growth` | النمو والإيرادات | `system.manage` |
-| `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.manage` |
-| `/admin/omnis/studio` | استوديو الموقع والتطبيق — عرض بنية القوائم وروابط أدوات الإدارة للقراءة فقط | `system.manage` |
 | `/admin/queues` | مركز الطوابير | `dashboard.view` |
-| `/admin/automation` | التشغيل الآلي | `system.manage` |
-| `/admin/health` | صحة النظام | `system.manage` |
-| `/admin/free-tier` | حدود الخطط المجانية | `system.manage` |
 | `/admin/notifications` | التنبيهات | `notifications.manage` |
 | `/admin/reminders` | التذكيرات | `notifications.manage` |
+| `/admin/health` | صحة النظام | `system.manage` |
 
-### إدارة المحتوى
+### المحتوى
+
+العنوان الفرعي «المادة المرجعية» يفصل مصادر المحتوى والمعرفة عن صفحات التحرير والتصنيف.
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
@@ -69,79 +52,73 @@
 | `/admin/relations` | الربط بين المحتوى | `content.manage` |
 | `/admin/sections` | الأقسام وترتيبها | `sections.manage` |
 | `/admin/search` | البحث والفهرسة | `content.manage` |
-
-### المصادر والمعرفة
-
-| المسار | الصفحة | الصلاحية المطلوبة |
-|---|---|---|
 | `/admin/sources` | مصادر المحتوى | `sources.manage` |
 | `/admin/knowledge` | المعرفة الإسلامية | `knowledge.manage` |
 | `/admin/prophets` | الأنبياء | `prophets.manage` |
 | `/admin/battles` | الغزوات | `battles.manage` |
 
-### مصنع الفيديوهات
+### الإنتاج
+
+العنوانان الفرعيان «الفيديو» و«الصوت والوسائط» يقسمان القسم الواحد إلى ما يُنتَج بالصورة وما يُنتَج بالصوت، وتبقى مكتبة الوسائط في آخره لأنها مستودع لا مصنع.
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
 | `/admin/video` | مركز الفيديو والإنتاج | `video.manage` |
 | `/admin/video/requests` | طلبات الفيديو والطابور | `video.manage` |
-| `/admin/video/review` | مراجعة الفيديوهات المتوقفة | `video.manage`؛ حذف السجل المنتهي يتطلب `video.delete` وغياب المراجع |
 | `/admin/video/studio` | استوديو الفيديو | `video.manage` |
 | `/admin/video/studio/curated` | المحتوى الموثق للفيديو | `video.manage` |
 | `/admin/video/clips` | مكتبة المقاطع الجاهزة | `video.manage`؛ التسجيل والاعتماد والتقاعد تتطلب تحقق إضافي |
-| `/admin/video/sources` | مصادر الفيديو | `video.manage` |
-| `/admin/video/scripts` | نصوص السرد | `video.manage` |
-| `/admin/video/voices` | الأصوات | `video.manage` |
-| `/admin/video/visuals` | العناصر المرئية | `video.manage` |
-| `/admin/video/assets` | مراجعة حقوق الأصول | `video.manage` |
 | `/admin/video/templates` | استوديو القوالب | `video.manage` |
 | `/admin/video/qa` | ضبط الجودة | `video.manage` |
 | `/admin/video/performance` | أداء الهوك | `video.manage` |
-
-### الوسائط والذاكرة
-
-| المسار | الصفحة | الصلاحية المطلوبة |
-|---|---|---|
-| `/admin/memory` | مكتبة الوسائط والذاكرة الداخلية وحقوق الأصول | `media.manage` |
-
-مركز النشر الاجتماعي `/admin/social` ظاهر في مجموعة مستقلة «النشر والتواصل الاجتماعي» ومتاح فقط للأدوار التي تحمل `social.manage`. تبقى سجلات الطابور والتدقيق التاريخية محفوظة؛ ولا ينفّذ العامل نشرًا خارجيًا إلا بعد اكتمال OAuth وموافقة QA البشرية للفيديو.
-
-### الوسائط والصوت
-
-| المسار | الصفحة | الصلاحية المطلوبة |
-|---|---|---|
+| `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.manage` |
 | `/admin/audio` | مركز الصوت | `audio.manage` |
 | `/admin/audio/quran` | تلاوات القرآن | `audio.manage` |
 | `/admin/audio/adhan` | الأذان | `audio.manage` |
 | `/admin/audio/tts` | تحويل النص إلى صوت | `audio.manage` |
 | `/admin/site-audio` | صوت الموقع والتذكيرات | `audio.manage` |
+| `/admin/memory` | مكتبة الوسائط والذاكرة الداخلية وحقوق الأصول | `media.manage` |
 
-### النشر والتواصل الاجتماعي
+### النشر والتحليلات
+
+العنوان الفرعي «النشر» يجمع ما يخرج للناس، و«التحليلات والقياس» يجمع ما يعود منهم. مركز التحليلات `/admin/analytics` يجمع ثلاث شاشات كانت ثلاثة أبواب في القائمة: تحليلات المنصة، وتحليلات الأطفال (`?tab=kids`)، والنمو والجمهور والإيرادات (`?tab=growth`). العناوين القديمة `/admin/kids/analytics` و`/admin/omnis/growth` تُحوّل إلى تبويبها، فلا ينكسر رابط قديم. مركز النشر الاجتماعي `/admin/social` ومصنع المنشورات المكتوبة لفيسبوك `/admin/social/written-studio` لا يظهران إلا لمن يحمل `social.manage`؛ تبقى سجلات الطابور والتدقيق التاريخية محفوظة، ولا ينفّذ العامل نشرًا خارجيًا إلا بعد اكتمال OAuth وموافقة QA البشرية للفيديو.
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
 | `/admin/social` | مركز النشر الاجتماعي | `social.manage` |
 | `/admin/social/written-studio` | مصنع المنشورات المكتوبة لفيسبوك | `social.manage` |
+| `/admin/omnis/push` | حملات الإشعارات | `system.manage` |
+| `/admin/analytics` | تحليلات المنصة | `analytics.read` |
+| `/admin/seo` | تحسين الظهور | `site.metadata.manage` |
 
 ### عالم الأطفال
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
-| `/admin/kids` | لوحة الأطفال | `kids.manage` |
-| `/admin/kids/content` | محتوى الأطفال | `kids.manage` |
+| `/admin/kids` | محتوى الأطفال | `kids.manage` |
 | `/admin/kids/games` | الألعاب | `kids.manage` |
 | `/admin/kids/levels` | المستويات | `kids.manage` |
 | `/admin/kids/assets` | الأصول | `kids.manage` |
-| `/admin/kids/analytics` | تحليلات الأطفال | `kids.manage` |
 
-### النمو والتحليلات
+### التشغيل التقني
+
+العنوان الفرعي «أومنيس» لأدوات بناء المنصة نفسها، و«التشغيل والصيانة» لما يُراقَب ويُضبط بعد البناء.
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
-| `/admin/analytics` | تحليلات المنصة | `analytics.read` |
-| `/admin/seo` | تحسين الظهور | `site.metadata.manage` |
+| `/admin/omnis/project` | مستكشف المشروع — فهرس الموارد وخريطة الاعتماديات وتحليل الأثر | `system.manage` |
+| `/admin/omnis/studio` | استوديو الموقع والتطبيق — عرض بنية القوائم وروابط أدوات الإدارة للقراءة فقط | `system.manage` |
+| `/admin/omnis/pages` | منشئ الصفحات | `system.manage` |
+| `/admin/omnis/workflows` | مصمم سير العمل | `system.manage` |
+| `/admin/omnis/database` | استوديو قاعدة البيانات | `system.manage` |
+| `/admin/omnis/agents` | وكلاء أومنيس | `system.manage` |
+| `/admin/omnis/code` | مركز تطوير الكود | `system.manage` |
+| `/admin/omnis/cloud` | مركز الخدمات السحابية | `system.manage` |
+| `/admin/omnis/experience` | تجربة الموقع | `system.manage` |
+| `/admin/automation` | التشغيل الآلي | `system.manage` |
+| `/admin/free-tier` | حدود الخطط المجانية | `system.manage` |
 
-### النظام والأمان
+### النظام
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
@@ -178,7 +155,8 @@
 | الحسابات والصلاحيات | `/admin/users`, `/admin/security` | `profiles`, `admin_role_assignments` | تغيير الأدوار عبر Server Actions المحمية، مع MFA للعمليات الحساسة وسجل تدقيق. |
 | التدقيق والإعدادات | `/admin/audit`, `/admin/settings` | `admin_audit_events`, `admin_settings`, `admin_rate_limits` | أحداث الإدارة تضاف عبر خدمة التدقيق؛ لا تسجل الرموز أو كلمات المرور أو مفاتيح السر. |
 | المحتوى والمعرفة | `/admin/content`, `/admin/library`, `/admin/editorial`, `/admin/knowledge` | `content_library`, `content_revisions`, `articles`, `stories`, `hadiths`, `duas`, `prophets`, `companions`, `scholars` | تُراجع صلاحية القراءة/التعديل/النشر مستقلة، ولا يكفي إخفاء الرابط من القائمة. |
-| الفيديو والوسائط | `/admin/video`, `/admin/video/requests`, `/admin/video/review`, `/admin/video/studio`, `/admin/video/sources`, `/admin/video/scripts`, `/admin/video/voices`, `/admin/video/visuals`, `/admin/video/templates`, `/admin/video/qa`, `/admin/video/performance`, `/admin/memory` | `videos`, `video_generation_requests`, `media_assets` وموارد التخزين | لا يُعلن عن تنفيذ فوري إذا كانت العملية قد دخلت طابور عامل مجدول. |
+
+| الفيديو والوسائط | `/admin/video`, `/admin/video/requests`, `/admin/video/studio`, `/admin/video/studio/curated`, `/admin/video/clips`, `/admin/video/templates`, `/admin/video/qa`, `/admin/video/performance`, `/admin/memory` | `videos`, `video_generation_requests`, `media_assets` وموارد التخزين | لا يُعلن عن تنفيذ فوري إذا كانت العملية قد دخلت طابور عامل مجدول. |
 | سجل المنصات التاريخي | غير ظاهر في التنقل | `social_publish_queue`, `social_sync_jobs`, `social_platform_credentials` | سجلات للقراءة والتدقيق فقط؛ لا مهام نشر جديدة ولا سياسات قراءة عامة لبيانات OAuth. |
 | الأطفال والألعاب | `/admin/kids` وما يتفرع عنها | `kids_content`, `kids_games`, `kids_game_levels`, `kids_game_questions`, `kids_game_results` وجداول التقدم والنتائج | تعديلات اللعب ونتائج الأطفال تُفحص بعقود الاختبار وسياسات RLS الخاصة بالمجال. |
 | الصوت | `/admin/audio`, `/admin/site-audio` | `site_audio_assets` ومصادر الصوت | تُختبر روابط الأصول وحالات فشل التحميل؛ لا تُعرض حالة نجاح وهمية عند فشل القراءة. |

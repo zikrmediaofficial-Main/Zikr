@@ -16,6 +16,26 @@ const surahRedirects = Object.entries(SURAH_START_PAGE).flatMap(([surah, page]) 
 
 const canonicalClientSiteUrl = PRODUCTION_URL;
 
+/**
+ * The content trees a crawler walks. They are public, identical for every
+ * anonymous visitor, and expensive to render on the Worker, so they get the
+ * long edge TTL (set by the zone cache rule) and a browser cache header that
+ * stops revalidating on every navigation. Keep this list in step with the
+ * zone rule "cache deep content pages for 6 hours".
+ */
+const CONTENT_ROUTES = [
+  '/mushaf',
+  '/quran',
+  '/scholars',
+  '/companions',
+  '/hadith',
+  '/lessons',
+  '/videos',
+  '/topics',
+  '/dua',
+  '/library',
+];
+
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_SUPABASE_URL:
@@ -68,6 +88,22 @@ const nextConfig: NextConfig = {
       source: '/:path*.svg',
       headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
     },
+    // Deep content pages are what a crawler walks, and each one costs a Worker
+    // invocation on a cache miss. The zone cache rule sets the six-hour edge TTL;
+    // this header is the browser half of the same decision: stop revalidating on
+    // every navigation, and let the edge serve a stale page while it refreshes.
+    // The signed-in exclusion lives in the zone rule, not here: it skips any
+    // request carrying an sb- cookie, so a rendered page for a signed-in user can
+    // never be served to a stranger.
+    ...CONTENT_ROUTES.map((route) => ({
+      source: `${route}/:path*`,
+      headers: [
+        {
+          key: 'Cache-Control',
+          value: 'public, s-maxage=21600, max-age=60, stale-while-revalidate=86400',
+        },
+      ],
+    })),
   ],
   rewrites: async () => [
     { source: '/sitemap-content/:id.xml', destination: '/sitemap-content/:id' },
@@ -76,6 +112,8 @@ const nextConfig: NextConfig = {
     // Surah reader retirement (114 x 2 locales), matched before any page renders.
     ...surahRedirects,
     { source: '/home', destination: '/', permanent: false },
+    // One screen had two admin URLs and two sidebar entries; the child path redirects to the page it duplicated.
+    { source: '/admin/kids/content', destination: '/admin/kids', permanent: false },
     // Search Console still has the old /sitemap submission; point it to the real index.
     { source: '/sitemap', destination: '/sitemap-index.xml', permanent: true },
     { source: '/bookmarks', destination: '/favorites', permanent: false },
@@ -108,6 +146,15 @@ const nextConfig: NextConfig = {
     { source: '/battles/salasel', destination: '/battles/dhat-salasil', permanent: false },
     { source: '/prophets/dhul-kifl', destination: '/prophets/dhulkifl', permanent: true },
     { source: '/prophets/zakariyya', destination: '/prophets/zakariya', permanent: true },
+    // The video studio absorbed five admin doors as panels, and the stalled-review
+    // page became a filter on the queue. The pages are gone, so their URLs answer
+    // here instead of 404ing for a bookmark or a link in an older screen.
+    { source: '/admin/video/review', destination: '/admin/video/requests?filter=review', permanent: false },
+    { source: '/admin/video/sources', destination: '/admin/video/studio?panel=sources', permanent: false },
+    { source: '/admin/video/scripts', destination: '/admin/video/studio?panel=scripts', permanent: false },
+    { source: '/admin/video/voices', destination: '/admin/video/studio?panel=voices', permanent: false },
+    { source: '/admin/video/visuals', destination: '/admin/video/studio?panel=visuals', permanent: false },
+    { source: '/admin/video/assets', destination: '/admin/video/studio?panel=assets', permanent: false },
   ],
   productionBrowserSourceMaps: false,
   trailingSlash: false,
