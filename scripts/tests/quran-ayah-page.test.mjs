@@ -9,9 +9,7 @@ const shareButton = read("src/components/ui/share-button.tsx");
 const quranPage = read("src/app/(ar)/quran/[surah]/[ayah]/page.tsx");
 const hadithPage = read("src/app/(ar)/hadith/[book]/[id]/page.tsx");
 const routeParams = read("src/lib/route-params.ts");
-// The ayah rows the Quran search produces are built in the bundled fallback
-// module now; the indexed path maps whatever the index returns.
-const searchService = read("src/features/search/services/legacy-search.ts");
+const searchService = read("src/features/search/services/search.ts");
 const quranTypes = read("src/features/quran/types/quran.ts");
 const quranService = read("src/features/quran/services/quran.ts");
 const quranServer = read("src/features/quran/services/quran-server.ts");

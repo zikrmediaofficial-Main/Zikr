@@ -1,5 +1,5 @@
 import { SearchView } from '@/features/search/components/search-view';
-import { searchContent } from '@/features/search/services/search';
+import { globalSearch } from '@/features/search/services/search';
 import type { PublicSearchResult } from '@/features/search/public-search-results';
 
 type SearchPageProps = {
@@ -21,18 +21,15 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const query = raw.trim();
 
   let results: PublicSearchResult[] = [];
-  let degraded = false;
   if (query.length >= 2 && query.length <= 100) {
     try {
-      const outcome = await searchContent(query);
-      results = outcome.results;
-      degraded = outcome.degraded;
+      results = await globalSearch(query);
     } catch {
-      // A search that cannot reach the index still gets the form and the query back, and now
-      // says so: an empty list on its own reads as "the library has nothing for this word".
-      degraded = true;
+      // A search that cannot reach the index shows the empty state rather than a 500: the
+      // visitor still gets the form and their query back.
+      results = [];
     }
   }
 
-  return <SearchView query={query} results={results} degraded={degraded} />;
+  return <SearchView query={query} results={results} />;
 }

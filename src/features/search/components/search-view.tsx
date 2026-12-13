@@ -26,7 +26,6 @@ const LABELS = {
     results: (count: number) => `${count} نتيجة`,
     noResults: (query: string) => `لا توجد نتائج لـ "${query}". جرب كلمات أخرى.`,
     tooShort: 'اكتب حرفين على الأقل للبحث.',
-    degraded: 'البحث غير متاح الآن: لم نتمكن من الوصول إلى الفهرس. أعد المحاولة بعد قليل.',
     searching: 'جارٍ البحث…',
   },
   en: {
@@ -39,7 +38,6 @@ const LABELS = {
     results: (count: number) => `${count} result${count === 1 ? '' : 's'}`,
     noResults: (query: string) => `No results for "${query}". Try different words.`,
     tooShort: 'Type at least two characters to search.',
-    degraded: 'Search is unavailable right now: we could not reach the index. Try again in a moment.',
     searching: 'Searching…',
   },
 } as const;
@@ -54,15 +52,7 @@ const LABELS = {
  * that window read as "no results and no empty state". The page now renders what the
  * query found before any JavaScript runs; this component only handles the form.
  */
-export function SearchView({
-  query,
-  results,
-  degraded = false,
-}: {
-  query: string;
-  results: PublicSearchResult[];
-  degraded?: boolean;
-}) {
+export function SearchView({ query, results }: { query: string; results: PublicSearchResult[] }) {
   const { isEnglish } = useLanguage();
   const router = useRouter();
   const pathname = usePathname() ?? '/search';
@@ -138,7 +128,7 @@ export function SearchView({
 
       {searched && results.length === 0 && (
         <Card className="text-center p-8 space-y-2">
-          <p className="text-brand-cream/60">{degraded ? copy.degraded : copy.noResults(trimmedQuery)}</p>
+          <p className="text-brand-cream/60">{copy.noResults(trimmedQuery)}</p>
         </Card>
       )}
 
