@@ -94,3 +94,10 @@ export const kidsGameRows = [
   { id: "g2", slug: "wudu-challenge", title_ar: "تحدي الوضوء", title_en: "Wudu Challenge", genre: "quiz", age_min: 5, age_max: 9, difficulty: "سهل", engine: "react", published: true, featured: false, order_index: 2, reward_xp: 30 },
   { id: "g3", slug: "letter-lab", title_ar: "معمل الحروف", title_en: "Letter Lab", genre: "letters", age_min: 4, age_max: 7, difficulty: "سهل", engine: "react", published: false, featured: false, order_index: 3, reward_xp: 20 },
 ];
+
+export const kidsLevelRows = [
+  { id: "l1", game_id: "g1", level_no: 12, title_ar: "ترتيب أركان الوضوء بالتسلسل الصحيح مع التلميحات", title_en: "Ordering the ablution steps with hints", mechanic: "drag_and_drop_matching", difficulty: "سهل", reward_xp: 45, published: true, updated_at: "2026-12-12T21:05:00.000Z" },
+  { id: "l2", game_id: "g2", level_no: 3, title_ar: "أركان الوضوء", title_en: null, mechanic: "quiz", difficulty: "متوسط", reward_xp: 30, published: true, updated_at: "2026-12-12T18:20:00.000Z" },
+  { id: "l3", game_id: "g3", level_no: 7, title_ar: "حروف المد", title_en: "Long vowels", mechanic: "tap_the_letter", difficulty: "سهل", reward_xp: 20, published: false, updated_at: "2026-12-11T10:40:00.000Z" },
+  { id: "l4", game_id: "g9", level_no: 1, title_ar: "مستوى بلا لعبة مسجّلة", title_en: "Level without a registered game", mechanic: "sorting", difficulty: "صعب", reward_xp: 60, published: false, updated_at: "2026-12-10T09:15:00.000Z" },
+];
