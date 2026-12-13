@@ -121,6 +121,10 @@ export default function SpiritualAIPage() {
   const visibleLog = logUnhelpfulOnly ? answerLog.filter((entry) => entry.rating === 'not-useful') : answerLog;
 
   useEffect(() => {
+    // The empty state is the arrival screen: scrolling to the bottom of it on mount
+    // would carry the reader past the companion and the intro before they asked
+    // anything. Only follow the conversation once there is one.
+    if (messages.length === 0 && !isPending) return;
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, isPending]);
 
@@ -444,10 +448,30 @@ export default function SpiritualAIPage() {
 
           {/* Empty state */}
           {messages.length === 0 && (
-            <div className="space-y-8">
-              <p className="text-center text-brand-cream/60 leading-8 pt-6 max-w-lg mx-auto">
-                {copy.intro}
-              </p>
+            <div className="space-y-6">
+              {/* He stands at the head of the empty state, where the conversation starts:
+                  figure only, no disc and no link, because this page is the destination.
+                  The export is 320x944 of figure inside a 1024 square with 40px of clear
+                  canvas above and below, so the box takes the figure's own aspect ratio and
+                  object-cover crops the clear sides instead of letting him float in a void.
+                  On a phone he sits beside the intro rather than above it: the empty state's
+                  job is to invite the first question, and the ways to ask cannot start below
+                  the fold. */}
+              <div className="flex items-center gap-4 sm:block">
+                <div className="mx-auto h-[240px] w-[81px] shrink-0 overflow-hidden sm:h-[260px] sm:w-[88px]">
+                  <Image
+                    src="/video/shows/layl/layl-companion-full-512.png"
+                    alt={locale === 'en' ? 'Layl, the companion' : 'ليل، الرفيق الروحي'}
+                    width={512}
+                    height={512}
+                    sizes="88px"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <p className="text-center text-brand-cream/60 leading-8 sm:mt-6 sm:max-w-lg sm:mx-auto">
+                  {copy.intro}
+                </p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {copy.chips.map((p) => (
                   <button
