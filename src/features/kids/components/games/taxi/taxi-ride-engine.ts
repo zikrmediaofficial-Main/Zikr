@@ -29,6 +29,13 @@ import {
   createTaxiModel,
 } from "@/features/kids/components/games/taxi/taxi-art";
 import { TaxiAudio } from "@/features/kids/components/games/taxi/taxi-audio";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { SSAOPass } from "three/examples/jsm/postprocessing/SSAOPass.js";
 import {
   buildCityGraph,
   CITY_DISTRICTS,
@@ -64,7 +71,7 @@ type TrafficCar = { mesh: THREE.Mesh; lane: TaxiLane; route: number; speed: numb
 
 /** Carriageway width in metres, by the class of street the point is on. */
 function widthOfStreet(street: string): number {
-  return street === "corniche" ? 21 : street === "artery" ? 14 : 9;
+  return street === "corniche" ? 14 : street === "artery" ? 14 : 9;
 }
 
 /**
@@ -75,13 +82,18 @@ function widthOfStreet(street: string): number {
  */
 const TOUR: DistrictId[] = [
   "anfushi",
-  "manshiya",
-  "raml",
-  "komeldikka",
   "shatbi",
-  "stanley",
+  "campchezar",
+  "ibrahimiya",
+  "sporting",
+  "cleopatra",
+  "sanstefano",
   "sidibishr",
   "montazah",
+  "maamoura",
+  "sidigaber",
+  "raml",
+  "komeldikka",
 ];
 
 /**
@@ -106,7 +118,7 @@ function coastEnds(graph: CityGraph, district: DistrictId): number[] {
  * with yellow taxis, so the route takes the coast road end to end through
  * Manshiya before turning inland again.
  */
-const SEA_LEG: DistrictId[] = ["manshiya"];
+const SEA_LEG: DistrictId[] = ["shatbi", "sanstefano"];
 
 export function tourRoute(graph: CityGraph, metres: number): Route {
   let from = graph.districtNodes[TOUR[0]][0];
@@ -196,6 +208,9 @@ export class TaxiRideEngine {
   private markerGlow: THREE.Sprite | null = null;
   private markerParts: Array<THREE.Mesh | THREE.Sprite> = [];
   private eyeBias = 0;
+  private composer: EffectComposer | null = null;
+  private grade: ShaderPass | null = null;
+  private ssao: SSAOPass | null = null;
   private hazards: Hazard[] = [];
   private readonly shadowTexture: THREE.Texture;
 
@@ -264,6 +279,15 @@ export class TaxiRideEngine {
     this.scene = new THREE.Scene();
     // Far enough to take in the sea: the water runs 460 m out from the
     // Corniche, and a far plane at 340 cut it off against the sky.
+    // A real frame, not a model viewer: shadows that put objects on the ground,
+    // a filmic curve so the sky does not clip to white, and a post chain for the
+    // grade. Tone mapping lives in the OutputPass at the end of the chain.
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.3, 760);
     this.camera.position.set(0, 5.1, 11.2);
     this.camera.lookAt(0, 0.6, -20);
@@ -307,6 +331,19 @@ export class TaxiRideEngine {
         this.stage = rideStage(this.travelled / this.plan.goalDistance, this.plan);
         const place = this.districtName(this.travelled);
         this.callbacks.onDistrict(this.isEnglish ? place.en : place.ar, this.district);
+      };
+      (window as unknown as { __taxiSnap?: () => void }).__taxiSnap = () => {
+        // The camera eases toward the taxi at seven per second, which is right
+        // for driving and wrong for a jump: after a seek it would photograph the
+        // street it was in a moment ago. Snap it, then let it ease as normal.
+        const behind = this.route.at(this.travelled - 8.5, this.taxiX * 0.45);
+        this.camera.position.set(behind.x, 2.45, behind.z);
+        const heading = this.route.at(this.travelled).heading;
+        this.camera.lookAt(
+          this.taxi.position.x + Math.sin(heading) * 10,
+          1.15,
+          this.taxi.position.z + Math.cos(heading) * 10,
+        );
       };
       (window as unknown as { __taxiStats?: () => unknown }).__taxiStats = () => ({
         calls: this.renderer.info.render.calls,
@@ -519,6 +556,8 @@ export class TaxiRideEngine {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / Math.max(1, height);
     this.camera.updateProjectionMatrix();
+    this.composer?.setSize(width, height);
+    this.ssao?.setSize(width, height);
   }
 
   start() {
@@ -841,18 +880,93 @@ export class TaxiRideEngine {
    * a straight line: on a turn it swings round the corner with the taxi, so the
    * street ahead is always the street the taxi is about to drive.
    */
+  /**
+   * The post chain: shadows and ambient occlusion first, because they are what
+   * put objects on the ground; then bloom on the sun and the signage; then the
+   * grade; then anti-aliasing that actually resolves a balcony rail; and the
+   * output pass that tone maps and converts to sRGB.
+   *
+   * Order matters and so does cost. If a pass does not earn its milliseconds it
+   * comes out, not the frame rate.
+   */
+  private buildComposer() {
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const composer = new EffectComposer(this.renderer);
+    composer.addPass(new RenderPass(this.scene, this.camera));
+
+    // Ambient occlusion off for now: at this scale its kernel painted blotches on
+    // the road rather than darkening the corners where the shopfront band meets
+    // the pavement, and a pass that costs milliseconds and looks wrong comes out
+    // until it is tuned against a real frame.
+    this.ssao = null;
+
+    const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.32, 0.7, 0.92);
+    composer.addPass(bloom);
+
+    // Grade: cool the shadows toward the sea, warm the highlights toward the
+    // sun, lift the contrast a little, and darken the corners. This is the
+    // cheapest step from "demo" to "game" that exists.
+    const grade = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        strength: { value: 1.0 },
+        vignette: { value: 0.55 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform float strength;
+        uniform float vignette;
+        varying vec2 vUv;
+        void main() {
+          vec4 texel = texture2D(tDiffuse, vUv);
+          vec3 colour = texel.rgb;
+          float luma = dot(colour, vec3(0.299, 0.587, 0.114));
+          // Teal in the shadows, warm in the highlights.
+          vec3 shadowTint = vec3(0.92, 1.0, 1.06);
+          vec3 lightTint = vec3(1.06, 1.01, 0.94);
+          vec3 tint = mix(shadowTint, lightTint, smoothstep(0.15, 0.85, luma));
+          colour = mix(colour, colour * tint, strength);
+          // A little contrast and saturation.
+          colour = (colour - 0.5) * 1.07 + 0.5;
+          float grey = dot(colour, vec3(0.299, 0.587, 0.114));
+          colour = mix(vec3(grey), colour, 1.08);
+          // Vignette.
+          vec2 d = vUv - 0.5;
+          float vig = smoothstep(0.9, 0.25, length(d) * 1.35);
+          colour *= mix(1.0, vig, vignette);
+          gl_FragColor = vec4(colour, texel.a);
+        }
+      `,
+    });
+    composer.addPass(grade);
+    this.grade = grade;
+
+    composer.addPass(new SMAAPass());
+    composer.addPass(new OutputPass());
+    this.composer = composer;
+  }
+
   private updateCamera(dt: number) {
     const shake = this.shake > 0 ? (Math.random() - 0.5) * this.shake * 0.3 : 0;
     // Behind on the route, so the camera stays in the street instead of cutting
     // the corner through a wall; aimed past the taxi rather than down the route,
     // so the taxi is in frame through the turn as well.
-    const behind = this.route.at(this.travelled - 10, this.taxiX * 0.45 + shake);
+    const behind = this.route.at(this.travelled - 7.6, this.taxiX * 0.45 + shake);
     const heading = this.route.at(this.travelled).heading;
-    const targetX = this.taxi.position.x + Math.sin(heading) * 8;
-    const targetZ = this.taxi.position.z + Math.cos(heading) * 8;
+    const targetX = this.taxi.position.x + Math.sin(heading) * 10;
+    const targetZ = this.taxi.position.z + Math.cos(heading) * 10;
     this.camera.position.x += (behind.x - this.camera.position.x) * Math.min(1, dt * 7);
     this.camera.position.z += (behind.z - this.camera.position.z) * Math.min(1, dt * 7);
-    this.camera.position.y = 4.7 + Math.sin(this.time * 1.6) * 0.05;
+    // Eye height, not bus-roof height: 4.7 m turned the frame into a drone shot
+    // with two thirds of it tarmac and the city squeezed into the top third.
+    this.camera.position.y = 2.45 + Math.sin(this.time * 1.6) * 0.04;
     // A driver picking someone up turns their head to look at them. The camera
     // does the same on the approach to a stop, and eases back once they are
     // aboard, so the passenger stays on the kerb where they belong and stays in
@@ -866,11 +980,11 @@ export class TaxiRideEngine {
       const turned = Math.atan2(dx, dz) + bias;
       this.camera.lookAt(
         this.camera.position.x + Math.sin(turned) * 10,
-        1.0,
+        1.55,
         this.camera.position.z + Math.cos(turned) * 10,
       );
     } else {
-      this.camera.lookAt(targetX, 1.0, targetZ);
+      this.camera.lookAt(targetX, 1.15, targetZ);
     }
   }
 
@@ -962,7 +1076,9 @@ export class TaxiRideEngine {
   }
 
   private render() {
-    this.renderer.render(this.scene, this.camera);
+    if (!this.composer) this.buildComposer();
+    if (this.composer) this.composer.render(1 / 60);
+    else this.renderer.render(this.scene, this.camera);
   }
 
   restart() {
@@ -996,6 +1112,8 @@ export class TaxiRideEngine {
 
   dispose() {
     this.audio.dispose();
+    this.composer?.dispose();
+    this.composer = null;
     for (const part of this.markerParts) {
       const mesh = part as THREE.Mesh;
       mesh.geometry?.dispose();

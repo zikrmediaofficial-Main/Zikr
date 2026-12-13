@@ -15,16 +15,44 @@
  * the actual segment, so a junction is a junction on screen and in the data.
  */
 
+/**
+ * The city as the owner drives it: one corniche, west to east, with the sea
+ * always on the same side, in the order he named. The inland quarters sit behind
+ * the coast rather than on it, and سيدي جابر is inland because it is.
+ */
 export type DistrictId =
   | "anfushi"
-  | "manshiya"
-  | "karmouz"
   | "shatbi"
+  | "campchezar"
+  | "ibrahimiya"
+  | "sporting"
+  | "cleopatra"
+  | "sanstefano"
+  | "sidibishr"
+  | "montazah"
+  | "maamoura"
+  | "karmouz"
+  | "manshiya"
   | "raml"
   | "komeldikka"
-  | "stanley"
-  | "sidibishr"
-  | "montazah";
+  | "sidigaber";
+
+/** The silhouette a district is known by, built once at its landmark. */
+export type LandmarkKind =
+  | "fort"
+  | "casino"
+  | "pavilion"
+  | "tower"
+  | "club"
+  | "bridge"
+  | "mosque"
+  | "palace"
+  | "beach"
+  | "pillar"
+  | "station"
+  | "square"
+  | "theatre"
+  | "none";
 
 export type StreetClass = "corniche" | "artery" | "street";
 
@@ -40,6 +68,8 @@ export type CityDistrict = {
   colSpacing: number;
   /** Metres between east-west streets. */
   rowSpacing: number;
+  /** What a player should be able to name the district by. */
+  landmark: LandmarkKind;
 };
 
 export type CityNode = {
@@ -71,57 +101,101 @@ export type CityGraph = {
   districtNodes: Record<DistrictId, number[]>;
 };
 
-/** The nine districts, west to east and inland, with the pairing the owner set. */
+/**
+ * The districts, in the order the owner drives them: the corniche from الأنفوشي
+ * east to المعمورة with the sea on the same side the whole way, and the inland
+ * quarters behind it. Each coastal district carries the landmark a player would
+ * name it by, because a player who knows this city should be able to tell where
+ * he is at every point of the ride.
+ */
 export const CITY_DISTRICTS: CityDistrict[] = [
   {
     id: "anfushi",
-    nameAr: "الأنفوشي وبحري",
-    nameEn: "Anfushi and Bahari",
+    nameAr: "بحري والأنفوشي",
+    nameEn: "Bahari and Anfushi",
     landmarkAr: "قلعة قايتباي",
     landmarkEn: "Qaitbay Fort",
-    box: { x0: 0, x1: 380, z0: 0, z1: 420 },
-    colSpacing: 95,
+    box: { x0: 0, x1: 260, z0: 0, z1: 420 },
+    colSpacing: 65,
     rowSpacing: 105,
-  },
-  {
-    id: "manshiya",
-    nameAr: "المنشية والعطارين ومحطة مصر",
-    nameEn: "Manshiya, Attarin and Masr Station",
-    landmarkAr: "محطة مصر",
-    landmarkEn: "Masr Station",
-    box: { x0: 380, x1: 760, z0: 0, z1: 520 },
-    colSpacing: 63,
-    rowSpacing: 65,
+    landmark: "fort",
   },
   {
     id: "shatbi",
     nameAr: "الشاطبي",
     nameEn: "Shatbi",
-    landmarkAr: "مكتبة الإسكندرية",
-    landmarkEn: "Bibliotheca Alexandrina",
-    box: { x0: 760, x1: 1080, z0: 0, z1: 380 },
-    colSpacing: 80,
+    landmarkAr: "كازينو الشاطبي",
+    landmarkEn: "Shatbi Casino",
+    box: { x0: 260, x1: 520, z0: 0, z1: 380 },
+    colSpacing: 65,
     rowSpacing: 95,
+    landmark: "casino",
   },
   {
-    id: "stanley",
-    nameAr: "ستانلي",
-    nameEn: "Stanley",
+    id: "campchezar",
+    nameAr: "كامب شيزار",
+    nameEn: "Camp Chezar",
+    landmarkAr: "محطة كامب شيزار",
+    landmarkEn: "Camp Chezar",
+    box: { x0: 520, x1: 780, z0: 0, z1: 380 },
+    colSpacing: 65,
+    rowSpacing: 95,
+    landmark: "pavilion",
+  },
+  {
+    id: "ibrahimiya",
+    nameAr: "الإبراهيمية",
+    nameEn: "Ibrahimiya",
+    landmarkAr: "حدائق الإبراهيمية",
+    landmarkEn: "Ibrahimiya Gardens",
+    box: { x0: 780, x1: 1040, z0: 0, z1: 380 },
+    colSpacing: 65,
+    rowSpacing: 95,
+    landmark: "tower",
+  },
+  {
+    id: "sporting",
+    nameAr: "سبورتنج",
+    nameEn: "Sporting",
+    landmarkAr: "سبورتنج",
+    landmarkEn: "Sporting Club",
+    box: { x0: 1040, x1: 1300, z0: 0, z1: 380 },
+    colSpacing: 65,
+    rowSpacing: 95,
+    landmark: "club",
+  },
+  {
+    id: "cleopatra",
+    nameAr: "كليوباترا",
+    nameEn: "Cleopatra",
+    landmarkAr: "فنار كليوباترا",
+    landmarkEn: "Cleopatra Lighthouse",
+    box: { x0: 1300, x1: 1560, z0: 0, z1: 380 },
+    colSpacing: 65,
+    rowSpacing: 95,
+    landmark: "tower",
+  },
+  {
+    id: "sanstefano",
+    nameAr: "سان ستيفانو",
+    nameEn: "San Stefano",
     landmarkAr: "كوبري ستانلي",
     landmarkEn: "Stanley Bridge",
-    box: { x0: 1080, x1: 1450, z0: 0, z1: 380 },
-    colSpacing: 92,
-    rowSpacing: 95,
+    box: { x0: 1560, x1: 1820, z0: 0, z1: 420 },
+    colSpacing: 65,
+    rowSpacing: 105,
+    landmark: "bridge",
   },
   {
     id: "sidibishr",
-    nameAr: "سيدي بشر والعصافرة",
-    nameEn: "Sidi Bishr and Asafra",
+    nameAr: "سيدي بشر",
+    nameEn: "Sidi Bishr",
     landmarkAr: "جامع سيدي بشر",
     landmarkEn: "Sidi Bishr Mosque",
-    box: { x0: 1450, x1: 2100, z0: 0, z1: 520 },
-    colSpacing: 108,
-    rowSpacing: 130,
+    box: { x0: 1820, x1: 2080, z0: 0, z1: 420 },
+    colSpacing: 65,
+    rowSpacing: 105,
+    landmark: "mosque",
   },
   {
     id: "montazah",
@@ -129,29 +203,21 @@ export const CITY_DISTRICTS: CityDistrict[] = [
     nameEn: "Montazah",
     landmarkAr: "قصر المنتزه",
     landmarkEn: "Montazah Palace",
-    box: { x0: 2100, x1: 2600, z0: 0, z1: 600 },
-    colSpacing: 125,
-    rowSpacing: 150,
+    box: { x0: 2080, x1: 2340, z0: 0, z1: 520 },
+    colSpacing: 65,
+    rowSpacing: 130,
+    landmark: "palace",
   },
   {
-    id: "raml",
-    nameAr: "الرمل وإبراهيم الأول",
-    nameEn: "Raml and Ibrahim Awal",
-    landmarkAr: "ميدان سعد زغلول",
-    landmarkEn: "Saad Zaghloul Square",
-    box: { x0: 760, x1: 1450, z0: 380, z1: 760 },
-    colSpacing: 84,
-    rowSpacing: 76,
-  },
-  {
-    id: "komeldikka",
-    nameAr: "كوم الدكة",
-    nameEn: "Kom El-Dikka",
-    landmarkAr: "المسرح الروماني",
-    landmarkEn: "Roman Theatre",
-    box: { x0: 380, x1: 760, z0: 520, z1: 820 },
-    colSpacing: 95,
-    rowSpacing: 100,
+    id: "maamoura",
+    nameAr: "المعمورة",
+    nameEn: "Maamoura",
+    landmarkAr: "شاطئ المعمورة",
+    landmarkEn: "Maamoura Beach",
+    box: { x0: 2340, x1: 2600, z0: 0, z1: 420 },
+    colSpacing: 65,
+    rowSpacing: 105,
+    landmark: "beach",
   },
   {
     id: "karmouz",
@@ -159,9 +225,54 @@ export const CITY_DISTRICTS: CityDistrict[] = [
     nameEn: "Karmouz",
     landmarkAr: "عمود السواري",
     landmarkEn: "Pompey's Pillar",
-    box: { x0: 0, x1: 380, z0: 420, z1: 820 },
-    colSpacing: 95,
+    box: { x0: 0, x1: 260, z0: 420, z1: 820 },
+    colSpacing: 65,
     rowSpacing: 100,
+    landmark: "pillar",
+  },
+  {
+    id: "manshiya",
+    nameAr: "المنشية والعطارين",
+    nameEn: "Manshiya and Attarin",
+    landmarkAr: "محطة مصر",
+    landmarkEn: "Masr Station",
+    box: { x0: 260, x1: 780, z0: 380, z1: 760 },
+    colSpacing: 65,
+    rowSpacing: 95,
+    landmark: "station",
+  },
+  {
+    id: "raml",
+    nameAr: "الرمل",
+    nameEn: "Raml",
+    landmarkAr: "ميدان سعد زغلول",
+    landmarkEn: "Saad Zaghloul Square",
+    box: { x0: 780, x1: 1300, z0: 380, z1: 760 },
+    colSpacing: 65,
+    rowSpacing: 95,
+    landmark: "square",
+  },
+  {
+    id: "komeldikka",
+    nameAr: "كوم الدكة",
+    nameEn: "Kom El-Dikka",
+    landmarkAr: "المسرح الروماني",
+    landmarkEn: "Roman Theatre",
+    box: { x0: 1300, x1: 1560, z0: 380, z1: 700 },
+    colSpacing: 65,
+    rowSpacing: 80,
+    landmark: "theatre",
+  },
+  {
+    id: "sidigaber",
+    nameAr: "سيدي جابر",
+    nameEn: "Sidi Gaber",
+    landmarkAr: "محطة سيدي جابر",
+    landmarkEn: "Sidi Gaber Station",
+    box: { x0: 1560, x1: 2080, z0: 420, z1: 820 },
+    colSpacing: 80,
+    rowSpacing: 100,
+    landmark: "station",
   },
 ];
 

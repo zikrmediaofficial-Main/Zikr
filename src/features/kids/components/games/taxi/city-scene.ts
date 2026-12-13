@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { coastZ, type CityDistrict, type CityEdge, type CityGraph, type DistrictId } from "./city-graph";
+import { coastZ, type CityDistrict, type CityEdge, type CityGraph, type DistrictId, type LandmarkKind } from "./city-graph";
 import { createSeaTexture } from "./taxi-art";
 import { ChunkStreamer } from "./city-stream";
 
@@ -44,74 +44,227 @@ function createFrondTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-function createFacadeTexture(): THREE.CanvasTexture {
+/**
+ * A facade, drawn rather than generated from a box.
+ *
+ * Flat colour is what made the city read as a blockout, so each variant is a
+ * real wall: plaster with its staining, an arched window with a frame and
+ * shutters half closed, a sill with the dirt that runs off it, an
+ * air-conditioning box, a satellite dish, and a shopfront band along the bottom
+ * with a fascia and a steel shutter. The geometry stays a box and the wall reads
+ * as a building.
+ *
+ * A normal map is derived from the same drawing, so the reveals and the frames
+ * catch the sun instead of lying flat.
+ */
+function createFacade(variant: number): { map: THREE.CanvasTexture; normal: THREE.CanvasTexture } {
+  const W = 512;
+  const H = 512;
   const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const context = canvas.getContext("2d") as CanvasRenderingContext2D;
-  context.fillStyle = "#f4efe6";
-  context.fillRect(0, 0, 128, 128);
-  // Floor lines and windows.
-  for (let row = 0; row < 4; row += 1) {
-    const y = 8 + row * 30;
-    context.fillStyle = "rgba(90,80,70,0.22)";
-    context.fillRect(0, y + 22, 128, 2);
-    for (let column = 0; column < 3; column += 1) {
-      const x = 12 + column * 40;
-      context.fillStyle = "#3b4a4f";
-      context.fillRect(x, y, 20, 21);
-      context.fillStyle = "rgba(255,255,255,0.55)";
-      context.fillRect(x - 2, y + 21, 24, 2.5);
-      // A shutter half down on one window in three.
-      if ((row + column) % 3 === 0) {
-        context.fillStyle = "rgba(120,110,95,0.75)";
-        context.fillRect(x, y, 20, 9);
+  canvas.width = W;
+  canvas.height = H;
+  const c = canvas.getContext("2d") as CanvasRenderingContext2D;
+  const base = ["#e8dfc9", "#d9c9a4", "#c9a15a", "#b98a6a", "#a9bfa4", "#cfbfa2"][variant % 6];
+  const trim = ["#f3ecda", "#e8dcc2", "#d8b878", "#c99a7c", "#bcd0b6", "#ddcfb4"][variant % 6];
+  c.fillStyle = base;
+  c.fillRect(0, 0, W, H);
+
+  for (let i = 0; i < 900; i += 1) {
+    const x = Math.random() * W;
+    const y = Math.random() * H;
+    const r = 2 + Math.random() * 16;
+    c.fillStyle = `rgba(${Math.floor(90 + Math.random() * 60)},${Math.floor(80 + Math.random() * 50)},${Math.floor(60 + Math.random() * 40)},${0.02 + Math.random() * 0.04})`;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  for (let i = 0; i < 26; i += 1) {
+    const x = Math.random() * W;
+    const w = 6 + Math.random() * 26;
+    const h = 60 + Math.random() * 260;
+    const top = Math.random() * (H - h);
+    const g = c.createLinearGradient(0, top, 0, top + h);
+    g.addColorStop(0, "rgba(70,58,42,0.16)");
+    g.addColorStop(1, "rgba(70,58,42,0)");
+    c.fillStyle = g;
+    c.fillRect(x, top, w, h);
+  }
+
+  const bandTop = H - 104;
+  // A lit shopfront, not a black band. At 2.5 m the ground floor is what the
+  // driver actually looks at, and a dark strip along the bottom of every
+  // building is the difference between a street and a row of slabs.
+  c.fillStyle = "#5a4f42";
+  c.fillRect(0, bandTop, W, 104);
+  c.fillStyle = trim;
+  c.fillRect(0, bandTop, W, 22);
+  c.fillStyle = "rgba(30,24,18,0.25)";
+  c.fillRect(0, bandTop + 20, W, 4);
+  for (let i = 0; i < 4; i += 1) {
+    const x = 8 + i * 128;
+    const shuttered = (i + variant) % 4 === 0;
+    if (shuttered) {
+      c.fillStyle = "#6d6a62";
+      c.fillRect(x, bandTop + 26, 112, 70);
+      for (let y = bandTop + 30; y < bandTop + 96; y += 6) {
+        c.fillStyle = "rgba(40,38,34,0.35)";
+        c.fillRect(x, y, 112, 2);
       }
+    } else {
+      // Glass with a shop lit behind it: a warm gradient, goods on the shelf
+      // line, and a door at one end.
+      const glow = c.createLinearGradient(0, bandTop + 26, 0, bandTop + 96);
+      glow.addColorStop(0, "#f4dda6");
+      glow.addColorStop(0.55, "#e2bd7e");
+      glow.addColorStop(1, "#a9884f");
+      c.fillStyle = glow;
+      c.fillRect(x, bandTop + 26, 112, 70);
+      c.fillStyle = "rgba(60,44,28,0.5)";
+      c.fillRect(x + 6, bandTop + 74, 100, 6);
+      for (let g = 0; g < 5; g += 1) {
+        c.fillStyle = `rgba(${90 + g * 18},${60 + g * 12},${40 + g * 8},0.45)`;
+        c.fillRect(x + 10 + g * 18, bandTop + 56 + (g % 2) * 4, 14, 18);
+      }
+      c.fillStyle = "rgba(255,255,255,0.22)";
+      c.fillRect(x + 4, bandTop + 30, 44, 10);
+      c.fillStyle = "rgba(20,18,16,0.45)";
+      c.fillRect(x + 54, bandTop + 26, 5, 70);
     }
   }
-  // Balconies above the ground floor live in the texture, not in geometry. At
-  // the distance a car sees an upper storey, a slab edge, a rail and the shadow
-  // under it read the same as the six triangles that used to be there, and this
-  // costs nothing at all. The geometry balconies stay on the bottom three
-  // floors, where the camera passes at eye height and the shadow falls on the
-  // pavement.
-  for (let row = 0; row < 3; row += 1) {
-    const y = 8 + row * 30;
-    context.fillStyle = "rgba(58,50,42,0.30)";
-    context.fillRect(0, y + 21, 128, 3.5);
-    context.fillStyle = "rgba(150,142,130,0.9)";
-    context.fillRect(0, y + 19.5, 128, 1.6);
-    context.fillStyle = "rgba(238,233,222,0.92)";
-    context.fillRect(0, y + 13.5, 128, 1.5);
-    context.fillStyle = "rgba(214,208,196,0.8)";
-    for (let x = 2; x < 128; x += 5) context.fillRect(x, y + 15, 1, 4.5);
+
+  // The sign over the shop, painted on the fascia: a colour band and a row of
+  // letter shapes, which at this distance is what a sign reads as.
+  const signColours = ["#c8452f", "#2f6f8f", "#d8a12a", "#3f7d52"];
+  for (let i = 0; i < 4; i += 1) {
+    const x = 8 + i * 128;
+    c.fillStyle = signColours[(i + variant) % signColours.length];
+    c.fillRect(x, bandTop + 2, 112, 20);
+    c.fillStyle = "rgba(248,242,226,0.86)";
+    for (let l = 0; l < 7; l += 1) {
+      const lx = x + 8 + l * 14;
+      c.fillRect(lx, bandTop + 8, 8, 3);
+      c.fillRect(lx, bandTop + 13, 8, 2);
+    }
   }
 
-  // Ground floor: shops, not windows. A dark shopfront with a sign band over it.
-  context.fillStyle = "#4b4a46";
-  context.fillRect(0, 104, 128, 24);
-  for (let i = 0; i < 4; i += 1) {
-    context.fillStyle = "rgba(214,206,188,0.5)";
-    context.fillRect(4 + i * 32, 106, 24, 18);
+  const floorH = bandTop / 4;
+  for (let f = 0; f < 4; f += 1) {
+    const top = f * floorH;
+    const sillY = top + floorH * 0.62;
+    c.fillStyle = "rgba(120,105,84,0.28)";
+    c.fillRect(0, top + floorH - 4, W, 3);
+    for (let col = 0; col < 3; col += 1) {
+      const wx = 42 + col * 148;
+      const ww = 78;
+      const wh = floorH * 0.52;
+      const wy = top + floorH * 0.16;
+      c.fillStyle = "rgba(60,50,38,0.35)";
+      c.fillRect(wx - 5, wy - 5, ww + 10, wh + 10);
+      c.fillStyle = "#2f4147";
+      c.fillRect(wx, wy + 14, ww, wh - 14);
+      c.beginPath();
+      c.arc(wx + ww / 2, wy + 14, ww / 2, Math.PI, 0);
+      c.fill();
+      c.strokeStyle = trim;
+      c.lineWidth = 4;
+      c.beginPath();
+      c.arc(wx + ww / 2, wy + 14, ww / 2 - 2, Math.PI, 0);
+      c.stroke();
+      c.strokeRect(wx + 2, wy + 14, ww - 4, wh - 16);
+      c.beginPath();
+      c.moveTo(wx + ww / 2, wy + 2);
+      c.lineTo(wx + ww / 2, wy + wh);
+      c.moveTo(wx, wy + wh * 0.55);
+      c.lineTo(wx + ww, wy + wh * 0.55);
+      c.stroke();
+      if ((f + col + variant) % 3 !== 0) {
+        c.fillStyle = "rgba(96,74,48,0.92)";
+        c.fillRect(wx - 18, wy + 6, 16, wh - 4);
+        c.fillStyle = "rgba(96,74,48,0.7)";
+        c.fillRect(wx + ww + 2, wy + 6, 16, ((wh - 4) * (((f + col) % 2) + 1)) / 2);
+      }
+      c.fillStyle = trim;
+      c.fillRect(wx - 8, wy + wh, ww + 16, 6);
+      const dirt = c.createLinearGradient(0, wy + wh + 6, 0, wy + wh + 30);
+      dirt.addColorStop(0, "rgba(70,58,42,0.30)");
+      dirt.addColorStop(1, "rgba(70,58,42,0)");
+      c.fillStyle = dirt;
+      c.fillRect(wx - 8, wy + wh + 6, ww + 16, 24);
+      if ((f * 3 + col + variant) % 3 === 0) {
+        const ax = wx + ww - 26;
+        const ay = sillY + 6;
+        c.fillStyle = "#b9b6ad";
+        c.fillRect(ax, ay, 34, 22);
+        c.fillStyle = "rgba(60,60,58,0.5)";
+        for (let k = 0; k < 4; k += 1) c.fillRect(ax + 3, ay + 4 + k * 5, 28, 2);
+        c.fillStyle = "rgba(30,28,24,0.35)";
+        c.fillRect(ax + 2, ay + 22, 30, 4);
+      }
+    }
+    if ((f + variant) % 2 === 0) {
+      const railY = top + floorH * 0.72;
+      c.fillStyle = "rgba(38,34,30,0.75)";
+      c.fillRect(0, railY, W, 3);
+      c.fillRect(0, railY + 26, W, 4);
+      for (let x = 4; x < W; x += 11) c.fillRect(x, railY, 2, 26);
+    }
   }
-  context.fillStyle = "rgba(196,85,63,0.85)";
-  context.fillRect(0, 96, 128, 8);
-  context.fillStyle = "rgba(240,232,214,0.75)";
-  for (let i = 0; i < 3; i += 1) context.fillRect(10 + i * 40, 98, 22, 4);
-  // Grime at the base.
-  const grime = context.createLinearGradient(0, 128, 0, 108);
-  grime.addColorStop(0, "rgba(74,64,54,0.4)");
-  grime.addColorStop(1, "rgba(74,64,54,0)");
-  context.fillStyle = grime;
-  context.fillRect(0, 108, 128, 20);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
+
+  if (variant % 2 === 0) {
+    c.fillStyle = "#cfd2cf";
+    c.beginPath();
+    c.ellipse(430, 42, 26, 20, -0.4, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "rgba(60,60,60,0.5)";
+    c.beginPath();
+    c.ellipse(430, 42, 14, 10, -0.4, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.ClampToEdgeWrapping;
+  map.anisotropy = 8;
+
+  const data = c.getImageData(0, 0, W, H).data;
+  const lum = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i += 1) {
+    lum[i] = (data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114) / 255;
+  }
+  const normalCanvas = document.createElement("canvas");
+  normalCanvas.width = W;
+  normalCanvas.height = H;
+  const nc = normalCanvas.getContext("2d") as CanvasRenderingContext2D;
+  const image = nc.createImageData(W, H);
+  const strength = 2.6;
+  for (let y = 0; y < H; y += 1) {
+    for (let x = 0; x < W; x += 1) {
+      const at = (px: number, py: number) => lum[Math.min(H - 1, Math.max(0, py)) * W + Math.min(W - 1, Math.max(0, px))];
+      const dx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1));
+      const dy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1));
+      let nx = -dx * strength;
+      let ny = -dy * strength;
+      let nz = 1;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len;
+      ny /= len;
+      nz /= len;
+      const i = (y * W + x) * 4;
+      image.data[i] = Math.round((nx * 0.5 + 0.5) * 255);
+      image.data[i + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      image.data[i + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      image.data[i + 3] = 255;
+    }
+  }
+  nc.putImageData(image, 0, 0);
+  const normal = new THREE.CanvasTexture(normalCanvas);
+  normal.wrapS = THREE.RepeatWrapping;
+  normal.wrapT = THREE.ClampToEdgeWrapping;
+  normal.anisotropy = 4;
+  return { map, normal };
 }
 
-/** Plain asphalt. The lane lines are geometry, not pixels, so they follow the street. */
 function createAsphaltTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
@@ -150,7 +303,10 @@ function createAsphaltTexture(): THREE.CanvasTexture {
 export type ChunkCost = { draws: number; triangles: number; textures: number };
 
 /** Faded pastel walls: ochre, dusty pink, pale green, cream, faded blue. */
-const PALETTE = [0xd9b98a, 0xd8b0a6, 0xb9c7a6, 0xe8dfc8, 0xa9bcc9, 0xc08a6a, 0xcfc3a4, 0xc9a9b0];
+// Alexandria, not a generic city: weathered cream, ochre, faded terracotta,
+// pale green, dusty pink and sand. No blue-grey and no pastel mint: those are
+// what made the frames look like anywhere.
+const PALETTE = [0xe6dcc4, 0xd9c9a6, 0xc9a15a, 0xc27a55, 0xa9bfa4, 0xc9a79a, 0xded0b4, 0xbfae8e];
 
 /** Awnings and laundry: the colour a street gets from cloth, not paint. */
 const PROP_COLOURS = [0xc4553f, 0x2f6f63, 0xd98324, 0x2c5f8a, 0xd9d3c4, 0xa8543f];
@@ -169,9 +325,9 @@ export type BuildOptions = {
 };
 
 /** Where a drive starts, so the tram line is laid through it and not past it. */
-const START_DISTRICT: DistrictId = "manshiya";
+const START_DISTRICT: DistrictId = "shatbi";
 
-const ROAD_WIDTH = { corniche: 21, artery: 14, street: 9 } as const;
+const ROAD_WIDTH = { corniche: 14, artery: 14, street: 9 } as const;
 const PAVEMENT = 4.2;
 const LANE_MARK = 0.18;
 
@@ -409,11 +565,16 @@ function edgeGeometry(edge: CityEdge, graph: CityGraph, width: number, y: number
 
 /** Building height ranges per district: downtown tall and tight, suburbs low. */
 function heightRange(id: DistrictId): [number, number] {
-  if (id === "manshiya" || id === "raml") return [15, 24];
-  if (id === "anfushi" || id === "komeldikka" || id === "karmouz") return [12, 19];
-  if (id === "shatbi" || id === "stanley") return [13, 21];
-  if (id === "sidibishr") return [11, 17];
-  return [9, 14];
+  // Three to five storeys over a continuous shopfront band, which is the
+  // vertical rhythm of the real city. Towers are what made it read as a
+  // downtown anywhere.
+  if (id === "manshiya" || id === "raml") return [11.5, 16.5];
+  if (id === "anfushi" || id === "komeldikka" || id === "karmouz") return [10, 15];
+  if (id === "shatbi" || id === "campchezar" || id === "ibrahimiya") return [11, 16];
+  if (id === "sporting" || id === "cleopatra" || id === "sanstefano") return [11, 16.5];
+  if (id === "sidibishr" || id === "sidigaber") return [9.5, 14.5];
+  if (id === "montazah") return [9, 13];
+  return [9.5, 13.5];
 }
 
 /**
@@ -439,7 +600,7 @@ export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CitySce
   const root = new THREE.Group();
   root.name = "city";
   scene.add(root);
-  scene.fog = new THREE.Fog(0xdad2bf, 45, 320);
+  scene.fog = new THREE.Fog(0xe4dccb, 240, 560);
 
   // Sky: the horizon is the fog colour, so the far street fades into the sky
   // instead of stopping against it.
@@ -450,9 +611,9 @@ export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CitySce
   const gradient = context.createLinearGradient(0, 0, 0, 256);
   gradient.addColorStop(0, "#5d9ec4");
   gradient.addColorStop(0.34, "#8fbdd4");
-  gradient.addColorStop(0.5, "#dad2bf");
-  gradient.addColorStop(0.62, "#dad2bf");
-  gradient.addColorStop(1, "#c9c0ad");
+  gradient.addColorStop(0.5, "#e4dccb");
+  gradient.addColorStop(0.62, "#e4dccb");
+  gradient.addColorStop(1, "#d3c9b6");
   context.fillStyle = gradient;
   context.fillRect(0, 0, 4, 256);
   const skyTexture = new THREE.CanvasTexture(skyCanvas);
@@ -467,10 +628,21 @@ export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CitySce
 
   // One warm sun, cool sky fill, cold bounce off the sea: the street has a
   // shaded side, and the shade still shows the wall's colour.
-  root.add(new THREE.HemisphereLight(0xbcd2e0, 0x8a8172, 1.05));
-  const sun = new THREE.DirectionalLight(0xffe8c8, 0.72);
-  sun.position.set(-260, 120, -90);
+  root.add(new THREE.HemisphereLight(0xbcd2e0, 0x9a8f7c, 1.5));
+  const sun = new THREE.DirectionalLight(0xffe8c8, 2.1);
+  sun.position.set(-160, 130, -80);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -90;
+  sun.shadow.camera.right = 90;
+  sun.shadow.camera.top = 90;
+  sun.shadow.camera.bottom = -90;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 420;
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.6;
   root.add(sun);
+  root.add(sun.target);
   const fill = new THREE.DirectionalLight(0x9fb8c8, 0.3);
   fill.position.set(180, 60, 140);
   root.add(fill);
@@ -633,42 +805,46 @@ function signAtlas(): THREE.CanvasTexture {
  * smooth surface do not.
  */
 function roadTexture(): THREE.CanvasTexture {
-  const w = 256;
+  const w = 512;
   const h = 512;
   const el = document.createElement("canvas");
   el.width = w;
   el.height = h;
   const context = el.getContext("2d") as CanvasRenderingContext2D;
-  context.fillStyle = "#7b7e81";
+  context.fillStyle = "#5a5d61";
   context.fillRect(0, 0, w, h);
-  // Patches of repair and dirt, broad and faint.
-  for (let i = 0; i < 46; i += 1) {
-    const dark = Math.random() > 0.45;
-    context.fillStyle = dark ? "rgba(58,60,63,0.10)" : "rgba(150,152,154,0.07)";
+  // Grain, fine and even: broad blotches read as stains on a road that has none.
+  for (let i = 0; i < 14000; i += 1) {
+    const shade = 78 + Math.floor(Math.random() * 34);
+    context.fillStyle = `rgba(${shade},${shade + 2},${shade + 4},${0.25 + Math.random() * 0.4})`;
+    context.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  }
+  // Repair seams and a few faint patches, the width of a hand's breadth.
+  for (let i = 0; i < 7; i += 1) {
+    context.strokeStyle = `rgba(52,54,57,${0.05 + Math.random() * 0.05})`;
+    context.lineWidth = 0.7 + Math.random() * 0.8;
     context.beginPath();
-    context.ellipse(
-      Math.random() * w,
-      Math.random() * h,
-      8 + Math.random() * 26,
-      10 + Math.random() * 44,
-      Math.random() * Math.PI,
-      0,
-      Math.PI * 2,
-    );
-    context.fill();
+    const x = Math.random() * w;
+    context.moveTo(x, Math.random() * h);
+    context.bezierCurveTo(x + 30, Math.random() * h, x - 30, Math.random() * h, x + 10, Math.random() * h);
+    context.stroke();
   }
-  // Wheel bands: darker, wider than a tyre, soft at the edges.
-  for (const centre of [0.25, 0.75]) {
-    const band = context.createLinearGradient((centre - 0.17) * w, 0, (centre + 0.17) * w, 0);
-    band.addColorStop(0, "rgba(52,54,57,0)");
-    band.addColorStop(0.5, "rgba(52,54,57,0.42)");
-    band.addColorStop(1, "rgba(52,54,57,0)");
+  // Wheel bands, soft, where the tyres actually polish the tarmac.
+  for (const centre of [0.22, 0.44, 0.56, 0.78]) {
+    const band = context.createLinearGradient((centre - 0.06) * w, 0, (centre + 0.06) * w, 0);
+    band.addColorStop(0, "rgba(70,72,76,0)");
+    band.addColorStop(0.5, "rgba(70,72,76,0.35)");
+    band.addColorStop(1, "rgba(70,72,76,0)");
     context.fillStyle = band;
-    context.fillRect((centre - 0.17) * w, 0, 0.34 * w, h);
+    context.fillRect((centre - 0.06) * w, 0, 0.12 * w, h);
   }
-  // One centre dash per tile: 3.6 m of paint in a 9 m repeat, 0.36 m wide.
-  context.fillStyle = "#ded8c6";
-  context.fillRect(w / 2 - w * 0.0225, 0, w * 0.045, h * (3.6 / 9));
+  // Lane dashes: 3 m of paint in a 9 m tile, 0.16 m wide. Anything wider reads as
+  // a slab of concrete lying in the road rather than as paint.
+  context.fillStyle = "#e2dcc8";
+  const dashW = Math.max(3, Math.round((0.16 / 21) * w));
+  for (const centre of [0.34, 0.66]) {
+    context.fillRect(Math.round(centre * w) - dashW / 2, 0, dashW, h * (3 / 9));
+  }
   const texture = new THREE.CanvasTexture(el);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
@@ -1378,7 +1554,7 @@ export function buildDistrictChunk(
             plain: fitted.plain,
           });
         }
-        along += frontage + 1.4;
+        along += frontage;
       }
     }
   }
@@ -1388,11 +1564,21 @@ export function buildDistrictChunk(
     const box = new THREE.BoxGeometry(1, 1, 1);
     box.translate(0, 0.5, 0);
     geometries.push(box);
-    const facade = createFacadeTexture();
-    facade.repeat.set(1, 1);
-    textures.push(facade);
-    const material = new THREE.MeshLambertMaterial({ map: facade });
-    materials.push(material);
+    // Four wall variants, each with its own albedo and normal map. A district's
+    // buildings become four draws instead of one, which the budget can carry,
+    // and the street stops repeating one window down its whole length.
+    const variants = [0, 1, 2, 3].map((variant) => {
+      const facade = createFacade(variant);
+      textures.push(facade.map, facade.normal);
+      const wall = new THREE.MeshLambertMaterial({
+        map: facade.map,
+        normalMap: facade.normal,
+        normalScale: new THREE.Vector2(0.9, 0.9),
+      });
+      materials.push(wall);
+      return wall;
+    });
+    const material = variants[0];
     const matrix = new THREE.Matrix4();
     const quat = new THREE.Quaternion();
     const pos = new THREE.Vector3();
@@ -1405,18 +1591,25 @@ export function buildDistrictChunk(
       mesh.setColorAt(i, colour);
     };
     if (solidLots.length) {
-      const mesh = new THREE.InstancedMesh(box, material, solidLots.length);
-      solidLots.forEach((lot, i) => {
-        pos.set(lot.x, 0, lot.z);
-        quat.setFromAxisAngle(up, -lot.rot);
-        scale.set(lot.w, lot.h, lot.d);
-        matrix.compose(pos, quat, scale);
-        mesh.setMatrixAt(i, matrix);
-        tint(i, mesh);
+      const buckets: Array<typeof solidLots> = variants.map(() => []);
+      solidLots.forEach((lot, i) => buckets[i % variants.length].push(lot));
+      buckets.forEach((bucket, which) => {
+        if (!bucket.length) return;
+        const mesh = new THREE.InstancedMesh(box, variants[which], bucket.length);
+        bucket.forEach((lot, i) => {
+          pos.set(lot.x, 0, lot.z);
+          quat.setFromAxisAngle(up, -lot.rot);
+          scale.set(lot.w, lot.h, lot.d);
+          matrix.compose(pos, quat, scale);
+          mesh.setMatrixAt(i, matrix);
+          tint(i, mesh);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        add(mesh, bucket.length * 12);
       });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      add(mesh, solidLots.length * 12);
     }
     if (cardLots.length) {
       // The plain units on a boundary kerb are a skyline, not a building anyone
@@ -1865,6 +2058,227 @@ export function buildDistrictChunk(
       props.stamp(roof, car.x, 0, car.z, -car.rot, tint);
       for (const wheel of wheels) props.stamp(wheel, car.x, 0, car.z, -car.rot, 0x1b1e21);
     }
+  }
+
+  // --- the landmark the district is known by -------------------------------
+  // A player who knows this city should be able to name where he is from the
+  // shape over the rooftops: Qaitbay's keep, the casino at Shatbi, the palace at
+  // Montazah. One per district, stamped into the props buffer so it costs no
+  // draw call, and placed on the inland side of the coast road where a driver
+  // passes it.
+  {
+    const stone = new MeshBuilder();
+    const slab = (x: number, y: number, z: number, w: number, h: number, d: number, colour: number) => {
+      const hw = w / 2;
+      const hd = d / 2;
+      const y1 = y + h;
+      stone.face([x - hw, y1, z - hd], [x + hw, y1, z - hd], [x + hw, y1, z + hd], [x - hw, y1, z + hd], [0, 1, 0], colour);
+      stone.face([x - hw, y, z - hd], [x + hw, y, z - hd], [x + hw, y1, z - hd], [x - hw, y1, z - hd], [0, 0, -1], colour);
+      stone.face([x - hw, y, z + hd], [x + hw, y, z + hd], [x + hw, y1, z + hd], [x - hw, y1, z + hd], [0, 0, 1], colour);
+      stone.face([x - hw, y, z - hd], [x - hw, y, z + hd], [x - hw, y1, z + hd], [x - hw, y1, z - hd], [-1, 0, 0], colour);
+      stone.face([x + hw, y, z - hd], [x + hw, y, z + hd], [x + hw, y1, z + hd], [x + hw, y1, z - hd], [1, 0, 0], colour);
+    };
+    const cone = (x: number, y: number, z: number, r: number, h: number, sides: number, colour: number) => {
+      for (let i = 0; i < sides; i += 1) {
+        const a0 = (i / sides) * Math.PI * 2;
+        const a1 = ((i + 1) / sides) * Math.PI * 2;
+        const mid = (a0 + a1) / 2;
+        stone.face(
+          [x + Math.cos(a0) * r, y, z + Math.sin(a0) * r],
+          [x + Math.cos(a1) * r, y, z + Math.sin(a1) * r],
+          [x, y + h, z],
+          [x, y + h, z],
+          [Math.cos(mid), 0.4, Math.sin(mid)],
+          colour,
+        );
+      }
+    };
+    const kind: LandmarkKind = district.landmark;
+    const centreX = (district.box.x0 + district.box.x1) / 2;
+    const coast = coastZ(centreX);
+    // On the kerb line, not 34 m back inside the block: at 34 m the first row of
+    // facades stood between the driver and the one building that says which
+    // district he is in. Qaitbay and the casino both front the Corniche anyway.
+    const z = coast + 9;
+    const x = centreX;
+    if (kind === "fort") {
+      slab(x, 0, z, 30, 11, 30, 0xded2b6);
+      slab(x, 11, z, 32, 1.2, 32, 0xd2c4a4);
+      for (let i = -3; i <= 3; i += 1) {
+        slab(x + i * 4.4, 12.2, z - 15, 2.4, 2.2, 2.4, 0xd8cbae);
+        slab(x + i * 4.4, 12.2, z + 15, 2.4, 2.2, 2.4, 0xd8cbae);
+      }
+      slab(x + 11, 11, z + 11, 9, 8, 9, 0xe2d7bd);
+      cone(x + 11, 19, z + 11, 5, 4.5, 8, 0x6f8f77);
+      slab(x - 6, 11, z - 4, 8, 9, 8, 0xd9cdb2);
+      cone(x - 6, 20, z - 4, 4.4, 4, 8, 0x6f8f77);
+    } else if (kind === "casino") {
+      slab(x, 0, z, 34, 6, 16, 0xf2ece0);
+      slab(x, 6, z, 30, 4, 12, 0xe6dfd0);
+      for (let i = -3; i <= 3; i += 1) slab(x + i * 4.6, 6, z - 6.4, 1.1, 4, 1.1, 0xfaf6ec);
+      cone(x, 10, z, 9, 4.5, 8, 0x8fae9a);
+      cone(x, 0, z, 2.2, 3, 6, 0xf2ece0);
+    } else if (kind === "palace") {
+      slab(x, 0, z, 46, 9, 20, 0xf0e7d4);
+      slab(x - 20, 9, z, 8, 7, 8, 0xe8dfc8);
+      slab(x + 20, 9, z, 8, 7, 8, 0xe8dfc8);
+      cone(x - 20, 16, z, 4.6, 5, 8, 0x7d9a83);
+      cone(x + 20, 16, z, 4.6, 5, 8, 0x7d9a83);
+      slab(x, 9, z + 8, 10, 4, 8, 0xe8dfc8);
+      cone(x, 13, z + 8, 5, 4.5, 8, 0x7d9a83);
+      // The long garden wall in front of it.
+      slab(x, 0, z - 13, 60, 2.4, 1.2, 0xded2b6);
+      for (let i = -4; i <= 4; i += 1) cone(x + i * 12, 0, z - 17, 2.4, 6, 7, 0x3f6b45);
+    } else if (kind === "mosque") {
+      slab(x, 0, z, 26, 8, 20, 0xefe6d2);
+      cone(x, 8, z, 8, 6, 10, 0x6f8f77);
+      slab(x + 13, 0, z + 4, 3.2, 20, 3.2, 0xe8ddc6);
+      slab(x + 13, 20, z + 4, 4.6, 1, 4.6, 0xd3c7ad);
+      cone(x + 13, 21, z + 4, 2.2, 4, 8, 0x6f8f77);
+    } else if (kind === "bridge") {
+      // The twin arches over the corniche, seen from the road under them.
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 6; i += 1) {
+          const a0 = (i / 6) * Math.PI;
+          const a1 = ((i + 1) / 6) * Math.PI;
+          const r = 15;
+          stone.face(
+            [x + Math.cos(a0) * r, 6 + Math.sin(a0) * r, z - 26 * side],
+            [x + Math.cos(a1) * r, 6 + Math.sin(a1) * r, z - 26 * side],
+            [x + Math.cos(a1) * (r + 2.4), 6 + Math.sin(a1) * (r + 2.4), z - 26 * side],
+            [x + Math.cos(a0) * (r + 2.4), 6 + Math.sin(a0) * (r + 2.4), z - 26 * side],
+            [0, 0, -side],
+            0xe9dfca,
+          );
+        }
+        slab(x, 21, z - 26 * side, 34, 1.6, 4, 0xefe6d2);
+      }
+    } else if (kind === "station") {
+      slab(x, 0, z, 40, 7, 18, 0xe6d9bd);
+      slab(x, 7, z, 44, 1.4, 22, 0xcdbf9f);
+      slab(x - 14, 0, z - 2, 7, 15, 7, 0xded0b0);
+      cone(x - 14, 15, z - 2, 4, 4, 4, 0x8fae9a);
+    } else if (kind === "theatre") {
+      for (let i = 0; i < 6; i += 1) {
+        const r = 14 - i * 1.6;
+        for (let k = 0; k < 10; k += 1) {
+          const a = Math.PI + (k / 9) * Math.PI;
+          slab(x + Math.cos(a) * r, i * 1.4, z + Math.sin(a) * r, 2.6, 1.4, 2.6, i % 2 ? 0xdccfb2 : 0xcbbb9a);
+        }
+      }
+    } else if (kind === "pillar") {
+      slab(x, 0, z, 8, 3, 8, 0xcbbb9a);
+      slab(x, 3, z, 3, 21, 3, 0xe4d8bc);
+      slab(x, 24, z, 5, 1.6, 5, 0xdccfb2);
+    } else if (kind === "tower") {
+      slab(x, 0, z, 6, 24, 6, 0xefe6d2);
+      slab(x, 24, z, 8, 1.6, 8, 0xd8cbb0);
+      slab(x, 25.6, z, 4.4, 5, 4.4, 0xf6efdd);
+      cone(x, 30.6, z, 3, 3.4, 6, 0x8fae9a);
+    } else if (kind === "club") {
+      slab(x, 0, z, 40, 5, 14, 0xf2ece0);
+      for (let i = -4; i <= 4; i += 1) slab(x + i * 4.4, 0, z - 7, 1, 5, 1, 0xfaf6ec);
+      slab(x, 5, z, 40, 1.2, 14, 0xdfd4bb);
+    } else if (kind === "pavilion") {
+      slab(x, 0, z, 14, 4, 10, 0xf2ece0);
+      slab(x, 4, z, 16, 0.8, 12, 0x8fae9a);
+      for (let i = -1; i <= 1; i += 1) slab(x + i * 4.6, 0, z - 5, 0.9, 4, 0.9, 0xfaf6ec);
+    } else if (kind === "beach") {
+      slab(x, 0, z, 10, 3, 6, 0xf0e7d4);
+      slab(x, 3, z, 11, 0.7, 7, 0xc4553f);
+      slab(x + 12, 0, z - 4, 3, 5, 3, 0xe6d9bd);
+      slab(x + 12, 5, z - 4, 4.4, 0.6, 4.4, 0xc4553f);
+    } else if (kind === "square") {
+      slab(x, 0, z, 10, 2, 10, 0xd8cbb0);
+      slab(x, 2, z, 3.4, 9, 3.4, 0x8d8574);
+      slab(x, 11, z, 2.2, 4, 2.2, 0xbfae8e);
+    }
+    if (!stone.empty) {
+      const spotX = x;
+      const spotZ = z;
+      if (!onRoad(spotX, spotZ, 24, 24, 0)) props.stamp(stone, spotX, 0, spotZ, 0, 0xffffff);
+      else props.stamp(stone, spotX, 0, spotZ + 26, 0, 0xffffff);
+    }
+  }
+
+  // --- wave breakers along the sea wall ------------------------------------
+  // The concrete blocks that break the waves are a real feature of this coast,
+  // not decoration on a beach: they belong on the water side of the corniche
+  // kerb, in a line the player drives past.
+  if (district.box.z0 === 0) {
+    const blocks = new MeshBuilder();
+    const block = (x: number, z: number, rot: number) => {
+      const hw = 1.3;
+      const hd = 1.1;
+      const h = 1.5;
+      const corners = [
+        [-hw, -hd],
+        [hw, -hd],
+        [hw, hd],
+        [-hw, hd],
+      ].map(([dx, dz]) => ({
+        x: x + dx * Math.cos(rot) - dz * Math.sin(rot),
+        z: z + dx * Math.sin(rot) + dz * Math.cos(rot),
+      }));
+      blocks.face(
+        [corners[0].x, 0, corners[0].z],
+        [corners[1].x, 0, corners[1].z],
+        [corners[2].x, h, corners[2].z],
+        [corners[3].x, h, corners[3].z],
+        [Math.sin(rot), 0.6, -Math.cos(rot)],
+        0xb8b4a8,
+      );
+      blocks.face(
+        [corners[3].x, 0, corners[3].z],
+        [corners[2].x, 0, corners[2].z],
+        [corners[1].x, h, corners[1].z],
+        [corners[0].x, h, corners[0].z],
+        [Math.sin(rot), 0.6, -Math.cos(rot)],
+        0xa8a498,
+      );
+    };
+    for (let bx = district.box.x0 + 12; bx < district.box.x1 - 8; bx += 15) {
+      const z = coastZ(bx) - ROAD_WIDTH.corniche / 2 - PAVEMENT - 2.4;
+      block(bx, z, rand() * 0.6);
+    }
+    if (!blocks.empty) props.stamp(blocks, 0, 0, 0, 0, 0xffffff);
+  }
+
+  // --- one minaret above the shopfront band --------------------------------
+  // The skyline of this city is broken by minarets, and one a district is
+  // enough to say so. Stamped into the props buffer, so it costs no draw call.
+  {
+    const minaret = new MeshBuilder();
+    const shaft = (base: number, top: number, y0: number, y1: number, colour: number) => {
+      for (let i = 0; i < 4; i += 1) {
+        const a0 = (i / 4) * Math.PI * 2;
+        const a1 = ((i + 1) / 4) * Math.PI * 2;
+        const mid = (a0 + a1) / 2;
+        minaret.face(
+          [Math.cos(a0) * base, y0, Math.sin(a0) * base],
+          [Math.cos(a1) * base, y0, Math.sin(a1) * base],
+          [Math.cos(a1) * top, y1, Math.sin(a1) * top],
+          [Math.cos(a0) * top, y1, Math.sin(a0) * top],
+          [Math.cos(mid), 0, Math.sin(mid)],
+          colour,
+        );
+      }
+    };
+    shaft(1.15, 0.95, 0, 12, 0xe8ddc6);
+    shaft(1.9, 1.9, 12, 12.4, 0xd3c7ad);
+    shaft(0.95, 0.78, 12.4, 17.4, 0xe8ddc6);
+    shaft(0.78, 0.05, 17.4, 19.6, 0x6f8f77);
+    shaft(0.05, 0.02, 19.6, 21, 0xc9a15a);
+    let spot: { x: number; z: number } | null = null;
+    for (const [fx, fz] of [[0.34, 0.34], [-0.34, 0.34], [0.34, -0.34], [-0.34, -0.34], [0.5, 0.18], [0.18, 0.5]]) {
+      const cx = district.box.x0 + (district.box.x1 - district.box.x0) * (0.5 + fx * 0.5);
+      const cz = district.box.z0 + (district.box.z1 - district.box.z0) * (0.5 + fz * 0.5);
+      if (onRoad(cx, cz, 4, 4, 0)) continue;
+      if (district.box.z0 === 0 && cz <= coastZ(cx) + 8) continue;
+      spot = { x: cx, z: cz };
+      break;
+    }
+    if (spot) props.stamp(minaret, spot.x, 0, spot.z, rand() * Math.PI, 0xffffff);
   }
 
   // --- palms on the sea front ----------------------------------------------

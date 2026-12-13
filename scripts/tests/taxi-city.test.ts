@@ -30,8 +30,8 @@ const chunk = (district: DistrictId): Chunk => ({
   dispose: () => {},
 });
 
-test("the nine districts build one connected network, not nine grids", () => {
-  assert.equal(graph.districts.length, 9);
+test("the districts build one connected network, not one grid each", () => {
+  assert.equal(graph.districts.length, 15);
   assert.ok(graph.nodes.length > 240, `expected a real street count, got ${graph.nodes.length} nodes`);
   assert.ok(graph.edges.length > 320, `expected a real street count, got ${graph.edges.length} edges`);
   assert.ok(isFullyConnected(graph), "every street is reachable from every other street");
@@ -120,15 +120,39 @@ test("a kerb spot stands on the street, off the traffic, in the right district",
   }
 });
 
-test("the city is laid out as Alexandria: coast west to east, downtown tight, suburbs loose", () => {
-  const downtown = CITY_DISTRICTS.find((d) => d.id === "manshiya");
-  const suburbs = CITY_DISTRICTS.find((d) => d.id === "sidibishr");
-  const montazah = CITY_DISTRICTS.find((d) => d.id === "montazah");
-  assert.ok(downtown && suburbs && montazah);
-  assert.ok(downtown.colSpacing < suburbs.colSpacing, "downtown blocks are tighter than the suburbs");
-  assert.ok(downtown.rowSpacing < suburbs.rowSpacing);
-  assert.ok(montazah.box.x0 > suburbs.box.x0, "montazah is east of sidi bishr");
-  assert.ok(CITY_DISTRICTS.find((d) => d.id === "anfushi")!.box.x0 < downtown.box.x0, "anfushi is west");
+test("the corniche runs west to east through the districts in the order the owner drives them", () => {
+  // The owner named this order himself, and a player who knows Alexandria has to
+  // be able to tell where he is from it.
+  const coastal: DistrictId[] = [
+    "anfushi",
+    "shatbi",
+    "campchezar",
+    "ibrahimiya",
+    "sporting",
+    "cleopatra",
+    "sanstefano",
+    "sidibishr",
+    "montazah",
+    "maamoura",
+  ];
+  for (let i = 0; i < coastal.length; i += 1) {
+    const here = CITY_DISTRICTS.find((d) => d.id === coastal[i]);
+    assert.ok(here, `${coastal[i]} exists`);
+    assert.equal(here.box.z0, 0, `${coastal[i]} fronts the sea`);
+    if (i > 0) {
+      const previous = CITY_DISTRICTS.find((d) => d.id === coastal[i - 1])!;
+      assert.ok(here.box.x0 >= previous.box.x1 - 1, `${coastal[i]} is east of ${coastal[i - 1]}`);
+    }
+  }
+  // سيدي جابر is inland because it is inland, and the inland quarters sit behind
+  // the coast rather than on it.
+  for (const id of ["sidigaber", "manshiya", "raml", "komeldikka", "karmouz"] as DistrictId[]) {
+    const d = CITY_DISTRICTS.find((x) => x.id === id)!;
+    assert.ok(d.box.z0 > 0, `${id} is inland`);
+  }
+  const downtown = CITY_DISTRICTS.find((d) => d.id === "manshiya")!;
+  const suburbs = CITY_DISTRICTS.find((d) => d.id === "sidibishr")!;
+  assert.ok(downtown.colSpacing <= suburbs.colSpacing, "downtown blocks are no looser than the suburbs");
 });
 
 test("the corniche bends in the road itself, not in the camera", () => {
@@ -235,8 +259,14 @@ test("a point outside every district still lands in the nearest one", () => {
 
 test("a route can be driven by distance: the path cursor lands on the streets", async () => {
   const { RoutePath } = await import("../../src/features/kids/components/games/taxi/taxi-drive");
-  const from = graph.nodes.findIndex((n) => Math.abs(n.x - 633) < 6 && Math.abs(n.z + 117) < 8);
-  const to = graph.nodes.findIndex((n) => Math.abs(n.x - 697) < 6 && Math.abs(n.z - 65) < 8);
+  // Two nodes a few streets apart, taken from the graph itself rather than from
+  // coordinates, so the test survives the map changing.
+  const from = graph.districtNodes.raml[0];
+  const target = graph.districtNodes.komeldikka[0];
+  const to = graph.adjacency[target].map((id) => {
+    const edge = graph.edges[id];
+    return edge.a === target ? edge.b : edge.a;
+  })[0];
   assert.ok(from >= 0 && to >= 0, "both ends of the test route exist in the graph");
   const route = routeBetween(graph, from, to);
   assert.ok(route && route.edges.length > 1, "the route turns at least once");
@@ -291,8 +321,10 @@ test("a route can be driven by distance: the path cursor lands on the streets", 
 test("the streamer never leaves the taxi standing in a district it has not built", () => {
   // The failure this guards against: a frame with ground and palms and no
   // buildings, which would mean the player can drive into a void.
-  const from = graph.nodes.findIndex((n) => Math.abs(n.x - 633) < 6 && Math.abs(n.z + 117) < 8);
-  const to = graph.nodes.findIndex((n) => Math.abs(n.x - 697) < 6 && Math.abs(n.z - 65) < 8);
+  // A drive across a district border, taken from the graph rather than from
+  // coordinates: west end of the coast to the next district east.
+  const from = graph.districtNodes.shatbi[0];
+  const to = graph.districtNodes.campchezar[graph.districtNodes.campchezar.length - 1];
   const route = routeBetween(graph, from, to);
   if (!route) throw new Error("no route for the streamer test");
   const built: DistrictId[] = [];

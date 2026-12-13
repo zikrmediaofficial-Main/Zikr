@@ -153,44 +153,96 @@ function at(x: number, y: number, z: number, rotate?: [number, number, number]) 
 }
 
 export const TAXI_YELLOW = 0xf2c14e;
+/** Alexandria taxi black, and the orange of its wings and roof. */
+export const TAXI_BLACK = 0x1b1c1e;
+export const TAXI_ORANGE = 0xef7a14;
 
-/** The Alexandria taxi: yellow body, cream roof, black wings, a lit sign on top. */
+/**
+ * The 504's side profile, drawn once and extruded across the car.
+ *
+ * The profile is what makes it that car: a long flat bonnet, a raked screen, a
+ * thin roof that falls away at the back, and a short boot. Built from boxes it
+ * read as a crate with a stripe, and this is the object the player looks at for
+ * the whole ride.
+ */
+function extrudeProfile(profile: Array<[number, number]>, width: number): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(profile[0][0], profile[0][1]);
+  for (let i = 1; i < profile.length; i += 1) shape.lineTo(profile[i][0], profile[i][1]);
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, steps: 1 });
+  // The extrusion runs along +z; turn it so the profile's x becomes the car's
+  // length and the extrusion becomes its width, centred on the car.
+  geometry.rotateY(-Math.PI / 2);
+  geometry.translate(width / 2, 0, 0);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** The body below the beltline: bonnet, flanks, boot, and the wheel arches. */
+const TAXI_TUB: Array<[number, number]> = [
+  [-2.26, 0.3],
+  [-2.26, 0.72],
+  [-1.98, 0.81],
+  [-1.06, 0.85],
+  [1.1, 0.87],
+  [1.64, 0.92],
+  [2.24, 0.87],
+  [2.26, 0.34],
+];
+
+/** The greenhouse: screen rake, thin roof, and the fall away into the boot. */
+const TAXI_CABIN: Array<[number, number]> = [
+  [-1.06, 0.84],
+  [-0.42, 1.33],
+  [0.58, 1.31],
+  [1.1, 0.98],
+];
+
+/** The Alexandria taxi: black Peugeot 504, orange wings, roof and boot. */
 export function createTaxiModel() {
-  const body = new THREE.BoxGeometry(1.9, 0.62, 4.3);
-  // The cabin is the roof band; the glass is longer and wider than it, so the
-  // windows show on all four sides instead of the roof reading as a white box.
-  const cabin = new THREE.BoxGeometry(1.58, 0.44, 1.9);
-  const glass = new THREE.BoxGeometry(1.7, 0.2, 2.06);
-  const rearGlass = new THREE.BoxGeometry(1.42, 0.2, 0.1);
-  const roofSign = new THREE.BoxGeometry(0.72, 0.22, 0.3);
-  const signStripe = new THREE.BoxGeometry(0.74, 0.06, 0.32);
-  const wing = new THREE.BoxGeometry(2.02, 0.1, 0.85);
-  const stripe = new THREE.BoxGeometry(0.05, 0.2, 3.1);
-  const bumper = new THREE.BoxGeometry(1.94, 0.16, 0.2);
-  const wheel = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 10);
-  const light = new THREE.BoxGeometry(0.3, 0.16, 0.1);
+  const W = 1.78;
+  const tub = extrudeProfile(TAXI_TUB, W);
+  const cabin = extrudeProfile(TAXI_CABIN, W - 0.1);
+  const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+  const round = (r: number, h: number) => new THREE.CylinderGeometry(r, r, h, 12);
+  const glass = 0x2b3c47;
+  const chrome = 0xc9ccd0;
   const geometry = mergeParts([
-    { geometry: body, color: TAXI_YELLOW, matrix: at(0, 0.6, 0) },
-    { geometry: stripe, color: 0x1d1f22, matrix: at(0.97, 0.72, 0) },
-    { geometry: stripe, color: 0x1d1f22, matrix: at(-0.97, 0.72, 0) },
-    { geometry: cabin, color: 0xf7f0dc, matrix: at(0, 1.18, -0.1) },
-    { geometry: glass, color: 0x2f4a55, matrix: at(0, 1.13, -0.1) },
-    { geometry: rearGlass, color: 0x24363d, matrix: at(0, 1.13, 0.9) },
-    { geometry: roofSign, color: 0xfff4c2, matrix: at(0, 1.5, -0.1) },
-    { geometry: signStripe, color: 0x2a6f8f, matrix: at(0, 1.5, -0.1) },
-    { geometry: wing, color: 0x1d1f22, matrix: at(0, 0.4, 0.55) },
-    { geometry: bumper, color: 0x2a2c2f, matrix: at(0, 0.4, -2.12) },
-    { geometry: wheel, color: 0x1c1e21, matrix: at(0.88, 0.36, 1.36, [0, 0, Math.PI / 2]) },
-    { geometry: wheel, color: 0x1c1e21, matrix: at(-0.88, 0.36, 1.36, [0, 0, Math.PI / 2]) },
-    { geometry: wheel, color: 0x1c1e21, matrix: at(0.88, 0.36, -1.4, [0, 0, Math.PI / 2]) },
-    { geometry: wheel, color: 0x1c1e21, matrix: at(-0.88, 0.36, -1.4, [0, 0, Math.PI / 2]) },
-    { geometry: light, color: 0xfff2b0, matrix: at(0.62, 0.66, -2.16) },
-    { geometry: light, color: 0xfff2b0, matrix: at(-0.62, 0.66, -2.16) },
-    { geometry: light, color: 0xd94b3a, matrix: at(0.64, 0.66, 2.16) },
-    { geometry: light, color: 0xd94b3a, matrix: at(-0.64, 0.66, 2.16) },
+    { geometry: tub, color: TAXI_BLACK },
+    { geometry: cabin, color: glass },
+    { geometry: box(0.05, 0.5, 0.09), color: TAXI_BLACK, matrix: at(0.86, 1.06, 0.02) },
+    { geometry: box(0.05, 0.5, 0.09), color: TAXI_BLACK, matrix: at(-0.86, 1.06, 0.02) },
+    { geometry: box(1.44, 0.06, 0.92), color: TAXI_ORANGE, matrix: at(0, 1.3, 0.12) },
+    { geometry: box(1.5, 0.03, 0.98), color: TAXI_ORANGE, matrix: at(0, 0.9, 1.62, [0.1, 0, 0]) },
+    { geometry: box(0.03, 0.26, 0.92), color: TAXI_ORANGE, matrix: at(0.895, 0.68, -1.6) },
+    { geometry: box(0.03, 0.26, 0.92), color: TAXI_ORANGE, matrix: at(-0.895, 0.68, -1.6) },
+    { geometry: box(0.03, 0.1, 2.6), color: TAXI_ORANGE, matrix: at(0.9, 0.62, 0.15) },
+    { geometry: box(0.03, 0.1, 2.6), color: TAXI_ORANGE, matrix: at(-0.9, 0.62, 0.15) },
+    { geometry: box(1.86, 0.15, 0.18), color: chrome, matrix: at(0, 0.46, 2.24) },
+    { geometry: box(1.86, 0.15, 0.18), color: chrome, matrix: at(0, 0.46, -2.24) },
+    { geometry: box(0.02, 0.04, 2.9), color: chrome, matrix: at(0.905, 0.56, 0.1) },
+    { geometry: box(0.02, 0.04, 2.9), color: chrome, matrix: at(-0.905, 0.56, 0.1) },
+    { geometry: round(0.17, 0.08), color: 0xfdf6d8, matrix: at(0.6, 0.68, -2.28, [Math.PI / 2, 0, 0]) },
+    { geometry: round(0.17, 0.08), color: 0xfdf6d8, matrix: at(-0.6, 0.68, -2.28, [Math.PI / 2, 0, 0]) },
+    { geometry: box(0.86, 0.18, 0.05), color: 0x14161a, matrix: at(0, 0.68, -2.27) },
+    { geometry: box(0.36, 0.16, 0.05), color: 0xd94b3a, matrix: at(0.62, 0.66, 2.27) },
+    { geometry: box(0.36, 0.16, 0.05), color: 0xd94b3a, matrix: at(-0.62, 0.66, 2.27) },
+    { geometry: round(0.33, 0.2), color: 0x191b1e, matrix: at(0.82, 0.33, -1.42, [0, 0, Math.PI / 2]) },
+    { geometry: round(0.33, 0.2), color: 0x191b1e, matrix: at(-0.82, 0.33, -1.42, [0, 0, Math.PI / 2]) },
+    { geometry: round(0.33, 0.2), color: 0x191b1e, matrix: at(0.82, 0.33, 1.42, [0, 0, Math.PI / 2]) },
+    { geometry: round(0.33, 0.2), color: 0x191b1e, matrix: at(-0.82, 0.33, 1.42, [0, 0, Math.PI / 2]) },
+    { geometry: round(0.15, 0.04), color: 0x9aa0a6, matrix: at(0.93, 0.33, -1.42, [0, 0, Math.PI / 2]) },
+    { geometry: round(0.15, 0.04), color: 0x9aa0a6, matrix: at(-0.93, 0.33, -1.42, [0, 0, Math.PI / 2]) },
+    { geometry: round(0.15, 0.04), color: 0x9aa0a6, matrix: at(0.93, 0.33, 1.42, [0, 0, Math.PI / 2]) },
+    { geometry: round(0.15, 0.04), color: 0x9aa0a6, matrix: at(-0.93, 0.33, 1.42, [0, 0, Math.PI / 2]) },
+    { geometry: box(0.1, 0.08, 0.05), color: TAXI_BLACK, matrix: at(0.94, 1.0, -0.95) },
+    { geometry: box(0.1, 0.08, 0.05), color: TAXI_BLACK, matrix: at(-0.94, 1.0, -0.95) },
+    { geometry: box(0.72, 0.2, 0.3), color: TAXI_ORANGE, matrix: at(0, 1.42, 0.06) },
+    { geometry: box(0.74, 0.05, 0.32), color: 0xf6f1e2, matrix: at(0, 1.48, 0.06) },
+    { geometry: box(0.46, 0.15, 0.03), color: 0xf0ead6, matrix: at(0, 0.42, 2.31) },
   ]);
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const mesh = new THREE.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
   const group = new THREE.Group();
   group.add(mesh);
   return group;
