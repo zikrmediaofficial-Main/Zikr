@@ -20,7 +20,10 @@ for (const [family, file] of Object.entries(CAPTION_FONT_FILES)) {
 
 assert.equal(captionFontFileFor("Noto Naskh Arabic"), "NotoNaskhArabic-Regular.ttf");
 assert.equal(captionFontFileFor("Noto Sans Arabic"), "NotoSansArabic-Regular.ttf");
-assert.equal(captionFontFileFor("Scheherazade New"), "ScheherazadeNew-Regular.ttf");
+// Scheherazade New is no longer offered: on 2026-12-13 the vendored file was proved to draw
+// notdef boxes for the whole of 2:255 through libass while Noto Naskh drew it correctly. The
+// assertion is inverted rather than removed, so a reintroduction of the broken face fails here.
+assert.equal(captionFontFileFor("Scheherazade New"), null);
 assert.equal(captionFontFileFor("Comic Sans"), null);
 
 assert.equal(

@@ -2692,7 +2692,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
   /**
  * Where libass looks for caption fonts.
  *
- * The repo vendors Scheherazade New under public/fonts because the Quran captions
+ * The repo vendors the Noto Arabic faces under public/fonts because the Quran captions
  * need a font with the Uthmani glyphs; libass is given that directory and still
  * finds the system fonts through fontconfig, so the non-Quran captions keep Noto.
  */

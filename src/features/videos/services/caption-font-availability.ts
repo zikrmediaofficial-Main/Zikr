@@ -13,7 +13,6 @@ import path from "node:path";
  * that asks for one the directory does not have fails instead of falling back.
  */
 export const CAPTION_FONT_FILES = {
-  "Scheherazade New": "ScheherazadeNew-Regular.ttf",
   "Noto Naskh Arabic": "NotoNaskhArabic-Regular.ttf",
   "Noto Sans Arabic": "NotoSansArabic-Regular.ttf",
 } as const;
