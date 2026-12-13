@@ -247,6 +247,30 @@ export function createTaxiModel() {
   const group = new THREE.Group();
   group.add(mesh);
 
+  // The name board says what the car is. The top plate is part of the merged
+  // vertex-coloured body and cannot carry a texture, so the word is a plane
+  // above it with its own material: one extra draw call on the taxi.
+  const signCanvas = canvas(256, 64);
+  signCanvas.context.fillStyle = "#f6f1e2";
+  signCanvas.context.fillRect(0, 0, 256, 64);
+  signCanvas.context.fillStyle = "#1b1c1e";
+  signCanvas.context.font = "bold 40px sans-serif";
+  signCanvas.context.textAlign = "center";
+  signCanvas.context.textBaseline = "middle";
+  signCanvas.context.fillText("تاكسي", 128, 34);
+  const signTexture = new THREE.CanvasTexture(signCanvas.element);
+  signTexture.colorSpace = THREE.SRGBColorSpace;
+  // On the sign's two long faces, not its top. The top plate is only ever seen
+  // from above: from a camera at street height a word lying flat on the roof is
+  // foreshortened into a smear, which is what the first version of this did.
+  const signMaterial = new THREE.MeshLambertMaterial({ map: signTexture });
+  for (const face of [1, -1] as const) {
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.18), signMaterial);
+    plate.position.set(0, 1.42, 0.06 + face * 0.151);
+    if (face === -1) plate.rotation.y = Math.PI;
+    group.add(plate);
+  }
+
   // A door that never opens is the last thing that reads wrong at a stop. The
   // tub stays one merged mesh: the plate and the dark recess behind it are
   // separate, so the door is a plate on a hinge and the opening is a black quad
