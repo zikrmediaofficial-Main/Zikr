@@ -1,0 +1,59 @@
+{
+ "count": 9,
+ "ayahs": [
+  {
+   "line": 359,
+   "ref": "3:66",
+   "uthmaniWords": 19,
+   "simpleWords": 20
+  },
+  {
+   "line": 412,
+   "ref": "3:119",
+   "uthmaniWords": 27,
+   "simpleWords": 28
+  },
+  {
+   "line": 602,
+   "ref": "4:109",
+   "uthmaniWords": 18,
+   "simpleWords": 19
+  },
+  {
+   "line": 1683,
+   "ref": "12:87",
+   "uthmaniWords": 22,
+   "simpleWords": 21
+  },
+  {
+   "line": 1738,
+   "ref": "13:31",
+   "uthmaniWords": 52,
+   "simpleWords": 51
+  },
+  {
+   "line": 2442,
+   "ref": "20:94",
+   "uthmaniWords": 18,
+   "simpleWords": 20
+  },
+  {
+   "line": 3996,
+   "ref": "38:26",
+   "uthmaniWords": 30,
+   "simpleWords": 31
+  },
+  {
+   "line": 4583,
+   "ref": "47:38",
+   "uthmaniWords": 29,
+   "simpleWords": 30
+  },
+  {
+   "line": 5463,
+   "ref": "72:16",
+   "uthmaniWords": 7,
+   "simpleWords": 8
+  }
+ ]
+}
