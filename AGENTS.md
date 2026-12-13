@@ -120,3 +120,12 @@ has touched the same reflex deletes work silently.
 Work is either ready to review or it is not opened. A pull request is opened when its branch is ready for the gate; a branch that is not ready stays a branch.
 
 All 24 drafts open on 13 December had their work already committed and no commit after creation. The flag cost the queue 24 slots and told a reader nothing about the work: #214 through #251 were one census batch of finished fixes, each waiting for someone to press a button.
+
+## Verifying the live site: the host, the build, the height, decided on 2026-12-13
+
+Three checks in one day measured a reference that had moved rather than the thing being described: a stale local branch, a stale pull request base, and a stale host. Read the reference from its source before pointing anything at it.
+
+- **The live origin is `https://zikrmediaofficial.dpdns.org`**, from `src/lib/site.ts` (`PRODUCTION_URL`, `CUSTOM_DOMAIN_URL`, `canonicalPublicOrigin()`). Read it from that file. A host typed into a script goes stale silently.
+- **`zikrmediaofficial.vercel.app` is not the site.** Every path answers 404 with `x-vercel-error: DEPLOYMENT_NOT_FOUND`. That answer means the check is pointed at the wrong host, not that the site is down.
+- **`/api/health` says which build is live.** It returns `commit`, `runtime` and `generatedAt`. Compare `commit` against `git log origin/main` before calling a change deployed.
+- **Assert a layout fix on page height, not on a screenshot of the top of the page.** A page 38,554px tall and a page 5,709px tall look identical in their first 900px. `/admin/social` measured 38,554 @1280 and 55,347 @390 with all 142 published-log entries rendered, and 5,709 @1280 and 8,729 @390 with the newest-eight preview. `document.documentElement.scrollHeight` is the assertion; the screenshot is the illustration.
