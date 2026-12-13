@@ -116,6 +116,50 @@
         "expectedTitleAr": "دليل مواضع القراءة في القرآن",
         "contentEn": "Where to read: Al Imran 45-59; al-Ma'idah 110-120; Maryam 16-36; al-Zukhruf 57-65. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
       }
+    ],
+    "adam": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Adam's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Adam is the father of humankind. God created him, taught him the names, and had the angels prostrate before him; then his trial in the Garden began with a command and a prohibition. He repented after the slip, and in his story lies the origin of the meaning of repentance and returning to God."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "Adam called his descendants to tawhid and warned them of the enmity of Satan, and the meaning of worship and of building the earth in truth passed down through them. We affirm nothing about the details of his life except what revelation states or what is well known on sound evidence."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "The clearest lesson of his story is that a mistake does not close the door of mercy when repentance is sincere; that knowledge, obligation and choice are a responsibility; and that the enmity of Satan calls for constant wakefulness. Quranic references in brief: al-Baqarah, al-A'raf and Ta-Ha."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: al-Baqarah 30-39; al-A'raf 11-27; Ta-Ha 115-123. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
+    ],
+    "hud": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Hud's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Hud was sent to Ad, a people of strength and building. He called them to tawhid and away from arrogance, and reminded them of God's favours and His power."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "Their leaders insisted on arrogance and defied the warning, so a barren wind came upon them over successive days, destroyed the unjust and left Hud and those who believed with him safe."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Strength without gratitude turns into tyranny; asking forgiveness is a cause of increase; and rescue depends on faith, not on material power. Quranic references in brief: al-A'raf, Hud, al-Ahqaf and al-Fajr."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: al-A'raf 65-72; Hud 50-60; al-Shu'ara 123-140. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
     ]
   },
   "shared": [
