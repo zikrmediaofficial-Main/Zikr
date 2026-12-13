@@ -75,7 +75,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
         <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">VIDEO FACTORY / VISUAL PROVIDERS</p>
         <h2 className="text-2xl font-bold text-brand-gold">المرئيات ومزوّدات التوليد</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          لوحة قراءة لإعدادات التشغيل الفعلية من بيئة الخادم. لا تعرض مفاتيح API ولا تسمح بتغييرها من المتصفح؛ تُدار الأسرار من إعدادات بيئة النشر.
+          لوحة قراءة لإعدادات المشغّل الذي يولّد الفيديوهات فعلًا (عامل GitHub Actions). لا تعرض مفاتيح API ولا تسمح بتغييرها من المتصفح؛ تُدار الأسرار من إعدادات بيئة النشر.
         </p>
       </header>
 
@@ -107,7 +107,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-semibold text-brand-gold">{PROVIDER_LABELS[provider]}</h2>
                 <span className={`rounded-full border px-3 py-1 text-xs ${isEnabled ? "border-emerald-400/20 text-emerald-300" : "border-amber-400/20 text-amber-200"}`}>
-                  {isEnabled ? "مسموح بالإعدادات" : "غير مفعّل"}
+                  {isEnabled ? "مفعّل في المشغّل" : "متوقف"}
                 </span>
               </div>
               <p className="mt-3 text-sm leading-6 text-brand-cream/50">
