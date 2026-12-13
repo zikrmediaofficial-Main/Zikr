@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
+import { formatGameNumber, safeGameNumber } from "./game-number";
 import "./kids-game-motion.css";
 
 export type KidsWorldTheme =
@@ -38,25 +39,7 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
-function safeGameNumber(value: number) {
-  if (!Number.isFinite(value)) return 0;
-  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(value)));
-}
-
-/**
- * Format a game number in the language of the page that renders it.
- *
- * `locale` has no default on purpose: the formatter used to decide the language
- * itself, so a call site that forgot to ask rendered Arabic-Indic digits on an
- * English page, and Arabic-Indic zero is a raised dot, which reads as a missing
- * value rather than as a wrong numeral. With no default, a call site that does not
- * say which language it is does not compile.
- */
-export function formatGameNumber(value: number, locale: "ar" | "en") {
-  return new Intl.NumberFormat(locale === "en" ? "en-US" : "ar-EG", { maximumFractionDigits: 0 }).format(
-    safeGameNumber(value)
-  );
-}
+export { formatGameNumber, safeGameNumber };
 
 export function KidsGameStage({
   theme,
@@ -147,12 +130,18 @@ export function KidsGameHeader({
   themeColor?: string;
   right?: ReactNode;
 }) {
+  const { isEnglish } = useLanguage();
   return (
     <header className="relative z-20 mb-4 flex flex-wrap items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
       <div className="min-w-0 max-w-3xl break-words">
-        <p className={"kids-stage-eyebrow text-[11px] font-black tracking-[0.22em] uppercase " + themeColor}>
-          {eyebrow}
-        </p>
+        {/* The eyebrow is a Latin brand strapline with no Arabic equivalent in the data, so the
+            Arabic page does not show it: an English line above an Arabic title is the same
+            defect as Arabic digits in an English counter, one step quieter. */}
+        {isEnglish && (
+          <p className={"kids-stage-eyebrow text-[11px] font-black tracking-[0.22em] uppercase " + themeColor}>
+            {eyebrow}
+          </p>
+        )}
         <h3 className="kids-stage-title mt-2 break-words text-2xl font-black leading-tight text-brand-cream sm:text-3xl lg:text-4xl">
           {title}
         </h3>

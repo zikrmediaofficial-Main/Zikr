@@ -283,7 +283,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
       <KidsGameHeader eyebrow="MOSQUE CLEANUP" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.organize-the-place")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(Object.keys(placed).length / Math.max(1, items.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: Object.keys(placed).length + "/" + items.length, tone: "text-brand-emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: formatGameNumber(Object.keys(placed).length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(items.length, isEnglish ? "en" : "ar"), tone: "text-brand-emerald" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.mistakes"), value: mistakes, tone: "text-rose-100" },
         { label: isEnglish ? "Time left" : "الوقت المتبقي", value: secondsLeft, tone: secondsLeft <= 10 ? "text-rose-200" : "text-violet-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-sky-200" },
