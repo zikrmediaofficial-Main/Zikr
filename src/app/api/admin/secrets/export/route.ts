@@ -1,3 +1,9 @@
+// resource-gate: cost requests=1 bytes=20000
+//
+// One request reads the whole store and returns it as one file. The byte figure is an upper
+// bound, not a measurement: the store is 77 keys today, so the file cannot approach 20 KB, and
+// the headroom is deliberate for when the registry grows. Stated as a bound rather than a
+// precise number because nobody has measured a real export of a larger store.
 import { NextResponse } from "next/server";
 
 import { requireAdminApi } from "@/features/admin/services/admin";
