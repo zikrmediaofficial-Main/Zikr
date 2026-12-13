@@ -391,8 +391,8 @@ body {
    is cream. Left at ink it was #12211c on a dark poster and read as a smear, poster or not.
    The poster is a positioned element and the body is static, so once the art arrives it covers
    this title: the art carries the episode's title in its own frame, and the copy underneath is
-   what a slow connection sees first. When the poster fails the copy is the card's content, so
-   it comes back at text scale under a small notice (rules below). */
+   what a slow connection sees first. When the poster fails the copy is the card's content and
+   the card keeps this exact lockup, with a small notice added in the badge row (rules below). */
 .card--teaser .card__script {
   color: var(--paper);
   text-shadow: 0 2px 18px rgba(6, 16, 13, 0.65);
@@ -408,24 +408,19 @@ body {
 }
 
 /* The poster is the whole card's art, so the shared failed panel would paint a dashed box
-   across the title. The stand-in is a compact notice at the top instead, and the title drops
-   to text scale: without its art this is a text teaser, not a poster. Placed after
-   .card--teaser .card__poster so this rule wins on specificity, not on order alone. */
+   across the title. The stand-in is a compact notice in the badge row instead, and the title
+   keeps its poster scale and position, so the failed card is the pre-art card plus a notice
+   rather than a third layout. Placed after .card--teaser .card__poster so this rule wins on
+   specificity, not on order alone. */
 .card--teaser .card__poster--failed {
   position: absolute;
-  inset: 96px 0 auto;
+  inset: 58px 0 auto;
   width: auto;
   height: auto;
   margin-inline: auto;
   max-width: max-content;
   padding: 8px 14px;
   border-radius: 999px;
-}
-
-.card--teaser .card__poster--failed ~ .card__body .card__script {
-  font-size: clamp(30px, 8.6vw, 40px);
-  line-height: 1.85;
-  max-width: 14em;
 }
 
 .card--teaser .card__scrim {
