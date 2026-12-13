@@ -65,7 +65,7 @@ const customComposition = resolveVideoComposition({
     sourceCardStyle: "compact",
   },
 });
-assert.equal(standardComposition.fontFamily, "Scheherazade New");
+assert.equal(standardComposition.fontFamily, "Noto Naskh Arabic");
 assert.equal(customComposition.fontFamily, "Noto Sans Arabic");
 assert.notEqual(customComposition.accentHex, standardComposition.accentHex);
 assert.ok(customComposition.panelLeft > standardComposition.panelLeft);
