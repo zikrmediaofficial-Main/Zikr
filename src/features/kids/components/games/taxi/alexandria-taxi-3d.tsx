@@ -72,9 +72,9 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
     setHud({ score: 0, delivered: 0, distance: 0, mistakes: 0 });
     (async () => {
       try {
-        const module = await import("@/features/kids/components/games/taxi/taxi-ride-engine");
+        const engineModule = await import("@/features/kids/components/games/taxi/taxi-ride-engine");
         if (cancelled || !canvasRef.current) return;
-        engine = new module.TaxiRideEngine({
+        engine = new engineModule.TaxiRideEngine({
           canvas: canvasRef.current,
           difficulty,
           isEnglish,
