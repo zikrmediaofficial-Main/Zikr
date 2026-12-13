@@ -1,0 +1,85 @@
+name: ZIKR Site Health
+
+# Nothing was watching the site on 2026-12-13. The Worker's daily request allowance ran out
+# some time after 06:38Z, every route answered Cloudflare's 1027 page from then on, and the
+# first thing that noticed was the publish stall guard at 14:40Z - ten hours later, and only
+# because publishing happened to be one of the things the outage stopped.
+#
+# This is the missing probe. It runs on GitHub's runners, not on the Worker, so it keeps
+# working when the Worker cannot answer at all: a Worker-based health check is exactly the
+# check that goes quiet in the failure it exists to report.
+#
+# 96 requests a day against a 100,000-a-day allowance is nothing, and the fetch is a plain
+# one - no browser, no assets - so the probe cannot become part of the problem it measures.
+#
+# Two consecutive non-200 answers open one issue; a single flake does not. The next 200 closes
+# it. Both paths are idempotent, so a fifteen-minute cadence cannot produce a wall of issues.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: site-health
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    name: Fetch the public homepage
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Probe the site twice, a minute apart
+        id: probe
+        run: |
+          set -uo pipefail
+          echo "site-health v1 | rule: two consecutive non-200 answers to a plain fetch of the public homepage open one issue; the next 200 closes it. No browser, no assets, no retry ladder."
+          URL="https://zikrmediaofficial.dpdns.org/"
+          statuses=()
+          for attempt in 1 2; do
+            code=$(curl -sS -m 20 -o /tmp/body.$attempt -w '%{http_code}' "$URL" 2>/dev/null || echo "000")
+            statuses+=("$code")
+            echo "attempt $attempt: $URL -> $code, $(wc -c < /tmp/body.$attempt 2>/dev/null || echo 0) bytes"
+            if [ "$attempt" = "1" ]; then sleep 60; fi
+          done
+          # The body is kept for the issue: a 1027 page names the reason, a 5xx does not.
+          first=${statuses[0]}
+          second=${statuses[1]}
+          echo "statuses=${first},${second}" >> "$GITHUB_OUTPUT"
+          if [ "$first" = "200" ] && [ "$second" = "200" ]; then
+            echo "healthy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "healthy=false" >> "$GITHUB_OUTPUT"
+          fi
+          head -c 400 /tmp/body.2 2>/dev/null | tr '\n' ' ' > /tmp/excerpt.txt || true
+
+      - name: Open or update the one issue, or close it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUSES: ${{ steps.probe.outputs.statuses }}
+          HEALTHY: ${{ steps.probe.outputs.healthy }}
+        run: |
+          set -uo pipefail
+          title="SITE DOWN: the public homepage is not answering 200"
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ "$HEALTHY" = "true" ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "The public homepage answers 200 again as of $(date -u +%Y-%m-%dT%H:%M:%SZ). Closing."
+              echo "closed #$open"
+            else
+              echo "healthy and no open issue"
+            fi
+            exit 0
+          fi
+          body=$(printf 'The public homepage answered %s on two consecutive probes.\n\nFirst 400 bytes of the second answer:\n\n```\n%s\n```\n\nThis issue closes itself on the next probe that answers 200 twice.\n' "$STATUSES" "$(cat /tmp/excerpt.txt 2>/dev/null || echo '(no body)')")
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
+            echo "commented on #$open"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --label "" 2>/dev/null || gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
