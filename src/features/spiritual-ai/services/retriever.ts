@@ -1,4 +1,5 @@
 import "server-only";
+import { stripArabicMarks } from '@/lib/search/arabic-marks';
 
 import { supabaseServerAnonRequest } from '@/lib/supabase/server';
 import { questionTokens, dropContradictedAlternatives, carriesSubjectOfQuestion, questionAnswerableByLibrary, passageOpensOnSubject } from './relevance';
@@ -230,8 +231,7 @@ function arabicTermQuery(term: string): string {
 }
 
 function normalizeForMatch(value: unknown): string {
-  return String(value ?? '')
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  return stripArabicMarks(String(value ?? ''))
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه');
