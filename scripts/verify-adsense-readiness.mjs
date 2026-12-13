@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { placeholderProblem } from "./lib/placeholder-scan.mjs";
+import { imageRuleProblems } from "./lib/picture-image-rule.mjs";
 import { join } from 'node:path';
 
 const requiredFiles = [
@@ -55,8 +56,9 @@ function walk(dir) {
 const appCode = [...walk('src/app'), ...walk('src/components'), ...walk('src/lib'), ...walk('src/features')];
 for (const file of appCode) {
   const source = read(file);
-  if (/<img\b/i.test(source)) fail(`Raw <img> usage found in application code: ${file}`);
-  if (/@next\/next\/no-img-element/.test(source)) fail(`Image lint suppression found in application code: ${file}`);
+  // Raw img is allowed only in the art-direction shape next/image cannot express; see
+  // scripts/lib/picture-image-rule.mjs for the rule and its tests.
+  for (const problem of imageRuleProblems(file, source)) fail(problem);
   // A message catalogue is content, not application source: it is held to the narrower
   // rule that only forbids tokens which are never copy, so a true sentence such as
   // "the first lesson is coming soon" is not a defect. See scripts/lib/placeholder-scan.mjs.

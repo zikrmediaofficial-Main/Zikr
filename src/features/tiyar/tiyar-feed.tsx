@@ -216,18 +216,29 @@ export function TiyarFeed({
                 item.kind === "prophet") && (
                 <>
                   {inView[item.id] ? (
-                    <div
-                      className="card__bg"
-                      aria-hidden="true"
-                      style={
-                        {
-                          "--scene-avif-390": `url("${item.scene}-390.avif")`,
-                          "--scene-webp-390": `url("${item.scene}-390.webp")`,
-                          "--scene-avif-780": `url("${item.scene}-780.avif")`,
-                          "--scene-webp-780": `url("${item.scene}-780.webp")`,
-                        } as React.CSSProperties
-                      }
-                    />
+                    /* Art direction: two formats and two widths, which next/image cannot
+                       express. verify-adsense-readiness allows this shape and only this shape. */
+                    <picture>
+                      <source
+                        type="image/avif"
+                        srcSet={`${item.scene}-390.avif 390w, ${item.scene}-780.avif 780w`}
+                        sizes="(min-width: 900px) 900px, 100vw"
+                      />
+                      <source
+                        type="image/webp"
+                        srcSet={`${item.scene}-390.webp 390w, ${item.scene}-780.webp 780w`}
+                        sizes="(min-width: 900px) 900px, 100vw"
+                      />
+                      <img
+                        className="card__bg"
+                        src={`${item.scene}-390.webp`}
+                        alt=""
+                        aria-hidden="true"
+                        width={390}
+                        height={693}
+                        decoding="async"
+                      />
+                    </picture>
                   ) : null}
                   <div className="card__scrim" />
                 </>
