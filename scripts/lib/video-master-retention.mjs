@@ -15,6 +15,22 @@
 /** Default age before a confirmed film's master may go. */
 export const DEFAULT_MASTER_RETENTION_DAYS = 30;
 
+/**
+ * The licence window for a film whose audio is Quran Foundation recitation.
+ *
+ * Their Developer Terms of Service (2026-11-20, §3.1) allow a recording file kept
+ * on a developer's servers for no longer than one week, and a recitation video
+ * stored on our storage and served by our app counts as a recording file. A master
+ * older than this must go whether or not the film is confirmed elsewhere: the
+ * licence is not ours to renegotiate, while "never purge an unconfirmed film" is
+ * our own safety rule and gives way to it.
+ *
+ * A film purged this way is not lost: the spec is written on the row when the film
+ * is made, so the film can be re-rendered when its confirmation finally arrives.
+ * That is why the decision says whether the record was complete enough to rebuild.
+ */
+export const RECITATION_LICENCE_DAYS = 7;
+
 /** The fields a film must carry before its master can be destroyed and rebuilt. */
 export const REBUILD_REQUIRED_FIELDS = [
   "sourceId",
@@ -48,13 +64,20 @@ export function missingRebuildFields(record) {
   return missing;
 }
 
-export function decideMasterRetention({ record, youtubeId, hasMaster, createdAt, now, retentionDays }) {
+export function decideMasterRetention({ record, youtubeId, hasMaster, createdAt, now, retentionDays, licenceBound = false }) {
   const ageDays = (() => {
     if (!createdAt) return null;
     const created = Date.parse(createdAt);
     if (!Number.isFinite(created)) return null;
     return Math.floor((now.getTime() - created) / 86_400_000);
   })();
+
+  // The licence window comes first, because it applies whatever the confirmation
+  // state is. A recitation film's master past one week is a retained recording.
+  if (licenceBound && hasMaster && ageDays !== null && ageDays >= RECITATION_LICENCE_DAYS) {
+    const missing = missingRebuildFields(record);
+    return { action: "purge", reason: "licence-window", missing, rebuildable: missing.length === 0, ageDays };
+  }
 
   // A film that is not confirmed somewhere else is never deleted, whatever its age.
   // This is the rule working, not a gap: an unpublished film's master is the only
@@ -77,10 +100,16 @@ export function decideMasterRetention({ record, youtubeId, hasMaster, createdAt,
 }
 
 export function summarizeMasterRetention(decisions) {
-  const summary = { purge: 0, skipped: {}, incompleteFields: {} };
+  const summary = { purge: 0, licencePurge: 0, unrebuildable: 0, skipped: {}, incompleteFields: {} };
   for (const decision of decisions) {
     if (decision.action === "purge") {
       summary.purge += 1;
+      if (decision.reason === "licence-window") {
+        summary.licencePurge += 1;
+        // A licence purge of a record that cannot be rebuilt loses the film. It is
+        // still the right call, and it must be visible rather than buried in a count.
+        if (decision.rebuildable === false) summary.unrebuildable += 1;
+      }
       continue;
     }
     summary.skipped[decision.reason] = (summary.skipped[decision.reason] ?? 0) + 1;

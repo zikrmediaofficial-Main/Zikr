@@ -159,6 +159,9 @@ export const messages = {
   "sections.page.one-clear-home-for-every-feature": { ar: "قاعدة التنظيم", en: "One clear home for every feature" },
   "sections.page.related-features-stay-together-in-one-plac": { ar: "الوظائف المتشابهة تجتمع في مسار واحد. والأقسام التي يخفيها مديرو المنصة تختفي من دليل التصفح والقوائم العامة حتى إعادة تفعيلها.", en: "Related features stay together in one place. Sections hidden by the platform administrators are removed from public navigation until they are enabled again." },
   "videos.page.zikr-videos-social-channels": { ar: "فيديوهات ذِكر وقنوات التواصل", en: "ZIKR Videos & Social Channels" },
+  // The heading names the brand; the <title> must not, because the root layout's template
+  // appends "| ZIKR" and the reader would see it twice. One string, two jobs, so two keys.
+  "videos.page.meta-title": { ar: "فيديوهات ذِكر وقنوات التواصل", en: "Videos & Social Channels" },
   "videos.page.watch-zikr-videos-and-the-latest-videos-fr": { ar: "شاهد فيديوهات ذِكر والفيديوهات الحديثة من قناة YouTube الرسمية، وتابع صفحات ذِكر على منصات التواصل.", en: "Watch ZIKR videos and the latest videos from its official YouTube channel, and follow the official social pages." },
   "videos.page.zikr-media-hub": { ar: "مركز ذِكر المرئي", en: "ZIKR Media Hub" },
   "videos.page.watch-original-zikr-videos-and-the-latest": { ar: "شاهد إنتاج ذِكر الأصلي وأحدث فيديوهات قناة YouTube الرسمية من داخل الموقع. تابع صفحاتنا، وافتح المنصة لتسجيل الإعجاب والاشتراك بحسابك الشخصي.", en: "Watch original ZIKR videos and the latest public videos from our official YouTube channel. Follow our social pages and open each platform to like, subscribe, and interact with your own account." },

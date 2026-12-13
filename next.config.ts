@@ -34,6 +34,8 @@ const CONTENT_ROUTES = [
   '/topics',
   '/dua',
   '/library',
+  '/kids',
+  '/sections',
 ];
 
 const nextConfig: NextConfig = {

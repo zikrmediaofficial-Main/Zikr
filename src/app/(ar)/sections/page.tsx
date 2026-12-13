@@ -18,7 +18,10 @@ function resolveIcon(name: string): LucideIcon {
 }
 
 export const metadata = {
-  title: "دليل أقسام ذِكر | ZIKR",
+  // The root layout's title template appends "| ZIKR", so a literal that carries it too
+  // rendered as "دليل أقسام ذِكر | ZIKR | ZIKR" — the brand twice in the one string a
+  // search result shows. The page names itself; the template names the site.
+  title: "دليل أقسام ذِكر",
   description: "خريطة منظمة وقابلة للبحث لجميع أقسام منصة ذِكر.",
 };
 

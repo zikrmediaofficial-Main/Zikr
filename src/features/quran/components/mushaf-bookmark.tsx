@@ -36,9 +36,6 @@ export function MushafBookmark({
         if (res.success) {
           setLocalBookmark(false);
           onBookmarkChange?.(null);
-          toast.success(t('تم حذف علامة القراءة', 'Reading bookmark removed'));
-        } else {
-          toast.error(t('تعذَّر حذف العلامة', 'Could not remove the bookmark'));
         }
       } else {
         // Set bookmark
@@ -46,11 +43,9 @@ export function MushafBookmark({
         if (res.success) {
           setLocalBookmark(true);
           onBookmarkChange?.(ayahNumber);
-          toast.success(`تم حفظ موضع القراءة عند الآية ${ayahNumber}`);
         } else if (res.error === 'يجب تسجيل الدخول أولاً') {
-          toast.error('سجِّل دخولك لحفظ موضع القراءة');
-        } else {
-          toast.error('تعذَّر حفظ الموضع');
+          // The one message worth a notice: it tells the reader what to do next.
+          toast.error(t('سجِّل دخولك لحفظ موضع القراءة', 'Sign in to save your reading position'));
         }
       }
     });
