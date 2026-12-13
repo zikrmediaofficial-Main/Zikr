@@ -248,6 +248,94 @@
         "expectedTitleAr": "دليل مواضع القراءة في القرآن",
         "contentEn": "Where to read: al-A'raf 85-93; Hud 84-95; al-Shu'ara 176-191. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
       }
+    ],
+    "dawud": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of David's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "God gave him kingship, wisdom and decisive speech. He had a beautiful voice and a constant praise, and the mountains and the birds were made to join him."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "He killed Goliath by God's leave and then became king; the Psalms were sent down to him; he worked with his own hands; and he was tried in judgement, where he learned to turn back and return to God."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Kingship does not excuse anyone from being held to account; worship and working with your hands belong together; and a judge needs to verify and to be fair. Quranic references in brief: al-Baqarah, Sad, al-Anbiya and Saba."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: al-Baqarah 251; al-Anbiya 78-80; Saba 10-11; Sad 17-26. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
+    ],
+    "sulayman": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Solomon's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "He inherited David in prophethood and kingship. God subjected to him the wind, the jinn and the understanding of the speech of birds, so his kingdom was a test of gratitude."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "He reviewed the hoopoe, called the Queen of Sheba to tawhid, and credited what he had to God rather than to his own power. He died standing, and only then did the jinn learn that they do not know the unseen."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Gratitude in a position of strength; checking reports before acting on them; using authority for the call and for justice; and denying any claim to knowledge of the unseen for a created being. Quranic references in brief: al-Naml, Saba, Sad and al-Anbiya."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: al-Anbiya 78-82; al-Naml 15-44; Saba 12-14; Sad 30-40. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
+    ],
+    "zakariya": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Zechariah's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Zechariah was a righteous prophet and the guardian of Mary. He saw from God's gifts what deepened his certainty, and he asked his Lord for a righteous child despite his old age."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "The angels brought him the good news of John, and God made his sign that he would not speak to people for three nights except by gesture. He came out to his people and told them to give praise."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Supplication alongside taking the means; thinking well of God; and raising children on prophethood and mercy. Quranic references in brief: Maryam and Al Imran."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: Al Imran 37-41; Maryam 2-11; al-Anbiya 89-90. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
+    ],
+    "yunus": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Jonah's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Jonah called his people, then left in anger before he was permitted to. He boarded a ship, the lot fell against him, and the whale swallowed him."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "In the darkness he called out with tawhid, with God's transcendence and with an admission of his own fault. God answered him and saved him, and his people believed, and their faith was of use to them."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Turning back quickly; admitting the fault; the effect of supplication; and that a whole people may be saved by sincere repentance. Quranic references in brief: Yunus, al-Anbiya, al-Saffat and al-Qalam."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: Yunus 98; al-Anbiya 87-88; al-Saffat 139-148; al-Qalam 48-50. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
     ]
   },
   "shared": [
