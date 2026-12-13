@@ -12,6 +12,7 @@ import { readArticleFiles, findArticleFileBySlug } from "@/lib/content/articles-
 import { adsenseEditorialArticles } from "@/features/articles/data/adsense-editorial";
 import { resolveCanonicalPublished } from "@/lib/data/content-merge";
 import { extendedEditorialArticles } from "@/features/articles/data/extended-editorial";
+import { articleAuthorFor } from "@/features/articles/services/article-byline";
 import { longformEditorialArticles } from "@/features/articles/data/longform-editorial";
 import type { Locale } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/i18n/server";
@@ -70,7 +71,7 @@ function mapStaticArticle(item: StaticArticle, locale: Locale): Article {
     slug: item.slug,
     summary: locale === "en" ? item.summary_en ?? undefined : item.summary_ar || item.summary,
     content: locale === "en" ? item.content_en ?? undefined : item.content_ar || item.content,
-    author: item.author,
+    author: articleAuthorFor(item.author_en ?? item.author, locale),
     featuredImageUrl: item.featured_image_url ?? undefined,
     views: item.views,
     published: true,
@@ -96,7 +97,7 @@ function fileArticleToArticle(row: Awaited<ReturnType<typeof readArticleFiles>>[
     slug: row.slug,
     summary: locale === "en" ? row.summary_en ?? undefined : row.summary_ar ?? undefined,
     content: locale === "en" ? row.content_en ?? undefined : row.content_ar ?? undefined,
-    author: row.author ?? undefined,
+    author: articleAuthorFor(row.author ?? undefined, locale),
     featuredImageUrl: row.featured_image_url ?? undefined,
     views: 0,
     published: row.published === true,
