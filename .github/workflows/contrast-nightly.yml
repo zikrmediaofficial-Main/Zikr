@@ -2,17 +2,14 @@ name: ZIKR Contrast Baseline
 
 # Measures the live site once a night and publishes the numbers as an artifact.
 #
-# What reads it now: nothing. The pull-request workflow stopped downloading this artifact and
-# measures production live in the same run, which is the right reference for a branch (a stored
-# measurement of a different moment fails a branch for a difference it did not introduce). The
-# deploy-time net still reads the committed scripts/contrast-baseline.json, which nothing updates:
-# it was measured on 2026-12-11. That gap is the open question this job should not paper over.
+# This is the backup, not the mechanism. The baseline the deploy net compares against is captured
+# in deploy-cloudflare.yml from the build that just shipped, because deploys are constant and a
+# scheduled workflow on this repo is not: on 2026-12-13 the 02:17 UTC run never fired at all and
+# every deploy that day was judged against a reference from two days before.
 #
-# It stays because it is the only thing measuring the whole site on a night with no deploys, and
-# because the numbers it prints are still the only per-page record of the live site. It is not the
-# mechanism for a fresh baseline, and it should not be treated as one: on 2026-12-13 the 02:17 UTC
-# run never fired at all, and a scheduled workflow on this repo has fired an hour and a half late
-# against its own cron.
+# It stays for the night with no deploys, which would otherwise leave the reference to age, and
+# because the per-page numbers it prints are the only full record of the live site. Both this job
+# and the deploy write the same artifact name, and the reader takes the newest.
 on:
   schedule:
     - cron: "17 2 * * *"
