@@ -60,7 +60,10 @@ A warning that lets the change through is a suggestion, and we already know whic
 `scripts/resource-gate.mjs` exits non-zero on a finding. There is no warn-only mode and no
 `continue-on-error`. The escape hatch is deliberately visible and deliberately annoying: a line
 reading `// resource-gate: bounded <reason>` exempts one finding, and it has to name the bound it is
-claiming, because an exemption without a bound is the rule being deleted quietly.
+claiming, because an exemption without a bound is the rule being deleted quietly. Until 2026-12-13
+the hatch was documented here and read by none of the route findings, which is the defect it exists
+to prevent in other people's checks: the route checks read it now, and it exempts the ceiling rather
+than the declaration.
 
 ## 3. Any new service needs a free tier that genuinely covers our use, with the arithmetic shown
 
@@ -142,6 +145,20 @@ requests=<n> bytes=<n>` on the route file. The gate checks that the declaration 
 numbers fit `route.maxRequestsPerView` and `route.maxBytesPerView`. It does not measure them: a
 per-pull-request measurement without a build would be an invented number, which is the mistake this
 file exists to avoid. The measured comparison is the daily job's, below.
+
+The exemption is only honest because the declaration survives it: a force-static route still has to
+state its requests and bytes, and the gate prints the line, so the number stays visible and a
+reviewer can argue with it. If the declared cost of a force-static route ever climbs, that is a
+separate conversation, and it is not something the exemption covers.
+
+The declaration is required on every new route, and the ceiling is not. A route that carries
+`export const dynamic = "force-static"` is rendered to a file at build time, so a view costs no
+Worker invocation: the requests a browser makes for it are asset fetches, which the zone counts as
+free and unlimited, and its bytes are fixed at build time. The gate reads that export from the route
+itself and prints a `route/cost-asset-layer` line naming the declared numbers, so the cost is still
+in the file and in the diff while the invocation ceiling, which is about crawlers turning URLs into
+invocations, is left to the routes it describes. On 2026-12-13 the two تيار routes were the first to
+use it: 13 requests and 269,721 bytes, pre-rendered, and no invocation per view.
 
 Every failure names the rule and the file, and says what to do rather than only what is wrong. A
 gate that says what to do gets fixed; a gate that prints a count gets ignored.
