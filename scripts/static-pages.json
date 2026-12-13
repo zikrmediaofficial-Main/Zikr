@@ -21,7 +21,8 @@
   "prefixes": [
     "/mushaf/",
     "/en/mushaf/",
-    "/prophets/"
+    "/prophets/",
+    "/en/prophets/"
   ],
   "freshness": [
     {
@@ -37,6 +38,14 @@
       "how": "A prophet story changes when an editor saves it; the save dispatches a deploy, so the page follows within one deploy.",
       "table": "prophets",
       "route": "/prophets/{slug}",
+      "key": "slug",
+      "probe": "name_ar"
+    },
+    {
+      "prefix": "/en/prophets/",
+      "how": "The English mirror of the same prophet story. An editor save dispatches a deploy, so the page follows within one deploy, exactly like /prophets/.",
+      "table": "prophets",
+      "route": "/en/prophets/{slug}",
       "key": "slug",
       "probe": "name_ar"
     }
