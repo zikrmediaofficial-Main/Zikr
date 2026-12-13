@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminHealth } from "@/features/admin/services/platform";
@@ -419,7 +420,7 @@ export default async function AdminReleasePage({
             <p className="text-xs text-ink-faint">التاريخ</p>
             <p className="mt-2 text-sm text-brand-cream/70">
               {latestAndroidRelease?.published_at
-                ? new Date(latestAndroidRelease.published_at).toLocaleString("ar-EG-u-nu-latn")
+                ? formatAdminDateTime(latestAndroidRelease.published_at)
                 : "لا يوجد"}
             </p>
           </div>

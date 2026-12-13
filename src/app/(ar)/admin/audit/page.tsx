@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
@@ -102,7 +103,7 @@ export default async function AdminAuditPage({
             // A date is one token: wrapped at 390 it reads 1/12 20/2 ,26 9:12: م 00. It keeps its
             // own width and takes its share of the sideways scroll instead.
             className: "min-w-[9rem] whitespace-nowrap",
-            render: (row) => <span className="text-xs text-ink-soft">{new Date(row.created_at).toLocaleString("ar-EG-u-nu-latn")}</span>,
+            render: (row) => <span className="text-xs text-ink-soft">{formatAdminDateTime(row.created_at)}</span>,
           },
           {
             key: "action",

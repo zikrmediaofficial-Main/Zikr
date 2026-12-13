@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminSnapshot } from "@/features/admin/services/platform";
@@ -108,7 +109,7 @@ export default async function VideoFactoryDashboardPage() {
         </Link>
       </section>
 
-      <p className="text-xs text-brand-cream/25">آخر تحديث للبيانات: {new Date(snapshot.generatedAt).toLocaleString("ar-EG-u-nu-latn")}</p>
+      <p className="text-xs text-brand-cream/25">آخر تحديث للبيانات: {formatAdminDateTime(snapshot.generatedAt)}</p>
     </Container>
   );
 }

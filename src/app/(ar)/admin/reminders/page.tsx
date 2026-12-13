@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
@@ -107,7 +108,7 @@ export default async function AdminRemindersPage({ searchParams }: { searchParam
                 key: "created",
                 header: "أُنشئ",
                 render: (row) => (
-                  <span className="text-xs text-ink-soft">{row.created_at ? new Date(row.created_at).toLocaleDateString("ar-EG") : "—"}</span>
+                  <span className="text-xs text-ink-soft">{formatAdminDate(row.created_at)}</span>
                 ),
               },
               {

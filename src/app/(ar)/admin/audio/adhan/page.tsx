@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
@@ -55,7 +56,7 @@ export default async function AudioAdhanPage() {
               {row.is_primary ? <span className="rounded-full border border-emerald-400/20 bg-emerald-400/5 px-3 py-1 text-[11px] text-brand-cream/60">أساسي</span> : <span className="rounded-full border border-brand-gold/10 px-3 py-1 text-[11px] text-brand-cream/40">بديل</span>}
             </div>
             <p className="mt-3 break-all font-mono text-xs text-ink-faint" dir="ltr">{row.storage_path}</p>
-            <p className="mt-2 text-[11px] text-brand-cream/25">آخر تحديث: {row.updated_at ? new Date(row.updated_at).toLocaleString("ar-EG-u-nu-latn") : "—"}</p>
+            <p className="mt-2 text-[11px] text-brand-cream/25">آخر تحديث: {formatAdminDateTime(row.updated_at)}</p>
           </article>
         ))}
         {rows.length === 0 && <p className="rounded-2xl border border-amber-400/15 bg-amber-400/5 p-6 text-center text-sm text-brand-cream/60">لا توجد ملفات أذان مسجلة في الكتالوج الحالي.</p>}
