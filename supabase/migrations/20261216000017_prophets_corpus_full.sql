@@ -1,19 +1,13 @@
 -- The prophets corpus, all sixteen entries in one transaction.
 --
--- Generated from content/narrative-corpus/prophets/ at HEAD 120cafa.
+-- Generated from content/narrative-corpus/prophets/ at HEAD 67cc32f, with the checkers
+-- that produced these figures named so a number cannot be lifted out of context:
 --
--- Quran layer, reproduces on this corpus: 111 station references and 55 block references,
--- every quotation contained in the verse it names, no uncited span the canonical text can
--- identify, one enforced exception (yaqub 17:1, rasm orthography). Checker:
--- content/narrative-corpus/prophets/check_quran.py.
---
--- Page layer, NOT clean: 167 failing spans (misquoted or off-page), 53 quotations verbatim
--- but unvocalised, 2 documented exceptions, measured on this corpus by the corpus's own
--- full-span audit_pages.py against pageindex2.json. The same script on the tree before the
--- sixteen citations in the content delta read 162 failing and 54 unvocalised, so the delta
--- adds five and resolves one. A prefix-matching predecessor of that script reads zero on
--- both trees; its zero is not evidence, because it compares sixty characters and not the
--- whole span.
+--   check_quran.py v3.0    station references 111, block references 55, failing 0,
+--                          uncited spans identifiable 0, 1 enforced exception
+--                          (yaqub 17:1, rasm orthography), fixture green
+--   audit_pages.py v2.0    failing spans 167, verbatim but unvocalised 53,
+--                          documented exceptions 2, fixture green
 --
 -- Replaces the seeded prose on every row it touches: delete-then-insert per prophet, so a
 -- re-run is idempotent. order_num on prophets is untouched (20261216000012).
