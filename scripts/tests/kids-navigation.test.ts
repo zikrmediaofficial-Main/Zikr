@@ -34,7 +34,8 @@ const sectionNavigation = readFileSync("src/features/kids/components/kids-sectio
 assert.ok(sectionNavigation.includes("isRegisteredGameId(routeSlug)"), "Kids route highlighting must use the canonical own-property game ID validator");
 assert.ok(!sectionNavigation.includes("routeSlug in GAME_REGISTRY"), "Kids route highlighting must not accept inherited registry properties");
 
-const detail = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+// The route is a server shell now; the detail body lives in the feature component.
+const detail = readFileSync("src/features/kids/components/kids-content-detail.tsx", "utf8");
 assert.ok(detail.includes("Object.keys(GAME_REGISTRY).length"), "Kids detail recommendations must derive the game count from the canonical registry");
 assert.ok(detail.includes("registeredGameCount"), "Kids detail recommendations must display the live registry count");
 assert.ok(!detail.includes("Browse all 12 games") && !detail.includes("الألعاب الـ12"), "Kids detail recommendations must not contain a stale 12-game count");

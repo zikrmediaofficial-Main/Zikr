@@ -103,7 +103,8 @@ assert.match(
   /revalidatePath\("\/api\/kids\/content"\)/,
   "publishing Kids content must invalidate the cached public list API as well as the page route",
 );
-const kidsDetailOfflineFallbackSource = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+// The route is a server shell now; the detail body lives in the feature component.
+const kidsDetailOfflineFallbackSource = readFileSync("src/features/kids/components/kids-content-detail.tsx", "utf8");
 assert.match(
   kidsDetailOfflineFallbackSource,
   /shouldUseOfflineKidsContentForStatus\(response\.status\)[\s\S]*?getOfflineKidsContentBySlug/,
@@ -297,7 +298,7 @@ assert.match(adminManager, /<Field name="content_en" label="المحتوى با�
 assert.ok(adminAction.includes('content_en: value(formData, "content_en")'),
   "the Kids admin action must persist the English body supplied by the form");
 
-const kidsDetailPage = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+const kidsDetailPage = readFileSync("src/features/kids/components/kids-content-detail.tsx", "utf8");
 const kidsQuizValidation = readFileSync("src/features/kids/services/kids-content-validation.ts", "utf8");
 const kidsDetailLayout = readFileSync("src/app/(ar)/kids/[slug]/layout.tsx", "utf8");
 const kidsSitemap = readFileSync("src/app/sitemap.ts", "utf8");
@@ -1021,7 +1022,7 @@ assert.deepEqual(
   "English offline Kids content must require both an English title and body",
 );
 const kidsHomeOfflineSource = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
-const kidsDetailOfflineSource = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+const kidsDetailOfflineSource = readFileSync("src/features/kids/components/kids-content-detail.tsx", "utf8");
 assert.match(kidsHomeOfflineSource, /if \(!response\.ok\) \{[\s\S]*?setContentStatus\("error"\)[\s\S]*?return;/,
   "authoritative HTTP errors must remain unavailable rather than restoring stale Kids content");
 assert.match(kidsHomeOfflineSource, /getOfflineKidsContent\(isEnglish \? "en" : "ar"\)/,
