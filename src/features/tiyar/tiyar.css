@@ -158,7 +158,9 @@ body {
   text-align: center;
   color: var(--ink);
   max-width: 16em;
-  margin: 0;
+  /* Centred as a block, not only inside it: a max-width block with margin 0 sits flush to the
+     start edge of its parent, which put the scene card's copy 127px off the title's axis. */
+  margin: 0 auto;
   text-wrap: balance;
 }
 
@@ -597,6 +599,8 @@ body {
 
 .card__chain-text { font-size: 20px; max-width: 70ch; margin-inline: auto; }
   .card__chain-head, .card__chain-hint { max-width: 70ch; margin-inline: auto; }
-  .tiyar__bar { padding: 12px 32px 10px; }
+  /* One grid for the surface: the bar's content sits on the same 640 column as the card,
+     while the hairline under it still runs the full width. */
+  .tiyar__bar { padding: 12px max(32px, calc((100% - 640px) / 2)) 10px; }
   .tiyar__name { font-size: 30px; }
 }
