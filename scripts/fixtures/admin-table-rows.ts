@@ -134,3 +134,12 @@ export const omnisResourceRows = [
   { path: "scripts/tests/admin-table-fixtures.test.mjs", category: "test", size: 2_960 },
   { path: ".github/workflows/quality-gate.yml", category: "workflow", size: 4_480 },
 ];
+
+// The admin users screen reads /rest/v1/profiles; one row is the signed-in fixture account so the
+// screen's "this is you" branch renders too.
+export const profileRows = [
+  { id: "fixture-user", display_name: "حساب تجريبي", email: "fixture@zikr.local", role: "admin", avatar_url: null, created_at: "2026-09-04T09:12:00.000Z", updated_at: "2026-12-12T19:30:00.000Z" },
+  { id: "u2", display_name: "محمد عبدالقادر", email: "muhammed.abdulkader@example.com", role: "admin", avatar_url: null, created_at: "2026-10-22T14:05:00.000Z", updated_at: "2026-12-11T08:20:00.000Z" },
+  { id: "u3", display_name: "سارة الأحمدي", email: "sara.alahmadi.editorial@example.com", role: "user", avatar_url: null, created_at: "2026-11-02T07:45:00.000Z", updated_at: "2026-12-09T16:10:00.000Z" },
+  { id: "u4", display_name: null, email: "unknown.reader@example.com", role: "user", avatar_url: null, created_at: "2026-12-01T21:30:00.000Z", updated_at: "2026-12-01T21:30:00.000Z" },
+];

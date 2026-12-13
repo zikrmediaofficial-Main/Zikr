@@ -3,8 +3,7 @@
     "src/app/(ar)/admin/analytics/analytics-dashboard.tsx",
     "src/app/(ar)/admin/content/content-console.tsx",
     "src/app/(ar)/admin/free-tier/page.tsx",
-    "src/app/(ar)/admin/social/social-client.tsx",
-    "src/features/admin/components/users-table.tsx"
+    "src/app/(ar)/admin/social/social-client.tsx"
   ],
   "cards": [
     "src/app/(ar)/admin/analytics/sections/growth.tsx",
