@@ -262,7 +262,11 @@ export default function SavedVideosPanel({
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-            {total !== null ? `يعرض ${rows.length} من ${total}` : `${rows.length} طلبًا`}
+            {total !== null
+              ? `يعرض ${rows.length} من ${total}`
+              : loading
+                ? "جارٍ العد…"
+                : `${rows.length} طلبًا`}
           </span>
           <button
             type="button"
@@ -298,7 +302,9 @@ export default function SavedVideosPanel({
                 color: active ? "var(--s-accent-strong)" : "var(--s-ink-soft)",
               }}
             >
-              {item.label} ({counts[item.id]}{countsAreLoadedOnly ? "+" : ""})
+              {countsAreLoadedOnly
+                ? `${item.label} (…)`
+                : `${item.label} (${counts[item.id]})`}
             </button>
           );
         })}
