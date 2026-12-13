@@ -16,6 +16,14 @@ import { KidsGameArt } from "@/features/kids/components/games/kids-game-art";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
 import { isKidsContentType } from "@/features/kids/services/kids-content-validation";
+import { fetchWithDeadline } from "@/lib/kids/fetch-with-deadline";
+import { KidsLoadingLine } from "@/features/kids/components/kids-loading-line";
+
+// The hub paints three feeds. None of them had a deadline, so a request that
+// neither resolved nor rejected left "Loading activities..." on screen with
+// nothing coming to end it. The bundled content exists for this case, but a
+// request that never fails never reaches it.
+const KIDS_HUB_FEED_DEADLINE_MS = 8_000;
 
 type KidsWrittenPost = {
   id: string;
@@ -116,7 +124,7 @@ export default function KidsPage() {
     void (async () => {
       let response: Response;
       try {
-        response = await fetch("/api/kids/content", { cache: "no-store" });
+        response = await fetchWithDeadline("/api/kids/content", { cache: "no-store" }, { timeoutMs: KIDS_HUB_FEED_DEADLINE_MS });
       } catch (error) {
         if (shouldUseOfflineKidsContentForNetworkError(error)) {
           await loadOfflineContent();
@@ -173,7 +181,7 @@ export default function KidsPage() {
     })();
     void (async () => {
       try {
-        const response = await fetch("/api/kids/videos", { credentials: "include", cache: "no-store" });
+        const response = await fetchWithDeadline("/api/kids/videos", { credentials: "include", cache: "no-store" }, { timeoutMs: KIDS_HUB_FEED_DEADLINE_MS });
         if (!response.ok) throw new Error("Kids video feed request failed.");
         const data: unknown = await response.json();
         if (!Array.isArray(data)) throw new Error("Kids video feed returned an invalid payload.");
@@ -190,7 +198,7 @@ export default function KidsPage() {
     })();
     void (async () => {
       try {
-        const response = await fetch("/api/kids/social-posts", { credentials: "include", cache: "no-store" });
+        const response = await fetchWithDeadline("/api/kids/social-posts", { credentials: "include", cache: "no-store" }, { timeoutMs: KIDS_HUB_FEED_DEADLINE_MS });
         if (!response.ok) throw new Error("Kids written-post feed request failed.");
         const data: unknown = await response.json();
         if (!Array.isArray(data)) throw new Error("Kids written-post feed returned an invalid payload.");
@@ -409,7 +417,7 @@ export default function KidsPage() {
 
         <section id="learning" aria-labelledby="learning-heading" className="space-y-5 scroll-mt-6">
           <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-bold text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.age-appropriate-content")}</p><h2 id="learning-heading" className="mt-2 break-words text-2xl font-black text-brand-cream sm:text-3xl">{t(isEnglish ? "en" : "ar", "kids.page.learn-together")}</h2></div><Link href="/kids/adventures" className="text-sm font-bold text-brand-gold underline underline-offset-4">{t(isEnglish ? "en" : "ar", "kids.page.interactive-adventures")}</Link></div>
-          {contentStatus === "loading" && <p role="status" className="text-sm text-brand-cream/60">{t(isEnglish ? "en" : "ar", "kids.page.loading-activities")}</p>}
+          {contentStatus === "loading" && <KidsLoadingLine>{t(isEnglish ? "en" : "ar", "kids.page.loading-activities")}</KidsLoadingLine>}
           {contentStatus === "error" && <p role="alert" className="text-sm text-amber-200">{t(isEnglish ? "en" : "ar", "kids.page.activities-are-temporarily-unavailable")}</p>}
           {contentStatus === "ready" && featuredContent.length === 0 && <p role="status" className="text-sm text-brand-cream/60">{t(isEnglish ? "en" : "ar", "kids.page.no-published-activities-are-available-righ")}</p>}
           {contentStatus === "ready" && featuredContent.length > 0 && (

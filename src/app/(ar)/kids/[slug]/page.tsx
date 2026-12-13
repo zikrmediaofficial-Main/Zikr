@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { KidsShare } from "@/features/kids/components/kids-share";
 import { KidsWorldGameShell } from "@/features/kids/components/games/game-shell";
+import { KidsLoadingLine } from "@/features/kids/components/kids-loading-line";
 import { GAME_REGISTRY, isRegisteredGameId, parseGameContentMetadata, type GameId } from "@/lib/games/registry";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
@@ -286,7 +287,7 @@ export default function KidsDetailPage() {
   if (loading) {
     return (
       <Container className="py-12">
-        <p role="status" aria-live="polite" className="text-center text-brand-cream/70">{t(isEnglish ? "en" : "ar", "kids.page.loading-activity")}</p>
+        <KidsLoadingLine>{t(isEnglish ? "en" : "ar", "kids.page.loading-activity")}</KidsLoadingLine>
       </Container>
     );
   }
