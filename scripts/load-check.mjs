@@ -114,6 +114,17 @@ const CHALLENGE_TITLES = [
   "access denied",
 ];
 
+// Our own rate limiter, not the site. The zone allows 200 requests per 10 seconds per IP and
+// answers the rest with this page; a deploy probe that spends its budget on page loads then
+// reads the limiter's answer as the site's. On 2026-12-13 that failed two deploys in a row on
+// commits whose pages answered 200 for everyone else, and printed p95 == slowest at 25,119ms
+// twice, which was the probe's own ceiling and not a latency at all.
+const RATE_LIMIT_MARKERS = [
+  "temporarily rate limited",
+  "you are being rate limited",
+  "error 1015",
+];
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function waitForDevtools(port) {
@@ -293,6 +304,7 @@ function classify(record) {
   const haystack = `${record.title ?? ""}\n${record.body ?? ""}`.toLowerCase();
   const challenge = CHALLENGE_TITLES.some((marker) => haystack.includes(marker));
   if (record.status === null) return "unreachable";
+  if (record.status === 429 || RATE_LIMIT_MARKERS.some((marker) => haystack.includes(marker))) return "throttled";
   if (record.status >= 500) return "worker";
   if (challenge) return "challenge";
   if (record.status >= 200 && record.status < 300) return "ok";
@@ -308,6 +320,8 @@ const percentile = (values, p) => {
 
 const summary = [];
 const problems = [];
+let routeCount = 0;
+let unmeasuredRoutes = 0;
 
 async function apiProbe() {
   // Not a page load: the page challenge does not apply to /api, so this measures the
@@ -374,7 +388,11 @@ async function publicDomainProbe() {
     const res = await fetch(`${PUBLIC_DOMAIN}/api/health`, { redirect: "manual" });
     const body = await res.text();
     const challenged = res.status === 403 || /just a moment|challenge-platform|attention required/i.test(body);
-    return { status: res.status, wall: challenged ? "challenge" : res.status === 200 ? "none" : "other" };
+    const throttled = res.status === 429 || /temporarily rate limited|error 1015/i.test(body);
+    return {
+      status: res.status,
+      wall: challenged ? "challenge" : throttled ? "throttled" : res.status === 200 ? "none" : "other",
+    };
   } catch (error) {
     return { status: 0, wall: "unreachable", error: String(error).slice(0, 120) };
   }
@@ -394,9 +412,7 @@ try {
   // in its own ten-second window.
   const pauseBetweenRoutesMs = Number(flag("pause-between-routes", 12000));
 
-  for (const [routeIndex, route] of routes.entries()) {
-    if (routeIndex > 0 && pauseBetweenRoutesMs > 0) await sleep(pauseBetweenRoutesMs);
-    const url = `${base}${route}`;
+  const measureRoute = async (url) => {
     const records = [];
     for (let round = 0; round < rounds; round += 1) {
       const batch = await Promise.all(
@@ -417,16 +433,61 @@ try {
       byStatus[status] = (byStatus[status] ?? 0) + 1;
       timings.push(record.ms);
     }
+    return { records, byClass, byStatus, timings };
+  };
+
+  for (const [routeIndex, route] of routes.entries()) {
+    if (routeIndex > 0 && pauseBetweenRoutesMs > 0) await sleep(pauseBetweenRoutesMs);
+    const url = `${base}${route}`;
+    let measured = await measureRoute(url);
+
+    // A route whose every load came back from our own rate limiter was not measured. The
+    // limiter works in ten-second windows, so the route gets one fresh window before it is
+    // reported as unmeasured rather than as a site failure.
+    let retriedAfterThrottle = false;
+    if (
+      (measured.byClass.ok ?? 0) === 0 &&
+      (measured.byClass.throttled ?? 0) === measured.records.length &&
+      pauseBetweenRoutesMs > 0
+    ) {
+      await sleep(pauseBetweenRoutesMs);
+      measured = await measureRoute(url);
+      retriedAfterThrottle = true;
+    }
+
+    const { records, byClass, byStatus, timings } = measured;
+    const ok = byClass.ok ?? 0;
+    const throttled = byClass.throttled ?? 0;
+    const allTimeouts = records.every((record) => record.status === null);
+    const unmeasured = ok === 0 && throttled === records.length;
+    routeCount += 1;
+    if (unmeasured) unmeasuredRoutes += 1;
+
+    // A timing figure is a measurement only when at least one load produced a document.
+    // Reporting p95 equal to slowest at the probe's own ceiling is how a timeout read as
+    // latency: the same 25,119ms appeared on two commits, which is a constant, not a time.
+    const timingNote =
+      ok > 0
+        ? "measured"
+        : allTimeouts
+          ? "every load timed out"
+          : unmeasured
+            ? "every load was throttled"
+            : "no load reached the app";
 
     summary.push({
       route,
       pageLoads: records.length,
-      ok: byClass.ok ?? 0,
+      ok,
+      throttled,
+      unmeasured,
+      retriedAfterThrottle,
+      timingNote,
       byClass,
       byStatus,
-      p50Ms: percentile(timings, 50),
-      p95Ms: percentile(timings, 95),
-      slowestMs: Math.max(...timings),
+      p50Ms: ok > 0 ? percentile(timings, 50) : null,
+      p95Ms: ok > 0 ? percentile(timings, 95) : null,
+      slowestMs: ok > 0 ? Math.max(...timings) : null,
     });
 
     if (byClass.worker) {
@@ -446,10 +507,23 @@ try {
     if (byClass.unreachable) {
       problems.push(`${route}: ${byClass.unreachable} page load(s) produced no document within ${NAVIGATION_TIMEOUT_MS / 1000}s`);
     }
-    if ((byClass.ok ?? 0) === 0) {
+    if (unmeasured) {
+      // The probe spent its own budget and the site answered everyone else. Naming it here and
+      // failing on it would make the deploy red for a reason that is not the deploy.
+      console.log(
+        `load check: ${route} was not measured — the zone rate limiter answered all ${records.length} page load(s) with 429${retriedAfterThrottle ? ", after one retry in a fresh window" : ""}. This is the probe's own throttle, not a site failure.`,
+      );
+    } else if (ok === 0) {
       problems.push(`${route}: no page load reached the app in ${records.length} attempts (${JSON.stringify(byClass)}) — the burst never reached the Worker`);
     }
   }
+
+  if (routeCount > 0 && unmeasuredRoutes === routeCount) {
+    problems.push(
+      `every page load timed out or was throttled: none of the ${routeCount} routes was measured, so this run says nothing about the deploy`,
+    );
+  }
+
 } finally {
   for (const tab of tabs) {
     try {
@@ -525,7 +599,11 @@ for (const entry of detailRoutes) {
 
 const api = await apiProbe();
 const publicDomain = await publicDomainProbe();
-if (api.status !== 200) {
+if (api.status === 429) {
+  console.log(
+    "load check: /api/health answered 429 — the zone rate limiter answered the probe, so the deployed commit was not read from this run.",
+  );
+} else if (api.status !== 200) {
   problems.push(`/api/health: probe answered ${api.status} (${api.error ?? api.body}) — the Worker behind the edge is not healthy`);
 }
 
@@ -548,7 +626,8 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-const slowest = Math.max(...summary.map((entry) => entry.p95Ms));
+const slowest = Math.max(...summary.map((entry) => entry.p95Ms ?? 0));
+const measuredRoutes = summary.filter((entry) => entry.ok > 0).length;
 console.log(
-  `load check passed: ${summary.reduce((total, entry) => total + entry.ok, 0)} page loads reached the app in ${concurrency} concurrent tabs, zero 5xx, slowest p95 ${slowest} ms.`,
+  `load check passed: ${summary.reduce((total, entry) => total + entry.ok, 0)} page loads reached the app in ${concurrency} concurrent tabs, zero 5xx, slowest p95 ${slowest} ms, ${measuredRoutes} of ${summary.length} routes measured${measuredRoutes < summary.length ? ` (${summary.length - measuredRoutes} throttled or unread, named above)` : ""}.`,
 );
