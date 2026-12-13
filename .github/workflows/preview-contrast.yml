@@ -29,9 +29,35 @@ name: ZIKR Preview Contrast
 #    compared nothing. The header is sent now, and a production measurement that lost its pages
 #    fails the step instead of annotating it.
 
+# The path filter is the first and cheapest saving, and it is why it is here rather than in the
+# scope job. A workflow that does not match a path never starts: no runner is allocated, no
+# checkout, no install, and nothing to bill. The scope job below still decides which *pages* are
+# in scope inside a run that did start, which is a different question — a pull request can touch
+# a component and change no routable page.
+#
+# Measured on 2026-12-13 before this filter existed: 246 runs in one day, 1,889 minutes of
+# runner wall time, for a check that gates nothing, and most of those runs were migrations,
+# workflows and scripts. A visual sweep is only meaningful when something that renders changed,
+# so these are the paths that can change a pixel.
+#
+# contrast-nightly.yml is deliberately not filtered. It is the backstop that catches drift when
+# a pull request's paths were judged wrong, so the saving is spent on the per-commit run, not on
+# the one that runs once a night.
 on:
   pull_request:
     branches: [main]
+    paths:
+      - "src/app/**"
+      - "src/components/**"
+      - "src/features/**/*.tsx"
+      - "src/features/**/*.css"
+      - "src/styles/**"
+      - "src/lib/**/*.css"
+      - "**/*.css"
+      - "tailwind.config.*"
+      - "postcss.config.*"
+      - "next.config.*"
+      - ".github/workflows/preview-contrast.yml"
 
 permissions:
   contents: read
