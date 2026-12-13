@@ -8,7 +8,8 @@
     ".kids-progress": "Progress tiles are white cards inside the kids room; label and figure are repainted to ink and gold. Load-bearing.",
     ".kids-hud": "The HUD tiles are white cards; every dark-surface utility inside them is repainted. This is the block the evening's finding names: a component author writing text-brand-emerald gets #1f7a63 from here.",
     ".admin-surface": "The admin panel reads on paper, not on the dark site surface; the Tailwind palette is remapped to the admin ink tokens so an operator can read a table. Load-bearing.",
-    "header.hero-dark": "The home hero keeps its dark band, so the light-surface black washes are deepened inside it. Load-bearing."
+    "header.hero-dark": "The home hero keeps its dark band, so the light-surface black washes are deepened inside it. Load-bearing.",
+    ".taxi-status": "Alexandria Taxi's status line is a dark panel inside the kids theme, and the kids room's panel remap paints every bg-[#0...] fill paper-white. Measured with the gate's own pixel instrument on the built page at 390 before this block existed: the text came out cream on white at 1.1:1. It carries one more class than the remap so it wins on specificity rather than racing it with another !important."
   },
   "selectors": [
     {
@@ -298,6 +299,10 @@
     {
       "selector": ".mushaf-paper [class~=\"text-brand-gold\"]",
       "block": ".mushaf-paper"
+    },
+    {
+      "selector": "#main-content .kids-room .taxi-status.on-dark",
+      "block": ".taxi-status"
     }
   ]
 }
