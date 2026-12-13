@@ -1,0 +1,179 @@
+name: ZIKR Site Health
+
+# A monitor cannot live inside the thing it monitors. On 2026-12-13 the site answered the
+# plan-limit page from about 06:38Z and nobody knew until 16:20Z: ten hours of a dead site,
+# and what finally said something was the publish stall alarm, by coincidence. This runs on
+# GitHub's runners, fetches the site over the public internet every fifteen minutes, and
+# files one issue it comments on rather than opening a second. Ninety-six requests a day
+# against a hundred thousand is nothing, and a run that only turns red is a run nobody reads.
+#
+# Two probes, because they fail differently:
+#   /api/health is answered by the Worker. If the daily allowance is spent, this is where it
+#     shows. It is the probe that would have caught today.
+#   / is answered by the asset layer even while the Worker refuses everything, which is why a
+#     homepage-only check passes straight through a dead site. Measured at 18:27Z today:
+#     / returned 200 with 208,047 bytes while /api/health returned the plan-limit page.
+
+on:
+  schedule:
+    # Every fifteen minutes, off the quarter hour so it does not pile onto the publisher's
+    # ticks at :07 :22 :37 :52 or the stall guard at :23.
+    - cron: "3,18,33,48 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: zikr-site-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://zikrmediaofficial.dpdns.org
+      ISSUE_PREFIX: "SITE DOWN:"
+    steps:
+      - name: Probe the site
+        id: probe
+        run: |
+          set -uo pipefail
+          UA='ZIKR-health-check/1.0 (+https://zikrmediaofficial.dpdns.org)'
+          mkdir -p out
+
+          probe() {
+            local path="$1" key="$2" code
+            code=$(curl -sS -m 20 -A "$UA" -o "out/$key.body" -w '%{http_code}' "$SITE$path" 2>/dev/null || echo 000)
+            echo "$code" > "out/$key.code"
+            echo "$path -> $code" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+
+          probe /api/health worker
+          probe / root
+
+          # Classification, in the order that matters. The plan-limit page is a 429 with its
+          # own words in the body, and it is the one condition that deserves a name of its own
+          # rather than "site down".
+          classify() {
+            local key="$1" code body
+            code=$(cat "out/$key.code")
+            body="out/$key.body"
+            if [ "$code" = "000" ]; then echo unreachable; return; fi
+            if grep -qi "temporarily rate limited\|plan limits\|error 1027" "$body" 2>/dev/null; then echo plan_limit; return; fi
+            if [ "$code" = "403" ] || [ "$code" = "503" ]; then
+              if grep -qi "just a moment\|cf-chl\|attention required\|enable javascript and cookies" "$body" 2>/dev/null; then
+                echo edge_challenge; return
+              fi
+            fi
+            if [ "$code" = "200" ]; then echo ok; return; fi
+            echo "http_$code"
+          }
+
+          worker=$(classify worker)
+          root=$(classify root)
+          echo "worker probe: $worker" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "root probe:   $root" | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # The verdict. A challenge on the root probe alone is not an outage: it says the
+          # runner was filtered, not that the site is down, so it warns and does not alert.
+          verdict=ok
+          if [ "$worker" = "plan_limit" ] || [ "$root" = "plan_limit" ]; then
+            verdict=plan_limit
+          elif [ "$worker" != "ok" ] && [ "$worker" != "edge_challenge" ]; then
+            verdict=worker_unhealthy
+          elif [ "$root" != "ok" ] && [ "$root" != "edge_challenge" ]; then
+            verdict=edge_unhealthy
+          elif [ "$worker" = "edge_challenge" ] || [ "$root" = "edge_challenge" ]; then
+            verdict=edge_challenge
+          fi
+          echo "verdict: $verdict" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+          echo "worker=$worker" >> "$GITHUB_OUTPUT"
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+          echo "worker_code=$(cat out/worker.code)" >> "$GITHUB_OUTPUT"
+          echo "root_code=$(cat out/root.code)" >> "$GITHUB_OUTPUT"
+
+      - name: Decide whether this is the second failure in a row
+        id: streak
+        run: |
+          set -uo pipefail
+          # The previous completed run of this workflow is the whole state. No variable, no
+          # database: if it also failed, this one is the second, and two in a row is the
+          # threshold. A blip fails once and says nothing.
+          previous=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/site-health.yml/runs?per_page=10" \
+            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .status == \"completed\")][0].conclusion // \"none\"")
+          echo "previous completed run: $previous" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+
+      - name: Open or comment on the health issue
+        env:
+          # Scoped to this step: the policy check refuses a secret or github.token in a
+          # job-level env, because that hands it to every step including the probe.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: steps.probe.outputs.verdict != 'ok' && steps.probe.outputs.verdict != 'edge_challenge' && steps.streak.outputs.previous == 'failure'
+        run: |
+          set -uo pipefail
+          verdict="${{ steps.probe.outputs.verdict }}"
+          case "$verdict" in
+            plan_limit) headline="the daily Workers allowance is exhausted";;
+            worker_unhealthy) headline="the Worker is not answering";;
+            edge_unhealthy) headline="the edge is not answering";;
+            *) headline="$verdict";;
+          esac
+          title="${ISSUE_PREFIX} ${headline}"
+          body=$(printf '%s\n\n- Worker probe `%s`: HTTP %s (%s)\n- Root probe `%s`: HTTP %s (%s)\n- Previous run: %s\n\n%s\n' \
+            "The site health check failed twice in a row at $(date -u +%Y-%m-%dT%H:%M:%SZ): ${headline}." \
+            "/api/health" "${{ steps.probe.outputs.worker_code }}" "${{ steps.probe.outputs.worker }}" \
+            "/" "${{ steps.probe.outputs.root_code }}" "${{ steps.probe.outputs.root }}" \
+            "${{ steps.streak.outputs.previous }}" \
+            "This issue is commented on rather than reopened, and it closes itself on the next green check.")
+          existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.title | startswith(\"${ISSUE_PREFIX}\"))][0].number // \"\"")
+          if [ -n "$existing" ]; then
+            # At fifteen minutes a check would otherwise comment forty times across a
+            # ten-hour outage, and an issue nobody can read is the same as no issue.
+            # One comment an hour per open issue, and always one when it opens.
+            last=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${existing}/comments?per_page=1&sort=created&direction=desc" \
+              --jq '.[0].created_at // ""')
+            if [ -n "$last" ]; then
+              age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+              if [ "$age" -lt 3600 ]; then
+                echo "#$existing was commented on $(( age / 60 )) minutes ago; staying quiet" | tee -a "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${existing}/comments" -f body="$body" >/dev/null
+            echo "commented on #$existing" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            url=$(gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="$title" -f body="$body" --jq .html_url)
+            echo "opened $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Close the health issue on a green check
+        if: steps.probe.outputs.verdict == 'ok'
+        run: |
+          set -uo pipefail
+          open=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
+            --jq "[.[] | select(.title | startswith(\"${ISSUE_PREFIX}\")) | .number] | .[]")
+          for n in $open; do
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${n}/comments" \
+              -f body="The site answered normally at $(date -u +%Y-%m-%dT%H:%M:%SZ). Closing." >/dev/null
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${n}" -f state=closed >/dev/null
+            echo "closed #$n" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Fail the run when the site is not healthy
+        if: steps.probe.outputs.verdict != 'ok' && steps.probe.outputs.verdict != 'edge_challenge'
+        run: |
+          echo "::error::Site health check: ${{ steps.probe.outputs.verdict }} (worker ${{ steps.probe.outputs.worker_code }}, root ${{ steps.probe.outputs.root_code }})"
+          exit 1
+
+      - name: Note a filtered probe without failing
+        if: steps.probe.outputs.verdict == 'edge_challenge'
+        run: echo "::warning::The site answered with an edge challenge to this runner. That is a filter on the runner, not evidence about the site, so it does not fail the check."
