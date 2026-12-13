@@ -129,6 +129,7 @@ jobs:
           SWEEP_BASE_URL: http://127.0.0.1:3000
           SWEEP_PAGES: ${{ steps.scope.outputs.pages }}
           SWEEP_JSON_OUT: /tmp/contrast-preview.json
+          SWEEP_EMIT_ALL: "1"
         run: node scripts/contrast-sweep.mjs
 
       # Both measurements, row by row, for the same page list taken minutes apart. The gate is

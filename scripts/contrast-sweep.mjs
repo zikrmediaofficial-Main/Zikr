@@ -386,6 +386,10 @@ for (const path of PAGES) {
   const seen = new Set();
   const agreed = [];
   const disagreements = [];
+  // Every element measured, keyed, so the gate can compare the same element across two builds
+  // instead of comparing two totals. Emitted only when asked: the page totals are small and the
+  // per-element set is not, and only the gate reads this.
+  const elementRatios = [];
   let belowInk = 0;
   let belowPixels = 0;
   let belowNormal = 0;
@@ -407,6 +411,10 @@ for (const path of PAGES) {
     if (inkLow) belowInk += 1;
     if (pixelLow) belowPixels += 1;
     const row = {
+      // The element's identity across two renders: where it sits and what it says. A count
+      // cannot say which element moved, and on 2026-12-13 two unrelated branches reported the
+      // same page deltas down to the element counts, which is only possible if the set moved.
+      key: `${meta.section}|${meta.text}`,
       large,
       threshold,
       fontSize: meta.fontSize,
@@ -418,6 +426,7 @@ for (const path of PAGES) {
       section: meta.section,
       coverage: Number(sample.coverage.toFixed(2)),
     };
+    elementRatios.push(row);
     if (inkLow !== pixelLow) {
       disagreements.push({ ...row, inkSays: inkLow ? "below" : "above", pixelsSay: pixelLow ? "below" : "above" });
     } else if (inkLow) {
@@ -521,6 +530,7 @@ for (const path of PAGES) {
     disagreements: disagreements.length,
     disagreementDetail: disagreements.slice(0, 20),
     failing: low.slice(0, 40),
+    ...(process.env.SWEEP_EMIT_ALL ? { elementRatios } : {}),
     failingSections: [...new Set(low.map((item) => item.section))],
     sections,
     emptySections: sections.filter((section) => section.text === 0).map((section) => section.label),

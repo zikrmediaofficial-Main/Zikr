@@ -16,6 +16,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { TOLERANCE, judgePageDelta } from "./contrast-instruments.mjs";
 
+import { compareElements } from "./contrast-elements.mjs";
+
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
   return index >= 0 ? process.argv[index + 1] : fallback;
@@ -59,6 +61,9 @@ if (prodPath) {
 
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const axeByPath = prod.axe ?? {};
+// The per-element ratios the nightly recorded, when it recorded them. A baseline from before
+// 2026-12-13 has none, and every page then falls back to the count rule below.
+const ratiosByPath = prod.ratios ?? {};
 const sectionsByPath = prod.sections ?? {};
 const regressions = [];
 const unmeasured = [];
@@ -131,6 +136,55 @@ for (const page of preview.pages) {
   }
   if (page.elements < Math.round(beforeElements * 0.95)) {
     unmeasured.push(page.path);
+    continue;
+  }
+  // Element by element, when the baseline carries a ratio for every element it measured. The
+  // count rule below asks whether the page's total moved; that total follows the element set
+  // the preview rendered as much as it follows the change, and on 2026-12-13 two unrelated
+  // branches reported the same deltas down to the element counts. Comparing keys asks the
+  // question a colour change is answerable for: did this element get worse?
+  const elements = compareElements({
+    before: ratiosByPath[page.path],
+    after: page.elementRatios,
+    floor: preview.floor ?? 4.5,
+  });
+  if (elements.mode === "elements") {
+    if (elements.regressions.length > 0) {
+      const named = elements.regressions
+        .slice(0, 5)
+        .map((item) => `"${item.key}" ${item.before} -> ${item.after}`)
+        .join(", ");
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `${elements.regressions.length} element(s) worse than production: ${named}`,
+      });
+    } else if (elements.contested.length > 0) {
+      const named = elements.contested
+        .slice(0, 3)
+        .map((item) => `"${item.key}" ${item.before} -> ${item.after}`)
+        .join(", ");
+      console.log(
+        `  review ${page.path}: ${elements.contested.length} element(s) crossed the floor by less than the instruments disagree (${named}); reported for a human look, not failed`,
+      );
+    }
+    if (elements.settled.length > 0) {
+      console.log(`  better ${page.path}: ${elements.settled.length} baseline failure(s) no longer failing`);
+    }
+    if (elements.added.length > 0) {
+      console.log(`  ${page.path}: ${elements.added.length} element(s) measured that the baseline did not have, not judged`);
+    }
+    // A failing element the baseline did not have, on a page whose total also rose, is the
+    // featured-videos case: something shipped failing. When the total did not rise, a settled
+    // failure offsets it and the likelier reading is a copy change moving the element's key.
+    if (elements.regressions.length === 0 && elements.addedFailing.length > 0 && page.below > beforeBelow) {
+      const named = elements.addedFailing.slice(0, 5).join(", ");
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `${elements.addedFailing.length} failing element(s) the baseline never measured, and the page total rose: ${named}`,
+      });
+    }
     continue;
   }
   // A regression has to survive a second opinion. axe-core resolves the real background from
