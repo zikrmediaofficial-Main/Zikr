@@ -82,3 +82,43 @@ assert.equal(
   sourcePending,
   "the shipped bundle disagrees with the source on which articles are pending: rebuild with node scripts/build-content-bundles.mjs"
 );
+
+/**
+ * Proportionality, measured against the library rather than against a number someone picked.
+ *
+ * A body can clear a word count and still be a stub: the travel article was 149 words against 4,464
+ * Arabic characters, which is the placeholder defect with better manners. So the check is English
+ * words per 1,000 Arabic characters, which is the same measure for every article whatever its length.
+ *
+ * What the library actually looks like, measured across the 151 files: median 66, and the three
+ * full-length samples written this week sat at 171 to 187. The two numbers are far apart because the
+ * existing 130 articles are deliberately condensed, so the threshold below is set from the library's
+ * own distribution and not from the samples. Below HARD_FLOOR fails the build. Between the floors the
+ * test lists the files so the number stays visible instead of becoming a green light nobody reads.
+ */
+const HARD_FLOOR = 20;
+const REVIEW_FLOOR = 45;
+
+const thin: string[] = [];
+const stubs: string[] = [];
+
+for (const row of rows) {
+  const english = (row.content_en ?? "").trim();
+  const arabic = row.content_ar ?? "";
+  const words = english ? english.split(/\s+/).length : 0;
+  const arabicLetters = (english.match(ARABIC_LETTER) ?? []).length;
+  const latinLetters = (english.match(LATIN_LETTER) ?? []).length;
+  const arabicShare = arabicLetters + latinLetters === 0 ? 0 : arabicLetters / (arabicLetters + latinLetters);
+  if (arabicShare > ARABIC_SHARE_THRESHOLD || row.translation_status === PENDING) continue;
+  if (arabic.length < SUBSTANTIAL_ARABIC_CHARS) continue;
+
+  const per1000 = (words / arabic.length) * 1000;
+  if (per1000 < HARD_FLOOR) stubs.push(`${row.slug}: ${words} words against ${arabic.length} Arabic characters (${per1000.toFixed(0)} per 1,000)`);
+  else if (per1000 < REVIEW_FLOOR) thin.push(`${row.slug}: ${per1000.toFixed(0)} per 1,000`);
+}
+
+assert.deepEqual(stubs, [], `English bodies far too short for the Arabic they translate:\n${stubs.join("\n")}`);
+if (thin.length > 0) {
+  console.log(`[article-english-body] ${thin.length} bodies below ${REVIEW_FLOOR} words per 1,000 Arabic characters (library median is 66):`);
+  for (const line of thin) console.log(`  ${line}`);
+}
