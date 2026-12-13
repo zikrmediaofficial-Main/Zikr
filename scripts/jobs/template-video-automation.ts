@@ -35,6 +35,7 @@ import { resolveSocialPublishCutoff } from "../../src/features/social/services/f
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
 import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
+import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
@@ -2835,6 +2836,17 @@ const assPath = temp + "/captions.ass";
       throw new Error("Template audio policy requires a verified source or human recording; synthetic narration is disabled.");
     }
 
+    // The reciter the audio URL actually names, which is the only evidence of who is reciting.
+    // contentAudioUrl is read first and the reciter-resolution branch only runs when it is empty,
+    // so request.content.reciterCode can name a different man than the file that was fetched: on
+    // 2026-12-13, 15 of 22 published Quran rows did exactly that, every one of them Alafasy audio.
+    if (request.category === "quran") {
+      request.content = {
+        ...request.content,
+        audioUrl: audioUrl ?? null,
+        reciterAudioCode: reciterCodeFromAudioUrl(audioUrl),
+      };
+    }
     const audioSourceKind = audioUrl
       ? request.category === "quran"
         ? "quran_ayah_cdn" as const
@@ -3780,6 +3792,14 @@ async function registerGeneratedVideoOnSite(
     sourceUrl: typeof request.content.sourceUrl === "string" ? request.content.sourceUrl : null,
     sourceLabel: typeof request.content.sourceLabel === "string" ? request.content.sourceLabel : null,
     sourceType: typeof request.content.sourceType === "string" ? request.content.sourceType : request.category,
+    // The reciter the audio URL names, derived from the file that was fetched, never from the
+    // request's reciterCode: that field can name a man who is not on the recording. Null means the
+    // audio came from outside the reciter registry, which the caption reports as an unnamed
+    // reciter rather than guessing one.
+    reciter: typeof request.content.reciterAudioCode === "string" && request.content.reciterAudioCode
+      ? request.content.reciterAudioCode
+      : typeof request.content.reciterCode === "string" ? request.content.reciterCode : null,
+    audioUrl: typeof request.content.audioUrl === "string" ? request.content.audioUrl : null,
     publicPath: (isKidsVideo ? "/kids/videos/" : "/videos/") + slug,
     generatedAt: now,
     renderer: "template",
