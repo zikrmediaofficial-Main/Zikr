@@ -32,7 +32,7 @@ export async function GET() {
   try {
     const rows = requireSupabaseRows<KidsWrittenQueueRow>(
       await supabaseServerAdminRequest<unknown>(
-        "/rest/v1/social_publish_queue?content_type=eq.written_post&status=in.%28published%2Cpartial%29&published_at=not.is.null&metadata->>audience=eq.kids&select=id,content_type,content_id,title,body,target_platforms,status,published_at,metadata&order=published_at.desc&limit=60",
+        "/rest/v1/social_publish_queue?content_type=eq.written_post&status=in.%28published%2Cpartial%29&published_at=not.is.null&metadata->>audience=eq.kids&select=id,content_type,content_id,title,body,target_platforms,status,published_at,metadata&order=published_at.desc&limit=60", { timeoutMs: 5_000, retries: 0 },
       ),
       "Kids written-post queue query",
     );

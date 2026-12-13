@@ -98,11 +98,14 @@ async function restRequest<T>(
   const callerAbortedAtEntry = callerSignal?.aborted ?? false;
   const url = await getSupabaseUrl();
   const key = await getServiceKey();
-  // Same budget as src/lib/supabase/server.ts. This is a second, parallel
-  // implementation of the same request loop, so a default changed in only one of
-  // them is a default that did not change. Job scripts must pass their own
-  // timeoutMs and retries; see scripts/tests/supabase-request-budget.test.mjs.
-  const { timeoutMs = 5000, retries, ...fetchInit } = init ?? {};
+  // This module is the background client: job scripts import it and nothing on a
+  // request path should, because a job can afford to wait and a reader cannot.
+  // server.ts carries the short request-path default (5s, no retry); this one
+  // keeps what background work already had (12s with one retry, so at most 24s),
+  // so no call site has to remember which budget it is on and no job loses time
+  // it was relying on. The boundary is enforced by
+  // scripts/tests/supabase-client-boundary.test.mjs.
+  const { timeoutMs = 12000, retries, ...fetchInit } = init ?? {};
   const method = (fetchInit.method ?? "GET").toUpperCase();
   const retryableMethod = method === "GET" || method === "HEAD" || init?.retryable === true;
   const retryCount = retryableMethod
@@ -110,7 +113,7 @@ async function restRequest<T>(
         2,
         Math.max(
           0,
-          Number.isFinite(retries) ? Math.floor(retries as number) : 0,
+          Number.isFinite(retries) ? Math.floor(retries as number) : 1,
         ),
       )
     : 0;

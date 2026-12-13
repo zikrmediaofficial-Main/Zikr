@@ -341,7 +341,7 @@ export async function searchArticles(query: string, locale: Locale = "ar"): Prom
     try {
       const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
         `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&order=created_at.desc&limit=6`,
-        { timeoutMs: 8000, retries: 1, cache: "no-store" },
+        { timeoutMs: 5000, retries: 0, cache: "no-store" },
       );
       const matches = rows
         .map((row) => mapRow(row, locale))
@@ -411,7 +411,7 @@ export async function getArticleBySlug(slug: string, locale?: Locale): Promise<A
     try {
       rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
         `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&slug=eq.${encodeURIComponent(safeSlug)}&published=eq.true&limit=1`,
-        { timeoutMs: 8000, retries: 1, cache: "force-cache", next: { tags: ["public-articles"] } },
+        { timeoutMs: 5000, retries: 0, cache: "force-cache", next: { tags: ["public-articles"] } },
       );
     } catch (error) {
       databaseLookupFailed = true;

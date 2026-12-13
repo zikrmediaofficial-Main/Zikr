@@ -42,7 +42,7 @@ export async function GET() {
       const [requestsResult, socialRowsResult] = await Promise.allSettled([
         supabaseServerAdminRequest<Array<VideoPublishRequestSnapshot & { id: string }>>(
           "/rest/v1/video_generation_requests?id=in.(" + filter + ")&status=eq.completed&select=id,status,category,video_url,source_hash,content_hash,template_version,content",
-          { timeoutMs: 8000, retries: 1, cache: "no-store" },
+          { timeoutMs: 5000, retries: 0, cache: "no-store" },
         ),
         // Include every Kids queue state so a newer supplemental or failed row
         // cannot hide an older confirmed publication or leave a stale badge.
