@@ -120,6 +120,6 @@ for (const row of rows) {
 
 assert.deepEqual(stubs, [], `English bodies far too short for the Arabic they translate:\n${stubs.join("\n")}`);
 if (thin.length > 0) {
-  console.log(`[article-english-body] ${thin.length} bodies below ${REVIEW_FLOOR} words per 1,000 Arabic characters (library median is 66):`);
+  console.log(`[article-english-body] ${thin.length} bodies below ${REVIEW_FLOOR} words per 1,000 Arabic characters (the 82 outside the cluster have a median of 88):`);
   for (const line of thin) console.log(`  ${line}`);
 }
