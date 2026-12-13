@@ -15,6 +15,15 @@ import { fileURLToPath } from "node:url";
  * So the rule is: a page names itself, the template names the site. This checks the English
  * title map, which is where a static page's title lives, and the one page whose title comes
  * from a shared message key rather than the map.
+ *
+ * What this rule is NOT: a ban on the brand appearing twice anywhere. It exists to stop the
+ * template appending the site name to a title that already ends with it as decoration —
+ * "About ZIKR | ZIKR" says nothing the template does not. A proper noun that happens to carry
+ * the brand is a different thing: the kids games are named "ZIKR Runner" and "ZIKR Memory", so
+ * their document titles read "ZIKR Runner | ZIKR". That is redundant and honest. Stripping the
+ * prefix would rename the product to satisfy a style rule and produce "Runner | ZIKR", which is
+ * worse than the redundancy it removes. If a future reader is tempted to "fix" that, this
+ * paragraph is the answer: the name wins.
  */
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TITLES = readFileSync(join(root, "src/lib/i18n/en-titles.ts"), "utf8");
