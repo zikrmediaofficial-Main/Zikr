@@ -180,10 +180,14 @@ async function restRequest<T>(
     );
   }
 
-  // Bound the default lifetime of GET/HEAD requests. The previous 30s timeout
-  // with 4 retries could keep a single page request alive for roughly 150s per
-  // lookup when Supabase returned repeated 504s, which is unsafe on Vercel.
-  const { timeoutMs = 12000, retries, ...fetchInit } = init ?? {};
+  // A request path must not outlive the reader's patience. The previous default
+  // was 12s with one retry, so a single uncached page could spend 24s (36s at the
+  // retry cap) waiting on a slow database, which is what produced the Cloudflare
+  // 1102s. The worst measured read on this database is 1.28s as anon, so 5s with
+  // no retry is generous for a read on a request path. Background work that can
+  // afford to wait passes its own numbers explicitly; see
+  // scripts/tests/supabase-request-budget.test.mjs, which fails when it does not.
+  const { timeoutMs = 5000, retries, ...fetchInit } = init ?? {};
   const method = (fetchInit.method ?? "GET").toUpperCase();
   const retryableMethod = method === "GET" || method === "HEAD";
   const retryCount = retryableMethod
@@ -191,7 +195,7 @@ async function restRequest<T>(
         2,
         Math.max(
           0,
-          Number.isFinite(retries) ? Math.floor(retries as number) : 1
+          Number.isFinite(retries) ? Math.floor(retries as number) : 0
         )
       )
     : 0;

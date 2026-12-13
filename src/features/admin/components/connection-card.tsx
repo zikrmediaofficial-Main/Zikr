@@ -83,13 +83,15 @@ export function ConnectionCard({
   const tone = STATE[state];
   return (
     <Card className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
+      {/* The chip is wide and the card can be a third of the screen: without wrap the
+          name is squeezed into whatever the chip leaves and breaks inside a word. */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-brand-cream/50">
             {platform}
             {platformNote ? <span className="text-ink-faint"> · {platformNote}</span> : null}
           </p>
-          <p className="mt-1 break-words font-semibold text-brand-cream">{identity}</p>
+          <p className="mt-1 line-clamp-2 break-normal font-semibold text-brand-cream">{identity}</p>
           {identityNote ? <p className="mt-0.5 text-xs text-brand-cream/45">{identityNote}</p> : null}
         </div>
         <span
@@ -103,11 +105,16 @@ export function ConnectionCard({
       {message ? <p className="text-xs leading-5 text-brand-cream/55">{message}</p> : null}
 
       {facts?.length ? (
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-2">
+          {/* One fact per row: these cards sit three across on a 1280 screen, and a
+              two- or three-column grid squeezes a scope list or a phrase until it
+              runs into the next cell. Stacked rows stay readable at every width. */}
           {facts.map((fact) => (
-            <div key={fact.label} className="rounded-xl border border-brand-gold/10 p-2.5">
+            <div key={fact.label} className="min-w-0 rounded-xl border border-brand-gold/10 p-2.5">
               <dt className="text-[10px] text-brand-cream/40">{fact.label}</dt>
-              <dd className="mt-1 text-sm font-bold tabular-nums text-brand-cream">{fact.value}</dd>
+              {/* A fact value can be a scope list or a phrase, not just a number: wrap it
+                  inside its own cell instead of letting it run over the next one. */}
+              <dd className="mt-1 break-words text-sm font-bold tabular-nums text-brand-cream">{fact.value}</dd>
             </div>
           ))}
         </dl>

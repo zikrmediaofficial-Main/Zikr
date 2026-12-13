@@ -61,6 +61,7 @@ import {
   buildVideoSocialQueueRecoveryLeaseFilter,
 } from "../../src/features/videos/services/video-queue-claim";
 import { chooseCoverageFirstAyah, countFilmsBySurah, rankSurahsByCoverage } from "../../src/features/videos/services/quran-coverage";
+import { mergePublishedCatalogRefresh } from "../../src/features/videos/services/video-publish-approval";
 import { buildVideoFilmSpec } from "../../src/features/videos/services/video-film-spec";
 import { createSerializedLeaseMutation, getVideoRequestLeaseHeartbeatIntervalMs, withVideoRequestLeaseHeartbeat } from "../../src/features/videos/services/video-lease-heartbeat";
 import { getVideoEngineConfig } from "../../src/features/videos/providers/types";
@@ -3781,7 +3782,68 @@ async function registerGeneratedVideoOnSite(
   let videoId = existingVideo?.id ?? "";
   const existingPublished = existingVideo?.published === true;
   if (existingPublished) {
-    console.log("[video-worker] Internal video already published; preserving existing site record:", videoId);
+    // This used to return here, which preserved the published row by never refreshing it: a
+    // re-render left the catalog describing the previous render, with its old master, its old
+    // approval fingerprint and its old QA snapshot. The publisher reads the catalog row, so a
+    // correct re-render then failed its own approval gate and could never go out. Measured on
+    // 2026-12-13: catalog v1797114907 / snapshot 412e2d26 against request v1797160672 / ddef55b7.
+    //
+    // Refresh only what describes the media and its approval. Everything the site shows — the
+    // slug, the title, the published flag, the ordering — is left exactly as it is, which is what
+    // the original guard was protecting.
+    const approvalFields = [
+      "approvalStatus",
+      "approvalReviewerId",
+      "approvalReviewedAt",
+      "approvalSnapshotHash",
+      "automatedVideoQa",
+      "qualityReview",
+    ] as const;
+    const refreshed: Record<string, unknown> = {
+      generatedVideoUrl: rendered.videoUrl,
+      videoUrl: rendered.videoUrl,
+      thumbnailUrl: resolveCloudinaryVideoPoster(rendered.videoUrl),
+      contentHash: rendered.contentHash,
+      sourceHash: rendered.sourceHash,
+      renderDurationSeconds: rendered.durationSeconds,
+      renderDurationMs: rendered.renderDurationMs,
+      templateVersion: rendered.templateVersion,
+      // `now` is declared further down the function, after the record is built; this branch runs
+      // before that. A fresh timestamp is the honest value either way: the media was produced now.
+      generatedAt: new Date().toISOString(),
+    };
+    for (const key of approvalFields) {
+      if (Object.prototype.hasOwnProperty.call(request.content, key)) {
+        refreshed[key] = (request.content as Record<string, unknown>)[key];
+      }
+    }
+    const refreshRows = await adminRequest<Array<{ id: string }>>(
+      "/rest/v1/videos?id=eq." + encodeURIComponent(videoId) + "&published=eq.true",
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({
+          // The merge refuses to produce a row with two masters or a stale approval fingerprint,
+          // so a mistake here fails the render rather than the publish three steps later.
+          metadata: mergePublishedCatalogRefresh({
+            existingMetadata: existingVideo?.metadata ?? null,
+            refreshed,
+          }),
+          thumbnail_url: resolveCloudinaryVideoPoster(rendered.videoUrl),
+          updated_at: buildNextRowVersionUpdatedAt(existingVideo?.updated_at ?? null),
+        }),
+      },
+    );
+    if (!refreshRows?.[0]?.id) {
+      throw new Error(
+        "Published video catalog record " + videoId + " changed during a re-render refresh; preserving the newer row.",
+      );
+    }
+    console.log(
+      "[video-worker] Refreshed the published catalog record for a re-render:",
+      videoId,
+      rendered.videoUrl,
+    );
     return { videoId, published: true, queued: false };
   }
   if (options.recoverPurgedRecord === true && existingVideo) {

@@ -198,7 +198,7 @@ export async function searchDuas(query: string, locale: Locale = "ar"): Promise<
     try {
       const rows = await supabaseServerAnonRequest<DuaRow[]>(
         `/rest/v1/duas?select=id,title_ar,title_en,slug,text_ar,text_en,occasion_ar,source_ar,benefits_ar,category_id,published&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
-        { timeoutMs: 8000, retries: 1, cache: "no-store" },
+        { timeoutMs: 5000, retries: 0, cache: "no-store" },
       );
       const matches = rows.map(mapDuaRow).filter((dua) =>
         dua.slug && (locale === "en"
@@ -265,7 +265,7 @@ export async function getDuaBySlug(slug: string, locale?: Locale): Promise<Dua |
   let databaseLookupFailed = false;
   const rows = await supabaseServerAnonRequest<DuaRow[]>(
     `/rest/v1/duas?select=id,title_ar,title_en,slug,text_ar,text_en,occasion_ar,source_ar,benefits_ar,category_id,published&slug=eq.${safeSlug}&published=eq.true&limit=1`,
-    { timeoutMs: 8000, retries: 1, cache: "no-store" },
+    { timeoutMs: 5000, retries: 0, cache: "no-store" },
   ).catch(error => {
     databaseLookupFailed = true;
     console.error("[dua] Failed to fetch dua by slug:", error);

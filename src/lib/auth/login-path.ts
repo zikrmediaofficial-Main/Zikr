@@ -1,5 +1,5 @@
 import type { Locale } from "@/lib/i18n";
-import { isEnglishPath, localizePath } from "@/lib/i18n/paths";
+import { isEnglishPath, localizeHref } from "@/lib/i18n/paths";
 
 /**
  * The one answer to "where does a signed-out reader sign in?".
@@ -19,7 +19,7 @@ import { isEnglishPath, localizePath } from "@/lib/i18n/paths";
 export function loginHrefFor(pathname?: string | null, locale?: Locale): string {
   const path = pathname?.trim() || "/";
   const resolved: Locale = locale ?? (isEnglishPath(path) ? "en" : "ar");
-  const returnTo = localizePath(path, resolved);
+  const returnTo = localizeHref(path, resolved);
   const base = resolved === "en" ? "/en/auth/login" : "/auth/login";
   return `${base}?next=${encodeURIComponent(returnTo)}`;
 }

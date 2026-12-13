@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 
-import { isHtmlDocument, sweepVerdict } from "../contrast-pixels.mjs";
+import { isHtmlDocument, sweepExitCode, sweepOutcome, sweepVerdict } from "../contrast-pixels.mjs";
 
 const asked = ["/", "/en", "/en/quran", "/en/sections", "/en/videos", "/quran", "/sections", "/videos", "/kids", "/hadith"];
 
@@ -46,3 +46,25 @@ assert.equal(isHtmlDocument(""), true, "an empty content type must be measured, 
 assert.equal(isHtmlDocument("application/octet-stream"), true, "an unrecognised content type must be measured, not skipped");
 
 console.log("contrast-sweep-resilience: one flake is named and green, a quarter unread is red, a clean baseline page unread is red, a non-HTML route is skipped rather than failed");
+
+// Three outcomes, not two. A run that could not read the pages and a run that read them and
+// found them wrong are different answers, and on 2026-12-13 the log gave the first one the
+// second one's word: "FAILED: 13 of 18 pages could not be read", next to a contrast gate that
+// had nothing to compare. The verdict is now its own state, and it still fails closed.
+const silence = sweepVerdict({ askedPages: asked, unmeasured: asked.slice(0, 5).map((path) => ({ path })), baselinePages: {} });
+assert.equal(sweepOutcome({ verdict: silence }), "unmeasured", "pages the host refused are a measurement that did not happen");
+assert.equal(sweepExitCode({ verdict: silence }), 2, "unmeasured has its own exit code");
+assert.notEqual(sweepExitCode({ verdict: silence }), 0, "unmeasured still fails closed");
+
+// A page that rendered nothing, or an element below the floor, is a measurement that happened.
+assert.equal(sweepOutcome({ verdict: silence, failures: 3 }), "fail", "an element below the floor outranks the silence");
+assert.equal(sweepExitCode({ verdict: silence, failures: 3 }), 1, "a real finding exits 1, not 2");
+assert.equal(sweepOutcome({ verdict: null, emptyPages: ["/kids"] }), "fail", "a page that rendered nothing is a failure");
+assert.equal(sweepExitCode({ emptyPages: ["/kids"] }), 1);
+
+// And a clean run is still clean.
+assert.equal(sweepOutcome({ verdict: { fail: false, reasons: [] } }), "pass");
+assert.equal(sweepExitCode({ verdict: { fail: false, reasons: [] } }), 0);
+assert.equal(sweepExitCode({}), 0, "no verdict and nothing measured is the old zero case, unchanged");
+
+console.log("contrast-sweep-resilience: ok");
