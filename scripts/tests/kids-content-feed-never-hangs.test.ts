@@ -19,7 +19,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fetchWithDeadline, KIDS_FETCH_TIMEOUT_MS } from "../../src/lib/kids/fetch-with-deadline";
+import { fetchWithDeadline, KIDS_CONTENT_DEADLINE_MS } from "../../src/lib/kids/fetch-with-deadline";
 
 const TIMEOUT_MS = 40;
 const WATCHDOG_MS = 2_000;
@@ -125,7 +125,7 @@ async function main() {
   }
 
   // 6. The default deadline is finite, so no call can opt out by omitting it.
-  assert.ok(Number.isFinite(KIDS_FETCH_TIMEOUT_MS) && KIDS_FETCH_TIMEOUT_MS > 0, "the default deadline must be a real number of milliseconds");
+  assert.ok(Number.isFinite(KIDS_CONTENT_DEADLINE_MS) && KIDS_CONTENT_DEADLINE_MS > 0, "the default deadline must be a real number of milliseconds");
 
   // 7. The hub routes every feed through it. A new bare `fetch(` here is the defect coming back.
   const hub = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
@@ -138,8 +138,8 @@ async function main() {
   const guarded = hub.match(/fetchWithDeadline\(/g) ?? [];
   assert.equal(guarded.length, 3, `the hub paints three feeds and each must be guarded, found ${guarded.length}`);
   assert.ok(
-    hub.includes("KIDS_HUB_FEED_DEADLINE_MS"),
-    "the hub must name its deadline once instead of repeating a number at each call",
+    hub.includes("KIDS_CONTENT_DEADLINE_MS"),
+    "the hub must share the one kids content deadline instead of naming its own",
   );
 
   console.log(

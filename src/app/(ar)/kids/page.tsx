@@ -16,14 +16,14 @@ import { KidsGameArt } from "@/features/kids/components/games/kids-game-art";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
 import { isKidsContentType } from "@/features/kids/services/kids-content-validation";
-import { fetchWithDeadline } from "@/lib/kids/fetch-with-deadline";
+import { fetchWithDeadline, KIDS_CONTENT_DEADLINE_MS } from "@/lib/kids/fetch-with-deadline";
 import { KidsLoadingLine } from "@/features/kids/components/kids-loading-line";
 
 // The hub paints three feeds. None of them had a deadline, so a request that
 // neither resolved nor rejected left "Loading activities..." on screen with
 // nothing coming to end it. The bundled content exists for this case, but a
-// request that never fails never reaches it.
-const KIDS_HUB_FEED_DEADLINE_MS = 8_000;
+// request that never fails never reaches it. They share the one kids content
+// deadline with the detail page, because they are the same kind of request.
 
 type KidsWrittenPost = {
   id: string;
@@ -124,7 +124,7 @@ export default function KidsPage() {
     void (async () => {
       let response: Response;
       try {
-        response = await fetchWithDeadline("/api/kids/content", { cache: "no-store" }, { timeoutMs: KIDS_HUB_FEED_DEADLINE_MS });
+        response = await fetchWithDeadline("/api/kids/content", { cache: "no-store" }, { timeoutMs: KIDS_CONTENT_DEADLINE_MS });
       } catch (error) {
         if (shouldUseOfflineKidsContentForNetworkError(error)) {
           await loadOfflineContent();
@@ -181,7 +181,7 @@ export default function KidsPage() {
     })();
     void (async () => {
       try {
-        const response = await fetchWithDeadline("/api/kids/videos", { credentials: "include", cache: "no-store" }, { timeoutMs: KIDS_HUB_FEED_DEADLINE_MS });
+        const response = await fetchWithDeadline("/api/kids/videos", { credentials: "include", cache: "no-store" }, { timeoutMs: KIDS_CONTENT_DEADLINE_MS });
         if (!response.ok) throw new Error("Kids video feed request failed.");
         const data: unknown = await response.json();
         if (!Array.isArray(data)) throw new Error("Kids video feed returned an invalid payload.");
@@ -198,7 +198,7 @@ export default function KidsPage() {
     })();
     void (async () => {
       try {
-        const response = await fetchWithDeadline("/api/kids/social-posts", { credentials: "include", cache: "no-store" }, { timeoutMs: KIDS_HUB_FEED_DEADLINE_MS });
+        const response = await fetchWithDeadline("/api/kids/social-posts", { credentials: "include", cache: "no-store" }, { timeoutMs: KIDS_CONTENT_DEADLINE_MS });
         if (!response.ok) throw new Error("Kids written-post feed request failed.");
         const data: unknown = await response.json();
         if (!Array.isArray(data)) throw new Error("Kids written-post feed returned an invalid payload.");

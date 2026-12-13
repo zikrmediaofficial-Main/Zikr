@@ -12,8 +12,18 @@ import { readFileSync } from "node:fs";
  * holds everything the page shows.
  *
  * These assertions hold the three things that made it possible, so a later edit
- * cannot quietly put them back: a game renders from the bundle, the page has a
- * deadline, and the API cannot hold an invocation for twenty seconds.
+ * cannot quietly put them back: a game renders from the bundle, the page's
+ * content request carries the shared deadline, and the API cannot hold an
+ * invocation for twenty seconds.
+ *
+ * What this file cannot do is show that a request which never settles ends
+ * anywhere. It reads the source, so for two hours it was green while asserting a
+ * constant and a regex, and the case it claimed to cover - a content API that
+ * neither resolves nor rejects - was covered by nothing. The behaviour is driven
+ * in kids-content-detail-never-hangs.test.ts, which calls the loader the page
+ * calls with a fetch that never answers and fails if the deadline is deleted.
+ * The wiring assertions below are the second half of that pair, not a substitute
+ * for it.
  */
 
 const page = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
@@ -21,7 +31,7 @@ const service = readFileSync("src/features/kids/services/kids-content.ts", "utf8
 
 // 1. A registered game renders from the registry, and it does so before any fetch.
 const registryBranch = page.indexOf("isRegisteredGameId(contentSlug)");
-const firstFetch = page.indexOf("/api/kids/content/");
+const firstFetch = page.indexOf("kidsContentDetailPath(");
 assert.ok(registryBranch >= 0, "a registered game slug must be resolved from the registry");
 assert.ok(
   firstFetch > 0 && registryBranch < firstFetch,
@@ -32,20 +42,17 @@ assert.ok(
   "the registry-backed content builder must exist so a game page needs no network"
 );
 
-// 2. The content request has a deadline, and the deadline is cleared.
-assert.ok(page.includes("CONTENT_DEADLINE_MS"), "the content request needs a deadline constant");
-assert.match(
-  page,
-  /setTimeout\(\(\) => controller\.abort\(\), CONTENT_DEADLINE_MS\)/,
-  "the content request must abort itself at the deadline"
-);
-assert.ok(page.includes("clearTimeout(deadline)"), "the deadline timer must be cleared when the request settles");
+// 2. The content request goes through the loader that owns the deadline, and the
+//    deadline is the one shared with the kids hub rather than a second number.
+//    The behaviour is driven in kids-content-detail-never-hangs.test.ts.
+assert.ok(page.includes("KIDS_CONTENT_DEADLINE_MS"), "the content request must use the shared kids content deadline");
 assert.ok(
-  // The helper is not a React hook; it was named `useBundledContent`, which eslint reads as one
-  // and refuses to see called from a plain async function. The assertion is about the two
-  // fallback call sites, not about the name.
-  (page.match(/await renderFromBundledContent\(\)/g) ?? []).length >= 2,
-  "an aborted request must fall back to bundled content, not return silently"
+  page.includes("loadKidsContentDetail("),
+  "the content request must go through the loader whose deadline is driven by the behavioural test"
+);
+assert.ok(
+  !/setTimeout\(\(\) => controller\.abort\(\)/.test(page),
+  "the page must not grow a second, hand-rolled deadline beside the shared one"
 );
 
 // 3. The database queries behind the API cannot hold a Worker.
@@ -73,4 +80,4 @@ assert.match(
   "only a definite not-found may withdraw a game page; a timeout or a 5xx must leave it standing"
 );
 
-console.log("Kids content budget check passed: games render from the bundle, the request has a deadline, and the queries are bounded.");
+console.log("Kids content budget check passed: games render from the bundle, the content request uses the shared deadline through the loader, and the queries are bounded.");

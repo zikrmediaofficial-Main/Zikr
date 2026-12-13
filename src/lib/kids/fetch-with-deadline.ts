@@ -18,7 +18,17 @@
  * instead of being reported as a new kind of failure.
  */
 
-export const KIDS_FETCH_TIMEOUT_MS = 8_000;
+/**
+ * One deadline for every kids content request, because they are the same
+ * request: the content API answers the hub's list and the detail page's item.
+ *
+ * Four seconds, not eight. The page's job is to show a child something to play,
+ * and the bundled copy is good enough to show it; the deadline should be the
+ * point where waiting costs more than the fallback, not a safe-looking number.
+ * The earlier 4s on the detail page and 8s on the hub were two answers to one
+ * question, and nobody had decided either.
+ */
+export const KIDS_CONTENT_DEADLINE_MS = 4_000;
 
 function abortError(message: string): DOMException {
   return new DOMException(message, "AbortError");
@@ -38,7 +48,7 @@ export async function fetchWithDeadline(
   init: RequestInit = {},
   options: FetchWithDeadlineOptions = {},
 ): Promise<Response> {
-  const { timeoutMs = KIDS_FETCH_TIMEOUT_MS, signal, fetchImpl = fetch } = options;
+  const { timeoutMs = KIDS_CONTENT_DEADLINE_MS, signal, fetchImpl = fetch } = options;
 
   if (signal?.aborted) throw abortError("The request was cancelled before it started.");
 
@@ -70,5 +80,26 @@ export async function fetchWithDeadline(
   } finally {
     if (timer) clearTimeout(timer);
     signal?.removeEventListener("abort", forwardAbort);
+  }
+}
+
+/**
+ * The same deadline for a promise that is not a request: a response whose body
+ * stalls after the headers arrived, or a bundled-content lookup that never
+ * answers. The request deadline above is already spent by then, so this is the
+ * second half of the same guarantee.
+ */
+export async function withDeadline<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(abortError(`The response did not settle within ${timeoutMs}ms.`)),
+      Math.max(1, timeoutMs),
+    );
+  });
+  try {
+    return await Promise.race([work, deadline]);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }

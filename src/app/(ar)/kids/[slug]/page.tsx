@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { KidsShare } from "@/features/kids/components/kids-share";
 import { KidsWorldGameShell } from "@/features/kids/components/games/game-shell";
 import { KidsLoadingLine } from "@/features/kids/components/kids-loading-line";
+import { loadKidsContentDetail, kidsContentDetailPath } from "@/lib/kids/content-detail-loader";
+import { fetchWithDeadline, KIDS_CONTENT_DEADLINE_MS } from "@/lib/kids/fetch-with-deadline";
 import { GAME_REGISTRY, isRegisteredGameId, parseGameContentMetadata, type GameId } from "@/lib/games/registry";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
@@ -23,12 +25,6 @@ import {
   shouldUseOfflineKidsContentForNetworkError,
   shouldUseOfflineKidsContentForStatus,
 } from "@/features/kids/services/kids-offline-content";
-
-/** How long the content API gets before the bundled copy answers instead. */
-const CONTENT_DEADLINE_MS = 4_000;
-
-/** How long the after-paint visibility check gets before it is abandoned. */
-const VISIBILITY_DEADLINE_MS = 8_000;
 
 /**
  * A registered game's page is built from the registry, not from the database.
@@ -144,16 +140,6 @@ export default function KidsDetailPage() {
 
     const controller = new AbortController();
     let active = true;
-    // The detail request has a deadline. Without one, a slow or unavailable
-    // content API left the page on "loading the activity" for as long as the
-    // browser was willing to wait, and the bundled copy that exists for exactly
-    // this case was never reached because nothing had failed yet.
-    const deadline = window.setTimeout(() => controller.abort(), CONTENT_DEADLINE_MS);
-
-    const renderFromBundledContent = async () => {
-      const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
-      if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
-    };
 
     // A game paints from the bundle immediately, then asks the database whether it
     // is still published. The two orders are not equivalent: waiting for the answer
@@ -165,104 +151,56 @@ export default function KidsDetailPage() {
       setContent(registryGameContent(contentSlug, isEnglish));
       setLoading(false);
       const visibility = new AbortController();
-      const visibilityDeadline = window.setTimeout(() => visibility.abort(), VISIBILITY_DEADLINE_MS);
       void (async () => {
         try {
-          const response = await fetch(
-            `/api/kids/content/${encodeURIComponent(contentSlug)}`,
-            { signal: visibility.signal, headers: { Accept: "application/json" }, cache: "no-store" },
+          const response = await fetchWithDeadline(
+            kidsContentDetailPath(contentSlug),
+            { headers: { Accept: "application/json" }, cache: "no-store" },
+            { timeoutMs: KIDS_CONTENT_DEADLINE_MS, signal: visibility.signal },
           );
           // Only a definite "not found" withdraws the page. A timeout, a 5xx or a
           // network failure leaves the registry render standing.
           if (active && response.status === 404) setContent(null);
         } catch {
           // Keep what is on screen.
-        } finally {
-          window.clearTimeout(visibilityDeadline);
         }
       })();
       return () => {
         active = false;
         visibility.abort();
-        window.clearTimeout(visibilityDeadline);
       };
     }
 
-    const fetchContent = async () => {
-      try {
-        setLoading(true);
-        setContent(null);
-        setQuizAnswers({});
-        setQuizSubmitted(false);
+    setLoading(true);
+    setContent(null);
+    setQuizAnswers({});
+    setQuizSubmitted(false);
 
-        let response: Response;
-        try {
-          response = await fetch(
-            `/api/kids/content/${encodeURIComponent(contentSlug)}`,
-            {
-              signal: controller.signal,
-              headers: { Accept: "application/json" },
-              cache: "no-store",
-            },
-          );
-        } catch (error) {
-          if (error instanceof DOMException && error.name === "AbortError") {
-            await renderFromBundledContent();
-            return;
-          }
-          if (shouldUseOfflineKidsContentForNetworkError(error)) {
-            const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
-            if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
-            return;
-          }
-          throw error;
+    // The decision tree lives in the loader so it can be called with a fetch that
+    // never settles. Every branch here is a state the visitor sees; the loader
+    // cannot wait on a request that never ends.
+    void loadKidsContentDetail({
+      slug: contentSlug,
+      normalize: toDetailContent,
+      lookupOffline: () => getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar"),
+      offlineAllowedForNetworkError: shouldUseOfflineKidsContentForNetworkError,
+      offlineAllowedForStatus: shouldUseOfflineKidsContentForStatus,
+      signal: controller.signal,
+    })
+      .then(outcome => {
+        if (!active || outcome.status === "cancelled") return;
+        if (outcome.status === "unavailable") {
+          console.error(`[kids] Content detail unavailable (${outcome.reason}) for ${contentSlug}`);
         }
-
-        if (response.ok) {
-          let payload: unknown;
-          try {
-            payload = await response.json();
-          } catch (error) {
-            if (shouldUseOfflineKidsContentForNetworkError(error)) {
-              const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
-              if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
-              return;
-            }
-            throw error;
-          }
-
-          const normalized = toDetailContent(payload);
-          if (normalized && active) {
-            setContent(normalized);
-            return;
-          }
-          if (active) setContent(null);
-          return;
-        }
-
-        if (shouldUseOfflineKidsContentForStatus(response.status)) {
-          const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
-          if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
-          return;
-        }
-
-        // A 404/authorization response is authoritative: do not resurrect
-        // unpublished or removed content from an older offline snapshot.
-        if (active) setContent(null);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          await renderFromBundledContent();
-          return;
-        }
+        setContent(outcome.status === "ok" ? outcome.content : null);
+      })
+      .catch(error => {
         console.error("[kids] Failed to load content detail:", error);
         if (active) setContent(null);
-      } finally {
-        window.clearTimeout(deadline);
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    };
-
-    void fetchContent();
+      });
 
     return () => {
       active = false;
