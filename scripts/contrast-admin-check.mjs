@@ -17,7 +17,21 @@
  * boxes.json: [{ "label": "data-read card value", "text": "تعمل", "x": 0, "y": 0, "w": 0, "h": 0 }]
  * Coordinates are CSS pixels of the page as captured; capture at deviceScaleFactor 1.
  *
- * Exits 1 when any box measures below the floor, so it can be a required check.
+ * Two sets, measured and reported separately, because they answer different questions.
+ *
+ * The AA set is every enabled element: it must reach the floor (4.5:1 by default) and it is what the
+ * gate has always meant. The disabled set is every inactive control. WCAG 1.4.3 exempts inactive
+ * components, so they cannot fail the AA gate, but exempt from failing is not the same as unmeasured:
+ * this script used to skip anything below 0.9 opacity, which silently excluded every disabled button
+ * from every "all elements at or above 4.5:1" report it ever printed. The number was true about a
+ * subset and was reported as if it were about the page.
+ *
+ * So disabled controls are measured now and printed on the same line as the pass, with their own floor
+ * (3:1 by default, the non-text/UI floor). Below it, the control stops reading as a control, which is a
+ * discoverability defect rather than a contrast one, and it fails with its own message so the two
+ * failures can never be confused.
+ *
+ * Exits 1 when any enabled box is below the floor, or when any disabled box is below the disabled floor.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -34,6 +48,7 @@ const IMAGE = arg("image");
 const BOXES = arg("boxes");
 const PAGE = arg("path", "");
 const FLOOR = Number(arg("floor", process.env.ADMIN_CONTRAST_FLOOR ?? "4.5"));
+const DISABLED_FLOOR = Number(arg("disabled-floor", process.env.ADMIN_DISABLED_CONTRAST_FLOOR ?? "3"));
 const JSON_OUT = arg("json-out");
 
 if (!IMAGE || !BOXES) {
@@ -49,7 +64,9 @@ if (!Array.isArray(boxes) || boxes.length === 0) {
 }
 
 const results = [];
+const disabledResults = [];
 let failures = 0;
+let disabledFailures = 0;
 for (const box of boxes) {
   const sample = measureBox(png, box);
   if (!sample) {
@@ -58,10 +75,16 @@ for (const box of boxes) {
     continue;
   }
   const ratio = Number(sample.ratio.toFixed(2));
-  results.push({ label: box.label, text: box.text ?? "", ratio, fg: sample.fg, bg: sample.bg });
-  const verdict = ratio < FLOOR ? "BELOW" : "ok";
-  console.log(`[contrast:admin] ${verdict} ${ratio}:1  ${box.label}  fg rgb(${sample.fg.join(",")}) on rgb(${sample.bg.join(",")})`);
-  if (ratio < FLOOR) failures += 1;
+  const isDisabled = box.disabled === true;
+  const floor = isDisabled ? DISABLED_FLOOR : FLOOR;
+  const record = { label: box.label, text: box.text ?? "", ratio, fg: sample.fg, bg: sample.bg, disabled: isDisabled };
+  (isDisabled ? disabledResults : results).push(record);
+  const verdict = ratio < floor ? (isDisabled ? "BELOW-DISABLED" : "BELOW") : "ok";
+  console.log(`[contrast:admin] ${verdict} ${ratio}:1  ${isDisabled ? "(disabled) " : ""}${box.label}${box.text ? ` «${String(box.text).slice(0, 40)}»` : ""}  fg rgb(${sample.fg.join(",")}) on rgb(${sample.bg.join(",")})`);
+  if (ratio < floor) {
+    if (isDisabled) disabledFailures += 1;
+    else failures += 1;
+  }
 }
 
 if (JSON_OUT) {
@@ -88,8 +111,40 @@ function readExisting(path) {
   }
 }
 
+const lowestDisabled = disabledResults.length ? Math.min(...disabledResults.map((r) => r.ratio)) : null;
+const disabledSummary = disabledResults.length
+  ? `${disabledResults.length} disabled controls measured separately, lowest ${lowestDisabled}:1 against a ${DISABLED_FLOOR}:1 floor`
+  : "no disabled controls in this capture";
+
+if (JSON_OUT) {
+  // The disabled set rides along in the baseline so a later run can show it changed, rather than only
+  // the enabled set being on record.
+  writeFileSync(
+    JSON_OUT,
+    JSON.stringify(
+      {
+        floor: FLOOR,
+        disabledFloor: DISABLED_FLOOR,
+        note:
+          "Measured from a signed-in screenshot with scripts/contrast-admin-check.mjs. Enabled elements must reach `floor`; disabled controls are measured separately against `disabledFloor` because WCAG 1.4.3 exempts inactive components, and the earlier version of this script skipped them entirely.",
+        pages: { ...(JSON_OUT.includes("baseline") ? readExisting(JSON_OUT) : {}), [PAGE || "unknown"]: results },
+        disabledPages: { [PAGE || "unknown"]: disabledResults },
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+}
+
 if (failures > 0) {
-  console.error(`[contrast:admin] FAILED: ${failures} of ${boxes.length} measured elements are below ${FLOOR}:1`);
+  console.error(`[contrast:admin] FAILED: ${failures} of ${results.length} enabled elements are below ${FLOOR}:1 (${disabledSummary})`);
   process.exit(1);
 }
-console.log(`[contrast:admin] ok: ${boxes.length} elements on ${PAGE || "the page"} at or above ${FLOOR}:1`);
+if (disabledFailures > 0) {
+  console.error(
+    `[contrast:admin] FAILED-DISABLED: ${disabledFailures} disabled controls are below the ${DISABLED_FLOOR}:1 floor, lowest ${lowestDisabled}:1. ` +
+      "This is not an AA failure: WCAG 1.4.3 exempts inactive components. It means the control no longer reads as a control, which is a discoverability defect.",
+  );
+  process.exit(1);
+}
+console.log(`[contrast:admin] ok: ${results.length} elements on ${PAGE || "the page"} at or above ${FLOOR}:1; ${disabledSummary}`);
