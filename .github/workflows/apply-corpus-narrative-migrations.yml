@@ -53,7 +53,7 @@ jobs:
         supabase/migrations/20261216000011_ayyub_narrative_corpus.sql
         supabase/migrations/20261216000012_prophets_series_order.sql
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Record the state before
         shell: bash
