@@ -415,7 +415,7 @@ export default function KidsPage() {
           </section>
         )}
 
-        <section id="learning" aria-labelledby="learning-heading" className="space-y-5 scroll-mt-6">
+        <section id="learning" aria-labelledby="learning-heading" className="space-y-5 scroll-mt-24">
           <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-bold text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.age-appropriate-content")}</p><h2 id="learning-heading" className="mt-2 break-words text-2xl font-black text-brand-cream sm:text-3xl">{t(isEnglish ? "en" : "ar", "kids.page.learn-together")}</h2></div><Link href="/kids/adventures" className="text-sm font-bold text-brand-gold underline underline-offset-4">{t(isEnglish ? "en" : "ar", "kids.page.interactive-adventures")}</Link></div>
           {contentStatus === "loading" && <KidsLoadingLine>{t(isEnglish ? "en" : "ar", "kids.page.loading-activities")}</KidsLoadingLine>}
           {contentStatus === "error" && <p role="alert" className="text-sm text-amber-200">{t(isEnglish ? "en" : "ar", "kids.page.activities-are-temporarily-unavailable")}</p>}
