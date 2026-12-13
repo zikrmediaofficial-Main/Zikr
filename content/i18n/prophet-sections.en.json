@@ -160,6 +160,94 @@
         "expectedTitleAr": "دليل مواضع القراءة في القرآن",
         "contentEn": "Where to read: al-A'raf 65-72; Hud 50-60; al-Shu'ara 123-140. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
       }
+    ],
+    "ibrahim": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Abraham's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Abraham grew up among people who worshipped stars and idols. He argued with them, declared himself free of their polytheism, and called them to the oneness of the Creator of the heavens and the earth."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "He broke the idols, his people argued with him and threw him into the fire, and God made it cool and safe. He migrated, built the House with Ishmael, and was tried with the command to sacrifice his son; he obeyed, and God ransomed him."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Certainty frees the heart from the pressure of the people around it; a trial shows whether love is true; and building the House was tied to tawhid, to supplication and to serving people. Quranic references in brief: al-Baqarah, Ibrahim, al-Anbiya, al-Saffat and al-An'am."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: al-Baqarah 124-132; al-An'am 74-83; al-Anbiya 51-73; al-Saffat 83-113. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
+    ],
+    "yaqub": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Jacob's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Jacob is Israel. He held prophethood and the care of a household together, and at the approach of death he charged his sons with tawhid."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "He was tried with the loss of Joseph and then Benjamin. He kept a beautiful patience and did not cut off hope; he said he complained of his grief only to God. Then God restored his sight and brought him together with his sons."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Beautiful patience is not the denial of grief but the directing of it to God, and thinking well of God does not contradict taking the means and giving counsel. Quranic references in brief: al-Baqarah, Yusuf and Maryam."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: al-Baqarah 132-133; Yusuf 4-101. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
+    ],
+    "yahya": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of John's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "God gave him judgement as a child, and made him tender-hearted, pure, mindful of God and kind to his parents; he was neither domineering nor disobedient."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "He grew up pure and brave for the truth, and died wronged according to what is well known in the history books, without details we assert without a chain of transmission."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Purity, mercy, kindness to parents and moral courage are qualities that come before fame and power. Quranic references in brief: Maryam, Al Imran and al-An'am."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: Al Imran 39; Maryam 12-15; al-Anbiya 90. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
+    ],
+    "shuayb": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Shuayb's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Shuayb called Midian and the companions of the thicket to tawhid and to fairness in measure and weight, and away from economic and social corruption."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "He was met with mockery and threats; then God saved Shuayb and the believers and seized the unjust with an earthquake or a blast, according to the context of the story."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Honesty in trade is worship; financial corruption is a wrong done to everyone; and the call joins tawhid to mending how people deal with one another. Quranic references in brief: al-A'raf, Hud, al-Ankabut and al-Shu'ara."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: al-A'raf 85-93; Hud 84-95; al-Shu'ara 176-191. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
     ]
   },
   "shared": [
