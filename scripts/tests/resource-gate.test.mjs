@@ -16,6 +16,8 @@ import {
   addedLines,
   codeFindings,
   dependencyScopeFindings,
+  dependencyWeightFindings,
+  registryWeight,
   routeDeclarationFindings,
 } from "../resource-gate.mjs";
 
@@ -333,4 +335,37 @@ console.log("resource gate: 4 code rules and 2 route declarations catch their sh
     assert.ok(String(ex.why ?? "").trim().length >= 40, `${ex.name} must carry its reason`);
     assert.equal(ex.scope, "client-only", `${ex.name} must name a scope the gate can check`);
   }
+}
+
+// 11. The dev flag has to survive the trip from package.json to the weight rule, and the rule has
+// to be the thing that is tested. It was dropped once in registryWeight, between the function
+// that set it and the function that read it, and the test that watched it watched it where it
+// was set: the flag was right, the row that reached the rule did not carry it, and a type-only
+// package was weighed as if it shipped.
+{
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      versions: { "0.187.0": { version: "0.187.0", dist: { unpackedSize: 21030912 }, dependencies: {} } },
+      "dist-tags": { latest: "0.187.0" },
+    }),
+  });
+  const weighed = await registryWeight({ name: "three", range: "^0.187.0", dev: false });
+  const typed = await registryWeight({ name: "@types/three", range: "^0.187.0", dev: true });
+  globalThis.fetch = realFetch;
+  assert.equal(weighed.dev, false, "a runtime row stays a runtime row");
+  assert.equal(typed.dev, true, "a dev row must still be a dev row after the registry call");
+
+  const findings = dependencyWeightFindings([
+    { name: "three", version: "0.187.0", unpackedKb: 20538, directDeps: 0, dev: false },
+    { name: "@types/three", version: "0.187.0", unpackedKb: 1901, directDeps: 6, dev: true },
+    { name: "small", version: "1.0.0", unpackedKb: 10, directDeps: 0, dev: false },
+  ]);
+  assert.deepEqual(findings.map((f) => f.rule), [], "an excepted package, a dev package and a small one all pass");
+
+  const unexcepted = dependencyWeightFindings([
+    { name: "heavy", version: "1.0.0", unpackedKb: 900, directDeps: 0, dev: false },
+  ]);
+  assert.deepEqual(unexcepted.map((f) => f.rule), ["dependency/weight"], "a runtime package over the ceiling still fails");
 }
