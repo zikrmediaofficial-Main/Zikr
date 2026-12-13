@@ -685,6 +685,28 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     !liveResult(item, "facebook_reels")
   );
   const selectedClaimableCount = selected.filter(id => claimableForFacebook.some(item => item.id === id)).length;
+
+  /**
+   * The published log is the whole back catalogue, one full card each: at 142
+   * entries it made this screen 38,500px tall at 1280 and 55,300 at 390, so the
+   * log's own older entries were unreachable in practice.
+   * The newest eight are what anyone comes here for; the rest stay one click
+   * away, and the total count never leaves the header.
+   */
+  const PUBLISHED_LOG_PREVIEW = 8;
+  const [showAllPublished, setShowAllPublished] = useState(false);
+  const publishedNewestFirst = useMemo(
+    () =>
+      [...publishedVideos].sort(
+        (a, b) =>
+          new Date(b.published_at ?? b.created_at).getTime() -
+          new Date(a.published_at ?? a.created_at).getTime(),
+      ),
+    [publishedVideos],
+  );
+  const publishedVisible = showAllPublished
+    ? publishedNewestFirst
+    : publishedNewestFirst.slice(0, PUBLISHED_LOG_PREVIEW);
   // Before the first queue response lands every count here is unknown, not zero.
   // A zero would read as "nothing is waiting" or "nothing was published", which
   // is the one thing this panel must never say while it does not know yet.
@@ -1988,7 +2010,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           )}
 
           <div className="grid gap-3">
-            {publishedVideos.map(item => (
+            {publishedVisible.map(item => (
               <Card key={item.id} className="space-y-4 border-brand-gold/10 p-4 sm:p-5">
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
@@ -2041,6 +2063,21 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
               </Card>
             ))}
           </div>
+          {publishedVideos.length > PUBLISHED_LOG_PREVIEW && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-gold/10 bg-paper-raised px-3 py-2 text-xs text-ink-soft">
+              <span>
+                عرض {publishedVisible.length.toLocaleString("ar-EG-u-nu-latn")} من{" "}
+                {publishedVideos.length.toLocaleString("ar-EG-u-nu-latn")} منشورًا، الأحدث أولًا
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAllPublished(current => !current)}
+                className="rounded-lg border border-brand-gold/25 px-2.5 py-1 transition hover:bg-brand-gold/10"
+              >
+                {showAllPublished ? "عرض الأحدث فقط" : "عرض الكل (" + publishedVideos.length.toLocaleString("ar-EG-u-nu-latn") + ")"}
+              </button>
+            </div>
+          )}
         </section>
       )}
       {deleteTarget && (
