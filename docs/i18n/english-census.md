@@ -138,3 +138,17 @@ already done, and doing it again would produce a second source of truth for the 
 The same trap in the other direction: a bilingual block shaped as `{ ar: {...}, en: {...} }`
 looks like Arabic-only to any check that counts `en:` per line. `/platform` is that shape
 and is fully bilingual. Judge these by reading the block, not by counting keys.
+
+## Arabic resolved before any locale exists
+
+`node scripts/i18n/module-scope-arabic.mjs` finds module-scope blocks that carry Arabic and
+have no English beside them, split into chrome (ours to fix) and record data (content, which
+is the battles decision). It exists because of `/audio`: the fallback library, the bundled
+assets and the choice labels were built once at module scope, so the page would have looked
+translated and stayed Arabic however many strings moved into the catalogue.
+
+Read its header before using it. Three of its rules came from getting them wrong: a
+`{ ar: {...}, en: {...} }` block is bilingual and looks untranslated to any per-line count
+(that mistake produced a 327 where the truth was 299); English stored as `titleEn` is
+invisible to it, so finished files still appear; and Arabic used as input to parsing, such
+as `ARABIC_DIGITS` or a keyword table, is not copy at all.
