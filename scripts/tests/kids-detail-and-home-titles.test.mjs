@@ -27,29 +27,46 @@ const KIDS_BUILDER = "src/features/kids/services/kids-detail-metadata.ts";
 const HOME_AR = "src/app/(ar)/page.tsx";
 const HOME_EN = "src/app/en/page.tsx";
 
-async function englishMetadataFor(pattern, params) {
-  const { englishRouteMetadata } = await import("../../src/lib/i18n/en-route.ts");
-  const generate = englishRouteMetadata({}, pattern);
-  return generate({ params: Promise.resolve(params) });
+async function resolved(pattern, params) {
+  const { resolveRouteTemplate } = await import("../../src/lib/i18n/route-template.ts");
+  return resolveRouteTemplate(pattern, params);
 }
 
-test("a route pattern never reaches the canonical: it is resolved against the params", async () => {
-  const kids = await englishMetadataFor("/kids/[slug]", { slug: "quiz-prophets" });
-  const kidsCanonical = String(kids.alternates?.canonical ?? "");
-  assert.ok(
-    kidsCanonical.endsWith("/en/kids/quiz-prophets"),
-    "the canonical must name the page that was asked for, not the pattern: " + kidsCanonical,
+test("a route pattern is resolved against the params, never emitted as the canonical", async () => {
+  assert.equal(
+    await resolved("/kids/[slug]", { slug: "quiz-prophets" }),
+    "/kids/quiz-prophets",
+    "the canonical must name the page that was asked for, not the pattern",
   );
+  assert.equal(
+    await resolved("/quran/[surah]/[ayah]", { surah: "2", ayah: "255" }),
+    "/quran/2/255",
+    "every segment of the pattern must be substituted",
+  );
+  assert.equal(
+    await resolved("/kids/[...slug]", { slug: ["stories", "one"] }),
+    "/kids/stories/one",
+    "a catch-all segment arrives as an array and must rejoin into a path",
+  );
+  assert.equal(await resolved("/", {}), "/", "a pattern with no segment must pass through");
   assert.ok(
-    !kidsCanonical.includes("["),
-    "a canonical carrying a literal bracket is one address for every slug: " + kidsCanonical,
+    !(await resolved("/kids/[slug]", { slug: "x" })).includes("["),
+    "a canonical carrying a literal bracket is one address for every slug",
   );
 
-  const ayah = await englishMetadataFor("/quran/[surah]/[ayah]", { surah: "2", ayah: "255" });
-  const ayahCanonical = String(ayah.alternates?.canonical ?? "");
-  assert.ok(
-    ayahCanonical.endsWith("/en/quran/2/255"),
-    "every segment of the pattern must be substituted: " + ayahCanonical,
+  // And the mirror helper has to use it on the pattern it was handed, or the fix never reaches
+  // a page. Checked here rather than by importing en-route, which imports through the app's
+  // path alias and does not load under plain node.
+  const enRoute = read("src/lib/i18n/en-route.ts");
+  assert.match(
+    enRoute,
+    /const resolvedPath = resolveRouteTemplate\(fallbackPath,/,
+    "englishRouteMetadata must resolve the fallback pattern against the request",
+  );
+  assert.match(
+    enRoute,
+    /withEnglishCanonical\([\s\S]*?resolvedPath\);/,
+    "the resolved path must be what becomes the canonical",
   );
 });
 
