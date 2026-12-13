@@ -1225,6 +1225,21 @@ footer {
   color: rgba(246, 240, 229, 0.9);
 }
 
+/* A badge over a thumbnail: the scrim is the whole point.
+   These pills sit on video artwork whose brightness we do not control, so the fill has to
+   guarantee a dark surface and the ink has to be the gold the badge was designed with. The
+   paper retheme remaps text-brand-gold to the deep gold rgb(110,85,26) inside #main-content,
+   which is right on paper and wrong on a scrim: deep gold measures 2.98:1 on black and 1.47:1
+   on the 75% scrim over a white thumbnail, so the badge failed at the one job the pill has.
+   Measured with the light brand gold rgb(199,168,107): 4.56:1 at 75% over a pure white
+   thumbnail, 7.17:1 over mid grey, 9.24:1 over black. The 85% scrim raises the worst case to
+   6.66:1, which is why the fill is 85% rather than 75% - 4.56 is inside the 0.4 the sweep's two
+   instruments disagree by, and a badge that clears the floor by 0.06 is a coin toss. */
+.media-badge-scrim {
+  background-color: rgba(0, 0, 0, 0.85);
+  color: #c7a86b;
+}
+
 /* The game tile's category chip. It sits on the game art under a white/90
    pill, and it inherited the kids room's teal (#1f7a63) from text-brand-emerald.
    Measured on the preview at 390 against the pills the sweep actually sampled:

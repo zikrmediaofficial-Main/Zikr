@@ -313,7 +313,7 @@ export default function KidsPage() {
                         {item.thumbnailUrl ? (
                           <Image src={item.thumbnailUrl} alt={item.title} fill unoptimized sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw" className="object-cover" />
                         ) : <div className="grid h-full place-items-center text-4xl" aria-hidden="true">📖</div>}
-                        <span className="absolute bottom-3 start-3 rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-brand-gold">
+                        <span className="media-badge-scrim absolute bottom-3 start-3 rounded-full px-3 py-1 text-xs font-bold">
                           {t(isEnglish ? "en" : "ar", "kids.page.kids-story")}
                         </span>
                       </div>
