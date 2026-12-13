@@ -82,6 +82,8 @@ import {
 } from "../../src/features/videos/providers/ai-visual-policy";
 import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
 import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
+import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
+import { PNG } from "pngjs";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -4016,6 +4018,52 @@ async function findSocialQueueByAutomationKey(key: string, signal?: AbortSignal)
   return rows?.[0] ?? null;
 }
 
+/**
+ * A caption that renders as empty boxes must not reach a publish queue.
+ *
+ * The font fix stops a render that asks for a family the fonts directory does not have, but it
+ * cannot see the case where the family is present and the *substitution* already happened: three
+ * videos shipped with notdef boxes while every render exited 0. So the publish decision reads a
+ * frame and asks the poster gate, which is a pure function over a grayscale buffer.
+ *
+ * This runs at the point the row would be queued, not in CI, so a bad render stops here rather
+ * than being caught after it has gone out. A failure is recorded on the row with the numbers that
+ * caused it, because "tofu" without the score is a verdict nobody can check.
+ */
+async function assertCaptionsRenderAsText(videoUrl: string, signal?: AbortSignal): Promise<void> {
+  const framePath = path.join(tmpdir(), `caption-gate-${process.pid}-${Date.now()}.png`);
+  try {
+    await execFileAsync("ffmpeg", [
+      "-y", "-loglevel", "error",
+      "-ss", "3",
+      "-i", videoUrl,
+      "-frames:v", "1",
+      "-vf", "scale=iw:ih",
+      framePath,
+    ], { signal, timeout: 60_000 });
+    const png = PNG.sync.read(await readFile(framePath));
+    const gray = new Uint8Array(png.width * png.height);
+    for (let index = 0; index < gray.length; index += 1) {
+      const offset = index * 4;
+      const r = png.data[offset] ?? 0;
+      const g = png.data[offset + 1] ?? 0;
+      const b = png.data[offset + 2] ?? 0;
+      // Rec. 601 luma, which is what the gate was calibrated on.
+      gray[index] = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+    }
+    const report = scorePosterGlyphs({ width: png.width, height: png.height, gray });
+    if (report.tofu) {
+      throw new Error(
+        "Caption glyph gate: the rendered frame draws substituted boxes rather than letters " +
+        `(boxRow ${report.boxRow}, lineShare ${report.lineShare.toFixed(2)}, boxGlyphs ${report.boxGlyphs}). ` +
+        "Nothing was queued for publishing.",
+      );
+    }
+  } finally {
+    await rm(framePath, { force: true }).catch(() => {});
+  }
+}
+
 async function queueSocialItems(request: GeneratedRequest, videoUrl: string, signal?: AbortSignal): Promise<"queued" | "not_required"> {
   const adminRequest = <T>(path: string, init?: RequestInit) => {
     throwIfVideoLeaseAborted(signal);
@@ -4051,6 +4099,9 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     console.log(`[template-video] Social publishing skipped for test request ${request.id}`);
     return "not_required";
   }
+  // Before anything is queued: does the frame actually draw text? A render whose caption font was
+  // substituted draws boxes and exits 0, so this is the only place the mistake can still be stopped.
+  await assertCaptionsRenderAsText(videoUrl, signal);
   // Social must publish the media the public catalog actually shows. A request
   // rendered twice (retry or duplicate/purge recovery) mints a new Cloudinary
   // master while the already-published catalog row keeps the first one, and the
