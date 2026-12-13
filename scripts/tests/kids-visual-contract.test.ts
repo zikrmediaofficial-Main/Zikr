@@ -497,8 +497,8 @@ assert.match(
 );
 assert.match(
   quizRuntime,
-  /disabled=\{paused \|\| selected !== null \|\| hidden\}/,
-  "ZIKR Quiz options must appear disabled while paused"
+  /disabled=\{paused \|\| resolved \|\| hidden\}/,
+  "ZIKR Quiz options must appear disabled while paused and once the question is resolved"
 );
 assert.match(
   goodDeedsRuntime,
