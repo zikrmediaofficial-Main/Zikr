@@ -68,8 +68,8 @@
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
   },
   "/kids/games": {
-    "budget": 8,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "budget": 7,
+    "reason": "seven single Arabic letters, which are the letter game itself; the rest of the page chrome is English. Measured on /en"
   },
   "/kids/parent-dashboard": {
     "budget": 52,
