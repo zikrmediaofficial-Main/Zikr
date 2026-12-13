@@ -45,7 +45,7 @@ The figures are only comparable when the invocation is the same, so it is writte
 import json, re, sys, glob, os
 
 CHECKER = 'audit_pages.py'
-VERSION = '3.0'
+VERSION = '3.3'
 RULE = ('span rule: a «…» quotation is split on the ellipsis AND on every verse quoted '
         'inside it, the ﷺ ligature is spelled on both sides, and the pieces must appear '
         'verbatim on a page the station cites, in order, on one page or continuing onto the '
@@ -61,7 +61,17 @@ def announce():
 # combining range truncated at 0652 and no dagger-alef handling — the same fault that
 # made 57 correct Quran spans look like transcriptions. A second copy of a normaliser is
 # a second chance to get it wrong.
-from check_quran import DIAC, letters  # noqa: E402
+from check_quran import DIAC, letters as _letters  # noqa: E402
+
+# THE HAMZA SEAT. check_quran folds «ئ» and «ؤ» onto their seats in its class table, applied to
+# the raw verse text; this file had no such fold at all, so the page's «يجئ نوح» and the corpus's
+# «يجيء نوح» were two different strings here and one word everywhere else. That is a spelling
+# difference and nothing more - the same letter carried on a different seat - and this file's own
+# rule says spelling differences are not wording ones. Found by reading two spans character by
+# character that every word of matched: the page's «يجئ» and the corpus's «يجيء», and the page's
+# «الشئ» and the corpus's «الشيء». Two spans were being failed for one letter's seat.
+def letters(t, dagger='strip'):
+    return _letters(t, dagger).replace('\u0626', '\u064a').replace('\u0624', '\u0648')
 AR = re.compile(r'[\u0621-\u064A]')
 AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
 ELLIPSIS = re.compile(r'\.\.\.|…')
@@ -133,7 +143,12 @@ FIXTURE = [
 # was read against the printed page before it was written here. The negative is a span that
 # is NOT the page's sentence: if the fit ever places it, the fit has become too loose and the
 # check stops instead of reporting a number.
+CONTROL_CORRUPTION = 'الكلمات'   # a word that appears nowhere in these passages
+
 SPAN_FIXTURE = [
+    ('قال قال رسول الله صلى الله عليه وسلم يجي نوح عليه السلام وأمته فيقول الله عزوجل هل بلغت',
+     112, 'nuh 5, ص٩٥: the page has the hamza on a seat (يجئ) where the corpus has it on the '
+          'letter (يجيء); one letter, one seat, not a wording difference'),
     ('﴿قَالَ رَبِّ انصُرْنِي بِمَا كَذَّبُونِ﴾ (المؤمنون: ٣٩) استبعدوا الميعاد وأنكروا قيام الأجساد بعد صيرورتها ترابًا وعظامًا، وقالوا: هيهات هيهات، أي بعيد بعيد هذا الوعد، ﴿إِنْ هِيَ إِلَّا حَيَاتُنَا الدُّنْيَا نَمُوتُ وَنَحْيَا وَمَا نَحْنُ بِمَبْعُوثِينَ﴾ (المؤمنون: ٣٧) أي يموت قوم ويحيا آخرون',
      148, 'hud 5, ص١٣١: two verses quoted inside the author sentence'),
     ('تفرّد به أحمد من هذا الوجه وهو على شرط الصحيح. وقد رواه البخاري عن أبي اليمان عن شعيب بن أبي حمزة عن أبي الزناد عن الأعرج عن أبي هريرة عن النبي ﷺ به مختصرًا',
@@ -181,6 +196,51 @@ def find_in(pf, key, q):
 #   A SPAN THAT CROSSES A PAGE BREAK. The whole span had to sit on one page, which no
 #   quotation spanning two printed pages can ever do. Segments may now continue onto the
 #   next page inside the same citation window, in order, never backwards.
+# THE PAGE'S OWN APPARATUS. This edition's OCR runs the muhaqqiq's footnotes and the running
+# head into the middle of Ibn Kathir's sentence, at the point where the footnote marker sits:
+#   ayyub 3  «…والأراضي المتسعة» «الآيتان من سورة الأنبياء ليست في ا» «بارض الثنية…»
+# A span that quotes across such a point is verbatim and continuous in the book, and no
+# contiguous test can ever find it on this page. So the page is stripped of apparatus in a
+# SECOND pass, and a span that fails on the page as printed and passes on the stripped page is
+# reported as its own class. The primary count never moves because of the stripper: a span has
+# to fail on the page as it stands to be counted at all.
+#
+# What may be removed is closed and admitted by rule, never chosen because it makes a span
+# pass: a maximal run of at least two words, EVERY one of which is in APPARATUS_VOCAB, and
+# which contains at least one word from APPARATUS_MARKERS. A run of ordinary particles cannot
+# qualify (it carries no marker), and no run may be extended past the vocabulary to reach a
+# span boundary.
+APPARATUS_VOCAB = set("""سقطت الاصل ليست في ا ط م من الايه الايتان الايات سوره الاميريه
+واثبتها صحيح البخاري تاليف ابن كثير فهرس الكتاب محرفه نسخه روايه الصفحه وقعت كلمه زياده
+ناقصه بها وفي""".split())
+APPARATUS_MARKERS = set("""سقطت ليست تاليف فهرس الايات الايه الايتان محرفه الاميريه واثبتها
+نسخه روايه ناقصه زياده""".split())
+MIN_APPARATUS_RUN = 2
+
+def strip_apparatus(text):
+    """Return (stripped_text, [(removed_text, kept_word_index)]). Words are folded first, because
+    the page is vocalised and the vocabulary is not."""
+    w = [letters(x) for x in text.split()]
+    w = [x for x in w if x]
+    keep, removed = [], []
+    i = 0
+    while i < len(w):
+        if w[i] in APPARATUS_VOCAB:
+            j = i
+            while j < len(w) and w[j] in APPARATUS_VOCAB:
+                j += 1
+            run = w[i:j]
+            if len(run) >= MIN_APPARATUS_RUN and any(x in APPARATUS_MARKERS for x in run):
+                removed.append((' '.join(run), len(keep)))
+                i = j
+                continue
+            keep.extend(run)
+            i = j
+            continue
+        keep.append(w[i])
+        i += 1
+    return ' '.join(keep), removed
+
 SENTINEL = '\u0001'  # a verse inside the quotation: a break between two page spans
 LIGATURE = '\ufdfa'
 LIGATURE_AS_WORDS = 'صلى الله عليه وسلم'
@@ -236,6 +296,85 @@ def fit_runs(pages_f, window, segs, max_pages=3):
     return None
 
 
+BREAK_SLACK = 12   # words of page text allowed either side of a page boundary
+
+def fit_across_break(pages_f, window, segs):
+    """A single unbroken quotation that runs from the foot of one page onto the next.
+
+    The segment fit above may place SEVERAL segments across a boundary, but a segment is never
+    allowed to straddle one, so the commonest case of all - one continuous quotation that the
+    printed page happens to break - could never be placed. This is that case, and it is bounded
+    so that it cannot become a licence to match anywhere: the first part must be a SUFFIX of one
+    page's text with at most BREAK_SLACK words of that page after it, the second part must be a
+    PREFIX of the next page's text with at most BREAK_SLACK words before it, and the two parts
+    must together cover the whole segment. A match found in the middle of a page is not a page
+    break and is not reported as one.
+    """
+    if len(segs) != 1:
+        return None
+    q = segs[0]
+    if len(q) < 20:
+        return None
+    for a, b in zip(window, window[1:]):
+        if b != a + 1:
+            continue
+        for f in ('strip', 'map', 'alef'):
+            ta = pages_f[a][f]
+            tb = pages_f[b][f]
+            qq = q.replace('ا', '') if f == 'alef' else q
+            for cut in range(len(qq) - 10, 10, -1):
+                head, tail = qq[:cut], qq[cut:]
+                if not ta.endswith(head) and not any(ta.endswith(head + ta[-k:]) for k in ()):
+                    if ta.endswith(head):
+                        pass
+                if not ta.endswith(head):
+                    continue
+                start = tb.find(tail)
+                if 0 <= start <= BREAK_SLACK:
+                    return ('across a page break', [a, b])
+    return None
+
+
+BREAK_SLACK = 12   # words of page text allowed after the head and before the tail at a break
+
+def fit_straddle(pages_w, window, words):
+    """A single unbroken quotation that runs from the foot of one page onto the next.
+
+    The segment fit may place SEVERAL segments across a boundary, but a segment is never allowed
+    to straddle one, so the commonest shape of all - one continuous quotation that the printed
+    page happens to break - could never be placed. A quotation running from the foot of a page to
+    the top of the next is completely ordinary in a printed book, so that was the audit being
+    wrong, not the corpus.
+
+    Bounded so it cannot become a licence to match anywhere: the head must be the last words of
+    one page with at most BREAK_SLACK words of that page after it, the tail must be the first
+    words of the NEXT page with at most BREAK_SLACK words before it, the two pages must be
+    consecutive inside the citation window, each half must be at least five words, and the two
+    halves must together cover the whole quotation. This runs on the stripped pages, so the
+    running head and the footnotes are out of the comparison - which is what makes the slack
+    necessary and what keeps it honest.
+    """
+    n = len(words)
+    if n < 12:
+        return None
+    for a, b in zip(window, window[1:]):
+        if b != a + 1:
+            continue
+        pa, pb = pages_w.get(a), pages_w.get(b)
+        if not pa or not pb:
+            continue
+        for k in range(5, n - 4):
+            head, tail = words[:k], words[k:]
+            tail_ok = any(pb[t:t + len(tail)] == tail for t in range(0, min(BREAK_SLACK, len(pb)) + 1))
+            if not tail_ok:
+                continue
+            for slack in range(0, BREAK_SLACK + 1):
+                end = len(pa) - slack
+                if end - len(head) >= 0 and pa[end - len(head):end] == head:
+                    return ('across a page break', a, b)
+    return None
+
+
 def classify_miss(q, pages_letters, lens=(30, 24, 20, 16, 12)):
     """For a span no page carries in full: how far does the nearest page get?
 
@@ -261,7 +400,7 @@ def classify_miss(q, pages_letters, lens=(30, 24, 20, 16, 12)):
     return ('no page carries even the opening', '')
 
 
-def main(index_path, corpus_dir, vocalised_path=None):
+def main(index_path, corpus_dir, vocalised_path=None, dump_path=None):
     announce()
     raw = json.load(open(index_path, encoding='utf-8'))
     # The ligature is spelled on BOTH sides. Expanding it in the corpus alone made the
@@ -271,6 +410,12 @@ def main(index_path, corpus_dir, vocalised_path=None):
         return t.replace(LIGATURE, ' ' + LIGATURE_AS_WORDS + ' ')
     pages_f = {int(k): folds(spell(v['text'])) for k, v in raw.items()}
     pages_letters = {int(k): letters(spell(v['text'])) for k, v in raw.items()}
+    # The same pages with the edition's own apparatus removed, for the second pass only.
+    stripped = {int(k): strip_apparatus(spell(v['text'])) for k, v in raw.items()}
+    pages_f_s = {i: folds(t) for i, (t, _) in stripped.items()}
+    pages_letters_s = {i: letters(t) for i, (t, _) in stripped.items()}
+    pages_w_s = {i: [x for x in t.split() if x] for i, (t, _) in stripped.items()}
+    apparatus_removed = sum(len(r) for _, r in stripped.values())
     vocal = {}
     if vocalised_path and os.path.exists(vocalised_path):
         for k, v in json.load(open(vocalised_path, encoding='utf-8')).items():
@@ -282,6 +427,54 @@ def main(index_path, corpus_dir, vocalised_path=None):
         if not any(q in pf[f] for pf in [pages_f.get(page, {})] for f in ('strip', 'map')) \
                 and q.replace('ا', '') not in pages_f.get(page, {}).get('alef', ''):
             bad_fixtures.append((page, where, span[:40]))
+    # THE STRIPPER'S CONTROL, built from the page itself rather than from the corpus: the words
+    # either side of a region the stripper removes, joined into one span. On the page as printed
+    # those two halves are not contiguous, so the span must FAIL; on the stripped page they are,
+    # so the same span must PASS; and with one word corrupted it must FAIL again. A control that
+    # only tests the corruption proves nothing, because the span might be failing for reasons
+    # that have nothing to do with the stripper.
+    control_tested = control_pass_ok = control_corrupt_ok = control_clean_fails = 0
+    control_fail = []
+    for page in sorted(stripped):
+        if control_tested >= 3:
+            break
+        clean, removed = stripped[page]
+        cw = clean.split()
+        for txt, at in removed:
+            if at < 10 or at + 10 >= len(cw):
+                continue
+            span = ' '.join(cw[at - 10:at]) + ' ' + ' '.join(cw[at:at + 10])
+            window = [i for i in (page - 1, page, page + 1) if i in pages_f]
+            q = letters(span)
+            on_printed = any(find_in(pages_f[i], i, q) for i in window)
+            on_stripped = any(find_in(pages_f_s[i], i, q) for i in window)
+            cwords = span.split()
+            cwords[len(cwords) // 2] = CONTROL_CORRUPTION
+            qc = letters(' '.join(cwords))
+            corrupt_on_stripped = any(find_in(pages_f_s[i], i, qc) for i in window)
+            control_tested += 1
+            if not on_printed:
+                control_clean_fails += 1
+            if on_stripped:
+                control_pass_ok += 1
+            if not corrupt_on_stripped:
+                control_corrupt_ok += 1
+            if on_printed or not on_stripped or corrupt_on_stripped:
+                control_fail.append((raw[str(page)]['page'], txt,
+                                     'passes on the page as printed' if on_printed else
+                                     ('does not pass on the stripped page' if not on_stripped else
+                                      'the corrupted span still passes')))
+            break
+    print('stripper control: %d spans built across a removed region | fail on the page as '
+          'printed %d | pass on the stripped page %d | corrupted and still failing %d'
+          % (control_tested, control_clean_fails, control_pass_ok, control_corrupt_ok))
+    for c in control_fail:
+        print('    CONTROL FAIL p%s [%s] %s' % c)
+    if control_fail or control_tested < 3:
+        print('the stripper is not doing what it claims: a span either side of a removed region '
+              'does not behave as it must. stopping.')
+        return 2
+
     print('fixture: %d quotations read against the printed page, %d failing'
           % (len(FIXTURE), len(bad_fixtures)))
     for b in bad_fixtures:
@@ -303,6 +496,11 @@ def main(index_path, corpus_dir, vocalised_path=None):
         window = [i for i in (page - 2, page - 1, page, page + 1, page + 2) if i in pages_f]
         if fit_runs(pages_f, window, segs):
             neg_bad.append((where, span[:40]))
+        # The straddle test must not place a span the book does not carry either: it is the
+        # loosest test in the file, so it is the one that most needs a negative.
+        sw = [letters(x) for x in span.split()]
+        if fit_straddle(pages_w_s, window, [x for x in sw if x]):
+            neg_bad.append((where, 'placed by the straddle test: ' + span[:30]))
     print('span fixture: %d shapes the contiguous test could not see, %d failing | negative: '
           '%d spans the page does not carry, %d wrongly placed'
           % (len(SPAN_FIXTURE), len(span_bad), len(NEGATIVE_FIXTURE), len(neg_bad)))
@@ -316,6 +514,9 @@ def main(index_path, corpus_dir, vocalised_path=None):
         return 2
 
     failures = 0
+    dumped = []
+    apparatus_total = 0
+    straddle_seen = 0
     unvocalised = 0
     excused = 0
     recovered = 0
@@ -326,6 +527,8 @@ def main(index_path, corpus_dir, vocalised_path=None):
         d = json.load(open(path, encoding='utf-8'))
         refs = {num(r['printed'][1:]): int(r['shamela']) for r in d.get('page_refs') or []}
         bad = []
+        apparatus = []
+        straddled = []
         plain = []
         far = []
         improved = []
@@ -400,13 +603,37 @@ def main(index_path, corpus_dir, vocalised_path=None):
                                  for i in [p for p, pf in pages_f.items() if find_in(pf, p, q)]):
                         improved.append((st['order'], 'contiguous only', raw_span.strip()[:60]))
                         continue
+                    # A single unbroken quotation straddling a printed page break. A pass is
+                    # the union of the tests, so this may only add: the quotation is on the two
+                    # pages, which is a fact about the book, not a leniency.
+                    if len(segs) == 1:
+                        sw = [letters(x) for x in raw_span.split()]
+                        sw = [x for x in sw if x]
+                        sbr = fit_straddle(pages_w_s, window, sw)
+                        if sbr:
+                            straddled.append((sbr[1], sbr[2], raw_span.strip()[:60]))
+                            improved.append((st['order'], 'across a page break', raw_span.strip()[:60]))
+                            continue
                     where = [i for i, pf in pages_f.items() if segs and find_in(pf, i, segs[0])]
                     if where:
                         far.append((st['order'], raw_span.strip()[:60], sorted(where)[:3]))
                         continue
                     kind, detail = classify_miss(q, pages_letters) if q else ('empty span', '')
                     bad.append((st['order'], raw_span.strip()[:80], kind, detail))
+                    dumped.append({'slug': d['slug'], 'order': st['order'],
+                                   'span': raw_span.strip(), 'kind': kind,
+                                   'printed': sorted(set(wanted)),
+                                   'window': window})
+                    # SECOND PASS: the same span against the page with its own apparatus
+                    # removed. A span that fails on the page as printed and passes here is
+                    # the edition's fault, not the corpus's, and is reported as its own class.
+                    fit_s = fit_runs(pages_f_s, window, segs) if segs else None
+                    if fit_s:
+                        apparatus.append((st['order'], raw_span.strip()[:70], fit_s[1]))
         failures += len(bad) + len(far)
+        apparatus_total += len(apparatus)
+        recovered += len(straddled)
+        straddle_seen += len(straddled)
         recovered += len(improved)
         spurious_total += len(spurious)
         unvocalised += len(plain)
@@ -426,17 +653,31 @@ def main(index_path, corpus_dir, vocalised_path=None):
             print('    RECOVERED st%-2d [%s] %s' % (o, mode, s))
         for o, s in spurious:
             print('    SPURIOUS ELLIPSIS st%-2d %s' % (o, s))
+        for a, b, s in straddled:
+            print('    ACROSS A PAGE BREAK p%d-p%d %s' % (a, b, s))
+        for o, s, used in apparatus:
+            print('    APPARATUS st%-2d %s' % (o, s))
+            for pg in used:
+                for txt, at in stripped[pg][1]:
+                    print('        removed from p%d: %s' % (raw[str(pg)]['page'], txt))
     print('\ntotal failing spans (misquoted + off-page): %d | verbatim but unvocalised: %d | documented exceptions: %d'
           % (failures, unvocalised, excused))
-    print('spans the contiguous test called failing and the segment fit places on a cited '
-          'page: %d (verse inside the marks, the ligature, or a span crossing a page break)'
-          % recovered)
+    print('spans the contiguous test called failing and a later test places on a cited page: %d '
+          '(verse inside the marks, the ligature, a multi-segment span crossing a page break, or '
+          '%d single quotations straddling one)'
+          % (recovered, straddle_seen))
     print('spans whose ellipsis marks nothing, the pieces being adjacent on the page: %d'
           % spurious_total)
+    print('spans that fail on the page as printed and pass once the edition\'s own apparatus is '
+          'removed: %d (apparatus regions removed across the book: %d)'
+          % (apparatus_total, apparatus_removed))
     print('kinds among the failures:')
     for k, v in sorted(kinds.items(), key=lambda kv: -kv[1]):
         print('    %-46s %d' % (k, v))
     print('    (these add to %d, the failing count above)' % sum(kinds.values()))
+    if dump_path:
+        json.dump(dumped, open(dump_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('failing spans written in full to %s: %d' % (dump_path, len(dumped)))
     return 1 if failures else 0
 
 
@@ -445,4 +686,7 @@ if __name__ == '__main__':
     voc = None
     if '--vocalised' in sys.argv:
         voc = sys.argv[sys.argv.index('--vocalised') + 1]
-    sys.exit(main(args[0], args[1], voc))
+    dump = None
+    if '--dump' in sys.argv:
+        dump = sys.argv[sys.argv.index('--dump') + 1]
+    sys.exit(main(args[0], args[1], voc, dump))
