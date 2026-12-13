@@ -72,6 +72,50 @@
         "expectedTitleAr": "دليل مواضع القراءة في القرآن",
         "contentEn": "Where to read: Yusuf 4-101. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
       }
+    ],
+    "lut": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Lot's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Lot was sent to a people known for indecency, for cutting the road and for refusing advice. He called them to purity and away from aggression."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "The harm from his people grew severe. The angels came and saved Lot and his household except his wife, and God destroyed the unjust town with stones marked for it."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Protecting what is natural; rejecting aggression; refusing to justify corruption because it is the custom; and keeping courtesy and mercy in how you speak. Quranic references in brief: Hud, al-Hijr, al-Ankabut and al-Naml."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: al-A'raf 80-84; Hud 77-83; al-Shu'ara 160-175. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
+    ],
+    "isa": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Jesus's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Jesus was born of the Virgin Mary without a father, a sign of God's power. He spoke in the cradle and called the Children of Israel to worship God."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "God supported him with clear signs and with the Holy Spirit, and miracles took place at his hands by God's leave. God raised him to Himself; he was not crucified, contrary to what the people of falsehood claimed."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "God is far above any partner or child; mercy and truth belong together; and a miracle does not make the one who performs it a god. Quranic references in brief: Maryam, Al Imran, al-Nisa and al-Ma'idah."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: Al Imran 45-59; al-Ma'idah 110-120; Maryam 16-36; al-Zukhruf 57-65. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
     ]
   },
   "shared": [
