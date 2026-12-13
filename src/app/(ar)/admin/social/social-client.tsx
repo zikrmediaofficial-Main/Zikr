@@ -12,6 +12,7 @@ import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-g
 import { ConnectionCard } from "@/features/admin/components/connection-card";
 import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminTable } from "@/features/admin/components/ui/admin-table";
+import { AdminPanelBoundary } from "@/features/admin/components/ui/admin-panel-boundary";
 import { PlatformStateStrip, type PlatformStateEntry } from "@/features/admin/components/platform-state-strip";
 import { DeletePostDialog, type DeleteOption } from "@/features/admin/components/delete-post-dialog";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
@@ -1694,6 +1695,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       )}
 
       {activeView === "analytics" && (
+        <AdminPanelBoundary title="التحليلات">
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h2 className="text-xl font-bold text-brand-gold">تحليلات كل منصة على حدة</h2><p className="text-xs text-brand-cream/45">بيانات من مصادر المنصات الرسمية؛ الأرقام غير المتاحة لا تُعرض كأصفار.</p></div>
@@ -1772,6 +1774,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             </>
           ) : <Card><p className="text-sm text-brand-cream/50">لا تتوفر بيانات التحليلات حاليًا.</p></Card>}
         </section>
+        </AdminPanelBoundary>
       )}
       {activeView === "publishing" && (
       <div className="space-y-4">
