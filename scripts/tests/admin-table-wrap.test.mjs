@@ -9,34 +9,55 @@ const table = readFileSync(
   "utf8",
 );
 
-test("a prose cell wraps and a machine cell truncates, and the split is in the type", () => {
-  // The rule that decided both cases at once is what broke `social.publish_now` into
-  // `social.pu blish_now`. A prose cell wraps; a machine value truncates and keeps its whole
-  // value in a title. The column type makes the title mandatory, so a truncated value is never
-  // a value nobody can get back.
+test("the default hides nothing, and truncation is opt-in with the full value in a title", () => {
+  // The primitive used to truncate every machine-value cell at a fixed 10rem, which meant a new
+  // table started out hiding part of its identifiers and was only fixed if somebody looked at the
+  // render. `admin_secret_expor…` identifies nothing. The default is now that a kept value takes
+  // its own width and the table scrolls; hiding is opt-in, and the type makes the title mandatory
+  // so a truncated cell always carries the value it cut.
   assert.match(
     table,
-    /\{ break\?: "wrap" \}[\s\S]{0,120}\{ break: "keep" \}/,
-    "the column type splits a prose cell from a machine value",
+    /break\?: "wrap"; truncate\?: false; title\?: never/,
+    "a prose cell cannot opt into truncation or a title",
   );
   assert.match(
     table,
-    /truncates \? "" : "\[overflow-wrap:anywhere\]"/,
+    /break: "keep"; truncate\?: false; title\?: never/,
+    "a kept value does not truncate unless it says so",
+  );
+  assert.match(
+    table,
+    /\{ break: "keep"; truncate: true; title: \(row: T\) => string \}/,
+    "truncation requires the full value in a title",
+  );
+  assert.match(
+    table,
+    /const truncates = keeps && column\.truncate === true;/,
+    "the cell truncates only where the column opted in",
+  );
+  assert.match(
+    table,
+    /title=\{truncates \? column\.title\(row\) : undefined\}/,
+    "the opted-in cell carries its title",
+  );
+  assert.match(
+    table,
+    /truncates \? "w-\[10rem\] max-w-full truncate" : "whitespace-nowrap"/,
+    "a kept value stays on one line at its own width; only the opted-in cell gets a fixed width",
+  );
+  assert.match(
+    table,
+    /keeps \? "" : "\[overflow-wrap:anywhere\]"/,
     "only a wrapping cell carries overflow-wrap:anywhere",
   );
   assert.match(
     table,
-    /truncates \? \([\s\S]{0,1200}<bdi>/,
+    /keeps \? \([\s\S]{0,1400}<bdi>/,
     "a machine value is bidi isolated so its own start is what stays visible",
-  );
-  assert.match(
-    table,
-    /truncate text-start/,
-    "a machine value truncates with an ellipsis at its own end",
   );
 });
 
-test("no screen keeps a value on one line while hiding it", () => {
+test("no screen opts into truncation without a title", () => {
   const roots = ["src/app/(ar)/admin", "src/features/admin"];
   const offenders = [];
   const walk = (dir) => {
@@ -47,13 +68,15 @@ test("no screen keeps a value on one line while hiding it", () => {
         continue;
       }
       if (!/\.tsx?$/.test(path)) continue;
-      const source = readFileSync(path, "utf8");
-      if (!source.includes('break: "keep"')) continue;
       if (path.endsWith("admin-table.tsx")) continue; // the primitive declares the rule
-      // Each truncated column is a block; it must carry a title in the same block.
-      // A kept value is never broken and never hidden, so there is nothing to give back.
+      const source = readFileSync(path, "utf8");
+      // Every `truncate: true` has to be followed by a title before the column block closes.
+      for (const match of source.matchAll(/truncate: true/g)) {
+        const window = source.slice(match.index, match.index + 600);
+        if (!/title:/.test(window)) offenders.push(path);
+      }
     }
   };
   for (const root of roots) walk(root);
-  assert.deepEqual(offenders, [], "kept without a value: " + offenders.join(", "));
+  assert.deepEqual(offenders, [], "truncates without a title: " + offenders.join(", "));
 });

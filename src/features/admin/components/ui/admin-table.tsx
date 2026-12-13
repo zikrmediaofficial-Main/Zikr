@@ -17,15 +17,24 @@ type AdminColumnBase<T> = {
  * fixture set that carries a long value in every column that can hold one, because a short value
  * and an empty one both pass a layout that a real slug breaks.
  *
- * A cell that holds a machine value does not: a slug, a permission, an id, a request id. Breaking
- * `social.publish_now` at an arbitrary character gives `social.pu blish_now`, which a reader
- * cannot recognise. So a machine value is `break: "keep"`: it stays on one line, keeps the
- * column at its full width, and takes its share of the table's sideways scroll instead.
+ * A cell that holds a machine value does not break: a slug, a permission, an id, a path. Breaking
+ * `social.publish_now` at an arbitrary character gives `social.pu blish_now`, which a reader cannot
+ * recognise. So a machine value is `break: "keep"`: it stays on one line, the column takes the
+ * value's own width, and the table scrolls sideways rather than hiding anything.
+ *
+ * Hiding a value is a separate decision and it costs the information: `admin_secret_expor…`
+ * identifies nothing, and this primitive used to do that by default, which meant every new table
+ * started out truncating and was only fixed if somebody looked at the render. So the default is
+ * now that nothing is hidden, and truncation is opt-in, fixed-width and impossible to do silently:
+ * `truncate: true` requires a `title` that returns the full value, so a narrow column still lets a
+ * reader recover what it cut. A column that is too wide costs space; a column that truncates costs
+ * the answer.
  */
 export type AdminColumn<T> = AdminColumnBase<T> &
   (
-    | { break?: "wrap" }
-    | { break: "keep" }
+    | { break?: "wrap"; truncate?: false; title?: never }
+    | { break: "keep"; truncate?: false; title?: never }
+    | { break: "keep"; truncate: true; title: (row: T) => string }
   );
 
 /**
@@ -91,19 +100,25 @@ export function AdminTable<T>({
           {rows.map((row) => (
             <tr key={getRowKey(row)} className="border-b border-brand-gold/5 last:border-0 hover:bg-brand-gold/5">
               {columns.map((column) => {
-                const truncates = column.break === "keep";
+                const keeps = column.break === "keep";
+                const truncates = keeps && column.truncate === true;
                 return (
                   <td
                     key={column.key}
-                    className={`px-2 ${dense ? "py-1.5" : "py-2.5"} align-top text-brand-cream/75 ${truncates ? "" : "[overflow-wrap:anywhere]"} ${column.align === "end" ? "text-end" : "text-start"} ${column.className ?? ""}`}
+                    className={`px-2 ${dense ? "py-1.5" : "py-2.5"} align-top text-brand-cream/75 ${keeps ? "" : "[overflow-wrap:anywhere]"} ${column.align === "end" ? "text-end" : "text-start"} ${column.className ?? ""}`}
                   >
-                    {truncates ? (
-                      // A machine value stays whole and takes its share of the sideways scroll: a
-                      // slug, a permission or an id broken anywhere is unreadable, and in an RTL
-                      // block an ellipsis lands at the wrong end of a Latin string.
+                    {keeps ? (
+                      // A machine value stays whole: a slug, a permission or an id broken anywhere
+                      // is unreadable. By default it keeps its own width and the table scrolls; a
+                      // column that opts into truncation gets a fixed width, an ellipsis and the
+                      // full value in a title, so what it cuts can still be read off the row.
                       // bdi gives a Latin machine value its own direction context, so the ellipsis
                       // lands at the value's own end instead of being decided by the RTL table.
-                      <span dir="ltr" className="block w-[10rem] max-w-full truncate text-start">
+                      <span
+                        dir="ltr"
+                        title={truncates ? column.title(row) : undefined}
+                        className={`block text-start ${truncates ? "w-[10rem] max-w-full truncate" : "whitespace-nowrap"}`}
+                      >
                         <bdi>{column.render(row)}</bdi>
                       </span>
                     ) : (
