@@ -487,7 +487,6 @@ export const messages = {
   "lessons.page.soon": { ar: "هننشر أول درس قريب", en: "The first lesson is coming soon" },
   "favorites.page.title": { ar: "المفضلة", en: "Favourites" },
   "favorites.page.intro": { ar: "جميع العناصر التي قمت بحفظها من القرآن والأحاديث والقصص", en: "Everything you have saved from the Quran, the hadith and the stories." },
-  "offline-library.page.title": { ar: "مكتبة ذِكر الكاملة دون إنترنت", en: "The whole ZIKR library, offline" },
   "features.quran.components.mushaf-reader.favourite-2": { ar: "☆ مفضلة", en: "☆ Favourite" },
 } as const satisfies Record<string, MessageEntry>;
 
