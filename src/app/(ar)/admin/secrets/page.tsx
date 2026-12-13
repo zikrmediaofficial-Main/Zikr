@@ -56,7 +56,7 @@ export default async function AdminSecretsPage({
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-3">
-        <p className="text-xs tracking-[0.2em] text-brand-cream/30">إعدادات الإدارة</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">إعدادات الإدارة</p>
         <h1 className="text-3xl font-bold text-brand-gold">متغيرات التشغيل والأسرار</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/60">
           كل متغير يقرأه التطبيق، في مكان واحد. القيم تُحفظ مشفرة بمفتاح AES-256-GCM موجود في بيئة الاستضافة وليس في

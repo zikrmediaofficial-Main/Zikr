@@ -57,6 +57,23 @@ const WIDTH = Number(arg("width", "390"));
 const SLICE = Number(arg("slice", "900"));
 const MIN_ELEMENTS = Number(arg("min-elements", process.env.SWEEP_MIN_ELEMENTS ?? "5"));
 
+// Extra request headers, `--header name:value`, repeatable or comma separated. The canonical
+// host answers a scripted client with a challenge page unless the request carries the header
+// the zone's custom ruleset skips on, so a sweep of production has to be able to send it.
+const HEADERS = (() => {
+  const out = {};
+  const raw = [];
+  for (let i = 0; i < process.argv.length; i += 1) {
+    if (process.argv[i] === "--header" && process.argv[i + 1]) raw.push(process.argv[i + 1]);
+  }
+  if (process.env.SWEEP_HEADERS) raw.push(...process.env.SWEEP_HEADERS.split(","));
+  for (const item of raw) {
+    const at = item.indexOf(":");
+    if (at > 0) out[item.slice(0, at).trim()] = item.slice(at + 1).trim();
+  }
+  return out;
+})();
+
 // One sweep per host at a time. On 2026-12-12 a deploy sweep and a baseline sweep ran against the
 // same hostname at the same moment while we were diagnosing self-inflicted load; that is exactly
 // the load. A lock file named for the host makes the second one wait instead of adding to it.
@@ -196,8 +213,17 @@ process.on("SIGINT", () => { releaseLock(); process.exit(130); });
 const browser = await chromium.launch();
 // axe-core refuses a page created straight off the browser, and a context is what a session
 // cookie needs anyway, so the sweep opens one context and one page inside it.
-const context = await browser.newContext({ viewport: { width: WIDTH, height: SLICE }, deviceScaleFactor: 1 });
-const page = await context.newPage();
+const context = await browser.newContext({
+  viewport: { width: WIDTH, height: SLICE },
+  deviceScaleFactor: 1,
+  ...(Object.keys(HEADERS).length ? { extraHTTPHeaders: HEADERS } : {}),
+});
+let page = await context.newPage();
+const ATTEMPTS = 4;
+const SLOW_ATTEMPTS = 2;
+const SLOW_FAILURE_MS = 20_000;
+const PAGE_BUDGET_MS = 90_000;
+const RETRY_BACKOFF_MS = 1_000;
 const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
 let measured = 0;
@@ -267,6 +293,15 @@ for (const path of PAGES) {
     // Client-rendered sections (the video grid) mount after load. Not networkidle: a page holding
     // one analytics connection open makes that wait its full thirty-second timeout.
     await page.waitForLoadState("domcontentloaded").catch(() => {});
+    // Sections marked .cv-auto carry content-visibility: auto, so the browser skips rendering them
+    // until they approach the viewport. A measurement taken through a scroll can therefore catch a
+    // section unrendered: its text reports the colour of whatever is behind it, which reads as a
+    // 1.04:1 failure on text that is perfectly legible on the live page (the homepage heading read
+    // rgb(116,85,26) on white at 6.87:1 when asked directly, and 1.04:1 in the sweep). It also
+    // makes the element count move between runs, which is the 8-and-13 swing on identical bytes.
+    // The reader still gets the optimisation; the instrument renders everything, once, before it
+    // counts anything.
+    await page.addStyleTag({ content: '.cv-auto, [style*="content-visibility"] { content-visibility: visible !important; }' }).catch(() => {});
     await page.waitForTimeout(400);
     // Lazy sections only mount once they are near the viewport, so walk the page down and back
     // before deciding nothing rendered.
@@ -292,9 +327,17 @@ for (const path of PAGES) {
     }
     return stamped;
   };
+  const pageStartedAt = Date.now();
+  const isSlowFailure = (error) => {
+    const message = String(error?.message ?? "");
+    return /timeout/i.test(message) || Date.now() - pageStartedAt > SLOW_FAILURE_MS;
+  };
   let stamped;
   let lastError = null;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+    // The whole point of the retries is a page that might come back; a page that has already
+    // spent the budget is not going to. Stop and record it.
+    if (attempt > 1 && Date.now() - pageStartedAt > PAGE_BUDGET_MS) break;
     try {
       stamped = await loadPage();
       lastError = null;
@@ -304,10 +347,20 @@ for (const path of PAGES) {
       // A refusal is not a flake: retrying a 429 three times is how a sweep becomes the load
       // that produced the 429. One attempt, then it is recorded as refused.
       if (error.refused) break;
-      if (attempt === 3) break;
-      console.warn(`[contrast] ${path}: ${error.message}; settling the page and retrying (${attempt} of 2 retries)`);
-      await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
-      await page.waitForTimeout(800);
+      if (attempt === ATTEMPTS) break;
+      // A slow timeout is not the same failure as a fast connection error. Four attempts is
+      // right for a socket that dropped immediately; on a page that burns its whole navigation
+      // timeout, four attempts turned one unreadable page into seven minutes of a deploy step
+      // on 2026-12-12. Slow failures get two attempts, and the wall clock is bounded below.
+      if (isSlowFailure(error) && attempt >= SLOW_ATTEMPTS) break;
+      // A fresh page in a fresh context is a fresh connection: reusing the one that just failed
+      // keeps whatever the edge did to it, which is what turned one bad socket into a rolled-back
+      // deploy. Backoff doubles, so a busy edge gets a moment before the next attempt.
+      console.warn(`[contrast] ${path}: ${error.message}; retrying on a fresh connection (${attempt} of ${ATTEMPTS - 1} retries)`);
+      const delay = RETRY_BACKOFF_MS * 2 ** (attempt - 1);
+      await page.waitForTimeout(delay);
+      await page.close().catch(() => {});
+      page = await context.newPage();
     }
   }
   if (!stamped) {
@@ -324,7 +377,7 @@ for (const path of PAGES) {
     console.warn(
       lastError?.refused
         ? `[contrast] ${path}: refused by the host (${reason}); not measured`
-        : `[contrast] ${path}: unmeasured after three attempts (${reason})`,
+        : `[contrast] ${path}: unmeasured after ${ATTEMPTS} attempts on fresh connections (${reason})`,
     );
     continue;
   }

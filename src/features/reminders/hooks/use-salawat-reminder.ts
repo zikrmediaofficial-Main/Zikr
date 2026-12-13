@@ -18,6 +18,7 @@ import {
   normalizeSalawatSettings,
 } from "@/features/reminders/services/reminder-settings";
 import type { SalawatInterval, QuietHours, SalawatSettings } from "@/features/reminders/services/reminder-settings";
+import { fetchBackgroundReminderSettings } from "@/features/reminders/services/reminder-background-settings";
 
 const SETTINGS_KEY = "zikr_salawat_settings";
 const SETTINGS_UPDATED_EVENT = "zikr:salawat-settings-updated";
@@ -171,10 +172,8 @@ export function useSalawatReminder(
     void getAuthenticatedSession().then(async session => {
       if (cancelled || !session?.user) return;
       try {
-        const response = await fetch("/api/reminders/background", { cache: "no-store" });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (cancelled) return;
+        const data = await fetchBackgroundReminderSettings();
+        if (!data || cancelled) return;
         void syncBackgroundReminderTimeZone({
           userId: session.user.id,
           serverTimeZone: data.timezone,

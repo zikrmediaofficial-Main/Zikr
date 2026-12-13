@@ -17,6 +17,15 @@ import { ProfileLocalSettings } from "@/features/profile/components/profile-loca
 import { getRecitersFromDb } from "@/features/quran/services/quran-server";
 import { getCurrentReminderPreferences } from "@/features/reminders/services/reminder-preferences";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { getRequestLocale } from "@/lib/i18n/server";
+import { loginHrefFor } from "@/lib/auth/login-path";
+
+// رموز الأخطاء تصل من البوابة في العنوان، وكانت تُعرض خامة كما هي. الرمز للدعم،
+// والجملة للمستخدم: «admin_permission_required» ليست رسالة.
+const PROFILE_ERRORS: Record<string, string> = {
+  admin_permission_required: "هذا الحساب لا يملك صلاحية دخول مركز الإدارة. إن كنت تعتقد أن هذا خطأ، فحدّث الصفحة أو تواصل مع مدير المنصة.",
+  admin_access_unavailable: "تعذّر التحقق من صلاحياتك في هذه اللحظة، ولم يتغيّر شيء في حسابك. أعد المحاولة بعد قليل.",
+};
 
 export const metadata: Metadata = pageMetadata({
   title: "الملف الشخصي",
@@ -77,7 +86,11 @@ export default async function ProfilePage({
     getCurrentReminderPreferences(),
   ]);
 
-  if (!data) redirect("/auth/login?next=/profile");
+  // Keep the reader's tree in `next`. A signed-out visitor on /en/profile used to be sent to
+  // /auth/login?next=/profile and landed back on the Arabic page after signing in.
+  if (!data) {
+    redirect(loginHrefFor("/profile", await getRequestLocale()));
+  }
 
   const { user, profile, assignedRole } = data;
   const availableReciters = reciters ?? [];
@@ -114,7 +127,7 @@ export default async function ProfilePage({
       )}
       {params.error && (
         <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-          {params.error}
+          {PROFILE_ERRORS[params.error] ?? params.error}
         </div>
       )}
 
@@ -392,7 +405,7 @@ export default async function ProfilePage({
         <h2 className="text-xl text-brand-gold">روابط سريعة</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { href: "/memorization", label: "خطط الحفظ" },
+            { href: "/wird/memorization", label: "خطط الحفظ" },
             { href: "/tasbeeh", label: "المسبحة الإلكترونية" },
             { href: "/prayer-times", label: "مواقيت الصلاة" },
             { href: "/competitions", label: "المسابقات" },

@@ -56,7 +56,7 @@ export default async function AdminHealthPage() {
   return (
     <Container className="py-10 space-y-6" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.18em] text-brand-cream/30">صحة النظام</p>
+        <p className="text-xs tracking-[0.18em] text-ink-faint">صحة النظام</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">صحة وتشغيل النظام</h1>
         <p className="mt-2 text-sm leading-7 text-brand-cream/50">فحص قاعدة البيانات والجداول وتوليد الفيديو ومهام النشر داخل الموقع وخارجه. تُنشأ مهام النشر بعد فحوص الجودة؛ التنفيذ الخارجي يعتمد أيضًا على إعداد GitHub واتصال القنوات وحدود المنصات.</p>
       </header>
@@ -91,24 +91,24 @@ export default async function AdminHealthPage() {
       )}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">محركات الفيديو</p>
+          <p className="text-xs text-ink-faint">محركات الفيديو</p>
           <p className="mt-1 text-sm font-bold text-brand-gold" dir="ltr">{activeVideoOrder}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">توليد الفيديو بمزودي الذكاء الاصطناعي</p>
+          <p className="text-xs text-ink-faint">توليد الفيديو بمزودي الذكاء الاصطناعي</p>
           <p className="mt-1 text-sm font-bold text-brand-cream/75">{aiEnabled === null ? "غير متاح — تعذر قراءة الإعداد" : aiEnabled ? "مفعل في عامل GitHub Actions" : "متوقف — القوالب المحلية فقط"}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">النشر داخل الموقع</p>
+          <p className="text-xs text-ink-faint">النشر داخل الموقع</p>
           <p className="mt-1 text-sm font-bold text-brand-cream/75">المحتوى المجدول يُنشر داخل صفحات ZIKR.</p>
-          <p className="mt-1 text-xs text-brand-cream/35">مسار منفصل عن النشر الاجتماعي الخارجي.</p>
+          <p className="mt-1 text-xs text-ink-faint">مسار منفصل عن النشر الاجتماعي الخارجي.</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">إدراج منشورات الفيديو في طابور النشر</p>
+          <p className="text-xs text-ink-faint">إدراج منشورات الفيديو في طابور النشر</p>
           <p className="mt-1 text-sm font-bold text-brand-cream/75">
             {socialAutoPublishEnabled === null ? "غير متاح — تعذر قراءة الإعداد" : socialAutoPublishEnabled ? "مفعّل — إنشاء مهام النشر بعد اجتياز فحوص الجودة الآلية" : "متوقف من إعدادات الإدارة"}
           </p>
-          <p className="mt-1 text-xs text-brand-cream/35">هذا إعداد إنشاء المهام؛ التنفيذ الخارجي يعتمد أيضًا على SOCIAL_PUBLISH_ENABLED في GitHub واعتماد OAuth وحدود مزودي الخدمة. لا تُطلب صلاحية حذف الفيديوهات.</p>
+          <p className="mt-1 text-xs text-ink-faint">هذا إعداد إنشاء المهام؛ التنفيذ الخارجي يعتمد أيضًا على SOCIAL_PUBLISH_ENABLED في GitHub واعتماد OAuth وحدود مزودي الخدمة. لا تُطلب صلاحية حذف الفيديوهات.</p>
         </div>
         <div className={`rounded-2xl border p-5 ${health.database === 'healthy' ? 'border-emerald-500/20 bg-emerald-500/5' : 'border-red-500/25 bg-red-500/10'}`}>
           <p className="text-xs text-brand-cream/40">قاعدة البيانات</p>
@@ -125,7 +125,7 @@ export default async function AdminHealthPage() {
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
           <p className="text-xs text-brand-cream/40">صوت القرآن</p>
           <p className="mt-2 text-xl font-bold text-brand-gold">{quranAudioCount === null ? "غير متاح" : quranAudioCount.toLocaleString("ar-EG-u-nu-latn")}</p>
-          <p className="mt-1 text-xs text-brand-cream/30">quran_audio</p>
+          <p className="mt-1 text-xs text-ink-faint">quran_audio</p>
         </div>
       </section>
 
@@ -161,7 +161,7 @@ export default async function AdminHealthPage() {
         {Object.entries(health.queues).filter(([key]) => key.startsWith("video")).map(([key, value]) => {
           const readable = health.queuesAvailable.video;
           return (
-            <div key={key} className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4"><p className="text-xs text-brand-cream/35">{STATE_LABELS[key] ?? key}</p><p className="mt-1 text-2xl font-bold text-brand-cream">{readable ? value : "غير متاح"}</p></div>
+            <div key={key} className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4"><p className="text-xs text-ink-faint">{STATE_LABELS[key] ?? key}</p><p className="mt-1 text-2xl font-bold text-brand-cream">{readable ? value : "غير متاح"}</p></div>
           );
         })}
       </section>
@@ -186,13 +186,13 @@ export default async function AdminHealthPage() {
                 {health.github.overall ?? "غير متاح"}
               </span>
             </div>
-            {health.github.commitSha && <p className="text-xs text-brand-cream/35" dir="ltr">Commit: {health.github.commitSha.slice(0, 12)}</p>}
+            {health.github.commitSha && <p className="text-xs text-ink-faint" dir="ltr">Commit: {health.github.commitSha.slice(0, 12)}</p>}
             <div className="grid gap-2 sm:grid-cols-2">
               {health.github.statuses.map((status, index) => (
                 <div key={status.context + index} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/10 p-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm text-brand-cream/75" dir="ltr">{status.context}</p>
-                    {status.description && <p className="mt-1 text-xs text-brand-cream/35">{status.description}</p>}
+                    {status.description && <p className="mt-1 text-xs text-ink-faint">{status.description}</p>}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <span className={status.state === "success" ? "text-xs font-bold text-emerald-300" : status.state === "failure" || status.state === "error" ? "text-xs font-bold text-red-300" : "text-xs font-bold text-amber-300"}>{status.state}</span>
@@ -220,7 +220,7 @@ export default async function AdminHealthPage() {
               <div key={run.name + run.createdAt + index} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/10 p-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-brand-cream/75">{run.name}</p>
-                  <p className="mt-1 text-xs text-brand-cream/35">{run.createdAt ? new Date(run.createdAt).toLocaleString("ar-EG-u-nu-latn") : "وقت غير متاح"}</p>
+                  <p className="mt-1 text-xs text-ink-faint">{run.createdAt ? new Date(run.createdAt).toLocaleString("ar-EG-u-nu-latn") : "وقت غير متاح"}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className={(run.conclusion ?? run.status) === "success" ? "text-xs font-bold text-emerald-300" : (run.conclusion ?? run.status) === "failure" ? "text-xs font-bold text-red-300" : "text-xs font-bold text-amber-300"}>{run.conclusion ?? run.status}</span>

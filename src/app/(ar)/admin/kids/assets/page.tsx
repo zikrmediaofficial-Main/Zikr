@@ -57,7 +57,7 @@ export default async function KidsAssetsPage() {
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/kids/games" className="text-xs text-brand-gold/60 hover:text-brand-gold">← سجل الألعاب</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">KIDS / ASSET GOVERNANCE</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">KIDS / ASSET GOVERNANCE</p>
         <h1 className="text-3xl font-bold text-brand-gold">أصول الألعاب والأطفال</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">هذه الشاشة لا تعتبر كل الوسائط العامة أصولًا للأطفال. يظهر الأصل عند تصنيفه صراحةً بنوع kids أو ببيانات metadata.scope أو metadata.section أو metadata.game_slug أو metadata.game_id. تعرض القائمة أحدث 300 أصل فقط؛ استخدم مكتبة الوسائط للبحث عن الأصول الأقدم.</p>
       </header>

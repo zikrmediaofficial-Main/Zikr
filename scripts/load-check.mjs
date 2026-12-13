@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 /**
  * Post-deploy load check: a real browser burst.
  *
@@ -48,7 +49,7 @@ const base = (
   args.find((arg) => arg.startsWith("http")) ??
   process.env.LOAD_CHECK_BASE_URL ??
   process.env.PRODUCTION_URL ??
-  "https://zikr.mediaofficial.workers.dev"
+  "https://zikrmediaofficial.dpdns.org"
 ).replace(/\/$/, "");
 
 const flag = (name, fallback) => {
@@ -200,10 +201,15 @@ async function openTab() {
   const cdp = await connect(target.webSocketDebuggerUrl);
   await cdp.send("Page.enable");
   await cdp.send("Network.enable");
+  // The canonical host sits behind the zone's bot rules, and a browser navigation cannot
+  // carry what ci-fetch-header.mjs adds to Node's fetch. Without the header here the rules
+  // challenge every page load, and the run measures the edge's interstitial instead of the
+  // Worker. The token is the same one the custom ruleset's skip rule matches.
+  const smokeToken = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
+  if (smokeToken) {
+    await cdp.send("Network.setExtraHTTPHeaders", { headers: { "x-zikr-ci-smoke": smokeToken } });
+  }
   await cdp.send("Emulation.setDeviceMetricsOverride", VIEWPORT);
-  // No header is injected: the burst measures the Worker's own hostname, where the edge
-  // guard's challenge ruleset is not applied. Every record is still classified below, so a
-  // challenge is reported as the edge's decision rather than the app's failure.
   return { cdp };
 }
 
@@ -322,6 +328,47 @@ async function apiProbe() {
   }
 }
 
+// The burst above measures the pages the asset layer answers. On 2026-12-12 that made this
+// check pass at a 23% failure rate: 950 requests in ten minutes came back as Cloudflare's
+// `error code: 1102`, the Worker exceeding its CPU limit, and every one of them was on a
+// detail route the burst never touches. Ten clean page loads were a check of the asset layer
+// wearing the name of a check of the deploy.
+//
+// These are Worker-rendered routes: each one invokes the script, reads the database and
+// renders. They are the routes that fail, so they are the routes to measure. A path that
+// stops existing answers 404, and that is a failure too, because the list has to be kept
+// current rather than quietly skipped.
+const DETAIL_ROUTES = [
+  "/hadith/bukhari/3649",
+  "/hadith/muslim/3510",
+  "/en/hadith/ibnmajah/3834",
+  "/en/dua/zikr-dua-quran-002201",
+];
+
+async function detailRouteResults() {
+  const results = [];
+  for (const path of DETAIL_ROUTES) {
+    const started = Date.now();
+    try {
+      const res = await fetch(`${base}${path}`, { redirect: "manual" });
+      const body = await res.text();
+      // 1102 arrives as 503 with a seventeen byte plain-text body, not as our error page, so
+      // it is named here rather than left to look like an application 5xx.
+      const resourceLimit = res.status === 503 && /error code: 1102/.test(body);
+      results.push({
+        path,
+        status: res.status,
+        ms: Date.now() - started,
+        resourceLimit,
+        body: resourceLimit ? "error code: 1102" : body.slice(0, 120),
+      });
+    } catch (error) {
+      results.push({ path, status: 0, ms: Date.now() - started, error: String(error).slice(0, 120) });
+    }
+  }
+  return results;
+}
+
 async function publicDomainProbe() {
   try {
     const res = await fetch(`${PUBLIC_DOMAIN}/api/health`, { redirect: "manual" });
@@ -338,7 +385,17 @@ try {
   await launchChrome();
   for (let index = 0; index < concurrency; index += 1) tabs.push(await openTab());
 
-  for (const route of routes) {
+  // The zone rate-limits page traffic per IP at 200 requests per 10 seconds, and a page
+  // load pulls its own assets, so a route costs roughly forty requests. Eleven routes back
+  // to back spend that budget and the later ones are refused by our own limiter: on
+  // eb4f40e, /quran/2 came back as the rate limiter's "Access denied" page while the nine
+  // before it passed. A rate-limit expression on this plan cannot reference a header, so
+  // the runner cannot be exempted; the check spaces itself instead, and each route lands
+  // in its own ten-second window.
+  const pauseBetweenRoutesMs = Number(flag("pause-between-routes", 12000));
+
+  for (const [routeIndex, route] of routes.entries()) {
+    if (routeIndex > 0 && pauseBetweenRoutesMs > 0) await sleep(pauseBetweenRoutesMs);
     const url = `${base}${route}`;
     const records = [];
     for (let round = 0; round < rounds; round += 1) {
@@ -409,6 +466,9 @@ async function redirectContractResults() {
   for (const contract of REDIRECT_CONTRACTS) {
     const started = Date.now();
     try {
+      // A string URL, so this request goes out through ci-fetch-header.mjs like every other
+      // check. Until 2026-12-12 the wrapper was dropping that header and this contract read a
+      // 403 from the bot rules as a broken redirect.
       const res = await fetch(`${base}${contract.from}`, { redirect: "manual" });
       results.push({
         ...contract,
@@ -423,12 +483,44 @@ async function redirectContractResults() {
   return results;
 }
 
+// Where the visit lands, not how the header is spelled. The Worker answers this redirect with
+// a relative Location (/auth/login?next=%2Fprofile), which is valid and correct: it keeps the
+// host the visitor is already on. Comparing the raw header made that read as a failure, and
+// the property this contract is for — the canonical host, the login page, and the destination
+// the visitor asked for — is the resolved URL. A redirect to another host still fails.
+function landsOn(location) {
+  try {
+    return new URL(location, PUBLIC_DOMAIN).href;
+  } catch {
+    return null;
+  }
+}
+
+// The redirect contracts run right after the route burst, in the same ten-second window
+// as the last route, and the rate limiter answers them with its block page: on 1b692ee
+// /profile came back 403 while every paced route passed. Give them their own window.
+await sleep(Number(flag("pause-before-redirects", 12000)));
 const redirects = await redirectContractResults();
 for (const entry of redirects) {
-  if (entry.status >= 300 && entry.status < 400 && entry.location === entry.to) continue;
+  if (entry.status >= 300 && entry.status < 400 && landsOn(entry.location) === entry.to) continue;
   problems.push(
     `${entry.from}: answered ${entry.status || "no response"}${entry.location ? ` with location ${entry.location}` : ""}${entry.error ? ` (${entry.error})` : ""} — a signed-out visit must redirect to ${entry.to}`,
   );
+}
+
+const detailRoutes = await detailRouteResults();
+for (const entry of detailRoutes) {
+  if (entry.resourceLimit) {
+    problems.push(
+      `${entry.path}: the Worker exceeded its CPU limit (Cloudflare error code 1102). This is the failure a page-load burst cannot see: the route invoked the Worker and the Worker did not finish.`,
+    );
+    continue;
+  }
+  if (entry.status !== 200) {
+    problems.push(
+      `${entry.path}: answered ${entry.status || "no response"}${entry.error ? ` (${entry.error})` : ""} — every detail route must render, and a 404 here means this list needs a current path rather than that the deploy is fine`,
+    );
+  }
 }
 
 const api = await apiProbe();

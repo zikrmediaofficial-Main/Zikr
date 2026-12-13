@@ -54,7 +54,7 @@ export default async function KidsLevelsPage() {
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/kids/games" className="text-xs text-brand-gold/60 hover:text-brand-gold">← سجل الألعاب</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">KIDS / LEVEL GOVERNANCE</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">KIDS / LEVEL GOVERNANCE</p>
         <h1 className="text-3xl font-bold text-brand-gold">مراقبة المستويات والمحتوى</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">جرد مستويات الألعاب ومراجعة التغطية التعليمية. تعرض القائمة آخر 100 مستوى، بينما أعداد السجلات الإجمالية تُقرأ بصورة منفصلة من قاعدة البيانات.</p>
       </header>
@@ -79,7 +79,7 @@ export default async function KidsLevelsPage() {
       <section className="overflow-hidden rounded-2xl border border-brand-gold/10 bg-black/15">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-brand-gold/10 p-4">
           <h2 className="font-semibold text-brand-gold">آخر 100 مستوى</h2>
-          <span className="text-xs text-brand-cream/35">العرض الأحدث حسب updated_at</span>
+          <span className="text-xs text-ink-faint">العرض الأحدث حسب updated_at</span>
         </div>
         {levelsResult.status === "fulfilled" && (
           <div className="overflow-x-auto">
@@ -90,7 +90,7 @@ export default async function KidsLevelsPage() {
                   <tr key={level.id} className="border-t border-brand-gold/8">
                     <td className="px-4 py-3 text-brand-cream/70">{gamesResult.status === "fulfilled" ? gameNames.get(level.game_id) ?? "لعبة غير معروفة" : "غير متاح"}</td>
                     <td className="px-4 py-3 text-brand-cream/70">{displayNumber(level.level_no)}</td>
-                    <td className="px-4 py-3"><p className="text-brand-cream/85">{level.title_ar}</p><p className="text-[11px] text-brand-cream/35">{level.title_en}</p></td>
+                    <td className="px-4 py-3"><p className="text-brand-cream/85">{level.title_ar}</p><p className="text-[11px] text-ink-faint">{level.title_en}</p></td>
                     <td className="px-4 py-3 text-brand-cream/60" dir="ltr">{level.mechanic}</td>
                     <td className="px-4 py-3 text-brand-cream/60">{level.difficulty}</td>
                     <td className="px-4 py-3 text-brand-cream/60">{displayNumber(level.reward_xp)}</td>

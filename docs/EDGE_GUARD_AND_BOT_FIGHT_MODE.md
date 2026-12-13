@@ -3,6 +3,26 @@
 Written 2026-12-09 after release 13, where the post-deploy load check failed on every
 route with `403 x 50` while the site itself was healthy.
 
+## Status, 2026-12-12: Bot Fight Mode is off
+
+Read from the API at 19:39Z on 2026-12-12: `bot_management` reports
+`fight_mode: false` and `enable_js: false`. This document had said it was on since
+9 December, and nobody re-read the zone, so the sentence below was describing a
+state that no longer existed. The custom rules in `http_request_firewall_custom`
+are the only bot defence on this zone right now.
+
+That is also why the scripted-client rule now blocks instead of challenging: a
+challenge only costs a client that cannot solve it, and the clients eating the
+quota solve it and carry on. Verified bots are excluded structurally, with
+`not cf.client.bot`, not by a user-agent string.
+
+Bot Fight Mode is to be turned back on after the quota reset at 00:00Z on
+2026-12-13 and measured for a day against a baseline taken while it was off. The
+test is whether the volume falls without real readers being challenged. Do not
+re-enable it during an outage: with the daily cap masking every effect the
+measurement says nothing, and a global challenge during an outage is the worst
+possible moment to discover that it hurts real visitors.
+
 ## What the zone runs
 
 Three custom rules in the `http_request_firewall_custom` ruleset
@@ -15,9 +35,10 @@ Three custom rules in the `http_request_firewall_custom` ruleset
 3. `managed_challenge` — scripted clients (`HeadlessChrome`, `node`, `python`,
    `Go-http-client`, `curl`, or no user agent) on GET, off `/api/`.
 
-Underneath those, the zone runs **Bot Fight Mode** (`bot_management`:
-`fight_mode: true`, `enable_js: true`). It is on deliberately: it is what stood
-between the Worker and the bot farm behind the 1027 outages on 2026-12-08.
+Underneath those, the zone ran **Bot Fight Mode** (`bot_management`) on
+2026-12-09 (`fight_mode: true`, `enable_js: true`), and it is what stood between
+the Worker and the bot farm behind the 1027 outages on 2026-12-08. It is off as of
+2026-12-12; see the status section above.
 
 ## Why the bypass header does not get a scripted fetch through
 

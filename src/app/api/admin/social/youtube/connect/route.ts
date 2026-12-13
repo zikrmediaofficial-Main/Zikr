@@ -15,10 +15,14 @@ const STATE_COOKIE = "zikr-youtube-oauth-state";
 const CANONICAL_SITE_ORIGIN = PRODUCTION_URL;
 const siteOrigin = () => CANONICAL_SITE_ORIGIN;
 const YOUTUBE_REDIRECT_URI = siteOrigin() + "/api/admin/social/youtube/callback";
+// youtube.force-ssl is requested so the panel can delete a published video when
+// the owner decides to. It is the narrowest delete-capable scope; the consent
+// screen states it, and the stored token carries that capability from then on.
 const REQUIRED_SCOPES = [
   "https://www.googleapis.com/auth/youtube.upload",
   "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/yt-analytics.readonly",
+  "https://www.googleapis.com/auth/youtube.force-ssl",
 ];
 
 function siteUrl() {

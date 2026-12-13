@@ -11,6 +11,7 @@ import { logoutAction } from "@/app/(ar)/auth/actions";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { isKidsPlayRoute } from "@/lib/navigation/kids-routes";
 import { useLanguage } from "./language-provider";
+import { loginHrefFor } from "@/lib/auth/login-path";
 import { useAuthState } from "./auth-state-provider";
 
 type MobileNavProps = { hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; inApp?: boolean };
@@ -33,14 +34,16 @@ const utilityLinks = [
   { href: "/terms", ar: "الشروط والأحكام", en: "Terms", icon: "ClipboardList" },
 ];
 
-// The plan's bottom bar: five paths into the seven sections, in reading order.
-// Each tab opens its section page; "group" lets the tab stay lit on any page inside it.
+// The bottom bar: three daily acts, Kids, and a way into everything else.
+// It used to carry five of the seven sections, which left "اعرف" and "اسمع"
+// with no slot at all; the fifth slot is the full menu now, so no section is
+// silently missing from the bar. Kids keeps its slot because a parent needs it
+// in one tap; "أدواتي" and "اسمع" are one tap away in the menu.
 const bottomLinks = [
   { href: "/sections/read", group: "read", ar: "اقرأ", en: "Read", icon: "BookOpen" },
   { href: "/sections/remember", group: "remember", ar: "اذكر", en: "Remember", icon: "MoonStar" },
   { href: "/sections/worship", group: "worship", ar: "اعبد", en: "Worship", icon: "Clock3" },
   { href: "/kids", group: "kids", ar: "الأطفال", en: "Kids", icon: "Sparkle" },
-  { href: "/sections/mine", group: "mine", ar: "أدواتي", en: "My tools", icon: "Settings2" },
 ];
 
 function isCurrentPath(pathname: string, href: string) {
@@ -270,7 +273,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                     </form>
                   </div>
                 ) : (
-                  <Link href={isEnglish ? `/auth/login?next=${encodeURIComponent(pathname ?? "/")}` : "/auth/login"} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
+                  <Link href={loginHrefFor(pathname)} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
                     <ICON_REGISTRY.LogIn className="h-5 w-5" aria-hidden="true" />
                     {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.sign-in")}
                   </Link>
@@ -415,6 +418,16 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-haspopup="dialog"
+            aria-controls="mobile-navigation-dialog"
+            className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10px] font-semibold text-brand-cream/65 transition-colors hover:text-brand-gold"
+          >
+            <ICON_REGISTRY.Menu className="h-5 w-5" aria-hidden="true" />
+            <span>{t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.more")}</span>
+          </button>
         </div>
       </nav>
     </>

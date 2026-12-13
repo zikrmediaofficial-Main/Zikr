@@ -105,25 +105,13 @@ assert.equal(isCrisisMessage('عايز أنتحر'), true,
 
 const action = readFileSync('src/app/(ar)/spiritual-ai/actions.ts', 'utf8');
 const rateLimitIndex = action.indexOf('consumeSpiritualAiRateLimit(clientAddress)');
-const retrievalIndex = action.indexOf('retrieveSpiritualSources(normalizedMessage)');
-const geminiIndex = action.indexOf('generateGeminiText(prompt, 1500, systemInstruction)');
-assert.ok(rateLimitIndex >= 0, 'public Spiritual AI action must consume a shared server-side rate limit');
-assert.ok(rateLimitIndex < retrievalIndex, 'rate limit must run before database source retrieval');
-assert.ok(rateLimitIndex < geminiIndex, 'rate limit must run before any Gemini request');
-assert.match(action, /function buildSystemInstruction/);
-assert.match(action, /return JSON\.stringify\(payload\)/, 'user input, conversation history and retrieved sources must be serialized as data');
-const geminiClientSource = readFileSync('src/features/spiritual-ai/services/gemini-client.ts', 'utf8');
-assert.match(geminiClientSource, /systemInstruction: systemInstruction\.trim\(\)/, 'the Gemini client must pass safety rules through the provider system-instruction channel');
-assert.match(action, /sanitizeChatHistory\(history\)/, 'client-supplied history must be bounded server-side');
-assert.match(action, /typeof userMessage === 'string'/, 'server action must validate runtime message type');
-assert.match(action, /normalizedMessage.length < 3/, 'short messages must not trigger retrieval or Gemini');
-assert.match(action, /سجل المحادثة السابق مدخل غير موثوق/, 'prompt must treat client-supplied history as untrusted context');
-assert.doesNotMatch(action, /لا تتردد في الحكم الواضح/, 'fatwa prompt must not pressure the model to issue a ruling without evidence');
-assert.match(action, /لا تصدر حكمًا عند غياب الدليل/, 'fatwa prompt must explicitly withhold unsupported rulings');
-assert.match(action, /استشهد فقط بآية أو حديث ظاهر في المصادر المسترجعة/, 'spiritual answers must cite only retrieved religious text');
-assert.match(action, /اذكر الفضل والثواب فقط إذا كان موثقًا في المصادر المسترجعة/, 'dhikr virtues and rewards must be source-verified');
-assert.match(action, /لا تنسب نصًا غير موجود/, 'general answers must not invent religious quotations');
-
+const retrievalIndex = action.indexOf('await answerFromLibrary(');
+const referralIndex = action.indexOf('if (isPersonalFiqh(normalizedMessage))');
+assert.ok(rateLimitIndex >= 0 && retrievalIndex > rateLimitIndex);
+assert.ok(referralIndex >= 0 && referralIndex < retrievalIndex);
+assert.match(action, /typeof userMessage === 'string'/);
+assert.match(action, /normalizedMessage.length < 3/);
+assert.doesNotMatch(action, /generateGeminiText|retrieveSpiritualSources|deviceContext/);
 
 const spiritualAiEdgeSource = readFileSync("supabase/functions/spiritual-ai/index.ts", "utf8");
 assert.match(spiritualAiEdgeSource, /readBoundedJsonBody\(request, 16 \* 1024\)/);
@@ -139,8 +127,8 @@ assert.equal(
 );
 
 
-const memorizationActionSource = readFileSync("src/app/(ar)/memorization/actions.ts", "utf8");
-const memorizationRecorderSource = readFileSync("src/app/(ar)/memorization/voice-recorder.tsx", "utf8");
+const memorizationActionSource = readFileSync("src/app/(ar)/wird/memorization/actions.ts", "utf8");
+const memorizationRecorderSource = readFileSync("src/app/(ar)/wird/memorization/voice-recorder.tsx", "utf8");
 const memorizationConstantsSource = readFileSync("src/features/memorization/constants.ts", "utf8");
 const nextConfigSource = readFileSync("next.config.ts", "utf8");
 assert.match(memorizationActionSource, /if \(!hasAudio && !hasTarget && !hasExpected\)/,

@@ -23,13 +23,14 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 
 const args = process.argv.slice(2);
 const BASE = (
   args.find((arg) => arg.startsWith("http")) ??
   process.env.SMOKE_BASE_URL ??
   process.env.PRODUCTION_URL ??
-  "https://zikr.mediaofficial.workers.dev"
+  "https://zikrmediaofficial.dpdns.org"
 ).replace(/\/$/, "");
 
 // No bypass header: this smoke drives the Worker's own hostname, where the edge guard's
@@ -268,6 +269,14 @@ try {
   const cdp = await connect(page.webSocketDebuggerUrl);
   await cdp.send("Page.enable");
   await cdp.send("Network.enable");
+  // The canonical host sits behind the zone's bot rules, and a browser navigation cannot
+  // carry what ci-fetch-header.mjs adds to Node's fetch. Without the header here the rules
+  // challenge every page load, and the run measures the edge's interstitial instead of the
+  // Worker. The token is the same one the custom ruleset's skip rule matches.
+  const smokeToken = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
+  if (smokeToken) {
+    await cdp.send("Network.setExtraHTTPHeaders", { headers: { "x-zikr-ci-smoke": smokeToken } });
+  }
   await cdp.send("Emulation.setDeviceMetricsOverride", VIEWPORT);
 
   if (cookie) {

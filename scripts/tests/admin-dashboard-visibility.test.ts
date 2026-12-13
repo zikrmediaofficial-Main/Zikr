@@ -61,6 +61,32 @@ assert.equal(
   "unknown dashboard count tables must fail closed",
 );
 
+// Fail closed is not the same as disappear. A table with no permission mapping used
+// to be dropped from the section entirely, so the count vanished and nothing said why.
+const adminSections = getVisibleAdminDashboardCountSections("admin", sections, counts);
+const operationsSection = adminSections.find((section) => section.key === "operations");
+assert.deepEqual(
+  operationsSection?.unmapped.map((value) => value.table),
+  ["unknown_private_table"],
+  "a table with no permission mapping must be reported as unavailable, not dropped",
+);
+assert.equal(
+  operationsSection?.unmapped[0]?.unavailableReason,
+  "no_permission_mapping",
+  "the omission must carry its reason",
+);
+assert.ok(
+  !adminSections.flatMap((section) => section.values).some((value) => value.table === "unknown_private_table"),
+  "an unmapped table must never be counted as a permitted metric",
+);
+assert.deepEqual(
+  getVisibleAdminDashboardCountSections("support", sections, counts)
+    .find((section) => section.key === "operations")
+    ?.unmapped.map((value) => value.table),
+  ["unknown_private_table"],
+  "the omission is reported to every role, not only the full admin",
+);
+
 console.log("Admin dashboard inventory visibility passed: delegated roles only receive counts for explicitly permitted tables.");
 
 const videoCounts = {

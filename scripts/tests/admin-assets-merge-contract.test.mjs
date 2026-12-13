@@ -87,6 +87,23 @@ assert.match(
   /verify-admin-assets-served\.mjs --admin-dir "\$RUNNER_TEMP\/admin-next" --base/,
   "the proof must ask the deployed Worker for every admin client asset, not just the stylesheets",
 );
-assert.match(steps[proof].body, /workers\.dev/, "the proof must not measure the Bot Fight Mode domain, which answers a runner with a challenge");
+// workers.dev is gone: it was a second public address for the whole site with no
+// cache rule and no rate limit, and it is switched off. The proof measures the
+// canonical hostname instead, which challenges a runner unless the request carries
+// the header the zone's custom ruleset skips on. So the requirement is inverted
+// rather than dropped: never the mirror, always the canonical host, and the header
+// that makes a runner's request measurable.
+assert.doesNotMatch(steps[proof].body, /workers\.dev/, "the proof must not measure the workers.dev mirror, which is disabled");
+assert.match(steps[proof].body, /--base https:\/\/zikrmediaofficial\.dpdns\.org/, "the proof must measure the canonical host");
+assert.match(
+  readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8"),
+  /ZIKR_CI_SMOKE_TOKEN: \$\{\{ vars\.ZIKR_CI_SMOKE_TOKEN \}\}/,
+  "the deploy job must carry the CI header token the canonical host skips on",
+);
+assert.match(
+  readFileSync("scripts/verify-admin-assets-served.mjs", "utf8"),
+  /import "\.\/ci-fetch-header\.mjs"/,
+  "the asset proof must send the header itself, not rely on a job-level NODE_OPTIONS",
+);
 
 console.log("admin-assets-merge-contract: the admin build's assets reach the public Worker and the deploy proves it");

@@ -233,7 +233,7 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
             <tbody className="divide-y divide-brand-gold/10">
               {rows.map(item => (
                 <tr key={item.id} className="hover:bg-black/10">
-                  <td className="py-2 text-brand-cream"><div>{item.title_ar}</div><div className="text-xs text-brand-cream/30" dir="ltr">/{item.slug}</div></td>
+                  <td className="py-2 text-brand-cream"><div>{item.title_ar}</div><div className="text-xs text-ink-faint" dir="ltr">/{item.slug}</div></td>
                   <td className="py-2"><span className="px-2 py-0.5 rounded-full bg-brand-gold/10 text-brand-gold text-xs">{isKidsContentType(item.type) ? typeLabels[item.type] : item.type}</span></td>
                   <td className="py-2 text-brand-cream/60">{ageGroupLabels[item.age_group ?? ""] ?? item.age_group ?? "—"}</td>
                   <td className="py-2">{item.type !== "story" ? "—" : item.metadata?.age_appropriate === true ? <span className="text-emerald-300">معتمد للتوليد</span> : <span className="text-amber-300">غير معتمد للتوليد</span>}</td>
@@ -266,9 +266,9 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
               <details key={item.id} className="rounded-xl border border-brand-gold/20 bg-black/15">
                 <summary className="cursor-pointer list-inside p-3 text-sm text-brand-cream">
                   <span className="font-semibold">{item.title_ar}</span>
-                  <span className="mx-2 text-brand-cream/35">·</span>
+                  <span className="mx-2 text-ink-faint">·</span>
                   <span className="text-brand-cream/60">{ageGroupLabels[item.age_group ?? ""] ?? item.age_group ?? "فئة غير محددة"}</span>
-                  <span className="block pt-1 text-xs text-brand-cream/35" dir="ltr">/{item.slug}</span>
+                  <span className="block pt-1 text-xs text-ink-faint" dir="ltr">/{item.slug}</span>
                 </summary>
                 <div className="space-y-4 border-t border-brand-gold/10 p-4">
                   <div dir="rtl" className="rounded-lg bg-black/20 p-3">

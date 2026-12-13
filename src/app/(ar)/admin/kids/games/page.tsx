@@ -55,7 +55,7 @@ export default async function KidsGamesPage() {
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/kids" className="text-xs text-brand-gold/60 hover:text-brand-gold">← مركز الأطفال</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">KIDS / GAME CATALOGUE</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">KIDS / GAME CATALOGUE</p>
         <h1 className="text-3xl font-bold text-brand-gold">سجل الألعاب وربط التشغيل</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           مقارنة سجل الألعاب في قاعدة البيانات بسجل التشغيل الفعلي في التطبيق. هذه الصفحة للرقابة على الاتساق ولا تغيّر الألعاب أو تنشرها.
@@ -90,7 +90,7 @@ export default async function KidsGamesPage() {
 
       <section className="flex flex-wrap gap-3">
         <Link href="/admin/kids/levels" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold">مراجعة المستويات</Link>
-        <Link href="/admin/kids/analytics" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">تحليلات الألعاب</Link>
+        <Link href="/admin/analytics?tab=kids" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">تحليلات الألعاب</Link>
         <Link href="/admin/kids/assets" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">أصول الألعاب</Link>
       </section>
 
@@ -110,7 +110,7 @@ export default async function KidsGamesPage() {
                     <tr key={game.id} className="border-t border-brand-gold/8">
                       <td className="px-4 py-3">
                         <p className="font-semibold text-brand-cream/90">{game.title_ar}</p>
-                        <p className="mt-1 text-[11px] text-brand-cream/35" dir="ltr">{game.slug}</p>
+                        <p className="mt-1 text-[11px] text-ink-faint" dir="ltr">{game.slug}</p>
                       </td>
                       <td className="px-4 py-3">{runtime ? <span className="text-emerald-300">{runtime.runtimeKind} · v{runtime.version}</span> : <span className="text-amber-300">غير مربوط</span>}</td>
                       <td className="px-4 py-3 text-brand-cream/65" dir="ltr">{game.engine}</td>
@@ -125,7 +125,7 @@ export default async function KidsGamesPage() {
               </tbody>
             </table>
           </div>
-          <p className="border-t border-brand-gold/8 px-4 py-3 text-xs text-brand-cream/35">يعرض الجدول آخر 100 سجل مرتبًا حسب order_index؛ المقارنات والتنبيهات تخص هذه العينة. لا يتم تغيير ترتيب المستخدم أو حالة النشر من هذه الشاشة.</p>
+          <p className="border-t border-brand-gold/8 px-4 py-3 text-xs text-ink-faint">يعرض الجدول آخر 100 سجل مرتبًا حسب order_index؛ المقارنات والتنبيهات تخص هذه العينة. لا يتم تغيير ترتيب المستخدم أو حالة النشر من هذه الشاشة.</p>
         </section>
       )}
     </Container>

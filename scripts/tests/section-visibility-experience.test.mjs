@@ -58,9 +58,13 @@ assert.match(videos, /instagramUrl/, "media hub must read Instagram");
 assert.match(videos, /xUrl/, "media hub must read X");
 assert.match(videos, /resolveOfficialSocialUrl/, "media hub must validate official social URLs");
 
+// The control room has three faces: the queue and the published list live on the
+// publishing face, analytics keeps its own, and linking is the third.
 assert.match(socialAdmin, /activeView === "analytics"/, "social admin must retain the separate analytics workspace");
-assert.match(socialAdmin, /activeView === "queue"/, "social admin must retain the publishing queue workspace");
-assert.match(socialAdmin, /activeView === "published"/, "social admin must retain the published-post workspace");
+assert.match(socialAdmin, /activeView === "publishing"/, "social admin must retain the publishing workspace");
+assert.match(socialAdmin, /activeView === "linking"/, "social admin must retain the account-linking workspace");
+assert.match(socialAdmin, /<h2 className="text-lg font-bold text-brand-cream">ملخص الطابور<\/h2>/, "the publishing face must keep the queue summary");
+assert.match(socialAdmin, /الفيديوهات المنشورة/, "the publishing face must keep the published-post list");
 assert.match(socialAdmin, /videoApproval\?\.approved === true/, "unapproved child videos must remain blocked from publishing");
 
 console.log("Section visibility/order, public navigation, social discovery and admin safeguards contract passed.");

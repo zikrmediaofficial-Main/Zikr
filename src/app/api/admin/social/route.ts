@@ -7,6 +7,7 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { getServerEnv } from "@/lib/env";
 import { buildNextRowVersionUpdatedAt } from "@/lib/supabase/row-version";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
+import { isYouTubeUploadReady } from "@/features/social/services/youtube-upload-readiness";
 import { dispatchSocialWorkerSafely, socialWorkerDispatchErrorText } from "@/features/social/services/social-worker-dispatch";
 import {
   adoptServerConfiguredFacebookPageToken,
@@ -14,7 +15,8 @@ import {
   unblockFacebookAuthBlockedQueue,
 } from "@/features/social/services/facebook-credentials";
 import { getYouTubePublishingConnectionHealth } from "@/features/social/services/youtube-publishing-health";
-import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
+import { getYouTubeUploadRefreshToken, readStoredYouTubeDeleteScope } from "@/features/social/services/youtube-oauth-credentials";
+import { clearTikTokConnection, readTikTokConnection } from "@/features/social/services/tiktok-connection";
 import { unblockYouTubeAuthBlockedQueue } from "@/features/social/services/youtube-queue-recovery";
 import { getFacebookPageAudienceSnapshot } from "@/features/social/services/facebook-reels-insights";
 import { getTrafficRevenueSnapshot } from "@/features/admin/services/traffic-revenue";
@@ -23,7 +25,7 @@ import { buildKidsCatalogDeletionSyncPatch } from "@/features/social/services/ki
 import { deleteSocialPlatformPost, type SocialDeletionPlatform } from "@/features/social/services/social-deletion";
 import { claimSocialQueuePlatformDeletion, patchSocialQueueMetadataWithCas } from "@/features/social/services/social-queue-metadata";
 import { hasSocialPlatformResultLedger, isSocialPlatformDeliveryActive, isSocialPlatformDeletionCurrent } from "@/features/social/services/social-deletion-visibility";
-import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, getEnabledSocialPlatforms, getLocalSocialQueueDeletionBlockers, getManualReconciliationPlatforms, getRetryableSocialPlatforms, isAuthBlocked, normalizeSocialPlatformResults, parseRequestedSocialPlatforms, type SocialPlatform } from "@/features/social/services/platform-availability";
+import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, getLocalSocialQueueDeletionBlockers, getManualReconciliationPlatforms, getRetryableSocialPlatforms, isAuthBlocked, normalizeSocialPlatformResults, parseRequestedSocialPlatforms, type SocialPlatform } from "@/features/social/services/platform-availability";
 
 export const dynamic = "force-dynamic";
 
@@ -327,9 +329,10 @@ export async function GET() {
       getFacebookPageConnectionHealth(), getFacebookPageAudienceSnapshot(), getYouTubePublishingConnectionHealth(), getTrafficRevenueSnapshot(),
     ]);
     const youtubeUploadRefreshToken = await getYouTubeUploadRefreshToken().catch(() => null);
-    const youtubeUploadReady = Boolean(youtubeUploadRefreshToken) &&
-      youtubeHealth.status === "connected" &&
-      getEnabledSocialPlatforms(env).includes("youtube");
+    const youtubeUploadReady = isYouTubeUploadReady({
+      uploadRefreshToken: youtubeUploadRefreshToken,
+      channelHealthStatus: youtubeHealth.status,
+    });
     const facebookAuthBlocked = rows.filter(
       item =>
         retryableStatuses.has(item.status) &&
@@ -402,6 +405,12 @@ export async function GET() {
         )
         .map(item => item.scheduled_at ?? item.created_at)
         .sort()[0] ?? null;
+    // TikTok's connection is read from the same credential table the publisher
+    // uses, so the panel reports the account that exists rather than a guess.
+    const tiktokConnection = await readTikTokConnection();
+    // Deleting a published video needs youtube.force-ssl in the stored grant.
+    // The panel offers the delete only when the grant proves it.
+    const youtubeDeleteReady = await readStoredYouTubeDeleteScope();
     return NextResponse.json(
       {
         items: rows,
@@ -417,6 +426,7 @@ export async function GET() {
           ),
           youtubeUploadReady,
           youtubeAuthBlocked,
+          youtubeDeleteReady,
           youtubeConnectionStatus: youtubeHealth.status,
           youtubeReadSource: youtubeHealth.readSource,
           youtubeConnectionMessage: youtubeHealth.message,
@@ -428,6 +438,13 @@ export async function GET() {
           youtubeLastCheckedAt: youtubeHealth.checkedAt,
           ...facebookHealth,
           facebookAuthBlocked,
+          tiktokConnectionStatus: tiktokConnection.state,
+          tiktokDisplayName: tiktokConnection.displayName,
+          tiktokOpenId: tiktokConnection.openId,
+          tiktokConnectedAt: tiktokConnection.connectedAt,
+          tiktokGrantedScopes: tiktokConnection.grantedScopes,
+          tiktokMissingScopes: tiktokConnection.missingScopes,
+          tiktokConnectionMessage: tiktokConnection.message,
         },
         automation: {
           enabled: socialPublishingEnabled,
@@ -483,7 +500,7 @@ export async function POST(request: NextRequest) {
       }
     }
     const confirmedNoRemotePublication = body.confirmedNoRemotePublication === true;
-    if (["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue"].includes(action)) {
+    if (["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue", "disconnect_tiktok"].includes(action)) {
       const executionAuth = await requireAdminStepUpApi("social.publish", "/admin/social");
       if (!executionAuth.ok) {
         return NextResponse.json(
@@ -542,6 +559,23 @@ export async function POST(request: NextRequest) {
         auditRecorded,
       }, { headers: { "Cache-Control": "no-store" } });
     }
+    if (action === "disconnect_tiktok") {
+      // Removing the credential stops TikTok publishing before it starts. The
+      // queue and its published history stay exactly as they are, so nothing
+      // has to be reconstructed to reconnect.
+      await clearTikTokConnection();
+      const tiktok = await readTikTokConnection();
+      const auditRecorded = await recordSocialAuditEvent({
+        action: "social.tiktok.disconnect",
+        permission: "social.publish",
+        resourceType: "tiktok_account",
+        metadata: { queueUntouched: true },
+      });
+      return NextResponse.json(
+        { ok: true, disconnected: true, tiktok, auditRecorded },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
 
     if (action === "release_auth_blocked_queue") {
       if (body.confirmed !== true) {
@@ -559,18 +593,14 @@ export async function POST(request: NextRequest) {
       }
 
       if (recoveryPlatform === "youtube") {
-        const env = getServerEnv();
-        if (!getEnabledSocialPlatforms(env).includes("youtube")) {
-          return NextResponse.json(
-            { error: "youtube_publishing_disabled" },
-            { status: 409, headers: { "Cache-Control": "no-store" } },
-          );
-        }
+        // Readiness comes from the stored credential and the channel check below, the same
+        // rule the card uses. The workflow's per-run YouTube enable flag is
+        // not present on this Worker and must not gate the release.
         const [health, uploadRefreshToken] = await Promise.all([
           getYouTubePublishingConnectionHealth(),
           getYouTubeUploadRefreshToken().catch(() => null),
         ]);
-        if (!uploadRefreshToken || health.status !== "connected") {
+        if (!isYouTubeUploadReady({ uploadRefreshToken, channelHealthStatus: health.status })) {
           return NextResponse.json(
             { error: "youtube_upload_connection_not_ready", health },
             { status: 409, headers: { "Cache-Control": "no-store" } },

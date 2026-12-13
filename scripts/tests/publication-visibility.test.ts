@@ -33,7 +33,13 @@ const serviceContracts = [
 ] as const;
 
 const articleService = readFileSync("src/features/articles/services/articles.ts", "utf8");
-assert.match(articleService, /revalidate: 60, tags: \["public-articles"\]/, "article list and detail caches must have a short, invalidatable publication tag");
+// The publication tag is what makes a publish visible; the timer that used to sit
+// beside it is gone by owner decision (12 Dec), because a fetch-level revalidate sets
+// the route's revalidate and an ISR route is never pre-populated at build, so the
+// public pages could not reach the asset layer. The assertion is inverted rather than
+// dropped: the tag must still be there, and no timer may creep back unnoticed.
+assert.match(articleService, /tags: \["public-articles"\]/, "article list and detail caches must keep the invalidatable publication tag");
+assert.doesNotMatch(articleService, /revalidate: \d+, tags: \["public-articles"\]/, "the publication cache must not carry a timer: it makes the route ISR and unprerenderable");
 assert.match(articleService, /if \(rows\.length === 0\)/, "a successful empty published query must not reuse a stale database snapshot");
 const contentActions = readFileSync("src/app/(ar)/admin/content-actions.ts", "utf8");
 assert.match(contentActions, /updateTag\("public-articles"\)/, "admin publish and delete server actions must immediately invalidate public article caches");
