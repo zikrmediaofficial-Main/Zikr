@@ -28,6 +28,16 @@ body {
   /* overflow-x: hidden makes body a scroll container, which silently breaks
      position: sticky for everything inside it, including the site header.
      clip keeps the horizontal clipping without creating that scroll container. */
+  /* Do not simplify this back to hidden. Setting overflow-x: hidden computes
+     overflow-y to auto, which makes body a scroll container, and a scroll
+     container that never scrolls silently disables position: sticky for every
+     descendant. The site header carried sticky top-0 z-40 for months and never
+     stuck because of this line. clip clips without creating that container.
+     The clipping is a workaround, not the fix: the only content that overflows
+     the viewport at 320 and 390 is a long provenance chip on /duas that cannot
+     shrink. Once that chip wraps, body can carry no overflow rule at all, and
+     then this failure cannot come back. clip needs Safari 16 / Chrome 90 /
+     Firefox 81; older browsers lose the clipping and get sideways scroll. */
   overflow-x: clip;
   overflow-y: visible;
 }
