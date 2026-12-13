@@ -5,6 +5,8 @@
 | الطريقة | المسار | الصلاحية الخادمية |
 |---|---|---|
 | GET | `/api/admin/analytics` | `analytics.read` |
+| GET | `/api/admin/analytics/ga4/connect` | `analytics.read` |
+| GET | `/api/admin/analytics/ga4/callback` | `analytics.read` |
 | POST | `/api/admin/cloudinary/image` | `media.manage` |
 | GET | `/api/admin/cloudinary/image` | رفض صريح 405 دون صلاحية أو أثر جانبي |
 | GET | `/api/admin/content` | `content.manage` |
