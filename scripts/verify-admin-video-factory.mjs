@@ -384,14 +384,15 @@ const generationWorkflow = read(".github/workflows/generate-ai-video.yml");
 const providerTypes = read("src/features/videos/providers/types.ts");
 if (
   !generationWorkflow.includes('VIDEO_FREE_ONLY: "true"') ||
-  !generationWorkflow.includes('HF_WAN_VIDEO_ENABLED: "true"') ||
-  !generationWorkflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "true"') ||
+  !generationWorkflow.includes('VIDEO_AI_ENABLED: "false"') ||
+  !generationWorkflow.includes('HF_WAN_VIDEO_ENABLED: "false"') ||
+  !generationWorkflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "false"') ||
   !generationWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"') ||
   !generationWorkflow.includes('CLIP_LIBRARY_ENABLED: "true"') ||
   !generationWorkflow.includes('GEMINI_AUDIO_SMOKE_TEST: "false"') ||
   !providerTypes.includes("return !config.freeOnly && config.aiEnabled && Boolean(env.GEMINI_API_KEY?.trim())")
 ) {
-  failures.push("scheduled video generation must explicitly enable free Hugging Face providers while keeping paid Gemini planning disabled in free-only mode");
+  failures.push("scheduled video generation must explicitly disable the Hugging Face providers while keeping paid Gemini planning disabled in free-only mode");
 }
 const leaseWrappedSocialEnqueue = /await\s+withLeaseHeartbeat\s*\(\s*\(signal\)\s*=>\s*queueSocialItems\s*\(\s*request\s*,\s*rendered\.videoUrl\s*,\s*signal\s*\)\s*,?\s*\)/.test(worker);
 if (!/async\s+function\s+queueSocialItems\s*\(/.test(worker) ||
