@@ -90,7 +90,7 @@ export function describeReciterMismatch(input: {
 }
 
 export type QuranCreditOutcome =
-  | { status: "ok"; caption: string }
+  | { status: "ok"; caption: string; unverified?: string }
   | { status: "repaired"; caption: string; metadataReciter: string; previous: string; reason: string }
   | {
       status: "escalate";
@@ -122,13 +122,16 @@ export function repairQuranCredit(input: {
     input.audioUrls.map(reciterCodeFromAudioUrl).filter((code): code is string => Boolean(code)),
   );
 
-  // The row cannot answer, so there is nothing to compose a credit from.
+  // No audio URL on the row is not a reason to stop a publish. Rows queued before the enqueue
+  // path recorded one carry no audio URL at all, and holding every one of them would stop the
+  // pipeline on a caption nobody has shown to be wrong: the rule is that publishing never stops.
+  // The row is published unchanged and the gap is recorded, so it is countable rather than silent.
   if (codes.size === 0) {
     return {
-      status: "escalate",
-      kind: "audio_outside_registry",
-      reason:
-        "the audio URL names no Quran Foundation host, so no reciter can be credited; the recording has to be re-fetched from a covered host",
+      status: "ok",
+      caption: body,
+      unverified:
+        "the row records no Quran Foundation audio URL, so the credit cannot be tied to the audio; the caption is published as it stands",
     };
   }
   if (codes.size > 1) {
@@ -231,7 +234,12 @@ export function preflightSlot(input: {
         return false;
       }
     });
-    if (!covered) {
+    // Defer only when the row names an audio host that is not covered: then the recording really
+    // does have to be re-fetched. A row with no audio URL at all is a row queued before the enqueue
+    // path recorded one, and deferring those would stop every quran slot for a fact the row simply
+    // does not carry.
+    const hasAnyAudioUrl = input.audioUrls.some((url) => Boolean(url && String(url).trim()));
+    if (hasAnyAudioUrl && !covered) {
       return {
         status: "defer",
         kind: "audio_needs_refetch",

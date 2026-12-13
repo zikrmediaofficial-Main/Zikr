@@ -4103,6 +4103,11 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
       kidsContentQaStatus: isKidsVideo ? content.kidsVideoQaStatus : null,
       automatedVideoQa: content.automatedVideoQa,
       automatedVideoQaVersion: AUTOMATED_VIDEO_QA_VERSION,
+      // The publish path can only tie a credit to the audio if the row carries the audio URL and
+      // the reciter that URL names. Without these the guard has nothing to check against, and a
+      // caption can name any of the ten reciters with nothing able to tell.
+      audioUrl: typeof content.audioUrl === "string" ? content.audioUrl : null,
+      reciter: typeof content.reciterAudioCode === "string" ? content.reciterAudioCode : null,
     },
     automation_key: queueAutomationKey,
   });
