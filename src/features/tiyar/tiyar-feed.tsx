@@ -269,9 +269,20 @@ export function TiyarFeed({
                 </>
               )}
 
-              {item.kind === "recitation" && (
+              {/* The figure is 200 KB and sits far down the feed, so it is not requested
+                  until its own card is on screen, the same rule the scene art follows. */}
+              {item.kind === "recitation" && inView[item.id] && (
                 /* eslint-disable-next-line @next/next/no-img-element */
-                <img className="card__pose" src={item.pose} alt="" aria-hidden="true" />
+                <img
+                  className="card__pose"
+                  src={item.pose}
+                  alt=""
+                  aria-hidden="true"
+                  width={512}
+                  height={512}
+                  loading="lazy"
+                  decoding="async"
+                />
               )}
 
               <div className="card__ribbon">
