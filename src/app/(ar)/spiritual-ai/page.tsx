@@ -458,7 +458,7 @@ export default function SpiritualAIPage() {
                   job is to invite the first question, and the ways to ask cannot start below
                   the fold. */}
               <div className="flex items-center gap-4 sm:block">
-                <div className="mx-auto h-[240px] w-[81px] shrink-0 overflow-hidden sm:h-[260px] sm:w-[88px]">
+                <div className="mx-auto h-[240px] w-[81px] shrink-0 overflow-hidden pb-3 sm:h-[260px] sm:w-[88px]">
                   <Image
                     src="/video/shows/layl/layl-companion-full-512.png"
                     alt={locale === 'en' ? 'Layl, the companion' : 'ليل، الرفيق الروحي'}
@@ -468,7 +468,7 @@ export default function SpiritualAIPage() {
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <p className="text-center text-brand-cream/60 leading-8 sm:mt-6 sm:max-w-lg sm:mx-auto">
+                <p className="text-center text-brand-cream/60 leading-8 sm:mt-2 sm:max-w-lg sm:mx-auto">
                   {copy.intro}
                 </p>
               </div>
