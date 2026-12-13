@@ -43,7 +43,10 @@ for (const field of ["seriesId:", "seriesTitle:", "seasonNumber:", "episodeNumbe
 }
 
 const router = read("src/features/videos/providers/provider-router.ts");
-if (!router.includes('!["hf_ltx_fast", "hf_wan", "template", "clip_library"].includes(name)')) failures.push("free-only mode must reject potentially billable/custom providers");
+// Free-only mode must still refuse anything that could bill, and the two Hugging
+// Face routes are retired, so the allowlist is the two that never cost anything.
+if (!router.includes('!["template", "clip_library"].includes(name)')) failures.push("free-only mode must reject potentially billable/custom providers");
+if (router.includes("hf_ltx_fast") || router.includes("hf_wan")) failures.push("a retired Hugging Face provider is back in the router's route list");
 if (!router.includes('if (name === "clip_library" && !config.clipLibraryEnabled) continue;')) failures.push("manual clip library must remain explicitly disabled until its feature flag is enabled");
 if (!router.includes("templateAttempted")) failures.push("local FFmpeg fallback must remain available");
 

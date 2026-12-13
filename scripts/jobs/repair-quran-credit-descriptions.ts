@@ -18,6 +18,7 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { quranReciterArabicNameForCode } from "../../src/features/videos/services/quran-reciter";
+import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { QURAN_CREDIT_TERMS_URL, verseCaptionCredit } from "../../src/features/social/services/verse-caption";
 
 const REQUIRED_SENTENCE = "Quran data provided by Quran Foundation";
@@ -26,6 +27,7 @@ type QueueRow = {
   id: string;
   title: string | null;
   metadata: Record<string, unknown> | null;
+  content_id: string | null;
 };
 
 type YouTubeSnippet = { title?: string; description?: string; categoryId?: string; tags?: string[] };
@@ -38,10 +40,35 @@ type Summary = {
   alreadyCompliant: number;
   wouldUpdate: number;
   updated: number;
+  /** Rows this run would write a credit for that names the reciter. */
+  namedCount: number;
+  /** Rows it would write a credit for that names nobody, because no field can supply a name. */
+  unnamedCount: number;
   unreadable: Array<{ id: string; reason: string }>;
   failed: Array<{ id: string; reason: string }>;
   quotaExceeded: boolean;
 };
+
+/**
+ * The reciter for a published row, in the order of evidence the caption composer uses.
+ *
+ * The old code read one field, `metadata.reciter`, and no published row has it - so every
+ * repair wrote a credit with no name on it while the answer sat in the row's own audio URL.
+ * The order is: what the row declares, then the code recorded when the audio was fetched, then
+ * the code the row's own audio URL names. Null only when none of the three can answer, and the
+ * caller counts those separately rather than treating them as success.
+ */
+export function reciterCodeForRow(
+  row: Pick<QueueRow, "metadata">,
+  content: Record<string, unknown> | null | undefined,
+): string | null {
+  const declared = typeof row.metadata?.reciter === "string" ? row.metadata.reciter.trim() : "";
+  if (declared) return declared;
+  const recorded = typeof content?.reciterAudioCode === "string" ? content.reciterAudioCode.trim() : "";
+  if (recorded) return recorded;
+  const audioUrl = typeof content?.audioUrl === "string" ? content.audioUrl : null;
+  return reciterCodeFromAudioUrl(audioUrl);
+}
 
 const LIST_BATCH_SIZE = 50;
 
@@ -160,13 +187,15 @@ export async function repairQuranCreditDescriptions(options: { apply: boolean; l
     alreadyCompliant: 0,
     wouldUpdate: 0,
     updated: 0,
+    namedCount: 0,
+    unnamedCount: 0,
     unreadable: [],
     failed: [],
     quotaExceeded: false,
   };
   const limit = options.limit ?? boundedNumber("QURAN_CREDIT_REPAIR_LIMIT", 60, 1, 500);
   const rows = (await supabaseServerAdminRequest<QueueRow[]>(
-    "/rest/v1/social_publish_queue?content_type=eq.quran_video&status=eq.published&select=id,title,metadata&order=created_at.asc&limit=" + limit,
+    "/rest/v1/social_publish_queue?content_type=eq.quran_video&status=eq.published&select=id,title,metadata,content_id&order=created_at.asc&limit=" + limit,
   )) ?? [];
   summary.rowsScanned = rows.length;
 
@@ -181,6 +210,23 @@ export async function repairQuranCreditDescriptions(options: { apply: boolean; l
     byVideoId.set(videoId, row);
   }
   if (byVideoId.size === 0) return summary;
+
+  // The evidence the credit needs lives on the generation request, not on the queue row: the
+  // code recorded at fetch time and the audio URL that names the reciter. Fetch it once for the
+  // batch rather than per row.
+  const generationByContentId = new Map<string, Record<string, unknown>>();
+  const contentIds = [...new Set(rows.map((row) => row.content_id).filter((id): id is string => Boolean(id)))];
+  for (let index = 0; index < contentIds.length; index += LIST_BATCH_SIZE) {
+    const batch = contentIds.slice(index, index + LIST_BATCH_SIZE);
+    const generationRows = (await supabaseServerAdminRequest<Array<{ id: string; content: Record<string, unknown> | null }>>(
+      "/rest/v1/video_generation_requests?id=in.(" + batch.map((id) => encodeURIComponent(id)).join(",") + ")&select=id,content",
+    )) ?? [];
+    for (const generation of generationRows) {
+      if (generation.content && typeof generation.content === "object") {
+        generationByContentId.set(generation.id, generation.content);
+      }
+    }
+  }
 
   const accessToken = await youtubeAccessToken();
   const ids = [...byVideoId.keys()];
@@ -200,8 +246,10 @@ export async function repairQuranCreditDescriptions(options: { apply: boolean; l
         continue;
       }
       summary.wouldUpdate += 1;
+      const reciter = reciterCodeForRow(row, row.content_id ? generationByContentId.get(row.content_id) : null);
+      if (reciter) summary.namedCount += 1;
+      else summary.unnamedCount += 1;
       if (!options.apply) continue;
-      const reciter = typeof row.metadata?.reciter === "string" ? (row.metadata.reciter as string) : null;
       const next = withQuranCredit(description, reciter);
       try {
         await updateDescription(accessToken, video, next);

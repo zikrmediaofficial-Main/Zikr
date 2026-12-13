@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hookFramePoster } from "@/features/videos/services/video-media-url";
 import { getVideos } from "@/features/videos/services/videos";
 import { defaultOgImage } from "@/lib/site";
 
@@ -29,7 +30,10 @@ function httpsUrl(value: string | undefined): string | null {
  * poster, and finally the site's OG image, so a card is never blank.
  */
 function usableThumbnail(video: { thumbnailUrl?: string; youtubeId?: string }): string {
-  const direct = httpsUrl(video.thumbnailUrl);
+  // The stored poster is the video's first frame, which is black on every
+  // generated video because they fade in; the hook frame at 1.6s is the frame
+  // that actually carries the opening line.
+  const direct = hookFramePoster(httpsUrl(video.thumbnailUrl));
   if (direct) return direct;
   if (video.youtubeId) {
     return "https://i.ytimg.com/vi/" + encodeURIComponent(video.youtubeId) + "/hqdefault.jpg";

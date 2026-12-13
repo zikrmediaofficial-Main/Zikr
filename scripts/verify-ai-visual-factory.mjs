@@ -63,7 +63,13 @@ if (!hfAdapter.includes("max(2.0, min(5.0, float(duration)))") ||
 
 const router = read("src/features/videos/providers/provider-router.ts");
 if (!router.includes("preferredProvider")) failures.push("AI provider preference routing is missing");
-if (!router.includes("hf_wan") || !router.includes("hf_ltx_fast")) failures.push("HF AI providers are not registered in the router");
+// Ninth contract tonight to assert an implementation that was deliberately removed.
+// The two Hugging Face routes produced nothing in eleven days and nothing ever,
+// so they are out of the route list and off the panel. The adapter stays in the
+// tree until the full removal, and this asserts the thing that matters: the router
+// must not send work to a provider that has never run.
+if (router.includes("hf_wan") || router.includes("hf_ltx_fast")) failures.push("a retired Hugging Face provider is back in the router's route list");
+if (!existsSync("src/features/videos/providers/hf-space-provider.ts")) failures.push("the Hugging Face adapter must stay in the tree until the full removal lands");
 if (!router.includes("providerErrors.join")) failures.push("AI fallback metadata must preserve individual provider error details");
 
 const q = read("src/features/videos/providers/types.ts");

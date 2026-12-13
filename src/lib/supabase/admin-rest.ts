@@ -1,8 +1,17 @@
-import { getSecretValue } from "@/lib/secrets/secret-resolver";
+import { getSecretValue, secretEpoch } from "@/lib/secrets/secret-resolver";
 
 type RestRequestInit = RequestInit & {
   timeoutMs?: number;
   retries?: number;
+  /**
+   * Opt a non-idempotent method into the retry path.
+   *
+   * A PATCH is only retried when the caller's filter makes it safe to repeat, which is the case for
+   * a lease-guarded claim: the filter carries the id, the status and the row version, so a second
+   * attempt either claims the same row or matches nothing. Without this, one transient 500 on the
+   * claim (a statement timeout while another writer held the row) lost the whole run's videos.
+   */
+  retryable?: boolean;
 };
 
 function normalizeSupabaseUrl(value: string | undefined): string {
@@ -15,10 +24,24 @@ async function getSupabaseUrl(): Promise<string> {
   return url;
 }
 
+/**
+ * The service-role key is resolved once per process and held.
+ *
+ * A vault lookup in front of every admin REST call is a database round trip on the hot path, and
+ * it also means a caller's abort cannot reach the thing that is actually hanging. Rotation goes
+ * through forgetSecret, which bumps the resolver's epoch, so a rotated key is picked up without a
+ * timer here.
+ */
+let serviceKey: string | null = null;
+let serviceKeyEpoch = -1;
+
 async function getServiceKey(): Promise<string> {
+  if (serviceKey && serviceKeyEpoch === secretEpoch()) return serviceKey;
   const key = ((await getSecretValue("SUPABASE_SERVICE_ROLE_KEY")) || "").trim();
   if (!key) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY.");
-  return key;
+  serviceKey = key;
+  serviceKeyEpoch = secretEpoch();
+  return serviceKey;
 }
 
 function isRetryableTransportError(error: unknown): boolean {
@@ -77,7 +100,7 @@ async function restRequest<T>(
   const key = await getServiceKey();
   const { timeoutMs = 12000, retries, ...fetchInit } = init ?? {};
   const method = (fetchInit.method ?? "GET").toUpperCase();
-  const retryableMethod = method === "GET" || method === "HEAD";
+  const retryableMethod = method === "GET" || method === "HEAD" || init?.retryable === true;
   const retryCount = retryableMethod
     ? Math.min(
         2,

@@ -24,7 +24,7 @@
  * without it every route answers with a challenge page and the check says so instead of
  * reporting a clean site.
  */
-import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -50,10 +50,16 @@ function walk(dir, out = []) {
   return out;
 }
 
-const routes = walk(enDir)
-  .map((file) => relative(enDir, file).split(sep).join("/").replace(/\/?page\.tsx$/, ""))
-  .filter((route) => !route.includes("["))
-  .sort();
+// `--only /a /b` narrows the run to those routes, which is what a review or a test wants.
+const ONLY = process.argv
+  .slice(2)
+  .filter((arg, index, all) => !arg.startsWith("--") && all[index - 1] !== "--base");
+const routes = (ONLY.length
+  ? ONLY.map((route) => route.replace(/^\//, ""))
+  : walk(enDir)
+      .map((file) => relative(enDir, file).split(sep).join("/").replace(/\/?page\.tsx$/, ""))
+      .filter((route) => !route.includes("["))
+).sort();
 
 function arabicStrings(html) {
   const withoutCode = html.replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, " ");
@@ -82,6 +88,47 @@ async function countFor(route) {
   return { status: response.status, strings: arabicStrings(html) };
 }
 
+
+/**
+ * Does this route render copy the database owns?
+ *
+ * A route whose page reads from Supabase renders empty in a local build, so a zero here
+ * means "nothing to read", not "nothing to translate". Reporting that zero as a pass is a
+ * conclusion drawn from a page the run could not see, and reporting it as slack invites
+ * somebody to lower a budget that was never measured. Those routes get a third verdict:
+ * not measured here, neither passed nor failed, with the reason.
+ */
+function databaseBacked(route) {
+  const page = join(root, "src", "app", "(ar)", route === "/" ? "" : route.slice(1), "page.tsx");
+  const seen = new Set();
+  const queue = [page];
+  while (queue.length) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    let source;
+    try {
+      source = readFileSync(file, "utf8");
+    } catch {
+      continue;
+    }
+    if (/lib\/supabase|supabaseServerAnonRequest|createServerClient/.test(source)) return true;
+    for (const match of source.matchAll(/from\s+["']([^"']+)["']/g)) {
+      const spec = match[1];
+      const base = spec.startsWith("@/")
+        ? join(root, "src", spec.slice(2))
+        : spec.startsWith(".")
+          ? join(dirname(file), spec)
+          : null;
+      if (!base) continue;
+      for (const ext of [".tsx", ".ts", "/index.tsx", "/index.ts"]) {
+        if (existsSync(base + ext)) queue.push(base + ext);
+      }
+    }
+  }
+  return false;
+}
+
 const baseline = JSON.parse(readFileSync(baselineFile, "utf8"));
 const results = [];
 for (const route of routes) {
@@ -92,6 +139,7 @@ for (const route of routes) {
 
 const problems = [];
 const canLower = [];
+const unmeasured = [];
 const rows = [];
 
 for (const result of results) {
@@ -113,6 +161,9 @@ for (const result of results) {
   if (result.count > budget) {
     const extra = result.strings.slice(budget, budget + 3).map((s) => `"${s.slice(0, 60)}"`).join(", ");
     problems.push(`${result.path}: ${result.count} Arabic strings, budget ${budget}. New: ${extra}`);
+  } else if (result.count < budget && databaseBacked(result.path)) {
+    // Nothing to read, so nothing measured. Not a pass, not slack.
+    unmeasured.push(`${result.path}: ${result.count} read, budget ${budget}. Its copy is rendered from the database, so this run could not see the page.`);
   } else if (result.count < budget) {
     canLower.push(`${result.path}: ${result.count} now, budget ${budget}`);
   }
@@ -139,6 +190,12 @@ if (!TOKEN && !BASE.includes("localhost")) {
 }
 
 console.log(rows.join("\n"));
+if (unmeasured.length) {
+  console.log(
+    `\n${unmeasured.length} route(s) not measured here: neither passed nor failed, because this run could not see what they serve:`,
+  );
+  for (const line of unmeasured) console.log(" - " + line);
+}
 if (canLower.length) {
   console.log(`\n${canLower.length} route(s) now carry fewer Arabic strings than their budget. Lower the budget in the same pull request:`);
   for (const line of canLower) console.log(" - " + line);
@@ -148,4 +205,4 @@ if (problems.length) {
   for (const problem of problems) console.error(" - " + problem);
   process.exit(1);
 }
-console.log("\nno English route gained Arabic");
+console.log(`\nno English route gained Arabic (${results.length - unmeasured.length} measured, ${unmeasured.length} not measurable here)`);

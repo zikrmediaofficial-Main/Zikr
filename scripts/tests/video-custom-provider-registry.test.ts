@@ -82,10 +82,19 @@ assert.ok(
   /const customNames = config\.aiEnabled\s*\n?\s*\? config\.customSpaces/.test(visualsPageSource),
   "Admin visuals must not label custom providers enabled while the global AI switch is off",
 );
-for (const provider of ["hf_ltx_fast", "hf_wan", "comfyui", "free_api"]) {
+for (const provider of ["comfyui", "free_api"]) {
   assert.ok(
     visualsPageSource.includes(`${provider}: WORKER_VIDEO_FLAGS.aiEnabled &&`),
     `Admin visuals must gate ${provider} on the worker's AI switch, not the site's environment`,
+  );
+}
+// The two Hugging Face providers were retired: hf_ltx_fast had produced nothing in
+// eleven days and hf_wan never at all. The panel must not carry a row for a
+// generator that never runs, which is a stronger guarantee than gating it.
+for (const provider of ["hf_ltx_fast", "hf_wan"]) {
+  assert.ok(
+    !visualsPageSource.includes(`${provider}:`),
+    `Admin visuals must not carry a row for the retired provider ${provider}`,
   );
 }
 const automaticPublishingDefaults = getVideoEngineConfig({
