@@ -32,7 +32,7 @@ assert.match(migration3, /grant execute on function public\.search_public_conten
 
 assert.ok(search.includes("/rest/v1/rpc/search_public_content"));
 assert.ok(search.includes("searchIndexedContent"));
-assert.ok(search.includes("if (indexedResults !== null) return"), "the indexed path must answer without waiting on any bundled source");
+assert.match(search, /if \(indexed\.state === "ok"\) return normalizeSurahRows/, "the indexed path must answer without waiting on any bundled source");
 // The bundled corpus moved to the fallback module, which the route loads only when
 // no index is configured. The contract is that the route itself does not carry it.
 const bundledSearch = readFileSync("src/features/search/services/legacy-search.ts", "utf8");
