@@ -21,7 +21,10 @@
 /** The disagreement measured between the computed-ink and pure-pixel readings, in ratio points. */
 export const DEFAULT_TOLERANCE = 0.25;
 
-const thresholdOf = (item, fallback) => (typeof item?.threshold === "number" ? item.threshold : fallback);
+// A ratio that is not a finite number is missing data, not a very low one: NaN compares false
+// against every floor and would read as "above", so it is refused rather than trusted.
+const ratioOf = (item) => (Number.isFinite(item?.ratio) ? item.ratio : null);
+const thresholdOf = (item, fallback) => (Number.isFinite(item?.threshold) ? item.threshold : fallback);
 
 /**
  * @param {{before?: unknown, after?: unknown, floor?: number, tolerance?: number}} input
@@ -37,7 +40,7 @@ export function compareElements({ before, after, floor = 4.5, tolerance = DEFAUL
   if (before.length === 0 || after.length === 0) return { mode: "count" };
   const beforeByKey = new Map();
   for (const item of before) {
-    if (typeof item?.key !== "string" || item.key === "" || typeof item.ratio !== "number") return { mode: "count" };
+    if (typeof item?.key !== "string" || item.key === "" || ratioOf(item) === null) return { mode: "count" };
     beforeByKey.set(item.key, item);
   }
   const regressions = [];
@@ -47,7 +50,7 @@ export function compareElements({ before, after, floor = 4.5, tolerance = DEFAUL
   const addedFailing = [];
   const afterKeys = new Set();
   for (const item of after) {
-    if (typeof item?.key !== "string" || item.key === "" || typeof item.ratio !== "number") return { mode: "count" };
+    if (typeof item?.key !== "string" || item.key === "" || ratioOf(item) === null) return { mode: "count" };
     afterKeys.add(item.key);
     const prior = beforeByKey.get(item.key);
     if (!prior) {
