@@ -76,7 +76,15 @@ Three existing contracts asserted the *shape* of the code that this branch repla
 - `kids-visual-contract.test.ts` matched the Quiz's literal disabled expression. The lock flag is `resolved` now, because a question can be resolved by a timeout as well as by an answer. The assertion still checks that options are disabled while paused.
 - `kids-action-games-localization.test.ts` listed the exact HUD labels for the adventure games, including "Mistakes". Mosque Adventure's HUD shows the spare steps now, which is the thing that ends a visit. The assertion still checks that every HUD label is bilingual, with the new label in the list.
 
-## Good Deeds stays calm, and that is a decision
+## Good Deeds is a gap against the requirement, not a design choice
+
+The owner's requirement is that every kids game has a distinct idea. Good Deeds does not have one: you pick a deed card and tap through three steps, nothing can be wrong, and every deed is always available, so there is no choice and no risk. It is values content with a card grid around it.
+
+It stays calm because the alternative needs an editorial decision nobody has made: for "which deed" to mean anything, a deed has to fit the scene or fail to, and that is a judgement on copy the manifest already records as repository-copy-reviewed. So the honest state is: calm and live, and the one game in the set without a distinct idea.
+
+One proposal that keeps it calm and gives it one, for the owner to decide rather than for this branch to build: make it a chain instead of a grid. Each deed you finish changes the scene you meet next (water the plant and the next scene is green; share and the friend is there), so the level is a sequence you build rather than a list you tick, with still nothing to lose. It needs no new copy, only ordering and state, because the deeds already exist.
+
+### The original decision, kept for the record
 
 The curve declares Good Deeds as `daylight`: more deeds offered than moments to spend. It is not wired, on purpose. For "which deed" to be a real choice, a deed has to fit the scene or fail to, and that is an editorial judgement on content the manifest already records as repository-copy-reviewed. Inventing the fit would be a quiet content change, which is the thing this programme has been avoiding everywhere else. A calm, unlosable game is also a defensible design for a values section: not every corner of a children's app should be a test. Do not reopen this as an oversight; reopen it only with a reviewed scene-to-deed mapping.
 
