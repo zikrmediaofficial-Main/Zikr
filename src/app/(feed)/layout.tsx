@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "./feed-root.css";
+import "@/features/tiyar/tiyar.css";
 
 export const metadata: Metadata = {
   title: "تيار الذكر",

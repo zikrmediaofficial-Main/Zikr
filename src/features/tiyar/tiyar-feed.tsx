@@ -1,31 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FEED_STRINGS, type FeedLocale } from "./strings";
 import type { FeedFamily, FeedItem } from "./types";
 
-const FAMILIES: { id: FeedFamily | "all"; label: string }[] = [
-  { id: "all", label: "الكل" },
-  { id: "word", label: "كلمة" },
-  { id: "tale", label: "حكاية" },
-  { id: "voice", label: "صوت وصورة" },
-  { id: "question", label: "سؤال" },
-];
-
-const KIND_LABEL: Record<string, string> = {
-  ayah: "آية",
-  hadith: "حديث",
-  dua: "دعاء",
-  story: "حكاية",
-  battle: "غزوة",
-  recitation: "تلاوة",
-  question: "سؤال",
-  teaser: "مقطع",
-};
+const FAMILY_ORDER: (FeedFamily | "all")[] = ["all", "word", "tale", "voice", "question"];
 
 const arDigits = (n: number) => n.toLocaleString("ar-EG", { useGrouping: false });
 const clock = (seconds: number) => `${arDigits(Math.floor(seconds / 60))}:${arDigits(seconds % 60).padStart(2, "٠")}`;
 
-export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) {
+export function TiyarFeed({
+  name,
+  items,
+  locale = "ar",
+}: {
+  name: string;
+  items: FeedItem[];
+  locale?: FeedLocale;
+}) {
+  const t = FEED_STRINGS[locale];
+  /** The record's own English field when it has one; otherwise the Arabic, marked as such. */
+  const bodyOf = (item: FeedItem) => (locale === "en" && item.textEn ? item.textEn : item.text);
+  const bodyLang = (item: FeedItem) => (locale === "en" && item.textEn ? "en" : "ar");
+  const titleOf = (item: FeedItem) => (locale === "en" && item.titleEn ? item.titleEn : item.title);
+  const sourceOf = (item: FeedItem) => (locale === "en" && item.sourceEn ? item.sourceEn : item.source);
   const [family, setFamily] = useState<FeedFamily | "all">("all");
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -141,15 +139,15 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
           <small>{(name.split(" ").slice(1).join(" ") || "")}</small>
         </div>
         <div className="tiyar__chips" role="group" aria-label="تصفية">
-          {FAMILIES.map((option) => (
+          {FAMILY_ORDER.map((option) => (
             <button
-              key={option.id}
+              key={option}
               type="button"
               className="tiyar__chip"
-              aria-pressed={family === option.id}
-              onClick={() => pickFamily(option.id)}
+              aria-pressed={family === option}
+              onClick={() => pickFamily(option)}
             >
-              {option.label}
+              {t.families[option] ?? option}
             </button>
           ))}
         </div>
@@ -175,7 +173,10 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
                 .filter(Boolean)
                 .join(" ")}
             >
-              {(item.kind === "story" || item.kind === "battle") && (
+              {(item.kind === "story" ||
+                item.kind === "battle" ||
+                item.kind === "seerah" ||
+                item.kind === "prophet") && (
                 <>
                   {inView[item.id] ? (
                     <picture>
@@ -226,7 +227,7 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
                         <path d="M1 4.4h2.3L6.9 1.8v9.4L3.3 8.6H1z" fill="#f4efe2" />
                         <path d="M2.2 1.4l9.6 10.2" stroke="#f4efe2" strokeWidth="1.3" strokeLinecap="round" />
                       </svg>
-                      بدون صوت
+                      {t.soundOff}
                     </span>
                   </div>
                 </>
@@ -239,13 +240,19 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
 
               <div className="card__ribbon">
                 <span className="card__dot" aria-hidden="true" />
-                {item.kind === "hadith" && item.isnadKept ? "حديث بسنده" : (KIND_LABEL[item.kind] ?? item.kind)}
+                {item.kind === "hadith" && item.isnadKept
+                ? locale === "en"
+                  ? "Hadith, with chain"
+                  : "حديث بسنده"
+                : (t.kinds[item.kind] ?? item.kind)}
               </div>
 
               <div className="card__body">
                 {item.kind === "question" ? (
                   <>
-                    <p className="card__question">{item.text}</p>
+                    <p className="card__question" lang={bodyLang(item)}>
+                      {bodyOf(item)}
+                    </p>
                     <div className="card__options">
                       {item.options.map((option, index) => {
                         const state = !answered
@@ -273,20 +280,29 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
                     </div>
                     {answered && (
                       <div className="card__verdict">
-                        <strong>{chosen === item.correctAnswer ? "صح" : "مش دقيق"}</strong>
+                        <strong>{chosen === item.correctAnswer ? t.right : t.notQuite}</strong>
                         <span>{item.reason}</span>
                         <span className="card__chip-source">{item.source}</span>
                       </div>
                     )}
                   </>
-                ) : item.kind === "story" || item.kind === "battle" ? (
+                ) : item.kind === "story" ||
+                  item.kind === "battle" ||
+                  item.kind === "seerah" ||
+                  item.kind === "prophet" ? (
                   <div>
-                    <h2 className="card__title-scene">{item.title}</h2>
-                    <p className="card__script">{item.text}</p>
+                    <h2 className="card__title-scene" lang={bodyLang(item)}>
+                      {titleOf(item)}
+                    </h2>
+                    <p className="card__script" lang={bodyLang(item)}>
+                      {bodyOf(item)}
+                    </p>
                   </div>
                 ) : item.kind === "recitation" ? (
                   <div>
-                    <p className="card__script">{item.text}</p>
+                    <p className="card__script" lang="ar">
+                      {item.text}
+                    </p>
                     {focused && (
                       <div className="card__sound">
                         <button
@@ -307,21 +323,25 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
                           )}
                         </button>
                         <span className="card__sound-label">
-                          {playingId === item.id ? "شغّالة" : "تلاوة"}
+                          {playingId === item.id ? t.playing : t.listen}
                         </span>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <p className="card__script">{item.text}</p>
+                  <p className="card__script" lang={bodyLang(item)}>
+                    {bodyOf(item)}
+                  </p>
                 )}
               </div>
 
               <div className="card__band">
                 <div className="card__meta">
-                  <span>{item.kind === "teaser" ? item.title : item.source}</span>
-                  {item.kind === "teaser" && <span>حلقة كاملة</span>}
-                  {item.kind === "question" && <span>اختر إجابة</span>}
+                  <span lang={locale === "en" && !item.sourceEn ? "ar" : undefined}>
+                    {item.kind === "teaser" ? titleOf(item) : sourceOf(item)}
+                  </span>
+                  {item.kind === "teaser" && <span>{t.fullEpisode}</span>}
+                  {item.kind === "question" && <span>{t.pickAnswer}</span>}
                 </div>
                 {item.kind === "teaser" ? (
                   <a
@@ -332,7 +352,7 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
                   >
                     <span className="tiyar-l">
                       <span className="yt-mark" aria-hidden="true" />
-                      كمّل على يوتيوب
+                      {t.keepOnYoutube}
                     </span>
                     <span className="tiyar-r">
                       {clock(item.episodeSeconds)} ↗
@@ -345,7 +365,7 @@ export function TiyarFeed({ name, items }: { name: string; items: FeedItem[] }) 
                     {...(item.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                   >
                     <span className="tiyar-l">
-                      {item.kind === "hadith" ? "النص كامل" : item.kind === "recitation" ? "افتح المصحف" : "اقرأ أكثر"}
+                      {item.kind === "hadith" ? t.fullText : item.kind === "recitation" ? t.openMushaf : t.readMore}
                     </span>
                     <span className="tiyar-r">↗</span>
                   </a>

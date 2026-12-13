@@ -11,6 +11,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SEERAH_STAGES } from "../src/features/seerah/data.ts";
 
 const ROOT = process.cwd();
 const DATA = join(ROOT, "public/offline-content/v1");
@@ -21,10 +22,13 @@ const surahs = read("surahs.json");
 const duas = read("duas.json");
 const stories = read("stories.json");
 const battles = read("battles.json");
+const prophets = read("prophets.json");
 const hadiths = read("hadith.json");
 const books = read("hadith_books.json");
 
-const surahName = (id) => surahs.find((s) => s.id === id)?.name_ar ?? String(id);
+const surahRow = (id) => surahs.find((s) => s.id === id);
+const surahName = (id) => surahRow(id)?.name_ar ?? String(id);
+const surahNameEn = (id) => surahRow(id)?.name_en ?? String(id);
 const clean = (s) => s.replace(/[\uFEFF\u200f\u200e]/g, "").replace(/\s+/g, " ").trim();
 
 /** Ayat chosen by reference: short, self-contained, and worth a full screen. */
@@ -40,8 +44,10 @@ const ayahCards = AYAH_REFS.map(([s, a]) => {
     kind: "ayah",
     family: "word",
     text: clean(row.text_uthmani || row.text_ar),
+    textEn: row.text_en ? clean(row.text_en) : undefined,
     title: `سورة ${surahName(s)}`,
     source: `${surahName(s)} · الآية ${a}`,
+    sourceEn: `${surahNameEn(s)} · verse ${a}`,
     href: `/mushaf/${row.page}`,
   };
 });
@@ -55,8 +61,11 @@ const duaCards = duas
     kind: "dua",
     family: "word",
     text: clean(d.text_ar),
+    textEn: d.text_en && d.text_en.length > 20 ? clean(d.text_en) : undefined,
     title: clean(d.title_ar),
+    titleEn: d.title_en,
     source: clean(d.source_ar || "دعاء من مجموعة ذكر"),
+    sourceEn: "Dua from the Zikr collection",
     href: `/duas/${d.slug}`,
   }));
 
@@ -122,6 +131,7 @@ for (const marker of MATN_MARKERS) {
     text: span,
     title: clean(book.name_ar),
     source: `${clean(book.name_ar)} · حديث ${row.hadith_number}`,
+    sourceEn: `${clean(book.name_en ?? book.name_ar)} · hadith ${row.hadith_number}`,
     href: `https://sunnah.com/${book.slug}:${row.hadith_number}`,
     external: true,
   });
@@ -160,6 +170,7 @@ for (const row of hadiths) {
     text: whole,
     title: clean(book.name_ar),
     source: `${clean(book.name_ar)} · حديث ${row.hadith_number}`,
+    sourceEn: `${clean(book.name_en ?? book.name_ar)} · hadith ${row.hadith_number}`,
     href: `https://sunnah.com/${book.slug}:${row.hadith_number}`,
     external: true,
     isnadKept: true,
@@ -167,6 +178,39 @@ for (const row of hadiths) {
 }
 
 const scenePool = ["set-01", "set-02", "set-03", "set-06", "set-09"];
+
+/** Seerah stages: the editorial summaries the site already publishes, with their source. */
+const seerahCards = SEERAH_STAGES.slice(0, 6).map((stage, i) => ({
+  id: `seerah-${stage.slug}`,
+  kind: "seerah",
+  family: "tale",
+  title: stage.title,
+  text: stage.summary,
+  period: stage.period,
+  source: "السيرة النبوية لابن هشام · ملخّص تحريري",
+  sourceEn: "Ibn Hisham's Seerah · editorial summary",
+  href: `/seerah/${stage.slug}`,
+  scene: `/tiyar/scene/${scenePool[(i + 1) % scenePool.length]}`,
+}));
+
+/** Prophets: the bio the site already holds for each entry. */
+const prophetCards = prophets
+  .filter((p) => p.published !== false && p.bio_ar && p.bio_ar.length > 60)
+  .slice(0, 4)
+  .map((p, i) => ({
+    id: `prophet-${p.slug}`,
+    kind: "prophet",
+    family: "tale",
+    title: p.name_ar,
+    titleEn: p.name_en,
+    text: clean(p.bio_ar),
+    textEn: p.bio_en && p.bio_en.length > 60 ? clean(p.bio_en) : undefined,
+    source: "قصص الأنبياء · مكتبة ذكر",
+    sourceEn: "Stories of the prophets · Zikr library",
+    href: `/prophets/${p.slug}`,
+    scene: `/tiyar/scene/${scenePool[(i + 2) % scenePool.length]}`,
+  }));
+
 
 const storyCards = stories
   .filter((s) => s.content && s.content.length > 300)
@@ -180,6 +224,7 @@ const storyCards = stories
       text: paras.slice(0, 2).join("\n\n"),
       title: clean(s.title),
       source: "حكاية من مكتبة ذكر",
+      sourceEn: "A story from the Zikr library",
       href: `/stories/${s.slug}`,
       scene: `/tiyar/scene/${scenePool[i % scenePool.length]}`,
     };
@@ -193,8 +238,11 @@ const battleCards = battles
     kind: "battle",
     family: "tale",
     text: clean(b.description_ar),
+    textEn: b.description_en && b.description_en.length > 40 ? clean(b.description_en) : undefined,
     title: clean(b.name_ar),
+    titleEn: b.name_en,
     source: "من السيرة · غزوة موثّقة",
+    sourceEn: "From the seerah · a documented battle",
     href: `/battles/${b.slug}`,
     scene: `/tiyar/scene/${scenePool[(i + 3) % scenePool.length]}`,
   }));
@@ -214,6 +262,7 @@ const recitationCards = RECITATIONS.map(({ surah, file, pose }) => {
     title: `سورة ${surahName(surah)}`,
     text: full,
     source: `تلاوة · سورة ${surahName(surah)}`,
+    sourceEn: `Recitation · ${surahNameEn(surah)}`,
     audio: `/audio/quran/${file}`,
     pose: `/video/shows/layl/${pose}-512.png`,
     href: `/mushaf/${row.page}`,
@@ -242,7 +291,7 @@ const teaserCards = [
 /** Editorial interleave: no two consecutive cards share a family. */
 const queues = {
   word: [...ayahCards.slice(0, 4), ...hadithCards, ...chainCards, ...duaCards],
-  tale: [...battleCards, ...storyCards],
+  tale: [...battleCards, ...seerahCards, ...prophetCards, ...storyCards],
   voice: [...recitationCards, ...teaserCards],
   question: [...questionCards],
 };

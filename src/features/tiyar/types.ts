@@ -8,7 +8,9 @@ export type FeedKind =
   | "battle"
   | "recitation"
   | "question"
-  | "teaser";
+  | "teaser"
+  | "seerah"
+  | "prophet";
 
 type Base = {
   id: string;
@@ -16,6 +18,10 @@ type Base = {
   family: FeedFamily;
   title: string;
   text?: string;
+  /** Present when the record has a substantive English field of its own. */
+  textEn?: string;
+  titleEn?: string;
+  sourceEn?: string;
   source: string;
   href?: string;
   external?: boolean;
@@ -26,7 +32,7 @@ type Base = {
 
 export type FeedItem =
   | (Base & { kind: "ayah" | "hadith" | "dua" })
-  | (Base & { kind: "story" | "battle"; scene: string })
+  | (Base & { kind: "story" | "battle" | "seerah" | "prophet"; scene: string; period?: string })
   | (Base & { kind: "recitation"; audio: string; pose: string })
   | (Base & {
       kind: "question";

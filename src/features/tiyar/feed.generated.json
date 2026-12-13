@@ -1,6 +1,6 @@
 {
   "generatedFrom": "public/offline-content/v1 (ayahs, surahs, duas, hadith, hadith_books, stories, battles)",
-  "generatedAt": "2026-12-12T23:55:36.353Z",
+  "generatedAt": "2026-12-13T08:34:45.257Z",
   "name": "تيار الذكر",
   "items": [
     {
@@ -8,8 +8,10 @@
       "kind": "ayah",
       "family": "word",
       "text": "فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا",
+      "textEn": "But lo! with hardship goeth ease,",
       "title": "سورة الشرح",
       "source": "الشرح · الآية 5",
+      "sourceEn": "Ash-Sharh · verse 5",
       "href": "/mushaf/596"
     },
     {
@@ -17,8 +19,11 @@
       "kind": "battle",
       "family": "tale",
       "text": "كانت بدر أول مواجهة فاصلة بين المسلمين وقريش، وفيها ظهر أثر الإيمان والتنظيم والشورى مع قلة العدد والعدة.",
+      "textEn": "A documented campaign from the Prophetic biography, presented with chronology and lessons.",
       "title": "غزوة بدر الكبرى",
+      "titleEn": "The Great Battle of Badr",
       "source": "من السيرة · غزوة موثّقة",
+      "sourceEn": "From the seerah · a documented battle",
       "href": "/battles/badr",
       "scene": "/tiyar/scene/set-06"
     },
@@ -27,8 +32,10 @@
       "kind": "ayah",
       "family": "word",
       "text": "إِنَّ مَعَ ٱلْعُسْرِ يُسْرًۭا",
+      "textEn": "Lo! with hardship goeth ease;",
       "title": "سورة الشرح",
       "source": "الشرح · الآية 6",
+      "sourceEn": "Ash-Sharh · verse 6",
       "href": "/mushaf/596"
     },
     {
@@ -55,6 +62,7 @@
       "title": "سورة العصر",
       "text": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ وَٱلْعَصْرِ إِنَّ ٱلْإِنسَٰنَ لَفِى خُسْرٍ إِلَّا ٱلَّذِينَ ءَامَنُوا۟ وَعَمِلُوا۟ ٱلصَّٰلِحَٰتِ وَتَوَاصَوْا۟ بِٱلْحَقِّ وَتَوَاصَوْا۟ بِٱلصَّبْرِ",
       "source": "تلاوة · سورة العصر",
+      "sourceEn": "Recitation · Al-Asr",
       "audio": "/audio/quran/103.mp3",
       "pose": "/video/shows/layl/worship-512.png",
       "href": "/mushaf/601"
@@ -64,8 +72,10 @@
       "kind": "ayah",
       "family": "word",
       "text": "ٱلَّذِينَ ءَامَنُوا۟ وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ ٱللَّهِ ۗ أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ",
+      "textEn": "Who have believed and whose hearts have rest in the remembrance of Allah. Verily in the remembrance of Allah do hearts find rest!",
       "title": "سورة الرعد",
       "source": "الرعد · الآية 28",
+      "sourceEn": "Ar-Ra'd · verse 28",
       "href": "/mushaf/252"
     },
     {
@@ -73,8 +83,11 @@
       "kind": "battle",
       "family": "tale",
       "text": "أحد مدرسة في الطاعة والقيادة ومراجعة الأخطاء؛ بدأت بنصر للمسلمين ثم تغيرت الموازين عندما خالف بعض الرماة الأمر، فتعلم المسلمون عواقب التنازع.",
+      "textEn": "A documented campaign from the Prophetic biography, presented with chronology and lessons.",
       "title": "غزوة أحد",
+      "titleEn": "Battle of Uhud",
       "source": "من السيرة · غزوة موثّقة",
+      "sourceEn": "From the seerah · a documented battle",
       "href": "/battles/uhud",
       "scene": "/tiyar/scene/set-09"
     },
@@ -83,8 +96,10 @@
       "kind": "ayah",
       "family": "word",
       "text": "وَلَا تَهِنُوا۟ وَلَا تَحْزَنُوا۟ وَأَنتُمُ ٱلْأَعْلَوْنَ إِن كُنتُم مُّؤْمِنِينَ",
+      "textEn": "Faint not nor grieve, for ye will overcome them if ye are (indeed) believers.",
       "title": "سورة آل عمران",
       "source": "آل عمران · الآية 139",
+      "sourceEn": "Aal-i-Imraan · verse 139",
       "href": "/mushaf/67"
     },
     {
@@ -94,6 +109,7 @@
       "title": "سورة الفاتحة",
       "text": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ مَٰلِكِ يَوْمِ ٱلدِّينِ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ",
       "source": "تلاوة · سورة الفاتحة",
+      "sourceEn": "Recitation · Al-Faatiha",
       "audio": "/audio/quran/001.mp3",
       "pose": "/video/shows/layl/listening-512.png",
       "href": "/mushaf/1"
@@ -122,18 +138,21 @@
       "text": "الدِّينُ النَّصِيحَةُ قُلْنَا لِمَنْ قَالَ لِلَّهِ وَلِكِتَابِهِ وَلِرَسُولِهِ وَلِأَئِمَّةِ الْمُسْلِمِينَ وَعَامَّتِهِمْ حَدَّثَنِي مُحَمَّدُ بْنُ حَاتِمٍ",
       "title": "صحيح مسلم",
       "source": "صحيح مسلم · حديث 82",
+      "sourceEn": "Sahih Muslim · hadith 82",
       "href": "https://sunnah.com/muslim:82",
       "external": true
     },
     {
-      "id": "story-1",
-      "kind": "story",
+      "id": "seerah-before-the-call",
+      "kind": "seerah",
       "family": "tale",
-      "text": "كان ياسر يضع خطة طويلة كل ليلة، ثم يستيقظ في اليوم التالي وقد أرهقه ثقل الخطة نفسها. في إحدى الليالي كتب على ورقة صغيرة: «غدًا صفحة واحدة فقط». استيقظ متأخرًا، وكاد يعود للنوم، لكنه وجد الورقة بجوار هاتفه. قرأ الصفحة، ثم أغلق المصحف وهو راضٍ لأنه وفى بوعده الصغير.\n\nبعد أسبوع لم تصبح الصفحة عشرين، لكنها أصبحت عادة. وفي الأيام التي كان فيها متعبًا كان يرجع إلى الحد الأدنى بدل أن يقطع السلسلة. اكتشف ياسر أن النجاح ليس أن يعيش كل يوم بأفضل نسخة من نفسه؛ النجاح أن يعرف كيف يعود عندما تضعف طاقته.",
-      "title": "رسالة قبل الفجر",
-      "source": "حكاية من مكتبة ذكر",
-      "href": "/stories/zikr-story-01",
-      "scene": "/tiyar/scene/set-01"
+      "title": "العالم قبل البعثة",
+      "text": "جزيرة العرب كانت قبائل وطرق تجارة وحروب متصلة، ومكة فيها البيت والحرم وأهلها سدنة له. ابن هشام يفتتح بذكر عبادة الأصنام عند العرب، ومن بقي منهم على ملة إبراهيم، ومن كان على دين أهل الكتاب. والوضع ده هو الخلفية اللي بيشرح ليه كان في حاجة لرسالة تجمع الناس على توحيد.",
+      "period": "قبل عام الفيل",
+      "source": "السيرة النبوية لابن هشام · ملخّص تحريري",
+      "sourceEn": "Ibn Hisham's Seerah · editorial summary",
+      "href": "/seerah/before-the-call",
+      "scene": "/tiyar/scene/set-02"
     },
     {
       "id": "q-prayers-count",
@@ -159,6 +178,7 @@
       "text": "لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ أَوْ قَالَ لِجَارِهِ مَا يُحِبُّ لِنَفْسِهِ",
       "title": "صحيح مسلم",
       "source": "صحيح مسلم · حديث 64",
+      "sourceEn": "Sahih Muslim · hadith 64",
       "href": "https://sunnah.com/muslim:64",
       "external": true
     },
@@ -169,6 +189,7 @@
       "text": "حَدَّثَنَا أَبُو بَكْرِ بْنُ أَبِي شَيْبَةَ حَدَّثَنَا حَفْصُ بْنُ غِيَاثٍ عَنْ دَاوُدَ عَنْ الشَّعْبِيِّ عَنْ جَرِيرٍ قَالَ قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ أَيُّمَا عَبْدٍ أَبَقَ فَقَدْ بَرِئَتْ مِنْهُ الذِّمَّةُ",
       "title": "صحيح مسلم",
       "source": "صحيح مسلم · حديث 102",
+      "sourceEn": "Sahih Muslim · hadith 102",
       "href": "https://sunnah.com/muslim:102",
       "external": true,
       "isnadKept": true
@@ -180,6 +201,7 @@
       "text": "حَدَّثَنَا أَبُو الْوَلِيدِ قَالَ حَدَّثَنَا شُعْبَةُ قَالَ أَخْبَرَنِي عَبْدُ اللَّهِ بْنُ عَبْدِ اللَّهِ بْنِ جَبْرٍ قَالَ سَمِعْتُ أَنَسًا عَنْ النَّبِيِّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ قَالَ آيَةُ الْإِيمَانِ حُبُّ الْأَنْصَارِ وَآيَةُ النِّفَاقِ بُغْضُ الْأَنْصَارِ",
       "title": "صحيح البخاري",
       "source": "صحيح البخاري · حديث 16",
+      "sourceEn": "Sahih al-Bukhari · hadith 16",
       "href": "https://sunnah.com/bukhari:16",
       "external": true,
       "isnadKept": true
@@ -191,6 +213,7 @@
       "text": "حَدَّثَنَا عَلِيُّ بْنُ حُجْرٍ أَخْبَرَنَا شَرِيكٌ عَنْ خُصَيْفٍ عَنْ مِقْسَمٍ عَنْ ابْنِ عَبَّاسٍ عَنْ النَّبِيِّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ فِي الرَّجُلِ يَقَعُ عَلَى امْرَأَتِهِ وَهِيَ حَائِضٌ قَالَ يَتَصَدَّقُ بِنِصْفِ دِينَارٍ",
       "title": "جامع الترمذي",
       "source": "جامع الترمذي · حديث 126",
+      "sourceEn": "Jami al-Tirmidhi · hadith 126",
       "href": "https://sunnah.com/tirmidhi:126",
       "external": true,
       "isnadKept": true
@@ -202,6 +225,7 @@
       "text": "حَدَّثَنَا أَبُو بَكْرِ بْنُ أَبِي شَيْبَةَ قَالَ حَدَّثَنَا شَرِيكٌ عَنْ الْأَعْمَشِ عَنْ أَبِي صَالِحٍ عَنْ أَبِي هُرَيْرَةَ قَالَ قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ مَا أَمَرْتُكُمْ بِهِ فَخُذُوهُ وَمَا نَهَيْتُكُمْ عَنْهُ فَانْتَهُوا",
       "title": "سنن ابن ماجه",
       "source": "سنن ابن ماجه · حديث 1",
+      "sourceEn": "Sunan Ibn Majah · hadith 1",
       "href": "https://sunnah.com/ibnmajah:1",
       "external": true,
       "isnadKept": true
@@ -213,6 +237,7 @@
       "text": "و حَدَّثَنِي عَنْ مَالِك عَنْ أَبِي الزِّنَادِ عَنْ الْأَعْرَجِ عَنْ أَبِي هُرَيْرَةَ أَنَّ رَسُولَ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ قَالَ لَوْلَا أَنْ أَشُقَّ عَلَى أُمَّتِي لَأَمَرْتُهُمْ بِالسِّوَاكِ",
       "title": "موطأ الإمام مالك",
       "source": "موطأ الإمام مالك · حديث 132",
+      "sourceEn": "Muwatta Malik · hadith 132",
       "href": "https://sunnah.com/muwatta:132",
       "external": true,
       "isnadKept": true
@@ -224,6 +249,7 @@
       "text": "حدثنا الحسن بن يحيى قال أخبرنا ابن المبارك قال حدثنا معمر عن الزهري عن ربيعة بن دراج أن عليا رضي الله عنه صلى بعد العصر ركعتين فتغيظ عليه عمر رضي الله عنه وقال أما علمت أن رسول الله صلى الله عليه وسلم كان ينهانا عنها",
       "title": "مسند أحمد",
       "source": "مسند أحمد · حديث 101",
+      "sourceEn": "Musnad Ahmad · hadith 101",
       "href": "https://sunnah.com/ahmad:101",
       "external": true,
       "isnadKept": true
@@ -233,8 +259,11 @@
       "kind": "dua",
       "family": "word",
       "text": "اللهم حبب إلى أبنائنا الإيمان والعلم والصدق، واحفظهم، واجعلهم نفعًا لأهلهم ومجتمعهم.",
+      "textEn": "Original Arabic supplication for educational use.",
       "title": "دعاء للناشئة",
+      "titleEn": "Zikr Dua",
       "source": "دعاء أصلي مناسب للأسرة.",
+      "sourceEn": "Dua from the Zikr collection",
       "href": "/duas/zikr-dua-expansion-20"
     },
     {
@@ -242,8 +271,11 @@
       "kind": "dua",
       "family": "word",
       "text": "اللهم احفظ لساني من الغيبة والكذب والبهتان، واجعل كلامي صدقًا وإصلاحًا أو صمتًا نافعًا.",
+      "textEn": "Original Arabic supplication for educational use.",
       "title": "دعاء ضبط اللسان",
+      "titleEn": "Zikr Dua",
       "source": "دعاء أصلي عملي.",
+      "sourceEn": "Dua from the Zikr collection",
       "href": "/duas/zikr-dua-expansion-18"
     },
     {
@@ -251,8 +283,11 @@
       "kind": "dua",
       "family": "word",
       "text": "اللهم اهدني وسددني، وثبت قلبي على طاعتك، واجعلني ممن يستمعون القول فيتبعون أحسنه.",
+      "textEn": "Original Arabic supplication for educational use.",
       "title": "دعاء الهداية والثبات",
+      "titleEn": "Zikr Dua",
       "source": "الدعاء بصياغة أصلية تعليمية؛ تُراجع الأدعية المأثورة في كتب السنة.",
+      "sourceEn": "Dua from the Zikr collection",
       "href": "/duas/zikr-dua-expansion-01"
     },
     {
@@ -260,9 +295,131 @@
       "kind": "dua",
       "family": "word",
       "text": "ربنا أصلح بيوتنا، وألّف بين قلوبنا، وارزقنا الرحمة والحلم وحسن التربية، واحفظ أبناءنا من السوء.",
+      "textEn": "Original Arabic supplication for educational use.",
       "title": "دعاء صلاح الأسرة",
+      "titleEn": "Zikr Dua",
       "source": "دعاء أصلي مستلهم من المعاني القرآنية.",
+      "sourceEn": "Dua from the Zikr collection",
       "href": "/duas/zikr-dua-expansion-03"
+    },
+    {
+      "id": "seerah-birth-and-upbringing",
+      "kind": "seerah",
+      "family": "tale",
+      "title": "المولد والنشأة",
+      "text": "اتولد النبي ﷺ في مكة في عام الفيل، يتيم الأب، واتكفل به جده عبد المطلب ثم عمه أبو طالب. نشأ في بني هاشم، واشتغل في الصغر برعي الغنم، واتعرف في قومه بالصادق الأمين قبل النبوة.",
+      "period": "عام الفيل، ثم الطفولة",
+      "source": "السيرة النبوية لابن هشام · ملخّص تحريري",
+      "sourceEn": "Ibn Hisham's Seerah · editorial summary",
+      "href": "/seerah/birth-and-upbringing",
+      "scene": "/tiyar/scene/set-03"
+    },
+    {
+      "id": "seerah-youth-and-trade",
+      "kind": "seerah",
+      "family": "tale",
+      "title": "الشباب والتجارة",
+      "text": "خرج النبي ﷺ بمال خديجة رضي الله عنها إلى الشام، ثم اتزوجها، وكان عمره خمس وعشرين سنة. ولما أعادت قريش بناء الكعبة واختلفت فيمن يضع الحجر الأسود، حكم بينهم فوضعه بيده الشريفة، وده مثال على مكانته في مكة قبل النبوة.",
+      "period": "قبل البعثة",
+      "source": "السيرة النبوية لابن هشام · ملخّص تحريري",
+      "sourceEn": "Ibn Hisham's Seerah · editorial summary",
+      "href": "/seerah/youth-and-trade",
+      "scene": "/tiyar/scene/set-06"
+    },
+    {
+      "id": "seerah-revelation",
+      "kind": "seerah",
+      "family": "tale",
+      "title": "نزول الوحي",
+      "text": "في غار حراء نزل جبريل عليه السلام بأول آيات سورة العلق، والنبي ﷺ عنده أربعون سنة. رجعت به خديجة رضي الله عنها إلى ورقة بن نوفل، ثم فتر الوحي فترة، وبعدها نزلت أوائل سورة المدثر بالأمر بالقيام والإنذار.",
+      "period": "قبل الهجرة بثلاث عشرة سنة",
+      "source": "السيرة النبوية لابن هشام · ملخّص تحريري",
+      "sourceEn": "Ibn Hisham's Seerah · editorial summary",
+      "href": "/seerah/revelation",
+      "scene": "/tiyar/scene/set-09"
+    },
+    {
+      "id": "seerah-secret-call",
+      "kind": "seerah",
+      "family": "tale",
+      "title": "الدعوة السرية",
+      "text": "دعا النبي ﷺ الأقربين سرًّا في أول البعثة، والمدة اللي استمرت بيها المرحلة السرية مش محددة برقم في سيرة ابن هشام، وإن كان المتأخرون ذكروا ثلاث سنين. آمن به خديجة وأبو بكر وعلي وزيد وغيرهم، وكان بيت الأرقم مدرسة للداخلين الجدد. كانت المرحلة تعليم توحيد وصلاة وتزكية قبل أي مواجهة مع قريش.",
+      "period": "أول البعثة",
+      "source": "السيرة النبوية لابن هشام · ملخّص تحريري",
+      "sourceEn": "Ibn Hisham's Seerah · editorial summary",
+      "href": "/seerah/secret-call",
+      "scene": "/tiyar/scene/set-01"
+    },
+    {
+      "id": "seerah-public-call",
+      "kind": "seerah",
+      "family": "tale",
+      "title": "الجهر بالدعوة",
+      "text": "بعد نزول ﴿وَأَنذِرْ عَشِيرَتَكَ الْأَقْرَبِينَ﴾ صعد النبي ﷺ الصفا ودعا قريشًا، فردّوا عليه بالتكذيب والسخرية. بدأ الصدام العلني، وبدأت قريش تفكر في صد الناس عن محمد ﷺ بكل وسيلة.",
+      "period": "بعد المرحلة السرية",
+      "source": "السيرة النبوية لابن هشام · ملخّص تحريري",
+      "sourceEn": "Ibn Hisham's Seerah · editorial summary",
+      "href": "/seerah/public-call",
+      "scene": "/tiyar/scene/set-02"
+    },
+    {
+      "id": "prophet-adam",
+      "kind": "prophet",
+      "family": "tale",
+      "title": "آدم عليه السلام",
+      "titleEn": "Adam",
+      "text": "خلق الله آدم من تراب وأسكنه الجنة وعلّمه الأسماء كلها. وبعد نزوله إلى الأرض تاب إلى ربه، فكان أول البشر وأول الأنبياء، وبدأت معه رحلة التوحيد وعمارة الأرض.",
+      "source": "قصص الأنبياء · مكتبة ذكر",
+      "sourceEn": "Stories of the prophets · Zikr library",
+      "href": "/prophets/adam",
+      "scene": "/tiyar/scene/set-03"
+    },
+    {
+      "id": "prophet-idris",
+      "kind": "prophet",
+      "family": "tale",
+      "title": "إدريس عليه السلام",
+      "titleEn": "Idris",
+      "text": "كان إدريس عليه السلام صديقًا نبيًا، دعا قومه إلى عبادة الله وترك الفساد. اشتهر بالصدق والعلم والعمل، وذكر القرآن أن الله رفعه مكانًا عليًا.",
+      "source": "قصص الأنبياء · مكتبة ذكر",
+      "sourceEn": "Stories of the prophets · Zikr library",
+      "href": "/prophets/idris",
+      "scene": "/tiyar/scene/set-06"
+    },
+    {
+      "id": "prophet-nuh",
+      "kind": "prophet",
+      "family": "tale",
+      "title": "نوح عليه السلام",
+      "titleEn": "Noah",
+      "text": "مكث نوح عليه السلام في قومه زمنًا طويلًا يدعوهم إلى التوحيد، فلم يزده استهزاؤهم إلا صبرًا. أوحى الله إليه بصنع السفينة، فنجا المؤمنون وأُغرق المكذبون بالطوفان.",
+      "source": "قصص الأنبياء · مكتبة ذكر",
+      "sourceEn": "Stories of the prophets · Zikr library",
+      "href": "/prophets/nuh",
+      "scene": "/tiyar/scene/set-09"
+    },
+    {
+      "id": "prophet-hud",
+      "kind": "prophet",
+      "family": "tale",
+      "title": "هود عليه السلام",
+      "titleEn": "Hud",
+      "text": "أرسل الله هودًا إلى عاد، وكانوا أصحاب قوة وبناء لكنهم اغتروا بقدرتهم. دعاهم إلى التوحيد والعدل، فلما أصروا على الكبر أرسل الله عليهم ريحًا صرصرًا عاتية وأنجى هودًا ومن آمن.",
+      "source": "قصص الأنبياء · مكتبة ذكر",
+      "sourceEn": "Stories of the prophets · Zikr library",
+      "href": "/prophets/hud",
+      "scene": "/tiyar/scene/set-01"
+    },
+    {
+      "id": "story-1",
+      "kind": "story",
+      "family": "tale",
+      "text": "كان ياسر يضع خطة طويلة كل ليلة، ثم يستيقظ في اليوم التالي وقد أرهقه ثقل الخطة نفسها. في إحدى الليالي كتب على ورقة صغيرة: «غدًا صفحة واحدة فقط». استيقظ متأخرًا، وكاد يعود للنوم، لكنه وجد الورقة بجوار هاتفه. قرأ الصفحة، ثم أغلق المصحف وهو راضٍ لأنه وفى بوعده الصغير.\n\nبعد أسبوع لم تصبح الصفحة عشرين، لكنها أصبحت عادة. وفي الأيام التي كان فيها متعبًا كان يرجع إلى الحد الأدنى بدل أن يقطع السلسلة. اكتشف ياسر أن النجاح ليس أن يعيش كل يوم بأفضل نسخة من نفسه؛ النجاح أن يعرف كيف يعود عندما تضعف طاقته.",
+      "title": "رسالة قبل الفجر",
+      "source": "حكاية من مكتبة ذكر",
+      "sourceEn": "A story from the Zikr library",
+      "href": "/stories/zikr-story-01",
+      "scene": "/tiyar/scene/set-01"
     },
     {
       "id": "story-2",
@@ -271,6 +428,7 @@
       "text": "وصلت إلى مريم صورة فيها خبر ديني مثير، وطلبت منها صديقتها نشره فورًا. فتحت مريم الرابط ووجدت أن الصورة قديمة وأن النص الأصلي يتحدث عن موضوع مختلف. لم ترسل التصحيح بصوت مرتفع ولم توبخ صديقتها؛ فقط أرسلت المصدر وشرحت ما حدث.\n\nفي اليوم التالي بدأت صديقتها تفعل الشيء نفسه قبل النشر. تحولت عادة بسيطة إلى قاعدة في المجموعة: «لا يكفي أن تبدو الصورة مقنعة». ومع مرور الوقت قل عدد الأخبار الخاطئة في المجموعة، وزاد احترام الأعضاء لمن يتوقف ليتحقق.",
       "title": "لقطة الشاشة",
       "source": "حكاية من مكتبة ذكر",
+      "sourceEn": "A story from the Zikr library",
       "href": "/stories/zikr-story-03",
       "scene": "/tiyar/scene/set-02"
     },
@@ -281,6 +439,7 @@
       "text": "كان عمر يظن أن بر والدته يحتاج إلى أعمال كبيرة، ولذلك كان يؤجل الزيارة حتى يجد وقتًا طويلًا. ذات مساء عاد إلى البيت، وجدها متعبة، فجلس بجوارها عشر دقائق وأصغى إلى حديثها حتى النهاية. لم يصلح مشكلة كبيرة، لكنه أدرك أن ما كانت تحتاجه في تلك اللحظة هو وجوده.\n\nبعد ذلك صار يجعل للأم موعدًا قصيرًا وثابتًا كل يومين، حتى في أيام العمل المزدحمة. لم تختفِ الخلافات العادية من البيت، لكنه تعلم ألا ينتظر اللحظة المثالية ليقدم الخير.",
       "title": "كرسي والدته",
       "source": "حكاية من مكتبة ذكر",
+      "sourceEn": "A story from the Zikr library",
       "href": "/stories/zikr-story-04",
       "scene": "/tiyar/scene/set-03"
     },
