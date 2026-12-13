@@ -56,7 +56,9 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
   );
 
   const plan = getRidePlan(difficulty);
-  const num = (value: number) => (isEnglish ? String(value) : formatGameNumber(value));
+  // The page decides the digits, not the formatter (#477): the locale is passed in rather than
+  // inferred, so the Arabic branch asks for Arabic numerals explicitly.
+  const num = (value: number) => formatGameNumber(value, isEnglish ? "en" : "ar");
 
   useEffect(() => {
     callbacksRef.current = { onHud, onResult, onSound };
