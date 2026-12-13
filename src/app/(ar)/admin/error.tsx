@@ -19,7 +19,13 @@ export default function AdminError({
   const chunkFailed = CHUNK_ERROR.test(error?.message ?? "");
 
   useEffect(() => {
-    console.error("[admin] route error:", error);
+    // The digest is what a person can read off the screen, so the console line carries it first:
+    // the report of a failure and the screen that showed it then have one string in common.
+    console.error("[admin] route error", {
+      digest: error.digest ?? null,
+      message: error.message,
+      chunkFailed,
+    });
   }, [error]);
 
   return (

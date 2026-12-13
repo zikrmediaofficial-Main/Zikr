@@ -20,8 +20,9 @@ export default function GlobalError({
 
   useEffect(() => {
     console.error('[global-error-boundary]', {
+      digest: error.digest ?? null,
       message: error.message,
-      digest: error.digest,
+      chunkFailed,
       stack: error.stack,
       timestamp: new Date().toISOString(),
     });
