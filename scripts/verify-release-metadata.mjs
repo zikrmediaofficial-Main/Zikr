@@ -29,11 +29,18 @@ const iosShortVersion = iosInfoPlist.match(/<key>CFBundleShortVersionString<\/ke
 const iosBundleVersion = iosInfoPlist.match(/<key>CFBundleVersion<\/key>\s*<string>([^<]+)<\/string>/)?.[1];
 
 const androidVariables = read("android/variables.gradle");
-const footerVersion = footerSource.match(/const APP_VERSION = "([^"]+)";/)?.[1];
+const footerVersionLiteral = footerSource.match(/const APP_VERSION = "([^"]+)";/)?.[1];
+const footerReadsPackageJson = /import packageJson from "[^"]*package\.json";/.test(footerSource)
+  && /const APP_VERSION = packageJson\.version;/.test(footerSource);
 
 if (!/^\d+\.\d+\.\d+$/.test(version)) fail("package.json version must be a semantic release version");
 if (releaseTag !== `v${version}`) fail(`release tag must be v${version}`);
-if (footerVersion !== version) fail(`src/components/layout/footer.tsx APP_VERSION must be ${version}`);
+if (footerVersionLiteral !== undefined) {
+  fail(`src/components/layout/footer.tsx must not hardcode APP_VERSION ("${footerVersionLiteral}"); the badge reads package.json so four copies cannot disagree`);
+}
+if (!footerReadsPackageJson) {
+  fail("src/components/layout/footer.tsx must import package.json and set APP_VERSION = packageJson.version");
+}
 
 if (releaseNotes) {
   const releaseHeadings = [...releaseNotes.matchAll(/^# ZIKR Android v(\d+\.\d+\.\d+)\s*$/gm)].map((match) => match[1]);
