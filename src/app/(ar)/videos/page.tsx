@@ -20,7 +20,9 @@ import { getSiteSetting } from "@/features/site-content/services/site-content";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
   return pageMetadata({
-    title: t(locale, "videos.page.zikr-videos-social-channels"),
+    // Not the heading's string: the heading says "ZIKR Videos & Social Channels" and the
+    // title template appends "| ZIKR", which put the brand in the tab twice.
+    title: t(locale, "videos.page.meta-title"),
     description: t(locale, "videos.page.watch-zikr-videos-and-the-latest-videos-fr"),
     path: "/videos",
   });
