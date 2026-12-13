@@ -141,3 +141,17 @@ None of these carries a commit that main does not already have, so deleting it r
 | `taxi/pickup-and-consequences` | `28331dbbcf2addf21e289b0d1228b521bd81abcf` |
 | `test/two-accounts-strict-steps` | `aad2e401dc95d755f175298f8c36e9fa051d3af0` |
 | `tiyar/feed-pages` | `40facb45912311ffd8c0f8ed7374f1d9501ed8d7` |
+
+## Deleted: superseded by work already on main (6)
+
+Each of these carries commits main does not, and each is still superseded: main does the same thing by another route, verified against the thing itself rather than against the branch subject.
+
+| branch | tip SHA | superseded by |
+| --- | --- | --- |
+| `home-rebuild` | `208cb70c87b0a6a2648f6cafae2cbd81802e61e2` | 795b5dc0, the homepage rebuilt in the approved order |
+| `fix/locale-links` | `7959b54a7fc6f86a850bca81e821d2623fcef3a7` | main's gate runs the locale link check and passes |
+| `fix/en-auth-routes` | `a77506cebf11c0fbcc04baf36b6304be9529bc81` | src/app/en/auth exists on main |
+| `feat/i18n-radio-english` | `951ed399e139527211df775f8e130fd641542c58` | src/app/en/radio exists on main |
+| `fix/en-kids-chrome` | `f515da5eb94d6f732dfbff382f32d0292a765172` | 13 files under src/app/en/kids on main |
+| `feat/tiktok-webhook` | `ef0af7f45eea2a209896d64098bb3a2c3800e6d0` | the TikTok webhook routes are on main |
+
