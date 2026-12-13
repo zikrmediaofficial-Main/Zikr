@@ -4,7 +4,6 @@
     "src/app/(ar)/admin/analytics/sections/growth.tsx",
     "src/app/(ar)/admin/audio/adhan/page.tsx",
     "src/app/(ar)/admin/audio/quran/page.tsx",
-    "src/app/(ar)/admin/audio/tts/page.tsx",
     "src/app/(ar)/admin/automation/page.tsx",
     "src/app/(ar)/admin/health/page.tsx",
     "src/app/(ar)/admin/loading.tsx",
