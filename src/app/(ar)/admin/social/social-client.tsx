@@ -5,6 +5,7 @@ import { isFacebookQueryNoticeStale, stripFacebookQueryParams } from "@/features
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
+import { StatCard, StatGrid } from "@/features/admin/components/stat-card";
 import { Button } from "@/components/ui/button";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
 import { ConnectionCard } from "@/features/admin/components/connection-card";
@@ -1161,26 +1162,61 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             </span>
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <button type="button" onClick={() => setActiveView("publishing")} className="rounded-2xl border border-sky-400/20 bg-sky-400/5 p-4 text-right transition hover:bg-sky-400/10">
-            <span className="text-xs text-brand-cream/55">جاهز أو قابل للمحاولة</span>
-            <span className="mt-1 block text-2xl font-bold text-sky-200">{countOrPending(readiness.queuedEligible)}</span>
-            <span className="mt-1 block text-xs text-brand-cream/40">الطابور الذي يمكن للعامل معالجته</span>
-          </button>
-          <button type="button" onClick={() => setActiveView("publishing")} className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 text-right transition hover:bg-amber-400/10">
-            <span className="text-xs text-brand-cream/55">موقوف — فحوص الجودة الآلية غير مكتملة</span>
-            <span className="mt-1 block text-2xl font-bold text-amber-200">{countOrPending(readiness.approvalPending)}</span>
-            <span className="mt-1 block text-xs text-brand-cream/40">فحوص الجودة الآلية الخمسة وسلامة محتوى الأطفال وبيانات السلسلة</span>
-            {(readiness.approvalPendingNoFile ?? 0) > 0 && (
-              <span className="mt-1 block text-xs text-amber-200/80">منها {readiness.approvalPendingNoFile} بدون ملف فيديو (لا يمكن مراجعتها أو اعتمادها)</span>
-            )}
-          </button>
-          <button type="button" onClick={() => setActiveView("publishing")} className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-right transition hover:bg-emerald-400/10">
-            <span className="text-xs text-brand-cream/55">فيديوهات منشورة</span>
-            <span className="mt-1 block text-2xl font-bold text-emerald-200">{countOrPending(publishedVideos.length)}</span>
-            <span className="mt-1 block text-xs text-brand-cream/40">سجل المنشورات والإزالة الفعلية</span>
-          </button>
-        </div>
+        {/* Three counts that all open the publishing view. They were three
+            hand-drawn buttons with three different tints, which is the same
+            number wearing three treatments: the shared StatCard draws them, and
+            the wrapper keeps the whole tile clickable without inventing markup. */}
+        <StatGrid>
+          {[
+            {
+              key: "eligible",
+              label: "جاهز أو قابل للمحاولة",
+              value: readiness.queuedEligible,
+              note: "الطابور الذي يمكن للعامل معالجته",
+              tone: "info" as const,
+            },
+            {
+              key: "pending",
+              label: "موقوف — فحوص الجودة الآلية غير مكتملة",
+              value: readiness.approvalPending,
+              note:
+                "فحوص الجودة الآلية الخمسة وسلامة محتوى الأطفال وبيانات السلسلة" +
+                ((readiness.approvalPendingNoFile ?? 0) > 0
+                  ? " · منها " + readiness.approvalPendingNoFile + " بدون ملف فيديو (لا يمكن مراجعتها أو اعتمادها)"
+                  : ""),
+              tone: "warning" as const,
+            },
+            {
+              key: "published",
+              label: "فيديوهات منشورة",
+              value: publishedVideos.length,
+              note: "سجل المنشورات والإزالة الفعلية",
+              tone: "positive" as const,
+            },
+          ].map((tile) => (
+            <div
+              key={tile.key}
+              role="button"
+              tabIndex={0}
+              onClick={() => setActiveView("publishing")}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setActiveView("publishing");
+                }
+              }}
+              className="cursor-pointer rounded-2xl text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold/60"
+            >
+              <StatCard
+                label={tile.label}
+                value={tile.value}
+                displayValue={countOrPending(tile.value)}
+                note={tile.note}
+                tone={tile.tone}
+              />
+            </div>
+          ))}
+        </StatGrid>
       </section>
       <PurgeGeneratedVideosControl onCompleted={load} />
       <div
@@ -1448,19 +1484,19 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             </>
           }
         />
-        <div className="grid grid-cols-2 gap-3 md:col-span-3">
-        <Card className="border-amber-400/10 bg-amber-400/[0.03]">
-          <div className="text-xs text-brand-cream/50">
-            <span>عناصر Facebook المتوقفة بسبب الاعتماد</span>
-          </div>
-          <div className="mt-1 font-semibold">{health.facebookAuthBlocked}</div>
-        </Card>
-        <Card className="border-amber-400/10 bg-amber-400/[0.03]">
-          <div className="text-xs text-brand-cream/50">
-            <span>عناصر YouTube المتوقفة بسبب الاعتماد</span>
-          </div>
-          <div className="mt-1 font-semibold">{health.youtubeAuthBlocked}</div>
-        </Card>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:col-span-3">
+          <StatCard
+            label="عناصر Facebook المتوقفة بسبب الاعتماد"
+            value={health.facebookAuthBlocked}
+            note="عدّاد للطابور، لا تشخيص للتوكن الحالي"
+            tone={health.facebookAuthBlocked > 0 ? "warning" : "neutral"}
+          />
+          <StatCard
+            label="عناصر YouTube المتوقفة بسبب الاعتماد"
+            value={health.youtubeAuthBlocked}
+            note="عدّاد للطابور، لا تشخيص للتوكن الحالي"
+            tone={health.youtubeAuthBlocked > 0 ? "warning" : "neutral"}
+          />
         </div>
       </section>
 

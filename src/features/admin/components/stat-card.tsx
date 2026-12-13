@@ -55,6 +55,11 @@ const TONE_CHIP: Record<StatTone, string> = {
 export function StatCard({
   label,
   value,
+  /** Shown instead of the formatted number when the caller has a state to say
+   *  that is not a number: "…" while the first read is in flight, for instance.
+   *  A null value still renders غير متاح, because a number the source did not
+   *  return is a different thing from a read that has not come back yet. */
+  displayValue,
   note,
   unit,
   period,
@@ -65,6 +70,7 @@ export function StatCard({
 }: {
   label: string;
   value: number | null | undefined;
+  displayValue?: string;
   /** One short line saying what the number counts, not what it means. */
   note?: string;
   /** Rendered small and muted after the value, e.g. "%" or "ث". */
@@ -76,7 +82,7 @@ export function StatCard({
   size?: "md" | "hero";
   action?: ReactNode;
 }) {
-  const unavailable = value === null || value === undefined || Number.isNaN(value);
+  const unavailable = displayValue === undefined && (value === null || value === undefined || Number.isNaN(value));
   return (
     <Card className="relative overflow-hidden p-4 sm:p-5">
       <div className={`absolute inset-x-0 top-0 h-1 ${TONE_RULE[tone]}`} aria-hidden="true" />
@@ -88,7 +94,7 @@ export function StatCard({
               unavailable ? "text-ink-faint" : TONE_VALUE[tone]
             }`}
           >
-            {formatMetric(value)}
+            {displayValue ?? formatMetric(value)}
             {unit && !unavailable ? (
               <span className="ms-1 text-sm font-semibold text-brand-cream/45">{unit}</span>
             ) : null}

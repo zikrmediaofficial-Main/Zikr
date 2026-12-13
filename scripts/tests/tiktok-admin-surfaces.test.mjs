@@ -165,13 +165,20 @@ check(
 //    used to paint 0 in every tile and chip until /api/admin/social answered, so
 //    a slow load read as "nothing is waiting and nothing was published".
 check(
+  socialClient.includes("value: readiness.queuedEligible") &&
+    socialClient.includes("value: readiness.approvalPending") &&
+    socialClient.includes("displayValue={countOrPending(tile.value)}"),
+  `${SOCIAL_CLIENT}: the readiness tiles must feed their counts through the pending formatter`,
+);
+check(
   socialClient.includes("const countOrPending = (value: number) =>") &&
     socialClient.includes('loading ? "…" : value.toLocaleString("ar-EG-u-nu-latn")'),
   `${SOCIAL_CLIENT}: counts need one pending formatter so a cold load never prints a zero`,
 );
 for (const surface of [
-  "countOrPending(readiness.queuedEligible)",
-  "countOrPending(readiness.approvalPending)",
+  // the readiness tiles render through the shared StatCard now, so the count
+  // reaches the pending formatter as the tile's value
+  "countOrPending(tile.value)",
   "countOrPending(publishedVideos.length)",
   "countOrPending(stats.published)",
   "countOrPending(stats.queued)",
