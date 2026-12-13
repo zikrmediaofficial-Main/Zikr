@@ -31,7 +31,10 @@ export type FreeTierService = {
   warnOnly?: boolean;
   resetNote?: string;
   usageSource?: string;
+  /** The English remedy, used by the CLI report, which is a terminal artefact. */
   fallback?: string;
+  /** The same remedy in Arabic, for the admin screen, which is a page a person reads. */
+  fallbackAr?: string;
   source: string;
   notes?: string;
   status?: string;
