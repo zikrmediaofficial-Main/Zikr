@@ -239,6 +239,14 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
         catalogGeneratedVideoUrl: typeof catalogMetadata.generatedVideoUrl === "string" ? catalogMetadata.generatedVideoUrl : null,
         requestSnapshotHash: expectedApprovalSnapshotHash,
         catalogSnapshotHash: typeof catalogMetadata.approvalSnapshotHash === "string" ? catalogMetadata.approvalSnapshotHash : null,
+        requestQaStatus: (() => {
+          const qa = requestContent?.automatedVideoQa;
+          return qa && typeof qa === "object" ? String((qa as Record<string, unknown>).status ?? "") : null;
+        })(),
+        queueQaStatus: (() => {
+          const qa = item.metadata?.automatedVideoQa;
+          return qa && typeof qa === "object" ? String((qa as Record<string, unknown>).status ?? "") : null;
+        })(),
       });
     } catch (agreementError) {
       return {

@@ -79,6 +79,24 @@ assert.equal(
   0,
 );
 
+// 4b. The same call shape on a Map is not a database write. A scene that evicts chunks in a loop
+// must not be told to batch a database statement, and it must not be taught to add the batched
+// escape comment to code that never touches the database.
+assert.equal(
+  findingsFor(
+    "city-stream.ts",
+    ["for (const id of wanted) {", "  this.live.delete(id);", "}"].join("\n"),
+    2,
+  ).length,
+  0,
+  "a Map delete inside a loop is not a database write",
+);
+assert.equal(
+  findingsFor("loop2.ts", ["for (const row of rows) {", '  await db.delete(row);', "}"].join("\n"), 2).length,
+  1,
+  "db.delete in a loop is still a database write",
+);
+
 // 5. The exemption has to name the bound it is claiming.
 const exempt = findingsFor(
   "exempt.ts",
@@ -220,4 +238,37 @@ console.log("resource gate: 4 code rules and 2 route declarations catch their sh
   const live = findingsFor("live.tsx", ['// explanation', 'router.prefetch("/next");'].join("\n"), 2);
   assert.equal(live.length, 1, "the live line on the next line must still fail");
   assert.equal(live[0].rule, "client/prefetch-beyond-viewport");
+}
+
+// 9. A devDependency is counted and not weighed. The count ceiling is the install cost and the
+// weight ceiling is the shipping cost, and a package erased at build never ships: `@types/three`
+// is 1.9 MB of type declarations, and reading that as a 1.9 MB shipping decision is the rule
+// answering a different question than the one it asks.
+{
+  const repo = mkdtempSync(join(tmpdir(), "resource-devdep-"));
+  const git = (args) =>
+    execFileSync("git", args, {
+      cwd: repo,
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "gate",
+        GIT_AUTHOR_EMAIL: "gate@example.invalid",
+        GIT_COMMITTER_NAME: "gate",
+        GIT_COMMITTER_EMAIL: "gate@example.invalid",
+      },
+    });
+  const write = (deps, dev) =>
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "x", dependencies: deps, devDependencies: dev }, null, 2));
+  git(["init", "-q"]);
+  write({}, {});
+  git(["add", "."]);
+  git(["commit", "-qm", "base"]);
+  write({ three: "^0.187.0" }, { "@types/three": "^0.187.0" });
+  git(["add", "."]);
+  git(["commit", "-qm", "deps"]);
+  const rows = addedDependencies(repo, "HEAD~1");
+  assert.equal(rows.length, 2, "both packages are new");
+  assert.equal(rows.find((r) => r.name === "three").dev, false, "a runtime dependency is weighed");
+  assert.equal(rows.find((r) => r.name === "@types/three").dev, true, "a devDependency is not");
 }

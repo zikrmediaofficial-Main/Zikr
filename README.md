@@ -35,6 +35,16 @@ cp .env.example .env.local
 pnpm dev
 ```
 
+Run the generated database inventory before type-checking. `src/features/admin/omnis/db-inventory.generated.json`
+is derived and gitignored, and the type step imports it, so a fresh clone that skips this step
+type-checks against a missing module and reports five errors in
+`src/app/(ar)/admin/omnis/database/page.tsx` that are not real. The quality gate runs this first,
+which is why CI is green while a clean local tree is not.
+
+```bash
+node scripts/generate-db-inventory.mjs
+```
+
 Useful verification commands:
 
 ```bash
