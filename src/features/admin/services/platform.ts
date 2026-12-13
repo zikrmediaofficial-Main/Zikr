@@ -194,6 +194,9 @@ const GITHUB_WORKFLOW_PATHS = new Set([
 async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
   const token = getServerEnv().GITHUB_DISPATCH_TOKEN?.trim() || null;
   const publicHeaders = {
+    // GitHub rejects a REST call with no User-Agent with 403 "Request forbidden by
+    // administrative rules", and Node's fetch does not always send one.
+    "User-Agent": "zikr-admin-panel",
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
   };
