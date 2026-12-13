@@ -183,6 +183,15 @@ body {
 /* Latin takes more width per character than the Arabic it translates, so the
    same frame needs a smaller size or the block runs into the band. */
 .card__script--short:lang(en) { font-size: clamp(38px, 15.5vw, 72px); max-width: 12em; }
+
+/* The mushaf's end-of-ayah rosette, carrying the number, so a wrapped ayah cannot read as two. */
+.card__ayah-end {
+  display: inline-block;
+  margin-inline-start: 0.18em;
+  color: var(--gold);
+  font-size: 0.5em;
+  vertical-align: 0.16em;
+}
 .card__script--mid:lang(en) { font-size: clamp(27px, 8.4vw, 44px); max-width: 18em; }
 
 
@@ -542,30 +551,7 @@ body {
   color: var(--ink);
 }
 
-/* ---------- wide screens ---------- */
-
-@media (min-width: 900px) {
-  .tiyar__bar {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .tiyar__chips { justify-content: flex-start; }
-  .card__body { padding: 28px 0; }
-  .card__script { font-size: clamp(30px, 5.6vmin, 52px); max-width: 16em; }
-  .card__script--mid { font-size: clamp(44px, 9.4vmin, 84px); max-width: 11em; }
-  .card__script--short { font-size: clamp(64px, 15.5vmin, 152px); max-width: 5em; }
-  .card__script--short:lang(en) { font-size: clamp(48px, 10.5vmin, 96px); max-width: 9em; }
-  .card__script--mid:lang(en) { font-size: clamp(34px, 6.4vmin, 56px); max-width: 14em; }
-  .card__ribbon { font-size: 14px; }
-  .card__band { padding: 0 32px 18px; }
-  .card__band > * { max-width: 720px; margin-inline: auto; width: 100%; }
-  .card__ribbon { padding: 18px 32px 0; }
-  .card--scene .card__script { font-size: 21px; }
-  .card__question { font-size: 34px; }
-  .card__chain { padding: 22px 32px 26px; }
-  /* The fade only appears while there is more chain below the fold. */
+/* The fade only appears while there is more chain below the fold. */
 .card__chain-fade { display: none; }
 
 .card__chain[data-overflow="true"]:not([data-atend="true"]) + .card__chain-fade {
@@ -577,6 +563,37 @@ body {
   pointer-events: none;
   background: linear-gradient(to top, var(--paper) 42%, color-mix(in srgb, var(--paper) 40%, transparent) 72%, transparent);
 }
+
+/* ---------- wide screens ---------- */
+
+@media (min-width: 900px) {
+  .tiyar__bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .tiyar__chips { justify-content: flex-start; }
+  /*
+   * A vertical feed of one item at a time does not need to be full-bleed. The column is the
+   * reading measure and stays fixed, so the type is a px size rather than a viewport size,
+   * and on a scene card the art does the work around it. The paper and the art still run
+   * edge to edge; only the words are constrained.
+   */
+  .card__body { padding: 32px 0; }
+  .card__body > * { max-width: 640px; margin-inline: auto; width: 100%; }
+  .card__script { font-size: 40px; max-width: 15em; }
+  .card__script--mid { font-size: 56px; max-width: 10em; }
+  .card__script--short { font-size: 80px; max-width: 6em; }
+  .card__script--short:lang(en) { font-size: 60px; max-width: 10em; }
+  .card__script--mid:lang(en) { font-size: 40px; max-width: 14em; }
+  .card__ribbon { font-size: 14px; }
+  .card__band { padding: 0 32px 18px; }
+  .card__band > * { max-width: 640px; margin-inline: auto; width: 100%; }
+  .card__ribbon { padding: 18px 0 0; max-width: 640px; margin-inline: auto; width: 100%; }
+  .card--scene .card__script { font-size: 21px; }
+  .card__question { font-size: 34px; }
+  .card__chain { padding: 22px 32px 26px; }
 
 .card__chain-text { font-size: 20px; max-width: 70ch; margin-inline: auto; }
   .card__chain-head, .card__chain-hint { max-width: 70ch; margin-inline: auto; }

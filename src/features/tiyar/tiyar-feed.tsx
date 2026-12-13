@@ -379,6 +379,13 @@ export function TiyarFeed({
                 ) : (
                   <p className={`card__script ${scaleOf(item)}`} lang={bodyLang(item)}>
                     {item.matn ?? bodyOf(item)}
+                    {item.kind === "ayah" && (
+                      /* The mushaf marks the end of an ayah with a rosette carrying its
+                         number. Without it a wrapped ayah reads like two verses. */
+                      <span className="card__ayah-end" aria-hidden="true">
+                        {`\u06DD${arDigits(Number(item.id.split("-").pop()))}`}
+                      </span>
+                    )}
                   </p>
                 )}
               </div>
