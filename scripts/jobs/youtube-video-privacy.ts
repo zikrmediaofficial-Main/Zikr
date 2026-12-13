@@ -75,12 +75,87 @@ function isoSeconds(duration: string | undefined): number | null {
   return Number(match[1] ?? 0) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
 }
 
+/**
+ * The channel's own uploads playlist, which is the only listing that includes videos the
+ * channel has set to private. `videos.list` answers for the ids you name and cannot enumerate,
+ * so a private upload from an interrupted run is invisible to it. The uploads playlist id is
+ * "UU" + the channel id with its "UC" prefix removed.
+ */
+async function listUploads(token: string, sinceIso: string | null): Promise<VideoItem[]> {
+  const rows = (await supabase(
+    "/rest/v1/youtube_oauth_credentials?provider=eq.youtube&select=channel_id&limit=1",
+  )) as Array<{ channel_id?: string }>;
+  const channelId = rows?.[0]?.channel_id?.trim();
+  if (!channelId || !channelId.startsWith("UC")) throw new Error("No UC channel id is stored.");
+  const uploads = "UU" + channelId.slice(2);
+  const auth = { Authorization: `Bearer ${token}` };
+  const collected: Array<{ id: string; publishedAt: string | null }> = [];
+  let pageToken: string | undefined;
+  let reachedSince = false;
+  for (let page = 0; page < 10 && !reachedSince; page += 1) {
+    const url = new URL(`${API}/playlistItems`);
+    url.searchParams.set("part", "contentDetails");
+    url.searchParams.set("playlistId", uploads);
+    url.searchParams.set("maxResults", "50");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const response = await fetch(url, { headers: auth });
+    const payload = (await response.json()) as {
+      items?: Array<{ contentDetails?: { videoId?: string; videoPublishedAt?: string } }>;
+      nextPageToken?: string;
+      error?: { message?: string };
+    };
+    if (!response.ok) throw new Error(`playlistItems failed: ${payload.error?.message ?? response.status}`);
+    for (const item of payload.items ?? []) {
+      const id = item.contentDetails?.videoId;
+      const publishedAt = item.contentDetails?.videoPublishedAt ?? null;
+      if (!id) continue;
+      if (sinceIso && publishedAt && publishedAt < sinceIso) { reachedSince = true; continue; }
+      collected.push({ id, publishedAt });
+    }
+    pageToken = payload.nextPageToken;
+    if (!pageToken) break;
+  }
+  if (collected.length === 0) return [];
+  const listed = await fetch(
+    `${API}/videos?part=snippet,status,contentDetails&id=${collected.map((row) => row.id).join(",")}`,
+    { headers: auth },
+  );
+  const detail = (await listed.json()) as { items?: VideoItem[]; error?: { message?: string } };
+  if (!listed.ok) throw new Error(`videos.list failed: ${detail.error?.message ?? listed.status}`);
+  return detail.items ?? [];
+}
+
+function describe(item: VideoItem): string {
+  const seconds = isoSeconds(item.contentDetails?.duration);
+  return JSON.stringify({
+    id: item.id,
+    title: item.snippet?.title ?? null,
+    publishedAt: item.snippet?.publishedAt ?? null,
+    privacyStatus: item.status?.privacyStatus ?? null,
+    uploadStatus: item.status?.uploadStatus ?? null,
+    duration: item.contentDetails?.duration ?? null,
+    durationSeconds: seconds,
+    isShortSized: seconds !== null && seconds <= 60,
+  });
+}
+
 async function main(): Promise<void> {
-  const ids = (arg("ids") ?? "").split(",").map((id) => id.trim()).filter(Boolean);
-  if (ids.length === 0) throw new Error("Pass --ids=ID[,ID].");
   const setPrivate = arg("set-private") !== null;
+  const since = arg("since");
   const token = await accessToken();
   const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+
+  if (since !== null) {
+    // Listing mode: every upload on the channel, private ones included, back to --since.
+    const sinceIso = since ? new Date(since).toISOString() : null;
+    const uploads = await listUploads(token, sinceIso);
+    for (const item of uploads) console.log(describe(item));
+    console.log(`listed ${uploads.length} upload(s)` + (sinceIso ? ` published at or after ${sinceIso}` : ""));
+    return;
+  }
+
+  const ids = (arg("ids") ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+  if (ids.length === 0) throw new Error("Pass --ids=ID[,ID] or --since=ISO.");
 
   const listed = await fetch(`${API}/videos?part=snippet,status,contentDetails&id=${ids.join(",")}`, {
     headers: auth,
@@ -89,22 +164,8 @@ async function main(): Promise<void> {
   if (!listed.ok) throw new Error(`videos.list failed: ${payload.error?.message ?? listed.status}`);
 
   const before = payload.items ?? [];
-  for (const item of before) {
-    const seconds = isoSeconds(item.contentDetails?.duration);
-    console.log(
-      JSON.stringify({
-        id: item.id,
-        title: item.snippet?.title ?? null,
-        publishedAt: item.snippet?.publishedAt ?? null,
-        privacyStatus: item.status?.privacyStatus ?? null,
-        uploadStatus: item.status?.uploadStatus ?? null,
-        duration: item.contentDetails?.duration ?? null,
-        durationSeconds: seconds,
-        // A vertical upload of 60 seconds or less is a Short; the API has no explicit flag.
-        isShortSized: seconds !== null && seconds <= 60,
-      }),
-    );
-  }
+  // A vertical upload of 60 seconds or less is a Short; the API has no explicit flag.
+  for (const item of before) console.log(describe(item));
   if (before.length === 0) console.log("no items returned for the given ids");
 
   if (!setPrivate) return;

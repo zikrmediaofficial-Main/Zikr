@@ -12,7 +12,13 @@ on:
     inputs:
       ids:
         description: "Comma-separated YouTube video ids to inspect"
-        required: true
+        required: false
+        default: ""
+        type: string
+      since:
+        description: "Instead of ids: list every upload (private included) published at or after this ISO time"
+        required: false
+        default: ""
         type: string
       set_private:
         description: "Set the listed videos to private (type exactly: yes)"
@@ -62,7 +68,11 @@ jobs:
           test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
           test -n "${YOUTUBE_CLIENT_ID:-}" || { echo "::error::Missing YOUTUBE_CLIENT_ID." >&2; exit 1; }
           test -n "${YOUTUBE_CLIENT_SECRET:-}" || { echo "::error::Missing YOUTUBE_CLIENT_SECRET." >&2; exit 1; }
-          pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}"
+          if [[ -n "${{ inputs.since }}" ]]; then
+            pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --since="${{ inputs.since }}"
+          else
+            pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}"
+          fi
 
       - name: Withdraw to private
         if: ${{ inputs.set_private == 'yes' }}
@@ -71,4 +81,8 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
         run: |
-          pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}" --set-private
+          if [[ -n "${{ inputs.since }}" ]]; then
+            pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --since="${{ inputs.since }}"
+          else
+            pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}"
+          fi --set-private
