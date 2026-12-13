@@ -103,7 +103,11 @@ export async function getCurrentProfileData(): Promise<CurrentProfileData | null
   const roleUnresolved = Boolean(assignmentRes.error);
   const effectiveRole = roleUnresolved
     ? null
-    : resolveAdminRole(profileRes.data?.[0]?.role, assignmentRes.data?.role, false);
+    : resolveAdminRole(
+        profileRes.data?.[0]?.role,
+        assignmentRes.data?.role,
+        Boolean(assignmentRes.error),
+      );
   const assignedRole =
     effectiveRole !== "admin" && effectiveRole !== "user"
       ? effectiveRole
