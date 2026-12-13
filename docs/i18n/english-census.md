@@ -173,3 +173,44 @@ The route count is only as good as what the guard can see, and it cannot see thr
 A fourth trap is not about the guard: **stored English can be filler.** Battles, conquests,
 prophets and the event tables carry `*_en` fields whose prose is one sentence repeated
 across every row, so a route can measure zero Arabic and still not be English.
+
+## Reconciliation: every budget that disagrees with its route
+
+The guard is a promise per route, and a promise nobody checks is worse than none. Measured
+locally against `main` at `7782f6b` on 13 December 2026. Each row says what the disagreement
+means, because the same diff has opposite meanings: a budget can be wrong about the route, or
+the page can be untranslated.
+
+**Red today: the guard fails on these.** The budget is not raised. A red guard here is
+telling the truth.
+
+| route | budget | measured | why |
+| --- | --- | --- | --- |
+| /offline-library | 1 | 47 | Genuinely untranslated: the introduction, the mushaf download block, the version and status labels. The 1 was never true. The page gets fixed, not the budget. |
+| /battles | 103 | 104 | One string over. The route is a content section waiting on the English-content decision (see the filler section above), so the count is expected to move. Leave it red and fix the section. |
+
+**Slack that is not slack: copy lives in the database.** These measure near zero locally
+because they render from Supabase, so a local measurement says nothing about them and the
+budget stays as it is. `/platform` 0 of 83, `/library` 75 of 216, `/about` 5 of 72,
+`/contact` 1 of 22, `/privacy` 0 of 19, `/data-deletion` 0 of 16, `/editorial-policy` 0 of
+29, `/faq` 0 of 30, `/knowledge` 0 of 39, `/occasions` 0 of 28, `/spiritual-ai` 0 of 17,
+`/reciters` 0 of 3, `/sections` 0 of 1, `/mushaf` 1 of 104, `/competitions` 24 of 40.
+
+**Slack that is a floor.** `/kids/puzzle` 9 of 22, `/kids/adventures` 5 of 19,
+`/kids/audio` 31 of 93, `/kids/parent-dashboard` 4 of 52, `/kids/progress` 1 of 10. Only one
+item renders until a child taps, so the measurement is the screen, not the page.
+
+**Handled in another pull request from this lane.** `/seerah` (this one, measured 0),
+`/radio` #320, `/audio` #321, `/tasbeeh` #323, `/qibla` `/lessons` `/adhkar` `/kids/games`
+`/favorites` #325.
+
+**Unmeasurable locally.** `/settings`, `/stories`, `/tafsir`, `/tasbeeh`, `/tawasheeh`,
+`/terms`, `/videos`, `/wird`, `/zakat` answer 500 or need a database without one, and the
+four routes that moved (`/battles/conquests`, `/wird/memorization`, `/wird/plan`,
+`/tawasheeh/poetry`) were only measured once their budgets followed them.
+
+**The one budget that should fall and is not falling yet.** `/kids/achievements` carries 63
+and measures 0 because #213 made its chrome English in source. Its own commit says the budget
+should land at 0 once the sweep measures it. That is a production measurement, not a local
+one, and ratcheting a kids budget on a local guess is how the nightly check goes red for a
+reason nobody can explain later, so it waits for a green deploy.
