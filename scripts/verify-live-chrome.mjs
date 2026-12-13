@@ -112,6 +112,20 @@ try {
       reserved: Math.round(reserved),
     };
   });
+  // The bar publishes its own height, and the banner's offset is a read of that property. This
+  // check does not need the install event, so unlike the geometry check below it judges the
+  // contract every run rather than skipping when the banner never mounts.
+  const published = await page.evaluate(() => {
+    const bar = document.querySelector("[data-mobile-nav]");
+    const raw = getComputedStyle(document.documentElement).getPropertyValue("--zikr-mobile-nav-h").trim();
+    return { bar: bar ? Math.round(bar.getBoundingClientRect().height) : null, raw, value: Number.parseFloat(raw) };
+  });
+  check(
+    "the tab bar publishes its height",
+    published.bar !== null && Number.isFinite(published.value) && Math.abs(published.value - published.bar) <= 1,
+    `--zikr-mobile-nav-h is "${published.raw}" for a ${published.bar}px bar`,
+  );
+
   if (banner.banner === null || banner.bar === null) {
     // Not a pass: the banner never mounted, so its geometry was not judged. The reserved
     // space on the body is the component's other half of the contract and is only written
