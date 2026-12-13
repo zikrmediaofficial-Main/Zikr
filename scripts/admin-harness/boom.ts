@@ -55,9 +55,13 @@ export function applyBoom(path: string, payload: unknown, flag: string | null): 
  * screen are not real: a page that reports zeros because a read failed reads exactly like a page
  * reporting zeros because the table is empty.
  */
+export function boomFlag(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("boom");
+}
+
 export function applyReadBoom(path: string): void {
-  if (typeof window === "undefined") return;
-  const flag = new URLSearchParams(window.location.search).get("boom");
+  const flag = boomFlag();
   if (!flag) return;
   if (flag === "adhan" && path.includes("site_audio_assets")) {
     throw new Error("fixture: the adhan read fails on purpose");
