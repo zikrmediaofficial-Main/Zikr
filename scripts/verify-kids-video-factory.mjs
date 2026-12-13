@@ -113,7 +113,13 @@ if (!pkg.scripts.verify?.includes("pnpm kids:video:check")) failures.push("full 
 
 const kidsHome = read("src/app/(ar)/kids/page.tsx");
 for (const token of [
-  'fetch("/api/kids/videos"',
+  // The endpoint, not the call shape: the feeds now go through fetchWithDeadline so a
+  // request that never answers cannot leave the page on a loading line, and pinning
+  // `fetch("` here failed the gate the moment that changed. The deadline itself is
+  // asserted next, so the guard cannot be dropped either.
+  '"/api/kids/videos"',
+  'fetchWithDeadline("/api/kids/videos"',
+  '"/api/kids/social-posts"',
   "generatedKidsItems.map",
   "kids-generated-stories-heading",
   "kids-social-posts-heading",
