@@ -156,3 +156,27 @@ export const videoGenerationRows = [
   { scene: "hadith-card-square", status: "completed", render_duration_ms: 5_300 },
   { scene: "hadith-card-square", status: "failed", render_duration_ms: null },
 ];
+
+// The content console reads five tables through the Supabase client and the publish queue through
+// the request helper. Titles long enough to wrap, one draft, one with no views, and a scheduled
+// item, so every branch of the console renders.
+export const storyRows = [
+  { id: "st1", title: "قصة النبي يوسف عليه السلام من الرؤيا إلى التمكين في مصر", published: true, created_at: "2026-12-01T09:00:00.000Z", updated_at: "2026-12-12T20:15:00.000Z" },
+  { id: "st2", title: "قصة أصحاب الكهف", published: false, created_at: "2026-12-05T09:00:00.000Z", updated_at: "2026-12-10T11:30:00.000Z" },
+];
+export const articleRows = [
+  { id: "ar1", title: "فضل الذكر في الصباح والمساء", published: true, views: 1_842, created_at: "2026-11-20T09:00:00.000Z", updated_at: "2026-12-12T18:40:00.000Z" },
+  { id: "ar2", title: "أحكام الصيام للمبتدئين", published: true, views: null, created_at: "2026-11-28T09:00:00.000Z", updated_at: "2026-12-09T16:10:00.000Z" },
+];
+export const competitionRows = [
+  { id: "cp1", title: "مسابقة حفظ جزء عم", published: false, created_at: "2026-12-03T09:00:00.000Z", updated_at: "2026-12-08T14:25:00.000Z" },
+];
+export const memorizationPlanRows = [
+  { id: "mp1", title: "خطة حفظ سورة البقرة في ستة أشهر", published: true, created_at: "2026-12-02T09:00:00.000Z", updated_at: "2026-12-11T08:05:00.000Z" },
+];
+export const pinnedMessageRows = [
+  { id: "pm1", title: "تنبيه: مراجعة المحتوى التأسيسي قبل النشر", published: true, created_at: "2026-12-04T09:00:00.000Z", updated_at: "2026-12-07T10:00:00.000Z" },
+];
+export const contentPublishQueueRows = [
+  { id: "q1", content_table: "articles", content_id: "ar2", scheduled_at: "2026-12-14T06:30:00.000Z", status: "queued", updated_at: "2026-12-12T19:00:00.000Z" },
+];
