@@ -21,3 +21,9 @@ test("an unreadable GitHub check carries the reason it could not be read", () =>
   assert.match(status, /workflowsUnavailableReason \?\?/);
   assert.doesNotMatch(status, /مصدر حالة GitHub غير متاح في هذا الفحص/);
 });
+
+test("the CI card reads check runs, which is where the CI actually writes", () => {
+  assert.match(platform, /commits\/main\/check-runs/);
+  assert.match(status, /github\.checksAvailable/);
+  assert.match(status, /githubCommitState\(health\.github\.checksOverall\)/);
+});

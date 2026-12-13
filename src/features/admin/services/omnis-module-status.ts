@@ -139,13 +139,25 @@ export async function getOmnisModuleStatusSnapshot(): Promise<OmnisModuleStatusS
       },
       {
         dependencyId: "github-status",
-        state: health.github.statusesAvailable
-          ? githubCommitState(health.github.overall)
-          : "unknown",
-        source: "GitHub commit status API (main)",
-        summary: health.github.statusesAvailable
-          ? `حالة GitHub الحالية: ${health.github.overall ?? "غير محددة"}؛ عدد الفحوص: ${health.github.statuses.length}.`
-          : `تعذر قراءة حالة GitHub: ${health.github.statusesUnavailableReason ?? "سبب غير معروف"}.`,
+        // Check runs first: the CI writes there, and the combined commit-status endpoint answers
+        // 200 with an empty list on this repository, which used to leave this card permanently
+        // unknown. Commit statuses are still read as a fallback for any context that writes one.
+        state: health.github.checksAvailable && health.github.checks.length
+          ? githubCommitState(health.github.checksOverall)
+          : health.github.statusesAvailable
+            ? githubCommitState(health.github.overall)
+            : "unknown",
+        source: health.github.checksAvailable && health.github.checks.length
+          ? "GitHub check runs on main"
+          : "GitHub commit status API (main)",
+        summary: health.github.checksAvailable && health.github.checks.length
+          ? `آخر ${health.github.checks.length} فحص على main: ${health.github.checksOverall ?? "غير محدد"}؛ ${health.github.checks
+              .slice(0, 4)
+              .map((run) => `${run.name} ${run.conclusion ?? run.status}`)
+              .join("، ")}.`
+          : health.github.statusesAvailable
+            ? `حالة GitHub الحالية: ${health.github.overall ?? "غير محددة"}؛ عدد الفحوص: ${health.github.statuses.length}.`
+            : `تعذر قراءة حالة GitHub: ${health.github.checksUnavailableReason ?? health.github.statusesUnavailableReason ?? "سبب غير معروف"}.`,
         checkedAt: timestamp,
         latencyMs: null,
       },
