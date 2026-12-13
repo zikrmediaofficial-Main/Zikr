@@ -81,9 +81,9 @@ export default async function DuaPage() {
             >
               <Card className="p-6 space-y-4 hover:border-brand-gold/50 transition-colors cursor-pointer">
                 <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-xl font-bold text-brand-gold">{isEnglish ? (dua.titleEn || "English translation unavailable.") : dua.titleAr}</h3>
+                  <h3 className="min-w-0 text-xl font-bold text-brand-gold">{isEnglish ? (dua.titleEn || "English translation unavailable.") : dua.titleAr}</h3>
                   {!isEnglish && dua.sourceAr && (
-                    <Badge variant="outline" className="shrink-0 text-xs">
+                    <Badge variant="outline" className="text-xs">
                       {dua.sourceUrl ? (
                         <a href={dua.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
                           {dua.sourceAr}
