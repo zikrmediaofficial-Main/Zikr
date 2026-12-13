@@ -53,7 +53,7 @@ export function YoutubeFeedCard({ videoId, title, thumbnailUrl, publishedLabel }
               </div>
             )}
             <span className="absolute inset-0 bg-black/20 transition group-hover:bg-black/10" aria-hidden="true" />
-            <span className="media-badge-scrim absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-2xl shadow-lg ring-1 ring-brand-gold/40">
+            <span className="on-dark media-badge-scrim absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-2xl text-brand-gold shadow-lg ring-1 ring-brand-gold/40">
               ▶
             </span>
           </button>

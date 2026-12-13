@@ -11,11 +11,15 @@
  * case is 6.66:1 rather than 4.56 - inside the 0.4 the sweep's instruments disagree by, a badge
  * that clears the floor by 0.06 is a coin toss.
  *
- * What this file holds is the PATTERN: a translucent dark scrim under gold text is the shape
- * that failed, in four places, and it must not come back. It deliberately does not assert the
- * colour values - a hand-maintained number is a change-detector, not a guard. The value is
- * measured on a rendered page by the contrast sweep; this holds the class so there is one place
- * for it to be measured.
+ * The ink is not chosen per component. The reading area already has a surface contract: a
+ * subtree that paints its own dark background declares .on-dark, and text-brand-gold then
+ * resolves through --surface-gold to the light gold. The badges painted a dark scrim without
+ * declaring one, which is the whole defect.
+ *
+ * What this file holds is that contract, not the colours: a pill over media that carries gold
+ * text must declare .on-dark, and .media-badge-scrim must not choose an ink of its own. The
+ * values are measured on a rendered page by the contrast sweep; a hand-maintained number here
+ * would be a change-detector, not a guard.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -37,21 +41,22 @@ assert.ok(files.length > 100, `the walk must find the app's components, found ${
 // 1. No element may put gold text on a translucent dark scrim again: that is the shape whose
 //    contrast the scrim cannot guarantee once the gold is remapped for paper.
 const offenders = [];
-// Gold text on a self-painted dark surface is the same arithmetic wherever it appears: inside
-// #main-content the gold is remapped to rgb(110,85,26), which measures 2.98:1 on black. The
-// badge is the shape that was measured on a rendered page and fixed here. The panels that do
-// the same thing are listed rather than failed: each sits on a different surface, none has been
-// measured yet, and a guard that fails on unmeasured elements would be asserting a number
-// nobody took. They are printed on every run so they do not go quiet.
+// A pill positioned over media that paints its own dark scrim and puts gold on it must declare
+// the surface it paints. The panels that do the same thing in the flow are listed rather than
+// failed: each sits on a different surface, none has been measured yet, and a guard that fails
+// on unmeasured elements would be asserting a number nobody took. They are printed on every run
+// so they do not go quiet.
 const unmeasured = [];
 for (const path of files) {
   const source = readFileSync(path, "utf8");
   for (const match of source.matchAll(/className=(?:"([^"]*)"|\{"([^"]*)"\})/g)) {
     const className = match[1] ?? match[2] ?? "";
-    const hasScrim = /bg-black\/(\d+)/.test(className);
+    const paintsDark = /bg-black\/(\d+)/.test(className) || /(^|\s)media-badge-scrim(\s|$)/.test(className);
     const hasGoldText = /(^|\s)text-brand-gold(\s|$)/.test(className);
-    if (!hasScrim || !hasGoldText) continue;
+    if (!paintsDark || !hasGoldText) continue;
+    const declaresSurface = /(^|\s)on-dark(\s|$)/.test(className);
     const line = `${path}: ${className.trim().slice(0, 120)}`;
+    if (declaresSurface) continue;
     // A badge is positioned over the media it sits on. A panel is in the flow.
     if (/(^|\s)absolute(\s|$)/.test(className)) offenders.push(line);
     else unmeasured.push(line);
@@ -64,7 +69,7 @@ if (unmeasured.length > 0) {
 assert.deepEqual(
   offenders,
   [],
-  `gold text on a translucent black scrim must use .media-badge-scrim instead:\n${offenders.join("\n")}`,
+  `a pill over media that paints a dark scrim and carries gold must declare .on-dark:\n${offenders.join("\n")}`,
 );
 
 // 2. The class exists, and it sets both halves of the pair. Without a fill the ink sits on
@@ -73,7 +78,11 @@ const css = readFileSync("src/app/globals.css", "utf8");
 const rule = css.match(/\.media-badge-scrim\s*\{([^}]*)\}/);
 assert.ok(rule, ".media-badge-scrim must be defined in globals.css");
 assert.match(rule[1], /background-color\s*:\s*rgba\(/, "the class must paint its own scrim");
-assert.match(rule[1], /color\s*:\s*#/, "the class must set the ink it was measured with");
+assert.doesNotMatch(
+  rule[1],
+  /(^|[;{\s])color\s*:/,
+  "the class must not choose an ink of its own: the surface contract owns that, in one place",
+);
 
 // 3. And it is used, or the rule guards nothing.
 const uses = files.filter((path) => readFileSync(path, "utf8").includes("media-badge-scrim"));

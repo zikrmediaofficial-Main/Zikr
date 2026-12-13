@@ -285,7 +285,7 @@ export default async function VideosPage() {
                     ) : (
                       <div className="flex h-full items-center justify-center text-4xl text-brand-gold/40">▶</div>
                     )}
-                    <span className="media-badge-scrim absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs">{t(locale, "videos.page.on-zikr")}</span>
+                    <span className="on-dark media-badge-scrim absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs text-brand-gold">{t(locale, "videos.page.on-zikr")}</span>
                   </div>
                   <div className="space-y-2 p-4">
                     <h2 className="line-clamp-2 font-semibold text-brand-cream">{video.title}</h2>
