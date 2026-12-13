@@ -36,6 +36,19 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 
 const BUDGET = JSON.parse(readFileSync(new URL("./resource-budget.json", import.meta.url), "utf8"));
 
+/**
+ * The rules in this file are code rules: an unbounded select, a timer, a prefetch prop, a route's
+ * cache policy. A markdown file cannot break any of them, and the document that explains them has
+ * to quote the patterns it forbids in order to explain them.
+ *
+ * On 2026-12-13 this gate's first act on its own pull request was to fail on
+ * docs/RESOURCE_RULES.md, because rule 6b's prose contains `router.prefetch(`. A guard that cannot
+ * tell prose from code flags its own instructions, so the diff is read for source files only.
+ * The allowlist is explicit rather than a skip list: a new documentation format cannot silently
+ * rejoin the scan.
+ */
+const SOURCE_FILE = /\.(?:ts|tsx|js|jsx|mjs|cjs)$/;
+
 const SKIP = [
   /(^|\/)scripts\/tests\//,
   /\.test\.[cm]?[jt]s$/,
@@ -96,7 +109,7 @@ export function addedLines(cwd, base) {
       lineNo += 1;
     }
   }
-  return out.filter((l) => !SKIP.some((re) => re.test(l.file)));
+  return out.filter((l) => SOURCE_FILE.test(l.file) && !SKIP.some((re) => re.test(l.file)));
 }
 
 /** The block of source a finding sits in: the file, from the line, a little forward and back. */

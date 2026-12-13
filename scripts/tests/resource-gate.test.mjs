@@ -10,7 +10,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addedDependencies, codeFindings, routeDeclarationFindings } from "../resource-gate.mjs";
+import { execFileSync } from "node:child_process";
+import { addedDependencies, addedLines, codeFindings, routeDeclarationFindings } from "../resource-gate.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "resource-gate-"));
 const write = (name, body) => {
@@ -123,3 +124,37 @@ assert.equal(expensive.length, 2);
 assert.equal(expensive[0].rule, "route/cost-over-budget");
 
 console.log("resource gate: 4 code rules and 2 route declarations catch their shape and pass the bounded form");
+
+// 7. A markdown file cannot break a code rule, and the rules doc has to be able to quote the
+// shapes it forbids. The gate's first run failed on docs/RESOURCE_RULES.md, line 130, because
+// rule 6b's prose contains `router.prefetch(`. Prose is not code, so the diff is read for source
+// files only, and a .md line that carries every forbidden shape at once must produce nothing.
+{
+  const { addedLines } = await import("../resource-gate.mjs");
+  const repo = mkdtempSync(join(tmpdir(), "resource-gate-diff-"));
+  const run = (args) => execFileSync("git", args, { cwd: repo, stdio: "ignore" });
+  run(["init"]);
+  run(["config", "user.email", "gate@example.invalid"]);
+  run(["config", "user.name", "gate"]);
+  writeFileSync(join(repo, "seed.ts"), "export const seed = 1;\n");
+  run(["add", "."]);
+  run(["commit", "-m", "seed"]);
+  writeFileSync(
+    join(repo, "RULES.md"),
+    "The gate fails an added `prefetch` prop that is not `prefetch={false}` and any `router.prefetch(`.\n",
+  );
+  writeFileSync(join(repo, "real.tsx"), 'router.prefetch("/next");\n');
+  run(["add", "."]);
+  run(["commit", "-m", "docs and code"]);
+  const added = addedLines(repo, "HEAD~1");
+  assert.equal(
+    added.filter((l) => l.file.endsWith(".md")).length,
+    0,
+    "a markdown line must never reach the code rules",
+  );
+  assert.equal(
+    added.filter((l) => l.file === "real.tsx").length,
+    1,
+    "a source line with the same shape must still reach the code rules",
+  );
+}
