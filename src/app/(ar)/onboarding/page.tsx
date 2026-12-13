@@ -1,3 +1,5 @@
+// resource-gate: cost requests=2 bytes=30000
+// the step reads the profile and the saved settings once, so one render is two Supabase reads and about 30 KB of HTML
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";

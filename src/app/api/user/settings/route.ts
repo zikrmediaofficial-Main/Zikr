@@ -1,3 +1,5 @@
+// resource-gate: cost requests=2 bytes=12000
+// one authenticated read plus one section write per call, and the settings payload is small
 import { NextRequest, NextResponse } from "next/server";
 import {
   getCurrentSettings,

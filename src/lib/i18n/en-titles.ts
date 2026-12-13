@@ -12,6 +12,10 @@
 export type EnglishTitle = { title: string; description?: string };
 
 export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
+  "/onboarding": {
+    title: "Getting started",
+    description: "Four short steps after sign-up: prayer times, reminders, and the sections you want to see.",
+  },
   "/quran": {
     title: "The Holy Quran",
     description:
