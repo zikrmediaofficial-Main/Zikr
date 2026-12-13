@@ -7,7 +7,7 @@ import { getTrustedClientAddress } from '@/lib/request/client-address';
 import { classifyQuestion, isCrisisMessage } from '@/features/spiritual-ai/services/policy';
 import { recordAnswerRating } from '@/features/spiritual-ai/services/answer-ratings';
 import { buildWeeklyPlan, type WeeklyPlan } from '@/features/spiritual-ai/services/weekly-plan';
-import { answerFromLibrary, isEnglishCrisis, isPersonalFiqh, lookupIntent, verifiedOutsideLink, type OutsideReference, type SourceCard } from '@/features/spiritual-ai/services/phase-one';
+import { answerFromLibrary, isEnglishCrisis, isPersonalFiqh, lookupIntent, sourceConfidence, verifiedOutsideLink, type OutsideReference, type SourceCard } from '@/features/spiritual-ai/services/phase-one';
 import { searchReviewedLibrary } from '@/features/spiritual-ai/services/phase-one-library';
 
 export interface ChatResult {
@@ -39,8 +39,8 @@ export async function sendChatMessage(userMessage: string, locale: unknown): Pro
   const lang = en ? 'en' : 'ar';
   const copy = (ar: string, english: string) => en ? english : ar;
   const scholarNotice = copy(SCHOLAR_NOTICE, 'This is educational and spiritual guidance, not a binding fatwa. For personal rulings or new cases, consult a qualified scholar or fatwa authority.');
-  const reply = (message: string, type: ChatResult['type'] = 'general', error?: string): ChatResult => ({
-    message, type, confidence: 'low', scholarNotice, ...(error ? { error } : {}),
+  const reply = (message: string, type: ChatResult['type'] = 'general', error?: string, confidence: ChatResult['confidence'] = 'low'): ChatResult => ({
+    message, type, confidence, scholarNotice, ...(error ? { error } : {}),
   });
   const normalizedMessage = typeof userMessage === 'string' ? userMessage.slice(0, 1200).trim() : '';
   if (normalizedMessage.length < 3) return reply(copy('يرجى كتابة سؤال أوضح من ثلاثة أحرف على الأقل.', 'Write a question of at least three characters.'), 'general', 'message_too_short');
@@ -91,7 +91,7 @@ export async function sendChatMessage(userMessage: string, locale: unknown): Pro
   const message = comfort
     ? copy('آسف إنك بتمرّ بده. دي آية من مكتبة ZIKR ممكن تقرأها بهدوء، وممكن تتكلم مع حد بتثق فيه لو حابب.', 'I’m sorry you’re going through this. Here is a verse from ZIKR you can read at your own pace. You can also talk with someone you trust.')
     : copy('هذا مصدر مطابق من مكتبة ZIKR. افتح المرجع للاطلاع على النص في سياقه.', 'I found this source in the ZIKR library. Open the reference to read it in context.');
-  return { ...reply(message, comfort ? 'spiritual' : dua || intent?.kind === 'dhikr' ? 'dhikr' : 'general'),
+  return { ...reply(message, comfort ? 'spiritual' : dua || intent?.kind === 'dhikr' ? 'dhikr' : 'general', undefined, sourceConfidence(result.card.authority)),
     citations: [result.card], layers: { summary: message, step: copy('افتح المصدر واقرأه في سياقه.', 'Open the source and read it in context.') } };
 }
 

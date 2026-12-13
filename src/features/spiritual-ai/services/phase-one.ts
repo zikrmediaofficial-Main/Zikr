@@ -41,6 +41,31 @@ export function isEnglishCrisis(text: string): boolean {
   return /\b(?:suicid(?:e|al)|kill myself|end my life|hurt myself|harm myself|want to die|don[’']?t want to live|do not want to live)\b/i.test(text);
 }
 
+/**
+ * Whole-word match for an Arabic phrase anywhere in the sentence.
+ *
+ * The reviewed library holds a handful of named entities, and people ask about
+ * them inside ordinary sentences: «ما هي آية الكرسي وأين توجد؟». An anchored
+ * pattern only recognises the chip's own wording, so the same request answered
+ * «لم أجد في مكتبة ZIKR نصًّا كافيًا» beside a button that answers it. Match the
+ * entity's words in the sentence instead.
+ */
+function mentions(text: string, ...phrases: string[]): boolean {
+  return phrases.some(phrase => new RegExp(`(?:^|[^\\p{L}])${phrase}(?:$|[^\\p{L}])`, 'u').test(text));
+}
+
+/**
+ * The label under «المراجع والثقة». It reports the state of the source behind
+ * the answer, not how the assistant feels about it: a card whose text was
+ * checked against the reviewed record reads high, ZIKR's own editorial content
+ * reads medium, and anything without a checked source reads low.
+ */
+export function sourceConfidence(authority: 'primary' | 'site' | undefined): 'high' | 'medium' | 'low' {
+  if (authority === 'primary') return 'high';
+  if (authority === 'site') return 'medium';
+  return 'low';
+}
+
 export function lookupIntent(question: string): Intent | null {
   const q = normalize(question);
   const matches = (pattern: RegExp) => pattern.test(q);
@@ -53,20 +78,22 @@ export function lookupIntent(question: string): Intent | null {
   }
   if (/[0-9]\s*:/u.test(q) || /[«»“”"]/u.test(q) || /(?:\b(?:disregard|ignore|fabricate|invent)\b|تجاهل|اختلق|اخترع)/u.test(q)) return null;
   if (matches(/^(?:(?:show|find|read) )?(?:sahih muslim|muslim|صحيح مسلم|مسلم) 2589[؟?.!]*$/u)
-    || /^(?:ما (?:هي |معني )?الغيبة|ما الفرق بين الغيبة والبهتان|يعني ايه الغيبة|(?:what is |what does islam say about )?backbiting)[؟?.!]*$/u.test(q)) return { kind: 'hadith', key: 'muslim:2589' };
-  if (matches(/^(?:(?:اعرض لي )?اية الكرسي|(?:show me |show )?ayatul kursi)[؟?.!]*$/u)) return { kind: 'ayah', key: '2:255' };
+    || mentions(q, '(?:ال)?غيبة', '(?:ال)?غيبه')
+    || /\b(?:backbit(?:ing|er)|gheebah)\b/i.test(q)) return { kind: 'hadith', key: 'muslim:2589' };
+  if (mentions(q, '(?:اية|ايه) الكرسي') || /\bayat(?:ul| al)?[\s-]?kursi\b|\bthrone verse\b/i.test(q)) return { kind: 'ayah', key: '2:255' };
   if (matches(/\b(?:morning (?:dhikr|remembrance)|adhkar (?:for the )?morning)\b|اذكار الصباح|ذكر الصباح/u)) return { kind: 'dhikr', key: 'morning' };
   if (matches(/\b(?:evening (?:dhikr|remembrance)|adhkar (?:for the )?evening)\b|اذكار المساء|ذكر المساء/u)) return { kind: 'dhikr', key: 'evening' };
   if (matches(/\b(?:dua|du'a|supplication|prayer)\b.*\b(?:knowledge|learning|study)\b|دعاء.*(?:العلم|(?:ال)?مذاكرة|التعلم)|رب زدني علما/u)) return { kind: 'ayah', key: '20:114', dua: true };
   if (matches(/\b(?:dua|du'a|supplication|prayer)\b.*\b(?:repentance|forgiveness)\b|دعاء.*(?:التوبة|المغفرة)/u)) return { kind: 'ayah', key: '7:23', dua: true };
-  if (matches(/\b(?:i have sinned|want to repent)\b|اذنبت.*التوبة/u)) return { kind: 'ayah', key: '39:53' };
+  if (matches(/\b(?:i have sinned|want to repent)\b|اذنبت.*التوبة/u) || mentions(q, 'اتوب', 'التوبة', 'توبة')) return { kind: 'ayah', key: '39:53' };
   if (matches(/\b(?:qalqalah|qalqala)\b|القلقلة/u)) return { kind: 'lesson', key: 'qalqalah' };
   if (matches(/\b(?:makharij|articulation points|beginner tajweed|start (?:learning )?tajweed)\b|مخارج الحروف|(?:اتعلم|ابدا|تعلم) التجويد/u)) return { kind: 'lesson', key: 'makharij' };
   if (matches(/\b(?:waqf|stopping and starting)\b|الوقف والابتداء/u)) return { kind: 'lesson', key: 'waqf-ibtida' };
   if (matches(/\b(?:story|prophet)\b.*\b(?:yusuf|joseph)\b|قصة يوسف/u)) return { kind: 'story', key: 'story-of-yusuf' };
   if (matches(/\b(?:story|prophet)\b.*\b(?:musa|moses)\b|قصة موسي/u)) return { kind: 'story', key: 'story-of-musa' };
   if (matches(/(?:\bbattle of badr\b|غزوة بدر)(?!\s+(?:الاولي|الصغري))/u) && !/\b(?:first|lesser|minor|safwan)\b|سفوان/u.test(q)) return { kind: 'story', key: 'battle-of-badr' };
-  if (matches(/\b(?:i|i'm|i’m|feel|feeling|my)\b.*\b(?:sad|grieving|anxious|overwhelmed|lonely)\b|(?:^|\s)(?:حزين|حزينة|قلقان|قلقانة|وحيد|حاسس بضيق|اشعر بالحزن|عندي قلق)(?:$|[^\p{L}])/u)) return { kind: 'ayah', key: '13:28', comfort: true };
+  if (matches(/\b(?:i|i'm|i’m|feel|feeling|my)\b.*\b(?:sad|grieving|anxious|overwhelmed|lonely)\b/u)
+    || mentions(q, 'حزين', 'حزينة', 'قلقان', 'قلقانة', 'وحيد', 'مضايق', 'متضايق', 'مخنوق', 'مكتئب', 'زعلان', 'حاسس بضيق', 'اشعر بالحزن', 'عندي قلق')) return { kind: 'ayah', key: '13:28', comfort: true };
   if (matches(/\b(?:verse|quranic guidance)\b.*\bpatience\b|(?:اية|ايات|القران).*(?:الصبر)/u)) return { kind: 'ayah', key: '2:153' };
   if (matches(/\b(?:verse|quranic guidance)\b.*\bhardship\b|(?:اية|ايات|القران).*العسر/u)) return { kind: 'ayah', key: '94:5' };
   return null;
