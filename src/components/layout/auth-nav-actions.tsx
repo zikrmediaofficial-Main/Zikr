@@ -22,7 +22,10 @@ export function AuthNavActions() {
   const { user, isAdmin } = useAuthState();
   // One place builds the sign-in URL for every entry point, so the nav and the mobile
   // drawer cannot send an English reader somewhere different from the profile page.
-  const loginHref = loginHrefFor(pathname);
+  // The locale comes from the page's own language context, not only from the pathname:
+  // on an English page the sign-in link must stay English even if the pathname the router
+  // reports is the un-prefixed one.
+  const loginHref = loginHrefFor(pathname, isEnglish ? 'en' : 'ar');
 
   if (user === undefined) {
     // Unknown state: hold the slot instead of showing a "sign in" label that
