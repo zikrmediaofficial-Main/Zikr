@@ -103,6 +103,21 @@ export function isHookFramePosterEnabled(env: Record<string, string | undefined>
  * on screen, so the thumbnail carries the hook text. Same Cloudinary URL
  * validation as the default poster; no upload and no extra network call.
  */
+/**
+ * Move a stored Cloudinary first-frame poster to the hook frame.
+ *
+ * Every generated video fades in from black, so the frame Cloudinary serves for
+ * so_0 is a black rectangle: measured on the four videos the home shelf shows
+ * today, so_0 has a mean luminance of 0.0 to 0.1 against 27.8 to 52.6 at 1.6s.
+ * The stored thumbnail_url already points at so_0, so the shelf can be fixed
+ * without re-rendering or re-uploading anything: same asset, a different second.
+ */
+export function hookFramePoster(posterUrl: string | null | undefined): string | null {
+  if (typeof posterUrl !== "string" || !posterUrl.trim()) return null;
+  if (!posterUrl.includes("/video/upload/so_0/")) return posterUrl;
+  return posterUrl.replace("/video/upload/so_0/", "/video/upload/so_" + HOOK_FRAME_POSTER_SECONDS + "/");
+}
+
 export function resolveVideoPoster(videoUrl: string | null | undefined, env: Record<string, string | undefined> = process.env): string | null {
   const poster = resolveCloudinaryVideoPoster(videoUrl);
   if (!poster || !isHookFramePosterEnabled(env)) return poster;
