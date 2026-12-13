@@ -87,3 +87,33 @@ assert.equal(summary.incompleteFields.palette, 1);
 assert.equal(summary.incompleteFields.voice, 1);
 
 console.log("Video master retention contract passed: purge only when confirmed elsewhere and rebuildable, and every skip is named.");
+
+// The licence window: a recitation film's master past one week goes whether or not
+// the film is confirmed, because a retained recording is the accumulating breach.
+const twelveDaysAgo = "2026-12-01T00:00:00Z";
+const licence = decideMasterRetention({
+  record: complete, youtubeId: "", hasMaster: true, createdAt: twelveDaysAgo, now, retentionDays: 30, licenceBound: true,
+});
+assert.equal(licence.action, "purge");
+assert.equal(licence.reason, "licence-window");
+assert.equal(licence.rebuildable, true, "a complete record means the film can be re-rendered on confirmation");
+
+// Inside the week it is still held, because the licence only bites at seven days.
+assert.equal(
+  decideMasterRetention({ record: complete, youtubeId: "", hasMaster: true, createdAt: "2026-12-11T00:00:00Z", now, retentionDays: 30, licenceBound: true }).reason,
+  "not-confirmed-on-youtube",
+);
+
+// An incomplete record does not buy the master more time, but the decision says so.
+const licenceIncomplete = decideMasterRetention({
+  record: { ...complete, timingSource: "none" }, youtubeId: "", hasMaster: true, createdAt: twelveDaysAgo, now, retentionDays: 30, licenceBound: true,
+});
+assert.equal(licenceIncomplete.action, "purge");
+assert.equal(licenceIncomplete.rebuildable, false);
+assert.deepEqual(licenceIncomplete.missing, ["timingSource"]);
+
+// A non-recitation film keeps the old behaviour: unconfirmed is never purged.
+assert.equal(
+  decideMasterRetention({ record: { ...complete, category: "hadith" }, youtubeId: "", hasMaster: true, createdAt: twelveDaysAgo, now, retentionDays: 30, licenceBound: false }).reason,
+  "not-confirmed-on-youtube",
+);

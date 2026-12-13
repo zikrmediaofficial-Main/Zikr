@@ -245,6 +245,7 @@ const STUDIO_TOKENS: Record<"dark" | "light", CSSProperties> = {
     "--s-accent-strong": "#e6d7b3",
     "--s-accent-soft": "rgba(199,168,107,0.14)",
     "--s-accent-ink": "#072e2a",
+    "--s-ground": "#072e2a",
     "--s-good": "#6ee7b7",
     "--s-good-bg": "rgba(16,185,129,0.14)",
     "--s-warn": "#fcd34d",
@@ -265,6 +266,7 @@ const STUDIO_TOKENS: Record<"dark" | "light", CSSProperties> = {
     "--s-accent-soft": "rgba(199,168,107,0.18)",
     // White on this gold measures 3.58:1 on the small badges; near-black measures 5.16:1.
     "--s-accent-ink": "#1b1206",
+    "--s-ground": "#f3ecdd",
     "--s-good": "#0f6b4f",
     "--s-good-bg": "rgba(16,185,129,0.12)",
     "--s-warn": "#7a4b06",
@@ -1092,7 +1094,12 @@ export default function AdminVideoStudioClient({
     "w-full rounded-lg border px-3 py-2 text-sm outline-none placeholder:opacity-60";
 
   return (
-    <div style={STUDIO_TOKENS[theme]} data-studio-theme={theme} className="min-h-full" dir="rtl">
+    <div
+      style={{ ...STUDIO_TOKENS[theme], background: "var(--s-ground)" }}
+      data-studio-theme={theme}
+      className="min-h-full rounded-2xl"
+      dir="rtl"
+    >
       <div className="space-y-6">
         <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
