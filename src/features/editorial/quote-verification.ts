@@ -1,3 +1,4 @@
+import { ARABIC_MARKS } from "@/lib/search/arabic-marks";
 /**
  * OMNIS P06-02: quoted Quran and hadith text must match the canonical corpus.
  * Quran quotes are the spans inside the ornate brackets; hadith quotes are the spans
@@ -31,7 +32,7 @@ const PROPHET_MARKERS = ["النبي", "رسول الله", "صلى الله ع�
 const COLLECTIONS = ["البخاري", "مسلم", "أبو داود", "أبي داود", "الترمذي", "النسائي", "ابن ماجه", "مالك", "أحمد", "الدارمي"];
 
 function stripDiacritics(value: string): string {
-  return value.replace(/[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g, "");
+  return value.replace(ARABIC_MARKS, "");
 }
 
 /**

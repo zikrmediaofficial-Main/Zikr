@@ -108,7 +108,7 @@ for (const book of books) {
 
 function normalizeArabic(value) {
   return (value ?? "")
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u0640\u06D6-\u06ED\u08D3-\u08FF]/g, "")
     .replace(/[إأآٱ]/g, "ا")
     .replace(/ى/g, "ي")
     .replace(/ة/g, "ه")

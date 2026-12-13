@@ -577,3 +577,5 @@ assert.equal(
 console.log(
   "✅ Phase 21 test suite passed: registry, difficulty matrix, deterministic levels, runtime rules, XP bounds and production gate wiring."
 );
+
+assert.equal(normalizeKidsGameSearch("مَرۡيَـمَ"), "مريم");

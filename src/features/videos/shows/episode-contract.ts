@@ -1,3 +1,4 @@
+import { ARABIC_MARKS } from "@/lib/search/arabic-marks";
 import { evaluateArabicNarrationText } from "../services/narration-quality";
 import { countEgyptianMarkers, hasFormalOnlyParticles } from "./egyptian-register";
 import { HADY_SHOW, type HadySegmentId } from "./hady-show";
@@ -41,7 +42,7 @@ const RULING_TERMS = /(?<![\p{L}\p{M}])(?:حرام|حلال|فتوى|كافر|ب
 const HONORIFICS = /(?:رضي الله عنه|رضي الله عنها|عليه السلام|صلى الله عليه وسلم|ﷺ)/u;
 const QUOTE_PLACEHOLDER = /\{\{quote:(\d+)\}\}/gu;
 
-const stripDiacritics = (value: string) => value.normalize("NFKC").replace(/[\u0640\u064B-\u065F\u0670]/gu, "").replace(/\s+/gu, " ").trim();
+const stripDiacritics = (value: string) => value.normalize("NFKC").replace(ARABIC_MARKS, "").replace(/\s+/gu, " ").trim();
 
 function hostWords(segment: EpisodeSegment): number {
   const spoken = stripDiacritics(segment.text.replace(QUOTE_PLACEHOLDER, " "));
