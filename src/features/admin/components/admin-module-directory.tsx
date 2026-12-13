@@ -3,6 +3,7 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock3, Search, Star, X } from "lucide-react";
+import { countLabel } from "@/lib/i18n/arabic-count";
 import { AdminIcon } from "@/features/admin/components/admin-sidebar";
 import { matchesAdminSearch, normalizeAdminSearch } from "@/features/admin/utils/admin-search";
 type NavigationItem = { href: string; label: string; icon?: string };
@@ -128,7 +129,7 @@ export function AdminModuleDirectory({ groups }: { groups: readonly NavigationGr
             ابحث باسم الصفحة أو مسارها، ثبّت أقسامك المفضلة، وارجع إلى آخر الصفحات التي فتحتها.
           </p>
         </div>
-        <span className="rounded-full border border-brand-gold/15 px-3 py-1.5 text-xs text-brand-cream/50">{total} صفحة متاحة لدورك</span>
+        <span className="rounded-full border border-brand-gold/15 px-3 py-1.5 text-xs text-brand-cream/50">{countLabel(total, { one: "صفحة واحدة متاحة لدورك", two: "صفحتان متاحتان لدورك", few: "صفحات متاحة لدورك", many: "صفحة متاحة لدورك" })}</span>
       </header>
 
       <div className="rounded-2xl border border-brand-gold/12 bg-black/15 p-3 sm:p-4">
@@ -181,7 +182,7 @@ export function AdminModuleDirectory({ groups }: { groups: readonly NavigationGr
             <section key={group.key} className="space-y-2" aria-labelledby={"admin-module-group-" + group.key}>
               <div className="flex items-center justify-between gap-3">
                 <h3 id={"admin-module-group-" + group.key} className="font-semibold text-brand-cream">{group.label}</h3>
-                <span className="rounded-full border border-brand-gold/10 px-2.5 py-1 text-[10px] text-brand-cream/40">{cards.length} صفحة</span>
+                <span className="rounded-full border border-brand-gold/10 px-2.5 py-1 text-[10px] text-brand-cream/40">{countLabel(cards.length, { one: "صفحة واحدة", two: "صفحتان", few: "صفحات", many: "صفحة" })}</span>
               </div>
               {renderCards(cards)}
             </section>

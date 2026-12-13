@@ -271,3 +271,16 @@ export const quranReciterRows = [
   { id: "reciter-7", code: "misc", name_ar: null },
   { id: "reciter-8", code: "maher", name_ar: "ماهر المعيقلي" },
 ];
+
+/**
+ * التذكيرات: /admin/reminders يقرأ الجدول reminders، لا occasion_reminders.
+ *
+ * The page reads `/rest/v1/reminders` while the harness only answered `occasion_reminders`, so every
+ * capture of that screen measured an empty sample: the fixture existed, and nothing was wired to it.
+ * The rows below carry both enabled states so the counter above the table is not all one value.
+ */
+export const reminderRows = [
+  { id: "reminder-1", type: "prayer", enabled: true, created_at: "2026-12-10T05:10:00.000Z", updated_at: "2026-12-12T19:00:00.000Z" },
+  { id: "reminder-2", type: "wird", enabled: true, created_at: "2026-12-09T21:40:00.000Z", updated_at: "2026-12-11T06:30:00.000Z" },
+  { id: "reminder-3", type: "fasting", enabled: false, created_at: "2026-12-08T14:20:00.000Z", updated_at: "2026-12-10T15:05:00.000Z" },
+];

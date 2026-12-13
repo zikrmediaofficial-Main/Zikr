@@ -1,6 +1,7 @@
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { readAdminRows } from "@/features/admin/services/safe-read";
+import { countLabel } from "@/lib/i18n/arabic-count";
 import { supabaseServerAdminCount } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ function QueueCard({ queue }: { queue: QueueCard }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id={`${queue.key}-heading`} className="text-lg font-bold text-brand-gold">{queue.title}</h2>
-          <p className="mt-1 text-xs text-brand-cream/40">{queue.ok ? (anySampled ? `العدادات من عينة آخر ${queue.rows.length} عنصر` : `عدادات دقيقة · آخر قراءة ${queue.rows.length} عنصر`) : "تعذر قراءة الطابور"}</p>
+          <p className="mt-1 text-xs text-brand-cream/40">{queue.ok ? (anySampled ? `العدادات من عينة آخر ${countLabel(queue.rows.length, { one: "عنصر واحد", two: "عنصرين", few: "عناصر", many: "عنصرًا" })}` : `عدادات دقيقة · آخر قراءة ${countLabel(queue.rows.length, { one: "عنصر واحد", two: "عنصرين", few: "عناصر", many: "عنصرًا" })}`) : "تعذر قراءة الطابور"}</p>
         </div>
         <a href={queue.href} className="rounded-xl border border-brand-gold/20 px-3 py-2 text-xs text-brand-gold hover:bg-brand-gold/10">فتح المركز</a>
       </div>
@@ -58,7 +59,7 @@ function QueueCard({ queue }: { queue: QueueCard }) {
           <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {counts.map(([status, count]) => <div key={status} className={`rounded-xl border p-3 ${status === "failed" ? "border-red-400/25 bg-red-400/[0.06] text-brand-cream/60" : "border-brand-gold/8 bg-black/10 text-brand-cream"}`}><p className="text-[11px] opacity-60">{statusLabel(status)}</p><p className="mt-1 text-2xl font-bold tabular-nums">{count.toLocaleString("ar-EG-u-nu-latn")}</p></div>)}
           </div>
-          <p className={`mt-4 text-xs ${failed ? "text-red-200" : "text-emerald-200/75"}`}>{failed ? `${failed} عنصر يحتاج إلى تدخل` : "لا يوجد فشل مسجل في القراءة الحالية"}</p>
+          <p className={`mt-4 text-xs ${failed ? "text-red-200" : "text-emerald-200/75"}`}>{failed ? `${countLabel(failed, { one: "عنصر واحد يحتاج إلى تدخل", two: "عنصران يحتاجان إلى تدخل", few: "عناصر تحتاج إلى تدخل", many: "عنصرًا يحتاج إلى تدخل" })}` : "لا يوجد فشل مسجل في القراءة الحالية"}</p>
         </>
       )}
     </section>

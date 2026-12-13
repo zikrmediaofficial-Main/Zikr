@@ -1,6 +1,7 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Activity, ArrowUpLeft, BarChart3, CheckCircle2, Clock3, Eye, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { countLabel } from "@/lib/i18n/arabic-count";
 import { Card } from "@/components/ui/card";
 import { ANALYTICS_RANGES, type AdminAnalytics } from "@/features/admin/services/analytics";
 import { StatCard, StatGrid, type StatTone } from "@/features/admin/components/stat-card";
@@ -176,7 +177,7 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
           ))}
         </div>
         <p className="text-xs text-brand-cream/40">
-          النطاق: آخر {rangeDays} يومًا من {data.periodStart.slice(0, 10)} · آخر توليد {data.generatedAt.slice(0, 16).replace("T", " ")} بتوقيت UTC · تُخزَّن النتيجة ٣٠ ثانية
+          النطاق: آخر {countLabel(rangeDays, { one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا" })} من {data.periodStart.slice(0, 10)} · آخر توليد {data.generatedAt.slice(0, 16).replace("T", " ")} بتوقيت UTC · تُخزَّن النتيجة ٣٠ ثانية
         </p>
       </div>
 
@@ -234,7 +235,7 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-brand-gold">إيقاع الزيارات</h2>
-              <p className="mt-1 text-xs text-brand-cream/45">آخر {rangeDays} يومًا حسب UTC · {rangeDays > 28 ? "كل عمود أسبوع" : "كل عمود يوم"} · حتى 500 سجل</p>
+              <p className="mt-1 text-xs text-brand-cream/45">آخر {countLabel(rangeDays, { one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا" })} حسب UTC · {rangeDays > 28 ? "كل عمود أسبوع" : "كل عمود يوم"} · حتى 500 سجل</p>
             </div>
             <Badge variant="outline" className="border-brand-gold/20">أسبوعي</Badge>
           </div>
