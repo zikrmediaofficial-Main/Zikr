@@ -655,7 +655,7 @@ export type CityScenery = {
   update: (x: number, z: number) => void;
   dispose: () => void;
   /** Where the taxi is in city coordinates, for anything else that needs it. */
-  stats: () => { resident: number; draws: number; triangles: number };
+  stats: () => { resident: number; draws: number; triangles: number; pavementCuts: number };
 };
 
 export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CityScenery {
@@ -750,7 +750,7 @@ export function createCityScenery(scene: THREE.Scene, graph: CityGraph): CitySce
     },
     stats() {
       const cost = streamer.stats();
-      return { resident: cost.resident, draws: cost.draws, triangles: cost.triangles };
+      return { resident: cost.resident, draws: cost.draws, triangles: cost.triangles, pavementCuts: cost.pavementCuts ?? 0 };
     },
   };
 }

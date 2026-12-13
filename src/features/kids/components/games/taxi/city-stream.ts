@@ -144,12 +144,14 @@ export class ChunkStreamer {
     let draws = 0;
     let triangles = 0;
     let textures = 0;
+    let pavementCuts = 0;
     for (const chunk of this.live.values()) {
       draws += chunk.cost.draws;
       triangles += chunk.cost.triangles;
       textures += chunk.cost.textures;
+      pavementCuts += chunk.cost.pavementCuts ?? 0;
     }
-    return { draws, triangles, textures };
+    return { draws, triangles, textures, pavementCuts };
   }
 
   stats(): StreamStats {
