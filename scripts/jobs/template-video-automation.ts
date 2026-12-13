@@ -81,6 +81,7 @@ import {
   aiTafsirWordingPromptLine,
 } from "../../src/features/videos/providers/ai-visual-policy";
 import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
+import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -2658,6 +2659,17 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
  * need a font with the Uthmani glyphs; libass is given that directory and still
  * finds the system fonts through fontconfig, so the non-Quran captions keep Noto.
  */
+/**
+ * The fonts directory for this render, after proving the family the captions ask
+ * for is actually in it. A missing font is a render that would otherwise burn
+ * notdef boxes into every caption and still exit 0.
+ */
+function captionFontDirFor(family: string): string {
+  const dir = resolveCaptionFontDir();
+  assertCaptionFontAvailable(family, dir);
+  return dir;
+}
+
 function resolveCaptionFontDir(): string {
   const vendored = path.join(process.cwd(), "public", "fonts");
   return existsSync(vendored) ? vendored : "/usr/share/fonts/truetype/noto";
@@ -3128,7 +3140,7 @@ const assPath = temp + "/captions.ass";
       "unsharp=5:5:0.25:5:5:0.0",
       "vignette=PI/5",
       ...motionFilters,
-      "subtitles=" + assPath + ":fontsdir=" + resolveCaptionFontDir(),
+      "subtitles=" + assPath + ":fontsdir=" + captionFontDirFor(composition.fontFamily),
       "format=yuv420p",
     ].join(",");
     // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage
