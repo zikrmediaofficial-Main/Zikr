@@ -51,4 +51,18 @@ assert.match(
   "the mobile drawer must pass the page's locale to loginHrefFor",
 );
 
+// No call site hand-builds the English prefix any more. topics/page.tsx used to write
+// `/en${route.href}` inside a LocaleLink, which already adds the prefix from the page's
+// locale: a hand-workaround that hid the cause and that the next person would have copied.
+const topics = readFileSync(
+  new URL("../../src/app/(ar)/topics/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.ok(
+  !topics.includes('`/en${route.href}`'),
+  "topics must not hand-build the English prefix; LocaleLink adds it",
+);
+assert.equal(localizePath("/quran", "en"), "/en/quran");
+assert.equal(localizePath("/quran", "ar"), "/quran");
+
 console.log("english-signin-locale tests passed");

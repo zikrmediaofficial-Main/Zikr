@@ -116,7 +116,7 @@ export default async function TopicsPage() {
               {(TOPIC_ROUTES[topic.slug] ?? []).map((route) => (
                 <li key={route.href}>
                   <Link
-                    href={isEnglish ? `/en${route.href}` : route.href}
+                    href={route.href}
                     className="inline-flex rounded-full border border-brand-gold/30 px-3 py-1.5 text-sm text-brand-cream/80 hover:border-brand-gold/60 hover:text-brand-gold"
                   >
                     {isEnglish ? route.en : route.ar}
