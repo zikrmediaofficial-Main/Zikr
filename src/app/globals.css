@@ -707,15 +707,26 @@ footer {
 }
 
 #main-content [class~="text-brand-cream/50"],
-#main-content [class~="text-brand-cream/45"] {
+#main-content [class~="text-brand-cream/45"],
+#main-content [class~="text-brand-cream/20"] {
   color: rgba(var(--surface-ink), 0.7) !important;
 }
 
+/* /20 was outside this remap, so on paper it kept the global #d8d2c4 rule and
+   measured 1.28:1: the "last refreshed" line at the foot of the admin dashboard
+   was invisible rather than faint. It joins the 70% tier because the 62% tier
+   measures 4.46:1 on paper, still under AA. */
+
+/* 66%, not 62%. This is the muted body tier: 4.46:1 on paper and 4.22:1 on the
+   admin's tinted card, both under the 4.5 floor, in 443 places of which 39 are
+   outside the admin. At 66% the same ink measures 5.05:1 on paper and 4.72:1 on
+   the card. Four points of opacity is not a visible change; it is the
+   difference between passing and not. */
 #main-content [class~="text-brand-cream/40"],
 #main-content [class~="text-brand-cream/35"],
 #main-content [class~="text-brand-cream/30"],
 #main-content [class~="text-brand-cream/25"] {
-  color: rgba(var(--surface-ink), 0.62) !important;
+  color: rgba(var(--surface-ink), 0.66) !important;
 }
 
 /* Gold: the decorative gold is too light for paper, so text uses deep gold. */
@@ -733,6 +744,10 @@ footer {
   color: rgb(var(--surface-gold));
 }
 
+#main-content [class~="text-brand-gold/35"],
+#main-content [class~="text-brand-gold/30"],
+#main-content [class~="text-brand-gold/25"],
+#main-content [class~="text-brand-gold/20"],
 #main-content [class~="text-brand-gold/90"],
 #main-content [class~="text-brand-gold/80"],
 #main-content [class~="text-brand-gold/75"],
@@ -745,7 +760,11 @@ footer {
 #main-content [class~="text-brand-gold/40"] {
   /* The lowest alpha that still measures 4.7:1 on the sunk card and 5.4:1 on
      white. At 0.86 the sunk card came to 4.22:1, and the home page link
-     «كيف تعمل ذِكر» measured 3.88:1 before this. */
+     «كيف تعمل ذِكر» measured 3.88:1 before this.
+     The /20 to /35 tiers were left out of this list, so on paper they kept the
+     global #e6d7b3 rule and measured 1.43:1 — the "اقرأ" badge and the section
+     route links on /admin/sections, 81 elements on that screen alone. They join
+     the same 0.9 alpha as the rest of the tier. */
   color: rgba(var(--surface-gold), 0.9) !important;
 }
 
