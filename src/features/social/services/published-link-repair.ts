@@ -10,6 +10,13 @@
 
 export const RETIRED_PUBLIC_HOSTS = ["zikrmediaofficial.vercel.app"] as const;
 
+/** The origin of a bare URL line, or null when the line is not only a URL. */
+function originOf(line: string): string | null {
+  if (!BARE_URL_LINE.test(line)) return null;
+  const match = line.match(/^https?:\/\/[^\s/]+/u);
+  return match ? match[0].toLowerCase() : null;
+}
+
 const BARE_URL_LINE = /^https?:\/\/\S+$/u;
 const HTTP_ORIGIN = /^https?:\/\/[^\s/]+$/u;
 
@@ -40,19 +47,27 @@ export function repairPublishedDescription(input: {
     repaired = repaired.replace(pattern, canonicalOrigin);
   }
 
-  // Keep exactly one copy of each link: drop a line that is only a URL when the
-  // same URL already appeared above it.
+  // Keep exactly one link line per origin: drop a line that is only a URL when a
+  // URL on the same origin already appeared above it.
+  //
+  // It used to require the identical URL, so a caption ending in two different
+  // paths on the same host kept both — 29 videos on the channel still do. The
+  // caption convention is one link line at the end; a second one on the same
+  // origin is the repetition this rule exists to remove, whatever path it names.
   const kept: string[] = [];
-  let keptText = "";
+  const seenOrigins = new Set<string>();
   let duplicateLinksRemoved = 0;
   for (const line of repaired.split("\n")) {
     const trimmed = line.trim();
-    if (BARE_URL_LINE.test(trimmed) && keptText.includes(trimmed)) {
+    const lineOrigin = originOf(trimmed);
+    if (BARE_URL_LINE.test(trimmed) && lineOrigin && seenOrigins.has(lineOrigin)) {
       duplicateLinksRemoved += 1;
       continue;
     }
     kept.push(line);
-    keptText += "\n" + line;
+    for (const candidate of trimmed.match(/https?:\/\/[^\s/]+/gu) ?? []) {
+      seenOrigins.add(candidate);
+    }
   }
 
   const description = kept.join("\n").replace(/\n{3,}/gu, "\n\n").trim();
@@ -92,4 +107,47 @@ function normalizeCaption(value: string | null | undefined): string {
     .join("\n")
     .replace(/\n+$/g, "")
     .trim();
+}
+
+/**
+ * Whether a repair changed anything other than link lines.
+ *
+ * The backfill is allowed to rewrite a link and to drop a repeated one. Anything
+ * else in the description changing is not a link repair, and the caller should
+ * skip that video and list it rather than rewrite prose nobody asked it to touch.
+ */
+export function describeChange(input: {
+  before: string;
+  after: string;
+  canonicalOrigin: string;
+}): { linkOnly: boolean; unexplained: string[] } {
+  const canonical = input.canonicalOrigin.trim().replace(/\/+$/u, "");
+  const before = input.before.replace(/\r\n/gu, "\n").split("\n");
+  const after = input.after.replace(/\r\n/gu, "\n").split("\n");
+  const afterLines = new Set(after.map((line) => line.trim()));
+  const counts = new Map<string, number>();
+  for (const line of before) {
+    const trimmed = line.trim();
+    counts.set(trimmed, (counts.get(trimmed) ?? 0) + 1);
+  }
+  const unexplained = before.filter((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || afterLines.has(trimmed)) return false;
+    // explained by the host swap alone
+    const swapped = trimmed.replace(/https?:\/\/zikrmediaofficial\.vercel\.app/gu, canonical);
+    if (afterLines.has(swapped)) return false;
+    // explained by dropping a repeated bare link line: either the identical line
+    // appeared twice, or the same origin still has a link above it in the result
+    if (BARE_URL_LINE.test(trimmed)) {
+      if ((counts.get(trimmed) ?? 0) > 1) return false;
+      // the line as it would read after the host swap: its origin is the one the
+      // dedupe rule compares against what survives
+      const lineOrigin = originOf(swapped);
+      if (lineOrigin && after.some((candidate) => (candidate.match(/https?:\/\/[^\s/]+/gu) ?? []).some((url) => url.toLowerCase() === lineOrigin))) {
+        return false;
+      }
+    }
+    return true;
+  });
+  return { linkOnly: unexplained.length === 0, unexplained };
 }
