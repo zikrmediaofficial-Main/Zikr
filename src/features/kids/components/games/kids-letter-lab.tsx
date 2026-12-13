@@ -14,6 +14,7 @@ import {
   KidsProgress,
 } from "@/features/kids/components/games/kids-game-kit";
 import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { getLevelPressure } from "@/lib/games/level-pressure";
 
 export type LetterLabProps = {
   difficulty: GameDifficulty;
@@ -85,7 +86,14 @@ export function KidsLetterLabGame({
   );
   const [locked, setLocked] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  // The letter used to sit on screen until it was answered, so the round was a
+  // matching task: find the identical shape. It is shown for a moment now and
+  // then hidden, which is the difference between matching and remembering.
+  const [glimpse, setGlimpse] = useState<{ round: number; hidden: boolean }>({ round: -1, hidden: false });
   const meta = getKidsLevelMeta("letter-lab", difficulty, round);
+  const pressure = getLevelPressure("letter-lab", difficulty, round);
+  const glimpseMs = Math.max(400, Math.round((pressure.allowance ?? 2) * 1000));
   const target = LETTERS[seededIndex(meta.seed, LETTERS.length, 1)];
   const choices = useMemo(() => {
     const pool = new Set<string>([target]);
@@ -102,12 +110,22 @@ export function KidsLetterLabGame({
     setMistakes(0);
     setCompleted(false);
     setLocked(false);
+    setRevealed(false);
+    setGlimpse({ round: 0, hidden: false });
     setFeedback(
       isEnglish
         ? "Choose the matching Arabic letter."
         : "اختر الحرف العربي المطابق."
     );
   }, [difficulty, restartToken, isEnglish]);
+
+  useEffect(() => {
+    setGlimpse({ round, hidden: false });
+    setRevealed(false);
+    scheduleTimeout(() => setGlimpse({ round, hidden: true }), glimpseMs);
+  }, [glimpseMs, restartToken, round, scheduleTimeout]);
+
+  const targetHidden = glimpse.round === round && glimpse.hidden;
 
   useEffect(() => {
     onHud({
@@ -127,6 +145,8 @@ export function KidsLetterLabGame({
     if (letter !== target) {
       setMistakes(value => value + 1);
       onSound("miss");
+      setRevealed(true);
+      scheduleTimeout(() => setRevealed(false), 900);
       setFeedback(
         isEnglish
           ? "Look closely at the target letter and try again."
@@ -240,18 +260,22 @@ export function KidsLetterLabGame({
           {isEnglish ? "Find this letter" : "اعثر على هذا الحرف"}
         </p>
         <div
-          className="mx-auto mt-4 grid h-32 w-32 place-items-center rounded-[2rem] border-4 text-7xl font-black text-white shadow-lg" style={{ background: letterColors(getLetterTheme(round)).tile, borderColor: letterColors(getLetterTheme(round)).ring }}
-          aria-label={
-            (isEnglish ? "Target letter " : "الحرف المطلوب ") + target
-          }
+          className={"mx-auto mt-4 grid h-32 w-32 place-items-center rounded-[2rem] border-4 text-7xl font-black shadow-lg transition " + (targetHidden ? "border-white/15 bg-white/[0.04] text-brand-cream/25" : "text-white")}
+          style={targetHidden ? undefined : { background: letterColors(getLetterTheme(round)).tile, borderColor: letterColors(getLetterTheme(round)).ring }}
+          aria-label={targetHidden ? (isEnglish ? "The letter is hidden now" : "الحرف مخفي الآن") : (isEnglish ? "Target letter " : "الحرف المطلوب ") + target}
         >
-          {target}
+          {targetHidden ? "؟" : target}
         </div>
+        <p className="mt-2 text-xs font-bold text-brand-cream/45" aria-live="polite">
+          {targetHidden
+            ? (isEnglish ? "Hidden. Choose it from memory." : "اختفى. اختره من ذاكرتك.")
+            : (isEnglish ? "Remember it before it hides." : "احفظه قبل أن يختفي.")}
+        </p>
         <LetterFlasks theme={getLetterTheme(round)} total={ROUND_COUNT} round={round} />
         <p className="mt-4 text-sm leading-7 text-brand-cream/65">
           {isEnglish
-            ? "Look at the target letter, then choose the matching card."
-            : "انظر إلى الحرف المطلوب، ثم اختر البطاقة المطابقة."}
+            ? "The letter appears for a moment. Watch it, then find it among the cards."
+            : "يظهر الحرف لحظة، ثم يختفي. انظر إليه جيدًا ثم اعثر عليه بين البطاقات."}
         </p>
         <div className="mx-auto mt-6 grid max-w-xl gap-3 sm:grid-cols-5">
           {choices.map(letter => (
@@ -266,7 +290,7 @@ export function KidsLetterLabGame({
                   choose(letter);
                 }
               }}
-              className={`grid min-h-20 place-items-center rounded-2xl border text-4xl font-black transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold ${letter === target && locked ? "border-brand-emerald bg-brand-emerald/20 text-brand-emerald" : "border-white/10 bg-white/[.04] text-brand-cream hover:-translate-y-1 hover:border-brand-gold/50"}`}
+              className={`grid min-h-20 place-items-center rounded-2xl border text-4xl font-black transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold ${letter === target && (locked || revealed) ? "border-brand-emerald bg-brand-emerald/20 text-brand-emerald" : "border-white/10 bg-white/[.04] text-brand-cream hover:-translate-y-1 hover:border-brand-gold/50"}`}
               aria-label={
                 (isEnglish ? "Choose letter " : "اختيار الحرف ") + letter
               }
