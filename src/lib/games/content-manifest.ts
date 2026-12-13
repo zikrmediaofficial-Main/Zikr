@@ -127,17 +127,16 @@ const CONTENT_SOURCES: Record<GameId, SourceDeclaration> = {
       "Scenario wording and child-safety review recorded in docs/kids-content-editorial-audit-2026-10-21.md; factual correctness remains bounded by the named source records.",
   },
   "alexandria-taxi": {
-    kind: "kids-content-record",
+    kind: "local-runtime",
     references: [
-      "game-scenario-smart-choice",
-      "quiz-akhlaq-adventure",
-      "quiz-akhlaq-daily-life",
+      "src/lib/games/taxi-ride.ts#getRidePlan",
+      "src/lib/games/taxi-ride.ts#ROUTE_STAGES",
     ],
-    fields: ["quiz_data.questions.text", "quiz_data.questions.options", "quiz_data.questions.correctAnswer"],
-    reviewStatus: "approved-source-linked",
-    revision: 1,
+    fields: ["stage names and streets", "passenger destinations", "fare, combo and star rules"],
+    reviewStatus: "gameplay-only",
+    revision: 2,
     reviewNote:
-      "The road questions are the same approved scenario records the road game already uses; this game adds driving and fares only, and invents no text of its own.",
+      "No questions and no quiz data: the game asks nothing of the child. Every string it shows is a place name, a passenger name or a score label, reviewed at repository level in docs/kids-content-editorial-audit-2026-10-21.md.",
   },
   "zikr-jump": {
     kind: "local-runtime",
