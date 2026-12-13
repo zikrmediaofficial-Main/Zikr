@@ -1,5 +1,7 @@
 "use client";
 
+import { claimChunkReload } from "@/lib/chunk-reload-guard";
+
 import { useEffect } from "react";
 import { Container } from "@/components/ui/container";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
@@ -42,7 +44,7 @@ export default function AdminError({
         <button
           type="button"
           onClick={() => {
-            if (chunkFailed) window.location.reload();
+            if (chunkFailed && claimChunkReload()) window.location.reload();
             else reset();
           }}
           className="mt-6 rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-5 py-2.5 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15"

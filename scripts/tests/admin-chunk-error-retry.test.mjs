@@ -11,7 +11,12 @@ for (const file of files) {
   test(`${file} reloads the page when a chunk failed to load`, () => {
     const source = readFileSync(file, "utf8");
     assert.match(source, /ChunkLoadError/, "recognises a chunk load failure");
-    assert.match(source, /chunkFailed \? window\.location\.reload\(\) : reset\(\)|if \(chunkFailed\) window\.location\.reload\(\)/, "the retry reloads the page for a chunk failure");
+    assert.match(
+      source,
+      /chunkFailed && claimChunkReload\(\)/,
+      "the retry reloads the page for a chunk failure, but only while the one-per-session claim is unclaimed",
+    );
+    assert.match(source, /from "@\/lib\/chunk-reload-guard"/, "the claim comes from the shared guard");
     assert.match(source, /reset/, "a plain render error still retries through reset");
   });
 }

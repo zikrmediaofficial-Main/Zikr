@@ -1,5 +1,7 @@
 'use client';
 
+import { claimChunkReload } from "@/lib/chunk-reload-guard";
+
 import { useEffect } from 'react';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 
@@ -118,7 +120,7 @@ export default function GlobalError({
               <button
                 type="button"
                 onClick={() => {
-                  if (chunkFailed) window.location.reload();
+                  if (chunkFailed && claimChunkReload()) window.location.reload();
                   else reset();
                 }}
                 style={{

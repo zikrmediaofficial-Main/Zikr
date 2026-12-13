@@ -130,7 +130,21 @@ const boundaries = [
   ["the global error boundary", readFileSync("src/app/global-error.tsx", "utf8")],
 ];
 for (const [name, source] of boundaries) {
-  assert.doesNotMatch(source, /location\.reload\s*\(/, `${name} must not reload the page on its own`);
+  // Precise rather than blanket: at most one reload site, inside a control the person presses, and
+  // guarded by the one-per-session claim. A reload from the boundary's own render, from an effect, or a
+  // second time in the same session is the loop this file exists to prevent, and the claim is what makes
+  // "one retry per session" true rather than hoped for.
+  const reloadSites = source.match(/location\.reload\s*\(/g) ?? [];
+  assert.ok(reloadSites.length <= 1, `${name} must not reload from more than one place`);
+  if (reloadSites.length === 1) {
+    const reloadIndex = source.indexOf("location.reload");
+    const before = source.slice(0, reloadIndex);
+    assert.ok(
+      before.lastIndexOf("onClick=") > before.lastIndexOf("useEffect("),
+      `${name} reloads the page on its own: the reload is not inside a control the person presses`,
+    );
+    assert.match(source, /chunkFailed && claimChunkReload\(\)/, `${name} must claim its one reload per session`);
+  }
   assert.doesNotMatch(source, /location\.href\s*=/, `${name} must not navigate on its own`);
   assert.doesNotMatch(source, /location\.assign\s*\(/, `${name} must not navigate on its own`);
   assert.doesNotMatch(
