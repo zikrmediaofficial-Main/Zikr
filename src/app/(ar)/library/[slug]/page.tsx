@@ -109,7 +109,11 @@ export async function generateMetadata({
   const qualityApproved = hasSubstantialContent(article);
   const metadata = pageMetadata({
     title: article.title,
-    description: article.summary || `اقرأ مقال ${article.title} في منصة ذِكرٌ.`,
+    description:
+      article.summary ||
+      (isEnglish
+        ? `Read ${article.title} on ZIKR.`
+        : `اقرأ مقال ${article.title} في منصة ذِكرٌ.`),
     path: `/library/${article.slug}`,
     noindex: !qualityApproved,
     // No article carries a stored image, so every share preview was text-only. The same derived
