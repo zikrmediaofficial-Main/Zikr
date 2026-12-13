@@ -59,6 +59,14 @@ const SKIP = [
 ];
 
 const WRITE_CALL = /\.(insert|upsert|update|delete)\s*\(/;
+/**
+ * The same call shape on something that is not a database. `.delete(` is a Map, a Set, a cache
+ * and a DOM node as well as a table, so the receiver decides whether this is a database write:
+ * a PostgREST chain (`.from(...)`) or a client we can name. Without this, a Map delete inside a
+ * loop is reported as a database write and the only way past it is to add the batched escape
+ * comment to code that never touches the database, which is how a rule stops meaning anything.
+ */
+const DB_WRITE = /(?:\bfrom\s*\(|\b(?:supabase|supabaseAdmin|db|client|pool|tx|knex|prisma|sql|conn)\s*\.)/;
 /** A page or a route handler: the surfaces that cost an invocation per view. */
 const ROUTE_FILE = /^src\/app\/.*\/(page|route)\.(ts|tsx|js|jsx)$/;
 /** A declared cache policy: ISR, a forced static render, a Cache-Control header, or the marker. */
@@ -189,7 +197,7 @@ export function codeFindings(cwd, added) {
 
     // Rule 5c: a write inside a loop. One statement per row is the shape that turns a batch of
     // 200 into 200 round trips and 200 rows of write volume.
-    if (WRITE_CALL.test(l.text)) {
+    if (WRITE_CALL.test(l.text) && DB_WRITE.test(l.text)) {
       const back = ctx.back.join("\n");
       if (/(^|\n)\s*(for\s*\(|for\s+await\s*\(|while\s*\(|\.forEach\s*\()/.test(back)) {
         findings.push({
