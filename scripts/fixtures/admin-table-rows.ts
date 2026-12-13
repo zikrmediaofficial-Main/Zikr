@@ -101,3 +101,10 @@ export const kidsLevelRows = [
   { id: "l3", game_id: "g3", level_no: 7, title_ar: "حروف المد", title_en: "Long vowels", mechanic: "tap_the_letter", difficulty: "سهل", reward_xp: 20, published: false, updated_at: "2026-12-11T10:40:00.000Z" },
   { id: "l4", game_id: "g9", level_no: 1, title_ar: "مستوى بلا لعبة مسجّلة", title_en: "Level without a registered game", mechanic: "sorting", difficulty: "صعب", reward_xp: 60, published: false, updated_at: "2026-12-10T09:15:00.000Z" },
 ];
+
+export const mediaAssetRows = [
+  { id: "m1", title: "خلفية مستوى ترتيب أركان الوضوء", name: "wudu-level-background.png", asset_type: "kids_background", media_type: "image", mime_type: "image/png", size_bytes: 412_672, rights_verified: true, verified_rights: true, metadata: { scope: "kids", game_slug: "wudu-challenge", asset_role: "level_background" } },
+  { id: "m2", title: "تعليق صوتي لعدّاد الذكر", name: "zikr-counter-voice.mp3", asset_type: "kids_audio", media_type: "audio", mime_type: "audio/mpeg", size_bytes: 96_256, rights_verified: true, verified_rights: false, metadata: { scope: "kids", game_slug: "zikr-runner", asset_role: "voiceover" } },
+  { id: "m3", title: null, name: "letter-lab-tiles.svg", asset_type: "kids_sprite", media_type: "image", mime_type: "image/svg+xml", size_bytes: 28_160, rights_verified: false, verified_rights: false, metadata: { game_id: "g3" } },
+  { id: "m4", title: "غلاف مقال عام عن الذكر", name: "dhikr-article-cover.jpg", asset_type: "editorial_cover", media_type: "image", mime_type: "image/jpeg", size_bytes: 204_800, rights_verified: true, verified_rights: true, metadata: { scope: "articles" } },
+];
