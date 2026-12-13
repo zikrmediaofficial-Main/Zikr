@@ -1,7 +1,6 @@
 {
   "tables": [],
   "cards": [
-    "src/app/(ar)/admin/automation/page.tsx",
     "src/app/(ar)/admin/loading.tsx",
     "src/app/(ar)/admin/omnis/page.tsx",
     "src/app/(ar)/admin/omnis/push/page.tsx",
