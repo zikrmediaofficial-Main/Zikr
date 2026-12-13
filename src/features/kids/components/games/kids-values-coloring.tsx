@@ -101,8 +101,12 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
     }
   }, [complete, done.length, levelIndex, onHud, onResult, onSound, rules.completionBonus, scheduleTimeout, score]);
 
+  // The chain: deeds open one at a time, in the level's order. A child builds a
+  // sequence rather than ticking a list, and nothing can still be lost.
+  const chainIndex = done.length;
   const finish = (id: string) => {
     if (paused || !active || done.includes(id)) return;
+    if (deeds[chainIndex]?.id !== id) return;
     const currentStep = actionSteps[id] ?? 0;
     if (currentStep < 2) {
       setActionSteps(value => ({ ...value, [id]: currentStep + 1 }));
@@ -127,14 +131,34 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-amber-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.difficulty"), value: difficultyLabel(difficulty, isEnglish), tone: "text-sky-200" },
       ]} /></div>
-      <div className="relative mx-4 mt-4 min-h-[500px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#09272b] sm:mx-6">
+      <div className="relative z-20 mx-4 mt-4 rounded-2xl border border-white/10 bg-black/25 px-3 py-3 sm:mx-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] font-black tracking-[0.14em] text-brand-gold/85">{isEnglish ? "TODAY'S CHAIN" : "سلسلة اليوم"}</p>
+          <p className="text-[11px] text-brand-cream/45">{isEnglish ? "Each deed opens the next" : "كل عمل يفتح ما بعده"}</p>
+        </div>
+        <ol className="mt-2 flex items-center gap-1" aria-label={isEnglish ? "The chain of deeds, in order" : "سلسلة الأعمال بالترتيب"}>
+          {deeds.map((deed, index) => {
+            const step = index < done.length ? "done" : index === done.length ? "next" : "locked";
+            return (
+              <li key={deed.id} className="flex min-w-0 flex-1 items-center gap-1">
+                <span className={"grid h-9 w-9 shrink-0 place-items-center rounded-full border text-base transition " + (step === "done" ? "border-brand-emerald/50 bg-brand-emerald/20 text-brand-emerald" : step === "next" ? "border-brand-gold/70 bg-brand-gold/15 text-brand-gold" : "border-white/10 bg-white/[0.03] text-brand-cream/25")}>
+                  {step === "done" ? "✓" : deed.icon}
+                </span>
+                {index < deeds.length - 1 && <span className={"h-[2px] flex-1 rounded-full transition " + (index < done.length ? "bg-brand-emerald/45" : "bg-white/10")} />}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      <div className="relative mx-4 mt-3 min-h-[500px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#09272b] sm:mx-6">
         <GardenBackdrop /><MosqueBackdrop compact /><DeedTree theme={getTreeTheme(levelIndex)} done={done.length} total={deeds.length} complete={complete} />
         <div className="relative z-20 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 sm:p-6">
           {deeds.map((deed, index) => {
             const doneAlready = done.includes(deed.id), isActive = active === deed.id;
-            return <div key={deed.id} className={["rounded-[1.7rem] border p-4 transition", doneAlready ? "border-brand-emerald/30 bg-brand-emerald/10 opacity-65" : isActive ? "border-brand-gold/60 bg-brand-gold/10 -translate-y-1" : "border-white/10 bg-black/20 hover:border-brand-cream/20"].join(" ")}>
-              <button type="button" disabled={paused || doneAlready} onClick={() => setActive(isActive ? null : deed.id)} className={"w-full " + (isEnglish ? "text-left" : "text-right")}>
-                <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-sm text-brand-cream/60">{isEnglish ? "Scene " + (index + 1) : "مشهد " + formatGameNumber(index + 1, isEnglish ? "en" : "ar")}</span></div>
+            const locked = index > done.length;
+            return <div key={deed.id} className={["rounded-[1.7rem] border p-4 transition", doneAlready ? "border-brand-emerald/30 bg-brand-emerald/10 opacity-65" : locked ? "border-white/[0.06] bg-black/10 opacity-45" : isActive ? "border-brand-gold/60 bg-brand-gold/10 -translate-y-1" : "border-white/10 bg-black/20 hover:border-brand-cream/20"].join(" ")}>
+              <button type="button" disabled={paused || doneAlready || locked} onClick={() => setActive(isActive ? null : deed.id)} className={"w-full " + (isEnglish ? "text-left" : "text-right")}>
+                <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-sm text-brand-cream/60">{locked ? (isEnglish ? "Opens after the step before" : "يفتح بعد ما قبله") : isEnglish ? "Scene " + (index + 1) : "مشهد " + formatGameNumber(index + 1)}</span></div>
                 <h4 className="mt-4 text-lg font-black text-brand-cream">{isEnglish ? deed.titleEn : deed.title}</h4><p className="mt-2 text-sm leading-7 text-brand-cream/60">{isEnglish ? deed.descriptionEn : deed.description}</p>
               </button>
               {isActive && !doneAlready && <div className="mt-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/[0.05] p-3">
