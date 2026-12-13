@@ -66,6 +66,25 @@ export function withEnglishCanonical(base: Metadata, fallbackPath: string): Meta
  * English tree inherits titles, descriptions, open graph and robots rules and only
  * rewrites the canonical/hreflang pair.
  */
+/**
+ * Resolve a route template such as "/kids/[slug]" against the request's params.
+ *
+ * The generated English mirror is handed its route pattern, not a URL. When the Arabic page
+ * module has no metadata of its own there is nothing to inherit, so the pattern used to become
+ * the canonical: every kids detail page in the English tree pointed at "/en/kids/[slug]", one
+ * address that does not exist, and none of them was indexed as itself. Substituting here fixes
+ * that for every route that passes a pattern, including routes not written yet.
+ */
+async function resolveRouteTemplate(template: string, props: RouteProps): Promise<string> {
+  if (!template.includes("[")) return template;
+  const params = (await props.params) ?? {};
+  return template.replace(/\[(?:\.\.\.)?([^\]]+)\]/g, (whole, name: string) => {
+    const value = params[name];
+    if (Array.isArray(value)) return value.join("/");
+    return typeof value === "string" && value ? value : whole;
+  });
+}
+
 export function englishRouteMetadata(routeModule: RouteModule, fallbackPath: string) {
   return async function generateMetadata(props: RouteProps): Promise<Metadata> {
     setRequestLocale("en");
@@ -73,8 +92,9 @@ export function englishRouteMetadata(routeModule: RouteModule, fallbackPath: str
       | ((props: RouteProps) => Metadata | Promise<Metadata>)
       | undefined;
     const base = typeof generate === "function" ? await generate(props) : (routeModule.metadata ?? {});
-    const arabicPath = canonicalToPath(base.alternates?.canonical) ?? fallbackPath;
-    return withEnglishCanonical(englishTitleFor(arabicPath, base) as Metadata, fallbackPath);
+    const resolvedPath = await resolveRouteTemplate(fallbackPath, props);
+    const arabicPath = canonicalToPath(base.alternates?.canonical) ?? resolvedPath;
+    return withEnglishCanonical(englishTitleFor(arabicPath, base) as Metadata, resolvedPath);
   };
 }
 

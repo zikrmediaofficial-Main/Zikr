@@ -1,11 +1,15 @@
-// Every kids detail page names itself, and the home route has a title.
+// Every kids detail page names itself, in both trees, and no canonical carries a route pattern.
 //
-// /kids/[slug] is a client component, so it cannot export generateMetadata, and every game and
-// story under it inherited the root title: one tag for all of them. The home route declared a
-// canonical and nothing else, which is the tag every visitor sees first.
+// Two defects sat behind this file. The first: /kids/[slug] is a client component and cannot
+// export generateMetadata, so the pages inherited whatever their tree gave them. The Arabic tree
+// solved it with a layout; the English tree had no layout, and its generated mirror page
+// re-exports a client component with no metadata, so every English kids page served the site
+// default title. The second, worse one: the mirror is handed its route *pattern*
+// ("/kids/[slug]"), and with nothing to inherit the pattern became the canonical, so every
+// English kids page told search engines it lived at one address that does not exist.
 //
-// A title that comes from a shared default is indistinguishable from a missing one in the rendered
-// HTML, so this checks the mechanism rather than a page.
+// The second defect was in the helper, not in kids, so the fix and the first test are about the
+// helper: any route passing a pattern must get a canonical built from the request's params.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -16,41 +20,101 @@ import test from "node:test";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (rel) => readFileSync(join(root, rel), "utf8");
 
-const AR_LAYOUT = "src/app/(ar)/kids/[slug]/layout.tsx";
-const EN_LAYOUT = "src/app/en/kids/[slug]/layout.tsx";
-const HOME = "src/app/(ar)/page.tsx";
+const AR_KIDS_LAYOUT = "src/app/(ar)/kids/[slug]/layout.tsx";
+const EN_KIDS_LAYOUT = "src/app/en/kids/[slug]/layout.tsx";
+const EN_RECITERS_LAYOUT = "src/app/en/reciters/[slug]/layout.tsx";
+const KIDS_BUILDER = "src/features/kids/services/kids-detail-metadata.ts";
+const HOME_AR = "src/app/(ar)/page.tsx";
+const HOME_EN = "src/app/en/page.tsx";
+
+async function englishMetadataFor(pattern, params) {
+  const { englishRouteMetadata } = await import("../../src/lib/i18n/en-route.ts");
+  const generate = englishRouteMetadata({}, pattern);
+  return generate({ params: Promise.resolve(params) });
+}
+
+test("a route pattern never reaches the canonical: it is resolved against the params", async () => {
+  const kids = await englishMetadataFor("/kids/[slug]", { slug: "quiz-prophets" });
+  const kidsCanonical = String(kids.alternates?.canonical ?? "");
+  assert.ok(
+    kidsCanonical.endsWith("/en/kids/quiz-prophets"),
+    "the canonical must name the page that was asked for, not the pattern: " + kidsCanonical,
+  );
+  assert.ok(
+    !kidsCanonical.includes("["),
+    "a canonical carrying a literal bracket is one address for every slug: " + kidsCanonical,
+  );
+
+  const ayah = await englishMetadataFor("/quran/[surah]/[ayah]", { surah: "2", ayah: "255" });
+  const ayahCanonical = String(ayah.alternates?.canonical ?? "");
+  assert.ok(
+    ayahCanonical.endsWith("/en/quran/2/255"),
+    "every segment of the pattern must be substituted: " + ayahCanonical,
+  );
+});
 
 test("the kids detail tree has a title mechanism in both languages", () => {
-  for (const file of [AR_LAYOUT, EN_LAYOUT]) {
-    const source = read(file);
-    assert.match(source, /export async function generateMetadata/, `${file} must export generateMetadata`);
-    assert.match(source, /kidsDetailMetadata\(/, `${file} must take its title from the shared builder`);
+  for (const file of [AR_KIDS_LAYOUT, EN_KIDS_LAYOUT]) {
+    assert.match(
+      read(file),
+      /export async function generateMetadata/,
+      file + " must export generateMetadata",
+    );
   }
+  assert.match(
+    read(AR_KIDS_LAYOUT),
+    /getKidsContentBySlug/,
+    "the Arabic tree must name the page from the published record",
+  );
+  assert.match(
+    read(EN_KIDS_LAYOUT),
+    /kidsDetailMetadata\(/,
+    "the English tree must take its title from the shared builder",
+  );
 });
 
-test("the shared builder names a page from the registry or the published record, never a guess", () => {
-  const source = read("src/features/kids/services/kids-detail-metadata.ts");
+test("the English builder names a page from the registry or the published record, never a guess", () => {
+  const source = read(KIDS_BUILDER);
   assert.match(source, /GAME_REGISTRY/, "a game slug must take its name from the registry");
   assert.match(source, /getKidsContentBySlug/, "anything else must take the published title");
-  assert.match(source, /أنشطة الأطفال/, "a slug that is neither must fall back to the section name");
+  assert.match(source, /SECTION_TITLE/, "a slug that is neither must fall back to the section name");
+  // The registry name is kept whole even where it repeats the brand: "ZIKR Runner" is the
+  // product's own name, and trimming it to satisfy the brand-once rule would rename his product.
+  // The brand-once rule is about page names ("Kids Activities", not "Kids Activities | ZIKR"),
+  // because the root template appends the brand. It is not about a product's own name.
+  assert.match(source, /ZIKR Runner/, "the registry name must be kept as it is, brand and all");
 });
 
-test("the home route declares a title, not only a canonical", () => {
-  const source = read(HOME);
-  const metadata = source.match(/export const metadata[^=]*=\s*\{[\s\S]*?\n\};/);
-  assert.ok(metadata, "the home route must export metadata");
-  assert.match(metadata[0], /title:/, "the home route must declare a title");
-  assert.match(metadata[0], /canonical/, "the canonical must stay");
+test("the English reciter pages name themselves, the same way kids does", () => {
+  const source = read(EN_RECITERS_LAYOUT);
+  assert.match(source, /export async function generateMetadata/, "reciters must export generateMetadata");
+  assert.match(source, /reciters/, "the title must come from the reciter, not a default");
+  assert.match(source, /\/en\/reciters\//, "the canonical must be the English path");
 });
 
-test("no title here carries the brand, because the template appends it", () => {
-  const home = read(HOME).match(/export const metadata[^=]*=\s*\{[\s\S]*?\n\};/)[0];
-  assert.doesNotMatch(home, /ZIKR|ذِكر/, "the home title must name the page, not the site");
-  // Descriptions may carry the brand: they are prose and the template does not wrap them. A
-  // title may not.
-  const builder = read("src/features/kids/services/kids-detail-metadata.ts");
-  const titleLines = builder.split("\n").filter((line) => /title/i.test(line) && !/description/i.test(line));
-  for (const line of titleLines) {
-    assert.doesNotMatch(line, /ZIKR|ذِكر/, `a kids title must not carry the brand: ${line.trim()}`);
-  }
+test("the home route declares a title in both trees, not only a canonical", async () => {
+  const arabic = read(HOME_AR).match(/export const metadata[^=]*=\s*\{[\s\S]*?\n\};/);
+  assert.ok(arabic, HOME_AR + " must export metadata");
+  assert.match(arabic[0], /title:/, HOME_AR + " must declare a title");
+  assert.match(arabic[0], /canonical/, HOME_AR + " must keep the canonical");
+
+  // The English home is a generated mirror of the Arabic page, so it inherits that metadata;
+  // its title is the "/" entry in the English titles map, applied by englishRouteMetadata.
+  assert.match(
+    read(HOME_EN),
+    /englishRouteMetadata\(arabicPage, "\/"\)/,
+    HOME_EN + " must keep mirroring the Arabic home",
+  );
+  const { englishTitleFor } = await import("../../src/lib/i18n/en-titles.ts");
+  const english = englishTitleFor("/", {});
+  assert.ok(english.title, "the English home needs a title of its own, not the Arabic one");
+});
+
+test("no page name carries the brand, because the template appends it", async () => {
+  const arabic = read(HOME_AR).match(/export const metadata[^=]*=\s*\{[\s\S]*?\n\};/)[0];
+  assert.doesNotMatch(arabic, /ZIKR|ذِكر/, HOME_AR + " must name the page, not the site");
+  const { englishTitleFor } = await import("../../src/lib/i18n/en-titles.ts");
+  const english = String(englishTitleFor("/", {}).title ?? "");
+  assert.doesNotMatch(english, /ZIKR/, "the English home title must name the page, not the site");
+  // Descriptions may carry the brand: they are prose and the template does not wrap them.
 });
