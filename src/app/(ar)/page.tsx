@@ -30,6 +30,18 @@ export const metadata: import("next").Metadata = {
 export const dynamic = "force-static";
 export const revalidate = false;
 
+// Two of the daily tools sit behind the login gate: /wird and /memorization both
+// answer 307 to the canonical /auth/login. Next prefetches every visible link, so
+// a public page was issuing an RSC fetch for a protected route, following the
+// redirect to the canonical origin, and having it blocked by the CSP's
+// connect-src. The fetch never settled, so the homepage never reached network
+// idle: the deploy net's headless read waited out its timeout and then measured
+// whatever state it happened to catch, which is why the same build read 8 below
+// the floor in one run and 13 in another. Prefetching a redirect is also just
+// wasted work for a reader on a slow connection.
+const AUTH_GATED_PATHS = new Set(['/wird', '/memorization']);
+const prefetchFor = (href: string) => (AUTH_GATED_PATHS.has(href) ? false : undefined);
+
 /**
  * The homepage reads in this order:
  *
@@ -249,7 +261,7 @@ export default async function HomePage() {
               {homeBody}
             </p>
             <div className="mt-5 flex w-full min-w-0 flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <Link href="/wird" className="inline-flex w-full max-w-full justify-center break-words rounded-xl bg-brand-gold px-5 py-3 text-center text-sm font-bold text-brand-emeraldDeep shadow-lg shadow-black/15 transition hover:bg-brand-goldSoft sm:w-auto">
+              <Link href="/wird" prefetch={false} className="inline-flex w-full max-w-full justify-center break-words rounded-xl bg-brand-gold px-5 py-3 text-center text-sm font-bold text-brand-emeraldDeep shadow-lg shadow-black/15 transition hover:bg-brand-goldSoft sm:w-auto">
                 {t(locale, "page.page.start-a-daily-routine")}
               </Link>
               <Link href="/sections" className="inline-flex w-full max-w-full justify-center break-words rounded-xl border border-brand-gold/30 bg-black/15 px-5 py-3 text-center text-sm font-semibold text-brand-cream transition hover:border-brand-gold/60 hover:text-brand-gold sm:w-auto">
@@ -625,6 +637,7 @@ export default async function HomePage() {
                 <Link
                   key={tool.href}
                   href={tool.href}
+                  prefetch={prefetchFor(tool.href)}
                   className={CARD_PAPER}
                   dir={dir}
                 >
