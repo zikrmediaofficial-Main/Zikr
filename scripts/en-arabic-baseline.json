@@ -172,8 +172,8 @@
     "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
   },
   "/tasbeeh": {
-    "budget": 53,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "budget": 22,
+    "reason": "the dhikr words and the hadith quotations are the content itself and stay Arabic, in both the short and the vocalised form; the page chrome around them is English. Measured on /en after the chrome moved to the catalogue"
   },
   "/tawasheeh": {
     "budget": 7,
