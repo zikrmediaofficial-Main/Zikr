@@ -4,11 +4,16 @@ export type CuratedAudio = {
   key: string;
   kind: CuratedAudioKind;
   title: string;
+  /** English copy, required: an asset cannot be added in one language only. */
+  titleEn: string;
   description: string;
+  descriptionEn: string;
   webUrl: string;
   sourceUrl: string;
   sourceName: string;
   license: string;
+  /** The licence in English when the stored value is prose rather than an identifier. */
+  licenseEn?: string;
   attribution?: string;
   human: true;
 };
@@ -17,6 +22,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   // ── Adhan ────────────────────────────────────────────────────────────────
   {
     key: "adhan:beautiful",
+    titleEn: "Adhan — Beautiful Adhan",
+    descriptionEn: "A human adhan recording published as an original work under CC0.",
     kind: "adhan",
     title: "الأذان — Beautiful Adhan",
     description: "تسجيل أذان بشري منشور كعمل أصلي تحت CC0.",
@@ -29,6 +36,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "adhan:short",
+    titleEn: "Adhan — short human recording",
+    descriptionEn: "A short human adhan recording published under CC0.",
     kind: "adhan",
     title: "الأذان — تسجيل بشري قصير",
     description: "تسجيل أذان بشري منشور تحت CC0.",
@@ -41,6 +50,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "adhan:full",
+    titleEn: "Adhan — full human recording",
+    descriptionEn: "The complete call to prayer, published under CC0.",
     kind: "adhan",
     title: "الأذان — تسجيل بشري كامل",
     description: "تسجيل نداء الصلاة كاملًا، منشور تحت CC0.",
@@ -53,6 +64,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "adhan:sabah-fakhri",
+    titleEn: "Adhan — Sabah Fakhri",
+    descriptionEn: "An adhan recording attributed to Sabah Fakhri, available on Wikimedia Commons as a free file.",
     kind: "adhan",
     title: "الأذان — صباح فخري",
     description: "تسجيل أذان منسوب إلى صباح فخري ومتاح على Wikimedia Commons كملف موسوم بالملك العام.",
@@ -65,6 +78,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "adhan:hassan-ii-mosque",
+    titleEn: "Adhan — Hassan II Mosque",
+    descriptionEn: "A human field recording of the adhan at the Hassan II Mosque in Casablanca.",
     kind: "adhan",
     title: "الأذان — مسجد الحسن الثاني",
     description: "تسجيل ميداني بشري للأذان من مسجد الحسن الثاني في الدار البيضاء.",
@@ -77,6 +92,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "adhan:aaqib-azeez",
+    titleEn: "Adhan — Aaqib Azeez",
+    descriptionEn: "An independent human recording of the adhan.",
     kind: "adhan",
     title: "الأذان — Aaqib Azeez",
     description: "تسجيل بشري مستقل للأذان.",
@@ -89,6 +106,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "adhan:shalkar-mosque",
+    titleEn: "Adhan — Shalkar Mosque",
+    descriptionEn: "A human field recording of the adhan at a mosque in Shalkar, Kazakhstan.",
     kind: "adhan",
     title: "الأذان — مسجد شلكار",
     description: "تسجيل ميداني بشري للأذان من مسجد في شلكار، كازاخستان.",
@@ -101,6 +120,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "adhan:makkah-2013",
+    titleEn: "Adhan — the Sacred Mosque, Mecca (2013)",
+    descriptionEn: "A field recording of the adhan at the Sacred Mosque in Mecca.",
     kind: "adhan",
     title: "الأذان — المسجد الحرام، مكة (2013)",
     description: "تسجيل ميداني للأذان من المسجد الحرام في مكة.",
@@ -113,6 +134,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "adhan:makkah-maghrib-2012",
+    titleEn: "Maghrib adhan — the Sacred Mosque, Mecca (2012)",
+    descriptionEn: "A field recording of the maghrib adhan at the Sacred Mosque in Mecca.",
     kind: "adhan",
     title: "أذان المغرب — المسجد الحرام، مكة (2012)",
     description: "تسجيل ميداني لأذان المغرب من المسجد الحرام في مكة.",
@@ -125,6 +148,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "adhan:shah-mosque-isfahan",
+    titleEn: "Adhan — Shah Mosque, Isfahan",
+    descriptionEn: "A human recording of the adhan inside the Shah Mosque in Isfahan.",
     kind: "adhan",
     title: "الأذان — مسجد الشاه، أصفهان",
     description: "تسجيل بشري للأذان داخل مسجد الشاه في أصفهان.",
@@ -139,6 +164,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   // ── Salawat / ذكر النبي ﷺ ────────────────────────────────────────────────
   {
     key: "salawat:muhammad-pbuh",
+    titleEn: "Salawat on the Prophet ﷺ — human recording",
+    descriptionEn: "A short human recording from Wikimedia Commons.",
     kind: "salawat",
     title: "الصلاة على النبي ﷺ — تسجيل بشري",
     description: "تسجيل بشري قصير من مكتبة Wikimedia Commons.",
@@ -146,10 +173,13 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Muhammad_Peace_be_Upon_Him-ar.wav",
     sourceName: "Wikimedia Commons",
     license: "ترخيص ملف المصدر على Wikimedia Commons",
+    licenseEn: "Licence of the source file on Wikimedia Commons",
     human: true,
   },
   {
     key: "salawat:muhammad",
+    titleEn: "Remembrance of Muhammad ﷺ — human recording",
+    descriptionEn: "A short human clip remembering the name of the Prophet ﷺ.",
     kind: "salawat",
     title: "ذكر محمد ﷺ — تسجيل بشري",
     description: "مقطع بشري قصير لذكر اسم النبي ﷺ.",
@@ -157,10 +187,13 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Muhammad-ar.wav",
     sourceName: "Wikimedia Commons",
     license: "ترخيص ملف المصدر على Wikimedia Commons",
+    licenseEn: "Licence of the source file on Wikimedia Commons",
     human: true,
   },
   {
     key: "salawat:ba-salawat",
+    titleEn: "Salawat on the Prophet ﷺ — Salawat",
+    descriptionEn: "A short human recording of the salawat on the Prophet ﷺ.",
     kind: "salawat",
     title: "الصلاة على النبي ﷺ — Salawat",
     description: "تسجيل بشري قصير للصلاة على النبي ﷺ.",
@@ -173,6 +206,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "salawat:shahjina-jamal-nabi",
+    titleEn: "Remembrance of the Prophet's beauty ﷺ — human voice",
+    descriptionEn: "A human reading of a phrase connected with remembering the Prophet ﷺ.",
     kind: "salawat",
     title: "ذكر جمال النبي ﷺ — صوت بشري",
     description: "نطق بشري لعبارة تتصل بذكر النبي ﷺ.",
@@ -185,6 +220,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "salawat:shahjina-muhammad-balushi",
+    titleEn: "The name of Muhammad ﷺ — human voice 1",
+    descriptionEn: "An independent human reading of the name of Muhammad ﷺ.",
     kind: "salawat",
     title: "ذكر اسم محمد ﷺ — صوت بشري 1",
     description: "نطق بشري مستقل لاسم محمد ﷺ.",
@@ -197,6 +234,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "salawat:shahjina-muhammad-mohandi",
+    titleEn: "The name of Muhammad ﷺ — human voice 2",
+    descriptionEn: "An independent human reading of the name of Muhammad ﷺ.",
     kind: "salawat",
     title: "ذكر اسم محمد ﷺ — صوت بشري 2",
     description: "نطق بشري مستقل لاسم محمد ﷺ.",
@@ -209,6 +248,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "salawat:hassan-dua-muhammad-amin",
+    titleEn: "The dua of Muhammad al-Amin — human voice",
+    descriptionEn: "A human clip connected with supplication and remembering the Prophet ﷺ.",
     kind: "salawat",
     title: "دعاء محمد الأمين — صوت بشري",
     description: "مقطع بشري مرتبط بالدعاء وذكر النبي ﷺ.",
@@ -221,6 +262,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "salawat:hassan-muhammad-mahdi",
+    titleEn: "Remembrance of Muhammad al-Mahdi — human voice",
+    descriptionEn: "A human reading connected with the name of Muhammad ﷺ.",
     kind: "salawat",
     title: "ذكر محمد المهدي — صوت بشري",
     description: "نطق بشري مرتبط باسم محمد ﷺ.",
@@ -233,6 +276,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "salawat:adrian-muhammad",
+    titleEn: "Muhammad ﷺ — human recording",
+    descriptionEn: "An independent human reading of the name of Muhammad ﷺ.",
     kind: "salawat",
     title: "محمد ﷺ — تسجيل بشري",
     description: "نطق بشري مستقل لاسم محمد ﷺ.",
@@ -245,6 +290,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "salawat:ba-salawat-variant",
+    titleEn: "Salawat on the Prophet ﷺ — additional copy",
+    descriptionEn: "An independent copy in the player library from the same open source.",
     kind: "salawat",
     title: "الصلاة على النبي ﷺ — نسخة إضافية",
     description: "نسخة مستقلة في مكتبة التشغيل لنفس المصدر المفتوح، لاستخدامها كخيار إضافي.",
@@ -259,6 +306,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   // ── Dhikr / Tasbih ───────────────────────────────────────────────────────
   {
     key: "dhikr:subhanallah-1",
+    titleEn: "Tasbih — human pronunciation 1",
+    descriptionEn: "A short human recording from Lingua Libre.",
     kind: "dhikr",
     title: "تسبيح — نطق بشري 1",
     description: "تسجيل بشري قصير من Lingua Libre.",
@@ -271,6 +320,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "dhikr:subhanallah-2",
+    titleEn: "Tasbih — human pronunciation 2",
+    descriptionEn: "Another Arabic human recording from Lingua Libre.",
     kind: "dhikr",
     title: "تسبيح — نطق بشري 2",
     description: "تسجيل بشري عربي آخر من Lingua Libre.",
@@ -283,6 +334,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "dhikr:astaghfirullah",
+    titleEn: "Astaghfirullah — human recording",
+    descriptionEn: "A human recording of the words of seeking forgiveness from ArabicAudios.",
     kind: "dhikr",
     title: "أستغفر الله — تسجيل بشري",
     description: "تسجيل بشري لعبارة الاستغفار من ArabicAudios.",
@@ -295,6 +348,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "dhikr:alhamdulillah",
+    titleEn: "Alhamdulillah — human recording",
+    descriptionEn: "A human recording of the words alhamdulillah.",
     kind: "dhikr",
     title: "الحمد لله — تسجيل بشري",
     description: "تسجيل بشري لعبارة الحمد لله.",
@@ -307,6 +362,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "dhikr:allahu-akbar",
+    titleEn: "Allahu akbar — human recording",
+    descriptionEn: "A human recording of the words Allahu akbar.",
     kind: "dhikr",
     title: "الله أكبر — تسجيل بشري",
     description: "تسجيل بشري لعبارة الله أكبر.",
@@ -319,6 +376,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "dhikr:human-dhikir",
+    titleEn: "Dhikr — human recording",
+    descriptionEn: "A human clip tagged as dhikir on Lingua Libre.",
     kind: "dhikr",
     title: "ذكر — تسجيل بشري",
     description: "مقطع بشري موسوم كـ dhikir في Lingua Libre.",
@@ -331,6 +390,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "dhikr:shahadah",
+    titleEn: "The shahadah — human recording",
+    descriptionEn: "A human recording of the shahadah from the adhkar library.",
     kind: "dhikr",
     title: "الشهادة — تسجيل بشري",
     description: "تسجيل بشري للشهادة ضمن مكتبة الأذكار.",
@@ -343,6 +404,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "dhikr:tasbih-spotless-variant",
+    titleEn: "Tasbih — additional playback copy 1",
+    descriptionEn: "An independent playback copy from the same open source.",
     kind: "dhikr",
     title: "تسبيح — نسخة تشغيل إضافية 1",
     description: "نسخة مستقلة للتشغيل من نفس المصدر المفتوح.",
@@ -355,6 +418,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "dhikr:tasbih-zinou-variant",
+    titleEn: "Tasbih — additional playback copy 2",
+    descriptionEn: "An independent playback copy from the same open source.",
     kind: "dhikr",
     title: "تسبيح — نسخة تشغيل إضافية 2",
     description: "نسخة مستقلة للتشغيل من نفس المصدر المفتوح.",
@@ -367,6 +432,8 @@ export const CURATED_AUDIO_LIBRARY: readonly CuratedAudio[] = [
   },
   {
     key: "dhikr:astaghfirullah-variant",
+    titleEn: "Astaghfirullah — additional copy",
+    descriptionEn: "An independent playback copy from the same open source.",
     kind: "dhikr",
     title: "أستغفر الله — نسخة إضافية",
     description: "نسخة مستقلة للتشغيل من نفس المصدر المفتوح.",
@@ -398,3 +465,13 @@ export const CURATED_AUDIO_CHOICES = CURATED_AUDIO_LIBRARY.map(audio => ({
   sourceUrl: audio.sourceUrl,
   license: audio.license,
 }));
+
+/** The asset in the language of the page rendering it. */
+export function curatedAudioText(
+  asset: CuratedAudio,
+  locale: "ar" | "en",
+): { title: string; description: string } {
+  return locale === "en"
+    ? { title: asset.titleEn, description: asset.descriptionEn }
+    : { title: asset.title, description: asset.description };
+}

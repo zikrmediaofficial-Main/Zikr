@@ -18,7 +18,9 @@ export type BundledAudio = {
   key: string;
   kind: BundledAudioKind;
   title: string;
+  titleEn: string;
   description: string;
+  descriptionEn: string;
   webUrl: string;
   durationSeconds: number;
   sourceUrl: string;
@@ -38,7 +40,9 @@ export const FAJR_ADHAN: BundledAudio = {
   key: "adhan-fajr",
   kind: "adhan",
   title: "أذان الفجر — بالتثويب",
+  titleEn: "Fajr adhan — with the tathwib",
   description: "أذان الفجر كاملًا مع التثويب (الصلاة خير من النوم)، تسجيل ميداني من الدوحة.",
+  descriptionEn: "The full Fajr adhan with the tathwib (prayer is better than sleep), a field recording from Doha.",
   webUrl: "/audio/adhan-fajr.mp3",
   durationSeconds: 217.2,
   sourceUrl: "https://archive.org/details/adhan.recordings.from.doha.qatar",
@@ -56,7 +60,9 @@ export const EID_TAKBEERAT: BundledAudio = {
   key: "takbeerat-eid",
   kind: "takbeerat",
   title: "تكبيرات العيد",
+  titleEn: "Eid takbeerat",
   description: "تكبيرات العيد بصوت مؤذني المسجد الحرام، تعمل بدون إنترنت.",
+  descriptionEn: "Eid takbeerat in the voices of the muezzins of the Sacred Mosque, played without a connection.",
   webUrl: "/audio/takbeerat-eid.mp3",
   durationSeconds: 118.6,
   sourceUrl: "https://archive.org/details/EidTakbirBySheikhAliMullah",
