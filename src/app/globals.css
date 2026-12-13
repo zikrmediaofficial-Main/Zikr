@@ -25,7 +25,10 @@ body {
   font-family: var(--font-noto-arabic-loaded), var(--font-noto-sans-arabic-loaded), "Noto Naskh Arabic", "Noto Sans Arabic", Arial, Tahoma, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
+  /* overflow-x: hidden makes body a scroll container, which silently breaks
+     position: sticky for everything inside it, including the site header.
+     clip keeps the horizontal clipping without creating that scroll container. */
+  overflow-x: clip;
   overflow-y: visible;
 }
 
