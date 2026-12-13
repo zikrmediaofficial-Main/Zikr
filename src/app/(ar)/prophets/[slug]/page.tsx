@@ -42,6 +42,22 @@ const SECTION_TYPE_LABELS: Record<string, string> = {
   contested: "موضع خلاف",
 };
 
+const SECTION_TYPE_LABELS_EN: Record<string, string> = {
+  story: "Story",
+  stories: "Story",
+  miracle: "Miracle",
+  miracles: "Miracle",
+  biography: "Life",
+  lesson: "Lessons",
+  teachings: "Lessons",
+  context: "Context",
+  legacy: "Notes and references",
+  death: "Death",
+  virtues: "Virtues",
+  weak_reports: "Weak reports",
+  contested: "Contested point",
+};
+
 export async function generateStaticParams() {
   const prophets = await getProphets();
   return prophets
@@ -210,7 +226,7 @@ export default async function ProphetDetailPage({
                       {section.sectionType &&
                         SECTION_TYPE_LABELS[section.sectionType] && (
                           <span className="rounded-full border border-brand-gold/15 px-2 py-0.5 text-xs text-brand-gold/55">
-                            {isEnglish ? section.sectionType : SECTION_TYPE_LABELS[section.sectionType]}
+                            {isEnglish ? SECTION_TYPE_LABELS_EN[section.sectionType] ?? section.sectionType : SECTION_TYPE_LABELS[section.sectionType]}
                           </span>
                         )}
                     </div>
