@@ -16,7 +16,7 @@ import {
   supabaseServerAdminRequest,
 } from "../../src/lib/supabase/admin-rest";
 import { canonicalPublicOrigin } from "../../src/lib/site";
-import { buildVerseCaption, parseVerseTitle } from "../../src/features/social/services/verse-caption";
+import { buildVerseCaption, parseVerseTitle, verseCaptionCredit } from "../../src/features/social/services/verse-caption";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import { hasSuspiciousReligiousAttribution } from "../../src/features/videos/services/religious-attribution-guard";
 import { containsKidsPersonalDataSolicitation } from "../../src/features/social/services/written-content";
@@ -34,7 +34,7 @@ import { buildVideoSocialQueueUpdateFilter } from "../../src/features/social/ser
 import { resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
-import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
+import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
@@ -3517,7 +3517,20 @@ export function buildAutomatedVideoQaChecklist(
   };
 }
 
-export const QURAN_FOUNDATION_CREDIT_LINE = "النص والتلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي.";
+/**
+ * The credit that travels with a Quran video, built from the reciter the row was rendered
+ * with.
+ *
+ * This used to name مشاري راشد العفاسي on every Quran video regardless of which reciter the
+ * audio URL named. That is a false attribution rather than a missing credit, and a viewer
+ * cannot detect it: the row carries the reciter, so the caption can carry the right one.
+ *
+ * The wording is the one the terms prescribe - "Quran data provided by Quran Foundation." -
+ * plus the separate reciter credit §3.1 asks for ("Credit Quran Foundation and the reciter").
+ */
+export function quranFoundationCreditLine(reciterNameAr?: string | null): string {
+  return verseCaptionCredit(reciterNameAr);
+}
 
 function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: string) {
   const content = request.content ?? {};
@@ -3581,7 +3594,11 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
     callToAction[request.category] ?? callToAction.other,
     visualDisclosure,
     tags[request.category] ?? tags.other,
-    request.category === "quran" ? QURAN_FOUNDATION_CREDIT_LINE : "",
+    request.category === "quran"
+      ? quranFoundationCreditLine(quranReciterArabicNameForCode(
+          typeof request.content.reciterAudioCode === "string" ? request.content.reciterAudioCode : null,
+        ))
+      : "",
     sourceDisclosureLine,
     linkLine,
   ].filter((value, index, values): value is string =>
