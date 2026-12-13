@@ -30,7 +30,7 @@ test("the framing is English, and keeps the Arabic title it must match as a guar
 const shared = content.shared ?? [];
 const perProphet = (slug) => [...shared, ...(content.prophets?.[slug] ?? [])];
 
-for (const slug of ["musa", "nuh", "yusuf", "lut", "isa", "adam", "hud", "ibrahim", "yaqub", "yahya", "shuayb", "dawud", "sulayman", "zakariya", "yunus"]) {
+for (const slug of ["musa", "nuh", "yusuf", "lut", "isa", "adam", "hud", "ibrahim", "yaqub", "yahya", "shuayb", "dawud", "sulayman", "zakariya", "yunus", "ishaq", "ismail", "harun", "salih"]) {
   test(`${slug} has English for all six editorial sections, and none for the Quranic one`, () => {
     const entries = perProphet(slug);
     assert.equal(entries.length, 6, `expected six editorial sections for ${slug}`);
@@ -51,7 +51,7 @@ for (const slug of ["musa", "nuh", "yusuf", "lut", "isa", "adam", "hud", "ibrahi
 test("the reading-method section is written once, because its Arabic is the same on every prophet", () => {
   assert.equal(shared.length, 1, "expected exactly one shared entry");
   assert.equal(shared[0].expectedTitleAr, "منهج القراءة والتحقق من الروايات");
-  for (const slug of ["musa", "nuh", "yusuf", "lut", "isa", "adam", "hud", "ibrahim", "yaqub", "yahya", "shuayb", "dawud", "sulayman", "zakariya", "yunus"]) {
+  for (const slug of ["musa", "nuh", "yusuf", "lut", "isa", "adam", "hud", "ibrahim", "yaqub", "yahya", "shuayb", "dawud", "sulayman", "zakariya", "yunus", "ishaq", "ismail", "harun", "salih"]) {
     assert.ok(
       !(content.prophets?.[slug] ?? []).some((entry) => entry.expectedTitleAr === shared[0].expectedTitleAr),
       `${slug} repeats the shared reading-method section`,
