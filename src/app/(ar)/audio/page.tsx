@@ -1,3 +1,4 @@
+import { ListeningLinks } from "@/components/layout/listening-links";
 import type { Metadata } from 'next';
 import { Container } from '@/components/ui/container';
 import { AudioLibrary } from '@/components/audio/audio-library';
@@ -26,6 +27,7 @@ export default function AudioPage() {
           <p className="text-sm leading-7 text-brand-cream/70">الصوت الافتراضي يعمل محليًا حتى عند غياب اتصال قاعدة البيانات، وعند تعيين مقطع أساسي من الإدارة تنتقل الواجهة إليه تلقائيًا من خلال API الموحد.</p>
         </div>
       </section>
+      <ListeningLinks current="/audio" />
       <TakbeeratPlayer />
       <div className="mt-8"><AudioLibrary /></div>
     </Container>

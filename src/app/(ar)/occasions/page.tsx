@@ -141,6 +141,9 @@ export default async function OccasionsPage() {
       )}
 
       <p className="text-center text-xs text-brand-cream/40">
+        <Link className="me-4 inline-flex min-h-11 items-center font-semibold text-brand-emerald underline underline-offset-4" href="/ramadan" prefetch={false}>
+          {isEnglish ? "Open the Ramadan guide" : "افتح دليل رمضان"}
+        </Link>
         <Link className="text-brand-gold" href="/sections">
           {isEnglish ? "Browse all sections" : "تصفّح كل الأقسام"}
         </Link>
