@@ -37,6 +37,7 @@ import { PNG } from "pngjs";
 import AxeBuilder from "@axe-core/playwright";
 
 import { isHtmlDocument, measureElement, sweepExitCode, sweepOutcome, sweepVerdict } from "./contrast-pixels.mjs";
+import { settleVerdict } from "./contrast-instruments.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -223,6 +224,11 @@ const ATTEMPTS = 4;
 const SLOW_ATTEMPTS = 2;
 const SLOW_FAILURE_MS = 20_000;
 const PAGE_BUDGET_MS = 90_000;
+
+// How long a page gets to finish loading its fonts and its viewport images before the capture is
+// abandoned. The video grid's thumbnails settle well inside it, and a page that has not settled
+// by then is not going to.
+const SETTLE_TIMEOUT_MS = 8_000;
 const RETRY_BACKOFF_MS = 1_000;
 const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
@@ -323,6 +329,48 @@ for (const path of PAGES) {
       }
       window.scrollTo(0, 0);
     });
+    // The camera waits for the page to be settled before it photographs it. On 2026-12-13 the
+    // same /videos header measured 6.87:1, then 3.06:1, then 2.8:1 across three captures on
+    // bytes no branch had changed: a header over a grid of thumbnails that load asynchronously.
+    // A value that moves by a factor of two between captures is measuring what had loaded when
+    // the shot was taken, not the page. So fonts and the images in the viewport must be done,
+    // and a page that does not settle inside the budget is not measured at all - it is retried
+    // and, if it still will not settle, recorded as unmeasured with the reason. No numbers from
+    // a half-loaded page.
+    const settle = async () => {
+      const startedAt = Date.now();
+      const read = () =>
+        page.evaluate(() => {
+          const inViewport = (img) => {
+            const rect = img.getBoundingClientRect();
+            return rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
+          };
+          const images = Array.from(document.images);
+          const viewportImages = images.filter(inViewport);
+          const pending = viewportImages.filter((img) => !img.complete);
+          return {
+            fontsLoaded: !document.fonts || document.fonts.status === "loaded",
+            pendingImages: pending.length,
+            brokenImages: viewportImages.filter((img) => img.complete && img.naturalWidth === 0).length,
+            pendingSample: pending.slice(0, 3).map((img) => img.currentSrc || img.src),
+          };
+        });
+      let state = await read();
+      for (;;) {
+        const verdict = settleVerdict({ ...state, waitedMs: Date.now() - startedAt, timeoutMs: SETTLE_TIMEOUT_MS });
+        if (verdict.settled) return verdict;
+        if (Date.now() - startedAt >= SETTLE_TIMEOUT_MS) {
+          const unsettled = new Error(
+            `the page did not settle: ${verdict.reason}${state.pendingSample?.length ? ` (${state.pendingSample.join(", ")})` : ""}`,
+          );
+          unsettled.unsettled = true;
+          throw unsettled;
+        }
+        await page.waitForTimeout(150);
+        state = await read();
+      }
+    };
+    await settle();
     // Wait for the text to stop arriving, not merely for it to have started: a page that has
     // painted its shell reports a handful of elements and then grows. Three consecutive quiet
     // samples, or ten samples, whichever comes first.

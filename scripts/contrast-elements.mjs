@@ -25,6 +25,12 @@ export const DEFAULT_TOLERANCE = 0.25;
 // against every floor and would read as "above", so it is refused rather than trusted.
 const ratioOf = (item) => (Number.isFinite(item?.ratio) ? item.ratio : null);
 const thresholdOf = (item, fallback) => (Number.isFinite(item?.threshold) ? item.threshold : fallback);
+// The surface the ratio was measured against. Without it a delta is a number to guess at:
+// "6.87 -> 3.06" cannot say whether the text got darker or the backdrop moved under it.
+const backdropOf = (item) =>
+  Array.isArray(item?.bg) && item.bg.length === 3 && item.bg.every((channel) => Number.isFinite(channel))
+    ? item.bg.map((channel) => Math.round(channel))
+    : null;
 
 /**
  * @param {{before?: unknown, after?: unknown, floor?: number, tolerance?: number}} input
@@ -72,14 +78,28 @@ export function compareElements({ before, after, floor = 4.5, tolerance = DEFAUL
       // disagreement is the instruments, not the change; anything larger is a regression on a
       // named element.
       const crossing = prior.ratio - item.ratio;
-      const element = { key: item.key, before: Number(prior.ratio.toFixed(2)), after: Number(item.ratio.toFixed(2)), threshold };
+      const element = {
+        key: item.key,
+        before: Number(prior.ratio.toFixed(2)),
+        after: Number(item.ratio.toFixed(2)),
+        threshold,
+        backdrop: backdropOf(item),
+        backdropBefore: backdropOf(prior),
+      };
       if (crossing <= tolerance) contested.push(element);
       else regressions.push(element);
       continue;
     }
     // Failing before and failing now: the page's total moving is not this element getting worse.
     if (prior.ratio - item.ratio > tolerance) {
-      regressions.push({ key: item.key, before: Number(prior.ratio.toFixed(2)), after: Number(item.ratio.toFixed(2)), threshold });
+      regressions.push({
+        key: item.key,
+        before: Number(prior.ratio.toFixed(2)),
+        after: Number(item.ratio.toFixed(2)),
+        threshold,
+        backdrop: backdropOf(item),
+        backdropBefore: backdropOf(prior),
+      });
     }
   }
   for (const key of beforeByKey.keys()) if (!afterKeys.has(key)) settled.push(key);

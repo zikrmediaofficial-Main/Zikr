@@ -48,12 +48,15 @@ for (const page of sweep.pages ?? []) {
   // A page the sweep could not render has no ratios, and an empty list would read as "nothing
   // was below the floor" to the gate. Leave it out so the page falls back to the count rule.
   if (Array.isArray(page.elementRatios) && page.elementRatios.length > 0) {
-    ratios[page.path] = page.elementRatios.map(({ key, ratio, pixelRatio, threshold, large }) => ({
+    ratios[page.path] = page.elementRatios.map(({ key, ratio, pixelRatio, threshold, large, bg }) => ({
       key,
       ratio,
       pixelRatio,
       threshold,
       large,
+      // The surface this ratio was measured against, so a later delta can say whether the
+      // backdrop moved. Older baselines have no bg and the gate says "not recorded" for them.
+      ...(Array.isArray(bg) ? { bg } : {}),
     }));
   }
 }

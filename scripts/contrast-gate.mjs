@@ -24,6 +24,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { TOLERANCE, judgePageDelta } from "./contrast-instruments.mjs";
 
 import { compareElements } from "./contrast-elements.mjs";
+import { describeDelta } from "./contrast-instruments.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -179,20 +180,16 @@ for (const page of preview.pages) {
   });
   if (elements.mode === "elements") {
     if (elements.regressions.length > 0) {
-      const named = elements.regressions
-        .slice(0, 5)
-        .map((item) => `"${item.key}" ${item.before} -> ${item.after}`)
-        .join(", ");
+      // The backdrop travels with the number: a delta that cannot name what it measured
+      // against is a number the next person has to guess at (see describeDelta).
+      const named = elements.regressions.slice(0, 5).map(describeDelta).join(", ");
       regressions.push({
         ...page,
         beforeBelow,
         reason: `${elements.regressions.length} element(s) worse than production: ${named}`,
       });
     } else if (elements.contested.length > 0) {
-      const named = elements.contested
-        .slice(0, 3)
-        .map((item) => `"${item.key}" ${item.before} -> ${item.after}`)
-        .join(", ");
+      const named = elements.contested.slice(0, 3).map(describeDelta).join(", ");
       console.log(
         `  review ${page.path}: ${elements.contested.length} element(s) crossed the floor by less than the instruments disagree (${named}); reported for a human look, not failed`,
       );
