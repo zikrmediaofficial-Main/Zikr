@@ -6,11 +6,13 @@ import { Container } from "@/components/ui/container";
 import { pageMetadata } from "@/lib/site";
 import {
   SEERAH_SOURCE,
-  getSeerahEraTitle,
   getSeerahNeighbours,
   getSeerahStage,
   getSeerahStages,
   getSeerahStagesByEra,
+  seerahEraText,
+  seerahNumber,
+  seerahStageText,
   SEERAH_ERAS,
 } from "@/features/seerah/services/seerah";
 import { getSeerahNarrative } from "@/features/seerah/services/seerah-narratives";
@@ -27,8 +29,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const stage = getSeerahStage(slug);
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
-  const title = stage ? (isEnglish ? stage.title_en ?? stage.title : stage.title) : null;
-  const summary = stage ? (isEnglish ? stage.summary_en ?? stage.summary : stage.summary) : null;
+  const stageText = stage ? seerahStageText(stage, locale) : null;
+  const title = stageText?.title ?? null;
+  const summary = stageText?.summary ?? null;
   return pageMetadata({
     title: title
       ? isEnglish
@@ -57,7 +60,10 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
   const narrative = await getSeerahNarrative(slug);
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
+  const text = seerahStageText(stage, locale);
   const era = SEERAH_ERAS.find((row) => row.id === stage.era);
+  const eraText = era ? seerahEraText(era, locale) : null;
+  const total = getSeerahStages().length;
 
   return (
     <main dir={isEnglish ? "ltr" : "rtl"} className="min-h-screen">
@@ -67,15 +73,13 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
             <Link href="/seerah" className="hover:text-brand-gold">
               {isEnglish ? "The Prophetic Biography" : "السيرة النبوية"}
             </Link>{" "}
-            · {isEnglish ? era?.title_en ?? getSeerahEraTitle(stage.era) : getSeerahEraTitle(stage.era)} ·{" "}
+            · {eraText?.title ?? ""} ·{" "}
             {isEnglish
-              ? `Stage ${stage.order} of ${getSeerahStages().length}`
-              : `المرحلة ${ar(stage.order)} من ${ar(getSeerahStages().length)}`}
+              ? `Stage ${seerahNumber(stage.order, locale)} of ${seerahNumber(total, locale)}`
+              : `المرحلة ${seerahNumber(stage.order, locale)} من ${seerahNumber(total, locale)}`}
           </p>
-          <h1 className="text-4xl font-bold text-brand-gold">
-            {isEnglish ? stage.title_en ?? stage.title : stage.title}
-          </h1>
-          <p className="text-brand-cream/60">{isEnglish ? stage.period_en ?? stage.period : stage.period}</p>
+          <h1 className="text-4xl font-bold text-brand-gold">{text.title}</h1>
+          <p className="text-brand-cream/60">{text.period}</p>
         </Container>
       </section>
 
@@ -91,7 +95,7 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
               </p>
               {SEERAH_ERAS.map((era) => (
                 <div key={era.id} className="mb-4 last:mb-0">
-                  <p className="mb-2 text-xs text-brand-cream/50">{isEnglish ? era?.title_en ?? era.title : era.title}</p>
+                  <p className="mb-2 text-xs text-brand-cream/50">{eraText?.title ?? ""}</p>
                   <ol className="space-y-1">
                     {getSeerahStagesByEra(era.id).map((item) => (
                       <li key={item.slug}>
@@ -105,9 +109,9 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
                           }
                         >
                           <span className="w-6 shrink-0 text-brand-cream/40">
-                            {isEnglish ? item.order : ar(item.order)}
+                            {seerahNumber(item.order, locale)}
                           </span>
-                          <span>{isEnglish ? item.title_en ?? item.title : item.title}</span>
+                          <span>{seerahStageText(item, locale).title}</span>
                         </Link>
                       </li>
                     ))}
@@ -120,7 +124,7 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
           <div className="order-1 space-y-8 lg:order-2">
         <section className="rounded-2xl border border-brand-gold/25 bg-white p-6">
           <p className="text-lg leading-9 text-brand-cream/80">
-            {isEnglish ? stage.summary_en ?? stage.summary : stage.summary}
+            {text.summary}
           </p>
         </section>
 
