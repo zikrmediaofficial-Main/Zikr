@@ -1001,6 +1001,12 @@ jobs:
     if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # A capture that did not happen must be visible, but it must not fail anything that shipped.
+    # release-finalization.yml calls this workflow as a reusable workflow, so a red job here would
+    # fail the release finalization for a measurement that never gated the deploy in the first
+    # place. It stays red in the run, and the step below fails loudly when the sweep writes no
+    # file, so the failure is reported rather than swallowed; what it does not do is block.
+    continue-on-error: true
     permissions:
       contents: read
       actions: read
