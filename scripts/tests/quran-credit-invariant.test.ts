@@ -52,3 +52,19 @@ withBase("https://verses.quran.com/Alafasy/mp3/", () => {
 });
 
 console.log("quran-credit-invariant: all cases pass");
+
+// The order of evidence in the caption: the row's own audio URL beats the pipeline default.
+// 24 rows on production carry an audioUrl and no reciterAudioCode, and nothing was reading
+// the URL for them.
+{
+  const { reciterCodeFromAudioUrl } = await import("../../src/features/social/services/quran-credit");
+  withBase(undefined, () => {
+    assert.equal(
+      reciterCodeFromAudioUrl("https://verses.quran.com/AbdulBaset/Murattal/mp3/002012.mp3"),
+      "AbdulBasetMurattal",
+      "a row whose URL names another reciter must credit that reciter, not the pipeline default",
+    );
+    assert.equal(reciterCodeFromAudioUrl("https://verses.quran.com/Alafasy/mp3/002012.mp3"), "Alafasy");
+    assert.equal(reciterCodeFromAudioUrl(null), null, "no URL falls through to the pipeline reciter");
+  });
+}

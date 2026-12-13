@@ -3617,10 +3617,15 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
           // record it has the pipeline's CDN reciter on the recording by construction, because
           // the resolver only accepts a URL canonical for that base - so the credit comes from
           // the same catalogue the resolver reads rather than from a name written here by hand.
+          // In order of evidence: the code recorded at fetch time; then the code the row's own
+          // audio URL names, which is what 24 rows on production have and nothing was reading;
+          // then the pipeline's catalogue reciter, which is the invariant for a row with no URL.
           quranReciterArabicNameForCode(
             typeof request.content.reciterAudioCode === "string" && request.content.reciterAudioCode.trim()
               ? request.content.reciterAudioCode
-              : quranPipelineAudioReciter()?.code ?? null,
+              : reciterCodeFromAudioUrl(
+                  typeof request.content.audioUrl === "string" ? request.content.audioUrl : null,
+                ) ?? quranPipelineAudioReciter()?.code ?? null,
           ) ?? quranPipelineReciterNameAr(),
         )
       : "",
