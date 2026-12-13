@@ -33,6 +33,36 @@ export type BattleEvent = {
   order_num: number | null;
 };
 
+export type BattleNarrative = {
+  covers?: string;
+  contested: { claim: string; positions: string; resolution?: string }[];
+  weakReports: { report: string; grading: string; source: string }[];
+  notRecorded: string[];
+  sources: { work: string; author?: string; edition?: string; locator: string; url?: string }[];
+};
+
+/**
+ * الشرح المسند للغزوة يُخزَّن في `battles.metadata.narrative`: قوائم الخلاف
+ * والأخبار الضعيفة وما لم يُسجَّل والمصادر، بينما المحطات صفوف في
+ * `battle_events`. والغزوة التي لم تُكتب بعد لا تحمل هذا الحقل، فترجع الدالة
+ * null وتُعرض الصفحة كما كانت، بلا اختراع مادة.
+ */
+export function readBattleNarrative(
+  metadata: Record<string, unknown> | null | undefined,
+): BattleNarrative | null {
+  const raw = metadata?.narrative;
+  if (!raw || typeof raw !== "object") return null;
+  const n = raw as Record<string, unknown>;
+  const list = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
+  return {
+    covers: typeof n.covers === "string" ? n.covers : undefined,
+    contested: list(n.contested),
+    weakReports: list(n.weakReports ?? n.weak_reports),
+    notRecorded: list(n.notRecorded ?? n.not_recorded),
+    sources: list(n.sources),
+  };
+}
+
 const LEGACY_BATTLE_SLUGS: Record<string, string> = {
   qaynuqa: "banu-qaynuqa",
   nadir: "banu-nadir",
