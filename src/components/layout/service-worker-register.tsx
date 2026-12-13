@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { hydrateOfflineContent } from '@/lib/offline-pack';
 import { getServiceWorkerScriptUrl } from '@/lib/ads/runtime-policy';
 import { PRODUCTION_URL } from '@/lib/site';
+import { installChunkLoadRecovery } from '@/lib/chunk-recovery';
 import { toast } from 'sonner';
 
 /**
@@ -205,6 +206,17 @@ export function ServiceWorkerRegister() {
     const handleLoad = () => {
       void registerServiceWorker();
     };
+    // A module that cannot be fetched (a page loaded mid-deploy) leaves the router on an error
+    // boundary whose retry cannot refetch it. This clears the caches, drops the worker and
+    // reloads once per session so the page recovers by itself.
+    const removeChunkRecovery = installChunkLoadRecovery({
+      addEventListener: (type, listener) => window.addEventListener(type, listener),
+      removeEventListener: (type, listener) => window.removeEventListener(type, listener),
+      sessionStorage: window.sessionStorage,
+      caches: typeof caches === 'undefined' ? undefined : caches,
+      serviceWorker: navigator.serviceWorker,
+      location: window.location,
+    });
     if (document.readyState === 'complete') {
       void registerServiceWorker();
     } else {
@@ -212,6 +224,7 @@ export function ServiceWorkerRegister() {
     }
 
     return () => {
+      removeChunkRecovery();
       window.removeEventListener('load', handleLoad);
       navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
       if (updateInterval) clearInterval(updateInterval);
