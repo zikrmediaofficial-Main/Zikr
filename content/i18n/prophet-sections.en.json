@@ -1,5 +1,5 @@
 {
-  "comment": "English for prophet_sections. 'quranText' applies to every section whose section_type is 'stories': those 25 rows hold the Quranic passages of the story in Arabic, and their English used to say 'This section is an original editorial summary for educational use', which claims the Quran as our summary. 'prophets' holds the editorial sections per prophet, keyed by the Arabic title so a section that changes shape fails loudly instead of receiving the wrong English. Applied by scripts/i18n/apply-prophet-section-framing-en.mjs and scripts/i18n/apply-prophet-sections-en.mjs.",
+  "comment": "English for prophet_sections. 'quranText' applies to every section whose section_type is 'stories': those 25 rows hold the Quranic passages of the story in Arabic, and their English used to say 'This section is an original editorial summary for educational use', which claims the Quran as our summary. 'shared' holds sections whose Arabic is the same on every prophet page (the reading method), so it is written once. 'prophets' holds the rest per prophet, keyed by the Arabic title so a section that changes shape fails loudly instead of receiving the wrong English.",
   "version": 1,
   "quranText": {
     "titleEn": "The Quranic text of this story",
@@ -8,10 +8,6 @@
   },
   "prophets": {
     "musa": [
-      {
-        "expectedTitleAr": "منهج القراءة والتحقق من الروايات",
-        "contentEn": "Start with what is established in the Quran, then check the authentic Sunnah where a hadith touches the event. Tafsir, sirah and history books explain the context and gather reports, keeping clear the difference between a report with a chain, a disputed report, and Israelite lore. Never attribute dialogues, dates or miracles to a prophet because they are famous, and never present a disputed account as settled. Read the verses in the context of their surah, return to a reliable tafsir, then weigh historical reports against their sources and chains. Verse links appear in the page references; hadith and book citations are added when independent tafsir material is edited."
-      },
       {
         "expectedTitleAr": "آيات مرتبطة",
         "contentEn": "The meaning of Moses's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
@@ -32,6 +28,56 @@
         "expectedTitleAr": "دليل مواضع القراءة في القرآن",
         "contentEn": "Where to read: Ta-Ha 9-98; al-Qasas 3-46; al-A'raf 103-156. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
       }
+    ],
+    "nuh": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Noah's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "Noah stayed among his people calling them to worship God alone for a long time, and he varied how he called them: by night and by day, in secret and in the open."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "His people denied him and mocked him, then God's command came to build the ark, and he carried in it the believers and a pair of every kind. The flood was a sign that rescue comes by faith and not by lineage, and the story ends with the ark settling on al-Judi."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Long patience; varying how you speak to people; not trusting in kinship once the deed has stopped; and holding to God's promise when the mockery is loudest. Quranic references in brief: Hud, Nuh, al-Mu'minun and al-Qamar."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: Hud 25-49; Nuh 1-28; al-Shu'ara 105-122. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
+    ],
+    "yusuf": [
+      {
+        "expectedTitleAr": "آيات مرتبطة",
+        "contentEn": "The meaning of Joseph's story appears in several places in the Quran. Read the verses in their context, and do not separate the story from what it is for: mending the heart and the deed. A reader can go back to the verses that name this prophet and see how the Quran ties the story to guidance and to conduct."
+      },
+      {
+        "expectedTitleAr": "السياق والرسالة",
+        "contentEn": "His story begins with a truthful dream, then his brothers' envy, the well, and being sold as a slave. He moved through one trial after another without losing his chastity or his tawhid."
+      },
+      {
+        "expectedTitleAr": "المحطات والابتلاءات",
+        "contentEn": "The minister's wife sought him and he held firm. He entered prison wronged, called to tawhid there and interpreted dreams, was given charge of the storehouses of the land, then pardoned his brothers and was reunited with his parents."
+      },
+      {
+        "expectedTitleAr": "الدروس والضوابط",
+        "contentEn": "Chastity when no one is watching; patience under injustice; turning a prison into a place of calling; pardoning when you have the power; and sound economic planning. Quranic references in brief: Surah Yusuf in full, with Ghafir and al-An'am."
+      },
+      {
+        "expectedTitleAr": "دليل مواضع القراءة في القرآن",
+        "contentEn": "Where to read: Yusuf 4-101. Read the verses whole, in their context, with a reliable tafsir, and keep the Quranic text separate from the editorial summary. This guide marks where to read; it adds no historical detail that the text does not state."
+      }
     ]
-  }
+  },
+  "shared": [
+    {
+      "expectedTitleAr": "منهج القراءة والتحقق من الروايات",
+      "contentEn": "Start with what is established in the Quran, then check the authentic Sunnah where a hadith touches the event. Tafsir, sirah and history books explain the context and gather reports, keeping clear the difference between a report with a chain, a disputed report, and Israelite lore. Never attribute dialogues, dates or miracles to a prophet because they are famous, and never present a disputed account as settled. Read the verses in the context of their surah, return to a reliable tafsir, then weigh historical reports against their sources and chains. Verse links appear in the page references; hadith and book citations are added when independent tafsir material is edited."
+    }
+  ]
 }

@@ -27,18 +27,34 @@ test("the framing is English, and keeps the Arabic title it must match as a guar
   assert.match(quranText.expectedTitleAr ?? "", /[\u0600-\u06FF]/, "expectedTitleAr must be the Arabic title the script checks");
 });
 
-test("Moses has English for all six editorial sections, and none for the Quranic one", () => {
-  const entries = content.prophets?.musa ?? [];
-  assert.equal(entries.length, 6, "expected six editorial sections for Moses");
-  const titles = entries.map((entry) => entry.expectedTitleAr);
-  assert.equal(new Set(titles).size, titles.length, "two entries claim the same section title");
-  assert.ok(!titles.includes(content.quranText.expectedTitleAr), "the Quranic-text section must not get editorial English");
-  for (const entry of entries) {
-    assert.ok(entry.expectedTitleAr?.trim(), "an entry is missing expectedTitleAr");
-    assert.ok(entry.contentEn?.trim(), `no English for ${entry.expectedTitleAr}`);
-    assert.doesNotMatch(entry.contentEn, /[\u0600-\u06FF]/, `${entry.expectedTitleAr} still contains Arabic`);
-    assert.doesNotMatch(entry.contentEn, /original editorial summary|editorial module/i, `${entry.expectedTitleAr} kept the placeholder`);
-    const words = entry.contentEn.trim().split(/\s+/).length;
-    assert.ok(words >= 15 && words <= 130, `${entry.expectedTitleAr} is ${words} words`);
+const shared = content.shared ?? [];
+const perProphet = (slug) => [...shared, ...(content.prophets?.[slug] ?? [])];
+
+for (const slug of ["musa", "nuh", "yusuf"]) {
+  test(`${slug} has English for all six editorial sections, and none for the Quranic one`, () => {
+    const entries = perProphet(slug);
+    assert.equal(entries.length, 6, `expected six editorial sections for ${slug}`);
+    const titles = entries.map((entry) => entry.expectedTitleAr);
+    assert.equal(new Set(titles).size, titles.length, `${slug} has two entries claiming one section title`);
+    assert.ok(!titles.includes(content.quranText.expectedTitleAr), "the Quranic-text section must not get editorial English");
+    for (const entry of entries) {
+      assert.ok(entry.expectedTitleAr?.trim(), "an entry is missing expectedTitleAr");
+      assert.ok(entry.contentEn?.trim(), `no English for ${entry.expectedTitleAr}`);
+      assert.doesNotMatch(entry.contentEn, /[\u0600-\u06FF]/, `${slug}: ${entry.expectedTitleAr} still contains Arabic`);
+      assert.doesNotMatch(entry.contentEn, /original editorial summary|editorial module/i, `${slug}: ${entry.expectedTitleAr} kept the placeholder`);
+      const words = entry.contentEn.trim().split(/\s+/).length;
+      assert.ok(words >= 15 && words <= 130, `${slug}: ${entry.expectedTitleAr} is ${words} words`);
+    }
+  });
+}
+
+test("the reading-method section is written once, because its Arabic is the same on every prophet", () => {
+  assert.equal(shared.length, 1, "expected exactly one shared entry");
+  assert.equal(shared[0].expectedTitleAr, "منهج القراءة والتحقق من الروايات");
+  for (const slug of ["musa", "nuh", "yusuf"]) {
+    assert.ok(
+      !(content.prophets?.[slug] ?? []).some((entry) => entry.expectedTitleAr === shared[0].expectedTitleAr),
+      `${slug} repeats the shared reading-method section`,
+    );
   }
 });

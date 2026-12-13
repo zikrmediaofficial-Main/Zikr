@@ -80,7 +80,7 @@ async function main() {
   }
 
   const content = JSON.parse(await readFile(CONTENT_PATH, 'utf8'));
-  const entries = content.prophets?.[PROPHET] ?? [];
+  const entries = [...(content.shared ?? []), ...(content.prophets?.[PROPHET] ?? [])];
   if (!entries.length) throw new Error(`No English for prophet "${PROPHET}" in ${CONTENT_PATH}.`);
 
   for (const entry of entries) {
