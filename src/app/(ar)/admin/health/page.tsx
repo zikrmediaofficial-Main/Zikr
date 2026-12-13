@@ -8,6 +8,7 @@ import { getAdminHealth, getAdminSettings } from "@/features/admin/services/plat
 import { supabaseServerAdminCount } from "@/lib/supabase/server";
 import { probeAdminDataRead } from "@/features/admin/services/data-health";
 import { statusSurface } from "@/components/ui/status-surface";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
 
 export const metadata: Metadata = { title: "صحة النظام | لوحة الإدارة" };
 
@@ -91,26 +92,26 @@ export default async function AdminHealthPage() {
         </div>
       )}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
+        <AdminCard>
           <p className="text-xs text-ink-faint">محركات الفيديو</p>
           <p className="mt-1 text-sm font-bold text-brand-gold" dir="ltr">{activeVideoOrder}</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
+        </AdminCard>
+        <AdminCard>
           <p className="text-xs text-ink-faint">توليد الفيديو بمزودي الذكاء الاصطناعي</p>
           <p className="mt-1 text-sm font-bold text-brand-cream/75">{aiEnabled === null ? "غير متاح — تعذر قراءة الإعداد" : aiEnabled ? "مفعل في عامل GitHub Actions" : "متوقف — القوالب المحلية فقط"}</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
+        </AdminCard>
+        <AdminCard>
           <p className="text-xs text-ink-faint">النشر داخل الموقع</p>
           <p className="mt-1 text-sm font-bold text-brand-cream/75">المحتوى المجدول يُنشر داخل صفحات ZIKR.</p>
           <p className="mt-1 text-xs text-ink-faint">مسار منفصل عن النشر الاجتماعي الخارجي.</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
+        </AdminCard>
+        <AdminCard>
           <p className="text-xs text-ink-faint">إدراج منشورات الفيديو في طابور النشر</p>
           <p className="mt-1 text-sm font-bold text-brand-cream/75">
             {socialAutoPublishEnabled === null ? "غير متاح — تعذر قراءة الإعداد" : socialAutoPublishEnabled ? "مفعّل — إنشاء مهام النشر بعد اجتياز فحوص الجودة الآلية" : "متوقف من إعدادات الإدارة"}
           </p>
           <p className="mt-1 text-xs text-ink-faint">هذا إعداد إنشاء المهام؛ التنفيذ الخارجي يعتمد أيضًا على SOCIAL_PUBLISH_ENABLED في GitHub واعتماد OAuth وحدود مزودي الخدمة. لا تُطلب صلاحية حذف الفيديوهات.</p>
-        </div>
+        </AdminCard>
         <div className={`rounded-2xl border p-5 ${health.database === 'healthy' ? 'border-emerald-500/20 bg-emerald-500/5' : 'border-red-500/25 bg-red-500/10'}`}>
           <p className="text-xs text-brand-cream/40">قاعدة البيانات</p>
           <p className="mt-2 text-xl font-bold">{health.database === 'healthy' ? 'سليمة' : 'متدهورة'}</p>
@@ -119,18 +120,18 @@ export default async function AdminHealthPage() {
           <p className="text-xs text-brand-cream/40">حالات تحتاج معالجة</p>
           <p className="mt-2 text-xl font-bold">{queueAttention === null ? "غير متاح" : queueAttention}</p>
         </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+        <AdminCard>
           <p className="text-xs text-brand-cream/40">آخر فحص</p>
           <p className="mt-2 text-sm text-brand-cream/70">{formatAdminDateTime(health.generatedAt, { locale: "ar-EG-u-nu-latn" })}</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+        </AdminCard>
+        <AdminCard>
           <p className="text-xs text-brand-cream/40">صوت القرآن</p>
           <p className="mt-2 text-xl font-bold text-brand-gold">{quranAudioCount === null ? "غير متاح" : quranAudioCount.toLocaleString("ar-EG-u-nu-latn")}</p>
           <p className="mt-1 text-xs text-ink-faint">quran_audio</p>
-        </div>
+        </AdminCard>
       </section>
 
-      <section className="rounded-2xl border border-brand-gold/10 bg-black/15 overflow-hidden">
+      <AdminCard padded={false} className="overflow-hidden">
         <div className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-brand-gold/10 bg-black/20 px-5 py-3 text-xs font-semibold text-brand-gold/70">
           <span>المورد</span><span>العدد</span><span>الحالة</span>
         </div>
@@ -141,7 +142,7 @@ export default async function AdminHealthPage() {
             <span className={table.state === "unavailable" ? "text-red-300" : table.state === "empty" ? "text-amber-300" : "text-emerald-300"}>{STATE_LABELS[table.state] ?? table.state}</span>
           </div>
         ))}
-      </section>
+      </AdminCard>
 
       {health.tables.some((table) => table.state === "empty") && (
         <section className="rounded-2xl border border-amber-500/15 bg-amber-500/5 px-5 py-4">
@@ -162,12 +163,12 @@ export default async function AdminHealthPage() {
         {Object.entries(health.queues).filter(([key]) => key.startsWith("video")).map(([key, value]) => {
           const readable = health.queuesAvailable.video;
           return (
-            <div key={key} className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4"><p className="text-xs text-ink-faint">{STATE_LABELS[key] ?? key}</p><p className="mt-1 text-2xl font-bold text-brand-cream">{readable ? value : "غير متاح"}</p></div>
+            <AdminCard key={key}><p className="text-xs text-ink-faint">{STATE_LABELS[key] ?? key}</p><p className="mt-1 text-2xl font-bold text-brand-cream">{readable ? value : "غير متاح"}</p></AdminCard>
           );
         })}
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+      <AdminCard className="space-y-4">
         <header>
           <h2 className="text-lg font-bold text-brand-gold">حالة النشر والتكاملات</h2>
           <p className="mt-1 text-sm text-brand-cream/45">قراءة مباشرة لحالات الفحص على main وعمليات GitHub Actions، من آخر حالة مسجلة على الفرع الأساسي.</p>
@@ -231,7 +232,7 @@ export default async function AdminHealthPage() {
             ))}
           </div>
         )}
-      </section>
+      </AdminCard>
     </Container>
   );
 }
