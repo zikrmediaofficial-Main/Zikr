@@ -300,7 +300,20 @@ function createAsphaltTexture(): THREE.CanvasTexture {
  * and props are instances of one box, so a hundred buildings cost one draw.
  */
 
-export type ChunkCost = { draws: number; triangles: number; textures: number };
+export type ChunkCost = {
+  draws: number;
+  triangles: number;
+  textures: number;
+  /**
+   * Pavement runs the cut removed at junctions in this district.
+   *
+   * A pavement legitimately meets a crossing street's carriageway at every
+   * junction, so the raw rectangles always overlap; this counts how many of them
+   * had to be cut before they could be drawn. It is a health number rather than a
+   * pass: a district that suddenly reports forty has had its graph changed.
+   */
+  pavementCuts?: number;
+};
 
 /** Faded pastel walls: ochre, dusty pink, pale green, cream, faded blue. */
 // Alexandria, not a generic city: weathered cream, ochre, faded terracotta,
@@ -1249,6 +1262,7 @@ export function buildDistrictChunk(
   // Every edge in the graph, not just this district's: the pavement that landed
   // on a road at 1,190 m belongs to one district and the road it covered belongs
   // to another, so a district that only checks its own streets cannot see it.
+  let pavementCuts = 0;
   const carriagewayPolys = graph.edges.map((e) => {
     const [q0, q1, q2, q3] = edgeGeometry(e, graph, ROAD_WIDTH[e.street], 0, 0);
     return { poly: [q0, q1, q2, q3] };
@@ -1329,6 +1343,7 @@ export function buildDistrictChunk(
           0xc9bda6,
         );
       } else {
+        pavementCuts += 1;
         // Cut only where it crosses: walk the pavement's length in short steps
         // and emit one quad per run that is clear of every carriageway. A grid
         // over the whole pavement was the first attempt and it took the district's
@@ -2682,7 +2697,7 @@ export function buildDistrictChunk(
   }
 
   group.userData.lots = lots.length;
-  const cost: ChunkCost = { draws: group.children.length, triangles, textures: textures.length };
+  const cost: ChunkCost = { draws: group.children.length, triangles, textures: textures.length, pavementCuts };
 
   return {
     id: districtId,
