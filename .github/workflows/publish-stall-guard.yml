@@ -87,8 +87,11 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           # The script falls back to GITHUB_TOKEN, and a run step only has it if it is named
-          # here. Without this line the fallback is dead code and the issue the workflow
-          # promises can never open - which is why the repo had no STALL issue in any state.
+          # here. Without this line the fallback is dead code. It was dead until #483, and
+          # that is a latent defect, not the reason no STALL issue had been seen: the guard
+          # files its issues by title prefix and sets no labels, so a label:STALL search
+          # misses them, and #466 has been open since 14:40Z on 2026-12-13, opened through
+          # the GH_TOKEN secret. See docs/DEPLOY_PIPELINE_REFUSED_2026-12-13.md.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ADMIN_QUEUE_ALERT_WEBHOOK_URL: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_URL }}
           ADMIN_QUEUE_ALERT_WEBHOOK_SECRET: ${{ secrets.ADMIN_QUEUE_ALERT_WEBHOOK_SECRET }}
