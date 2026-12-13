@@ -20,6 +20,8 @@ on:
 
 permissions:
   contents: read
+  # Reading the newest contrast baseline artifact, and checking its age before capturing one.
+  actions: read
 
 concurrency:
   # Serialised on purpose, and it must stay false. A deploy uploads the public Worker and then the
@@ -770,6 +772,47 @@ jobs:
             if (report.failed.length) console.log("::warning::some prerendered pages could not be written: " + report.failed.map((f) => f.routePath).join(", "));
           '
 
+      # The reference the net compares against. It used to be the committed
+      # scripts/contrast-baseline.json, which nothing updates: it was measured on 2026-12-11 and
+      # every deploy since was judged against those numbers. The newest artifact is a measurement
+      # of a build that actually shipped, so it is the honest reference; the committed file stays
+      # as the fallback for the case where the artifact is missing or unreadable, because a net
+      # with no reference at all would have to either pass everything or fail everything.
+      - name: Newest contrast baseline
+        id: baseline
+        if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          row=$(gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?name=contrast-baseline&per_page=1" \
+            --jq '.artifacts[0] | "\(.id) \(.created_at)"' 2>/dev/null || true)
+          id=${row%% *}
+          created=${row#* }
+          if [ -z "$id" ] || [ "$id" = "$row" ]; then
+            echo "::warning::No contrast-baseline artifact; the net falls back to the committed file, which is older than the site."
+            exit 0
+          fi
+          if gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/baseline.zip 2>/dev/null \
+            && unzip -o -q /tmp/baseline.zip -d /tmp/baseline 2>/dev/null \
+            && [ -s /tmp/baseline/contrast-baseline.json ]; then
+            echo "path=/tmp/baseline/contrast-baseline.json" >> "$GITHUB_OUTPUT"
+            echo "Baseline artifact $id, written $created."
+            # A reference old enough to be measured against a different site judges less than it
+            # appears to: a page whose element count has moved since comes back "unmeasured
+            # (reported, not passed)" rather than judged. A green net then means either the site
+            # was judged or nothing was, and the run looks identical. Say the age out loud.
+            hours=$(node -e 'const h = (Date.now() - Date.parse(process.argv[1])) / 3600000; console.log(Math.round(h * 10) / 10)' "$created")
+            if node -e 'process.exit(Number(process.argv[1]) > 20 ? 0 : 1)' "$hours"; then
+              echo "::warning::The contrast reference is ${hours}h old. Pages whose element counts moved since it was measured come back unmeasured rather than judged, so this net judges less than its page count suggests."
+            fi
+          else
+            echo "::warning::Baseline artifact $id could not be read; the net falls back to the committed file."
+            age=$(node -e 'const b = JSON.parse(require("node:fs").readFileSync("scripts/contrast-baseline.json", "utf8")); const h = (Date.now() - Date.parse(b.measuredAt)) / 3600000; console.log(Math.round(h * 10) / 10)' 2>/dev/null || echo "unknown")
+            echo "::warning::The committed reference was measured ${age}h ago. Pages whose element counts moved since then come back unmeasured rather than judged."
+          fi
+
       - name: Contrast sweep on the deployed commit
         id: contrast
         if: success()
@@ -843,6 +886,7 @@ jobs:
           # regression fails this step and triggers the rollback below.
           SWEEP_REPORT_UNMEASURED=1 \
             SWEEP_UNMEASURED_OUT=/tmp/deployed-unmeasured.json \
+            SWEEP_BASELINE="${{ steps.baseline.outputs.path }}" \
             SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
 
       # A deploy that cannot serve its own routes, or that regresses a page it touched, is
@@ -946,3 +990,121 @@ jobs:
           path: .open-next
           retention-days: 7
           include-hidden-files: true
+
+  # The contrast baseline the deploy net compares against, captured from the build that just
+  # shipped.
+  #
+  # It used to come from a cron. On a repo where deploys land about a hundred times a day and a
+  # scheduled workflow can fire an hour and a half late or not at all (the 02:17 UTC run on
+  # 2026-12-13 never happened), a cron is not a mechanism: every deploy that day was judged
+  # against a reference from two days before. Hanging the capture off the deploy means it is
+  # measured against a build that shipped and it cannot be missed, because deploys are constant.
+  #
+  # Why twenty hours and not every deploy: a full sweep is 19 to 23 minutes (nightly runs #6 and
+  # #8) and the deploy job finishes in about 4, so capturing on all 19 successful deploys a day
+  # would be roughly six hours of runner time daily and most of those sweeps would be cancelled
+  # mid-run by the next deploy. Twenty hours spends one sweep a day, leaves four hours of slack
+  # before the next is due, and keeps the reference within a day of the site. Change the number
+  # with the sweep duration and the deploy rate in hand, not by taste.
+  baseline:
+    needs: [freshness, deploy]
+    if: needs.freshness.outputs.stale != 'true'
+    runs-on: ubuntu-latest
+    # One capture at a time. A manual dispatch of contrast-nightly.yml measures the same site, and
+    # two sweeps at once would both load the host and race to write the newest artifact.
+    concurrency:
+      group: contrast-baseline
+      cancel-in-progress: false
+    # 131 pages at the sweep's measured 15 to 18 seconds a page is 33 to 39 minutes, against 19 to
+    # 23 for the 78 pages the committed baseline named. The timeout is set from that, not from
+    # taste.
+    timeout-minutes: 60
+    # A capture that did not happen must be visible, but it must not fail anything that shipped.
+    # release-finalization.yml calls this workflow as a reusable workflow, so a red job here would
+    # fail the release finalization for a measurement that never gated the deploy in the first
+    # place. It stays red in the run, and the step below fails loudly when the sweep writes no
+    # file, so the failure is reported rather than swallowed; what it does not do is block.
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Is the baseline stale?
+        id: age
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MAX_AGE_HOURS: "20"
+        run: |
+          set -euo pipefail
+          row=$(gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?name=contrast-baseline&per_page=1" \
+            --jq '.artifacts[0] | "\(.id) \(.created_at)"' 2>/dev/null || true)
+          created=${row#* }
+          if [ -z "$row" ] || [ "$created" = "$row" ]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "No baseline artifact yet; capturing one."
+            exit 0
+          fi
+          hours=$(node -e 'const h = (Date.now() - Date.parse(process.argv[1])) / 3600000; console.log(Math.round(h * 10) / 10)' "$created")
+          echo "Newest baseline was written $created, ${hours}h ago."
+          if node -e 'process.exit(Number(process.argv[1]) > Number(process.argv[2]) ? 0 : 1)' "$hours" "$MAX_AGE_HOURS"; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The page list comes from the route inventory the build generates, not from the baseline
+      # this job is about to replace. Reading it from the baseline meant the set could only ever
+      # hold the pages that existed when that file was written, so a route added afterwards was
+      # invisible to the capture and therefore to the net, permanently.
+      - name: Page list
+        if: steps.age.outputs.stale == 'true'
+        run: |
+          set -euo pipefail
+          pages=$(node scripts/contrast-pages.mjs)
+          if [ -z "$pages" ]; then
+            echo "::error::The route inventory produced no pages, so no baseline was written."
+            exit 1
+          fi
+          echo "In scope: $(printf '%s' "$pages" | tr ',' '\n' | wc -l) pages"
+          echo "SWEEP_PAGES=$pages" >> "$GITHUB_ENV"
+
+      - name: Sweep the live site
+        if: steps.age.outputs.stale == 'true'
+        env:
+          SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
+          SWEEP_JSON_OUT: /tmp/contrast-live.json
+          SWEEP_EMIT_ALL: "1"
+        run: |
+          set -uo pipefail
+          npx playwright install --with-deps chromium >/dev/null 2>&1 || true
+          # The sweep exits non-zero whenever a page carries a known below-floor element, which is
+          # the normal state of the backlog; the file it writes is what matters.
+          node scripts/contrast-sweep.mjs || true
+          if [ ! -s /tmp/contrast-live.json ]; then
+            echo "::error::The sweep produced no measurement, so no baseline was written."
+            exit 1
+          fi
+
+      - name: Write the baseline
+        if: steps.age.outputs.stale == 'true'
+        run: node scripts/write-contrast-baseline.mjs --sweep /tmp/contrast-live.json --out /tmp/contrast-baseline.json
+
+      - name: Upload the baseline
+        if: steps.age.outputs.stale == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: contrast-baseline
+          path: /tmp/contrast-baseline.json
+          retention-days: 14
