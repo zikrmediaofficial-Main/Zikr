@@ -14,10 +14,13 @@
     "/kids/achievements",
     "/en",
     "/quran",
+    "/mushaf",
+    "/en/mushaf",
     "/hadith"
   ],
   "prefixes": [
     "/mushaf/",
+    "/en/mushaf/",
     "/prophets/"
   ],
   "freshness": [
