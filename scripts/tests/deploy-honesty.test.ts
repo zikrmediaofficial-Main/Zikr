@@ -70,4 +70,21 @@ assert.ok(
   "the quota branch must come before the wrong-commit failure, so a quota page never reaches it",
 );
 
-console.log("Deploy honesty gate passed: OpenNext deploy invocation, pipefail, deploy-line proof, commit assertion, and a quota page that is not a deploy failure.");
+
+// A deploy of a commit that is no longer main's tip moves the site backwards, and the concurrency
+// group cannot stop a run that is the only one left. On 2026-12-13 a queued run on a two-commit-old
+// head was one runner away from deploying over newer work.
+assert.ok(
+  workflow.includes("Assert this run is on main's tip"),
+  "the deploy must assert it is on main's tip before it builds anything",
+);
+assert.ok(
+  /tip=\$\(git ls-remote[\s\S]{0,200}refs\/heads\/main/.test(workflow),
+  "the tip assertion must read main's tip from the remote rather than assuming it",
+);
+assert.ok(
+  /if \[ "\$tip" != "\$GITHUB_SHA" \][\s\S]{0,600}exit 1/.test(workflow),
+  "a run on any commit other than main's tip must fail instead of deploying",
+);
+
+console.log("Deploy honesty gate passed: OpenNext deploy invocation, pipefail, deploy-line proof, commit assertion, a quota page that is not a deploy failure, and a tip check that stops a backwards deploy.");

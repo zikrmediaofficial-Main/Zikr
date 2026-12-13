@@ -66,6 +66,24 @@ jobs:
       # checks make to it carries the header the zone's custom ruleset skips on.
       ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
     steps:
+      # A deploy of a commit that is no longer main's tip moves the site backwards. The
+      # concurrency group cancels an older queued run when a newer one starts, but it cannot
+      # cancel one that is the only run left, and on 2026-12-13 a queued run on a two-commit-old
+      # head was one runner away from deploying over newer work. This makes that impossible
+      # rather than something to watch for.
+      - name: Assert this run is on main's tip
+        run: |
+          set -euo pipefail
+          tip=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          if [ -z "$tip" ]; then
+            echo "::error::Could not read main's tip, so this deploy cannot prove it is the newest commit."
+            exit 1
+          fi
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::error::This run is on $GITHUB_SHA but main's tip is $tip. Deploying an older commit would move the site backwards, so it stops here; the run on $tip is the one that ships."
+            exit 1
+          fi
+          echo "This run is on main's tip ($GITHUB_SHA)."
       - uses: actions/checkout@v7
         with:
           # The contrast net below needs the previous commit to know which pages this
