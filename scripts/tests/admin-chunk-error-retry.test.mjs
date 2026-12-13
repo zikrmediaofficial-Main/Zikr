@@ -13,8 +13,8 @@ for (const file of files) {
     assert.match(source, /ChunkLoadError/, "recognises a chunk load failure");
     assert.match(
       source,
-      /chunkFailed && claimChunkReload\(\)/,
-      "the retry reloads the page for a chunk failure, but only while the one-per-session claim is unclaimed",
+      /chunkFailed && claimChunkReload\(chunkIdentity\(error\)\)/,
+      "the retry reloads the page for a chunk failure, once per failed chunk",
     );
     assert.match(source, /from "@\/lib\/chunk-reload-guard"/, "the claim comes from the shared guard");
     assert.match(source, /reset/, "a plain render error still retries through reset");

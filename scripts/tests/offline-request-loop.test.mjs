@@ -143,7 +143,7 @@ for (const [name, source] of boundaries) {
       before.lastIndexOf("onClick=") > before.lastIndexOf("useEffect("),
       `${name} reloads the page on its own: the reload is not inside a control the person presses`,
     );
-    assert.match(source, /chunkFailed && claimChunkReload\(\)/, `${name} must claim its one reload per session`);
+    assert.match(source, /chunkFailed && claimChunkReload\(chunkIdentity\(error\)\)/, `${name} must claim one reload per failed chunk`);
   }
   assert.doesNotMatch(source, /location\.href\s*=/, `${name} must not navigate on its own`);
   assert.doesNotMatch(source, /location\.assign\s*\(/, `${name} must not navigate on its own`);

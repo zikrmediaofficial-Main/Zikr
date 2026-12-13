@@ -11,11 +11,32 @@
  */
 export const CHUNK_RELOAD_MARKER = "zikr:chunk-reload-attempted";
 
-/** True the first time it is called in a session, false after. Never throws. */
-export function claimChunkReload(): boolean {
+/**
+ * Which chunk failed, as a stable string, or null when the message does not name one.
+ *
+ * The marker is keyed to this rather than to the tab, so "never the same chunk twice" is the property
+ * that holds: a chunk that breaks at 2pm still gets its one automatic attempt even if a different chunk
+ * broke at 9am. When the message names nothing, the caller falls back to the session key, which is the
+ * older and coarser behaviour and still prevents the loop.
+ */
+export function chunkIdentity(error: unknown): string | null {
+  const value = error as { message?: unknown; stack?: unknown } | null;
+  const text = `${String(value?.message ?? "")}\n${String(value?.stack ?? "")}`;
+  // A URL names the exact file the browser could not fetch, which is the best identity available.
+  const url = text.match(/https?:\/\/[^\s"')]+\.(?:js|mjs|css)(?:\?[^\s"')]*)?/i);
+  if (url) return url[0];
+  // Some builds name the chunk by id instead.
+  const byId = text.match(/Loading chunk ([^\s]+) failed/i) ?? text.match(/chunk[-_/]([A-Za-z0-9._-]+\.js)/i);
+  if (byId) return byId[1];
+  return null;
+}
+
+/** True the first time this chunk has been retried in this session, false after. Never throws. */
+export function claimChunkReload(identity: string | null = null): boolean {
+  const key = identity ? `${CHUNK_RELOAD_MARKER}:${identity}` : CHUNK_RELOAD_MARKER;
   try {
-    if (sessionStorage.getItem(CHUNK_RELOAD_MARKER)) return false;
-    sessionStorage.setItem(CHUNK_RELOAD_MARKER, String(Date.now()));
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, String(Date.now()));
     return true;
   } catch {
     // No storage means no way to remember the attempt, and an unremembered attempt is a loop. Refuse.
