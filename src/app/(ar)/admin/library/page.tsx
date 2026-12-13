@@ -5,6 +5,16 @@ import { requireAdminPermission } from '@/features/admin/services/admin';
 import { hasAdminPermission } from '@/features/admin/services/permissions';
 import { requireAdminStepUp } from '@/features/admin/services/security';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
+import { AdminCard } from '@/features/admin/components/ui/admin-card';
+import { AdminTable, type AdminColumn } from '@/features/admin/components/ui/admin-table';
+
+const reviewStatusLabels: Record<string, string> = {
+  draft: "مسودة",
+  editorial_review: "مراجعة تحريرية",
+  scholarly_review: "مراجعة علمية",
+  approved: "معتمد",
+  rejected: "مرفوض",
+};
 
 type LibraryAction = 'create' | 'status' | 'publish' | 'unpublish' | 'delete';
 
@@ -242,6 +252,48 @@ export default async function AdminLibraryPage({
     const suffix = query.toString();
     return suffix ? `?${suffix}` : '?';
   };
+  const columns: readonly AdminColumn<(typeof rows)[number]>[] = [
+    {
+      key: "title",
+      header: "المادة",
+      className: "min-w-[10rem]",
+      render: (item) => <p className="font-semibold text-brand-cream/90">{item.title_ar}</p>,
+    },
+    { key: "type", header: "النوع", className: "min-w-[5rem] text-brand-cream/60", render: (item) => <span dir="ltr">{item.content_type}</span> },
+    { key: "category", header: "التصنيف", className: "min-w-[6rem] text-brand-cream/60", render: (item) => <span dir="ltr">{item.category}</span> },
+    {
+      key: "review",
+      header: "المراجعة",
+      className: "min-w-[7rem] text-brand-cream/60",
+      render: (item) => reviewStatusLabels[item.review_status] ?? item.review_status,
+    },
+    {
+      key: "source",
+      header: "المصدر",
+      className: "min-w-[5rem]",
+      render: (item) => (item.source_id ? <span className="text-emerald-300">مرتبط</span> : <span className="text-amber-300">غير مرتبط</span>),
+    },
+    {
+      key: "published",
+      header: "النشر",
+      className: "min-w-[5rem]",
+      render: (item) => (item.published ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مسودة</span>),
+    },
+    {
+      key: "actions",
+      header: "إجراء",
+      className: "min-w-[15rem]",
+      render: (item) => (
+        <div className="flex flex-wrap gap-2">
+          {canSetReviewStatus && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="status"/><input type="hidden" name="id" value={item.id}/><select name="review_status" defaultValue={item.review_status} className="rounded-lg border border-brand-gold/15 bg-black/30 p-1.5 text-xs"><option value="draft">مسودة</option><option value="editorial_review">مراجعة تحريرية</option><option value="scholarly_review">مراجعة علمية</option><option value="approved">معتمد</option><option value="rejected">مرفوض</option></select><button className="rounded-lg border border-brand-gold/20 px-2 py-1 text-xs">حفظ</button></form>}
+          {canPublish && !item.published && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="publish"/><input type="hidden" name="id" value={item.id}/><select required name="source_id" defaultValue={item.source_id ?? ''} className="max-w-[9rem] rounded-lg border border-brand-gold/15 bg-black/30 p-1.5 text-xs"><option value="">المصدر</option>{(sources ?? []).filter((s) => s.verified).map((s) => <option key={s.id} value={s.id}>{s.name_ar ?? s.name_en ?? "بدون اسم"}</option>)}</select><button disabled={!sourcesAvailable} className="rounded-lg border border-emerald-500/20 px-2 py-1 text-xs text-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">نشر</button></form>}
+          {canPublish && item.published && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="unpublish"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-amber-500/20 px-2 py-1 text-xs text-amber-300">إلغاء النشر</button></form>}
+          {canDelete && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="delete"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-red-500/20 px-2 py-1 text-xs text-red-300">حذف</button></form>}
+        </div>
+      ),
+    },
+  ];
+
   const published = libraryCountsAvailable ? libraryPublishedResult.count ?? 0 : 0;
   const review = libraryCountsAvailable ? libraryReviewResult.count ?? 0 : 0;
   const unavailableReads = [
@@ -304,10 +356,8 @@ export default async function AdminLibraryPage({
         <p className="text-xs leading-6 text-brand-cream/40">تظهر لك فقط الإجراءات التي تسمح بها صلاحيات دورك؛ الإجراءات المخفية محمية أيضًا على الخادم.</p>
       )}
 
-      {itemsAvailable ? (
-      <section className="rounded-2xl border border-brand-gold/15 overflow-x-auto">
+      <AdminCard padded={false}>
         <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا ({itemsAvailable ? rows.length : 'غير متاح'} صفًا معروضًا)؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
-        <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
         <div className="flex flex-wrap items-center gap-3 border-b border-brand-gold/10 px-4 py-3">
           <form method="get" className="flex flex-wrap items-center gap-2">
             <input type="search" name="q" defaultValue={searchQuery} placeholder="بحث في العنوان أو التصنيف" className="rounded-lg border border-brand-gold/15 bg-black/30 p-2 text-sm text-brand-cream" />
@@ -319,22 +369,15 @@ export default async function AdminLibraryPage({
             {totalPages === null || currentPage < totalPages ? <a className="rounded-lg border border-brand-gold/20 px-3 py-1" href={buildPageHref(currentPage + 1)}>التالي</a> : null}
           </div>
         </div>
-        <table className="w-full min-w-[1050px] text-sm">
-          <thead className="bg-black/30 text-brand-gold"><tr><th className="p-3 text-right">المادة</th><th className="p-3">النوع</th><th className="p-3">التصنيف</th><th className="p-3">المراجعة</th><th className="p-3">المصدر</th><th className="p-3">النشر</th><th className="p-3">إجراء</th></tr></thead>
-          <tbody>{rows.map((item) => <tr key={item.id} className="border-t border-brand-gold/10"><td className="p-3 text-brand-cream">{item.title_ar}</td><td className="p-3 text-brand-cream/60">{item.content_type}</td><td className="p-3 text-brand-cream/60">{item.category}</td><td className="p-3 text-brand-cream/60">{item.review_status}</td><td className="p-3 text-xs">{item.source_id ? <span className="text-emerald-300">مرتبط</span> : <span className="text-amber-300">غير مرتبط</span>}</td><td className="p-3">{item.published ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مسودة</span>}</td><td className="p-3"><div className="flex flex-wrap gap-2 justify-center">
-            {canSetReviewStatus && <form action={mutate}><input type="hidden" name="_action" value="status"/><input type="hidden" name="id" value={item.id}/><select name="review_status" defaultValue={item.review_status} className="rounded-lg bg-black/30 border border-brand-gold/15 p-2"><option value="draft">Draft</option><option value="editorial_review">Editorial review</option><option value="scholarly_review">Scholarly review</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select><button className="mr-1 rounded-lg border border-brand-gold/20 px-2 py-1">حفظ</button></form>}
-            {canPublish && !item.published && <form action={mutate}><input type="hidden" name="_action" value="publish"/><input type="hidden" name="id" value={item.id}/><select required name="source_id" defaultValue={item.source_id ?? ''} className="rounded-lg bg-black/30 border border-brand-gold/15 p-2"><option value="">المصدر</option>{(sources ?? []).filter((s) => s.verified).map((s) => <option key={s.id} value={s.id}>{s.name_ar ?? s.name_en ?? "بدون اسم"}</option>)}</select><button disabled={!sourcesAvailable} className="mr-1 rounded-lg border border-emerald-500/20 text-emerald-300 px-2 py-1 disabled:cursor-not-allowed disabled:opacity-40">نشر</button></form>}
-            {canPublish && item.published && <form action={mutate}><input type="hidden" name="_action" value="unpublish"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-amber-500/20 text-amber-300 px-2 py-1">إلغاء النشر</button></form>}
-            {canDelete && <form action={mutate}><input type="hidden" name="_action" value="delete"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-red-500/20 text-red-300 px-2 py-1">حذف</button></form>}
-          </div></td></tr>)}</tbody>
-        </table>
-        {rows.length === 0 && <p role="status" className="p-6 text-center text-sm text-brand-cream/50">لا توجد مواد مسجلة في المكتبة حتى الآن.</p>}
-      </section>
-      ) : (
-        <section role="status" className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center text-sm leading-7 text-brand-cream/60">
-          قائمة المواد غير متاحة بسبب فشل القراءة. لم يتم عرضها كأن المكتبة فارغة.
-        </section>
-      )}
+        <AdminTable
+          rows={rows}
+          unavailable={!itemsAvailable}
+          getRowKey={(item) => item.id}
+          emptyTitle="لا توجد مواد مسجلة في المكتبة حتى الآن."
+          emptyDescription="تظهر المادة هنا بعد حفظها في content_library."
+          columns={columns}
+        />
+      </AdminCard>
     </main>
   );
 }
