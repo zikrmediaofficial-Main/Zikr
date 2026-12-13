@@ -58,13 +58,13 @@ jobs:
       - name: Page list
         run: |
           set -euo pipefail
-          node -e '
-            const { readFileSync } = require("node:fs");
-            const baseline = JSON.parse(readFileSync("scripts/contrast-baseline.json", "utf8"));
-            const pages = Object.keys(baseline.pages);
-            if (pages.length === 0) { throw new Error("the baseline names no pages"); }
-            process.stdout.write("SWEEP_PAGES=" + pages.join(",") + "\n");
-          ' >> "$GITHUB_ENV"
+          pages=$(node scripts/contrast-pages.mjs)
+          if [ -z "$pages" ]; then
+            echo "::error::The route inventory produced no pages."
+            exit 1
+          fi
+          echo "SWEEP_PAGES=$pages" >> "$GITHUB_ENV"
+
       # A single fetch from this runner, before the sweep, so the answer to "what does a runner
       # get from this host" is one step and one second rather than an eighteen-minute sweep.
       - name: What this runner gets from the host

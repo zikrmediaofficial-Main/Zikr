@@ -1000,7 +1000,10 @@ jobs:
     needs: [freshness, deploy]
     if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # 131 pages at the sweep's measured 15 to 18 seconds a page is 33 to 39 minutes, against 19 to
+    # 23 for the 78 pages the committed baseline named. The timeout is set from that, not from
+    # taste.
+    timeout-minutes: 60
     # A capture that did not happen must be visible, but it must not fail anything that shipped.
     # release-finalization.yml calls this workflow as a reusable workflow, so a red job here would
     # fail the release finalization for a measurement that never gated the deploy in the first
@@ -1046,17 +1049,21 @@ jobs:
             echo "stale=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # The page list comes from the route inventory the build generates, not from the baseline
+      # this job is about to replace. Reading it from the baseline meant the set could only ever
+      # hold the pages that existed when that file was written, so a route added afterwards was
+      # invisible to the capture and therefore to the net, permanently.
       - name: Page list
         if: steps.age.outputs.stale == 'true'
         run: |
           set -euo pipefail
-          node -e '
-            const { readFileSync } = require("node:fs");
-            const baseline = JSON.parse(readFileSync("scripts/contrast-baseline.json", "utf8"));
-            const pages = Object.keys(baseline.pages);
-            if (pages.length === 0) { throw new Error("the committed baseline names no pages"); }
-            process.stdout.write("SWEEP_PAGES=" + pages.join(",") + "\n");
-          ' >> "$GITHUB_ENV"
+          pages=$(node scripts/contrast-pages.mjs)
+          if [ -z "$pages" ]; then
+            echo "::error::The route inventory produced no pages, so no baseline was written."
+            exit 1
+          fi
+          echo "In scope: $(printf '%s' "$pages" | tr ',' '\n' | wc -l) pages"
+          echo "SWEEP_PAGES=$pages" >> "$GITHUB_ENV"
 
       - name: Sweep the live site
         if: steps.age.outputs.stale == 'true'
