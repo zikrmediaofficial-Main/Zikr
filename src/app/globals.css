@@ -705,8 +705,22 @@ footer {
 
 #main-content .on-dark {
   --surface-ink: 246, 240, 229;
-  --surface-gold: 199, 168, 107;
+  /* Gold as type on a dark surface. The previous value, 199,168,107, measured 4.38:1
+     on the green and 4.4:1 on the dark panels: it passed the 3:1 large-text floor and
+     failed the 4.5:1 one that the 11px labels on those surfaces need. 222,198,148 is
+     5.97:1 on the green. One value, measured, for every dark surface. */
+  --surface-gold: 222, 198, 148;
   color: rgba(var(--surface-ink), 0.95);
+}
+
+/* A dark hero owns its foreground the same way .on-dark does. The detail hero is the
+   green band at the top of every detail page (hadith, prophet, story), and it was
+   inheriting gold-as-type from the light surface: rgb(116,85,26) on rgb(14,75,69) is
+   1.45:1, a page title that is invisible rather than dim. It declares its own now,
+   with the same measured gold, which also clears 4.5:1 for the 11px eyebrow. */
+#main-content header.hero-dark {
+  --surface-ink: 246, 240, 229;
+  --surface-gold: 222, 198, 148;
 }
 
 /* Body copy: cream-on-dark becomes ink-on-paper, keeping the same hierarchy. */
