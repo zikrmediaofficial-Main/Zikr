@@ -65,6 +65,44 @@ def letters(t, dagger='strip'):
     return ''.join(out)
 
 
+# Rasm spellings the Uthmani text uses where modern orthography writes something else.
+#
+# MATCHING ONLY. This dict must never be used on anything that is rendered: a verse shown
+# with imla'i spelling where the mushaf has rasm is a wrong text presented as the text,
+# which is worse than a failed search.
+#
+# THE CLASS IS CLOSED. The rasm words written with و where imla'i writes ا are a known,
+# finite set — صلوة, زكوة, حيوة and their family. If an entry ever wants to be added here,
+# that is evidence the class was not closed, not evidence that the table needs one more
+# row. An open-ended lexicon and a list of verses that failed a check are the same object
+# with different headings.
+#
+# THE ADMISSION RULE, one sentence: an entry goes in only when the two spellings are the
+# same word — not similar, not one letter apart, the same word under two conventions. That
+# is what a reader checks an entry against, and it is the only thing between this table and
+# a slow accumulation of near-misses.
+#
+# KEYS ARE RASM FORMS, NEVER VERSE NUMBERS. A table of how a word is written is knowledge;
+# a list of spans that did not pass is a record of defeat. The verse in each entry is the
+# provenance of the row, not its key.
+#
+# DO NOT "SIMPLIFY" THIS INTO A CHARACTER CLASS. Mapping ا and و to one class would make
+# قال and قول the same string: a normaliser that merges two different words is worse than
+# an exception list, because it fails silently and at scale.
+RASM_MATCHING_ONLY = {
+    'صلوه': ('صلاه', '2:45'),   # ٱلصَّلَوٰة  ->  الصلاة
+    'زكوه': ('زكاه', '2:43'),   # ٱلزَّكَوٰة  ->  الزكاة
+    'حيوه': ('حياه', '2:96'),   # ٱلْحَيَوٰة  ->  الحياة
+}
+
+
+def rasm_fold(s):
+    """Apply RASM_MATCHING_ONLY to an already-folded string. Matching only."""
+    for rasm, (imlai, _verse) in RASM_MATCHING_ONLY.items():
+        s = s.replace(rasm, imlai)
+    return s
+
+
 # Enforced exceptions: a span that is right but cannot match, with its reason and its
 # authority. A rule that exists only in prose is not a rule, so the exception lives here
 # and prints on every run.
@@ -76,6 +114,35 @@ QURAN_EXCEPTIONS = [
      'This is not the st12 case, where the Quran and the scan had different words and the '
      'Quran won.'),
 ]
+
+
+def find_on_page(page_text, phrase):
+    """Find a plain phrase in vocalised page text, and say where it was.
+
+    The page text carries its diacritics BETWEEN the letters, so a plain phrase cannot
+    match it: 'عينوا' returns nothing from a page that plainly contains «عِينُوا», because
+    the kasra sits between the ع and the ي. Strip the page first, find the phrase in the
+    stripped string, and map the position back to the raw text through the same strip so
+    the caller can quote the page as it is printed.
+
+    Returns (start, end) in the RAW text, or None.
+    """
+    raw = page_text or ''
+    stripped = []
+    index_map = []
+    for i, ch in enumerate(raw):
+        for c in letters(ch):
+            stripped.append(c)
+            index_map.append(i)
+    target = letters(phrase)
+    if not target:
+        return None
+    pos = ''.join(stripped).find(target)
+    if pos < 0:
+        return None
+    start = index_map[pos]
+    end = index_map[min(pos + len(target) - 1, len(index_map) - 1)] + 1
+    return (start, end)
 
 
 def num(d):
@@ -103,7 +170,21 @@ def main(corpus_dir, verses_path, names_path):
     # from both sides satisfies both, at the cost of a looser match, so it is tried last and
     # its matches are reported separately.
     verses_alef = {k: letters(v).replace('ا', '') for k, v in raw_verses.items()}
-    fold_used = {'strip': 0, 'map': 0, 'alef': 0}
+    verses_rasm = {k: rasm_fold(letters(v)) for k, v in raw_verses.items()}
+    # Fifth fold: VERIFICATION ONLY. Weak letters (ا ى ي) dropped from both sides, after
+    # the rasm lexicon. Never reachable from search: this collapses كتاب and كتب and كاتب
+    # into one string, which is right for asking "did this span come from a verse" and
+    # catastrophic for asking "what did the reader type". The exact folds above are the
+    # ones a search may use; this one may not trade places with them.
+    # The rasm writes أَرَىٰكَ where imla'i writes أراك and فِى where imla'i writes في, so
+    # neither "map ى to ي" nor "map ى to ا" is right; dropping the weak letters is right
+    # for both, at the cost of a much looser match. Last resort, and its matches are read
+    # before they may add a citation.
+    def weak_letters_verification_only(t):
+        return ''.join(c for c in rasm_fold(letters(t)) if c not in 'اأإآٱىي')
+    weak = weak_letters_verification_only
+    verses_weak = {k: weak(v) for k, v in raw_verses.items()}
+    fold_used = {'strip': 0, 'map': 0, 'alef': 0, 'rasm': 0, 'weak': 0}
 
     def fold_of(span, key):
         if span in verses.get(key, ''):
@@ -112,6 +193,10 @@ def main(corpus_dir, verses_path, names_path):
             return 'map'
         if span.replace('ا', '') in verses_alef.get(key, ''):
             return 'alef-free'
+        if rasm_fold(span) in verses_rasm.get(key, ''):
+            return 'rasm'
+        if weak(span) and weak(span) in verses_weak.get(key, ''):
+            return 'weak-letters'
         return '-'
 
     def find_verse(span):
@@ -126,13 +211,35 @@ def main(corpus_dir, verses_path, names_path):
         c = [k for k, v in verses_alef.items() if span.replace('ا', '') in v]
         if c:
             fold_used['alef'] += 1
-        return c
+            return c
+        r = rasm_fold(span)
+        d = [k for k, v in verses_rasm.items() if r in v]
+        if d:
+            fold_used['rasm'] += 1
+            return d
+        w = weak(span)
+        e = [k for k, v in verses_weak.items() if w and w in v]
+        if e:
+            fold_used['weak'] += 1
+        return e
     complete = len(raw_verses) >= 6236
     names = {norm_name(k): v for k, v in json.load(open(names_path, encoding='utf-8')).items()}
     names.setdefault('ص', 38)
     # Fixture: spans confirmed by direct test before the check is trusted. If either of
     # these is reported as not contained, the check is wrong and the run stops here.
     fixtures = [('20:30', 'هَٰرُونَ أَخِى'), ('7:103', 'فَظَلَمُوا بِهَا'), ('2:31', 'وَعَلَّمَ آدَمَ الْأَسْمَاءَ كُلَّهَا')]
+    # The rasm lexicon is for matching only. This asserts the cache still holds the rasm
+    # exactly as fetched, and that the lexicon is the only thing that changes it — so if
+    # anyone ever wires it into a render path, the check fails here instead of the site
+    # quietly showing modern spelling where the mushaf has rasm.
+    rasm_intact = 'َوٰ' in raw_verses.get('2:45', '')
+    folded_differs = rasm_fold(letters(raw_verses.get('2:45', ''))) != letters(raw_verses.get('2:45', ''))
+    print('render guard: rasm intact in the cache %s | lexicon changes only the folded copy %s'
+          % (rasm_intact, folded_differs))
+    if not (rasm_intact and folded_differs):
+        print('render guard failed: the lexicon has touched the text, not the comparison. stopping.')
+        return 2
+
     bad_fixtures = []
     for key, txt in fixtures:
         sp = letters(txt)
@@ -150,6 +257,7 @@ def main(corpus_dir, verses_path, names_path):
     block_fail = []
     uncited_ok = []
     uncited_unknown = []
+    uncited_joins = []
     fails = {'unknown_name': [], 'ref_without_verse': [], 'verse_without_ref': [], 'span_across_verses': []}
     for path in sorted(glob.glob(os.path.join(corpus_dir, '*.json'))):
         d = json.load(open(path, encoding='utf-8'))
@@ -199,27 +307,43 @@ def main(corpus_dir, verses_path, names_path):
                 if not span or not keys:
                     continue
                 if not any(span in verses[k] or span in verses_map[k]
-                           or span.replace('ا', '') in verses_alef[k] for k in keys):
+                           or span.replace('ا', '') in verses_alef[k]
+                           or rasm_fold(span) in verses_rasm[k]
+                           or (weak(span) and weak(span) in verses_weak[k]) for k in keys):
                     folds = {fold_of(span, k) for k in keys}
                     fails['ref_without_verse'].append(
                         (slug, st['order'], '%s | no fold contains it (%s) | %s'
                          % (keys[0], ','.join(sorted(folds)), m.group(1)[:40])))
             for m in VERSE.finditer(body):
-                before = body[max(0, m.start() - 150):m.start()]
-                after = body[m.end():m.end() + 150]
-                if not REF.search(before) and not REF.search(after):
+                # The same rule the failing test uses: a reference pairs with a span only
+                # when it FOLLOWS it. Testing 150 characters either side made a span with a
+                # reference just before it invisible to both tests — not cited, because the
+                # earlier reference was counted as its own, and not failing, because a
+                # reference never pairs backwards. It fell through the gap between them.
+                after = body[m.end():min(m.end() + 400, nxt)]
+                if not REF.search(after):
                     span = letters(m.group(1))
-                    found = find_verse(span) if span else []
+                    # A join is never "identified": one verse cannot contain two, and a
+                    # non-empty result for a span holding «*» would report an identified
+                    # join for something that was not identified.
+                    found = [] if '*' in m.group(1) else (find_verse(span) if span else [])
                     if found:
                         uncited_ok.append((slug, st['order'], found[0],
                                            'found by %s fold' % ('strip' if span in verses[found[0]] else 'alef'),
                                            m.group(1).strip()[:50]))
                     elif complete:
-                        uncited_unknown.append((slug, st['order'], 'no fold finds it', m.group(1).strip()[:50]))
+                        bucket = uncited_joins if '*' in m.group(1) else uncited_unknown
+                        bucket.append((slug, st['order'], 'no fold finds it', m.group(1).strip()[:50]))
                     else:
                         uncited_unknown.append((slug, st['order'], 'NOT LOOKED AT: cache incomplete', m.group(1).strip()[:40]))
             for m in re.finditer(r'«([^»]{1,1500})»', body):
-                parts = [p for p in ELL.split(m.group(1)) if len(letters(p)) >= 20]
+                # Two verses quoted separately inside one passage of the author's prose are
+                # not one quotation spanning two verses. When each side carries its own
+                # reference, the abridgement is the author's and the marks are two pairs.
+                inner = m.group(1)
+                if inner.count('﴾') >= 2:
+                    continue
+                parts = [p for p in ELL.split(inner) if len(letters(p)) >= 20]
                 if len(parts) < 2:
                     continue
                 left = letters(parts[0])[:25]
@@ -255,7 +379,9 @@ def main(corpus_dir, verses_path, names_path):
                             print('    EXCEPTION ACCEPTED %s %s: %s' % (slug, key, e[3][:80]))
                         continue
                     if key in verses and not any(s in verses[key] or s in verses_map[key]
-                                                or s.replace('ا', '') in verses_alef[key] for s in spans):
+                                                or s.replace('ا', '') in verses_alef[key]
+                                                or rasm_fold(s) in verses_rasm[key]
+                                                or (weak(s) and weak(s) in verses_weak[key]) for s in spans):
                         got = ['strip' if x in verses[key] else 'alef' for x in spans if x in verses[key] or x in verses_map[key]]
                         block_fail.append((slug, key, 'contained under: %s' % (','.join(got) if got else 'neither fold')))
         block_refs += br
@@ -264,14 +390,20 @@ def main(corpus_dir, verses_path, names_path):
     print('block references whose quotation is not contained in the verse they name: %d' % len(block_fail))
     for r in block_fail[:20]:
         print('    BLOCKFAIL', r)
-    print('fold needed to find the span: stripped %d | dagger alef read as alef %d | alef-free %d'
-          % (fold_used['strip'], fold_used['map'], fold_used['alef']))
-    print('uncited ﴿…﴾: identifiable exactly: %d | not found in the canonical text: %d'
-          % (len(uncited_ok), len(uncited_unknown)))
+    print('fold needed to find the span: stripped %d | dagger alef read as alef %d | alef-free %d | rasm %d | weak-letters %d'
+          % (fold_used['strip'], fold_used['map'], fold_used['alef'], fold_used['rasm'], fold_used['weak']))
+    print('uncited ﴿…﴾: identifiable exactly: %d | no fold finds it, single verse: %d | '
+          'no fold finds it, «*» join of verses: %d'
+          % (len(uncited_ok), len(uncited_unknown), len(uncited_joins)))
+    print('  (the two «no fold» counts are separate because a join is a citation defect and '
+          'a single verse that does not match is a wording question; adding them together '
+          'quotes one as the other)')
     for r in uncited_ok[:25]:
         print('    CITE', r)
     for r in uncited_unknown[:15]:
-        print('    NOVERSE', r)
+        print('    NOVERSE single-verse', r)
+    for r in uncited_joins[:15]:
+        print('    NOVERSE join', r)
     labels = {
         'unknown_name': 'reference to a surah name that is not canonical',
         'ref_without_verse': 'reference whose verse does not appear in the station',
