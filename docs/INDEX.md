@@ -8,6 +8,7 @@ Nothing was moved or deleted. Several scripts and tests read files under docs/, 
 - PROJECT_CONTROL.md, SOURCE_OF_TRUTH.md, ARCHITECTURE.md: control and architecture.
 - DEPLOYMENT_GUIDE.md, controlled-release.md, environment-variables.md: release and environment.
 - background-jobs.md, production-scheduling.md, daily-content-operations.md: automation.
+- CONTENT_TAXONOMY.md: how tags, topics and categories relate, and why the category table was short.
 - OFFLINE_CONTENT_OPERATIONS.md: offline pack.
 - google-search-console-verification.md, ADSENSE_SETUP.md: SEO and ads.
 - YOUTUBE_WEEKLY_LONG_FORM_PLAN_2026-12-02.md: weekly long-form slate built from our own content.
