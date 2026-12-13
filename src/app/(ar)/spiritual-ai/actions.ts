@@ -7,7 +7,8 @@ import { getTrustedClientAddress } from '@/lib/request/client-address';
 import { classifyQuestion, isCrisisMessage } from '@/features/spiritual-ai/services/policy';
 import { recordAnswerRating } from '@/features/spiritual-ai/services/answer-ratings';
 import { buildWeeklyPlan, type WeeklyPlan } from '@/features/spiritual-ai/services/weekly-plan';
-import { answerFromLibrary, foundSourceCopy, isEnglishCrisis, isPersonalFiqh, lookupIntent, sourceConfidence, verifiedOutsideLink, type OutsideReference, type SourceCard } from '@/features/spiritual-ai/services/phase-one';
+import { answerFromLibrary, factualSummary, foundSourceCopy, isEnglishCrisis, isPersonalFiqh, lookupIntent, sourceConfidence, verifiedOutsideLink, type OutsideReference, type SourceCard } from '@/features/spiritual-ai/services/phase-one';
+import { getSurahName } from '@/features/quran/utils/surah-names';
 import { searchReviewedLibrary } from '@/features/spiritual-ai/services/phase-one-library';
 
 export interface ChatResult {
@@ -19,6 +20,8 @@ export interface ChatResult {
   citations?: (Omit<SourceCard, 'url'> & { url?: string })[];
   outsideReference?: OutsideReference;
   confidence: 'high' | 'medium' | 'low';
+  /** What kind of source this is (digest-verified text or ZIKR editorial page), shown with the citations. */
+  provenance?: string;
   scholarNotice: string;
   error?: string;
   modelError?: string;
@@ -88,11 +91,14 @@ export async function sendChatMessage(userMessage: string, locale: unknown): Pro
   const intent = lookupIntent(normalizedMessage);
   const comfort = intent?.kind === 'ayah' && intent.comfort;
   const dua = intent?.kind === 'ayah' && intent.dua;
+  const ayahKey = intent?.kind === 'ayah' ? intent.key : null;
+  const surahName = ayahKey ? getSurahName(Number(ayahKey.split(':')[0])) : undefined;
+  const ayahTitle = ayahKey === '2:255' ? copy('آية الكرسي', 'Ayat al-Kursi') : undefined;
   const message = comfort
     ? copy('آسف إنك بتمرّ بده. دي آية من مكتبة ZIKR ممكن تقرأها بهدوء، وممكن تتكلم مع حد بتثق فيه لو حابب.', 'I’m sorry you’re going through this. Here is a verse from ZIKR you can read at your own pace. You can also talk with someone you trust.')
-    : foundSourceCopy(lang, result.card.authority);
+    : factualSummary(result.card, lang, surahName, ayahTitle);
   return { ...reply(message, comfort ? 'spiritual' : dua || intent?.kind === 'dhikr' ? 'dhikr' : 'general', undefined, sourceConfidence(result.card.authority)),
-    citations: [result.card], layers: { summary: message, step: copy('افتح المصدر واقرأه في سياقه.', 'Open the source and read it in context.') } };
+    citations: [result.card], provenance: foundSourceCopy(lang, result.card.authority), layers: { summary: message, step: copy('افتح المصدر واقرأه في سياقه.', 'Open the source and read it in context.') } };
 }
 
 /**

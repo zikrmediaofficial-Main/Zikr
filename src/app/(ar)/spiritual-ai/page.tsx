@@ -554,6 +554,9 @@ export default function SpiritualAIPage() {
                           </span>
                         )}
                       </div>
+                      {msg.result?.provenance && (
+                        <p className="text-[11px] leading-6 text-brand-cream/45">{msg.result.provenance}</p>
+                      )}
                       {msg.result?.citations && msg.result.citations.length > 0 && (
                         <ul className="space-y-2">
                           {msg.result.citations.map((citation, ci) => (
