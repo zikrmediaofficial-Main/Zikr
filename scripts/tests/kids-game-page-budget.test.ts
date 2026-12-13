@@ -40,8 +40,11 @@ assert.match(
   "the content request must abort itself at the deadline"
 );
 assert.ok(page.includes("clearTimeout(deadline)"), "the deadline timer must be cleared when the request settles");
+// The helper was called `useBundledContent`, which eslint reads as a React hook and refuses to
+// see called from a plain async function. It is a render helper, so it is named as one; the
+// assertion is about the two fallback call sites, not about the name.
 assert.ok(
-  (page.match(/await useBundledContent\(\)/g) ?? []).length >= 2,
+  (page.match(/await renderFromBundledContent\(\)/g) ?? []).length >= 2,
   "an aborted request must fall back to bundled content, not return silently"
 );
 
