@@ -639,6 +639,58 @@ jobs:
           done
           rm -f /tmp/youtube-key.json /tmp/youtube-channel.json /tmp/youtube-response.json
 
+      # The admin Worker needs the same three values the public Worker just got, and
+      # for a reason that is not obvious: the secret sync runs on the admin Worker, so
+      # a key that exists only on zikr is invisible to it. GEMINI_API_KEY was exactly
+      # that on 2026-12-13: live on the site, reported as missing by /admin/secrets, and
+      # impossible for the sync to capture. Mirroring them here costs three API calls
+      # and stops the inventory from lying about the assistant key.
+      #
+      # A missing value is a warning, not a failure: the public Worker already warned
+      # about it above, and nothing about this deploy depends on the mirror.
+      - name: Mirror the public-only keys onto the admin Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "Cloudflare secrets are not set; skipping the admin mirror."
+            exit 0
+          fi
+          rm -f /tmp/mirror-*.json
+          if [ -n "${GEMINI_API_KEY:-}" ]; then
+            jq -n --arg v "$GEMINI_API_KEY" '{name:"GEMINI_API_KEY",text:$v,type:"secret_text"}' > /tmp/mirror-gemini.json
+          else
+            echo "::warning::GEMINI_API_KEY is not set in this repository, so the admin Worker has no copy for the sync to capture."
+          fi
+          if [ -n "${YOUTUBE_API_KEY:-}" ]; then
+            jq -n --arg v "$YOUTUBE_API_KEY" '{name:"YOUTUBE_API_KEY",text:$v,type:"secret_text"}' > /tmp/mirror-youtube-key.json
+          else
+            echo "::warning::YOUTUBE_API_KEY is not set in this repository, so the admin Worker has no copy for the sync to capture."
+          fi
+          # The channel id is the same literal the public Worker gets above; it is not a
+          # credential, but the sync only stores what it can see, so the admin Worker
+          # needs its own copy for the value to reach the store.
+          jq -n --arg v "UCIq_kU6XE1WuEmQXKaGF6ow" '{name:"YOUTUBE_CHANNEL_ID",text:$v,type:"secret_text"}' > /tmp/mirror-youtube-channel.json
+          shopt -s nullglob
+          for f in /tmp/mirror-*.json; do
+            name=$(jq -r .name "$f")
+            curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data @"$f" > /tmp/mirror-response.json
+            if ! jq -e '.success == true' /tmp/mirror-response.json > /dev/null; then
+              echo "::error::The admin Worker did not accept $name."
+              jq -r '.errors[]?.message' /tmp/mirror-response.json
+              exit 1
+            fi
+            echo "$name is set on the zikr-admin worker."
+          done
+          rm -f /tmp/mirror-*.json
+
       # Prove the public Worker is serving the commit this run built. On 2026-12-09 the
       # deploy step exited zero without uploading anything (the OpenNext wrapper turned
       # --message into a positional entry point, and tee hid the exit code), so the site
