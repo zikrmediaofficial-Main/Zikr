@@ -16,14 +16,36 @@ import { countTextComponents, scorePosterGlyphs, type PosterGlyphReport, type Po
 export const PROBE_ARABIC_TEXT = "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ";
 export const PROBE_LATIN_TEXT = "ZIKR 108:1";
 
+/**
+ * The style the probe draws with: the one the verse actually uses.
+ *
+ * This used to take the first `Style:` line in the file, which is the Badge — a 24px corner
+ * label. On 2026-12-13 that probe passed on a master whose captions and end card were entirely
+ * notdef boxes, because a single 24px line in a 1080x1920 frame is too little ink for the box
+ * scorer to judge. The probe has to draw in the style a reader reads, at that style's size, or
+ * it is testing the corner label.
+ */
+export function captionStyleOf(assSource: string): string {
+  const eventsAt = assSource.indexOf("[Events]");
+  const head = eventsAt < 0 ? assSource : assSource.slice(0, eventsAt);
+  const declared = [...head.matchAll(/^Style:\s*([^,]+),/gm)].map((m) => m[1].trim());
+  if (declared.length === 0) throw new Error("caption probe: the generated ASS declares no styles");
+  if (eventsAt >= 0) {
+    for (const line of assSource.slice(eventsAt).split("\n")) {
+      if (!line.startsWith("Dialogue:")) continue;
+      const style = (line.slice("Dialogue:".length).split(",")[3] ?? "").trim();
+      if (/verse|caption/i.test(style) && declared.includes(style)) return style;
+    }
+  }
+  return declared[0];
+}
+
 /** Take the real ASS header and styles, drop its dialogues, add a probe line. */
 export function buildProbeAss(assSource: string, text: string = PROBE_ARABIC_TEXT): { ass: string; style: string } {
   const eventsAt = assSource.indexOf("[Events]");
   if (eventsAt < 0) throw new Error("caption probe: the generated ASS has no [Events] section");
   const head = assSource.slice(0, eventsAt);
-  const styleMatch = head.match(/^Style:\s*([^,]+),/m);
-  if (!styleMatch) throw new Error("caption probe: the generated ASS declares no styles");
-  const style = styleMatch[1].trim();
+  const style = captionStyleOf(assSource);
   const events =
     "[Events]\n" +
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" +

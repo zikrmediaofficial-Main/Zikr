@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { PNG } from "pngjs";
-import { buildProbeAss, probeCaptionRendering, assertCaptionRendersArabic, PROBE_ARABIC_TEXT } from "../../src/features/videos/services/caption-render-probe";
+import { buildProbeAss, captionStyleOf, probeCaptionRendering, assertCaptionRendersArabic, PROBE_ARABIC_TEXT } from "../../src/features/videos/services/caption-render-probe";
 
 const fixtureDir = path.join(process.cwd(), "scripts", "tests", "fixtures", "poster-glyphs");
 
@@ -119,3 +119,31 @@ console.log("video-caption-probe: ok");
   assert.ok(real.textComponents >= 15, "a real text frame has hundreds of glyph marks: " + real.textComponents);
   console.log("end card probe: ok — " + real.textComponents + " glyph marks on the good frame");
 }
+
+// The probe used to draw with the first Style in the file, which is the Badge — a 24px corner
+// label. On 2026-12-13 that probe passed on a master whose captions and end card were entirely
+// notdef boxes, because one 24px line is too little ink for the box scorer to judge. It has to
+// draw in the style a reader reads.
+const probeAss = [
+  "[Script Info]",
+  "ScriptType: v4.00+",
+  "PlayResX: 1080",
+  "PlayResY: 1920",
+  "",
+  "[V4+ Styles]",
+  "Format: Name, Fontname, Fontsize",
+  "Style: Badge,Noto Naskh Arabic,24",
+  "Style: Verse,Noto Naskh Arabic,64",
+  "Style: EndCard,Noto Naskh Arabic,20",
+  "",
+  "[Events]",
+  "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+  "Dialogue: 5,0:00:00.00,0:00:10.00,Badge,,0,0,0,,شارة",
+  "Dialogue: 0,0:00:01.00,0:00:04.00,Verse,,0,0,0,,آية",
+  "",
+].join("\n");
+assert.equal(captionStyleOf(probeAss), "Verse", "the probe draws in the caption style, not the first style in the file");
+const builtProbe = buildProbeAss(probeAss);
+assert.equal(builtProbe.style, "Verse");
+assert.match(builtProbe.ass, /Dialogue: 0,0:00:00\.00,0:00:10\.00,Verse,/, "the probe dialogue carries the caption style");
+console.log("caption probe draws in the caption style: ok");
