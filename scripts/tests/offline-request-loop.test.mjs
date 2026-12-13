@@ -41,10 +41,15 @@ assert.match(register, /addEventListener\('resume'/, "app resume must re-check")
 // 3. No forced activation, and no reload the reader did not ask for.
 const installBlock = sw.slice(sw.indexOf('addEventListener("install"'), sw.indexOf('addEventListener("activate"'));
 assert.ok(installBlock.length > 0, "the install handler must exist");
-assert.doesNotMatch(
+// skipWaiting is required now, and this assertion used to forbid it. A device stuck in the loop
+// kept the old worker in control until a cold start, so the fix for the loop could not reach the
+// device it was written for. Activating on install does not reload anything by itself: the reload
+// the old assertion warned about comes from a controllerchange handler that navigates, and the
+// two assertions below still forbid that, plus section 8 pins the boundary a failed chunk reaches.
+assert.match(
   installBlock,
   /skipWaiting\(\)/,
-  "install must not skipWaiting: activating on install reloads every open tab for a deploy nobody asked for",
+  "install must skipWaiting: a stuck device has to receive the fix on the next deploy, not the next cold start",
 );
 assert.doesNotMatch(
   register,
@@ -115,4 +120,29 @@ assert.match(
   "RSC payloads belong to one deploy and must go to the network, never the cache",
 );
 
-console.log("offline loop: hourly update check, no forced reload, network-first navigations, backoff, one reminder read per app start");
+// 8. A chunk that no longer exists reaches a boundary that waits for a person, not one that
+// retries itself. skipWaiting carries one real risk today: a tab can run the previous build's
+// JavaScript under a new worker and ask for a chunk the deploy has replaced. That must end at an
+// error screen with a button, because a boundary that reloads on its own turns a single 404 into
+// the reload storm this file exists to prevent.
+const boundaries = [
+  ["the admin route error boundary", readFileSync("src/app/(ar)/admin/error.tsx", "utf8")],
+  ["the global error boundary", readFileSync("src/app/global-error.tsx", "utf8")],
+];
+for (const [name, source] of boundaries) {
+  assert.doesNotMatch(source, /location\.reload\s*\(/, `${name} must not reload the page on its own`);
+  assert.doesNotMatch(source, /location\.href\s*=/, `${name} must not navigate on its own`);
+  assert.doesNotMatch(source, /location\.assign\s*\(/, `${name} must not navigate on its own`);
+  assert.doesNotMatch(
+    source,
+    /setTimeout\s*\(/,
+    `${name} must not schedule its own retry: a chunk 404 on a timer is a reload loop`,
+  );
+  assert.match(
+    source,
+    /reset/,
+    `${name} must offer a manual reset, so a person chooses when to retry a failed chunk`,
+  );
+}
+
+console.log("offline loop: hourly update check, skipWaiting with no forced reload, network-first navigations, backoff, one reminder read per app start, chunk failures wait for a person");
