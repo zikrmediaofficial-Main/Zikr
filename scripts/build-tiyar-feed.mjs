@@ -149,6 +149,31 @@ for (const marker of MATN_MARKERS) {
  * A record is eligible only when the whole thing quotes the Prophet and fits one screen.
  */
 const CHAIN_INDICATORS = ["قال رسول الله", "أن رسول الله", "عن النبي", "قال النبي", "عن رسول الله"];
+/** Letters only, with a map back to the original index of each letter. */
+function flatten(text) {
+  let flat = "";
+  const map = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const piece = norm(text[i]);
+    flat += piece;
+    for (let k = 0; k < piece.length; k += 1) map.push(i);
+  }
+  return { flat, map };
+}
+/** Drop leading combining marks so a slice never starts on a stray diacritic. */
+function trimMarks(text) {
+  return text.replace(/^[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\s]+/, "");
+}
+/** Index in the original string where the matn begins, matched on letters so diacritics do not matter. */
+function firstIndicatorIndex(text) {
+  const { flat, map } = flatten(text);
+  let best = -1;
+  for (const indicator of CHAIN_INDICATORS) {
+    const at = flat.indexOf(norm(indicator));
+    if (at >= 0 && (best < 0 || at < best)) best = at;
+  }
+  return best < 0 ? -1 : map[best];
+}
 const chainCards = [];
 for (const row of hadiths) {
   if (chainCards.length >= 6) break;
@@ -163,11 +188,32 @@ for (const row of hadiths) {
   if (chainCards.some((c) => c.id === id)) continue;
   if (hadithCards.some((c) => c.id === `hadith-${book.slug}-${row.hadith_number}`)) continue;
   if (chainCards.some((c) => c.title === clean(book.name_ar))) continue;
+  // The card shows the matn at poster scale; the isnad stays on the card, whole, behind a
+  // disclosure. The chain is evidence, not the headline, and it is never trimmed: it is
+  // either shown in full or the record is skipped.
+  const cutAt = firstIndicatorIndex(whole);
+  if (cutAt < 0) continue;
+  // Start the headline at the Prophet's words, not at the phrase that introduces him:
+  // at poster scale "عن النبي صلى الله عليه وسلم" is chain, and the matn is the content.
+  const tail = whole.slice(cutAt, cutAt + 90);
+  const { flat: tailFlat, map: tailMap } = flatten(tail);
+  const honorific = tailFlat.indexOf(norm("وسلم"));
+  const skip = honorific >= 0 ? tailMap[honorific + 4] + 1 : 0;
+  let matn = trimMarks(whole.slice(cutAt + skip));
+  // "قال" straight after the honorific is the narrator handing over, not the words themselves.
+  const head = flatten(matn.slice(0, 12));
+  const verb = ["قالت", "قال", "يقول"].find((v) => head.flat.startsWith(norm(v)));
+  if (verb) matn = trimMarks(matn.slice(head.map[norm(verb).length - 1] + 1));
+  if (matn.length < 40) continue;
+  const isnad = whole.slice(0, whole.length - matn.length).trim();
+  if (matn.length > 190) continue;
   chainCards.push({
     id,
     kind: "hadith",
     family: "word",
     text: whole,
+    matn,
+    isnad,
     title: clean(book.name_ar),
     source: `${clean(book.name_ar)} · حديث ${row.hadith_number}`,
     sourceEn: `${clean(book.name_en ?? book.name_ar)} · hadith ${row.hadith_number}`,

@@ -9,6 +9,9 @@ export type FeedStrings = {
   keepOnYoutube: string;
   fullEpisode: string;
   readMore: string;
+  chain: string;
+  chainHint: string;
+  close: string;
   fullText: string;
   openMushaf: string;
   pickAnswer: string;
@@ -37,6 +40,9 @@ export const FEED_STRINGS: Record<FeedLocale, FeedStrings> = {
     keepOnYoutube: "كمّل على يوتيوب",
     fullEpisode: "حلقة كاملة",
     readMore: "اقرأ أكثر",
+    chain: "السند",
+    chainHint: "سلسلة الرواة كما وردت في المصدر",
+    close: "إغلاق",
     fullText: "النص كامل",
     openMushaf: "افتح المصحف",
     pickAnswer: "اختر إجابة",
@@ -63,6 +69,9 @@ export const FEED_STRINGS: Record<FeedLocale, FeedStrings> = {
     keepOnYoutube: "Continue on YouTube",
     fullEpisode: "Full episode",
     readMore: "Read more",
+    chain: "Chain",
+    chainHint: "The chain of transmission as the source records it",
+    close: "Close",
     fullText: "Full text",
     openMushaf: "Open the mushaf",
     pickAnswer: "Pick an answer",

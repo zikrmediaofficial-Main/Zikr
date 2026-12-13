@@ -31,8 +31,10 @@ export function TiyarFeed({
    * stripped before counting: they inflate Arabic length without taking up width.
    */
   const scaleOf = (item: FeedItem) => {
-    const letters = (bodyOf(item) ?? "").replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g, "").length;
-    if (letters <= 45) return "card__script--short";
+    const letters = (item.matn ?? bodyOf(item) ?? "").replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g, "").length;
+    // Latin words are longer per unit of meaning than Arabic, so the same frame holds more
+    // Arabic letters before the text has to step down.
+    if (letters <= (bodyLang(item) === "en" ? 60 : 26)) return "card__script--short";
     if (letters <= 110) return "card__script--mid";
     return "";
   };
@@ -40,6 +42,7 @@ export function TiyarFeed({
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [chainOpen, setChainOpen] = useState<string | null>(null);
   /** Cards whose media may load. Empty until a card is actually on screen. */
   const [inView, setInView] = useState<Record<string, true>>({});
 
@@ -347,7 +350,7 @@ export function TiyarFeed({
                   </div>
                 ) : (
                   <p className={`card__script ${scaleOf(item)}`} lang={bodyLang(item)}>
-                    {bodyOf(item)}
+                    {item.matn ?? bodyOf(item)}
                   </p>
                 )}
               </div>
@@ -359,6 +362,16 @@ export function TiyarFeed({
                   </span>
                   {item.kind === "teaser" && <span>{t.fullEpisode}</span>}
                   {item.kind === "question" && <span>{t.pickAnswer}</span>}
+                  {item.isnadKept && item.isnad && (
+                    <button
+                      type="button"
+                      className="card__chain-toggle"
+                      aria-expanded={chainOpen === item.id}
+                      onClick={() => setChainOpen(chainOpen === item.id ? null : item.id)}
+                    >
+                      {t.chain}
+                    </button>
+                  )}
                 </div>
                 {item.kind === "teaser" ? (
                   <a
@@ -388,6 +401,24 @@ export function TiyarFeed({
                   </a>
                 ) : null}
               </div>
+              {chainOpen === item.id && item.isnad && (
+                <div className="card__chain" role="dialog" aria-label={t.chain}>
+                  <div className="card__chain-head">
+                    <span>{t.chain}</span>
+                    <button
+                      type="button"
+                      className="card__chain-close"
+                      onClick={() => setChainOpen(null)}
+                    >
+                      {t.close}
+                    </button>
+                  </div>
+                  <p className="card__chain-hint">{t.chainHint}</p>
+                  <p className="card__chain-text" lang="ar">
+                    {item.isnad}
+                  </p>
+                </div>
+              )}
             </article>
           );
         })}

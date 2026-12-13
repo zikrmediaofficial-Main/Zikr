@@ -28,6 +28,10 @@ type Base = {
   scene?: string;
   /** True when the card shows the stored record whole, chain included. */
   isnadKept?: boolean;
+  /** The Prophet's words, shown at poster scale. */
+  matn?: string;
+  /** The chain of transmission, shown whole behind a disclosure. */
+  isnad?: string;
 };
 
 export type FeedItem =
