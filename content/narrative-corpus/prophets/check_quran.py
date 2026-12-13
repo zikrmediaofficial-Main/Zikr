@@ -30,6 +30,9 @@ RULE = ('span rule: a ﴿…﴾ quotation must be contained in the verse its own
 def announce():
     print('%s v%s | %s' % (CHECKER, VERSION, RULE))
     print('read %s' % __file__)
+    print('args: <corpus dir> <verse cache: {"surah:ayah": text}> <surah map: {"name": number}>. '
+          'The third argument must map NAME to NUMBER. Passing a number-to-name map instead '
+          'prints ~187 unknown_name and looks exactly like a broken corpus.')
 
 DIAC = re.compile(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08E1\u0640]')
 AR = re.compile(r'[\u0622-\u064A]')
