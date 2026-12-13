@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { countLabel } from "@/lib/i18n/arabic-count";
+import { LibraryPublishConfirm } from "@/features/admin/components/library-publish-confirm";
 import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 import { revalidatePath, updateTag } from 'next/cache';
 import { createAdminClient, supabaseServerAdminRequest } from '@/lib/supabase/server';
@@ -289,7 +290,7 @@ export default async function AdminLibraryPage({
       render: (item) => (
         <div className="flex flex-wrap gap-2">
           {canSetReviewStatus && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="status"/><input type="hidden" name="id" value={item.id}/><select name="review_status" defaultValue={item.review_status} className="rounded-lg border border-brand-gold/15 bg-black/30 p-1.5 text-xs"><option value="draft">مسودة</option><option value="editorial_review">مراجعة تحريرية</option><option value="scholarly_review">مراجعة علمية</option><option value="approved">معتمد</option><option value="rejected">مرفوض</option></select><button className="rounded-lg border border-brand-gold/20 px-2 py-1 text-xs">حفظ</button></form>}
-          {canPublish && !item.published && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="publish"/><input type="hidden" name="id" value={item.id}/><select required name="source_id" defaultValue={item.source_id ?? ''} className="max-w-[9rem] rounded-lg border border-brand-gold/15 bg-black/30 p-1.5 text-xs"><option value="">المصدر</option>{(sources ?? []).filter((s) => s.verified).map((s) => <option key={s.id} value={s.id}>{s.name_ar ?? s.name_en ?? "بدون اسم"}</option>)}</select><button disabled={!sourcesAvailable} className="rounded-lg border border-emerald-500/20 px-2 py-1 text-xs text-emerald-300 disabled:cursor-not-allowed disabled:opacity-40">نشر</button></form>}
+          {canPublish && !item.published && <LibraryPublishConfirm itemId={item.id} title={item.title_ar ?? item.title_en ?? "بدون عنوان"} sources={(sources ?? []).filter((s) => s.verified).map((s) => ({ id: s.id, label: s.name_ar ?? s.name_en ?? "بدون اسم" }))} action={mutate} disabled={!sourcesAvailable} disabledReason="تعذر قراءة المصادر، فلا يمكن اختيار مصدر للنشر." />}
           {canPublish && item.published && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="unpublish"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-amber-500/20 px-2 py-1 text-xs text-amber-300">إلغاء النشر</button></form>}
           {canDelete && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="delete"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-red-500/20 px-2 py-1 text-xs text-red-300">حذف</button></form>}
         </div>

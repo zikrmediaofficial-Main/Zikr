@@ -64,11 +64,18 @@ if (!Array.isArray(boxes) || boxes.length === 0) {
   process.exit(2);
 }
 
+// A capture with a modal open measures the modal. The backdrop dims everything behind it, so those
+// elements' pixels are not their own colours any more and measuring them would report failures that exist
+// only in the capture. The count left behind is printed, never dropped silently.
+const inDialog = boxes.filter((box) => box.inDialog === true);
+const measured = inDialog.length > 0 ? inDialog : boxes;
+const behindModal = boxes.length - measured.length;
+
 const results = [];
 const disabledResults = [];
 let failures = 0;
 let disabledFailures = 0;
-for (const box of boxes) {
+for (const box of measured) {
   const sample = measureBox(png, box);
   if (!sample) {
     console.error(`[contrast:admin] ${box.label}: the box falls outside the image, so it was not measured`);
@@ -113,6 +120,7 @@ function readExisting(path) {
 }
 
 const lowestDisabled = disabledResults.length ? Math.min(...disabledResults.map((r) => r.ratio)) : null;
+const behindSummary = behindModal > 0 ? `; ${behindModal} elements behind the open dialog were not measured, because the backdrop dims them` : "";
 const disabledSummary = disabledResults.length
   ? `${disabledResults.length} disabled controls measured separately, lowest ${lowestDisabled}:1 against a ${DISABLED_AT}:1 floor`
   : "no disabled controls in this capture";
@@ -148,4 +156,4 @@ if (disabledFailures > 0) {
   );
   process.exit(1);
 }
-console.log(`[contrast:admin rules v${MEASUREMENT_RULES_VERSION}] ok: ${results.length} elements on ${PAGE || "the page"} at or above ${FLOOR}:1; ${disabledSummary}`);
+console.log(`[contrast:admin rules v${MEASUREMENT_RULES_VERSION}] ok: ${results.length} elements on ${PAGE || "the page"} at or above ${FLOOR}:1; ${disabledSummary}${behindSummary}`);

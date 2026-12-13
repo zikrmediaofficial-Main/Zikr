@@ -12,10 +12,15 @@
  * result as "all elements at or above 4.5:1". Version 1 measures disabled controls and reports them as
  * their own set against their own floor. Any number produced before version 1 covers enabled elements
  * only.
+ *
+ * Version 2. A capture taken with a modal open measures the modal. The backdrop dims everything behind
+ * it, so those elements' pixels are no longer their own colours and measuring them reports failures that
+ * exist only in the capture. Boxes inside an open dialog are marked `inDialog`; when any exist, the check
+ * measures those and says how many it left behind.
  */
 
 /** Bump when the rule changes in a way that changes what a number means. */
-export const MEASUREMENT_RULES_VERSION = "1";
+export const MEASUREMENT_RULES_VERSION = "2";
 
 /** Enabled text must reach this ratio. WCAG 1.4.3 AA for normal-size text. */
 export const AA_FLOOR = 4.5;
@@ -81,6 +86,7 @@ export function collectTextBoxes() {
       w: Math.round(r.width),
       h: Math.round(r.height),
       ...(disabled ? { disabled: true } : {}),
+      ...(el.closest("dialog[open]") ? { inDialog: true } : {}),
     };
     if (box.w < 12 || box.h < 10) continue;
     if (box.x < 0 || box.y < 0 || box.x + box.w > innerWidth || box.y + box.h > innerHeight) continue;
