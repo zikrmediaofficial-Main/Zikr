@@ -1,3 +1,5 @@
+
+import { stripArabicMarks } from '@/lib/search/arabic-marks';
 import { getManualReconciliationPlatforms, hasMalformedSocialPlatformResults, normalizeSocialPlatformResults } from "./platform-availability";
 import { isSocialPlatformDeletionCurrent } from "./social-deletion-visibility";
 
@@ -55,7 +57,7 @@ export const WRITTEN_DUPLICATE_OPENING_CHARS = 1200;
 export const WRITTEN_DUPLICATE_OVERLAP = 0.6;
 
 function arabicWords(value: string): string[] {
- return (value || "").replace(/[\u064B-\u0652\u0670\u0640]/g, "").match(/[\u0600-\u06FF0-9]+/g) ?? [];
+ return stripArabicMarks(value || "").match(/[\u0600-\u06FF0-9]+/g) ?? [];
 }
 
 function shingleSet(words: string[], size: number): Set<string> {

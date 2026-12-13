@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useLanguage } from '@/components/layout/language-provider';
+import { stripArabicMarks } from '@/lib/search/arabic-marks';
 
 // The page's own copy, in both languages. Reciter names stay as they are: a name is a name.
 const copy = {
@@ -35,8 +36,7 @@ const copy = {
 
 
 function normalizeArabic(value: string): string {
-  return value
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  return stripArabicMarks(value)
     .replace(/[أإآ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه')
