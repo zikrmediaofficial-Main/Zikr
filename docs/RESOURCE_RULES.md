@@ -84,6 +84,13 @@ The gate reads `dist.unpackedSize` and the direct dependency count from the npm 
 package the pull request adds. The ceiling is 512 KB unpacked and three packages per pull request,
 both in `scripts/resource-budget.json`.
 
+The count is the install cost and the ceiling is the shipping cost, so they do not cover the same
+packages. A devDependency is installed in CI and erased at build: never installed in production and
+never bundled, which means weighing it against a ceiling about what ships measures something that
+does not ship. It is counted toward the three-package limit and printed with its weight, and it is
+not weighed against 512 KB. Until 2026-12-13 the rule weighed both, which is how a type-only
+package (`@types/three`, 1.9 MB of type declarations) came to read as a 1.9 MB shipping decision.
+
 ## 5. No unbounded query, no polling under the floor, no repeated writes where one would do
 
 **Incident.** PostgREST answers a select with no bound with up to 1,000 rows, so one forgotten
