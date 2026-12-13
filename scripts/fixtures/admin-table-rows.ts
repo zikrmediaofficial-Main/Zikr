@@ -108,3 +108,10 @@ export const mediaAssetRows = [
   { id: "m3", title: null, name: "letter-lab-tiles.svg", asset_type: "kids_sprite", media_type: "image", mime_type: "image/svg+xml", size_bytes: 28_160, rights_verified: false, verified_rights: false, metadata: { game_id: "g3" } },
   { id: "m4", title: "غلاف مقال عام عن الذكر", name: "dhikr-article-cover.jpg", asset_type: "editorial_cover", media_type: "image", mime_type: "image/jpeg", size_bytes: 204_800, rights_verified: true, verified_rights: true, metadata: { scope: "articles" } },
 ];
+
+export const kidsContentRows = [
+  { id: "k1", title_ar: "قصة النبي نوح والسفينة", title_en: "The story of Nuh and the ark", slug: "nuh-and-the-ark", type: "story", age_group: "6-8", published: true, is_active: true, created_at: "2026-12-01T08:00:00.000Z", updated_at: "2026-12-12T20:30:00.000Z", content_ar: "كان نوح عليه السلام يدعو قومه إلى عبادة الله وحده...", content_en: "Nuh called his people to worship Allah alone...", metadata: { age_appropriate: true } },
+  { id: "k2", title_ar: "دعاء دخول المسجد", title_en: "The supplication for entering the mosque", slug: "dua-entering-mosque", type: "prayer", age_group: "3-5", published: true, is_active: true, created_at: "2026-12-02T08:00:00.000Z", updated_at: "2026-12-11T15:10:00.000Z", content_ar: "اللهم افتح لي أبواب رحمتك...", content_en: null, metadata: {} },
+  { id: "k3", title_ar: "خطوات الوضوء بالترتيب", title_en: "The steps of wudu in order", slug: "wudu-steps", type: "wudu", age_group: "6-8", published: false, is_active: true, created_at: "2026-12-03T08:00:00.000Z", updated_at: "2026-12-10T11:45:00.000Z", content_ar: "ابدأ بالنية ثم غسل الكفين...", content_en: null, metadata: {} },
+  { id: "k4", title_ar: "قصة أصحاب الفيل", title_en: "The people of the elephant", slug: "people-of-the-elephant", type: "story", age_group: "9-12", published: false, is_active: false, created_at: "2026-12-04T08:00:00.000Z", updated_at: "2026-12-09T09:20:00.000Z", content_ar: "ألم تر كيف فعل ربك بأصحاب الفيل...", content_en: null, metadata: { age_appropriate: false } },
+];

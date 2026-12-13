@@ -8,7 +8,6 @@
     "src/app/(ar)/admin/omnis/database/page.tsx",
     "src/app/(ar)/admin/omnis/project/page.tsx",
     "src/app/(ar)/admin/social/social-client.tsx",
-    "src/features/admin/components/kids-content-manager.tsx",
     "src/features/admin/components/users-table.tsx"
   ],
   "cards": [
