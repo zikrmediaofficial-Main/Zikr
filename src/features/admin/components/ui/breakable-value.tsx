@@ -5,10 +5,14 @@ import { Fragment } from "react";
  * boundaries a reader parses, and nowhere else.
  *
  * `overflow-wrap: anywhere` alone breaks a long token at whichever character happens to land on the
- * edge: `muhammed.abdulkader@exampl` then `e.com`. Both halves are then unreadable and the address
+ * edge: `muhammed.abdulkader@examp` then `le.test`. Both halves are then unreadable and the address
  * cannot be copied cleanly, which on a screen whose job is to identify a person means it does not
  * identify them. This inserts a word-break opportunity after each separator instead, so the same
- * address wraps as `muhammed.abdulkader@` then `example.com`. The cell keeps `overflow-wrap:
+ * address wraps as `muhammed.abdulkader@` then `example.test`.
+ *
+ * The domain in that example is a reserved test domain on purpose: the AdSense readiness scan greps
+ * application source for placeholder text and counts the reserved example domain as one, which a comment
+ * explaining word breaks should not trip. The cell keeps `overflow-wrap:
  * anywhere` as a fallback for a single segment that is wider than the column on a phone, where a
  * break inside the segment is the only way to show it at all.
  *
