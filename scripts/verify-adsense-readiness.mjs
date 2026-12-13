@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { placeholderProblem } from "./lib/placeholder-scan.mjs";
 import { join } from 'node:path';
 
 const requiredFiles = [
@@ -56,11 +57,11 @@ for (const file of appCode) {
   const source = read(file);
   if (/<img\b/i.test(source)) fail(`Raw <img> usage found in application code: ${file}`);
   if (/@next\/next\/no-img-element/.test(source)) fail(`Image lint suppression found in application code: ${file}`);
-  // Treat hyphenated identifiers such as the Lucide icon key "list-todo"
-  // as one token; they are not TODO placeholders in user-facing source.
-  if (/(?:^|[^a-z0-9_-])(?:lorem ipsum|todo|fixme|coming soon|under construction|example\.com)(?:$|[^a-z0-9_-])/i.test(source)) {
-    fail(`Placeholder/development text found in application code: ${file}`);
-  }
+  // A message catalogue is content, not application source: it is held to the narrower
+  // rule that only forbids tokens which are never copy, so a true sentence such as
+  // "the first lesson is coming soon" is not a defect. See scripts/lib/placeholder-scan.mjs.
+  const placeholder = placeholderProblem(file, source);
+  if (placeholder) fail(placeholder);
 }
 
 const layout = read('src/components/layout/root-document.tsx');

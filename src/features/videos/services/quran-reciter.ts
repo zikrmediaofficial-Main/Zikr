@@ -195,3 +195,47 @@ export function quranReciterAttribution(reciter: QuranVideoReciter): string {
 export function quranReciterAuditTrail(reciter: QuranVideoReciter): string {
   return `${reciter.code} (${reciter.nameEn}) — ${reciter.source}`;
 }
+
+/**
+ * The reciter the Quran pipeline fetches from, as one fact in one place.
+ *
+ * The audio resolver only accepts a URL that is canonical for the configured per-ayah CDN
+ * base, so a Quran row whose content records no audio URL has that CDN's reciter on the
+ * recording by construction. That is an invariant, and the credit composer is allowed to
+ * rely on it - but only if both sides read the same source of truth. When they were written
+ * separately, the composer named Alafasy by hand and the resolver's base came from an
+ * environment variable, so widening the resolver would have left the caption naming a man
+ * who is not on the recording: the false attribution this catalogue exists to prevent.
+ *
+ * So the base URL resolves through this function, and both the resolver and the credit
+ * composer read the reciter from it. A base that is not in the verified catalogue throws
+ * rather than guessing a name, and a test widens the base to prove the credit follows it.
+ */
+export const QURAN_PIPELINE_AUDIO_BASE_URL_DEFAULT = "https://verses.quran.com/Alafasy/mp3";
+
+export function quranPipelineAudioBaseUrl(): string {
+  return process.env.QURAN_AYAH_AUDIO_BASE_URL?.trim() || QURAN_PIPELINE_AUDIO_BASE_URL_DEFAULT;
+}
+
+/** The catalogue entry whose base is the pipeline's, or null when the base is not verified. */
+export function quranPipelineAudioReciter(): QuranVideoReciter | null {
+  const base = quranPipelineAudioBaseUrl().replace(/\/$/, "");
+  return QURAN_VIDEO_RECITERS.find((reciter) => reciter.baseUrl.replace(/\/$/, "") === base) ?? null;
+}
+
+/**
+ * The Arabic name of the reciter on any Quran video whose row does not record which file it
+ * fetched. Throws when the configured CDN base is not in the verified catalogue, because a
+ * caption that names nobody is a missing credit and a caption that names the wrong man is a
+ * false one.
+ */
+export function quranPipelineReciterNameAr(): string {
+  const reciter = quranPipelineAudioReciter();
+  if (!reciter) {
+    throw new Error(
+      "Quran audio base URL is not a verified catalogue reciter: " + quranPipelineAudioBaseUrl() +
+      ". Add it to QURAN_VIDEO_RECITERS or point the base at one that is listed.",
+    );
+  }
+  return reciter.nameAr;
+}

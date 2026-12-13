@@ -1,9 +1,10 @@
 import "server-only";
 
-import { SECRET_REGISTRY, getSecretDefinition } from "@/features/admin/config/secret-registry";
-import { VAULT_KEY_ENV, encryptSecret, parseVaultKey } from "@/lib/secrets/secret-crypto";
+import { SECRET_REGISTRY, getSecretDefinition } from "@/lib/secrets/secret-registry";
+import { VAULT_KEY_ENV, encryptSecret } from "@/lib/secrets/secret-crypto";
+import { envValue } from "@/lib/secrets/env-value";
+import { resetMasterKeyCache, resolveMasterKey, vaultReady } from "@/lib/secrets/master-key";
 import {
-  envValue,
   forgetSecret,
   getSecretValue,
   readStoredSecret,
@@ -12,7 +13,7 @@ import {
   type ResolvedSecret,
 } from "@/lib/secrets/secret-resolver";
 
-export { getSecretValue, readStoredSecret, resolveSecret, vaultKeyPresent };
+export { getSecretValue, readStoredSecret, resolveSecret, vaultKeyPresent, vaultReady, resetMasterKeyCache };
 export type { ResolvedSecret };
 
 /**
@@ -24,7 +25,10 @@ export type { ResolvedSecret };
  * failure message names the variable, never its contents.
  *
  * Bootstrap: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY have to be in the
- * environment, because that is what reads this table in the first place.
+ * environment, because that is what reads this table in the first place. The
+ * master key itself does not: when ZIKR_SECRETS_KEY is absent the sealed copy in
+ * admin_vault_keys is opened with a key derived from the service-role key, so a
+ * host change does not take the vault with it.
  */
 const TABLE = "admin_secrets";
 const TEST_TIMEOUT_MS = 12_000;
@@ -49,6 +53,9 @@ export type SecretStatus = {
   required: boolean;
   testable: boolean;
   publicAtBuild: boolean;
+  bootstrap: boolean;
+  irrecoverable: boolean;
+  neverStore: boolean;
   source: "stored" | "environment" | "missing";
   updatedAt: string | null;
   lastCheckAt: string | null;
@@ -93,10 +100,11 @@ export async function listStoredSecretRows(): Promise<StoredSecretRow[]> {
 }
 
 export async function vaultEnabled(): Promise<{ enabled: boolean; reason: string | null }> {
-  if (!vaultKeyPresent()) {
+  const master = await resolveMasterKey();
+  if (!master.key) {
     return {
       enabled: false,
-      reason: `التخزين المشفر غير مفعّل: المفتاح ${VAULT_KEY_ENV} غير موجود في بيئة الاستضافة.`,
+      reason: `التخزين المشفر غير مفعّل: ${VAULT_KEY_ENV} غير موجود في بيئة الاستضافة، ولا توجد نسخة مختومة تُفتح.`,
     };
   }
   return { enabled: true, reason: null };
@@ -105,12 +113,15 @@ export async function vaultEnabled(): Promise<{ enabled: boolean; reason: string
 export async function setStoredSecret(key: string, value: string, actorId: string | null): Promise<void> {
   const definition = getSecretDefinition(key);
   if (!definition) throw new Error(`متغير غير معروف: ${key}`);
-  const keyBytes = parseVaultKey(envValue(VAULT_KEY_ENV));
-  if (!keyBytes) throw new Error(`المفتاح ${VAULT_KEY_ENV} غير موجود، فلا يمكن تشفير القيمة.`);
+  if (definition.neverStore) {
+    throw new Error(`${key} هو مفتاح الخزنة نفسه، ولا يُحفظ داخلها.`);
+  }
+  const master = await resolveMasterKey();
+  if (!master.key) throw new Error(`لا يوجد مفتاح تشفير متاح: ${master.reason ?? VAULT_KEY_ENV}`);
   const trimmed = value.trim();
   if (trimmed.length === 0) throw new Error("القيمة فارغة.");
 
-  const encrypted = await encryptSecret(trimmed, keyBytes);
+  const encrypted = await encryptSecret(trimmed, master.key);
   const response = await rest(`${TABLE}?on_conflict=key`, {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
@@ -178,6 +189,9 @@ export async function secretStatuses(): Promise<SecretStatus[]> {
       required: definition.required,
       testable: definition.testable,
       publicAtBuild: Boolean(definition.publicAtBuild),
+      bootstrap: Boolean(definition.bootstrap),
+      irrecoverable: Boolean(definition.irrecoverable),
+      neverStore: Boolean(definition.neverStore),
       source,
       updatedAt: row?.updated_at ?? null,
       lastCheckAt: row?.last_check_at ?? null,

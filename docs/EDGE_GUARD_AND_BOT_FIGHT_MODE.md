@@ -31,7 +31,11 @@ Three custom rules in the `http_request_firewall_custom` ruleset
 1. `skip` — the CI deploy smoke bypass. Fires on the header
    `x-zikr-ci-smoke` carrying the shared secret, with `action_parameters`
    `{"ruleset": "current"}`.
-2. `managed_challenge` — anything sending the scraped `Chrome/158.0.0.0` string.
+2. `block` — anything sending that exact `Chrome/158.0.0.0` string, as of
+   2026-12-12. It was a `managed_challenge` before that; the crawler fleet solved
+   challenges faster than the Worker could afford to serve them, so the action
+   became a block. Because the rule is an `eq` on the whole string it also blocks
+   our own cloud browser, which presents the same user agent.
 3. `managed_challenge` — scripted clients (`HeadlessChrome`, `node`, `python`,
    `Go-http-client`, `curl`, or no user agent) on GET, off `/api/`.
 
@@ -154,3 +158,38 @@ the runner's IP reputation, not something structural in the rules.
 Why it was not kept: allowlisting the GitHub Actions ranges would need roughly fifty
 CIDRs, and the free plan allows a handful of access rules. The rule was removed and the
 zone is back to the state it was in before the test.
+
+## Verification browsers, and the user agent they must present
+
+Written 2026-12-12, after a day when our own checks were reading the block page
+and reporting it as the site.
+
+Any browser or script that verifies the live site presents this exact string:
+
+    Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 ZikrVerify/1.0
+
+Why that shape:
+
+- It does not match rule 2's `eq` on the `Chrome/158.0.0.0` string, so it is not
+  blocked by the rule that was written for the crawler fleet. No zone rule was
+  changed to make this work, and none should be: the free plan allows five custom
+  rules and the zone is at five.
+- The trailing `ZikrVerify/1.0` token makes our own traffic identifiable in the
+  logs instead of indistinguishable from a reader.
+
+Rules for anyone writing a firewall rule or a verification client after this:
+
+1. No block rule may be written with `eq` on the `ZikrVerify/1.0` string, or on a
+   UA that carries it. A block keyed on our own marker is a block on our own
+   verification.
+2. Do not add a `skip` rule for verification traffic. The existing CI bypass
+   already skips the whole `http_request_firewall_managed` phase and
+   `http_request_sbfm` for a request carrying `x-zikr-ci-smoke`, which is wider
+   than intended; widening it further is the wrong direction.
+3. The UA override must be set where it reaches the request header. On the cloud
+   browser that is the config that carries a real UA override, not the default.
+
+Measured on 2026-12-12, against `/spiritual-ai`: the `Chrome/158.0.0.0` string
+returned the Cloudflare 403 block page, the same string with `x-zikr-ci-smoke`
+returned 200, and the same string with `Chrome/131.0.0.0` returned 200. So the
+block is the user agent alone, not the address and not the managed ruleset.

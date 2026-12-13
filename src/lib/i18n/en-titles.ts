@@ -12,6 +12,12 @@
 export type EnglishTitle = { title: string; description?: string };
 
 export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
+  // The home route names itself in Arabic and the mirror inherits it. Its English title is a
+  // phrase rather than the brand, because the root template already appends the site name.
+  "/": {
+    title: "The Quran, remembrance and learning",
+    description: "An organised Islamic platform for the Quran, dhikr, hadith and daily worship, with sources shown.",
+  },
   "/quran": {
     title: "The Holy Quran",
     description:

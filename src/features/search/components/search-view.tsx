@@ -26,6 +26,7 @@ const LABELS = {
     results: (count: number) => `${count} نتيجة`,
     noResults: (query: string) => `لا توجد نتائج لـ "${query}". جرب كلمات أخرى.`,
     tooShort: 'اكتب حرفين على الأقل للبحث.',
+    degraded: 'البحث غير متاح الآن: لم نتمكن من الوصول إلى الفهرس. أعد المحاولة بعد قليل.',
     searching: 'جارٍ البحث…',
   },
   en: {
@@ -38,6 +39,7 @@ const LABELS = {
     results: (count: number) => `${count} result${count === 1 ? '' : 's'}`,
     noResults: (query: string) => `No results for "${query}". Try different words.`,
     tooShort: 'Type at least two characters to search.',
+    degraded: 'Search is unavailable right now: we could not reach the index. Try again in a moment.',
     searching: 'Searching…',
   },
 } as const;
@@ -52,7 +54,15 @@ const LABELS = {
  * that window read as "no results and no empty state". The page now renders what the
  * query found before any JavaScript runs; this component only handles the form.
  */
-export function SearchView({ query, results }: { query: string; results: PublicSearchResult[] }) {
+export function SearchView({
+  query,
+  results,
+  degraded = false,
+}: {
+  query: string;
+  results: PublicSearchResult[];
+  degraded?: boolean;
+}) {
   const { isEnglish } = useLanguage();
   const router = useRouter();
   const pathname = usePathname() ?? '/search';
@@ -128,16 +138,21 @@ export function SearchView({ query, results }: { query: string; results: PublicS
 
       {searched && results.length === 0 && (
         <Card className="text-center p-8 space-y-2">
-          <p className="text-brand-cream/60">{copy.noResults(trimmedQuery)}</p>
+          <p className="text-brand-cream/60">{degraded ? copy.degraded : copy.noResults(trimmedQuery)}</p>
         </Card>
       )}
 
       {results.length > 0 && (
         <section className="space-y-4" aria-live="polite">
           <p className="text-sm font-bold text-brand-cream/70">{copy.results(results.length)}</p>
-          <div className="grid gap-3">
+          {/* grid-cols-1 compiles to repeat(1, minmax(0,1fr)). Without it the implicit auto
+              track resolves to max-content and grows to the one-line width of the longest title
+              in the result set, which pushed the cards past a 390px viewport and cut the hadith
+              text at both edges. The truncate inside cannot help: the anchor was never given a
+              bounded width. */}
+          <div className="grid grid-cols-1 gap-3">
             {results.map((result) => (
-              <Link key={`${result.type}-${result.id}`} href={result.href}>
+              <Link key={`${result.type}-${result.id}`} href={result.href} className="min-w-0">
                 <Card className="p-5 flex items-center gap-4 hover:border-brand-gold/50 cursor-pointer transition-all">
                   <Badge variant="outline" className="shrink-0 border-brand-gold/60 bg-brand-gold/15 text-xs text-brand-gold">
                     {result.labelAr}

@@ -362,13 +362,18 @@ if (!socialPublishingService.includes("shouldRetryPublishedVideoCleanup(item.met
     !cleanupPolicy.includes("metadata.videoCleanupPending === true")) {
   failures.push("published-video cleanup must skip rows already deferred and retry only missing or explicitly pending cleanup metadata");
 }
+// A generator finishing is a reason to publish: there is a new item. The Quality Gate used to
+// be in this list as a fallback for scheduled ticks dropped during a merge train, and measured on
+// 2026-12-13 it started 389 publisher runs and cost 249 minutes in three days, one run per merge
+// for a queue that holds one row at a time. Dropped ticks are the scheduler watchdog's job. So the
+// guard keeps the generators required, forbids the gate, and says why, instead of being deleted.
 if (!socialWorkflow.includes("workflow_run:") ||
     !socialWorkflow.includes('"ZIKR Autonomous AI Video Worker"') ||
     !socialWorkflow.includes('"ZIKR Internal Site Content Generator"') ||
-    !socialWorkflow.includes('"ZIKR Quality Gate"') ||
+    socialWorkflow.includes('"ZIKR Quality Gate"') ||
     !socialWorkflow.includes("github.event.workflow_run.conclusion == 'success'") ||
     !socialWorkflow.includes("workflow_dispatch:")) {
-  failures.push("social publisher must run after successful video or written-content generation and support explicit manual dispatch");
+  failures.push("social publisher must run after successful video or written-content generation, must not run once per finished Quality Gate (389 runs and 249 minutes in three days; a gate finishing is not a reason to publish), and must support explicit manual dispatch");
 }
 if (!socialWorkflow.includes("\n  schedule:") ||
     !socialWorkflow.includes('cron: "7,22,37,52 * * * *"') ||

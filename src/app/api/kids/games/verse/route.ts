@@ -3,6 +3,8 @@ import { getAyahFromDb } from "@/features/quran/services/quran-server";
 import { normalizeDifficulty } from "@/lib/games/registry";
 import { getVersePuzzleReference } from "@/lib/games/verse-puzzle";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: NextRequest) {
   const difficulty = normalizeDifficulty(
     request.nextUrl.searchParams.get("difficulty"),

@@ -5,8 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
-import LaylProgramPanel from "@/features/admin/video-studio/components/layl-program-panel";
-import AdvancedVideoGenerators from "@/features/admin/video-studio/components/advanced-video-generators";
 import QuranVersePicker, {
   type QuranVerseSelection,
 } from "@/features/admin/video-studio/components/quran-verse-picker";
@@ -2408,23 +2406,6 @@ export default function AdminVideoStudioClient({
           </div>
         </details>
 
-        <details
-          className="rounded-2xl border px-4 py-3"
-          style={{ ...panelStyle, background: "transparent" }}
-        >
-          <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
-            <span className="text-sm font-bold" style={{ color: "var(--s-accent-strong)" }}>
-              أدوات متقدمة — مولّدات إضافية وبرنامج «ليل»
-            </span>
-            <span className="text-[11px]" style={{ color: "var(--s-ink-faint)" }}>
-              لا تدخل في الخطوات الست أعلاه
-            </span>
-          </summary>
-          <div className="mt-3 space-y-4">
-            <LaylProgramPanel />
-            <AdvancedVideoGenerators />
-          </div>
-        </details>
 
         <section
           className="rounded-2xl border px-4 py-4"

@@ -3,6 +3,8 @@ import { MAX_REQUEST_BODY_BYTES, readBoundedJsonBody } from "@/lib/request/bound
 import { requireSupabaseAuth } from "@/lib/supabase/guard";
 import { NextRequest, NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(request: NextRequest) {
   const unavailable = requireSupabaseAuth();
   if (unavailable) return unavailable;

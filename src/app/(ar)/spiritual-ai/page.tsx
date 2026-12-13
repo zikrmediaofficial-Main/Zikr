@@ -1,6 +1,7 @@
 'use client';
 
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import Image from 'next/image';
 import { Container } from '@/components/ui/container';
 import { Button } from '@/components/ui/button';
 import { OutsideReferenceCard } from '@/features/spiritual-ai/outside-reference-card';
@@ -298,9 +299,19 @@ export default function SpiritualAIPage() {
       {/* ── Header ── */}
       <div className="border-b border-brand-gold/20 bg-black/40 backdrop-blur-sm sticky top-0 z-10">
         <Container className="py-4 flex items-center gap-4">
-          <div className="w-10 h-10 rounded-full bg-brand-gold/20 border border-brand-gold/40 flex items-center justify-center text-brand-gold font-bold text-lg select-none">
-            {copy.avatarLetter}
-          </div>
+          {/* He is the counterpart, so he is present at the head of the conversation
+              rather than drawn above it: avatar scale, on the same cream disc the
+              section bands use, and the same likeness as everywhere else. */}
+          <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-[#FBF7EF] ring-2 ring-brand-gold/40">
+            <Image
+              src="/video/shows/layl/avatar-512.png"
+              alt={locale === 'en' ? 'Layl, the companion' : 'ليل، الرفيق الروحي'}
+              width={512}
+              height={512}
+              sizes="44px"
+              className="h-full w-full object-cover object-bottom"
+            />
+          </span>
           <div>
             <h1 className="text-lg font-bold text-brand-gold">{copy.title}</h1>
             <p className="text-xs text-brand-cream/50">{copy.subtitle}</p>

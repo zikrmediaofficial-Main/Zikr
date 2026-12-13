@@ -6,7 +6,7 @@ import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/f
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
 import { aggregateHookStyleStats, chooseHookStyle, isHookExperimentEnabled, type HookExperimentInsightRow, type HookExperimentQueueRow, type HookExperimentRequestRow } from "../../src/features/videos/services/hook-experiment";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -16,7 +16,7 @@ import {
   supabaseServerAdminRequest,
 } from "../../src/lib/supabase/admin-rest";
 import { canonicalPublicOrigin } from "../../src/lib/site";
-import { buildVerseCaption, parseVerseTitle } from "../../src/features/social/services/verse-caption";
+import { buildVerseCaption, parseVerseTitle, verseCaptionCredit } from "../../src/features/social/services/verse-caption";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 import { hasSuspiciousReligiousAttribution } from "../../src/features/videos/services/religious-attribution-guard";
 import { containsKidsPersonalDataSolicitation } from "../../src/features/social/services/written-content";
@@ -34,7 +34,7 @@ import { buildVideoSocialQueueUpdateFilter } from "../../src/features/social/ser
 import { resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
-import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
+import { pickNextQuranReciter, quranAyahAudioUrl, quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
@@ -81,6 +81,10 @@ import {
   aiTafsirWordingPromptLine,
 } from "../../src/features/videos/providers/ai-visual-policy";
 import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
+import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
+import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
+import { PNG } from "pngjs";
+import { assertCaptionRendersArabic, assertEndCardHasText, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -1083,6 +1087,20 @@ function makeAss(
     "Dialogue: 7," + assTimestamp(Math.max(0.8, duration - 3.2)) + "," + assTimestamp(duration) +
     ",CTA,,0,0,0,,{\\fad(220,300)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.92) + ")}" + assEscape(audienceCta(category, audience, openingSeed)),
   );
+  // The end card. A published video is content shared outside the app, so the attribution has
+  // to travel with it: Quran Foundation's terms accept the video itself, its caption, its
+  // description or its credits, and the description is collapsed on a phone. The sentence is
+  // the one Connected Apps v1.1 prescribes, word for word, and the reciter is the separate
+  // credit §3.1 asks for. Only Quran content carries it.
+  if (category === "quran") {
+    const endCardCredit = assEscape(
+      "Quran data provided by Quran Foundation",
+    );
+    events.push(
+      "Dialogue: 8," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
+      ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.975) + ")}" + endCardCredit,
+    );
+  }
   return [
     "[Script Info]",
     "ScriptType: v4.00+",
@@ -1102,6 +1120,9 @@ function makeAss(
     "Style: Reflection," + baseFont + "," + reflectionSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7407110E,0,0,0,0,100,100,0,0,1,2,1,5,85,85,300,1",
     "Style: Brand," + baseFont + "," + brandSize + ",&H00E8D8B4,&H00000000,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,9,55,55,60,1",
     "Style: CTA," + baseFont + "," + (composition.isVertical ? 27 : 22) + "," + composition.accentAss + ",&H00000000,&H00101513,&H7A07110E,1,0,0,0,100,100,0,0,1,2,1,2,70,70,95,1",
+    // Small, quiet, and legible on a phone: the attribution is an obligation, not a design
+    // element, so it sits at the very bottom edge in the source style's warm grey.
+    "Style: EndCard," + baseFont + "," + (composition.isVertical ? 20 : 18) + ",&H00FFFFFF,&H00000000,&H00101513,&H96000000,0,0,0,0,100,100,0,0,3,2,0,2,50,50,44,1",
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -2483,6 +2504,40 @@ async function assertPlayableOutput(outputPath: string, expectedWidth: number, e
   return duration;
 }
 
+/**
+ * Score the end card of the finished master, not the poster.
+ *
+ * The poster is frame 0, and the three unreadable masters were unreadable at 24.7
+ * seconds: every check that looked at the poster was green. This extracts the frame
+ * the end card occupies and requires text that is not boxes.
+ */
+async function assertEndCardReadable(
+  videoPath: string,
+  assPath: string,
+  durationSeconds: number,
+  width: number,
+  height: number,
+  temp: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const ass = await readFile(assPath, "utf8");
+  const start = endCardTime(ass);
+  const at = start === null ? Math.max(0.1, durationSeconds - 0.6) : Math.min(start + 0.2, Math.max(0.1, durationSeconds - 0.2));
+  const rawPath = path.join(temp, "end-card.gray");
+  await execFileAsync(
+    "ffmpeg",
+    ["-v", "error", "-y", "-ss", at.toFixed(2), "-i", videoPath, "-frames:v", "1",
+     "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
+    { maxBuffer: 8 * 1024 * 1024, signal },
+  );
+  const bytes = new Uint8Array(await readFile(rawPath));
+  const expected = width * height;
+  if (bytes.length < expected) {
+    throw new Error("end card frame at " + at.toFixed(1) + "s came back short: " + bytes.length + " of " + expected + " bytes.");
+  }
+  assertEndCardHasText({ width, height, gray: bytes.subarray(0, expected) }, at);
+}
+
 async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
   const { stderr } = await execFileAsync("ffmpeg", [
     "-hide_banner", "-i", pathname, "-vn", "-af", "volumedetect", "-f", "null", "-",
@@ -2641,6 +2696,17 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
  * need a font with the Uthmani glyphs; libass is given that directory and still
  * finds the system fonts through fontconfig, so the non-Quran captions keep Noto.
  */
+/**
+ * The fonts directory for this render, after proving the family the captions ask
+ * for is actually in it. A missing font is a render that would otherwise burn
+ * notdef boxes into every caption and still exit 0.
+ */
+function captionFontDirFor(family: string): string {
+  const dir = resolveCaptionFontDir();
+  assertCaptionFontAvailable(family, dir);
+  return dir;
+}
+
 function resolveCaptionFontDir(): string {
   const vendored = path.join(process.cwd(), "public", "fonts");
   return existsSync(vendored) ? vendored : "/usr/share/fonts/truetype/noto";
@@ -3077,6 +3143,38 @@ const assPath = temp + "/captions.ass";
       "utf8",
     );
 
+    // Prove a glyph actually reaches the frame before the encode spends minutes on
+    // it. Every check above this line reads a shape: the family is vendored, the
+    // file exists, the filter has a fontsdir. Three videos shipped with notdef
+    // boxes while all of those were true, so the probe renders one frame with this
+    // composition's own styles and reads the pixels.
+    {
+      const probeFontDir = captionFontDirFor(composition.fontFamily);
+      const probe = await probeCaptionRendering({
+        assSource: await readFile(assPath, "utf8"),
+        fontDir: probeFontDir,
+        width,
+        height,
+        writeProbe: (ass: string) => {
+          const probePath = path.join(temp, "caption-probe.ass");
+          writeFileSync(probePath, ass, "utf8");
+          return probePath;
+        },
+        run: async ({ assPath: probePath, fontDir, width: probeWidth, height: probeHeight }) => {
+          const rawPath = path.join(temp, "caption-probe.gray");
+          await execFileAsync(
+            "ffmpeg",
+            ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=" + probeWidth + "x" + probeHeight + ":d=0.1",
+             "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir, "-frames:v", "1",
+             "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
+            { maxBuffer: 8 * 1024 * 1024, signal },
+          );
+          return new Uint8Array(await readFile(rawPath));
+        },
+      });
+      assertCaptionRendersArabic(probe, probeFontDir);
+    }
+
     const fadeOutStart = Math.max(0, duration - 0.8);
     const motionFilters = motion === "fade"
       ? ["fade=t=in:st=0:d=0.7", "fade=t=out:st=" + fadeOutStart.toFixed(2) + ":d=0.8"]
@@ -3111,7 +3209,7 @@ const assPath = temp + "/captions.ass";
       "unsharp=5:5:0.25:5:5:0.0",
       "vignette=PI/5",
       ...motionFilters,
-      "subtitles=" + assPath + ":fontsdir=" + resolveCaptionFontDir(),
+      "subtitles=" + assPath + ":fontsdir=" + captionFontDirFor(composition.fontFamily),
       "format=yuv420p",
     ].join(",");
     // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage
@@ -3144,6 +3242,7 @@ const assPath = temp + "/captions.ass";
     await execFileAsync("ffmpeg", args, { maxBuffer: 4 * 1024 * 1024, signal });
     const renderedDurationSeconds = await assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal);
     await assertAudibleAudio(outputPath, signal);
+    await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
     throwIfVideoLeaseAborted(signal);
     const renderDurationMs = Date.now() - renderStartedAt;
 
@@ -3517,7 +3616,20 @@ export function buildAutomatedVideoQaChecklist(
   };
 }
 
-export const QURAN_FOUNDATION_CREDIT_LINE = "النص والتلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: مشاري راشد العفاسي.";
+/**
+ * The credit that travels with a Quran video, built from the reciter the row was rendered
+ * with.
+ *
+ * This used to name مشاري راشد العفاسي on every Quran video regardless of which reciter the
+ * audio URL named. That is a false attribution rather than a missing credit, and a viewer
+ * cannot detect it: the row carries the reciter, so the caption can carry the right one.
+ *
+ * The wording is the one the terms prescribe - "Quran data provided by Quran Foundation." -
+ * plus the separate reciter credit §3.1 asks for ("Credit Quran Foundation and the reciter").
+ */
+export function quranFoundationCreditLine(reciterNameAr?: string | null): string {
+  return verseCaptionCredit(reciterNameAr);
+}
 
 function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: string) {
   const content = request.content ?? {};
@@ -3581,7 +3693,24 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
     callToAction[request.category] ?? callToAction.other,
     visualDisclosure,
     tags[request.category] ?? tags.other,
-    request.category === "quran" ? QURAN_FOUNDATION_CREDIT_LINE : "",
+    request.category === "quran"
+      ? quranFoundationCreditLine(
+          // The reciter the audio actually names, when the row recorded it. A row that did not
+          // record it has the pipeline's CDN reciter on the recording by construction, because
+          // the resolver only accepts a URL canonical for that base - so the credit comes from
+          // the same catalogue the resolver reads rather than from a name written here by hand.
+          // In order of evidence: the code recorded at fetch time; then the code the row's own
+          // audio URL names, which is what 24 rows on production have and nothing was reading;
+          // then the pipeline's catalogue reciter, which is the invariant for a row with no URL.
+          quranReciterArabicNameForCode(
+            typeof request.content.reciterAudioCode === "string" && request.content.reciterAudioCode.trim()
+              ? request.content.reciterAudioCode
+              : reciterCodeFromAudioUrl(
+                  typeof request.content.audioUrl === "string" ? request.content.audioUrl : null,
+                ) ?? quranPipelineAudioReciter()?.code ?? null,
+          ) ?? quranPipelineReciterNameAr(),
+        )
+      : "",
     sourceDisclosureLine,
     linkLine,
   ].filter((value, index, values): value is string =>
@@ -3957,6 +4086,52 @@ async function findSocialQueueByAutomationKey(key: string, signal?: AbortSignal)
   return rows?.[0] ?? null;
 }
 
+/**
+ * A caption that renders as empty boxes must not reach a publish queue.
+ *
+ * The font fix stops a render that asks for a family the fonts directory does not have, but it
+ * cannot see the case where the family is present and the *substitution* already happened: three
+ * videos shipped with notdef boxes while every render exited 0. So the publish decision reads a
+ * frame and asks the poster gate, which is a pure function over a grayscale buffer.
+ *
+ * This runs at the point the row would be queued, not in CI, so a bad render stops here rather
+ * than being caught after it has gone out. A failure is recorded on the row with the numbers that
+ * caused it, because "tofu" without the score is a verdict nobody can check.
+ */
+async function assertCaptionsRenderAsText(videoUrl: string, signal?: AbortSignal): Promise<void> {
+  const framePath = path.join(tmpdir(), `caption-gate-${process.pid}-${Date.now()}.png`);
+  try {
+    await execFileAsync("ffmpeg", [
+      "-y", "-loglevel", "error",
+      "-ss", "3",
+      "-i", videoUrl,
+      "-frames:v", "1",
+      "-vf", "scale=iw:ih",
+      framePath,
+    ], { signal, timeout: 60_000 });
+    const png = PNG.sync.read(await readFile(framePath));
+    const gray = new Uint8Array(png.width * png.height);
+    for (let index = 0; index < gray.length; index += 1) {
+      const offset = index * 4;
+      const r = png.data[offset] ?? 0;
+      const g = png.data[offset + 1] ?? 0;
+      const b = png.data[offset + 2] ?? 0;
+      // Rec. 601 luma, which is what the gate was calibrated on.
+      gray[index] = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+    }
+    const report = scorePosterGlyphs({ width: png.width, height: png.height, gray });
+    if (report.tofu) {
+      throw new Error(
+        "Caption glyph gate: the rendered frame draws substituted boxes rather than letters " +
+        `(boxRow ${report.boxRow}, lineShare ${report.lineShare.toFixed(2)}, boxGlyphs ${report.boxGlyphs}). ` +
+        "Nothing was queued for publishing.",
+      );
+    }
+  } finally {
+    await rm(framePath, { force: true }).catch(() => {});
+  }
+}
+
 async function queueSocialItems(request: GeneratedRequest, videoUrl: string, signal?: AbortSignal): Promise<"queued" | "not_required"> {
   const adminRequest = <T>(path: string, init?: RequestInit) => {
     throwIfVideoLeaseAborted(signal);
@@ -3992,6 +4167,9 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     console.log(`[template-video] Social publishing skipped for test request ${request.id}`);
     return "not_required";
   }
+  // Before anything is queued: does the frame actually draw text? A render whose caption font was
+  // substituted draws boxes and exits 0, so this is the only place the mistake can still be stopped.
+  await assertCaptionsRenderAsText(videoUrl, signal);
   // Social must publish the media the public catalog actually shows. A request
   // rendered twice (retry or duplicate/purge recovery) mints a new Cloudinary
   // master while the already-published catalog row keeps the first one, and the
@@ -4030,10 +4208,17 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     ? await getOptionalFacebookPageCredentials()
     : null;
   throwIfVideoLeaseAborted(signal);
+  // A row that reaches one platform says why in its own metadata. Without this the
+  // claim-time default would expand it back to both and publish to a surface the
+  // operator had deliberately left out.
+  let facebookSkipReason: string | null = null;
   if (!shouldTargetFacebookVideo(content.aiProvider)) {
+    facebookSkipReason = "owner decision: template renders are not sent to Facebook";
     console.info(`[template-video] Facebook skipped for ${request.id}: template renders are not sent to Facebook (owner decision).`);
   } else if (facebookCredentials?.isEnabled && facebookCredentials.pageId && facebookCredentials.accessToken) {
     targets.push(content.videoFormat === "horizontal" ? "facebook" : "facebook_reels");
+  } else {
+    facebookSkipReason = "no enabled Facebook Page credential is stored, so the row carries YouTube only until the channel is configured";
   }
   if (!targets.length) return "not_required";
 
@@ -4094,6 +4279,9 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
       publicPath,
       videoFormat: content.videoFormat === "horizontal" ? "horizontal" : "vertical",
       sourceUrl: contentSourceUrl(request),
+      ...(queueTargets.some((platform) => platform.startsWith("facebook")) || !facebookSkipReason
+        ? {}
+        : { singlePlatformReason: facebookSkipReason }),
       authBlocked: false,
       attempts: 0,
       maxAttempts: 5,
@@ -4304,6 +4492,10 @@ export async function recoverPendingVideoSocialQueueEnqueues(
       socialQueueEnqueueAttemptedAt: claimNow,
       socialQueueEnqueueLastError: null,
     };
+    // The handoff is the other writer on these rows, so it gets the same instrument as the claim:
+    // a slow one is a warning that contention has arrived, and it is the writer that will grow as
+    // more videos are published per hour.
+    const handoffStartedAt = Date.now();
     const claimedRows = await supabaseServerAdminRequest<Array<{
       id: string;
       updated_at: string | null;
@@ -4313,9 +4505,16 @@ export async function recoverPendingVideoSocialQueueEnqueues(
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        retryable: true,
+        retries: 0,
+        timeoutMs: 8000,
         body: JSON.stringify({ status: "processing", content: claimContent, updated_at: buildNextRowVersionUpdatedAt(request.updated_at ?? null) }),
       },
     );
+    const handoffMs = Date.now() - handoffStartedAt;
+    if (handoffMs > CLAIM_SLOW_MS) {
+      console.warn(`[template-video] Slow publish handoff for ${request.id}: ${handoffMs} ms (threshold ${CLAIM_SLOW_MS} ms).`);
+    }
     const claimed = claimedRows?.[0];
     if (!claimed?.id) continue;
     let leaseUpdatedAt = claimed.updated_at?.trim();
@@ -4498,6 +4697,64 @@ export async function revalidateLegacyRendersWithP08(
   return { checked, passed, requeued, failed };
 }
 
+
+/** A claim slower than this is worth a warning: it means the row was contended, not that the plan is bad. */
+const CLAIM_SLOW_MS = 1500;
+const CLAIM_ATTEMPTS = 3;
+
+/**
+ * Claims one queue row, retrying the PATCH on a transient failure.
+ *
+ * The retry exists because the failure that cost Dec 11 two videos was a single statement timeout
+ * on this statement. The claim is lease-guarded by id, status and row version, so a repeat cannot
+ * double-claim: it either wins the same row or finds nothing and the caller moves on.
+ */
+export function isTransientClaimError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  const name = error instanceof Error ? error.name : "";
+  if (name === "AbortError" || name === "TimeoutError") return true;
+  return /57014|statement timeout|50[0234]|ECONNRESET|fetch failed/i.test(message);
+}
+
+async function claimVideoRequestRow(
+  claimFilter: string,
+  nextUpdatedAt: string,
+): Promise<Array<{ id: string; updated_at: string | null }> | undefined> {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= CLAIM_ATTEMPTS; attempt += 1) {
+    try {
+      return await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
+        `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          // Safe to repeat: the filter pins the row version, so a second attempt cannot double-claim.
+          retryable: true,
+          retries: 0,
+          timeoutMs: 8000,
+          body: JSON.stringify({
+            status: "processing",
+            error_message: null,
+            error_details: null,
+            updated_at: nextUpdatedAt,
+          }),
+        },
+      );
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      const transient = isTransientClaimError(error);
+      console.warn(`[template-video] Claim attempt ${attempt}/${CLAIM_ATTEMPTS} failed: ${message.slice(0, 240)}`);
+      if (!transient || attempt === CLAIM_ATTEMPTS) break;
+      await new Promise((resolve) => setTimeout(resolve, 300 * attempt + Math.floor(Math.random() * 250)));
+    }
+  }
+  // Loud, and on the run rather than in a log nobody reads: the annotation shows on the workflow
+  // summary, and the throw stops the batch so it cannot keep claiming rows it may not be able to hold.
+  console.log(`::error::[template-video] Queue claim failed after ${CLAIM_ATTEMPTS} attempt(s): ${lastError instanceof Error ? lastError.message.slice(0, 400) : String(lastError)}`);
+  throw new Error(`Video queue claim failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+}
+
 export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?: number) {
   if (engineConfig().dryRun) {
     console.log(`[template-video] dry-run enabled; no video generation, upload, or publishing will occur (limit=${limit}).`);
@@ -4592,19 +4849,17 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     const claimNow = new Date().toISOString();
     const claimFilter = buildVideoRequestClaimFilter(request, claimNow);
     if (!claimFilter) continue;
-    const claimed = await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
-      `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at`,
-      {
-        method: "PATCH",
-        headers: { Prefer: "return=representation" },
-        body: JSON.stringify({
-          status: "processing",
-          error_message: null,
-          error_details: null,
-          updated_at: buildNextRowVersionUpdatedAt(request.updated_at ?? null),
-        }),
-      },
-    );
+    // The claim is the one write the whole run depends on, and it used to be a single attempt: one
+    // 57014 (a statement timeout while another writer held the row) took the run down and left the
+    // request in limbo for the stale window. The filter carries the id, the status and the row
+    // version, so repeating it is safe: the second attempt either claims the same row or matches
+    // nothing, and a lost claim is visible rather than silent.
+    const claimStartedAt = Date.now();
+    const claimed = await claimVideoRequestRow(claimFilter, buildNextRowVersionUpdatedAt(request.updated_at ?? null));
+    const claimMs = Date.now() - claimStartedAt;
+    if (claimMs > CLAIM_SLOW_MS) {
+      console.warn(`[template-video] Slow claim for ${request.id}: ${claimMs} ms (threshold ${CLAIM_SLOW_MS} ms).`);
+    }
     if (!claimed?.[0]) continue;
     const claimUpdatedAt = claimed[0].updated_at?.trim();
     if (!claimUpdatedAt) throw new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);

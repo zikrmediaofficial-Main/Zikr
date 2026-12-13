@@ -1,5 +1,6 @@
 'use client';
 
+import { ListeningLinks } from "@/components/layout/listening-links";
 import { useEffect, useState } from 'react';
 import { getQuranReciters } from '@/features/quran/services/quran-client';
 import type { Reciter } from '@/features/quran/types/quran';
@@ -17,9 +18,9 @@ const copy = {
     intro:
       'استمع لأشهر القراء والمقرئين المعروفين بجودة قراءتهم للقرآن الكريم. هذه صفحة استماع تفاعلية وليست صفحة محتوى تحريري.',
     searchPlaceholder: 'ابحث عن قارئ...',
-    listen: '{text.listen}',
-    loading: '{text.loading}',
-    empty: '{text.empty}',
+    listen: 'استمع إلى التلاوات',
+    loading: 'جارٍ تحميل القراء…',
+    empty: 'لا توجد نتائج مطابقة.',
   },
   en: {
     heading: 'Reciters',
@@ -72,6 +73,7 @@ export default function RecitersPage() {
 
   return (
     <Container className="py-12 space-y-10">
+      <ListeningLinks current="/reciters" />
       <section className="text-center space-y-4">
         <h1 className="text-4xl font-bold text-brand-gold">{text.heading}</h1>
         <p className="max-w-2xl mx-auto text-lg leading-8 arabic-muted">

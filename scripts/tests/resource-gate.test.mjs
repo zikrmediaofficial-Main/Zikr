@@ -123,6 +123,53 @@ const expensive = routeDeclarationFindings(
 assert.equal(expensive.length, 2);
 assert.equal(expensive[0].rule, "route/cost-over-budget");
 
+// 9. A pre-rendered route is asset-layer traffic, so the invocation ceiling does not describe it.
+// The declaration is still required: the number stays in the file and in the diff.
+const preRendered = routeDeclarationFindings(
+  "src/app/(feed)/tiyar/page.tsx",
+  [
+    "// resource-gate: cost requests=13 bytes=269721",
+    'export const dynamic = "force-static";',
+    "export default function Page() { return null; }",
+  ].join("\n"),
+);
+assert.equal(preRendered.length, 0, "a force-static route inside no ceiling is not over budget");
+const preRenderedUndeclared = routeDeclarationFindings(
+  "src/app/(feed)/other/page.tsx",
+  ['export const dynamic = "force-static";'].join("\n"),
+);
+assert.deepEqual(
+  preRenderedUndeclared.map((f) => f.rule),
+  ["route/undeclared-cost"],
+  "being pre-rendered excuses the ceiling, never the declaration",
+);
+
+// 10. The escape hatch at the top of the gate was documented and unreachable for route findings
+// until 2026-12-13. It works now, and only when it names a bound.
+const hatchWithReason = routeDeclarationFindings(
+  "src/app/(ar)/hatched/page.tsx",
+  [
+    "// resource-gate: cost requests=9 bytes=900000",
+    "// resource-gate: bounded the feed JSON is fixed at build time and the document is served from assets",
+    "export const revalidate = 60;",
+  ].join("\n"),
+);
+assert.equal(hatchWithReason.length, 0, "the hatch exempts the ceiling when it names a bound");
+const hatchWithoutReason = routeDeclarationFindings(
+  "src/app/(ar)/hatched2/page.tsx",
+  ["// resource-gate: cost requests=9 bytes=900000", "// resource-gate: bounded", "export const revalidate = 60;"].join("\n"),
+);
+assert.equal(hatchWithoutReason.length, 2, "a hatch with no bound exempts nothing");
+const hatchDoesNotExcuseDeclaration = routeDeclarationFindings(
+  "src/app/(ar)/hatched3/page.tsx",
+  ["// resource-gate: bounded the feed JSON is fixed at build time", "export const revalidate = 60;"].join("\n"),
+);
+assert.deepEqual(
+  hatchDoesNotExcuseDeclaration.map((f) => f.rule),
+  ["route/undeclared-cost"],
+  "the hatch cannot stand in for the declaration",
+);
+
 console.log("resource gate: 4 code rules and 2 route declarations catch their shape and pass the bounded form");
 
 // 7. A markdown file cannot break a code rule, and the rules doc has to be able to quote the

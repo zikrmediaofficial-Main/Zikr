@@ -173,6 +173,12 @@ const letterLab = readFileSync("src/features/kids/components/games/kids-letter-l
 assert.ok(!letterLab.includes("Choose the letter you hear and see."), "Letter Lab must not promise audio input when it has no audio prompt");
 assert.ok(!letterLab.includes("Listen and try again."), "Letter Lab retry feedback must not imply unavailable audio");
 assert.ok(!letterLab.includes("Say the letter aloud, then choose the matching card."), "Letter Lab must not imply speaking is detected or required");
+// The same promise was made in two other places a parent reads: the catalogue
+// artwork caption and the pre-game briefing. The rule covers every file, not one.
+const letterArt = readFileSync("src/features/kids/components/games/kids-game-art.tsx", "utf8");
+const letterGuide = readFileSync("src/lib/games/game-instructions.ts", "utf8");
+assert.ok(!/LOOK • SAY • MATCH|انطق • طابق/.test(letterArt), "Letter Lab catalogue artwork must not promise pronunciation");
+assert.ok(!letterGuide.includes("Say the letter aloud.") && !letterGuide.includes("انطق الحرف بصوتك."), "Letter Lab briefing must not instruct a child to speak when nothing listens");
 assert.ok(letterLab.includes("Choose the matching Arabic letter."), "Letter Lab instruction must match visual gameplay");
 assert.ok(letterLab.includes("The letter appears for a moment. Watch it, then find it among the cards."), "Letter Lab must describe the actual visual interaction: a brief reveal, then a recall choice");
 assert.ok(letterLab.includes("Hidden. Choose it from memory."), "Letter Lab must say plainly that the letter is hidden rather than leave the child guessing");

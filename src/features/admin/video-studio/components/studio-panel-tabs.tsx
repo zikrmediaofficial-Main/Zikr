@@ -34,7 +34,12 @@ export default function StudioPanelTabs({
       <div
         role="tablist"
         aria-label="لوحات استوديو الفيديو"
-        className="flex flex-wrap gap-2 rounded-2xl border border-brand-gold/10 bg-black/20 p-2"
+        // One row, never two. Measured at 1280 with the admin sidebar open: the row
+        // gets 934px and twelve tabs need 1,161px, so wrapping was putting eight on
+        // the first line and four on the second, which reads as a second, lesser row
+        // of options. The row is already the full width of its card, so the honest
+        // answer is one scrolling row rather than smaller type nobody can read.
+        className="studio-tab-scroll flex flex-nowrap items-center gap-2 overflow-x-auto rounded-2xl border border-brand-gold/10 bg-black/20 p-2"
       >
         {tabs.map((tab) => {
           const selected = tab.id === active;
@@ -47,7 +52,7 @@ export default function StudioPanelTabs({
               aria-selected={selected}
               aria-controls={`studio-panel-${tab.id}`}
               onClick={() => setActive(tab.id)}
-              className={`rounded-xl border px-3 py-2 text-sm transition sm:px-4 ${
+              className={`shrink-0 whitespace-nowrap rounded-xl border px-3 py-2 text-sm transition sm:px-4 ${
                 selected
                   ? "border-brand-gold/40 bg-brand-gold/15 font-bold text-brand-gold"
                   : "border-brand-gold/10 text-brand-cream/60 hover:border-brand-gold/25 hover:text-brand-gold"

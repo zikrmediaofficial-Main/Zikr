@@ -28,6 +28,15 @@ export type TikTokConnection = {
   connectedAt: string | null;
   grantedScopes: string[];
   missingScopes: string[];
+  /**
+   * Whether this grant can actually publish, which is a different question from
+   * whether the account is linked. A linked account without video.publish can
+   * read its own name and nothing else, and the admin screen has to say that
+   * rather than show a badge that reads "connected" and stops there.
+   */
+  publishReady: boolean;
+  missingPublishScopes: string[];
+  publishMessage: string | null;
   message: string | null;
 };
 
@@ -47,6 +56,9 @@ function emptyConnection(state: TikTokConnectionState, message: string): TikTokC
     connectedAt: null,
     grantedScopes: [],
     missingScopes: [...TIKTOK_REQUIRED_SCOPES],
+    publishReady: false,
+    missingPublishScopes: [...TIKTOK_PUBLISH_SCOPES],
+    publishMessage: null,
     message,
   };
 }
@@ -70,6 +82,11 @@ export function evaluateTikTokRow(row: StoredTikTokRow | null | undefined): TikT
     ? row.granted_scopes.filter((scope): scope is string => typeof scope === "string" && scope.trim().length > 0)
     : [];
   const missingScopes = TIKTOK_REQUIRED_SCOPES.filter((scope) => !grantedScopes.includes(scope));
+  // Publishing is a separate grant from linking. Naming the missing publish
+  // scope is the point: a count of granted scopes reads as "one permission is
+  // enough" when the one it lacks is the only one that could publish.
+  const missingPublishScopes = TIKTOK_PUBLISH_SCOPES.filter((scope) => !grantedScopes.includes(scope));
+  const publishReady = missingPublishScopes.length === 0;
   const displayName = typeof row.channel_name === "string" && row.channel_name.trim() ? row.channel_name.trim() : null;
   const openId = typeof row.channel_id === "string" && row.channel_id.trim() ? row.channel_id.trim() : null;
   return {
@@ -79,6 +96,12 @@ export function evaluateTikTokRow(row: StoredTikTokRow | null | undefined): TikT
     connectedAt: typeof row.connected_at === "string" ? row.connected_at : null,
     grantedScopes,
     missingScopes,
+    publishReady,
+    missingPublishScopes,
+    publishMessage: publishReady
+      ? null
+      : "النشر إلى TikTok غير ممنوح: " + missingPublishScopes.join("، ") +
+        " مفقود. إعادة الربط والموافقة على نشر الفيديو تمنحه؛ والنشر يبقى متوقفًا حتى يُشغَّل مفتاحه.",
     message: missingScopes.length
       ? "الاتصال محفوظ، لكن الصلاحيات الناقصة (" + missingScopes.join("، ") + ") تمنع قراءة بيانات الحساب. أعد الربط للموافقة عليها."
       : null,

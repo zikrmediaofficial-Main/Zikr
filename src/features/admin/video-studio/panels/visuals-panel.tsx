@@ -10,8 +10,6 @@ import { WORKER_VIDEO_FLAGS } from "@/features/videos/providers/worker-flags";
 import { ProviderHealthSection } from "@/features/videos/components/provider-health-section";
 
 const PROVIDER_LABELS: Partial<Record<VideoProviderName, string>> = {
-  hf_ltx_fast: "Hugging Face · LTX Fast",
-  hf_wan: "Hugging Face · Wan",
   comfyui: "ComfyUI",
   free_api: "Free API",
   template: "FFmpeg Template",
@@ -42,8 +40,6 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
   // the worker was rendering videos, which is the one thing a status page must
   // never do.
   const workerEnabled: Record<string, boolean> = {
-    hf_ltx_fast: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.hfLtxFastEnabled,
-    hf_wan: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.hfWanEnabled,
     clip_library: WORKER_VIDEO_FLAGS.clipLibraryEnabled,
     comfyui: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.comfyUiEnabled,
     free_api: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.freeVideoProviderEnabled,
@@ -58,9 +54,15 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
   const customNames = config.aiEnabled
     ? config.customSpaces.map((entry) => entry.name).filter((name) => !ordered.includes(name))
     : [];
+  // Two providers were on this panel and had produced nothing: hf_ltx_fast had not
+  // run in eleven days and hf_wan had never produced a request. A provider that has
+  // never run is not a fallback, it is a button that fails later and surprises
+  // someone, so the panel lists only what the worker actually runs. The adapter and
+  // its tests stay in the tree until the removal is done properly.
+  const retiredProviders = new Set(["hf_ltx_fast", "hf_wan"]);
   const visualProviders: VideoProviderName[] = [
-    ...ordered.filter((name) => name !== "template"),
-    ...customNames,
+    ...ordered.filter((name) => name !== "template" && !retiredProviders.has(name)),
+    ...customNames.filter((name) => !retiredProviders.has(name)),
     "template",
   ];
 
@@ -75,7 +77,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
         <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">VIDEO FACTORY / VISUAL PROVIDERS</p>
         <h2 className="text-2xl font-bold text-brand-gold">المرئيات ومزوّدات التوليد</h2>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
-          لوحة قراءة لإعدادات التشغيل الفعلية من بيئة الخادم. لا تعرض مفاتيح API ولا تسمح بتغييرها من المتصفح؛ تُدار الأسرار من إعدادات بيئة النشر.
+          لوحة قراءة لإعدادات المشغّل الذي يولّد الفيديوهات فعلًا (عامل GitHub Actions). لا تعرض مفاتيح API ولا تسمح بتغييرها من المتصفح؛ تُدار الأسرار من إعدادات بيئة النشر.
         </p>
       </header>
 
@@ -91,11 +93,13 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
         <p className="mt-1 text-xs leading-6 text-brand-cream/50">المشغّل الذي يولّد الفيديوهات يعمل على GitHub Actions وله إعداداته الخاصة، وقد تختلف عن بيئة الموقع أعلاه.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
           <p>توليد AI: <b className={WORKER_VIDEO_FLAGS.aiEnabled ? "text-emerald-300" : "text-amber-200"}>{WORKER_VIDEO_FLAGS.aiEnabled ? "مفعّل" : "متوقف"}</b></p>
-          <p>LTX Fast: <b className={WORKER_VIDEO_FLAGS.hfLtxFastEnabled ? "text-emerald-300" : "text-amber-200"}>{WORKER_VIDEO_FLAGS.hfLtxFastEnabled ? "مفعّل" : "متوقف"}</b></p>
-          <p>Wan: <b className={WORKER_VIDEO_FLAGS.hfWanEnabled ? "text-emerald-300" : "text-amber-200"}>{WORKER_VIDEO_FLAGS.hfWanEnabled ? "مفعّل" : "متوقف"}</b></p>
           <p>المجاني فقط: <b className="text-brand-cream">{WORKER_VIDEO_FLAGS.freeVideoProviderEnabled ? "يوجد مزود خارجي" : "مفروض"}</b></p>
         </div>
-        <p className="mt-2 text-xs text-brand-cream/45">الترتيب: {WORKER_VIDEO_FLAGS.order.join(" ← ")} · الحد اليومي {WORKER_VIDEO_FLAGS.dailyLimit}</p>
+        {/* The worker's own order still names the two retired providers; the panel
+            shows what the router will actually try, so the line and the cards agree. */}
+        <p className="mt-2 text-xs text-brand-cream/45">
+          الترتيب: {WORKER_VIDEO_FLAGS.order.filter((name) => name !== "hf_ltx_fast" && name !== "hf_wan").join(" ← ")} · الحد اليومي {WORKER_VIDEO_FLAGS.dailyLimit}
+        </p>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
@@ -107,7 +111,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-semibold text-brand-gold">{PROVIDER_LABELS[provider]}</h2>
                 <span className={`rounded-full border px-3 py-1 text-xs ${isEnabled ? "border-emerald-400/20 text-emerald-300" : "border-amber-400/20 text-amber-200"}`}>
-                  {isEnabled ? "مسموح بالإعدادات" : "غير مفعّل"}
+                  {isEnabled ? "مفعّل في المشغّل" : "متوقف"}
                 </span>
               </div>
               <p className="mt-3 text-sm leading-6 text-brand-cream/50">
@@ -117,11 +121,6 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
                     ? "لقطات معتمدة ومنزوعة الصوت من Cloudinary؛ لا تستهلك أي حصة AI."
                     : "مزوّد مرئي خارجي. ظهور المزوّد في قائمة الأولوية لا يعني أن بيانات اعتماده أو حصته متاحة لحظة التشغيل."}
               </p>
-              {provider === "hf_ltx_fast" || provider === "hf_wan" ? (
-                <p className="mt-2 text-xs leading-6 text-amber-200/70">
-                  حصة ZeroGPU المجانية ٥ دقائق لكل حساب في اليوم، والتوليد الواحد من LTX يحجز ١٢٠ ثانية منها؛ ما يزيد على ذلك ينتقل تلقائيًا إلى مكتبة المقاطع ثم قالب FFmpeg.
-                </p>
-              ) : null}
               <p className="mt-3 text-xs text-ink-faint" dir="ltr">
                 {provider} · {isInOrder ? `Priority #${ordered.indexOf(provider) + 1}` : provider === "template" ? "Fallback" : "Not in priority order"}
               </p>

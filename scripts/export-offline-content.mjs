@@ -46,6 +46,35 @@ function normalizeKidsAgeBounds(row) {
   return { ...row, age_min: ageMin, age_max: ageMax };
 }
 
+/**
+ * The basmala is not part of ayah 1 of any surah except the first.
+ *
+ * The stored text carries it merged into ayah 1 for every surah opening except 1 and 9, because
+ * that is how the source edition was imported. On the mushaf page it is rendered as its own
+ * header element, so a reader never sees it inside the ayah; in this offline export there is no
+ * such element, so the merged form is what a client would cache and index. Anything that counts
+ * or indexes words off this file is then four words out at the head of 112 surahs, which on a
+ * word-level caption means the highlight starts on the wrong word.
+ *
+ * Surah 1 is left alone because there the basmala *is* ayah 1, and surah 9 has none to strip.
+ */
+const BASMALA_WORDS = 4;
+const stripDiacritics = (value) => value.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u06DD\u08D3-\u08FF]/g, '');
+
+function stripLeadingBasmala(row) {
+  const surah = Number(row.surah_id);
+  const ayah = Number(row.ayah_number);
+  if (surah === 1 || surah === 9 || ayah !== 1) return row;
+  const text = typeof row.text_uthmani === 'string' ? row.text_uthmani : '';
+  if (!text) return row;
+  const words = text.trimStart().split(/\s+/);
+  if (words.length <= BASMALA_WORDS) return row;
+  // Compare without diacritics, because two surahs write it with a shadda on the ba.
+  const head = stripDiacritics(words.slice(0, BASMALA_WORDS).join(' ')).replace(/\s+/g, ' ').trim();
+  if (head !== stripDiacritics('بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ')) return row;
+  return { ...row, text_uthmani: words.slice(BASMALA_WORDS).join(' ') };
+}
+
 const datasets = [
   ['surahs', 'quran_surahs', 'select=*', 'order=order.asc,id.asc'],
   ['ayahs', 'quran_ayahs', 'select=*', 'order=surah_id.asc,ayah_number.asc,id.asc'],
@@ -146,6 +175,8 @@ for (const [dataset, table, ...filters] of datasets) {
   let rows = parentScope?.hasParents === false
     ? []
     : await fetchAll(table, parentScope?.filter ? [...filters, parentScope.filter] : filters);
+  // The basmala is a header on the page and must not be inside ayah 1 here either.
+  if (dataset === 'ayahs') rows = rows.map(stripLeadingBasmala);
   if (dataset === 'kids') {
     blockedKidsRoutes = getBlockedKidsRoutes(previousKidsRows, rows, previous.routes);
     rows = rows.filter((row) => row && (row.type !== 'story' || row.metadata?.age_appropriate === true));

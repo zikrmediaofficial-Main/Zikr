@@ -66,6 +66,22 @@ const CACHE_DECL =
   /export\s+const\s+(revalidate\s*=\s*\d+|dynamic\s*=\s*["'](?:force-static|force-dynamic|error)["'])|cache-control|resource-gate:\s*cache\b/i;
 /** A declared per-view cost: `// resource-gate: cost requests=2 bytes=48000`. */
 const COST_DECL = /resource-gate:\s*cost\s+requests=(\d+)\s+bytes=(\d+)/i;
+/**
+ * A route the build renders to a file. `export const dynamic = "force-static"` means the document
+ * exists before the first visitor arrives, so a view costs no Worker invocation: the requests a
+ * browser makes for it are asset fetches, which the zone counts as free and unlimited, and the
+ * bytes are fixed at build time. The invocation ceiling in BUDGET.route is about crawlers turning
+ * URLs into invocations, so it does not describe this route. Read from the route's own export
+ * rather than from a comment somebody maintains by hand.
+ */
+const ASSET_LAYER = /export\s+const\s+dynamic\s*=\s*["']force-static["']/;
+/**
+ * The documented escape hatch for a route finding: `// resource-gate: bounded <why>`. The reason
+ * is required and has to be a sentence, because an exemption without a bound is the rule being
+ * deleted quietly. This is the second half of the hatch described at the top of the file; until
+ * 2026-12-13 the route findings never read it, so the hatch was documented and unreachable.
+ */
+const ROUTE_EXEMPT = /resource-gate:[ \t]*(?:bounded|batched|allowed)[ \t]+(\S[^\n]{11,})/i;
 /** A prefetch beyond what is on screen. */
 const PREFETCH =
   /(?:<Link[^>]*\sprefetch(?=[\s>])|<Link[^>]*\sprefetch=\{(?!false\})[^}]*\}|router\.prefetch\s*\()/;
@@ -247,7 +263,17 @@ export function routeFindings(cwd, added, base) {
     }
     const path = `${cwd}/${l.file}`;
     if (!existsSync(path)) continue;
-    findings.push(...routeDeclarationFindings(l.file, readFileSync(path, "utf8")));
+    const body = readFileSync(path, "utf8");
+    findings.push(...routeDeclarationFindings(l.file, body));
+    if (ASSET_LAYER.test(body)) {
+      const cost = COST_DECL.exec(body);
+      // Visible rather than silent: the cost is recorded, and the gate says out loud that it is
+      // asset-layer traffic it did not count against the invocation ceiling.
+      console.log(
+        "route/cost-asset-layer: " + l.file + (cost ? ` declares requests=${cost[1]} bytes=${cost[2]}` : "") +
+          '; export const dynamic = "force-static" is rendered at build time, so a view is asset-layer traffic and no Worker invocation',
+      );
+    }
   }
   return findings;
 }
@@ -279,7 +305,12 @@ export function routeDeclarationFindings(file, body) {
     const requests = Number(cost[1]);
     const bytes = Number(cost[2]);
     const budget = BUDGET.route;
-    if (requests > budget.maxRequestsPerView) {
+    // A pre-rendered route is asset-layer traffic, and an exempted route has said in writing what
+    // bounds it. Neither is measured against the invocation ceiling; the declaration itself is
+    // still required above, so the number stays in the file and in the diff.
+    const assetLayer = ASSET_LAYER.test(body);
+    const exempt = ROUTE_EXEMPT.test(body);
+    if (!assetLayer && !exempt && requests > budget.maxRequestsPerView) {
       findings.push({
         rule: "route/cost-over-budget",
         file: file,
@@ -287,7 +318,7 @@ export function routeDeclarationFindings(file, body) {
         detail: `declares ${requests} requests per view, ceiling ${budget.maxRequestsPerView}`,
       });
     }
-    if (bytes > budget.maxBytesPerView) {
+    if (!assetLayer && !exempt && bytes > budget.maxBytesPerView) {
       findings.push({
         rule: "route/cost-over-budget",
         file: file,

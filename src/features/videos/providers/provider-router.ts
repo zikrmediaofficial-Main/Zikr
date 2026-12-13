@@ -24,8 +24,6 @@ export function createVideoProviderRouter(
     comfyui: new ComfyUIVideoProvider(env.COMFYUI_BASE_URL),
     free_api: new FreeApiVideoProvider(),
     clip_library: new ClipLibraryVideoProvider(options.clipStore ?? null, config.clipLibraryEnabled),
-    hf_wan: new HuggingFaceSpaceVideoProvider("wan2_2_fast"),
-    hf_ltx_fast: new HuggingFaceSpaceVideoProvider("ltx_fast"),
     ...Object.fromEntries(config.customSpaces.map((entry) => [
       entry.name,
       new HuggingFaceSpaceVideoProvider(entry.variant, { name: entry.name, space: entry.space, enabled: true }),
@@ -52,11 +50,9 @@ export function createVideoProviderRouter(
         // Free-only mode permits public Hugging Face Spaces and the local FFmpeg renderer only.
         // Unknown/custom endpoints may have separate billing, so they require explicit opt-in.
         const isCustomFreeSpace = config.customSpaces.some((entry) => entry.name === name);
-        if (config.freeOnly && !["hf_ltx_fast", "hf_wan", "template", "clip_library"].includes(name) && !isCustomFreeSpace) continue;
+        if (config.freeOnly && !["template", "clip_library"].includes(name) && !isCustomFreeSpace) continue;
         if (name === "comfyui" && !config.comfyUiEnabled) continue;
         if (name === "free_api" && !config.freeApiEnabled) continue;
-        if (name === "hf_wan" && !config.hfWanEnabled) continue;
-        if (name === "hf_ltx_fast" && !config.hfLtxFastEnabled) continue;
         if (name === "clip_library" && !config.clipLibraryEnabled) continue;
         // The clip library serves finished manual clips and calls no AI service, so the AI switch does not gate it.
         if (!config.aiEnabled && name !== "template" && name !== "clip_library") continue;

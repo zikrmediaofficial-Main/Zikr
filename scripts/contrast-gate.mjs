@@ -11,6 +11,13 @@
  * A page that is clean today must stay at zero, and a page with known failures may not gain
  * one. Pages that neither build could measure are reported as unmeasured, not as a pass.
  *
+ * A number that comes from a CSS token pair is a hypothesis. Only a rendered measurement is
+ * evidence: a pair can read 4.6:1 in the stylesheet and still composite to 3.9:1 on the page,
+ * because the ink sits over a translucent wash, a gradient or a photograph. So a token-pair
+ * figure may open a change, and it may not close one. The closing evidence is a sweep row:
+ * the measured ratio, the composited ground it was measured on, and the element's own text.
+ * Where the two disagree, the rendered row wins and the pair is the thing to fix.
+ *
  * Usage: node scripts/contrast-gate.mjs --prod prod.json --preview preview.json
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -61,9 +68,17 @@ if (prodPath) {
 
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const axeByPath = prod.axe ?? {};
-// The per-element ratios the nightly recorded, when it recorded them. A baseline from before
-// 2026-12-13 has none, and every page then falls back to the count rule below.
-const ratiosByPath = prod.ratios ?? {};
+// The per-element ratios, read from whichever shape the reference arrives in. A stored baseline
+// keeps them beside the totals; a sweep measured in the same run carries them on each page. The
+// pull-request workflow measures production live, so reading only the baseline shape would leave
+// the element comparison switched off on the path that runs on every pull request.
+const ratiosByPath =
+  prod.ratios ??
+  Object.fromEntries(
+    (Array.isArray(prod.pages) ? prod.pages : [])
+      .filter((page) => Array.isArray(page?.elementRatios) && page.elementRatios.length > 0)
+      .map((page) => [page.path, page.elementRatios]),
+  );
 const sectionsByPath = prod.sections ?? {};
 const regressions = [];
 const unmeasured = [];
@@ -84,8 +99,22 @@ for (const page of preview.pages) {
   // A baseline entry that measured nothing is not a baseline of zero: it is a page the
   // nightly could not see. Comparing against it turned every such page into a regression.
   if (beforeElements < 5) {
-    baselineGap.push(page.path);
     rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
+    // Fail closed. A page the reference never measured cannot excuse a failure on the branch:
+    // a page that production does not render, and that arrives carrying elements below the
+    // floor, is a NEW failure rather than a gap in the comparison. Nobody has seen this page
+    // and it is already failing, which is the one case where "we have nothing to compare
+    // against" must not read as "nothing to answer for". A page that is absent and clean is
+    // still only a gap, and is reported as one.
+    if (page.below > 0) {
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `absent from the reference and ${page.below} element(s) below the floor`,
+      });
+    } else {
+      baselineGap.push(page.path);
+    }
     continue;
   }
   rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });

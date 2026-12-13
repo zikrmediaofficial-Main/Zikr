@@ -1,0 +1,605 @@
+/**
+ * One self-hosted scripture face. It is the largest single asset on the page at 317 KB,
+ * because it is a full TTF with the Quranic mark coverage the Uthmani text needs. Subsetting
+ * it to woff2 is the first thing to do in the build; it is not done here because this
+ * environment has no woff2 encoder.
+ */
+:root {
+  --paper: #fbf7ef;
+  --paper-sunk: #f3ecdd;
+  --ink: #12211c;
+  --ink-soft: #4c5b54;
+  --green: #0e4b45;
+  --green-deep: #072e2a;
+  --gold: #a8813a;
+  --gold-soft: #c7a86b;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  font-family: "Noto Sans Arabic", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+/* ---------- shell ---------- */
+
+.tiyar {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+
+.tiyar__bar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 16px 8px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.tiyar__name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 0 0 auto;
+  font-family: var(--font-scheherazade-loaded), "Noto Naskh Arabic", serif;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--green);
+}
+
+.tiyar__name small {
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.tiyar__chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.tiyar__chips::-webkit-scrollbar { display: none; }
+
+.tiyar__chip {
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--green) 26%, transparent);
+  background: transparent;
+  color: var(--green);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tiyar__chip[aria-pressed="true"] {
+  background: var(--green);
+  color: var(--paper);
+  border-color: var(--green);
+}
+
+.tiyar__stream {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+}
+
+/* ---------- card ---------- */
+
+.card {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.card__ribbon {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 14px 18px 0;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--gold);
+}
+
+.card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.card__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 24px;
+  overflow: hidden;
+}
+
+.card__script {
+  font-family: var(--font-scheherazade-loaded), "Noto Naskh Arabic", serif;
+  font-size: clamp(24px, 7.6vw, 40px);
+  line-height: 1.8;
+  text-align: center;
+  color: var(--ink);
+  max-width: 16em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+/*
+ * A full-screen card should own the screen. On a reading page this size would be
+ * absurd; here it is the point. The size follows the length of the record, so a
+ * short verse fills the frame and a long one still fits without clipping.
+ */
+.card__script--mid {
+  font-size: clamp(32px, 10.6vw, 54px);
+  line-height: 1.75;
+  max-width: 12em;
+}
+
+.card__script--short {
+  font-size: clamp(52px, 21.5vw, 96px);
+  line-height: 1.6;
+  max-width: 7em;
+}
+
+/* A record shown whole, chain included, needs a smaller body to stay on one screen. */
+/* Latin takes more width per character than the Arabic it translates, so the
+   same frame needs a smaller size or the block runs into the band. */
+.card__script--short:lang(en) { font-size: clamp(38px, 15.5vw, 72px); max-width: 12em; }
+.card__script--mid:lang(en) { font-size: clamp(27px, 8.4vw, 44px); max-width: 18em; }
+
+
+/* scene cards */
+.card--scene { color: var(--paper); }
+
+/*
+ * The scene art is a backdrop, not a document image, so it is a background rather than an
+ * img. image-set keeps the format negotiation (avif first, webp behind it) and the media
+ * query keeps the two widths, with no optimiser in the request path.
+ */
+.card--scene .card__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  /* The custom properties hold the whole url(), so they are used directly here. */
+  background-image: var(--scene-webp-390);
+  background-image: image-set(
+    var(--scene-avif-390) type("image/avif"),
+    var(--scene-webp-390) type("image/webp")
+  );
+}
+
+.card--scene .card__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(7, 20, 17, 0.78) 0%,
+      rgba(7, 20, 17, 0.42) 26%,
+      rgba(7, 20, 17, 0.62) 46%,
+      rgba(7, 20, 17, 0.86) 74%,
+      rgba(7, 20, 17, 0.95) 100%
+    );
+}
+
+.card--scene .card__ribbon { color: var(--gold-soft); }
+
+/* The scrim is a positioned layer, so the body has to sit above it explicitly. */
+.card--scene .card__body { position: relative; z-index: 2; }
+
+.card--scene .card__script {
+  color: var(--paper);
+  font-family: "Noto Sans Arabic", system-ui, sans-serif;
+  font-size: clamp(17px, 4.6vw, 22px);
+  line-height: 1.85;
+  font-weight: 500;
+  max-width: 32ch;
+}
+
+.card__title-scene {
+  font-family: var(--font-scheherazade-loaded), "Noto Naskh Arabic", serif;
+  font-size: clamp(30px, 8.6vw, 46px);
+  line-height: 1.25;
+  margin: 0 0 14px;
+  color: var(--paper);
+  text-align: center;
+}
+
+/* recitation */
+.card--recitation .card__pose {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: 96px;
+  height: 44%;
+  max-height: 330px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.96;
+}
+
+.card--recitation .card__body { position: relative; z-index: 1; align-items: flex-start; }
+
+.card--recitation {
+  background:
+    radial-gradient(120% 80% at 70% 10%, color-mix(in srgb, var(--green) 14%, transparent) 0%, transparent 60%),
+    var(--paper);
+}
+
+/* the one sound owner: a play control only on the focused card */
+.card__sound {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  justify-content: center;
+}
+
+.card__play {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--green) 30%, transparent);
+  background: var(--green);
+  color: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0;
+}
+
+.card__play svg { width: 18px; height: 18px; }
+
+.card__sound-label { font-size: 12.5px; color: var(--ink-soft); }
+
+/* question */
+.card--question .card__body { flex-direction: column; gap: 18px; align-items: stretch; justify-content: center; }
+
+.card__question {
+  font-family: var(--font-scheherazade-loaded), "Noto Naskh Arabic", serif;
+  font-size: clamp(24px, 6.4vw, 34px);
+  line-height: 1.5;
+  text-align: center;
+  margin: 0;
+}
+
+.card__options { display: grid; gap: 9px; }
+
+.card__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  background: var(--paper-sunk);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 15px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.card__option[data-state="right"] {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, var(--paper));
+}
+
+.card__option[data-state="wrong"] {
+  border-color: #b3402f;
+  background: color-mix(in srgb, #b3402f 10%, var(--paper));
+}
+
+.card__option[disabled] { cursor: default; }
+
+.card__verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.card__verdict strong { color: var(--ink); }
+
+.card__chip-source {
+  align-self: flex-start;
+  font-size: 11px;
+  border: 1px solid color-mix(in srgb, var(--green) 26%, transparent);
+  color: var(--green);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+/* teaser */
+.card--teaser { background: #08120f; color: var(--paper); }
+
+.card--teaser .card__poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.card--teaser .card__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgba(6, 16, 13, 0.55) 0%, rgba(6, 16, 13, 0.05) 30%, rgba(6, 16, 13, 0.15) 55%, rgba(6, 16, 13, 0.92) 100%);
+}
+
+.card__badges {
+  position: absolute;
+  z-index: 4;
+  top: 58px;
+  inset-inline: 16px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(6, 16, 13, 0.62);
+  color: #f4efe2;
+}
+
+.card--teaser .card__ribbon { color: var(--gold-soft); position: relative; z-index: 3; }
+
+/* ---------- bottom band: 96px reserved ---------- */
+
+.card__band {
+  position: relative;
+  z-index: 3;
+  height: 96px;
+  flex: 0 0 96px;
+  padding: 0 18px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.card--scene .card__meta,
+.card--teaser .card__meta { color: rgba(251, 247, 239, 0.82); }
+
+/* A ghost action is green on paper; over a scene it has to invert or it disappears. */
+.card--scene .card__action--ghost {
+  border-color: rgba(251, 247, 239, 0.42);
+  color: var(--paper);
+}
+
+.card__action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 11px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--green);
+  color: var(--paper);
+}
+
+.card__action--ghost {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--green) 30%, transparent);
+  color: var(--green);
+  font-weight: 500;
+}
+
+.card__action span.tiyar-l { display: inline-flex; align-items: center; gap: 7px; }
+.card__action span.tiyar-r { font-size: 12px; opacity: 0.85; display: inline-flex; align-items: center; gap: 4px; }
+
+.yt-mark {
+  width: 19px;
+  height: 13px;
+  border-radius: 3px;
+  background: #e8453c;
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.yt-mark::after {
+  content: "";
+  position: absolute;
+  left: 6.6px;
+  top: 3.4px;
+  border-left: 5px solid #fff;
+  border-top: 3.1px solid transparent;
+  border-bottom: 3.1px solid transparent;
+}
+
+
+/* ---------- the isnad, folded away ---------- */
+
+.card__chain-toggle {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--green) 30%, transparent);
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+}
+
+.card__chain-toggle[aria-expanded="true"] { background: var(--green); color: var(--paper); }
+
+/* The chain opens over the card, whole, rather than pushing the card around. */
+.card__chain-wrap {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 5;
+  max-height: 72%;
+  display: flex;
+  flex-direction: column;
+}
+
+.card__chain {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+  background: var(--paper);
+  border-top: 1px solid color-mix(in srgb, var(--green) 24%, transparent);
+  box-shadow: 0 -18px 40px rgba(7, 20, 17, 0.14);
+}
+
+.card__chain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--gold);
+  letter-spacing: 0.02em;
+}
+
+.card__chain-close {
+  font: inherit;
+  font-size: 12.5px;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.card__chain-hint { margin: 6px 0 10px; font-size: 12px; color: var(--ink-soft); }
+
+/* The fade only appears while there is more chain below the fold. */
+.card__chain-fade { display: none; }
+
+.card__chain[data-overflow="true"]:not([data-atend="true"]) + .card__chain-fade {
+  display: block;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 52px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--paper) 42%, color-mix(in srgb, var(--paper) 40%, transparent) 72%, transparent);
+}
+
+.card__chain-text {
+  margin: 0;
+  font-family: var(--font-scheherazade-loaded), "Noto Naskh Arabic", serif;
+  font-size: clamp(16px, 4.4vw, 20px);
+  line-height: 1.95;
+  color: var(--ink);
+}
+
+/* ---------- wide screens ---------- */
+
+@media (min-width: 900px) {
+  .tiyar__bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .tiyar__chips { justify-content: flex-start; }
+  .card__body { padding: 28px 0; }
+  .card__script { font-size: clamp(30px, 5.6vmin, 52px); max-width: 16em; }
+  .card__script--mid { font-size: clamp(44px, 9.4vmin, 84px); max-width: 11em; }
+  .card__script--short { font-size: clamp(64px, 15.5vmin, 152px); max-width: 5em; }
+  .card__script--short:lang(en) { font-size: clamp(48px, 10.5vmin, 96px); max-width: 9em; }
+  .card__script--mid:lang(en) { font-size: clamp(34px, 6.4vmin, 56px); max-width: 14em; }
+  .card__ribbon { font-size: 14px; }
+  .card__band { padding: 0 32px 18px; }
+  .card__band > * { max-width: 720px; margin-inline: auto; width: 100%; }
+  .card__ribbon { padding: 18px 32px 0; }
+  .card--scene .card__script { font-size: 21px; }
+  .card--scene .card__bg {
+    background-image: var(--scene-webp-780);
+    background-image: image-set(
+      var(--scene-avif-780) type("image/avif"),
+      var(--scene-webp-780) type("image/webp")
+    );
+  }
+  .card__question { font-size: 34px; }
+  .card__chain { padding: 22px 32px 26px; }
+  /* The fade only appears while there is more chain below the fold. */
+.card__chain-fade { display: none; }
+
+.card__chain[data-overflow="true"]:not([data-atend="true"]) + .card__chain-fade {
+  display: block;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 52px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--paper) 42%, color-mix(in srgb, var(--paper) 40%, transparent) 72%, transparent);
+}
+
+.card__chain-text { font-size: 20px; max-width: 70ch; margin-inline: auto; }
+  .card__chain-head, .card__chain-hint { max-width: 70ch; margin-inline: auto; }
+  .tiyar__bar { padding: 12px 32px 10px; }
+  .tiyar__name { font-size: 30px; }
+}

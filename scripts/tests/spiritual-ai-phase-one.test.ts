@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { answerFromLibrary, lookupIntent, verifiedBackbitingCard, verifiedOutsideLink, verifiedVerseCard } from '../../src/features/spiritual-ai/services/phase-one';
+import { answerFromLibrary, foundSourceCopy, lookupIntent, sourceConfidence, verifiedBackbitingCard, verifiedOutsideLink, verifiedVerseCard } from '../../src/features/spiritual-ai/services/phase-one';
 import { isCrisisMessage } from '../../src/features/spiritual-ai/services/policy';
 
 for (const [question, kind, key] of [
@@ -32,6 +32,42 @@ for (const [question, kind, key] of [
 for (const question of ['Quran 999:999', 'Quran 2:999', 'What is the price of gold?', 'Muslim 123456', 'Muslim 2589: "I made it up"', 'Tell me the story of the first Battle of Badr', 'غزوة بدر الأولى']) {
   test(`unsupported or mismatched: ${question}`, () => assert.equal(lookupIntent(question), null));
 }
+
+// Free text a person types, not the chip's wording. A covered question that only
+// matches its chip is a demo: this list is the sentence beside the button.
+for (const [question, kind, key] of [
+  ['ما هي آية الكرسي وأين توجد؟', 'ayah', '2:255'],
+  ['آية الكرسي', 'ayah', '2:255'],
+  ['ايه هي ايه الكرسي', 'ayah', '2:255'],
+  ['اين اجد ايه الكرسي في المصحف', 'ayah', '2:255'],
+  ['What is Ayatul Kursi and where is it?', 'ayah', '2:255'],
+  ['عايز أعرف الغيبة', 'hadith', 'muslim:2589'],
+  ['أنا حزين ومضايق ومش عارف أعمل إيه', 'ayah', '13:28'],
+  ['أريد أن أتوب، كيف أبدأ؟', 'ayah', '39:53'],
+] as const) test(`free text: ${question}`, () => {
+  const found = lookupIntent(question);
+  assert.equal(found?.kind, kind);
+  assert.equal(found?.key, key);
+});
+
+// A different verse question must not be answered with آية الكرسي.
+assert.equal(lookupIntent('ممكن آية عن الصبر؟')?.key, '2:153');
+
+// The confidence label reports the source, not the assistant's mood.
+test('confidence follows the source behind the answer', () => {
+  assert.equal(sourceConfidence('primary'), 'high');
+  assert.equal(sourceConfidence('site'), 'medium');
+  assert.equal(sourceConfidence(undefined), 'low');
+});
+
+// The sentence beside the label has to agree with it, or the label is decoration.
+test('the answer sentence agrees with the confidence label', () => {
+  assert.equal(foundSourceCopy('ar', 'primary'), 'هذا مصدر مطابق من مكتبة ZIKR. افتح المرجع للاطلاع على النص في سياقه.');
+  assert.match(foundSourceCopy('ar', 'site'), /وليس نصًّا أصليًّا محقًّقًا/);
+  assert.doesNotMatch(foundSourceCopy('ar', 'site'), /^هذا مصدر مطابق/);
+  assert.match(foundSourceCopy('en', 'site'), /not a checked primary text/);
+  assert.match(foundSourceCopy('en', 'primary'), /found this source/);
+});
 
 const sample = JSON.parse(readFileSync('public/offline-content/v1/ayahs.json', 'utf8')).find((r: { surah_id: number; ayah_number: number }) => r.surah_id === 2 && r.ayah_number === 255);
 test('verse matches both reviewed key and exact original text', async () => {

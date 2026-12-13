@@ -17,10 +17,25 @@ The previous Page Access Token is rejected by Meta with an expired-session / inv
 1. In Meta for Developers, ensure the app has Facebook Login enabled and can request the page-management permissions above.
 2. Add this exact redirect URI to the app's Valid OAuth Redirect URIs, using the configured `NEXT_PUBLIC_SITE_URL` origin:
 
-   `https://zikrmediaofficial.vercel.app/api/admin/social/facebook/callback`
+   `https://zikrmediaofficial.dpdns.org/api/admin/social/facebook/callback`
 
    If the canonical site URL changes, update the Meta allowlist to match the configured URL exactly.
+
+   Do not register `zikrmediaofficial.vercel.app`. That host is retired: the Vercel
+   project was deleted on 2026-12-09 and the host answers `404
+   DEPLOYMENT_NOT_FOUND`, so an OAuth round trip through it never reaches this
+   app. The callback is built in the code as `PRODUCTION_URL +
+   "/api/admin/social/facebook/callback"` (`src/app/api/admin/social/facebook/
+   callback/route.ts`), and the Worker sets `NEXT_PUBLIC_SITE_URL` to
+   `https://zikrmediaofficial.dpdns.org`, so the value above is the one that
+   matches what the app sends. A mismatch surfaces as `redirect_uri_mismatch`,
+   which reads like a configuration typo rather than a retired host.
 3. Confirm `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_PAGE_ID`, `FACEBOOK_GRAPH_API_VERSION`, `SUPABASE_URL`, and the server-only Supabase service-role credential are available to the production runtime.
+
+   This is not a formality: on 12 December the deployed Workers carried none of
+   the four `FACEBOOK_*` values at all, so the callback returned
+   `configuration_missing` before it ever called Meta. Check the running Worker's
+   bindings rather than assuming the values were set.
 4. Open **Admin → مركز النشر → ربط/تجديد Facebook**, sign in to Meta, select the account that manages the configured Page, and approve the requested permissions.
 5. Return to the Admin page. It should show **متصل — النشر التلقائي مفعّل**. Press **اختبار الاتصال** to verify the token again; no manual worker run is required for normal operation.
 

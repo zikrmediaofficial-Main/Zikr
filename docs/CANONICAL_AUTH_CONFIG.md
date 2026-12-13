@@ -6,13 +6,13 @@ This file is the operator contract for the production Authentication → URL Con
 
 **Site URL**
 
-`https://zikrmediaofficial.vercel.app`
+`https://zikrmediaofficial.dpdns.org`
 
 **Redirect URLs — exactly three**
 
 1. `com.zikr.app://auth/callback`
 2. `http://localhost:3000/**`
-3. `https://zikrmediaofficial.vercel.app/auth/callback`
+3. `https://zikrmediaofficial.dpdns.org/auth/callback`
 
 No fourth redirect URL is part of the production contract.
 

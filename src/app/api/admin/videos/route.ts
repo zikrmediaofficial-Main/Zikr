@@ -6,6 +6,8 @@ import { canViewVideoRequestRow } from '@/features/videos/services/video-audienc
 import { getVideoEngineConfig } from '@/features/videos/providers/types';
 import { resolveCloudinaryVideoPoster } from '@/features/videos/services/video-media-url';
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   try {
     const auth = await requireAdminApi('video.manage');

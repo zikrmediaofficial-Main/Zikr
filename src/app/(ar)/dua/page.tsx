@@ -69,11 +69,15 @@ export default async function DuaPage() {
           subtitle={isEnglish ? `${displayDuas.length} duas` : `${displayDuas.length} دعاء`}
         />
 
-        <div className="grid gap-5">
+        {/* Same shape as the search grid: a bare grid's implicit track resolves to max-content, so
+            one long dua title can size the column past the viewport. grid-cols-1 is
+            repeat(1, minmax(0,1fr)) and keeps it bounded. */}
+        <div className="grid grid-cols-1 gap-5">
           {displayDuas.map((dua) => (
             <Link
               key={`${dua.id}-${dua.slug}`}
               href={`/dua/${dua.slug}`}
+              className="min-w-0"
             >
               <Card className="p-6 space-y-4 hover:border-brand-gold/50 transition-colors cursor-pointer">
                 <div className="flex items-start justify-between gap-3">

@@ -56,12 +56,20 @@ export function ScarcityMeter({
   total,
   remaining,
   label,
+  isEnglish = false,
 }: {
   kind: ScarcityKind;
   total: number;
   remaining: number;
   label: string;
+  isEnglish?: boolean;
 }) {
+  // Counters are Arabic-Indic in Arabic and Latin in English, which is the project
+  // rule for every quantity on the site. Direction is set separately, because a
+  // number pair in an RTL container reverses ("8 / 5" for five of eight) whatever
+  // its digits are.
+  const digits = (value: number) => new Intl.NumberFormat(isEnglish ? "en-US" : "ar-EG", { maximumFractionDigits: 0 }).format(Math.max(0, Math.round(value)));
+  const secondsSuffix = isEnglish ? "s" : "ث";
   const safeTotal = Math.max(1, Math.min(12, Math.round(Number.isFinite(total) ? total : 1)));
   const safeRemaining = Math.max(0, Math.min(safeTotal, Math.round(Number.isFinite(remaining) ? remaining : 0)));
   const low = safeRemaining <= Math.max(1, Math.ceil(safeTotal / 4));
@@ -91,7 +99,7 @@ export function ScarcityMeter({
         </svg>
         <div className="min-w-0">
           <p className="text-[11px] font-bold text-brand-cream/50">{label}</p>
-          <p className={"text-sm font-black tabular-nums " + (clockRemaining <= Math.max(2, Math.ceil(clockTotal / 4)) ? "text-rose-200" : "text-brand-cream")} dir="ltr">{clockRemaining}s</p>
+          <p className={"text-sm font-black tabular-nums " + (clockRemaining <= Math.max(2, Math.ceil(clockTotal / 4)) ? "text-rose-200" : "text-brand-cream")} dir="ltr">{digits(clockRemaining)}{secondsSuffix}</p>
         </div>
       </div>
     );
@@ -107,8 +115,8 @@ export function ScarcityMeter({
       <div className="min-w-0">
         <p className="text-[11px] font-bold text-brand-cream/50">{label}</p>
         <p className={"text-sm font-black tabular-nums " + (low ? "text-rose-200" : "text-brand-cream")} dir="ltr">
-          {safeRemaining}
-          <span className="text-brand-cream/35"> / {safeTotal}</span>
+          {digits(safeRemaining)}
+          <span className="text-brand-cream/35"> / {digits(safeTotal)}</span>
         </p>
       </div>
     </div>

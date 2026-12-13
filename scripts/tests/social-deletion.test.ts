@@ -859,6 +859,14 @@ assert.equal(
   "a single run must never delete more than the batch limit",
 );
 const socialWorker = readFileSync("scripts/jobs/social-publishing.ts", "utf8");
-assert.match(socialWorker, /await autoDeleteSafeFailedQueueRows\(\)/, "the social worker must run automatic safe deletion each pass");
-assert.match(socialWorker, /action: "social\.queue\.auto_delete_failed"/, "automatic deletion must write its audit event");
-assert.match(socialWorker, /&status=eq\.failed&updated_at=eq\./, "automatic deletion must use the same optimistic version check as the button");
+assert.match(socialWorker, /await deadLetterSafeFailedQueueRows\(\)/, "the social worker must dead-letter safe failed rows each pass");
+assert.match(socialWorker, /action: "social\.queue\.dead_letter_failed"/, "dead-lettering must write its audit event");
+assert.match(socialWorker, /&status=eq\.failed&updated_at=eq\./, "dead-lettering must use the same optimistic version check as the button");
+// Nothing unpublished is ever deleted. The queue row is the only record that the work exists:
+// a video that never published lives in its content_id and nowhere else.
+assert.match(socialWorker, /status: "dead_letter"/, "a failed row that is not retried must move to dead letter, not disappear");
+assert.doesNotMatch(
+  socialWorker.slice(socialWorker.indexOf("export async function deadLetterSafeFailedQueueRows"), socialWorker.indexOf("export async function processSocialPublishQueue")),
+  /method: "DELETE"/,
+  "the failed-row sweep must never delete: an unpublished row is work that has not happened yet",
+);
