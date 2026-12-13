@@ -11,7 +11,7 @@ type Template = {
 type Version = {
   id: string; template_id: string; version: number; config: {
     assetKey?: string; defaultFormat?: "vertical" | "horizontal"; motion?: "slow" | "fade";
-    fontPreset?: "auto" | "naskh" | "sans";
+    fontPreset?: "auto" | "naskh" | "sans" | "uthmani";
     palette?: "template" | "gold" | "emerald" | "monochrome";
     safeArea?: "standard" | "wide";
     captionStyle?: "classic" | "minimal" | "boxed";
@@ -119,7 +119,7 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
   const [assetKey, setAssetKey] = useState("calm");
   const [defaultFormat, setDefaultFormat] = useState<"vertical" | "horizontal">("vertical");
   const [motion, setMotion] = useState<"slow" | "fade">("slow");
-  const [fontPreset, setFontPreset] = useState<"auto" | "naskh" | "sans">("auto");
+  const [fontPreset, setFontPreset] = useState<"auto" | "naskh" | "sans" | "uthmani">("auto");
   const [palette, setPalette] = useState<"template" | "gold" | "emerald" | "monochrome">("template");
   const [safeArea, setSafeArea] = useState<"standard" | "wide">("standard");
   const [captionStyle, setCaptionStyle] = useState<"classic" | "minimal" | "boxed">("classic");
@@ -173,7 +173,11 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
     setAssetKey(configAsset && availableAssets.includes(configAsset) ? configAsset : selectedTemplate.asset_key);
     setDefaultFormat(active?.config?.defaultFormat === "horizontal" ? "horizontal" : "vertical");
     setMotion(active?.config?.motion === "fade" ? "fade" : "slow");
-    setFontPreset(active?.config?.fontPreset === "naskh" || active?.config?.fontPreset === "sans" ? active.config.fontPreset : "auto");
+    setFontPreset(
+      active?.config?.fontPreset === "naskh" || active?.config?.fontPreset === "sans" || active?.config?.fontPreset === "uthmani"
+        ? active.config.fontPreset
+        : "auto",
+    );
     setPalette(active?.config?.palette === "gold" || active?.config?.palette === "emerald" || active?.config?.palette === "monochrome" ? active.config.palette : "template");
     setSafeArea(active?.config?.safeArea === "wide" ? "wide" : "standard");
     setCaptionStyle(active?.config?.captionStyle === "minimal" || active?.config?.captionStyle === "boxed" ? active.config.captionStyle : "classic");
@@ -294,6 +298,7 @@ export default function TemplateStudioClient({ locale }: { locale: "ar" | "en" }
                     <option value="auto">{t("تلقائي حسب الجمهور", "Automatic for audience")}</option>
                     <option value="naskh">{t("نسخ واضح", "Readable Naskh")}</option>
                     <option value="sans">{t("Sans حديث", "Modern sans-serif")}</option>
+                    <option value="uthmani">{t("عثماني (لآيات القرآن)", "Uthmani (for Quran verses)")}</option>
                   </select>
                 </label>
                 <label className="block text-sm text-brand-cream/75">

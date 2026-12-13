@@ -126,8 +126,8 @@ export default async function AdminReleasePage({
 
   const releaseError = typeof params.android_release_error === "string" ? params.android_release_error.slice(0, 300) : null;
 
-  const branch = process.env.VERCEL_GIT_COMMIT_REF ?? "غير متاح";
-  const commit = process.env.CF_PAGES_COMMIT_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "غير متاح في هذه البيئة";
+  const branch = process.env.ZIKR_COMMIT_REF ?? "غير متاح";
+  const commit = process.env.ZIKR_COMMIT_SHA ?? "غير متاح";
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">

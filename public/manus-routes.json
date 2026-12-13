@@ -424,9 +424,6 @@
       "path": "/en/quran"
     },
     {
-      "path": "/en/quran/:surah"
-    },
-    {
       "path": "/en/quran/:surah/:ayah"
     },
     {
@@ -626,9 +623,6 @@
     },
     {
       "path": "/quran"
-    },
-    {
-      "path": "/quran/:surah"
     },
     {
       "path": "/quran/:surah/:ayah"

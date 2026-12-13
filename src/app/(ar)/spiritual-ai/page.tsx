@@ -3,6 +3,7 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { Button } from '@/components/ui/button';
+import { OutsideReferenceCard } from '@/features/spiritual-ai/outside-reference-card';
 import { useLanguage } from '@/components/layout/language-provider';
 import { companionCopy } from '@/features/spiritual-ai/copy';
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -253,7 +254,7 @@ export default function SpiritualAIPage() {
           question: value,
           type: result.type,
           summary: result.layers?.summary ?? result.message.split('\n')[0],
-          sources: (result.citations ?? []).map((citation) => citation.reference),
+          sources: result.outsideReference ? [result.outsideReference.url] : (result.citations ?? []).map((citation) => citation.reference),
           confidence: result.confidence,
           modelError: result.modelError,
         });
@@ -460,6 +461,11 @@ export default function SpiritualAIPage() {
                 <div className="max-w-[80%] bg-brand-gold/15 border border-brand-gold/25 rounded-2xl rounded-tr-sm px-5 py-3">
                   <p className="text-brand-cream leading-7">{msg.content}</p>
                 </div>
+              ) : msg.result?.outsideReference ? (
+                <div className="w-full max-w-[88%] space-y-2">
+                  <OutsideReferenceCard locale={locale} record={msg.result.outsideReference} />
+                  <p className="text-xs leading-6 text-brand-cream/75">{msg.result.scholarNotice}</p>
+                </div>
               ) : (
                 /* Assistant bubble */
                 <div className="max-w-[88%] w-full space-y-3">
@@ -541,7 +547,7 @@ export default function SpiritualAIPage() {
                         <ul className="space-y-2">
                           {msg.result.citations.map((citation, ci) => (
                             <li key={`${citation.reference}-${ci}`} className="text-xs leading-6 text-brand-cream/55">
-                              <span className="text-brand-gold/80">{citation.external ? (locale === 'en' ? 'Outside ZIKR: ' : 'من خارج ZIKR: ') : ''}{citation.label}</span> — {citation.url ? (
+                              <span className="text-brand-gold/80">{citation.label}</span> — {citation.url ? (
                                 <Link href={citation.url} className="text-brand-cream/75 underline decoration-brand-gold/30 underline-offset-2 hover:text-brand-gold">
                                   {citation.reference}
                                 </Link>

@@ -32,6 +32,7 @@ import {
 import {
   getMosqueAdventureRules,
 } from "@/lib/games/mosque-adventure";
+import { getLevelPressure } from "@/lib/games/level-pressure";
 import {
   getApprovedScenarioQuestions,
   type VerifiedQuizQuestion,
@@ -905,11 +906,19 @@ export function MosqueAdventureGame({
   const [answer, setAnswer] = useState<number | null>(null);
   const [feedback, setFeedback] = useState(isEnglish ? "Select the next station to explore the map." : "اضغط على المحطة التالية لاستكشاف الخريطة.");
   const [completed, setCompleted] = useState(false);
+  const [visitEnded, setVisitEnded] = useState(false);
+  const [sparesLeft, setSparesLeft] = useState(0);
   const completionRef = useRef(false);
   const advancingRef = useRef(false);
+  const endedRef = useRef(false);
 
   const levelMeta = useMemo(() => getKidsLevelMeta("mosque-adventure", difficulty, levelIndex), [difficulty, levelIndex]);
-  const stationCount = rules.nodeCount + (levelMeta.pattern % 2);
+  const pressure = useMemo(() => getLevelPressure("mosque-adventure", difficulty, levelIndex), [difficulty, levelIndex]);
+  // The map grows with the level, and a wrong checkpoint answer costs one of a
+  // small number of spare steps. When the spares are gone the walk ends where it
+  // is: the visit is not failed, it just stops early with what was learned.
+  const spares = Math.max(1, Math.round(pressure.allowance ?? 2));
+  const stationCount = Math.max(5, Math.min(7, pressure.goal ?? rules.nodeCount));
   const nodes = useMemo<AdventureNode[]>(() => {
     const count = Math.max(5, Math.min(7, stationCount));
     return Array.from({ length: count }, (_, index) => {
@@ -940,10 +949,13 @@ export function MosqueAdventureGame({
     setAnswer(null);
     setFeedback(isEnglishRef.current ? "Select the next station to explore the map." : "اضغط على المحطة التالية لاستكشاف الخريطة.");
     setCompleted(false);
+    setVisitEnded(false);
+    setSparesLeft(spares);
     completionRef.current = false;
+    endedRef.current = false;
     advancingRef.current = false;
     onHud({ score: 0, collectibles: 0, distance: 0, combo: 0, level: 1, completed: false });
-  }, [onHud]);
+  }, [onHud, spares]);
 
   useEffect(() => {
     reset();
@@ -952,7 +964,7 @@ export function MosqueAdventureGame({
   const progress = nodes.length <= 1 ? 100 : (position / (nodes.length - 1)) * 100;
 
   const visit = (index: number) => {
-    if (paused || completed || question) return;
+    if (paused || completed || visitEnded || question) return;
     if (index !== position + 1 || index >= nodes.length) return;
 
     const nextScore = score + 300;
@@ -1018,11 +1030,37 @@ export function MosqueAdventureGame({
       onSound("success");
       setFeedback(isEnglish ? "Correct answer. The next station is open." : "إجابة صحيحة. المحطة التالية مفتوحة.");
     } else {
+      const left = Math.max(0, sparesLeft - 1);
       setMistakes(value => value + 1);
+      setSparesLeft(left);
       setCombo(0);
       setScore(value => Math.max(0, value - rules.mistakePenalty));
       onSound("miss");
-      setFeedback(isEnglish ? (rules.mistakePenalty > 0 ? "Not quite, but the journey continues." : "Not quite. There is no penalty on Easy.") : (rules.mistakePenalty > 0 ? "إجابة غير صحيحة، لكن الرحلة مستمرة." : "إجابة غير صحيحة. لا يوجد خصم في السهل."));
+      if (left <= 0) {
+        setVisitEnded(true);
+        setQuestion(null);
+        setAnswer(null);
+        setFeedback(isEnglish
+          ? "The visit ends here: the spare steps are gone. Everything you reached is kept."
+          : "تنتهي الزيارة هنا: نفدت الخطوات الاحتياطية. كل ما وصلت إليه محفوظ.");
+        const endedHud: WorldHud = {
+          score,
+          collectibles: stars,
+          distance: position,
+          combo: 0,
+          level: levelIndex + 1,
+          completed: false,
+        };
+        onHud(endedHud);
+        if (!endedRef.current) {
+          endedRef.current = true;
+          onResult(endedHud);
+        }
+        return;
+      }
+      setFeedback(isEnglish
+        ? (rules.mistakePenalty > 0 ? "Not quite, but the journey continues: " + left + " spare steps left." : "Not quite. " + left + " spare steps left.")
+        : (rules.mistakePenalty > 0 ? "إجابة غير صحيحة، لكن الرحلة مستمرة: بقيت " + formatGameNumber(left) + " خطوات." : "إجابة غير صحيحة. بقيت " + formatGameNumber(left) + " خطوات."));
     }
     scheduleTimeout(() => {
       setQuestion(null);
@@ -1049,7 +1087,7 @@ export function MosqueAdventureGame({
           { label: isEnglish ? "Score" : "النقاط", value: score, tone: "text-brand-gold" },
           { label: isEnglish ? "Stations" : "المحطات", value: position + "/" + Math.max(1, nodes.length - 1), tone: "text-brand-emerald" },
           { label: isEnglish ? "Streak" : "السلسلة", value: combo, tone: "text-violet-200" },
-          { label: isEnglish ? "Mistakes" : "الأخطاء", value: mistakes, tone: "text-rose-100" },
+          { label: isEnglish ? "Steps left" : "الخطوات المتبقية", value: sparesLeft, tone: sparesLeft <= 1 ? "text-rose-200" : "text-rose-100" },
           { label: isEnglish ? "Level" : "المستوى", value: isEnglish ? (levelIndex + 1) + "/" + rules.levelCount : formatGameNumber(levelIndex + 1) + "/" + formatGameNumber(rules.levelCount), tone: "text-amber-200" },
         ]} />
       </div>
@@ -1061,7 +1099,7 @@ export function MosqueAdventureGame({
           const unlocked = index <= position;
           const next = index === position + 1;
           return (
-            <button key={node.id} type="button" onClick={() => visit(index)} disabled={!next || paused || Boolean(question) || completed}
+            <button key={node.id} type="button" onClick={() => visit(index)} disabled={!next || paused || Boolean(question) || completed || visitEnded}
               className="absolute z-10 -translate-x-1/2 -translate-y-1/2 transition disabled:opacity-100"
               style={{ left: node.x + "%", top: node.y + "%" }}>
               <StationArt state={unlocked ? "done" : next ? "next" : "locked"} icon={node.icon} />

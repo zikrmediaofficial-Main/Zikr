@@ -12,6 +12,7 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { canonicalPublicOrigin } from "../../src/lib/site";
 import { buildVerseCaption, parseVerseTitle } from "../../src/features/social/services/verse-caption";
+import { quranReciterArabicNameForCode } from "../../src/features/videos/services/quran-reciter";
 import { generateAiVideoPlan } from "./template-video-automation";
 import { isVideoAiPlanningEnabled } from "../../src/features/videos/providers/types";
 
@@ -100,6 +101,11 @@ async function main() {
       ayahNumber: verse.ayahNumber,
       publicPath,
       canonicalOrigin: origin,
+      // The case-insensitive lookup, and its null is kept: a row with no recorded reciter gets a
+      // line that names no one, never the resolver's default. resolveQuranVideoReciter falls back
+      // to Alafasy when the code is missing, which is right for choosing audio and wrong for
+      // naming a man.
+      reciterNameAr: quranReciterArabicNameForCode(row.metadata?.reciter),
     });
     const metadata = { ...(row.metadata ?? {}) } as Record<string, unknown>;
     metadata.ai = { ...((metadata.ai as Record<string, unknown>) ?? {}), reflection: approvedText };
@@ -179,6 +185,11 @@ async function main() {
       ayahNumber: verse.ayahNumber,
       publicPath,
       canonicalOrigin: origin,
+      // The case-insensitive lookup, and its null is kept: a row with no recorded reciter gets a
+      // line that names no one, never the resolver's default. resolveQuranVideoReciter falls back
+      // to Alafasy when the code is missing, which is right for choosing audio and wrong for
+      // naming a man.
+      reciterNameAr: quranReciterArabicNameForCode(row.metadata?.reciter),
     });
     prepared.push({ id: row.id, title: row.title, verseText: verse.verseText, reflection, body });
     if (dryRun || force) continue;

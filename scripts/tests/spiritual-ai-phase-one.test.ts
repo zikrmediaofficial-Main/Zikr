@@ -56,11 +56,11 @@ test('only a completed internal miss allows outside lookup', async () => {
     external: async (...params: Parameters<typeof verifiedOutsideLink>) => { calls.push('outside'); return verifiedOutsideLink(...params); } };
   const miss = await answerFromLibrary(question, 'en', { ...adapter, internal: async () => { calls.push('ZIKR'); return { status: 'missing' }; } });
   assert.deepEqual(calls, ['ZIKR', 'outside']);
-  assert.equal(miss.status, 'found');
-  if (miss.status === 'found') {
-    assert.equal(miss.card.external, true);
-    assert.equal(miss.card.source, '');
-    assert.equal(miss.card.url, 'https://sunnah.com/muslim:2589');
+  assert.equal(miss.status, 'outside');
+  if (miss.status === 'outside') {
+    assert.equal(miss.record.provider, 'Sunnah.com');
+    assert.deepEqual(Object.keys(miss.record).sort(), ['provider', 'reference', 'url']);
+    assert.equal(miss.record.url, 'https://sunnah.com/muslim:2589');
   }
   calls.length = 0;
   for (const status of ['unavailable', 'unverified'] as const) {

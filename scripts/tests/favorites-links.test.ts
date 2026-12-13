@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { FAVORITE_ITEM_TYPES, getFavoriteHref, isFavoriteId, isFavoriteItemType } from "../../src/features/favorites/services/favorite-links";
 
 assert.deepEqual(FAVORITE_ITEM_TYPES, ["quran", "hadith", "story", "scholar", "dua"]);
@@ -78,9 +78,11 @@ assert.ok(
   mushafReader.includes('item_type: "quran"'),
   "the Mushaf reader must pass its explicit favorite item type",
 );
+// The retired surah route is removed outright, so there is no page left to carry a control:
+// /quran/{surah} is answered by public/_redirects before the Worker runs.
 assert.ok(
-  !readFileSync("src/app/(ar)/quran/[surah]/page.tsx", "utf8").includes("itemType="),
-  "the retired surah page must not keep a favourite control",
+  !existsSync("src/app/(ar)/quran/[surah]/page.tsx"),
+  "the retired surah route must stay removed",
 );
 
 for (const [path, expectedType] of [

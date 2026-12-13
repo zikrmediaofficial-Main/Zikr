@@ -21,14 +21,18 @@ assert.equal(
     "وَمِنَ ٱلنَّاسِ مَن يَقُولُ ءَامَنَّا",
     "الآية بتفرّق بين كلام اللسان وحقيقة القلب.",
     "سورة البقرة — الآية 8",
-    "تلاوة: مشاري راشد العفاسي · النص من quran.com",
+    "النص والتلاوة: Quran data provided by Quran Foundation (quran.com).",
     "#القرآن_الكريم #تدبر",
     origin + "/quran/2/8",
   ].join("\n\n"),
 );
 assert.equal(caption.split(origin).length - 1, 1, "exactly one link, on the canonical host");
 assert.ok(!/vercel\.app/u.test(caption));
-assert.ok(!/Quran Foundation/u.test(caption), "the credit is Arabic, not an English sentence");
+// The credit line is Arabic and names the party the terms name. It names no reciter here because
+// this call carries none, and a caption with no name is a missing credit the publish guard
+// reports, which is the honest state, rather than a name the audio did not use.
+assert.ok(/النص والتلاوة: Quran data provided by Quran Foundation \(quran\.com\)/u.test(caption));
+assert.ok(!/مشاري/u.test(caption), "a caption must not name a reciter the row did not record");
 
 const withoutReflection = buildVerseCaption({
   verseText: "نص",
@@ -45,3 +49,18 @@ for (const bad of ["", "zikrmediaofficial.dpdns.org", "https://zikrmediaofficial
 }
 
 console.log("verse-caption tests passed");
+
+// The reciter the row carries is the one the caption names.
+const named = buildVerseCaption({
+  verseText: "نص",
+  surahName: "البقرة",
+  ayahNumber: "10",
+  publicPath: "/quran/2/10",
+  canonicalOrigin: origin,
+  reciterNameAr: "عبد الباسط عبد الصمد (مرتل)",
+});
+assert.ok(
+  named.includes("النص والتلاوة: Quran data provided by Quran Foundation (quran.com). القارئ: عبد الباسط عبد الصمد (مرتل)"),
+  "the caption names the reciter the row was rendered with",
+);
+assert.ok(!/مشاري/u.test(named), "and not the old fixed name");

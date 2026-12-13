@@ -62,8 +62,17 @@ function buildMirror(rel) {
   const modulePath = withoutFile ? `@/app/(ar)/${withoutFile}/page` : "@/app/(ar)/page";
   const path = routePath(rel);
   const hasStaticParams = /export\s+(const|async function|function)\s+generateStaticParams/.test(source);
+  // The resource gate reads the route file a pull request adds, and a mirror IS a new route
+  // file. The Arabic page declares its cache policy and its per-view cost in `// resource-gate:`
+  // comments rather than in exports, so a mirror that copies only the exports is an undeclared
+  // route and the gate fails it. Copy the markers with the exports: the mirror renders the same
+  // component under the same cache rules, so it spends the same invocation and the same bytes.
+  const gateMarkers = source
+    .split("\n")
+    .filter((line) => /^\/\/\s*resource-gate:/.test(line.trim()));
   const lines = [
     HEADER,
+    ...gateMarkers,
     `import * as arabicPage from "${modulePath}";`,
     `import ArabicPage from "${modulePath}";`,
     `import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";`,

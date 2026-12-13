@@ -62,7 +62,15 @@ export function decideDeploy({ published, deploys = [], previousRun = null }) {
     };
   }
 
-  const finished = deploys.filter(run => run.status === "completed" && run.conclusion);
+  // A cancelled or skipped run is not an outcome. The deploy workflow now collapses its queue by
+  // cancelling runs whose head is no longer main's tip (the freshness job), so the newest completed
+  // run is routinely "cancelled" while the deploy that actually shipped finished green. Reading
+  // that as a failed deploy alarmed the publisher and refused every later rebuild on a healthy main
+  // — on 13 December it failed the architecture gate on branches whose only sin was being pushed
+  // after a burst of merges. Only success and failure are outcomes here.
+  const finished = deploys.filter(
+    run => run.status === "completed" && (run.conclusion === "success" || run.conclusion === "failure"),
+  );
   const last = finished[0];
   if (last && last.conclusion !== "success") {
     const previousReported =

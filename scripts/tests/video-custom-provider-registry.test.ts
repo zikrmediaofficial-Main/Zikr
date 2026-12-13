@@ -74,10 +74,20 @@ assert.equal(
   false,
   "free-only video generation must not make Gemini planning requests even when a key exists",
 );
+// The page now reads the worker's flags rather than the site's environment, which is what the
+// panel was getting wrong: it reported every generator off while the worker had LTX Fast on. The
+// intent this held is unchanged and is asserted against the new shape: nothing may be labelled
+// enabled while the switch that governs it is off.
 assert.ok(
-  visualsPageSource.includes("...(config.aiEnabled ? config.customSpaces.map((entry) => entry.name) : [])"),
+  /const customNames = config\.aiEnabled\s*\n?\s*\? config\.customSpaces/.test(visualsPageSource),
   "Admin visuals must not label custom providers enabled while the global AI switch is off",
 );
+for (const provider of ["hf_ltx_fast", "hf_wan", "comfyui", "free_api"]) {
+  assert.ok(
+    visualsPageSource.includes(`${provider}: WORKER_VIDEO_FLAGS.aiEnabled &&`),
+    `Admin visuals must gate ${provider} on the worker's AI switch, not the site's environment`,
+  );
+}
 const automaticPublishingDefaults = getVideoEngineConfig({
   NODE_ENV: "test",
   VIDEO_AUTOMATION_DRY_RUN: "false",

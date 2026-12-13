@@ -1,9 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 const failures = [];
 const layout = readFileSync('src/components/layout/root-document.tsx', 'utf8');
 const webAdvertisingRuntime = readFileSync('src/components/layout/web-advertising-runtime.tsx', 'utf8');
-const deferredAnalytics = readFileSync('src/components/layout/deferred-analytics.tsx', 'utf8');
 const nextConfig = readFileSync('next.config.ts', 'utf8') + readFileSync('src/lib/csp.ts', 'utf8');
 const approvedGaId = 'G-EMG4X46V0S';
 const approvedGtmId = 'GTM-WM4SD7HP';
@@ -71,7 +71,25 @@ if (
 ) {
   failures.push('يجب أن يسبق خروج Capacitor وفحص الأصل canonical كل حقن فعلي لإعلانات الويب وGTM وFunding Choices.');
 }
-if (/import\(.+analytics/.test(deferredAnalytics)) failures.push('تمت إعادة تحميل Analytics ديناميكيًا خارج root layout.');
+// The two Vercel analytics components were deleted, so there is no longer a file to reload
+// them from. The rule they were checked against still matters: nothing outside the web
+// runtime may pull a third-party analytics bundle in. So the guard scans src/ instead of
+// one component, and it fails on the packages themselves rather than on a dynamic import.
+const analyticsPackages = ['@vercel/analytics', '@vercel/speed-insights'];
+const srcFiles = [];
+(function walk(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (/\.(ts|tsx|mjs|js)$/.test(entry.name)) srcFiles.push(full);
+  }
+})('src');
+for (const file of srcFiles) {
+  const source = readFileSync(file, 'utf8');
+  for (const pkg of analyticsPackages) {
+    if (source.includes(pkg)) failures.push(`حزمة تحليلات خارجية ما زالت مستوردة: ${pkg} في ${file}`);
+  }
+}
 const frameSrc = nextConfig.match(/frame-src\s+([^;]+)/)?.[1] ?? '';
 if (!frameSrc.split(/\s+/).includes('https://www.googletagmanager.com')) failures.push('أصل GTM مفقود من CSP frame-src؛ قد يُحجب إطار noscript.');
 
