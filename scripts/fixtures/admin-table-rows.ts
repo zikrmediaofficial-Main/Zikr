@@ -82,3 +82,9 @@ export const contentSourceRows = [
   },
   { id: "s2", name_ar: "موسوعة الحديث", name_en: "Hadith Encyclopaedia", source_type: "hadith", url: "https://example.org/hadith-corpus-index", license: "CC BY 4.0", attribution: "editorial board", authority_level: 3, verified: false, notes: null, updated_at: "2026-12-11T09:05:00.000Z" },
 ];
+
+export const contentLibraryRows = [
+  { id: "c1", title_ar: "فضل الذكر في الصباح والمساء", title_en: "The virtue of morning and evening dhikr", review_status: "editorial_review", published: false, source_id: "s1", updated_at: "2026-12-12T20:15:00.000Z", author_name: "هيئة التحرير", reviewer_name: "د. أحمد" },
+  { id: "c2", title_ar: "أحكام الصيام للمبتدئين", title_en: null, review_status: "approved", published: false, source_id: null, updated_at: "2026-12-12T18:40:00.000Z", author_name: "هيئة التحرير", reviewer_name: "د. سارة" },
+  { id: "c3", title_ar: "سيرة النبي ﷺ: الغزوات", title_en: "Seerah: the battles", review_status: "approved", published: true, source_id: "s2", updated_at: "2026-12-11T09:20:00.000Z", author_name: "هيئة التحرير", reviewer_name: "د. أحمد" },
+];
