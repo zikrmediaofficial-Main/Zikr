@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { answerFromLibrary, foundSourceCopy, lookupIntent, sourceConfidence, verifiedBackbitingCard, verifiedOutsideLink, verifiedVerseCard } from '../../src/features/spiritual-ai/services/phase-one';
+import { answerFromLibrary, factualSummary, foundSourceCopy, lookupIntent, sourceConfidence, verifiedBackbitingCard, verifiedOutsideLink, verifiedVerseCard, type SourceCard } from '../../src/features/spiritual-ai/services/phase-one';
 import { isCrisisMessage } from '../../src/features/spiritual-ai/services/policy';
 
 for (const [question, kind, key] of [
@@ -67,6 +67,26 @@ test('the answer sentence agrees with the confidence label', () => {
   assert.doesNotMatch(foundSourceCopy('ar', 'site'), /^هذا مصدر مطابق/);
   assert.match(foundSourceCopy('en', 'site'), /not a checked primary text/);
   assert.match(foundSourceCopy('en', 'primary'), /found this source/);
+});
+
+// الخلاصة is a summary of this verse, not a sentence that fits every verse.
+test('the factual summary names the verse and opens with its text', () => {
+  const kursi: SourceCard = { kind: 'quran', authority: 'primary', label: 'القرآن الكريم', reference: '2:255',
+    source: 'ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ ۚ لَا تَأْخُذُهُۥ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُۥ مَا فِى ٱلسَّمَٰوَٰتِ', language: 'ar', url: '/quran/2/255' };
+  const ar = factualSummary(kursi, 'ar', 'البقرة', 'آية الكرسي');
+  assert.match(ar, /آية الكرسي هي الآية 255 من سورة البقرة/);
+  assert.match(ar, /«ٱللَّهُ/);
+  assert.doesNotMatch(ar, /هذا مصدر مطابق/);
+  const plain = factualSummary(kursi, 'ar', 'البقرة');
+  assert.match(plain, /^الآية 255 من سورة البقرة/);
+  assert.match(factualSummary(kursi, 'en', 'Al-Baqarah', 'Ayat al-Kursi'), /^Ayat al-Kursi is verse 255 of Surah Al-Baqarah/);
+  const hadith: SourceCard = { kind: 'hadith', authority: 'primary', label: 'مكتبة الحديث', reference: 'صحيح مسلم ٢٥٨٩',
+    source: 'أتَدرونَ ما الغيبةُ؟ قالوا: اللهُ ورَسولُه أعلَمُ', language: 'ar', url: '/hadith/muslim/2589' };
+  assert.match(factualSummary(hadith, 'ar'), /^من صحيح مسلم ٢٥٨٩: «أتَدرونَ ما الغيبةُ/);
+  const site: SourceCard = { kind: 'site', authority: 'site', label: 'ZIKR', reference: 'أذكار الصباح', source: '', language: 'ar', url: '/adhkar' };
+  const siteSummary = factualSummary(site, 'ar');
+  assert.match(siteSummary, /^من أذكار الصباح/);
+  assert.doesNotMatch(siteSummary, /هذا مصدر مطابق/);
 });
 
 const sample = JSON.parse(readFileSync('public/offline-content/v1/ayahs.json', 'utf8')).find((r: { surah_id: number; ayah_number: number }) => r.surah_id === 2 && r.ayah_number === 255);
