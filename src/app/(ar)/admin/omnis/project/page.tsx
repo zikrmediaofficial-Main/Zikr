@@ -6,6 +6,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
+import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { OMNIS_CENTERS } from "@/features/admin/omnis/registry";
 import { OMNIS_DEPENDENCY_DEFINITIONS, OMNIS_MODULE_DEPENDENCIES } from "@/features/admin/omnis/module-dependencies";
@@ -35,7 +36,11 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
       header: "المورد",
       className: "min-w-[16rem] font-mono text-brand-cream/75",
       // A repository path is read in full or not at all: it wraps instead of truncating.
-      render: (item) => <span dir="ltr">{item.path}</span>,
+      render: (item) => (
+        <span dir="ltr">
+          <BreakableValue value={item.path} />
+        </span>
+      ),
     },
     { key: "category", header: "النوع", className: "min-w-[6rem] text-brand-cream/55", render: (item) => OMNIS_RESOURCE_CATEGORY_LABELS[item.category] },
     {

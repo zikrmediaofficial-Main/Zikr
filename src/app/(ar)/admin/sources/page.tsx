@@ -5,6 +5,7 @@ import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
+import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { setSourceVerifiedAction } from "./actions";
@@ -64,7 +65,7 @@ export default async function AdminSourcesPage() {
       render: (source) =>
         source.url ? (
           <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-brand-gold/70 hover:text-brand-gold">
-            {source.url}
+            <BreakableValue value={source.url} />
           </a>
         ) : (
           "—"

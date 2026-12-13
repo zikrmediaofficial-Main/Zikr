@@ -5,6 +5,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
+import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import inventory from "@/features/admin/omnis/db-inventory.generated.json";
 
@@ -16,7 +17,11 @@ export default async function OmnisDatabaseStudioPage() {
   const columns: readonly AdminColumn<(typeof inventory.tables)[number]>[] = [
     // The table name is what the reader came for: it wraps rather than truncating at the fixed
     // machine-value width, because a name cut to 'background_reminder_prefer…' identifies nothing.
-    { key: "table", header: "الجدول", className: "min-w-[14rem] font-mono", render: (t) => <span dir="ltr">{t.table}</span> },
+    { key: "table", header: "الجدول", className: "min-w-[14rem] font-mono", render: (t) => (
+      <span dir="ltr">
+        <BreakableValue value={t.table} boundaries="_" />
+      </span>
+    ) },
     { key: "createdIn", header: "أُنشئ في", break: "keep", className: "font-mono text-brand-cream/55", render: (t) => t.createdIn },
     { key: "rls", header: "RLS", className: "min-w-[4rem]", render: (t) => (t.rls ? "نعم" : "لا") },
     { key: "policies", header: "السياسات", className: "min-w-[4rem] text-brand-cream/70", render: (t) => t.policies },

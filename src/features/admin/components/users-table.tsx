@@ -5,6 +5,7 @@ import { formatAdminDate } from "@/features/admin/lib/format-date";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
+import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import { updateUserRoleAuditedAction } from "@/features/admin/actions/users";
 import { ADMIN_ROLE_PERMISSIONS, type AdminRole } from "@/features/admin/services/permissions";
 
@@ -129,7 +130,14 @@ export function UsersTable({
       header: "البريد الإلكتروني",
       // An address is read in full or not at all, so it wraps rather than truncating.
       className: "min-w-[12rem] text-brand-cream/70",
-      render: (user) => <span dir="ltr">{user.email || "—"}</span>,
+      render: (user) =>
+        user.email ? (
+          <span dir="ltr">
+            <BreakableValue value={user.email} boundaries="@." />
+          </span>
+        ) : (
+          "—"
+        ),
     },
     {
       key: "role",
