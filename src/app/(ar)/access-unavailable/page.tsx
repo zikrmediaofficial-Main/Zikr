@@ -1,3 +1,7 @@
+// resource-gate: cache none this page reports why a role lookup failed and reads ?reason=, so it
+// cannot be a static render. It is noindex and only reached by an admin whose session just failed,
+// which is the one moment a fresh render is the entire point.
+// resource-gate: cost requests=1 bytes=20000
 import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";

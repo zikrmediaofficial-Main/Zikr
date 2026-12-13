@@ -42,6 +42,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # The resource gate reads added lines against the pull request's base, which needs the
+          # merge base and therefore real history. A shallow checkout makes the diff either fail
+          # or fall back to the last commit, and a gate measuring the wrong range is worse than none.
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -221,6 +226,24 @@ jobs:
         shell: bash
         run: node scripts/verify-public-admin-reads.mjs
         timeout-minutes: 2
+
+      # The resource gate. Blocking by design: the user's rule is that nothing ships that burns
+      # the free tier, and a warn-only check is how the 32 MB budget stopped being a budget. The
+      # ceilings and the incident behind each one are in scripts/resource-budget.json and
+      # docs/RESOURCE_RULES.md.
+      - name: "Resource gate: unbounded reads, poll floor, write loops"
+        shell: bash
+        env:
+          RESOURCE_GATE_BASE: origin/${{ github.base_ref || 'main' }}
+        run: node scripts/resource-gate.mjs code
+        timeout-minutes: 3
+
+      - name: "Resource gate: dependency weight from the npm registry"
+        shell: bash
+        env:
+          RESOURCE_GATE_BASE: origin/${{ github.base_ref || 'main' }}
+        run: node scripts/resource-gate.mjs deps
+        timeout-minutes: 3
 
       - name: Run canonical source and architecture gate
         shell: bash
