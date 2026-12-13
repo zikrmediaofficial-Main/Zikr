@@ -13,6 +13,7 @@ import {
   getSeerahStagesByEra,
   SEERAH_ERAS,
 } from "@/features/seerah/services/seerah";
+import { getSeerahNarrative } from "@/features/seerah/services/seerah-narratives";
 
 export const dynamic = "force-static";
 
@@ -40,6 +41,7 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
   if (!stage) notFound();
 
   const { previous, next } = getSeerahNeighbours(slug);
+  const narrative = await getSeerahNarrative(slug);
 
   return (
     <main dir="rtl" className="min-h-screen">
@@ -92,6 +94,66 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
           <p className="text-lg leading-9 text-brand-cream/80">{stage.summary}</p>
         </section>
 
+        {narrative?.sections.map((section) => (
+          <section key={section.key} className="space-y-3">
+            <h2 className="text-xl font-bold text-brand-gold">{section.title}</h2>
+            <div className="whitespace-pre-line rounded-2xl border border-brand-cream/10 bg-white p-6 text-[15px] leading-8 text-brand-cream/80">
+              {section.body}
+            </div>
+          </section>
+        ))}
+
+        {(narrative?.contested.length ?? 0) ? (
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold text-brand-gold">مواضع الخلاف بين المصادر</h2>
+            <p className="text-sm text-brand-cream/60">
+              هذه المواضع لا تُحسم في السرد، بل تُعرض بأقوالها حتى يرى القارئ أن في المسألة خلافًا.
+            </p>
+            <ul className="space-y-3">
+              {(narrative?.contested ?? []).map((item) => (
+                <li key={item.claim} className="rounded-2xl border border-brand-gold/25 bg-white p-5">
+                  <p className="font-bold text-brand-gold">{item.claim}</p>
+                  <p className="mt-2 text-sm leading-7 text-brand-cream/70">{item.positions}</p>
+                  {item.resolution ? (
+                    <p className="mt-2 text-sm leading-7 text-brand-cream/50">الموقف التحريري: {item.resolution}</p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {(narrative?.weakReports.length ?? 0) ? (
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold text-brand-gold">أخبار منقولة بصيغتها</h2>
+            <ul className="space-y-3">
+              {(narrative?.weakReports ?? []).map((item) => (
+                <li key={item.report} className="rounded-2xl border border-brand-cream/10 bg-white p-5">
+                  <p className="font-bold text-brand-cream/80">{item.report}</p>
+                  <p className="mt-2 text-sm leading-7 text-brand-cream/60">{item.grading}</p>
+                  <p className="mt-1 text-xs text-brand-cream/40">المصدر: {item.source}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {(narrative?.notRecorded.length ?? 0) ? (
+          <details className="rounded-2xl border border-brand-cream/10 bg-white p-5">
+            <summary className="cursor-pointer text-sm font-bold text-brand-gold">
+              ما لم يُكتب في هذه المرحلة، ولماذا
+            </summary>
+            <ul className="mt-3 space-y-2 text-sm leading-7 text-brand-cream/60">
+              {(narrative?.notRecorded ?? []).map((item) => (
+                <li key={item} className="flex gap-2">
+                  <span className="text-brand-gold">·</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+
         {stage.ayahs?.length ? (
           <section className="space-y-3">
             <h2 className="text-xl font-bold text-brand-gold">آيات بتتقاطع مع المرحلة</h2>
@@ -133,8 +195,8 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
         <section className="rounded-2xl border border-brand-cream/10 bg-white p-5 text-sm leading-7 text-brand-cream/60">
           <p className="font-bold text-brand-gold">المصدر</p>
           <p className="mt-1">
-            {SEERAH_SOURCE.work} لـ{SEERAH_SOURCE.author}. {SEERAH_SOURCE.license}. الملخّص اللي فوق تحريري
-            ومكتوب بإيد، ونقل النص الكامل مرحلة مرحلة لسه شغل جاي.
+            {SEERAH_SOURCE.work} لـ{SEERAH_SOURCE.author}. {SEERAH_SOURCE.license}. السرد المفصّل فوق مبنيّ على
+            هذه الأعمال، وكل فقرة فيه تحمل إحالتها، ومصادر كل مرحلة مذكورة في آخرها.
           </p>
           {stage.locator ? (
             <p className="mt-2 text-brand-cream/50">موضعه في الكتاب: {stage.locator}</p>

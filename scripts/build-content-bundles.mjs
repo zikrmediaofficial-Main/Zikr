@@ -41,9 +41,19 @@ export async function buildContentBundles() {
     else competitions.push(parsed);
   }
 
+  // السيرة النبوية: every JSON file under content/narrative-corpus/seerah,
+  // ordered by the stage `order` so the page bundle carries the chronology.
+  const seerahDir = path.join(root, "content", "narrative-corpus", "seerah");
+  const seerahNarratives = [];
+  for (const file of await walk(seerahDir)) {
+    seerahNarratives.push(JSON.parse(await readFile(path.join(seerahDir, file), "utf8")));
+  }
+  seerahNarratives.sort((a, b) => a.order - b.order);
+
   return {
     "article-files.json": articles,
     "competitions.json": competitions,
+    "seerah-narratives.json": seerahNarratives,
   };
 }
 
