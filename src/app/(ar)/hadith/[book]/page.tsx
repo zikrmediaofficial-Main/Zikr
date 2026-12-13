@@ -8,6 +8,7 @@ import { pageMetadata } from '@/lib/site';
 import type { Metadata } from 'next';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
+import { HadithSourceNote } from "@/features/hadith/components/hadith-source-note";
 
 interface BookPageProps {
   params: Promise<{ book: string }>;
@@ -152,6 +153,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
           </nav>
         ) : null}
       </div>
+        <HadithSourceNote locale={locale} />
     </DetailShell>
   );
 }
