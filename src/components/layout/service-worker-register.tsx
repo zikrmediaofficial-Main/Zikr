@@ -86,6 +86,19 @@ export function ServiceWorkerRegister() {
       // worker must take control so the latest deployed UI and content rules
       // are visible without requiring a manual hard refresh.
       if (!hadController || refreshing) return;
+      // One automatic reload per ten minutes, across documents. A worker that keeps reporting an
+      // update turns "reload so the new UI is visible" into a reload loop, and a loop of full page
+      // loads is thousands of requests against a metered allowance. The new worker still takes
+      // control; the visitor simply sees it on their next navigation.
+      const stampKey = 'zikr:sw-controller-reload-at';
+      try {
+        const last = Number(window.sessionStorage.getItem(stampKey)) || 0;
+        if (Date.now() - last < 10 * 60 * 1000) return;
+        window.sessionStorage.setItem(stampKey, String(Date.now()));
+      } catch {
+        // No storage means no way to bound the reload: do not reload automatically.
+        return;
+      }
       refreshing = true;
       window.location.reload();
     };
