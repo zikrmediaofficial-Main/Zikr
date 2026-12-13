@@ -155,3 +155,9 @@ Each of these carries commits main does not, and each is still superseded: main 
 | `fix/en-kids-chrome` | `f515da5eb94d6f732dfbff382f32d0292a765172` | 13 files under src/app/en/kids on main |
 | `feat/tiktok-webhook` | `ef0af7f45eea2a209896d64098bb3a2c3800e6d0` | the TikTok webhook routes are on main |
 
+## Deleted: superseded by a measured decision (1)
+
+| branch | tip SHA | superseded by |
+| --- | --- | --- |
+| `fix/kids-hero-on-dark` | `30437ea41c95f0d60da703c856f4014cbf8016eb` | main removes `on-dark` from the same hero section with a measurement behind it: cream on cream at 1.06:1 at 390px. This branch adds `on-dark` back, and brings no measurement of its own, so it undoes a measured contrast fix. The design question underneath it, whether the kids hero should be a dark panel or paper, belongs to the kids games overhaul where the whole page is being looked at, not to a branch that predates it. Recorded here so the idea survives the branch. |
+
