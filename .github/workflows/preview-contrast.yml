@@ -167,7 +167,21 @@ jobs:
       # signal here; the file it writes is. No file means no baseline, and that fails the job.
       # A file whose pages could not be read is not a baseline either, and the last step below
       # is what says so.
+      # The reference. Production first, because a measurement of the site is the truest thing to
+      # compare a branch against, and because it costs one sweep when the host cooperates.
+      #
+      # But a gate whose result depends on a rate-limited host is measuring the host. On
+      # 2026-12-13 the canonical host answered 13 of 18 pages with 429 and every pull request in
+      # the queue became "unmeasured": eleven hours of blocked merges, including the two that put
+      # a reader-facing surface back. So when production cannot be measured, the reference falls
+      # back to the base branch built and served here (the step below). The comparison is then
+      # local against local, which is what the branch side has always been.
+      #
+      # This step never fails the job. It records whether it produced a usable reference; the
+      # assertion below decides, and it says which reference it is asserting.
       - name: Measure production now, with the same sweep
+        id: production
+        continue-on-error: true
         env:
           SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
           SWEEP_PAGES: ${{ needs.scope.outputs.pages }}
@@ -180,25 +194,82 @@ jobs:
           # it for the same host; without it here every production page came back unreadable.
           SWEEP_HEADERS: x-zikr-ci-smoke:${{ vars.ZIKR_CI_SMOKE_TOKEN }}
         run: |
-          set -euo pipefail
-          node scripts/contrast-sweep.mjs || echo "::warning::The production sweep reported page failures; its measurement is still the reference."
+          set -uo pipefail
+          echo "usable=false" >> "$GITHUB_OUTPUT"
+          node scripts/contrast-sweep.mjs || echo "::warning::The production sweep reported page failures; its measurement may still be the reference."
           if [ ! -s /tmp/contrast-prod.json ]; then
-            echo "::error::Production produced no measurement in this run, so there is nothing to compare the branch against."
+            echo "::warning::Production produced no measurement in this run; falling back to the base branch built locally."
+            exit 0
+          fi
+          # Exit 2 is the host refusing the pages, exit 1 is a real finding on production itself.
+          # Neither is this pull request's regression, and neither is a reason to compare the
+          # branch against nothing: both send the reference to the local base build.
+          if node scripts/assert-production-measured.mjs /tmp/contrast-prod.json; then
+            echo "usable=true" >> "$GITHUB_OUTPUT"
+            echo "reference=production" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Production could not serve as a reference in this run (see the line above for whether the host refused the pages or production itself has findings). Building the base branch and measuring that instead."
+            rm -f /tmp/contrast-prod.json
+          fi
+
+      # The fallback reference: the base branch, built and served on this runner. Same sweep,
+      # same page list, same emit-all rows, so the gate compares two local builds rather than a
+      # local build against whatever the host felt like serving.
+      - name: Build and serve the base branch
+        id: base
+        if: steps.production.outputs.usable != 'true'
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          base_ref="${{ github.base_ref }}"
+          echo "reference=base:$base_ref" >> "$GITHUB_OUTPUT"
+          # actions/checkout with fetch-depth 0 gives the history of the checked-out ref, not
+          # necessarily a remote-tracking branch for the base, so name it explicitly.
+          git fetch --no-tags origin "refs/heads/${base_ref}:refs/remotes/origin/${base_ref}"
+          git worktree add "$RUNNER_TEMP/base" "origin/${base_ref}"
+          cd "$RUNNER_TEMP/base"
+          pnpm install --frozen-lockfile --prod=false
+          pnpm build
+          nohup pnpm start --port 3001 > /tmp/base-start.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -sf -o /dev/null http://127.0.0.1:3001/; then
+              echo "Base branch is serving after ${attempt} tries."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::The base branch never answered on port 3001."
+          tail -40 /tmp/base-start.log
+          exit 1
+
+      - name: Measure the base branch with the same sweep
+        if: steps.production.outputs.usable != 'true'
+        env:
+          SWEEP_BASE_URL: http://127.0.0.1:3001
+          SWEEP_PAGES: ${{ needs.scope.outputs.pages }}
+          SWEEP_JSON_OUT: /tmp/contrast-prod.json
+          SWEEP_EMIT_ALL: "1"
+        run: |
+          set -uo pipefail
+          node scripts/contrast-sweep.mjs || echo "::warning::The base-branch sweep reported page failures; its measurement is still the reference."
+          if [ ! -s /tmp/contrast-prod.json ]; then
+            echo "::error::Neither production nor the base branch produced a measurement, so there is nothing to compare the branch against."
             exit 1
           fi
-          # The sweep and this assertion now separate "could not measure" from "measured, and it
-          # is worse": exit 2 is the host refusing the pages, exit 1 is a real finding. The step
-          # still fails on both, because a comparison against nothing must not go green, but the
-          # annotation says which one happened so nobody has to do the archaeology to find out.
-          set +e
           node scripts/assert-production-measured.mjs /tmp/contrast-prod.json
-          measured_code=$?
-          set -e
-          if [ "$measured_code" = "2" ]; then
-            echo "::error::Production could not be measured: the host refused enough pages that there is no reference to compare the branch against. That is a measurement failure, not a contrast regression, and the contrast gate cannot run against it."
-            exit 1
-          fi
-          exit "$measured_code"
+
+      # One assertion, one place, whichever reference was used. It fails the job when the
+      # reference is not usable, and it says which reference it checked.
+      - name: Assert the reference was measured
+        if: steps.production.outputs.usable == 'true'
+        run: |
+          set -euo pipefail
+          echo "reference: production (measured live in this run)" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/assert-production-measured.mjs /tmp/contrast-prod.json
 
       - name: Pixel contrast sweep, this branch
         continue-on-error: true
