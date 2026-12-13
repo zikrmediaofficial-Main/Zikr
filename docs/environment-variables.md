@@ -15,8 +15,8 @@ These are the environment variables required by the Next.js application.
 | `NEXT_PUBLIC_SUPABASE_URL` | Public | Yes | Canonical project: `https://zqtssvlvmkzeeyqghqfk.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Yes | Public/publishable Supabase client credential |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only | Yes | Never expose to browser/client code |
-| `NEXT_PUBLIC_SITE_URL` | Public | Yes | Locked canonical origin: `https://zikrmediaofficial.vercel.app` |
-| `AUTH_CALLBACK_URL` | Server/config | Yes | Locked application callback: `https://zikrmediaofficial.vercel.app/auth/callback` |
+| `NEXT_PUBLIC_SITE_URL` | Public | Yes | Locked canonical origin: `https://zikrmediaofficial.dpdns.org` |
+| `AUTH_CALLBACK_URL` | Server/config | Yes | Locked application callback: `https://zikrmediaofficial.dpdns.org/auth/callback` |
 
 The application treats `NEXT_PUBLIC_SUPABASE_ANON_KEY` as the browser-facing canonical name. `SUPABASE_ANON_KEY` is retained only as a server/worker compatibility alias.
 
@@ -279,7 +279,7 @@ The linked Vercel project already contains the required Supabase runtime variabl
 The current production contract is aligned around:
 
 - Supabase project `zqtssvlvmkzeeyqghqfk`;
-- canonical site `https://zikrmediaofficial.vercel.app`;
+- canonical site `https://zikrmediaofficial.dpdns.org`;
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` as the browser-facing key;
 - `SUPABASE_SERVICE_ROLE_KEY` as the server-only key;
 - GitHub Actions as the sole owner of video generation and social publishing;
@@ -313,8 +313,8 @@ Only placeholders and variable names belong in repository documentation.
 Read-only verification of the connected production Vercel project confirmed these exact runtime values:
 
 - `NEXT_PUBLIC_SUPABASE_URL=https://zqtssvlvmkzeeyqghqfk.supabase.co`
-- `NEXT_PUBLIC_SITE_URL=https://zikrmediaofficial.vercel.app`
-- `AUTH_CALLBACK_URL=https://zikrmediaofficial.vercel.app/auth/callback`
+- `NEXT_PUBLIC_SITE_URL=https://zikrmediaofficial.dpdns.org`
+- `AUTH_CALLBACK_URL=https://zikrmediaofficial.dpdns.org/auth/callback`
 
 The following variables were found in Vercel and are cleanup candidates after confirming ownership:
 

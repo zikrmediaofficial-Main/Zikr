@@ -4,7 +4,7 @@
 
 Production application URL:
 
-`https://zikrmediaofficial.vercel.app`
+`https://zikrmediaofficial.dpdns.org`
 
 Production Supabase project:
 
@@ -57,7 +57,7 @@ Capacitor's `server.url` loads the live website inside the installed native shel
 
 If the installed APK does not contain the native plugin, use the browser PKCE bridge instead:
 
-`https://zikrmediaofficial.vercel.app/auth/callback?native=1`
+`https://zikrmediaofficial.dpdns.org/auth/callback?native=1`
 
 The callback returns to `com.zikr.app://auth/callback`, where `NativeGoogleOAuthHandler` exchanges the PKCE code. Do not remove this compatibility path while older APKs remain in use.
 
@@ -67,11 +67,11 @@ If Credential Manager fails on a newer binary, offer the browser PKCE flow as a 
 
 Production Site URL:
 
-`https://zikrmediaofficial.vercel.app`
+`https://zikrmediaofficial.dpdns.org`
 
 Allowed application redirect URLs:
 
-- `https://zikrmediaofficial.vercel.app/auth/callback`
+- `https://zikrmediaofficial.dpdns.org/auth/callback`
 - `http://localhost:3000/auth/callback`
 - `com.zikr.app://auth/callback`
 
@@ -83,7 +83,7 @@ The Google OAuth Web client must include the exact Supabase provider callback UR
 
 For the web client, configure the production JavaScript origin:
 
-`https://zikrmediaofficial.vercel.app`
+`https://zikrmediaofficial.dpdns.org`
 
 For local development only, also use `http://localhost:3000` and the local Supabase callback from the local project.
 

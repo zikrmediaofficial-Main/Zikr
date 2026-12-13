@@ -22,7 +22,7 @@ There are no canonical auth files under root `app/` or root `lib/`.
 
 The browser callback is:
 
-`https://zikrmediaofficial.vercel.app/auth/callback`
+`https://zikrmediaofficial.dpdns.org/auth/callback`
 
 The Google OAuth provider callback is:
 
@@ -73,8 +73,8 @@ Optional server integrations such as Google/YouTube or Facebook publishing have 
 
 The local Supabase Auth URL configuration is in `supabase/config.toml`:
 
-- production site URL: `https://zikrmediaofficial.vercel.app`
-- browser callback: `https://zikrmediaofficial.vercel.app/auth/callback`
+- production site URL: `https://zikrmediaofficial.dpdns.org`
+- browser callback: `https://zikrmediaofficial.dpdns.org/auth/callback`
 - local callback: `http://localhost:3000/auth/callback`
 - native callback: `com.zikr.app://auth/callback`
 
