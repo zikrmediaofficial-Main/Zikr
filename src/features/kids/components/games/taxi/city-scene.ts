@@ -1488,6 +1488,15 @@ export function buildDistrictChunk(
     const nz = ux;
     const front = ROAD_WIDTH[e.street] / 2 + PAVEMENT + 0.4;
     for (const side of [1, -1] as const) {
+      // On a coastal district the seaward side of the Corniche has no frontage
+      // row. A shop between the road and the water is a wall where the harbour
+      // should be: it hides Qaitbay on its spit, it hides the sea, and it turns
+      // the one street in the city that opens onto water into an inland street
+      // with a view through a gap. The seaward side still gets the sea wall, the
+      // boats, the kiosks and the cafes on the pavement, which are props and not
+      // buildings, so the district reads as a place rather than as a road with
+      // nothing beside it.
+      if (district.box.z0 === 0 && side * nz < -0.35) continue;
       let along = 2;
       while (along < len - 2 && lots.length < 350) {
         const frontage = 7 + rand() * 8;
@@ -2106,7 +2115,15 @@ export function buildDistrictChunk(
     // name has gone off the screen names nothing. Here he passes it on the way
     // in, with only the pavement between him and it.
     const x = district.box.x0 + Math.min(60, (district.box.x1 - district.box.x0) * 0.3);
-    const z = district.box.z0 === 0 ? coastZ(x) - 20 : coast + 9;
+    // 8 m off the kerb, not the 20 m the real fort stands out on its spit. The
+    // chase camera is a 30 degree field on a portrait phone, and a landmark 20 m
+    // to the seaward side never enters the frame until the car is alongside it:
+    // measured, the fort projected to screen x -120 at 33 m ahead. A building a
+    // driver only sees out of the corner of his eye does not name the district,
+    // and naming it is the landmark's whole job. The water, the spit and the sea
+    // wall stay where they are, so the setting still reads as Qaitbay. Do not
+    // "correct" this back to the surveyed position.
+    const z = district.box.z0 === 0 ? coastZ(x) - 8 : coast + 9;
     if (kind === "fort") {
       // Qaitbay is a limestone fort on its own spit: an outer rampart with round
       // corner towers, a stepped keep inside it, and the small mosque with its
@@ -2234,8 +2251,17 @@ export function buildDistrictChunk(
     if (!stone.empty) {
       const spotX = x;
       const spotZ = z;
-      if (!onRoad(spotX, spotZ, 24, 24, 0)) props.stamp(stone, spotX, 0, spotZ, 0, 0xffffff);
-      else props.stamp(stone, spotX, 0, spotZ + 26, 0, 0xffffff);
+      // A transform applied where the geometry already carries it is the second
+      // bug of this kind in this file, after the tint written instead of
+      // multiplied. The landmark builder writes world coordinates: every slab
+      // above is placed at x and z, not at an origin. stamp() then translated
+      // the result by x and z again, so every landmark in the city was drawn at
+      // twice its own offset from the origin. Qaitbay, authored for the spit at
+      // x 60 z -32, was landing at x 120 z -64, out to sea and out of frame.
+      // When a prop is missing, check whether its coordinates are already final
+      // before assuming the geometry is wrong.
+      if (!onRoad(spotX, spotZ, 24, 24, 0)) props.stamp(stone, 0, 0, 0, 0, 0xffffff);
+      else props.stamp(stone, 0, 0, 26, 0, 0xffffff);
     }
   }
 
