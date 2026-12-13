@@ -68,3 +68,18 @@ console.log("quran-credit-invariant: all cases pass");
     assert.equal(reciterCodeFromAudioUrl(null), null, "no URL falls through to the pipeline reciter");
   });
 }
+
+// The caption line itself, not just the name lookup: the credit must change when the reciter
+// changes, or a perfectly formed credit would name the wrong man.
+{
+  const { verseCaptionCredit } = await import("../../src/features/social/services/verse-caption");
+  const alafasy = verseCaptionCredit("مشاري راشد العفاسي");
+  const abdulBaset = verseCaptionCredit("عبد الباسط عبد الصمد (مرتل)");
+  assert.match(alafasy, /Quran Foundation/);
+  assert.match(alafasy, /مشاري راشد العفاسي/);
+  assert.match(abdulBaset, /عبد الباسط عبد الصمد/);
+  assert.doesNotMatch(abdulBaset, /مشاري راشد العفاسي/);
+  assert.notEqual(alafasy, abdulBaset);
+  // No name at all still credits the organisation rather than dropping the line.
+  assert.match(verseCaptionCredit(null), /Quran Foundation/);
+}
