@@ -565,7 +565,7 @@ export function ZikrRunnerGame({
             },
             {
               label: isEnglish ? "Level" : "المستوى",
-              value: isEnglish ? model.levelIndex + 1 + "/" + levels.length : formatGameNumber(model.levelIndex + 1) + "/" + formatGameNumber(levels.length),
+              value: isEnglish ? model.levelIndex + 1 + "/" + levels.length : formatGameNumber(model.levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(levels.length, isEnglish ? "en" : "ar"),
               tone: "text-amber-200",
             },
           ]}
@@ -999,7 +999,7 @@ export function ZikrRoadGame({
                   : "انكسر آخر فانوس. يمكن أن تمشي الطريق من جديد.")
               : (isEnglishRef.current
                   ? "A lantern broke! " + current.lanterns + " left: read the road before you move."
-                  : "انكسر فانوس! بقيت " + formatGameNumber(current.lanterns) + ": اقرأ الطريق قبل أن تتحرك.")
+                  : "انكسر فانوس! بقيت " + formatGameNumber(current.lanterns, isEnglish ? "en" : "ar") + ": اقرأ الطريق قبل أن تتحرك.")
           );
         }
       }
@@ -1158,7 +1158,7 @@ export function ZikrRoadGame({
             },
             {
               label: isEnglish ? "Lanterns" : "الفوانيس",
-              value: isEnglish ? state.lanterns + "/" + rules.lanterns : formatGameNumber(state.lanterns) + "/" + formatGameNumber(rules.lanterns),
+              value: isEnglish ? state.lanterns + "/" + rules.lanterns : formatGameNumber(state.lanterns, isEnglish ? "en" : "ar") + "/" + formatGameNumber(rules.lanterns, isEnglish ? "en" : "ar"),
               tone: state.lanterns <= 1 ? "text-rose-200" : "text-amber-200",
             },
             {
@@ -1168,7 +1168,7 @@ export function ZikrRoadGame({
             },
             {
               label: isEnglish ? "Level" : "المستوى",
-              value: isEnglish ? state.levelIndex + 1 + "/" + rules.levelCount : formatGameNumber(state.levelIndex + 1) + "/" + formatGameNumber(rules.levelCount),
+              value: isEnglish ? state.levelIndex + 1 + "/" + rules.levelCount : formatGameNumber(state.levelIndex + 1, isEnglish ? "en" : "ar") + "/" + formatGameNumber(rules.levelCount, isEnglish ? "en" : "ar"),
               tone: "text-violet-200",
             },
           ]}
@@ -1182,7 +1182,7 @@ export function ZikrRoadGame({
 
         <div className="absolute left-5 top-5 rounded-full border border-brand-emerald/20 bg-brand-emerald/10 px-4 py-2 text-sm font-bold text-brand-emerald">
           {isEnglish ? "Lane " : "المسار "}
-          <span dir="ltr" className="inline-block">{formatGameNumber(state.lane + 1)}/{formatGameNumber(ROAD_LANES)}</span>
+          <span dir="ltr" className="inline-block">{formatGameNumber(state.lane + 1, isEnglish ? "en" : "ar")}/{formatGameNumber(ROAD_LANES, isEnglish ? "en" : "ar")}</span>
         </div>
 
         {state.objects.map(item => (

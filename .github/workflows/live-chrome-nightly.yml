@@ -26,10 +26,6 @@ jobs:
   guard:
     name: Four checks against the live site
     runs-on: ubuntu-latest
-    env:
-      # The canonical hostname challenges scripted clients, so every request the
-      # check makes to it carries the header the zone's custom ruleset skips on.
-      ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -46,7 +42,7 @@ jobs:
       - name: Check the live site
         env:
           LIVE_BASE_URL: https://zikrmediaofficial.dpdns.org
-          ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: node scripts/verify-live-chrome.mjs
       # Arabic on an English route is a reviewed decision. The budget per route lives in
       # scripts/en-arabic-baseline.json with a reason, and it only ratchets down: a page that
@@ -54,5 +50,5 @@ jobs:
       # can lower it in the same pull request.
       - name: Arabic on English routes
         env:
-          ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: node scripts/verify-en-arabic.mjs

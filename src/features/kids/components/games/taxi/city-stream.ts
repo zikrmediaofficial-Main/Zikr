@@ -21,6 +21,13 @@ export type ChunkCost = {
   draws: number;
   triangles: number;
   textures: number;
+  /**
+   * Pavement runs the junction cut removed in this district, summed by the streamer.
+   * Optional because a chunk built before the cut existed has no number to report, and
+   * because a zero and a missing count are different facts: one means nothing was cut,
+   * the other means nothing measured it.
+   */
+  pavementCuts?: number;
 };
 
 export type Chunk = {

@@ -103,11 +103,21 @@ assert.match(
   /revalidatePath\("\/api\/kids\/content"\)/,
   "publishing Kids content must invalidate the cached public list API as well as the page route",
 );
+// The detail page's decision tree moved into src/lib/kids/content-detail-loader.ts so a
+// test can drive it with a fetch that never answers (kids-content-detail-never-hangs.test.ts
+// covers the behaviour: a 5xx reaches the snapshot, a 404 does not). These two assertions
+// hold the wiring between the page and that loader.
 const kidsDetailOfflineFallbackSource = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+const kidsDetailLoaderSource = readFileSync("src/lib/kids/content-detail-loader.ts", "utf8");
 assert.match(
   kidsDetailOfflineFallbackSource,
-  /shouldUseOfflineKidsContentForStatus\(response\.status\)[\s\S]*?getOfflineKidsContentBySlug/,
-  "Kids detail pages must use the offline snapshot after transient HTTP failures",
+  /lookupOffline: \(\) => getOfflineKidsContentBySlug[\s\S]*?offlineAllowedForStatus: shouldUseOfflineKidsContentForStatus/,
+  "Kids detail pages must hand the validated offline snapshot to the loader",
+);
+assert.match(
+  kidsDetailLoaderSource,
+  /offlineAllowedForStatus\(response\.status\)[\s\S]*?fromOffline/,
+  "the detail loader must use the offline snapshot after transient HTTP failures",
 );
 
 const typesMigration = readFileSync(
@@ -867,7 +877,12 @@ assert.doesNotMatch(adminManager, /"q":|"answers":/, "the admin quiz example mus
 assert.doesNotMatch(kidsDetailPage, /getKidsItemBySlug/, "the client must not resurrect a static fallback after the visibility-aware API returns 404");
 assert.match(kidsDetailPage, /getKidsQuizQuestions/, "the detail page must use the tested localized quiz validator");
 assert.match(kidsDetailPage, /if \(!contentSlug\)/, "the detail loader must use its normalized slug consistently");
-assert.match(kidsDetailPage, /encodeURIComponent\(contentSlug\)/, "the detail request must use the normalized slug");
+assert.match(kidsDetailPage, /slug: contentSlug/, "the detail page must pass its normalized slug to the loader");
+assert.match(
+  readFileSync("src/lib/kids/content-detail-loader.ts", "utf8"),
+  /encodeURIComponent\(slug\)/,
+  "the detail request must encode the normalized slug it was given",
+);
 assert.match(kidsDetailPage, /\}, \[contentSlug, isEnglish\]\);/, "the detail loader dependencies must include every captured slug and locale value");
 assert.match(kidsDetailPage, /setContent\(null\)/, "a hidden or unavailable database slug must remain unavailable in the detail page");
 assert.match(kidsQuizValidation, /Number\.isInteger\(correctAnswer\)[\s\S]*?correctAnswer >= options\.length/, "the shared Kids quiz validator must reject out-of-range answers");
@@ -1041,14 +1056,15 @@ assert.doesNotMatch(kidsHomeOfflineSource, /\.catch\(loadOfflineContent\)/,
   "malformed or invalid successful responses must not trigger offline fallback");
 assert.match(kidsDetailOfflineSource, /getOfflineKidsContentBySlug\(contentSlug, isEnglish \? "en" : "ar"\)/,
   "the Kids detail page must resolve its slug from the validated offline snapshot after a network failure");
-assert.match(kidsDetailOfflineSource, /shouldUseOfflineKidsContentForNetworkError\(error\)/,
+assert.match(kidsDetailOfflineSource, /offlineAllowedForNetworkError: shouldUseOfflineKidsContentForNetworkError/,
   "the Kids detail page must gate offline fallback on a fetch/body transport error");
-const detailFetchStart = kidsDetailOfflineSource.indexOf("const fetchContent");
-const detailFetchEnd = kidsDetailOfflineSource.indexOf("      } finally {", detailFetchStart);
-const detailFetchBlock = kidsDetailOfflineSource.slice(detailFetchStart, detailFetchEnd);
-const detailOuterCatchStart = detailFetchBlock.lastIndexOf("} catch (error) {");
-const detailOuterCatch = detailFetchBlock.slice(detailOuterCatchStart);
-assert.doesNotMatch(detailOuterCatch, /getOfflineKidsContentBySlug/,
+// The decision tree moved into the loader so it can be driven with a request that never
+// settles. The transport gate and the fail-closed rule are asserted on the loader, and
+// their behaviour is exercised in kids-content-detail-never-hangs.test.ts.
+const kidsDetailLoaderSourceForFallback = readFileSync("src/lib/kids/content-detail-loader.ts", "utf8");
+assert.match(kidsDetailLoaderSourceForFallback, /offlineAllowedForNetworkError\(error\)[\s\S]*?fromOffline/,
+  "the detail loader must gate offline fallback on a fetch/body transport error");
+assert.doesNotMatch(kidsDetailOfflineSource, /catch \(error\)[\s\S]*?getOfflineKidsContentBySlug/,
   "unexpected detail-processing errors must fail closed rather than restoring an offline copy");
 
 

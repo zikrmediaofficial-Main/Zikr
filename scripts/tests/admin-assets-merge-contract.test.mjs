@@ -95,10 +95,15 @@ assert.match(
 // that makes a runner's request measurable.
 assert.doesNotMatch(steps[proof].body, /workers\.dev/, "the proof must not measure the workers.dev mirror, which is disabled");
 assert.match(steps[proof].body, /--base https:\/\/zikrmediaofficial\.dpdns\.org/, "the proof must measure the canonical host");
+// The token must come from `secrets`, not `vars`. A value supplied through Actions vars is
+// not masked in run logs, which is how this token reached a public log at 12:08:56Z on
+// 2026-12-13 and had to be rotated. The assertion stays on the deploy job carrying the
+// token - that is the part that must not change - and it names the source so the next
+// person who is tempted to move it back to vars reads the reason here.
 assert.match(
   readFileSync(".github/workflows/deploy-cloudflare.yml", "utf8"),
-  /ZIKR_CI_SMOKE_TOKEN: \$\{\{ vars\.ZIKR_CI_SMOKE_TOKEN \}\}/,
-  "the deploy job must carry the CI header token the canonical host skips on",
+  /ZIKR_CI_SMOKE_TOKEN: \$\{\{ secrets\.ZIKR_CI_SMOKE_TOKEN \}\}/,
+  "the deploy job must carry the CI header token the canonical host skips on, from secrets so it is masked in the logs",
 );
 assert.match(
   readFileSync("scripts/verify-admin-assets-served.mjs", "utf8"),
