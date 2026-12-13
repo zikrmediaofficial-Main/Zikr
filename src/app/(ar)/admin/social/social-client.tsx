@@ -13,6 +13,7 @@ import { ConnectionCard } from "@/features/admin/components/connection-card";
 import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { AdminPanelBoundary } from "@/features/admin/components/ui/admin-panel-boundary";
+import { SocialAnalyticsPanel } from "./analytics-panel";
 import { PlatformStateStrip, type PlatformStateEntry } from "@/features/admin/components/platform-state-strip";
 import { DeletePostDialog, type DeleteOption } from "@/features/admin/components/delete-post-dialog";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
@@ -77,7 +78,7 @@ type PlatformStats = Record<
   string,
   { queued: number; published: number; failed: number }
 >;
-type SocialAnalytics = {
+export type SocialAnalytics = {
   platform: Record<string, { posts: number; views: number; likes: number; comments: number; shares: number }>;
   audience: {
     youtube: { status: string; channelName: string | null; subscribers: number | null; totalViews: number | null; videoCount: number | null; subscribersGained: number | null; subscribersLost: number | null; views28d: number | null; likes28d: number | null; comments28d: number | null; shares28d: number | null; watchMinutes28d: number | null };
@@ -1696,84 +1697,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
 
       {activeView === "analytics" && (
         <AdminPanelBoundary title="التحليلات">
-        <section className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h2 className="text-xl font-bold text-brand-gold">تحليلات كل منصة على حدة</h2><p className="text-xs text-brand-cream/45">بيانات من مصادر المنصات الرسمية؛ الأرقام غير المتاحة لا تُعرض كأصفار.</p></div>
-            <p className="text-xs text-brand-cream/40">آخر تجميع: {socialAnalytics?.capturedAt ? formatAdminDateTime(socialAnalytics.capturedAt, { locale: "ar-EG" }) : "غير متاح"}</p>
-          </div>
-          {socialAnalytics ? (
-            <>
-              <section className="grid gap-3 xl:grid-cols-3">
-                {(["youtube","facebook","facebook_reels"] as const).map(platform => {
-                  const stats = socialAnalytics.platform[platform] ?? { posts:0,views:0,likes:0,comments:0,shares:0 };
-                  const title = platform === "youtube" ? "YouTube" : platform === "facebook" ? "Facebook Page" : "Facebook Reels";
-                  return <Card key={platform} className="space-y-4">
-                    <div className="flex items-center justify-between"><h3 className="font-bold text-brand-gold">{title}</h3><span className="text-xs text-brand-cream/45">{stats.posts} منشور منشور</span></div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {([["views","مشاهدات"],["likes","إعجابات"],["comments","تعليقات"],["shares","مشاركات"]] as const).map(([key,label]) => <div key={key} className="rounded-xl border border-brand-gold/10 p-3"><p className="text-[11px] text-brand-cream/45">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-brand-cream">{stats[key].toLocaleString("ar-EG")}</p></div>)}
-                    </div>
-                  </Card>;
-                })}
-              </section>
-              <section className="grid gap-3 md:grid-cols-2">
-                <Card className="space-y-3">
-                  <h3 className="font-bold text-red-300">جمهور YouTube</h3>
-                  <p className="text-sm text-brand-cream/60">{socialAnalytics.audience.youtube.channelName || "القناة"}</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    {([["subscribers","إجمالي المشتركين"],["subscribersGained","مشتركون جدد · 28 يومًا"],["subscribersLost","مشتركون مفقودون · 28 يومًا"],["views28d","مشاهدات · 28 يومًا"],["likes28d","إعجابات · 28 يومًا"],["comments28d","تعليقات · 28 يومًا"],["shares28d","مشاركات · 28 يومًا"],["watchMinutes28d","دقائق المشاهدة · 28 يومًا"]] as const).map(([key,label]) => { const value = key === "subscribers" ? socialAnalytics.audience.youtube.subscribers : socialAnalytics.audience.youtube[key as keyof typeof socialAnalytics.audience.youtube]; return <div key={key} className="rounded-xl bg-black/15 p-3"><p className="text-[11px] text-brand-cream/45">{label}</p><p className="mt-1 font-bold tabular-nums">{typeof value === "number" ? value.toLocaleString("ar-EG") : "غير متاح"}</p></div>; })}
-                  </div>
-                </Card>
-                <Card className="space-y-3">
-                  <h3 className="font-bold text-blue-300">جمهور Facebook</h3>
-                  <p className="text-sm text-brand-cream/60">{socialAnalytics.audience.facebook.pageName || "صفحة Facebook"}</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-xl bg-black/15 p-3"><p className="text-xs text-brand-cream/45">المتابعون</p><p className="mt-1 text-xl font-bold">{socialAnalytics.audience.facebook.followers?.toLocaleString("ar-EG") ?? "غير متاح"}</p></div>
-                    <div className="rounded-xl bg-black/15 p-3"><p className="text-xs text-brand-cream/45">إعجابات الصفحة</p><p className="mt-1 text-xl font-bold">{socialAnalytics.audience.facebook.pageLikes?.toLocaleString("ar-EG") ?? "غير متاح"}</p></div>
-                  </div>
-                  <p className="text-xs leading-5 text-brand-cream/45">إحصاءات منشورات Facebook/Reels تظهر بحسب ما تسمح به صلاحيات Meta لكل منشور.</p>
-                </Card>
-              </section>
-              <Card className="space-y-3">
-                <div className="flex items-center justify-between gap-2"><h3 className="font-bold text-brand-gold">المنشورات المنشورة والتفاعل لكل منشور</h3><span className="text-xs text-brand-cream/40">آخر {socialAnalytics.posts.length} سجل</span></div>
-                <AdminTable
-                  rows={socialAnalytics.posts}
-                  getRowKey={(post) => `${post.id}-${post.platform}`}
-                  emptyTitle="لا توجد منشورات منشورة مسجلة بعد."
-                  emptyDescription="يظهر هنا كل منشور نُشر فعلًا، بمشاهداته وتفاعله."
-                  columns={[
-                    {
-                      key: "title",
-                      header: "المحتوى",
-                      render: (post) => <span className="font-semibold text-brand-cream">{post.title}</span>,
-                    },
-                    {
-                      key: "platform",
-                      header: "المنصة",
-                      break: "keep",
-                      render: (post) => post.platform === "youtube" ? "YouTube" : post.platform === "facebook_reels" ? "Facebook Reels" : "Facebook",
-                    },
-                    {
-                      key: "published",
-                      header: "تاريخ النشر",
-                      break: "keep",
-                      render: (post) => <span className="text-xs text-brand-cream/70">{formatAdminDate(post.publishedAt, { locale: "ar-EG" })}</span>,
-                    },
-                    { key: "views", header: "مشاهدات", align: "end", render: (post) => <span className="tabular-nums">{post.views?.toLocaleString("ar-EG") ?? "—"}</span> },
-                    { key: "likes", header: "إعجابات", align: "end", render: (post) => <span className="tabular-nums">{post.likes?.toLocaleString("ar-EG") ?? "—"}</span> },
-                    { key: "comments", header: "تعليقات", align: "end", render: (post) => <span className="tabular-nums">{post.comments?.toLocaleString("ar-EG") ?? "—"}</span> },
-                    { key: "shares", header: "مشاركات", align: "end", render: (post) => <span className="tabular-nums">{post.shares?.toLocaleString("ar-EG") ?? "—"}</span> },
-                    {
-                      key: "link",
-                      header: "الرابط",
-                      break: "keep",
-                      render: (post) => post.url ? <a href={post.url} target="_blank" rel="noreferrer" className="text-brand-gold underline">فتح</a> : "—",
-                    },
-                  ]}
-                />
-              </Card>
-            </>
-          ) : <Card><p className="text-sm text-brand-cream/50">لا تتوفر بيانات التحليلات حاليًا.</p></Card>}
-        </section>
+        <SocialAnalyticsPanel socialAnalytics={socialAnalytics} />
         </AdminPanelBoundary>
       )}
       {activeView === "publishing" && (
