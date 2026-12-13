@@ -32,10 +32,13 @@ assert.match(migration3, /grant execute on function public\.search_public_conten
 
 assert.ok(search.includes("/rest/v1/rpc/search_public_content"));
 assert.ok(search.includes("searchIndexedContent"));
-assert.ok(search.includes("if (indexedResults !== null) {"));
-assert.ok(search.includes("getBundledLongformArticles"));
-assert.ok(search.includes('getPublicContentLibrary(1000, "ar")'));
-assert.ok(search.includes('type: "content"'));
+assert.match(search, /if \(indexed\.state === "ok"\) return normalizeSurahRows/, "the indexed path must answer without waiting on any bundled source");
+// The bundled corpus moved to the fallback module, which the route loads only when
+// no index is configured. The contract is that the route itself does not carry it.
+const bundledSearch = readFileSync("src/features/search/services/legacy-search.ts", "utf8");
+assert.ok(bundledSearch.includes("getPublicContentLibrary(1000, \"ar\")"));
+assert.ok(bundledSearch.includes('type: "content"'));
+assert.ok(!search.includes("getBundledLongformArticles"), "the search route must not import the bundled article reader");
 assert.ok(search.includes("mapPublicSearchRows(rows)"));
 assert.equal(isPublicSearchResultType("content"), true, "approved content-library search results must be retained");
 assert.equal(isPublicSearchResultType("ayah"), true, "Quran ayah results from the current search implementation must remain supported");
