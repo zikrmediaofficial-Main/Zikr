@@ -116,10 +116,32 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
                 </p>
               )}
               <div
-                className="whitespace-pre-line rounded-2xl border border-brand-cream/10 bg-white p-6 text-[15px] leading-8 text-brand-cream/80"
+                className="rounded-2xl border border-brand-cream/10 bg-white p-6 text-[15px] leading-8 text-brand-cream/80"
                 dir={isEnglish && translated ? "ltr" : "rtl"}
               >
-                {isEnglish && translated ? section.body_en : section.body}
+                {isEnglish && translated
+                  ? section.body_en
+                      .split(/\n{2,}/)
+                      .map((paragraph, index) => {
+                        // One rule for every quotation in the corpus: a paragraph that opens with
+                        // the Arabic quotation mark is a quoted source, not our narration, and is
+                        // marked by shape as well as by language.
+                        const quoted = paragraph.trimStart().startsWith("«");
+                        return (
+                          <p
+                            key={index}
+                            dir={quoted ? "rtl" : "ltr"}
+                            className={
+                              quoted
+                                ? "my-3 border-e-2 border-brand-gold/50 bg-brand-gold/5 py-2 pe-4 text-right"
+                                : "my-3"
+                            }
+                          >
+                            {paragraph.trim()}
+                          </p>
+                        );
+                      })
+                  : <span className="whitespace-pre-line">{section.body}</span>}
               </div>
             </section>
           );
