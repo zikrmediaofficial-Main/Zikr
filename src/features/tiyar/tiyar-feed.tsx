@@ -44,6 +44,8 @@ export function TiyarFeed({
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [chainOpen, setChainOpen] = useState<string | null>(null);
+  /** Cards whose content image failed. The scene art hides instead; these two need a stand-in. */
+  const [imageFailed, setImageFailed] = useState<Record<string, true>>({});
 
   /**
    * A chain that runs past the panel has to say so. Without the fade the last visible line
@@ -237,6 +239,9 @@ export function TiyarFeed({
                         width={390}
                         height={693}
                         decoding="async"
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none";
+                        }}
                       />
                     </picture>
                   ) : null}
@@ -246,7 +251,7 @@ export function TiyarFeed({
 
               {item.kind === "teaser" && (
                 <>
-                  {inView[item.id] ? (
+                  {inView[item.id] && !imageFailed[item.id] ? (
                     <Image
                       className="card__poster"
                       src={item.poster}
@@ -255,8 +260,14 @@ export function TiyarFeed({
                       fill
                       unoptimized
                       sizes="(min-width: 900px) 900px, 100vw"
+                      onError={() => setImageFailed((prev) => ({ ...prev, [item.id]: true }))}
                     />
                   ) : null}
+                  {imageFailed[item.id] && (
+                    <div className="card__poster card__poster--failed" aria-hidden="true">
+                      <span>{t.imageFailed}</span>
+                    </div>
+                  )}
                   <div className="card__scrim" />
                   <div className="card__badges">
                     <span className="card__badge">{clock(item.teaserSeconds)}</span>
@@ -273,7 +284,7 @@ export function TiyarFeed({
 
               {/* The figure is 200 KB and sits far down the feed, so it is not requested
                   until its own card is on screen, the same rule the scene art follows. */}
-              {item.kind === "recitation" && inView[item.id] && (
+              {item.kind === "recitation" && inView[item.id] && !imageFailed[item.id] && (
                 <Image
                   className="card__pose"
                   src={item.pose}
@@ -283,7 +294,13 @@ export function TiyarFeed({
                   height={512}
                   unoptimized
                   loading="lazy"
+                  onError={() => setImageFailed((prev) => ({ ...prev, [item.id]: true }))}
                 />
+              )}
+              {item.kind === "recitation" && imageFailed[item.id] && (
+                <div className="card__pose card__pose--failed" aria-hidden="true">
+                  <span>{t.imageFailed}</span>
+                </div>
               )}
 
               <div className="card__ribbon">

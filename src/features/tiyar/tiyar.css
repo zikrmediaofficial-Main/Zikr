@@ -259,6 +259,32 @@ body {
   opacity: 0.96;
 }
 
+/* A failed content image leaves a stand-in where the picture was, not a hole. The figure's
+   stand-in is a pill rather than a panel, so it does not cover the verse beside it. */
+.card__pose--failed,
+.card__poster--failed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--paper) 72%, transparent);
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--paper) 34%, transparent);
+  border-radius: 10px;
+}
+
+.card--recitation .card__pose--failed {
+  height: auto;
+  max-height: none;
+  width: auto;
+  max-width: 60%;
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+
 .card--recitation .card__body { position: relative; z-index: 1; align-items: flex-start; }
 
 .card--recitation {
@@ -361,6 +387,17 @@ body {
 /* teaser */
 .card--teaser { background: #08120f; color: var(--paper); }
 
+/* The script rule sets ink for paper cards; this card is art on a dark ground, so its title
+   is cream. Left at ink it was #12211c on a dark poster and read as a smear, poster or not.
+   The poster is a positioned element and the body is static, so once the art arrives it covers
+   this title: the art carries the episode's title in its own frame, and the copy underneath is
+   what a slow connection sees first. When the poster fails the copy is the card's content, so
+   it comes back at text scale under a small notice (rules below). */
+.card--teaser .card__script {
+  color: var(--paper);
+  text-shadow: 0 2px 18px rgba(6, 16, 13, 0.65);
+}
+
 .card--teaser .card__poster {
   position: absolute;
   inset: 0;
@@ -368,6 +405,27 @@ body {
   height: 100%;
   object-fit: cover;
   z-index: 0;
+}
+
+/* The poster is the whole card's art, so the shared failed panel would paint a dashed box
+   across the title. The stand-in is a compact notice at the top instead, and the title drops
+   to text scale: without its art this is a text teaser, not a poster. Placed after
+   .card--teaser .card__poster so this rule wins on specificity, not on order alone. */
+.card--teaser .card__poster--failed {
+  position: absolute;
+  inset: 96px 0 auto;
+  width: auto;
+  height: auto;
+  margin-inline: auto;
+  max-width: max-content;
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+
+.card--teaser .card__poster--failed ~ .card__body .card__script {
+  font-size: clamp(30px, 8.6vw, 40px);
+  line-height: 1.85;
+  max-width: 14em;
 }
 
 .card--teaser .card__scrim {
