@@ -2,6 +2,8 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
+import { getSecretValue } from "@/lib/secrets/secret-resolver";
+
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getYouTubeRefreshToken, inspectStoredYouTubeAnalyticsCredential } from "@/features/social/services/youtube-oauth-credentials";
@@ -90,7 +92,11 @@ const ga4ChannelLabels: Record<string, string> = {
 async function fetchGa4AnalyticsSnapshot(): Promise<Ga4AnalyticsSnapshot> {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-  const refreshToken = process.env.GA4_REFRESH_TOKEN?.trim();
+  // The connect route stores the refresh token in the encrypted admin vault, so
+  // a re-consent from the panel takes effect without a deploy. The environment
+  // stays as the fallback for a token set out of band.
+  const refreshToken =
+    (await getSecretValue("GA4_REFRESH_TOKEN"))?.trim() || process.env.GA4_REFRESH_TOKEN?.trim();
   const propertyId = process.env.GA4_PROPERTY_ID?.trim();
   const unavailable = (status: Ga4AnalyticsSnapshot["status"]): Ga4AnalyticsSnapshot => ({
     status, startDate: null, endDate: null, activeUsers: null, sessions: null,

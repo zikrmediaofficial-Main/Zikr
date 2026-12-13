@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-export type SocialOAuthProvider = "facebook" | "youtube";
+export type SocialOAuthProvider = "facebook" | "youtube" | "ga4";
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_FUTURE_CLOCK_SKEW_MS = 30 * 1000;
