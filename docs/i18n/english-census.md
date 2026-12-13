@@ -93,3 +93,37 @@ node scripts/i18n/census-en-routes.mjs /seerah /battles      # narrow to routes 
 
 Against a deployed host, add `--base`. The canonical host answers a challenge page unless
 `x-zikr-ci-smoke` is set, which is why the guard runs with `ZIKR_CI_SMOKE_TOKEN` in CI.
+
+## The stored English is not English
+
+Every content record already carries `*_en` fields, which makes the sections look half
+done. They are not: most of that prose is one sentence repeated across every row. Distinct
+values across the published rows, measured on 13 December 2026:
+
+| file | field | rows | distinct values |
+| --- | --- | --- | --- |
+| battles.json | description_en | 21 | 2 |
+| battle_events.json | content_en | 84 | 1 |
+| prophets.json | bio_en | 25 | 1 |
+| conquests.json | description_en | 15 | 1 |
+| conquests.json | location_en | 15 | 1 |
+| conquests.json | leader_en | 15 | 1 |
+| conquest_events.json | content_en | 60 | 1 |
+| companions.json | bio_en | 12 | 7 |
+| companion_stories.json | content_en | 21 | 13 |
+
+Names are real in every one of these files; the prose is filler. The live database carries
+the same thing: the 21 published battles rows hold **two** distinct `description_en`
+values.
+
+This matters twice over. Wiring a page to its stored English would replace 21 real Arabic
+summaries with one sentence repeated, which reads as machine output and is worse than the
+Arabic page. And `resolveCanonicalPublished` in `src/lib/data/content-merge.ts` makes
+published database content authoritative, so writing English into the bundled JSON does not
+reach the live page: the database has to be written, or the precedence has to change. Both
+are decisions, not code.
+
+So the sections that can be finished by writing English in the repository are the ones whose
+copy is chrome in code or records that live in `src/`: seerah (done), and the static routes.
+The content library needs its English written as content, reviewed as content, and landed
+where the site actually reads it.
