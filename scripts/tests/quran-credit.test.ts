@@ -122,16 +122,19 @@ if (noCredit.status === "repaired") {
   assert.equal(noCredit.caption, `تدبر في الآية\n\n${alafasyCaption}`);
 }
 
-assert.deepEqual(
-  repairQuranCredit({ caption: alafasyCaption, audioUrls: ["https://cdn.example.com/Alafasy/mp3/001001.mp3"] }),
-  {
-    status: "escalate",
-    kind: "audio_outside_registry",
-    reason:
-      "the audio URL names no Quran Foundation host, so no reciter can be credited; the recording has to be re-fetched from a covered host",
-  },
-  "a row whose audio is outside the registry has nothing to compose a credit from",
+assert.equal(
+  repairQuranCredit({ caption: alafasyCaption, audioUrls: [null] }).status,
+  "ok",
+  "a row with no recorded audio URL publishes unchanged: holding it would stop the pipeline on a caption nobody has shown to be wrong",
 );
+const uncovered = repairQuranCredit({
+  caption: alafasyCaption,
+  audioUrls: ["https://cdn.example.com/Alafasy/mp3/001001.mp3"],
+});
+assert.equal(uncovered.status, "ok", "and so does a row whose URL is off-registry, for the same reason");
+if (uncovered.status === "ok") {
+  assert.ok(uncovered.unverified?.includes("no Quran Foundation audio URL"), "the gap is recorded rather than silent");
+}
 assert.equal(
   repairQuranCredit({ caption: alafasyCaption, audioUrls: [alafasyAudio, abdulBasetAudio] }).status,
   "escalate",
@@ -175,7 +178,12 @@ assert.deepEqual(
 assert.equal(
   preflightSlot({ contentType: "quran_video", audioUrls: ["https://cdn.example.com/x.mp3"] }).status,
   "defer",
-  "quran audio off a covered host defers the slot rather than spending it on a render that must be redone",
+  "quran audio on an uncovered host defers the slot rather than spending it on a render that must be redone",
+);
+assert.deepEqual(
+  preflightSlot({ contentType: "quran_video", audioUrls: [null] }),
+  { status: "publish" },
+  "a quran row that records no audio URL publishes: deferring it would stop every slot queued before the row carried one",
 );
 assert.deepEqual(
   preflightSlot({ contentType: "adhkar_video", audioUrls: ["https://cdn.example.com/x.mp3"] }),
