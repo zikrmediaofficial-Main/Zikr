@@ -295,14 +295,19 @@ console.log("resource gate: 4 code rules and 2 route declarations catch their sh
     return { root, put };
   };
 
+  // Fixture import lines are composed rather than written out: this repository's own
+  // imports:check reads every .ts/.tsx/.mjs file for relative specifiers and cannot tell a
+  // fixture string from a real import, so a literal one here fails that check on this file.
+  const imp = (spec, names = "s") => ["import { ", names, " } from ", JSON.stringify(spec), ";"].join("");
+
   // A client module importing three, loaded by a server page: the boundary holds, no finding.
   const client = tree("client");
   client.put("src/features/scene.ts", 'import * as THREE from "three";\nexport const s = THREE;\n');
   client.put(
     "src/features/view.tsx",
-    ['"use client";', 'import { s } from "./scene";', "export const V = s;"].join("\n"),
+    ['"use client";', imp("./scene"), "export const V = s;"].join("\n"),
   );
-  client.put("src/app/page.tsx", 'import { V } from "../features/view";\nexport default function P() { return V; }\n');
+  client.put("src/app/page.tsx", [imp("../features/view", "V"), "export default function P() { return V; }"].join("\n"));
   assert.equal(dependencyScopeFindings(client.root).length, 0, "a use-client boundary must pass");
 
   // A route handler importing three directly: it runs in the Worker, so the exception is void.
@@ -315,7 +320,7 @@ console.log("resource gate: 4 code rules and 2 route declarations catch their sh
   // A plain module importing three, reached by a server page: the same failure one level out.
   const plain = tree("plain");
   plain.put("src/lib/scene.ts", 'import * as THREE from "three";\nexport const s = THREE;\n');
-  plain.put("src/app/page.tsx", 'import { s } from "../lib/scene";\nexport default function P() { return s; }\n');
+  plain.put("src/app/page.tsx", [imp("../lib/scene"), "export default function P() { return s; }"].join("\n"));
   const plainFindings = dependencyScopeFindings(plain.root);
   assert.equal(plainFindings.length, 1, "a server component reaching the package must fail");
   assert.equal(plainFindings[0].rule, "dependency/server-reachable");
