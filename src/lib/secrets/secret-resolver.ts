@@ -25,6 +25,33 @@ export type ResolvedSecret = { value: string; source: "stored" | "environment" }
 
 const cache = new Map<string, { resolved: ResolvedSecret | null; at: number }>();
 
+/**
+ * Bumped whenever a value is forgotten, so a caller that memoises a resolved key can tell that
+ * the store has changed underneath it. Rotation goes through forgetSecret, which is why the
+ * process-level cache in the admin REST client does not need a timer of its own.
+ */
+let epoch = 0;
+export function secretEpoch(): number {
+  return epoch;
+}
+
+/**
+ * Keys the vault cannot be the source of, because reaching the vault needs them.
+ *
+ * The service-role key opens the PostgREST connection the vault lives behind, so resolving it
+ * from the vault is circular: with no master key in the host, resolving any secret falls back to
+ * the sealed copy, and reading that copy needs this same key. That made an admin REST call fetch
+ * the vault before its own request, which is both a round trip in front of every call and a hang
+ * a caller's abort could not reach. For these keys the environment is read first; the vault is
+ * still consulted when the host has nothing, so a deployment that has removed the variable keeps
+ * working.
+ */
+const BOOTSTRAP_KEYS = new Set([
+  "SUPABASE_URL",
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "SUPABASE_SERVICE_ROLE_KEY",
+]);
+
 /** True when a master key exists, in the host environment or as the sealed copy. */
 export async function vaultAvailable(): Promise<boolean> {
   return (await resolveMasterKey()).key !== null;
@@ -95,8 +122,14 @@ export async function resolveSecret(key: string): Promise<ResolvedSecret | null>
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.resolved;
 
   let resolved: ResolvedSecret | null = null;
-  const stored = await readStoredSecret(key);
-  if (stored !== null) resolved = { value: stored, source: "stored" };
+  if (BOOTSTRAP_KEYS.has(key)) {
+    const fromEnv = envValue(key);
+    if (fromEnv) resolved = { value: fromEnv, source: "environment" };
+  }
+  if (!resolved) {
+    const stored = await readStoredSecret(key);
+    if (stored !== null) resolved = { value: stored, source: "stored" };
+  }
   if (!resolved) {
     const fromEnv = envValue(key);
     if (fromEnv) resolved = { value: fromEnv, source: "environment" };
@@ -111,6 +144,7 @@ export async function getSecretValue(key: string): Promise<string | null> {
 
 export function forgetSecret(key: string): void {
   cache.delete(key);
+  epoch += 1;
 }
 
 /** Supabase credentials for server code: vault first, environment second. */
