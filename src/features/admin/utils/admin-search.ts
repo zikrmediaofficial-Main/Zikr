@@ -1,4 +1,4 @@
-const ARABIC_MARKS = /[\u064B-\u065F\u0670\u0640]/g;
+import { ARABIC_MARKS } from "@/lib/search/arabic-marks";
 const ALEF_VARIANTS = /[أإآٱ]/g;
 
 /** Normalize Arabic/Latin route labels consistently across admin search surfaces. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { ARABIC_MARKS } from "@/lib/search/arabic-marks";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FEED_STRINGS, type FeedLocale } from "./strings";
@@ -32,7 +33,7 @@ export function TiyarFeed({
    * stripped before counting: they inflate Arabic length without taking up width.
    */
   const scaleOf = (item: FeedItem) => {
-    const letters = (item.matn ?? bodyOf(item) ?? "").replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g, "").length;
+    const letters = (item.matn ?? bodyOf(item) ?? "").replace(ARABIC_MARKS, "").length;
     // Latin words are longer per unit of meaning than Arabic, so the same frame holds more
     // Arabic letters before the text has to step down.
     if (letters <= (bodyLang(item) === "en" ? 60 : 26)) return "card__script--short";

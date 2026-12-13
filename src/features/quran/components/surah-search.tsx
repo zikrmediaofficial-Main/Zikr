@@ -1,5 +1,6 @@
 "use client";
 
+import { ARABIC_MARKS } from "@/lib/search/arabic-marks";
 import { useState } from "react";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
@@ -18,7 +19,7 @@ interface Surah {
 function normalizeArabic(value: string) {
   return value
     .normalize("NFD")
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
+    .replace(ARABIC_MARKS, "")
     .replace(/[إأٱآ]/g, "ا")
     .replace(/ى/g, "ي")
     .replace(/ؤ/g, "و")

@@ -44,6 +44,7 @@ assert.equal(wrong.length, 1, "a misquote is still extracted so the gate can rej
 assert.equal(quoteInCorpusWindow(wrong[0], ["إنما الأعمال بالنيات وإنما لكل امرئ ما نوى"]), false, "the gate still rejects altered words");
 
 assert.equal(isHadithAttribution("قال النبي ﷺ:"), true);
+assert.equal(isHadithAttribution("قال النب\u08E3ي:"), true, "Extended-A marks do not hide attribution");
 assert.equal(isHadithAttribution("ثم قرأ تحته:"), false);
 
 console.log("quote-verification tests passed");

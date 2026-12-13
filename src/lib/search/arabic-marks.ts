@@ -7,7 +7,7 @@
  * nothing. This is the range the search index uses, plus the end-of-ayah sign and the
  * Extended-A marks the Uthmani text uses.
  */
-const ARABIC_MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u0640\u06D6-\u06ED\u06DD\u08D3-\u08FF]/gu;
+export const ARABIC_MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u0640\u06D6-\u06ED\u06DD\u08D3-\u08FF]/gu;
 
 /** Strip every combining mark, keeping the letters underneath. */
 export function stripArabicMarks(value: string): string {
