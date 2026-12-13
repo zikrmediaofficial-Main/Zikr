@@ -5,7 +5,6 @@ import { pageMetadata } from "@/lib/site";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/section-header";
-import { Badge } from "@/components/ui/badge";
 import { getArticleCategories, getArticles } from "@/features/articles/services/articles";
 import { articleCoverFor } from "@/features/articles/services/article-cover";
 import { getRequestLocale } from "@/lib/i18n/server";
@@ -105,11 +104,9 @@ export default async function ArticlesPage() {
                     )}
                     <div className="flex items-center justify-between text-xs text-brand-cream/50 pt-3 border-t border-brand-gold/10">
                       {article.author && <span>{article.author}</span>}
-                      {article.views > 0 && (
-                        <Badge variant="outline" className="text-[10px]">
-                          {article.views.toLocaleString(isEnglish ? "en-US" : "ar-EG")} {isEnglish ? "views" : "مشاهدة"}
-                        </Badge>
-                      )}
+                      {/* No view badge: nothing in the platform increments articles.views, so the
+                          badge never rendered and any ordering on it would sort zeros. It returns
+                          with a counter behind it, not before. */}
                     </div>
                   </div>
                 </Card>
