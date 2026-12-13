@@ -6,8 +6,10 @@ import { execFileSync } from "node:child_process";
 // node can: type stripping, no build step. What it pins is the arithmetic of Arabic counted nouns,
 // which is the whole reason the helper exists: a table of cases where "N + singular" gives the wrong
 // answer, and the dual, which no arithmetic over a single plural form can produce.
+// The specifier is built at run time rather than written as an import statement: the import checker reads
+// every file's text for local imports, and a literal path here is a path it resolves from this directory.
 const PROBE = `
-import { countLabel, countNoun } from "./src/lib/i18n/arabic-count.ts";
+const { countLabel, countNoun } = await import(new URL("./src/lib/i18n/arabic-count.ts", "file://" + process.cwd() + "/"));
 
 const forms = { one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة" };
 const accusative = { one: "عنصر واحد", two: "عنصران", few: "عناصر", many: "عنصرًا" };

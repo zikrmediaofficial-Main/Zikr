@@ -279,8 +279,12 @@ for (const token of [
   "const mediaAvailable = !mediaResult.error",
   "const gamesAvailable = !gamesResult.error",
   "unavailableReads",
-  "itemsAvailable ? rows.length : 'غير متاح'",
-  "{itemsAvailable ? (",
+  // The count goes through the Arabic counted-noun helper now, and the empty state moved into
+  // AdminTable, which chooses between "unavailable" and "empty" from the prop. Both still make the
+  // distinction this check is about: a failed read must not render as an empty library.
+  "itemsAvailable ? countLabel(rows.length",
+  ": 'غير متاح'}",
+  "unavailable={!itemsAvailable}",
   "disabled={!sourcesAvailable}",
 ]) {
   if (!libraryPage.includes(token)) failures.push(`Admin library must distinguish unavailable reads from true empty data: ${token}`);
