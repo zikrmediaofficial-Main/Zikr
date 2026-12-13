@@ -26,6 +26,9 @@ import {
 /** How long the content API gets before the bundled copy answers instead. */
 const CONTENT_DEADLINE_MS = 4_000;
 
+/** How long the after-paint visibility check gets before it is abandoned. */
+const VISIBILITY_DEADLINE_MS = 8_000;
+
 /**
  * A registered game's page is built from the registry, not from the database.
  *
@@ -151,13 +154,36 @@ export default function KidsDetailPage() {
       if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
     };
 
-    // A game renders from the bundle, so there is nothing to wait for and no
-    // request to make. Every other kids content type keeps the API path.
+    // A game paints from the bundle immediately, then asks the database whether it
+    // is still published. The two orders are not equivalent: waiting for the answer
+    // before painting is what let a slow database become a 1102 with a page that
+    // never rendered. A game that turns out to be unpublished is withdrawn after
+    // the fact, which is a rare, cheap flash. An admin control that silently did
+    // nothing would be the worse failure.
     if (isRegisteredGameId(contentSlug)) {
       setContent(registryGameContent(contentSlug, isEnglish));
       setLoading(false);
+      const visibility = new AbortController();
+      const visibilityDeadline = window.setTimeout(() => visibility.abort(), VISIBILITY_DEADLINE_MS);
+      void (async () => {
+        try {
+          const response = await fetch(
+            `/api/kids/content/${encodeURIComponent(contentSlug)}`,
+            { signal: visibility.signal, headers: { Accept: "application/json" }, cache: "no-store" },
+          );
+          // Only a definite "not found" withdraws the page. A timeout, a 5xx or a
+          // network failure leaves the registry render standing.
+          if (active && response.status === 404) setContent(null);
+        } catch {
+          // Keep what is on screen.
+        } finally {
+          window.clearTimeout(visibilityDeadline);
+        }
+      })();
       return () => {
         active = false;
+        visibility.abort();
+        window.clearTimeout(visibilityDeadline);
       };
     }
 
