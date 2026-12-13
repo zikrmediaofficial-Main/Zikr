@@ -1,5 +1,11 @@
 'use client';
 
+// resource-gate: cost requests=1 bytes=67714
+// Measured on production, signed out, with the smoke header on 2026-12-13: 67,714 bytes of
+// HTML, 14,143 gzipped, for /en/kids/adventures. The signed-in page is heavier because the
+// progress board renders; this number is the signed-out render and will be too low for a
+// signed-in measurement.
+
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useLanguage } from "@/components/layout/language-provider";
 import { useEffect, useState } from 'react';
