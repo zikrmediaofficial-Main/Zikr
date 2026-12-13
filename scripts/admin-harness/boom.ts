@@ -1,0 +1,38 @@
+// A switch that makes a panel throw on purpose, so a panel boundary can be tested instead of trusted.
+//
+// A boundary that exists and has never fired is a claim, not a guard. This is how the render harness
+// fires one: `?boom=analytics` makes the first published post's title something React cannot render,
+// which throws inside the analytics panel component, below its boundary.
+//
+// The obvious version of this does not work, and it fails in a way that looks like the boundary
+// being broken. A getter that throws is never reached, because the stub serialises the payload with
+// JSON.stringify and stringify invokes the getter: the throw lands in the transport, the screen's own
+// error handling catches it, and the panel never renders at all. So the throw has to happen in a
+// component's render, and a value that is invalid to render but valid to serialise, like an object
+// where text is expected, is the only data-driven way to get there.
+//
+// The limit worth knowing: this can only fire a panel that renders a data value directly. A panel
+// whose every value passes through a guard (queue-health renders numbers through count(), which
+// returns a string for anything that is not finite) has no data-driven throw left to inject, and
+// testing its boundary needs a component-level throw in a real renderer.
+type Payload = Record<string, unknown>;
+
+export function applyBoom(path: string, payload: unknown, flag: string | null): unknown {
+  if (!flag || path !== "/api/admin/social" || !payload || typeof payload !== "object") return payload;
+  const value = payload as Payload;
+
+  if (flag === "analytics") {
+    const analytics = value.socialAnalytics as Payload | undefined;
+    const posts = analytics?.posts as Array<Payload> | undefined;
+    if (!Array.isArray(posts) || !posts.length) return payload;
+    posts[0] = { ...posts[0], title: { fixtureBoom: "analytics panel" } };
+    return payload;
+  }
+
+  if (flag === "queue-health") {
+    value.platformStats = new Proxy({}, { get(): never { throw new Error("fixture: queue health panel boom"); } });
+    return payload;
+  }
+
+  return payload;
+}
