@@ -448,9 +448,14 @@ class MeshBuilder {
       const nz = source.normals[i + 2];
       this.normals.push(nx * cos + nz * sin, ny, -nx * sin + nz * cos);
     }
+    // The tint multiplies the source's own colours instead of replacing them.
+    // Replacing them is why every landmark in the city came out the same white:
+    // the fort was built in stone courses and then stamped flat.
     const tint = new THREE.Color(color);
     const count = source.positions.length / 3;
-    for (let i = 0; i < count; i += 1) this.colors.push(tint.r, tint.g, tint.b);
+    for (let i = 0; i < count; i += 1) {
+      this.colors.push(source.colors[i * 3] * tint.r, source.colors[i * 3 + 1] * tint.g, source.colors[i * 3 + 2] * tint.b);
+    }
     this.uvs.push(...source.uvs);
     for (const index of source.indices) this.indices.push(base + index);
   }
@@ -1274,7 +1279,7 @@ export function buildDistrictChunk(
     const u1 = (look + 1) / PEOPLE.length;
     const v0 = frame / 4;
     const v1 = (frame + 1) / 4;
-    const h = 1.62 + rand() * 0.22;
+    const h = 1.34 + rand() * 0.58;
     const half = 0.45;
     for (const angle of [Math.PI / 4, -Math.PI / 4]) {
       const ax = Math.cos(angle) * half;
@@ -1297,7 +1302,7 @@ export function buildDistrictChunk(
     const uz = (b.z - a.z) / len;
     const nx = -uz;
     const nz = ux;
-    const walk = ROAD_WIDTH[e.street] * 0.5 + PAVEMENT * 0.38;
+    const walk = ROAD_WIDTH[e.street] * 0.5 + PAVEMENT * (0.34 + rand() * 0.52);
     const share = Math.max(1, Math.round((len / totalLen) * BUDGET));
     for (let k = 0; k < share; k += 1) {
       const along = 4 + ((k + 0.5) / share) * Math.max(1, len - 8);
@@ -1468,7 +1473,7 @@ export function buildDistrictChunk(
   };
 
   // The smallest thing still worth calling a building: a two-window shop unit.
-  const MIN_FRONTAGE = 3.4;
+  const MIN_FRONTAGE = 5.6;
   const MIN_DEPTH = 3.2;
 
   // A building on both sides of every street: that is what makes a canyon
@@ -1622,7 +1627,7 @@ export function buildDistrictChunk(
       cardLots.forEach((lot, i) => {
         pos.set(lot.x + lot.fx * (lot.d / 2), 0, lot.z + lot.fz * (lot.d / 2));
         quat.setFromAxisAngle(up, Math.atan2(lot.fx, lot.fz));
-        scale.set(lot.w, lot.h, 1);
+        scale.set(lot.w, Math.min(lot.h, 8.5), 1);
         matrix.compose(pos, quat, scale);
         mesh.setMatrixAt(i, matrix);
         tint(i, mesh);
@@ -2096,22 +2101,55 @@ export function buildDistrictChunk(
     const kind: LandmarkKind = district.landmark;
     const centreX = (district.box.x0 + district.box.x1) / 2;
     const coast = coastZ(centreX);
-    // On the kerb line, not 34 m back inside the block: at 34 m the first row of
-    // facades stood between the driver and the one building that says which
-    // district he is in. Qaitbay and the casino both front the Corniche anyway.
-    const z = coast + 9;
-    const x = centreX;
+    // At the entrance to the district and at the front of the block, not at its
+    // centre and 34 m back: a landmark the driver reaches a minute after the
+    // name has gone off the screen names nothing. Here he passes it on the way
+    // in, with only the pavement between him and it.
+    const x = district.box.x0 + Math.min(60, (district.box.x1 - district.box.x0) * 0.3);
+    const z = district.box.z0 === 0 ? coastZ(x) - 20 : coast + 9;
     if (kind === "fort") {
-      slab(x, 0, z, 30, 11, 30, 0xded2b6);
-      slab(x, 11, z, 32, 1.2, 32, 0xd2c4a4);
-      for (let i = -3; i <= 3; i += 1) {
-        slab(x + i * 4.4, 12.2, z - 15, 2.4, 2.2, 2.4, 0xd8cbae);
-        slab(x + i * 4.4, 12.2, z + 15, 2.4, 2.2, 2.4, 0xd8cbae);
+      // Qaitbay is a limestone fort on its own spit: an outer rampart with round
+      // corner towers, a stepped keep inside it, and the small mosque with its
+      // dome and minaret showing above the wall. Stone courses, because one flat
+      // slab of one colour is what made it read as a grey block.
+      const stone = [0xc2a878, 0xb89d6d, 0xcbb287];
+      const course = (cx: number, y: number, w: number, h: number, d: number, i: number) =>
+        slab(cx, y, z, w, h, d, stone[i % stone.length]);
+      // Outer rampart: four walls, not a solid block, with a walkway on top.
+      course(x - 17, 0, 3.4, 7, 34, 0);
+      course(x + 17, 0, 3.4, 7, 34, 1);
+      course(x, 0, 37, 7, 3.4, 2);
+      course(x, 0, 37, 7, 3.4, 0);
+      // Crenellations along the seaward wall: without them the wall is a slab
+      // with a straight top edge, which is the one thing a fort never has.
+      for (let i = -8; i <= 8; i += 1) {
+        slab(x + i * 2.1, 7, z - 17, 1.2, 1.4, 1.2, 0xcbb287);
       }
-      slab(x + 11, 11, z + 11, 9, 8, 9, 0xe2d7bd);
-      cone(x + 11, 19, z + 11, 5, 4.5, 8, 0x6f8f77);
-      slab(x - 6, 11, z - 4, 8, 9, 8, 0xd9cdb2);
-      cone(x - 6, 20, z - 4, 4.4, 4, 8, 0x6f8f77);
+      for (const [tx, tz] of [[-17, -17], [17, -17], [-17, 17], [17, 17]]) {
+        slab(x + tx, 0, z + tz, 7.4, 9, 7.4, 0xd2bf99);
+        for (let i = -1; i <= 1; i += 1) {
+          slab(x + tx + i * 2.4, 9, z + tz, 1.5, 1.5, 1.5, 0xd9c8a4);
+        }
+      }
+      // The keep, stepped twice so it is a mass and not a box.
+      course(x, 0, 20, 12, 20, 1);
+      course(x, 12, 16, 4.5, 16, 2);
+      course(x, 16.5, 11, 3.5, 11, 0);
+      // The mosque: a drum, a dome and a minaret, the shapes that name it.
+      cone(x - 4.5, 20, z - 4.5, 4.0, 4.2, 10, 0x8fa795);
+      slab(x - 4.5, 17, z - 4.5, 6.2, 3, 6.2, 0xc2a878);
+      // The minaret is the tallest thing in the district on purpose: it is what
+      // a driver recognises from four hundred metres, and it is the vertical the
+      // skyline was missing.
+      slab(x + 5.2, 17, z - 5, 2.4, 12, 2.4, 0xcbb287);
+      slab(x + 5.2, 26.5, z - 5, 3.0, 0.6, 3.0, 0xb89d6d);
+      slab(x + 5.2, 27.1, z - 5, 1.8, 6, 1.8, 0xcbb287);
+      cone(x + 5.2, 33.1, z - 5, 1.6, 4.4, 8, 0x8fa795);
+      // Buttress ribs on the keep's seaward face: vertical division, so the wall
+      // has a rhythm instead of being a painted plane.
+      for (let i = -2; i <= 2; i += 1) {
+        slab(x + i * 4, 0, z - 10.2, 1.3, 11, 1.4, 0xcfbb95);
+      }
     } else if (kind === "casino") {
       slab(x, 0, z, 34, 6, 16, 0xf2ece0);
       slab(x, 6, z, 30, 4, 12, 0xe6dfd0);
@@ -2351,7 +2389,7 @@ export function buildDistrictChunk(
       const matrix = new THREE.Matrix4();
       spots.forEach((s, i) => {
         // Each palm leans its own way, so the row is not a fence of clones.
-        const lean = (rand() - 0.5) * 0.5;
+        const lean = (rand() - 0.5) * 0.16;
         const scale = 0.86 + rand() * 0.3;
         matrix.makeRotationY(rand() * Math.PI * 2);
         matrix.multiply(new THREE.Matrix4().makeRotationZ(lean));

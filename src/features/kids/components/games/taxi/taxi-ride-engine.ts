@@ -206,6 +206,7 @@ export class TaxiRideEngine {
   private readonly audio = new TaxiAudio();
   private markerPool: THREE.Mesh | null = null;
   private markerGlow: THREE.Sprite | null = null;
+  private markerStem: THREE.Sprite | null = null;
   private markerParts: Array<THREE.Mesh | THREE.Sprite> = [];
   private eyeBias = 0;
   private composer: EffectComposer | null = null;
@@ -337,7 +338,7 @@ export class TaxiRideEngine {
         // for driving and wrong for a jump: after a seek it would photograph the
         // street it was in a moment ago. Snap it, then let it ease as normal.
         const behind = this.route.at(this.travelled - 8.5, this.taxiX * 0.45);
-        this.camera.position.set(behind.x, 2.45, behind.z);
+        this.camera.position.set(behind.x, 2.3, behind.z);
         const heading = this.route.at(this.travelled).heading;
         this.camera.lookAt(
           this.taxi.position.x + Math.sin(heading) * 10,
@@ -470,13 +471,39 @@ export class TaxiRideEngine {
       fog: false,
     });
     const glowSprite = new THREE.Sprite(glowMaterial);
-    glowSprite.scale.set(2.1, 2.1, 1);
+    glowSprite.scale.set(1.5, 1.5, 1);
     glowSprite.renderOrder = 3;
     this.scene.add(glowSprite);
 
+    // A thin stem from the kerb up to the chevron. Without it the glow floats:
+    // seen from a hundred metres it is a pale shape hanging in the sky with
+    // nothing under it, and the one thing a marker must never look like is a
+    // lantern in the air. A sprite always faces the camera, so a narrow tall one
+    // reads as a post from any angle.
+    const stem = document.createElement("canvas");
+    stem.width = 8;
+    stem.height = 128;
+    const stemContext = stem.getContext("2d") as CanvasRenderingContext2D;
+    const stemGradient = stemContext.createLinearGradient(0, 0, 0, 128);
+    stemGradient.addColorStop(0, "rgba(255,250,236,0)");
+    stemGradient.addColorStop(0.15, "rgba(255,250,236,0.75)");
+    stemGradient.addColorStop(0.9, "rgba(255,250,236,0.45)");
+    stemGradient.addColorStop(1, "rgba(255,250,236,0)");
+    stemContext.fillStyle = stemGradient;
+    stemContext.fillRect(2, 0, 4, 128);
+    const stemTexture = new THREE.CanvasTexture(stem);
+    stemTexture.colorSpace = THREE.SRGBColorSpace;
+    const stemSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: stemTexture, transparent: true, depthWrite: false, fog: false }),
+    );
+    stemSprite.scale.set(0.45, 2.7, 1);
+    stemSprite.renderOrder = 3;
+    this.scene.add(stemSprite);
+
     this.markerPool = poolMesh;
     this.markerGlow = glowSprite;
-    this.markerParts = [poolMesh, glowSprite];
+    this.markerStem = stemSprite;
+    this.markerParts = [poolMesh, glowSprite, stemSprite];
   }
 
   /** Put the marker on the next stop the player can still pick up. */
@@ -496,6 +523,7 @@ export class TaxiRideEngine {
     if (!next) {
       this.markerPool.visible = false;
       this.markerGlow.visible = false;
+      if (this.markerStem) this.markerStem.visible = false;
       return;
     }
     const spot = this.route.at(next.at, this.kerbOffset(next.lane, next.at));
@@ -509,15 +537,26 @@ export class TaxiRideEngine {
     // where the passenger is already plain to see and a marker over them would
     // only be in the way.
     const close = metres < 4 ? 0.5 + 0.5 * Math.max(0, metres / 4) : 1;
-    const glowOpacity = aboard ? 0 : approach * close;
+    // The chevron only comes up inside seventy metres. Beyond that it is a few
+    // pixels over the horizon with nothing to attach it to.
+    const reveal = Math.max(0, Math.min(1, (28 - metres) / 8));
+    const glowOpacity = aboard ? 0 : approach * close * reveal;
     this.markerPool.visible = !aboard && approach > 0.02;
     this.markerGlow.visible = glowOpacity > 0.02;
     if (this.markerPool.visible) {
       this.markerPool.position.set(spot.x, 0.2, spot.z);
       (this.markerPool.material as THREE.MeshBasicMaterial).opacity = 0.55 + approach * 0.45;
     }
-    if (!this.markerGlow.visible) return;
-    this.markerGlow.position.set(spot.x, 3.6, spot.z);
+    if (!this.markerGlow.visible) {
+      if (this.markerStem) this.markerStem.visible = false;
+      return;
+    }
+    this.markerGlow.position.set(spot.x, 2.6, spot.z);
+    if (this.markerStem) {
+      this.markerStem.visible = true;
+      this.markerStem.position.set(spot.x, 1.3, spot.z);
+      (this.markerStem.material as THREE.SpriteMaterial).opacity = glowOpacity;
+    }
     const glowMaterial = this.markerGlow.material as THREE.SpriteMaterial;
     glowMaterial.opacity = glowOpacity;
     // Through the world inside thirty metres. A marker that hides behind a
@@ -958,7 +997,7 @@ export class TaxiRideEngine {
     // Behind on the route, so the camera stays in the street instead of cutting
     // the corner through a wall; aimed past the taxi rather than down the route,
     // so the taxi is in frame through the turn as well.
-    const behind = this.route.at(this.travelled - 7.6, this.taxiX * 0.45 + shake);
+    const behind = this.route.at(this.travelled - 5.5, this.taxiX * 0.45 + shake);
     const heading = this.route.at(this.travelled).heading;
     const targetX = this.taxi.position.x + Math.sin(heading) * 10;
     const targetZ = this.taxi.position.z + Math.cos(heading) * 10;
@@ -966,7 +1005,7 @@ export class TaxiRideEngine {
     this.camera.position.z += (behind.z - this.camera.position.z) * Math.min(1, dt * 7);
     // Eye height, not bus-roof height: 4.7 m turned the frame into a drone shot
     // with two thirds of it tarmac and the city squeezed into the top third.
-    this.camera.position.y = 2.45 + Math.sin(this.time * 1.6) * 0.04;
+    this.camera.position.y = 2.3 + Math.sin(this.time * 1.6) * 0.04;
     // A driver picking someone up turns their head to look at them. The camera
     // does the same on the approach to a stop, and eases back once they are
     // aboard, so the passenger stays on the kerb where they belong and stays in
