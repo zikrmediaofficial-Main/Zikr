@@ -397,6 +397,9 @@
       "path": "/en/offline-library"
     },
     {
+      "path": "/en/onboarding"
+    },
+    {
       "path": "/en/p/:slug"
     },
     {
@@ -599,6 +602,9 @@
     },
     {
       "path": "/offline-library"
+    },
+    {
+      "path": "/onboarding"
     },
     {
       "path": "/p/:slug"
