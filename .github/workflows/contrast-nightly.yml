@@ -1,8 +1,18 @@
 name: ZIKR Contrast Baseline
 
-# The reference the pull-request gate measures against. Measured once a night against the
-# live site, committed, and used by every pull request so a PR sweep measures one build
-# instead of two. A page that improves tightens the baseline on the next night.
+# Measures the live site once a night and publishes the numbers as an artifact.
+#
+# What reads it now: nothing. The pull-request workflow stopped downloading this artifact and
+# measures production live in the same run, which is the right reference for a branch (a stored
+# measurement of a different moment fails a branch for a difference it did not introduce). The
+# deploy-time net still reads the committed scripts/contrast-baseline.json, which nothing updates:
+# it was measured on 2026-12-11. That gap is the open question this job should not paper over.
+#
+# It stays because it is the only thing measuring the whole site on a night with no deploys, and
+# because the numbers it prints are still the only per-page record of the live site. It is not the
+# mechanism for a fresh baseline, and it should not be treated as one: on 2026-12-13 the 02:17 UTC
+# run never fired at all, and a scheduled workflow on this repo has fired an hour and a half late
+# against its own cron.
 on:
   schedule:
     - cron: "17 2 * * *"
@@ -79,33 +89,7 @@ jobs:
           SWEEP_EMIT_ALL: "1"
         run: node scripts/contrast-sweep.mjs
       - name: Write the baseline
-        run: |
-          set -euo pipefail
-          node -e '
-            const { readFileSync, writeFileSync } = require("node:fs");
-            const sweep = JSON.parse(readFileSync("/tmp/contrast-live.json", "utf8"));
-            const pages = {}, elements = {}, axe = {}, ratios = {};
-            for (const page of sweep.pages) {
-              pages[page.path] = page.below;
-              elements[page.path] = page.elements;
-              if (typeof page.axeBelow === "number") axe[page.path] = page.axeBelow;
-              // The per-element ratios, so the pull-request gate can compare the same element
-              // across two builds instead of comparing two totals that follow the element set.
-              if (Array.isArray(page.elementRatios)) {
-                ratios[page.path] = page.elementRatios.map(({ key, ratio, pixelRatio, threshold, large }) => ({
-                  key,
-                  ratio,
-                  pixelRatio,
-                  threshold,
-                  large,
-                }));
-              }
-            }
-            writeFileSync(
-              "/tmp/contrast-baseline.json",
-              JSON.stringify({ measuredAt: new Date().toISOString(), source: "live", floor: sweep.floor, pages, elements, axe, ratios }, null, 2) + "\n",
-            );
-          '
+        run: node scripts/write-contrast-baseline.mjs --sweep /tmp/contrast-live.json --out /tmp/contrast-baseline.json
 
       # Published as an artifact rather than committed: main is protected against direct
       # pushes, and a bot that cannot push is a bot whose numbers never arrive. The

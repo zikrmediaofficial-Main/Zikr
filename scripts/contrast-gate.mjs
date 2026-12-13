@@ -61,9 +61,17 @@ if (prodPath) {
 
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const axeByPath = prod.axe ?? {};
-// The per-element ratios the nightly recorded, when it recorded them. A baseline from before
-// 2026-12-13 has none, and every page then falls back to the count rule below.
-const ratiosByPath = prod.ratios ?? {};
+// The per-element ratios, read from whichever shape the reference arrives in. A stored baseline
+// keeps them beside the totals; a sweep measured in the same run carries them on each page. The
+// pull-request workflow measures production live, so reading only the baseline shape would leave
+// the element comparison switched off on the path that runs on every pull request.
+const ratiosByPath =
+  prod.ratios ??
+  Object.fromEntries(
+    (Array.isArray(prod.pages) ? prod.pages : [])
+      .filter((page) => Array.isArray(page?.elementRatios) && page.elementRatios.length > 0)
+      .map((page) => [page.path, page.elementRatios]),
+  );
 const sectionsByPath = prod.sections ?? {};
 const regressions = [];
 const unmeasured = [];
