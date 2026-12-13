@@ -105,14 +105,20 @@ async function getDatabaseKidsContentBySlug(slug: string): Promise<{
     Promise.resolve().then(async () => requireSupabaseRows<KidsDbRow>(
       await supabaseServerAnonRequest<unknown>(
         `/rest/v1/kids_content?select=*&slug=eq.${encodedSlug}&published=eq.true&is_active=eq.true&limit=1`,
-        { timeoutMs: 10_000, retries: 1 },
+        // A request that can hold a Worker for ten seconds and then retry is a
+        // request that can kill it: Cloudflare answers 1102 when the invocation
+        // runs out of budget, and the page behind it never renders. Three seconds
+        // with no retry is enough for a healthy database and short enough that a
+        // sick one cannot take the Worker with it. The client falls back to the
+        // bundled content at four seconds.
+        { timeoutMs: 3_000, retries: 0 },
       ),
       "Kids public content detail query",
     )),
     Promise.resolve().then(async () => requireSupabaseRows<KidsVisibilityDbRow>(
       await supabaseServerAdminRequest<unknown>(
         `/rest/v1/kids_content?select=slug&slug=eq.${encodedSlug}&limit=1`,
-        { timeoutMs: 10_000, retries: 1 },
+        { timeoutMs: 3_000, retries: 0 },
       ),
       "Kids detail visibility query",
     )),

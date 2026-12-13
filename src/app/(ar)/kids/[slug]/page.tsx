@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { KidsShare } from "@/features/kids/components/kids-share";
 import { KidsWorldGameShell } from "@/features/kids/components/games/game-shell";
-import { GAME_REGISTRY, parseGameContentMetadata } from "@/lib/games/registry";
+import { GAME_REGISTRY, isRegisteredGameId, parseGameContentMetadata, type GameId } from "@/lib/games/registry";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
   normalizeKidsContentRow,
@@ -22,6 +22,33 @@ import {
   shouldUseOfflineKidsContentForNetworkError,
   shouldUseOfflineKidsContentForStatus,
 } from "@/features/kids/services/kids-offline-content";
+
+/** How long the content API gets before the bundled copy answers instead. */
+const CONTENT_DEADLINE_MS = 4_000;
+
+/**
+ * A registered game's page is built from the registry, not from the database.
+ *
+ * The catalogue at /kids/games already renders from GAME_REGISTRY, so the
+ * registry is the authority for what a game is. Going to the content API for it
+ * meant a page view could not paint until a Worker request reached Supabase,
+ * and when that request was slow the Worker ran out of budget and Cloudflare
+ * answered 1102 instead of the game. Nothing here needs a network: the title,
+ * the description, the age group and the difficulty are all in the bundle.
+ */
+function registryGameContent(gameId: GameId, isEnglish: boolean): KidsContent {
+  const game = GAME_REGISTRY[gameId];
+  return {
+    id: gameId,
+    title_ar: game.titleAr,
+    title_en: game.titleEn,
+    content_ar: isEnglish ? game.descriptionEn : game.descriptionAr,
+    content_en: game.descriptionEn,
+    type: "game",
+    age_group: game.supportedAgeGroups[0],
+    metadata: { gameId, version: game.version, difficulty: game.defaultDifficulty },
+  };
+}
 
 interface KidsContent {
   id: string;
@@ -113,6 +140,26 @@ export default function KidsDetailPage() {
 
     const controller = new AbortController();
     let active = true;
+    // The detail request has a deadline. Without one, a slow or unavailable
+    // content API left the page on "loading the activity" for as long as the
+    // browser was willing to wait, and the bundled copy that exists for exactly
+    // this case was never reached because nothing had failed yet.
+    const deadline = window.setTimeout(() => controller.abort(), CONTENT_DEADLINE_MS);
+
+    const useBundledContent = async () => {
+      const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
+      if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
+    };
+
+    // A game renders from the bundle, so there is nothing to wait for and no
+    // request to make. Every other kids content type keeps the API path.
+    if (isRegisteredGameId(contentSlug)) {
+      setContent(registryGameContent(contentSlug, isEnglish));
+      setLoading(false);
+      return () => {
+        active = false;
+      };
+    }
 
     const fetchContent = async () => {
       try {
@@ -132,7 +179,10 @@ export default function KidsDetailPage() {
             },
           );
         } catch (error) {
-          if (error instanceof DOMException && error.name === "AbortError") return;
+          if (error instanceof DOMException && error.name === "AbortError") {
+            await useBundledContent();
+            return;
+          }
           if (shouldUseOfflineKidsContentForNetworkError(error)) {
             const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
             if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
@@ -173,10 +223,14 @@ export default function KidsDetailPage() {
         // unpublished or removed content from an older offline snapshot.
         if (active) setContent(null);
       } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
+        if (error instanceof DOMException && error.name === "AbortError") {
+          await useBundledContent();
+          return;
+        }
         console.error("[kids] Failed to load content detail:", error);
         if (active) setContent(null);
       } finally {
+        window.clearTimeout(deadline);
         if (active) setLoading(false);
       }
     };
