@@ -208,13 +208,46 @@ function checkPerRowMutations() {
 const PUBLIC_READ_ROOTS = ['src/features', 'src/app'];
 const NOT_PUBLIC = ['/admin/', '/api/', '/auth/'];
 
+// A page that requires a signed-in user is not a public read. Its HTML is one person's, so it
+// cannot be cached for everyone and force-dynamic is the correct answer rather than a cost. The
+// two shapes below are how every authenticated page in this repo says so: it sends a signed-out
+// visitor to the login route, or it reads the current profile or the current user's settings
+// before rendering. Detected from the source, so a new signed-in page does not have to be added
+// to a list here to be counted correctly.
+const AUTH_REQUIRED_MARKERS = [
+  'redirect("/auth/login',
+  "redirect('/auth/login",
+  'auth/login?next=',
+  'getCurrentProfileData(',
+  'getCurrentSettings(',
+  'requireAdminPermission(',
+];
+
+function requiresAuth(file, depth = 0) {
+  if (!isSource(file) || depth > 2) return false;
+  const source = read(file);
+  if (AUTH_REQUIRED_MARKERS.some((marker) => source.includes(marker))) return true;
+  // The English routes are generated wrappers that re-export their Arabic page, so the
+  // requirement lives one import away. Follow it rather than duplicating the list in every
+  // generated file.
+  const wrapped = source.match(/from ["']@\/app\/\(ar\)\/([^"']+)["']/);
+  if (!wrapped) return false;
+  const imported = wrapped[1].replace(/\/$/, '');
+  const target = imported.endsWith('/page')
+    ? `src/app/(ar)/${imported}.tsx`
+    : `src/app/(ar)/${imported}/page.tsx`;
+  if (!existsSync(target)) return false;
+  return requiresAuth(target, depth + 1);
+}
+
 function isPublicSource(file) {
   if (!isSource(file) || isTest(file)) return false;
   // A route handler is an endpoint, not a page: it never prerenders, so asking it to be dynamic
   // is the correct answer rather than a cost.
   if (/\/route\.(ts|tsx|js)$/.test(file)) return false;
   if (file.includes('/features/admin/')) return false;
-  return !NOT_PUBLIC.some((segment) => file.includes(segment));
+  if (NOT_PUBLIC.some((segment) => file.includes(segment))) return false;
+  return !requiresAuth(file);
 }
 
 function collectRevalidates() {
