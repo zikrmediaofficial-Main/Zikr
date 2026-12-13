@@ -283,7 +283,7 @@ export default function KidsAdventuresPage() {
           <h1 className="mt-3 text-4xl font-bold text-brand-gold">{t("مغامرات ذِكر", "ZIKR Adventures")}</h1>
           <p className="mt-2 max-w-2xl leading-relaxed text-brand-cream/70">{t("مركز لعب آمن: جرّب، فكّر، ساعد، ثم احكِ لأسرتك ما تعلمته.", "A safe place to play: try, think, help, then tell your family what you learned.")}</p>
         </div>
-        <div className="rounded-2xl border border-brand-gold/25 bg-brand-gold/10 px-5 py-4 text-right">
+        <div className="rounded-2xl border border-brand-gold/25 bg-brand-gold/10 px-5 py-4 text-start">
           <p className="text-xs text-brand-cream/60">{t("تقدم مهام القيم", "Progress in the values missions")}</p>
           <p className="mt-1 text-2xl font-bold text-brand-gold">{completedMissions.length} / {missions.length}</p>
           <p className="mt-1 text-xs font-bold text-brand-emerald">{t(`${stars} نجمة`, `${stars} stars`)}</p>
@@ -368,7 +368,7 @@ export default function KidsAdventuresPage() {
                       : selected
                         ? 'border-red-500/60 bg-red-900/25'
                         : 'border-brand-gold/10 bg-black/10 opacity-60';
-                  return <button key={option} type="button" onClick={() => chooseScenario(index)} className={`w-full rounded-2xl border p-4 text-right text-lg text-brand-cream transition-colors ${style}`}>{option}</button>;
+                  return <button key={option} type="button" onClick={() => chooseScenario(index)} className={`w-full rounded-2xl border p-4 text-start text-lg text-brand-cream transition-colors ${style}`}>{option}</button>;
                 })}
               </div>
               {scenarioAnswer !== null && (
