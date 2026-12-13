@@ -14,6 +14,12 @@ name: ZIKR Site Health
 #
 # Two consecutive non-200 answers open one issue; a single flake does not. The next 200 closes
 # it. Both paths are idempotent, so a fifteen-minute cadence cannot produce a wall of issues.
+#
+# The interval this actually runs at is the measured one, not the written one. GitHub delayed
+# scheduled ticks by 71 to 123 minutes on 2026-12-13, median 95, so a fifteen-minute cron is
+# roughly a ninety-five-minute health check until the scheduler is fixed. Fifteen minutes is
+# the nominal figure; ninety-five is the observed one, and a reader who assumes the first will
+# under-estimate every incident this is meant to catch.
 
 on:
   schedule:
