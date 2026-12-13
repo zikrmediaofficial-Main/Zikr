@@ -2114,7 +2114,13 @@ export function buildDistrictChunk(
     // centre and 34 m back: a landmark the driver reaches a minute after the
     // name has gone off the screen names nothing. Here he passes it on the way
     // in, with only the pavement between him and it.
-    const x = district.box.x0 + Math.min(60, (district.box.x1 - district.box.x0) * 0.3);
+    // 130 m along the district rather than 60: a landmark beside the road is a
+    // thing you pass. The chase camera caught Qaitbay for about eight metres of
+    // travel at the extreme left edge of the frame. Projected through that
+    // camera at 60 m: screen x 86 at 0.010, 67 at 0.015, 6 at 0.024, -81 at
+    // 0.030. At 130 m: 238, 244, 272 with the top from y 127 to 47, centre-right
+    // and in frame for the whole approach. The building moved, not the shot.
+    const x = district.box.x0 + Math.min(130, (district.box.x1 - district.box.x0) * 0.55);
     // 8 m off the kerb, not the 20 m the real fort stands out on its spit. The
     // chase camera is a 30 degree field on a portrait phone, and a landmark 20 m
     // to the seaward side never enters the frame until the car is alongside it:
