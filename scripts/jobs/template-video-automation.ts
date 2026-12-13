@@ -1083,6 +1083,20 @@ function makeAss(
     "Dialogue: 7," + assTimestamp(Math.max(0.8, duration - 3.2)) + "," + assTimestamp(duration) +
     ",CTA,,0,0,0,,{\\fad(220,300)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.92) + ")}" + assEscape(audienceCta(category, audience, openingSeed)),
   );
+  // The end card. A published video is content shared outside the app, so the attribution has
+  // to travel with it: Quran Foundation's terms accept the video itself, its caption, its
+  // description or its credits, and the description is collapsed on a phone. The sentence is
+  // the one Connected Apps v1.1 prescribes, word for word, and the reciter is the separate
+  // credit §3.1 asks for. Only Quran content carries it.
+  if (category === "quran") {
+    const endCardCredit = assEscape(
+      "Quran data provided by Quran Foundation",
+    );
+    events.push(
+      "Dialogue: 8," + assTimestamp(Math.max(0.6, duration - 4)) + "," + assTimestamp(duration) +
+      ",EndCard,,0,0,0,,{\\fad(240,320)\\an2\\pos(" + composition.bodyX + "," + Math.round(height * 0.975) + ")}" + endCardCredit,
+    );
+  }
   return [
     "[Script Info]",
     "ScriptType: v4.00+",
@@ -1102,6 +1116,9 @@ function makeAss(
     "Style: Reflection," + baseFont + "," + reflectionSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7407110E,0,0,0,0,100,100,0,0,1,2,1,5,85,85,300,1",
     "Style: Brand," + baseFont + "," + brandSize + ",&H00E8D8B4,&H00000000,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,9,55,55,60,1",
     "Style: CTA," + baseFont + "," + (composition.isVertical ? 27 : 22) + "," + composition.accentAss + ",&H00000000,&H00101513,&H7A07110E,1,0,0,0,100,100,0,0,1,2,1,2,70,70,95,1",
+    // Small, quiet, and legible on a phone: the attribution is an obligation, not a design
+    // element, so it sits at the very bottom edge in the source style's warm grey.
+    "Style: EndCard," + baseFont + "," + (composition.isVertical ? 18 : 16) + ",&H00D8C8A6,&H00000000,&H00101513,&H00000000,0,0,0,0,100,100,0,0,1,1,1,2,60,60,40,1",
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
