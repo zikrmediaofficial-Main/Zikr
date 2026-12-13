@@ -6,7 +6,7 @@ import { HOOK_FRAME_POSTER_SECONDS, isHookFramePosterEnabled } from "../../src/f
 import { growthOverlayCta } from "../../src/features/videos/services/video-cta";
 import { aggregateHookStyleStats, chooseHookStyle, isHookExperimentEnabled, type HookExperimentInsightRow, type HookExperimentQueueRow, type HookExperimentRequestRow } from "../../src/features/videos/services/hook-experiment";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -84,6 +84,7 @@ import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type Tex
 import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
 import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
 import { PNG } from "pngjs";
+import { assertCaptionRendersArabic, assertEndCardHasText, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -2503,6 +2504,40 @@ async function assertPlayableOutput(outputPath: string, expectedWidth: number, e
   return duration;
 }
 
+/**
+ * Score the end card of the finished master, not the poster.
+ *
+ * The poster is frame 0, and the three unreadable masters were unreadable at 24.7
+ * seconds: every check that looked at the poster was green. This extracts the frame
+ * the end card occupies and requires text that is not boxes.
+ */
+async function assertEndCardReadable(
+  videoPath: string,
+  assPath: string,
+  durationSeconds: number,
+  width: number,
+  height: number,
+  temp: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const ass = await readFile(assPath, "utf8");
+  const start = endCardTime(ass);
+  const at = start === null ? Math.max(0.1, durationSeconds - 0.6) : Math.min(start + 0.2, Math.max(0.1, durationSeconds - 0.2));
+  const rawPath = path.join(temp, "end-card.gray");
+  await execFileAsync(
+    "ffmpeg",
+    ["-v", "error", "-y", "-ss", at.toFixed(2), "-i", videoPath, "-frames:v", "1",
+     "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
+    { maxBuffer: 8 * 1024 * 1024, signal },
+  );
+  const bytes = new Uint8Array(await readFile(rawPath));
+  const expected = width * height;
+  if (bytes.length < expected) {
+    throw new Error("end card frame at " + at.toFixed(1) + "s came back short: " + bytes.length + " of " + expected + " bytes.");
+  }
+  assertEndCardHasText({ width, height, gray: bytes.subarray(0, expected) }, at);
+}
+
 async function assertAudibleAudio(pathname: string, signal?: AbortSignal) {
   const { stderr } = await execFileAsync("ffmpeg", [
     "-hide_banner", "-i", pathname, "-vn", "-af", "volumedetect", "-f", "null", "-",
@@ -3108,6 +3143,38 @@ const assPath = temp + "/captions.ass";
       "utf8",
     );
 
+    // Prove a glyph actually reaches the frame before the encode spends minutes on
+    // it. Every check above this line reads a shape: the family is vendored, the
+    // file exists, the filter has a fontsdir. Three videos shipped with notdef
+    // boxes while all of those were true, so the probe renders one frame with this
+    // composition's own styles and reads the pixels.
+    {
+      const probeFontDir = captionFontDirFor(composition.fontFamily);
+      const probe = await probeCaptionRendering({
+        assSource: await readFile(assPath, "utf8"),
+        fontDir: probeFontDir,
+        width,
+        height,
+        writeProbe: (ass: string) => {
+          const probePath = path.join(temp, "caption-probe.ass");
+          writeFileSync(probePath, ass, "utf8");
+          return probePath;
+        },
+        run: async ({ assPath: probePath, fontDir, width: probeWidth, height: probeHeight }) => {
+          const rawPath = path.join(temp, "caption-probe.gray");
+          await execFileAsync(
+            "ffmpeg",
+            ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=" + probeWidth + "x" + probeHeight + ":d=0.1",
+             "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir, "-frames:v", "1",
+             "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
+            { maxBuffer: 8 * 1024 * 1024, signal },
+          );
+          return new Uint8Array(await readFile(rawPath));
+        },
+      });
+      assertCaptionRendersArabic(probe, probeFontDir);
+    }
+
     const fadeOutStart = Math.max(0, duration - 0.8);
     const motionFilters = motion === "fade"
       ? ["fade=t=in:st=0:d=0.7", "fade=t=out:st=" + fadeOutStart.toFixed(2) + ":d=0.8"]
@@ -3175,6 +3242,7 @@ const assPath = temp + "/captions.ass";
     await execFileAsync("ffmpeg", args, { maxBuffer: 4 * 1024 * 1024, signal });
     const renderedDurationSeconds = await assertPlayableOutput(outputPath, width, height, maxDurationSeconds, signal);
     await assertAudibleAudio(outputPath, signal);
+    await assertEndCardReadable(outputPath, assPath, renderedDurationSeconds, width, height, temp, signal);
     throwIfVideoLeaseAborted(signal);
     const renderDurationMs = Date.now() - renderStartedAt;
 
