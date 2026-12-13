@@ -4,7 +4,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { getRadioChannels, type RadioCategory, type RadioChannel } from '@/features/audio/services/radio';
+import { useLanguage } from '@/components/layout/language-provider';
+import { t, type MessageKey } from '@/lib/i18n/messages';
+import {
+  getRadioChannels,
+  radioChannelText,
+  radioShortName,
+  type RadioCategory,
+  type RadioChannel,
+} from '@/features/audio/services/radio';
 
 const stations = getRadioChannels();
 const STORAGE_KEYS = {
@@ -13,10 +21,10 @@ const STORAGE_KEYS = {
   recent: 'zikr_radio_recent_v1',
 } as const;
 
-const FILTERS: Array<{ id: 'all' | RadioCategory; label: string }> = [
-  { id: 'all', label: 'كل الإذاعات' },
-  { id: 'quran', label: 'إذاعة القرآن' },
-  { id: 'reciter', label: 'إذاعات القرّاء' },
+const FILTERS: Array<{ id: 'all' | RadioCategory; labelKey: MessageKey }> = [
+  { id: 'all', labelKey: "radio.filter.all" },
+  { id: 'quran', labelKey: "radio.filter.quran" },
+  { id: 'reciter', labelKey: "radio.filter.reciter" },
 ];
 
 function readRadioPreferences() {
@@ -54,6 +62,7 @@ function releaseAudio(audio: HTMLAudioElement | null) {
 }
 
 export default function RadioPage() {
+  const { locale, dir, isEnglish } = useLanguage();
   const [current, setCurrent] = useState<RadioChannel | null>(null);
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(0.8);
@@ -82,11 +91,12 @@ export default function RadioPage() {
   const filteredStations = useMemo(() => {
     const q = query.trim().toLowerCase();
     return stations.filter((station) => {
+      const text = radioChannelText(station, locale);
       const categoryMatch = filter === 'all' || station.category === filter;
-      const haystack = [station.name, station.description, ...station.tags].join(' ').toLowerCase();
+      const haystack = [text.name, text.description, ...text.tags].join(' ').toLowerCase();
       return categoryMatch && (!q || haystack.includes(q));
     });
-  }, [filter, query]);
+  }, [filter, query, locale]);
 
   const playRadioChannel = (station: RadioChannel) => {
     setError(null);
@@ -109,7 +119,7 @@ export default function RadioPage() {
       // second host, then the next verified station in the list.
       if (station.fallbackStreamUrl) {
         const retry = { ...station, streamUrl: station.fallbackStreamUrl, fallbackStreamUrl: undefined };
-        setError('المحطة الأساسية مش متاحة، بنجرب رابط بديل لنفس المحطة.');
+        setError(t(locale, "radio.error.trying-fallback"));
         playRadioChannel(retry);
         return;
       }
@@ -118,17 +128,21 @@ export default function RadioPage() {
         ? stations.slice(currentIndex + 1).concat(stations.slice(0, currentIndex)).find((entry) => entry.id !== station.id)
         : undefined;
       if (nextStation) {
-        setError(`محطة "${station.name}" مش متاحة حاليًا، نقلناك تلقائيًا إلى "${nextStation.name}".`);
+        setError(
+          t(locale, "radio.error.moved-to-next")
+            .replace('{station}', radioChannelText(station, locale).name)
+            .replace('{next}', radioChannelText(nextStation, locale).name),
+        );
         playRadioChannel(nextStation);
         return;
       }
-      setError('تعذر تشغيل هذه المحطة. قد يكون البث الخارجي متوقفًا أو غير متاح من المتصفح؛ جرّب محطة أخرى.');
+      setError(t(locale, "radio.error.cannot-play"));
       setPlaying(false);
     });
 
     audio.addEventListener('stalled', () => {
       if (audioRef.current !== audio) return;
-      setError('توقف وصول بيانات البث مؤقتًا. انتظر قليلًا أو اختر محطة أخرى.');
+      setError(t(locale, "radio.error.stalled"));
       setPlaying(false);
     });
 
@@ -146,7 +160,7 @@ export default function RadioPage() {
       })
       .catch(() => {
         if (audioRef.current !== audio) return;
-        setError('لم يسمح الجهاز بتشغيل البث أو تعذر الوصول إلى المصدر. اضغط استماع مرة أخرى أو اختر محطة أخرى.');
+        setError(t(locale, "radio.error.blocked"));
         setPlaying(false);
       });
   };
@@ -169,7 +183,7 @@ export default function RadioPage() {
         })
         .catch(() => {
           if (audioRef.current === audio) {
-            setError('تعذر استئناف التشغيل. تحقق من اتصال الإنترنت ثم حاول مجددًا.');
+            setError(t(locale, "radio.error.resume"));
             setPlaying(false);
           }
         });
@@ -188,19 +202,16 @@ export default function RadioPage() {
     .filter((station): station is RadioChannel => Boolean(station));
 
   return (
-    <Container className='space-y-8 py-10 text-right' dir='rtl'>
+    <Container className='space-y-8 py-10' dir={dir}>
       <section className='space-y-4'>
         <div className='flex flex-col gap-3 md:flex-row md:items-end md:justify-between'>
           <div>
             <p className='text-xs uppercase tracking-[0.25em] text-brand-cream/40'>ZIKR LIVE RADIO</p>
-            <h1 className='text-4xl font-bold text-brand-gold'>إذاعة ذِكرٌ</h1>
-            <p className='mt-2 max-w-3xl leading-8 arabic-muted'>
-              بثوث القرآن الكريم وإذاعات القرّاء، مع بحث وتصنيفات صحيحة وتحكم بالصوت.
-              تُحفظ المحطة الأخيرة ومستوى الصوت على هذا الجهاز، ويمكنك استئنافها بضغطة واحدة.
-            </p>
+            <h1 className='text-4xl font-bold text-brand-gold'>{t(locale, "radio.page.title")}</h1>
+            <p className='mt-2 max-w-3xl leading-8 arabic-muted'>{t(locale, "radio.page.intro")}</p>
           </div>
           <div className='rounded-full border border-brand-gold/15 bg-brand-gold/5 px-4 py-2 text-sm text-brand-gold'>
-            {stations.length} محطة متاحة
+            {isEnglish ? `${stations.length} stations available` : `${stations.length} محطة متاحة`}
           </div>
         </div>
 
@@ -209,7 +220,7 @@ export default function RadioPage() {
             type='search'
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder='ابحث باسم القارئ أو نوع التلاوة...'
+            placeholder={t(locale, "radio.page.search")}
             className='w-full rounded-xl border border-brand-gold/20 bg-black/20 px-4 py-3 text-brand-cream placeholder:text-brand-cream/35 focus:border-brand-gold/50 focus:outline-none'
           />
           <div className='flex flex-wrap gap-2'>
@@ -219,7 +230,7 @@ export default function RadioPage() {
                 variant={filter === item.id ? 'primary' : 'outline'}
                 onClick={() => setFilter(item.id)}
               >
-                {item.label}
+                {t(locale, item.labelKey)}
               </Button>
             ))}
           </div>
@@ -238,14 +249,14 @@ export default function RadioPage() {
             <div>
               <span className='inline-flex items-center gap-2 text-xs text-emerald-300'>
                 <span className='h-2 w-2 rounded-full bg-emerald-400' />
-                {playing ? 'مباشر الآن' : 'جاهز للاستئناف'}
+                {playing ? t(locale, "radio.page.live") : t(locale, "radio.page.ready")}
               </span>
-              <h2 className='mt-2 text-2xl font-bold text-brand-gold'>{current.name}</h2>
-              <p className='mt-1 text-sm arabic-muted'>{current.description}</p>
+              <h2 className='mt-2 text-2xl font-bold text-brand-gold'>{radioChannelText(current, locale).name}</h2>
+              <p className='mt-1 text-sm arabic-muted'>{radioChannelText(current, locale).description}</p>
             </div>
             <button
               onClick={togglePlay}
-              aria-label={playing ? 'إيقاف الإذاعة' : 'استئناف الإذاعة'}
+              aria-label={playing ? t(locale, "radio.page.pause-aria") : t(locale, "radio.page.resume-aria")}
               className='flex h-16 w-16 items-center justify-center rounded-full bg-brand-gold text-2xl text-brand-emeraldDeep transition-transform hover:scale-105'
             >
               {playing ? '⏸' : '▶'}
@@ -262,7 +273,7 @@ export default function RadioPage() {
               value={volume}
               onChange={(event) => changeVolume(parseFloat(event.target.value))}
               className='flex-1 accent-brand-gold'
-              aria-label='مستوى الصوت'
+              aria-label={t(locale, "radio.page.volume")}
             />
           </div>
         </Card>
@@ -270,11 +281,11 @@ export default function RadioPage() {
 
       {recentStations.length > 0 && (
         <section className='space-y-3'>
-          <h2 className='text-xl font-bold text-brand-gold'>استمعت إليها مؤخرًا</h2>
+          <h2 className='text-xl font-bold text-brand-gold'>{t(locale, "radio.page.recent")}</h2>
           <div className='flex flex-wrap gap-2'>
             {recentStations.map((station) => (
               <Button key={station.id} variant='outline' onClick={() => playRadioChannel(station)}>
-                {station.name.replace('إذاعة القرآن - ', '').replace('إذاعة القرآن الكريم - ', '')}
+                {radioShortName(station, locale)}
               </Button>
             ))}
           </div>
@@ -282,49 +293,52 @@ export default function RadioPage() {
       )}
 
       <section className='grid gap-4 md:grid-cols-2 lg:grid-cols-3'>
-        {filteredStations.map((station) => (
-          <Card key={station.id} className='space-y-4 border-brand-gold/10'>
-            <div className='flex items-start justify-between gap-3'>
-              <div>
-                <h2 className='text-lg font-bold text-brand-gold'>{station.name}</h2>
-                <p className='mt-1 text-sm leading-6 arabic-muted'>{station.description}</p>
+        {filteredStations.map((station) => {
+          const text = radioChannelText(station, locale);
+          return (
+            <Card key={station.id} className='space-y-4 border-brand-gold/10'>
+              <div className='flex items-start justify-between gap-3'>
+                <div>
+                  <h2 className='text-lg font-bold text-brand-gold'>{text.name}</h2>
+                  <p className='mt-1 text-sm leading-6 arabic-muted'>{text.description}</p>
+                </div>
+                {current?.streamUrl === station.streamUrl && playing && (
+                  <span className='shrink-0 text-xs text-emerald-300'>● {t(locale, "radio.page.live-dot")}</span>
+                )}
               </div>
-              {current?.streamUrl === station.streamUrl && playing && (
-                <span className='shrink-0 text-xs text-emerald-300'>● مباشر</span>
-              )}
-            </div>
 
-            <div className='flex flex-wrap gap-2'>
-              {station.tags.slice(0, 3).map((tag) => (
-                <span key={tag} className='rounded-full border border-brand-gold/10 px-2.5 py-1 text-xs text-brand-cream/55'>
-                  {tag}
-                </span>
-              ))}
-            </div>
+              <div className='flex flex-wrap gap-2'>
+                {text.tags.slice(0, 3).map((tag) => (
+                  <span key={tag} className='rounded-full border border-brand-gold/10 px-2.5 py-1 text-xs text-brand-cream/55'>
+                    {tag}
+                  </span>
+                ))}
+              </div>
 
-            <Button
-              onClick={() => current?.id === station.id && playing ? togglePlay() : playRadioChannel(station)}
-              variant={current?.streamUrl === station.streamUrl && playing ? 'secondary' : 'primary'}
-              className='w-full'
-            >
-              {current?.streamUrl === station.streamUrl && playing ? 'إيقاف' : 'استماع الآن'}
-            </Button>
-          </Card>
-        ))}
+              <Button
+                onClick={() => current?.id === station.id && playing ? togglePlay() : playRadioChannel(station)}
+                variant={current?.streamUrl === station.streamUrl && playing ? 'secondary' : 'primary'}
+                className='w-full'
+              >
+                {current?.streamUrl === station.streamUrl && playing
+                  ? t(locale, "radio.page.stop")
+                  : t(locale, "radio.page.listen")}
+              </Button>
+            </Card>
+          );
+        })}
       </section>
 
       {filteredStations.length === 0 && (
         <Card className='p-8 text-center'>
-          <h2 className='text-xl font-bold text-brand-gold'>لم نجد محطة مطابقة</h2>
-          <p className='mt-2 arabic-muted'>جرّب اسم قارئ آخر أو أعد الفلتر إلى كل الإذاعات.</p>
+          <h2 className='text-xl font-bold text-brand-gold'>{t(locale, "radio.page.no-match")}</h2>
+          <p className='mt-2 arabic-muted'>{t(locale, "radio.page.no-match-hint")}</p>
         </Card>
       )}
 
       <Card className='border-brand-gold/10 bg-black/10 p-5'>
-        <h2 className='text-lg font-bold text-brand-gold'>ملاحظات حول البث</h2>
-        <p className='mt-2 text-sm leading-7 arabic-muted'>
-          الإذاعات تعتمد على بثوث خارجية. قد يتوقف المصدر مؤقتًا أو يمنع البث في بعض الشبكات والمتصفحات؛ لا يبدأ الصوت تلقائيًا بعد فتح الصفحة، ويمكنك استئناف آخر محطة محفوظة يدويًا.
-        </p>
+        <h2 className='text-lg font-bold text-brand-gold'>{t(locale, "radio.page.notes-title")}</h2>
+        <p className='mt-2 text-sm leading-7 arabic-muted'>{t(locale, "radio.page.notes")}</p>
       </Card>
     </Container>
   );
