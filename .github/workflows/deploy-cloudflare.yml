@@ -41,6 +41,10 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # db-inventory.generated.json is derived, gitignored and generated, and the gate does not
+      # build, so its type step would fail on the missing module without this.
+      - name: Generate db inventory
+        run: node scripts/generate-db-inventory.mjs
       - name: Route inventory
         run: pnpm routes:check
       - name: Navigation contract
