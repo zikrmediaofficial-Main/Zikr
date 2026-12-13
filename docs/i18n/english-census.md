@@ -189,12 +189,19 @@ telling the truth.
 | /offline-library | 1 | 47 | Genuinely untranslated: the introduction, the mushaf download block, the version and status labels. The 1 was never true. The page gets fixed, not the budget. |
 | /battles | 103 | 104 | One string over. The route is a content section waiting on the English-content decision (see the filler section above), so the count is expected to move. Leave it red and fix the section. |
 
-**Slack that is not slack: copy lives in the database.** These measure near zero locally
-because they render from Supabase, so a local measurement says nothing about them and the
-budget stays as it is. `/platform` 0 of 83, `/library` 75 of 216, `/about` 5 of 72,
-`/contact` 1 of 22, `/privacy` 0 of 19, `/data-deletion` 0 of 16, `/editorial-policy` 0 of
-29, `/faq` 0 of 30, `/knowledge` 0 of 39, `/occasions` 0 of 28, `/spiritual-ai` 0 of 17,
-`/reciters` 0 of 3, `/sections` 0 of 1, `/mushaf` 1 of 104, `/competitions` 24 of 40.
+**Corrected: the page is translated in code and the budget never came down.** These measured
+0 or 1 because the copy is written in both languages in the page itself, which a local render
+proves: /platform renders 627 English words and no Arabic, /terms 691, /privacy 630,
+/editorial-policy 626, /knowledge 625, /faq 273, /data-deletion 310, /reciters 125,
+/contact 1 Arabic string left. Their budgets were written before those pages were translated
+and were never ratcheted, so the promise was wrong about the route rather than the page being
+untranslated. Each budget now sits at its measurement with a reason saying so, and any Arabic
+that appears on them from now on is new and unreviewed.
+
+**Not measurable locally: the copy is rendered from the database.** A zero here is not a pass
+and not slack, it is a page this run could not see. The guard now reports these separately and
+neither passes nor fails them: /about 5 of 72, /library 75 of 216, /mushaf 1 of 104,
+/competitions 24 of 40, /occasions 0 of 28, /sections 0 of 1, /spiritual-ai 0 of 17.
 
 **Slack that is a floor.** `/kids/puzzle` 9 of 22, `/kids/adventures` 5 of 19,
 `/kids/audio` 31 of 93, `/kids/parent-dashboard` 4 of 52, `/kids/progress` 1 of 10. Only one

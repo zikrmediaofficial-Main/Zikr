@@ -32,20 +32,20 @@
     "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English; the route moved, and the budget moved with it"
   },
   "/contact": {
-    "budget": 22,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "budget": 1,
+    "reason": "written in both languages in the page itself, not in the database: measured 1 Arabic strings on /en on 13 December 2026, and the previous budget of 22 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
   },
   "/data-deletion": {
-    "budget": 16,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "budget": 0,
+    "reason": "written in both languages in the page itself, not in the database: measured 0 Arabic strings on /en on 13 December 2026, and the previous budget of 16 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
   },
   "/editorial-policy": {
-    "budget": 29,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "budget": 0,
+    "reason": "written in both languages in the page itself, not in the database: measured 0 Arabic strings on /en on 13 December 2026, and the previous budget of 29 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
   },
   "/faq": {
-    "budget": 30,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "budget": 0,
+    "reason": "written in both languages in the page itself, not in the database: measured 0 Arabic strings on /en on 13 December 2026, and the previous budget of 30 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
   },
   "/favorites": {
     "budget": 3,
@@ -84,8 +84,8 @@
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
   },
   "/knowledge": {
-    "budget": 39,
-    "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
+    "budget": 0,
+    "reason": "written in both languages in the page itself, not in the database: measured 0 Arabic strings on /en on 13 December 2026, and the previous budget of 39 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
   },
   "/lessons": {
     "budget": 11,
@@ -116,16 +116,16 @@
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands; the route moved, and the budget moved with it"
   },
   "/platform": {
-    "budget": 83,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "budget": 0,
+    "reason": "written in both languages in the page itself, not in the database: measured 0 Arabic strings on /en on 13 December 2026, and the previous budget of 83 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
   },
   "/tawasheeh/poetry": {
     "budget": 97,
     "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English; the route moved, and the budget moved with it"
   },
   "/privacy": {
-    "budget": 19,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "budget": 0,
+    "reason": "written in both languages in the page itself, not in the database: measured 0 Arabic strings on /en on 13 December 2026, and the previous budget of 19 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
   },
   "/qibla": {
     "budget": 26,
@@ -136,8 +136,8 @@
     "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
   },
   "/reciters": {
-    "budget": 3,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "budget": 0,
+    "reason": "written in both languages in the page itself, not in the database: measured 0 Arabic strings on /en on 13 December 2026, and the previous budget of 3 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
   },
   "/scholars": {
     "budget": 59,
@@ -172,8 +172,8 @@
     "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
   },
   "/terms": {
-    "budget": 29,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
+    "budget": 0,
+    "reason": "written in both languages in the page itself, not in the database: measured 0 Arabic strings on /en on 13 December 2026, and the previous budget of 29 was written before the page was translated and never ratcheted down. Any Arabic appearing here now is new and unreviewed"
   },
   "/videos": {
     "budget": 229,
