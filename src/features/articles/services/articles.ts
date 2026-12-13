@@ -79,6 +79,7 @@ function mapStaticArticle(item: StaticArticle, locale: Locale): Article {
     tags: item.tags,
     metadata: item.metadata as Record<string, unknown> | undefined,
     contentLocale: locale,
+    translationPending: item.translation_status === "pending_en",
     createdAt: item.created_at,
   };
 }
@@ -105,6 +106,7 @@ function fileArticleToArticle(row: Awaited<ReturnType<typeof readArticleFiles>>[
     tags: row.tags ?? undefined,
     metadata: row.metadata ?? undefined,
     contentLocale: locale,
+    translationPending: row.translation_status === "pending_en",
     createdAt: row.created_at ?? new Date(0).toISOString(),
   };
 }
@@ -143,6 +145,10 @@ async function getFileArticles(locale: Locale, categoryId?: string): Promise<Art
     .filter((article) =>
       article.published &&
       normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS &&
+      // An article whose English body does not exist yet is not offered on the English index.
+      // Its URL stays live and says so; listing it would show a reader an Arabic body under an
+      // English title, or a fragment of one.
+      !(locale === "en" && article.translationPending) &&
       (!categoryId || categoryId === "all" || article.categoryId === categoryId),
     );
   const views = await loadViews(articles.map((article) => article.id));
