@@ -51,6 +51,11 @@ export async function dispatchGitHubWorkflow(
     {
       method: "POST",
       headers: {
+        // GitHub rejects a REST call without a User-Agent: "Request forbidden by administrative
+        // rules. Please make sure your request has a User-Agent header." Node's fetch does not
+        // always send one, so the dispatch sets it explicitly rather than inheriting whatever the
+        // runtime happens to do.
+        "User-Agent": "zikr-admin-panel",
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${token}`,
         "X-GitHub-Api-Version": "2022-11-28",
