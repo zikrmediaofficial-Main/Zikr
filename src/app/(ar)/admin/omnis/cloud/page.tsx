@@ -6,6 +6,7 @@ import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { buildCloudServiceChecks, buildDatabaseConnectionCheck, isSupabaseConfigured, type ServiceCheck, type ServiceStatus } from "@/features/admin/omnis/cloud-services";
 import { assertSupabaseConnection } from "@/lib/supabase/server";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 
 export const metadata: Metadata = { title: "مركز الخدمات السحابية | ZIKR OMNIS" };
 
@@ -49,15 +50,13 @@ export default async function OmnisCloudPage() {
           حالة تشغيل المنصة على Cloudflare Workers وSupabase والتخزين، للقراءة فقط. تُعرض حالة الإعداد ومعرّفات غير سرية فقط، ولا تُعرض أي قيم سرية. «ناقص» تعني أن الإعداد غير موجود، و«قيمة غير صالحة» تعني أنه موجود لكن لا يُقرأ، و«تعذّرت القراءة» تعني أن الفحص نفسه لم يكتمل. لا تغييرات من هنا. حالة GitHub وسير العمل في صفحة الصحة، والفروع وطلبات الدمج في مركز تطوير الكود.
         </p>
       </header>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <AdminCardGrid columns={2}>
         {rows.map((check) => (
-          <li key={check.key} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4 text-sm">
-            <p className="font-semibold text-brand-cream">{check.label}</p>
-            <p className={STATUS_CLASS[check.status]}>{STATUS_LABEL[check.status]}</p>
-            <p className="mt-1 text-xs text-brand-cream/50" dir="auto">{check.detail}</p>
-          </li>
+          <AdminCard key={check.key} title={check.label} description={<span dir="auto">{check.detail}</span>}>
+            <p className={`text-sm font-semibold ${STATUS_CLASS[check.status]}`}>{STATUS_LABEL[check.status]}</p>
+          </AdminCard>
         ))}
-      </ul>
+      </AdminCardGrid>
     </Container>
   );
 }

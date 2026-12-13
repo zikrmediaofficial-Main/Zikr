@@ -38,6 +38,8 @@ export type CurrentProfileData = {
     avatar_url: string | null;
     locale: string | null;
     role: string | null;
+    /** True when the delegated-role lookup failed, so the role is unknown rather than absent. */
+    role_unresolved: boolean;
     bio: string | null;
     preferred_reciter_code: string | null;
     daily_wird_target: number;
@@ -95,11 +97,17 @@ export async function getCurrentProfileData(): Promise<CurrentProfileData | null
     throw new Error("Profile data query returned an invalid row set.");
   }
 
-  const effectiveRole = resolveAdminRole(
-    profileRes.data?.[0]?.role,
-    assignmentRes.data?.role,
-    Boolean(assignmentRes.error),
-  );
+  // A failed assignment lookup is not the answer "user". The profile shows the role for the
+  // person's own information, so an unread role is reported as unread rather than as a demotion
+  // they never received. Access control never uses this value; it goes through getAdminAccess.
+  const roleUnresolved = Boolean(assignmentRes.error);
+  const effectiveRole = roleUnresolved
+    ? null
+    : resolveAdminRole(
+        profileRes.data?.[0]?.role,
+        assignmentRes.data?.role,
+        Boolean(assignmentRes.error),
+      );
   const assignedRole =
     effectiveRole !== "admin" && effectiveRole !== "user"
       ? effectiveRole
@@ -127,6 +135,7 @@ export async function getCurrentProfileData(): Promise<CurrentProfileData | null
           avatar_url: profileRes.data[0].avatar_url ?? null,
           locale: profileRes.data[0].locale ?? null,
           role: effectiveRole,
+          role_unresolved: roleUnresolved,
           bio: profileRes.data[0].bio ?? null,
           preferred_reciter_code: profileRes.data[0].preferred_reciter_code ?? null,
           daily_wird_target: profileRes.data[0].daily_wird_target ?? 20,

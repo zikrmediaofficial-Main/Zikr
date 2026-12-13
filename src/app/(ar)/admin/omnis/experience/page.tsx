@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
@@ -35,8 +36,7 @@ export default async function ExperiencePage({ searchParams }: { searchParams: P
       </header>
       {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm">{ok}</p> : null}
       {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm">{error}</p> : null}
-      <section className="space-y-3 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-        <h2 className="font-bold text-brand-gold">ثيمات جاهزة</h2>
+      <AdminCard title="ثيمات جاهزة">
         <div className="grid gap-3 md:grid-cols-3">
           {Object.entries(THEME_PRESETS).map(([id, p]) => (
             <form key={id} action={saveThemeAction} className="space-y-2 rounded-xl border border-brand-gold/10 p-3">
@@ -48,7 +48,7 @@ export default async function ExperiencePage({ searchParams }: { searchParams: P
             </form>
           ))}
         </div>
-        <form action={saveThemeAction} className="grid gap-2 md:grid-cols-3">
+        <form action={saveThemeAction} className="mt-3 grid gap-2 md:grid-cols-3">
           <input type="hidden" name="preset" value="custom" />
           {BRAND_TOKENS.map((t) => (
             <label key={t} className="space-y-1 text-xs">{t}
@@ -57,10 +57,8 @@ export default async function ExperiencePage({ searchParams }: { searchParams: P
           ))}
           <div className="md:col-span-3"><button className={btn}>حفظ ألوان مخصصة</button></div>
         </form>
-      </section>
-      <section className="space-y-3 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-        <h2 className="font-bold text-brand-gold">تسميات القوائم</h2>
-        <p className="text-xs text-brand-cream/50">تظهر في القائمة العلوية وقائمة الجوال. اترك الحقلين فارغين للرجوع للاسم الأصلي (حتى 40 حرفًا، بدون روابط أو رموز).</p>
+      </AdminCard>
+      <AdminCard title="تسميات القوائم" description="تظهر في القائمة العلوية وقائمة الجوال. اترك الحقلين فارغين للرجوع للاسم الأصلي (حتى 40 حرفًا، بدون روابط أو رموز).">
         <ul className="space-y-2">
           {items.map((item) => (
             <li key={item.href}>
@@ -74,7 +72,7 @@ export default async function ExperiencePage({ searchParams }: { searchParams: P
             </li>
           ))}
         </ul>
-      </section>
+      </AdminCard>
     </Container>
   );
 }

@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { countLabel } from "@/lib/i18n/arabic-count";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
@@ -77,10 +78,10 @@ export default async function AdminVideoPerformancePage() {
               <p className="mt-3 text-3xl font-bold text-brand-cream">{readable && average !== null ? average.toLocaleString("ar-EG-u-nu-latn") : "غير متاح"}</p>
               <p className="mt-1 text-xs text-brand-cream/40">متوسط المشاهدات لكل فيديو</p>
               <p className="mt-3 text-xs leading-6 text-brand-cream/50">
-                {videos.toLocaleString("ar-EG-u-nu-latn")} فيديو مقاس · {totalViews.toLocaleString("ar-EG-u-nu-latn")} مشاهدة
+                {countLabel(videos, { one: "فيديو واحد مقاس", two: "فيديوان مقاسان", few: "فيديوهات مقاسة", many: "فيديو مقاس" })} · {totalViews.toLocaleString("ar-EG-u-nu-latn")} مشاهدة
               </p>
               <p className="mt-1 text-xs text-brand-cream/40">
-                {videos >= MIN_SAMPLES ? "عينة كافية للمقارنة" : `يحتاج ${(MIN_SAMPLES - videos).toLocaleString("ar-EG-u-nu-latn")} فيديو إضافيًا قبل أن تُعتمد النتيجة`}
+                {videos >= MIN_SAMPLES ? "عينة كافية للمقارنة" : `يحتاج ${countLabel(MIN_SAMPLES - videos, { one: "فيديو واحد إضافي", two: "فيديوين إضافيين", few: "فيديوهات إضافية", many: "فيديو إضافيًا" })} قبل أن تُعتمد النتيجة`}
               </p>
             </div>
           );

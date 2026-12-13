@@ -28,9 +28,11 @@ const REASONS: Record<string, string> = {
 export default async function AccessUnavailablePage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; reason?: string }>;
+  searchParams: Promise<{ next?: string; reason?: string; permission?: string }>;
 }) {
   const params = await searchParams;
+  const denied = String(params.reason ?? "") === "denied";
+  const permission = String(params.permission ?? "");
   const candidate = String(params.next ?? "");
   const retryPath = candidate === "/admin" || candidate.startsWith("/admin/") ? candidate : "/admin";
   const reason = REASONS[String(params.reason ?? "")] ?? "تعذّرت قراءة بيانات الصلاحيات.";
@@ -38,13 +40,31 @@ export default async function AccessUnavailablePage({
   return (
     <Container className="py-12 sm:py-20" dir="rtl">
       <section className="mx-auto max-w-2xl rounded-3xl border border-amber-400/25 bg-amber-400/5 p-6 text-center sm:p-10">
-        <p className="text-xs tracking-[0.2em] text-amber-200/70">تحقق مؤقت</p>
-        <h1 className="mt-3 text-2xl font-bold text-brand-gold sm:text-3xl">تعذّر التحقق من صلاحياتك الآن</h1>
-        <p className="mt-4 text-sm leading-7 text-brand-cream/70">
-          لم يتغيّر شيء في حسابك ولم تُسحب أي صلاحية. المشكلة أن اللوحة لم تستطع قراءة بيانات الصلاحيات في هذه
-          اللحظة، ولم تُتخذ أي حماية قرارًا نيابة عنك: لا منح ولا رفض.
-        </p>
-        <p className="mt-2 text-sm leading-7 text-brand-cream/55">{reason}</p>
+        <p className="text-xs tracking-[0.2em] text-amber-200/70">{denied ? "صلاحية غير كافية" : "تحقق مؤقت"}</p>
+        <h1 className="mt-3 text-2xl font-bold text-brand-gold sm:text-3xl">
+          {denied ? "دورك الحالي لا يفتح هذه الصفحة" : "تعذّر التحقق من صلاحياتك الآن"}
+        </h1>
+        {denied ? (
+          <>
+            <p className="mt-4 text-sm leading-7 text-brand-cream/70">
+              قرأنا دورك بنجاح، وهو لا يحمل الصلاحية التي تحتاجها هذه الصفحة. لم يحدث خطأ ولم يُسحب شيء الآن:
+              هذه صفحة إدارة، وحدودها مكتوبة في الصلاحيات لا في الصفحة.
+            </p>
+            {permission ? (
+              <p className="mt-2 font-mono text-xs text-brand-cream/55" dir="ltr">
+                required: {permission}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <p className="mt-4 text-sm leading-7 text-brand-cream/70">
+              لم يتغيّر شيء في حسابك ولم تُسحب أي صلاحية. المشكلة أن اللوحة لم تستطع قراءة بيانات الصلاحيات في هذه
+              اللحظة، ولم تُتخذ أي حماية قرارًا نيابة عنك: لا منح ولا رفض.
+            </p>
+            <p className="mt-2 text-sm leading-7 text-brand-cream/55">{reason}</p>
+          </>
+        )}
 
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <Link

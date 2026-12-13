@@ -1,8 +1,11 @@
 "use client";
 
 import Image from "next/image";
+import { formatAdminDate } from "@/features/admin/lib/format-date";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
+import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import { updateUserRoleAuditedAction } from "@/features/admin/actions/users";
 import { ADMIN_ROLE_PERMISSIONS, type AdminRole } from "@/features/admin/services/permissions";
 
@@ -91,6 +94,119 @@ export function UsersTable({
     currentPage * pageSize,
   );
 
+  const columns: readonly AdminColumn<UserProfile>[] = [
+    {
+      key: "name",
+      header: "الاسم",
+      className: "min-w-[12rem]",
+      render: (user) => {
+        const isSelf = user.id === currentAdminId;
+        return (
+          <div className="flex items-center gap-2">
+            {user.avatar_url ? (
+              <Image
+                src={user.avatar_url}
+                alt=""
+                width={32}
+                height={32}
+                sizes="32px"
+                className="h-8 w-8 rounded-full object-cover ring-1 ring-brand-gold/20"
+              />
+            ) : (
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/25 text-xs text-brand-gold/60 ring-1 ring-brand-gold/20">
+                {(user.display_name?.[0] ?? user.email?.[0] ?? "م").toUpperCase()}
+              </span>
+            )}
+            <span>
+              {user.display_name || "مستخدم"}
+              {isSelf && <span className="mr-1 text-xs text-brand-gold/60">(أنت)</span>}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      key: "email",
+      header: "البريد الإلكتروني",
+      // An address is read in full or not at all, so it wraps rather than truncating.
+      className: "min-w-[12rem] text-brand-cream/70",
+      render: (user) =>
+        user.email ? (
+          <span dir="ltr">
+            <BreakableValue value={user.email} boundaries="@." />
+          </span>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      key: "role",
+      header: "الدور",
+      className: "min-w-[8rem]",
+      render: (user) => {
+        const effectiveRole = (user.effective_role ?? user.role ?? "user") as AdminRole;
+        const privileged = effectiveRole !== "user";
+        return (
+          <>
+            <span
+              className={
+                privileged
+                  ? "rounded-full bg-brand-gold/20 px-2 py-1 text-xs font-semibold text-brand-gold"
+                  : "rounded-full bg-brand-gold/10 px-2 py-1 text-xs text-brand-cream/70"
+              }
+            >
+              {ROLE_LABELS[effectiveRole] ?? effectiveRole}
+            </span>
+            <span className="mt-1 block text-[10px] text-ink-faint">
+              {ADMIN_ROLE_PERMISSIONS[effectiveRole]?.length ?? 0} صلاحية فعالة
+            </span>
+          </>
+        );
+      },
+    },
+    {
+      key: "created_at",
+      header: "تاريخ التسجيل",
+      className: "min-w-[8rem] whitespace-nowrap text-brand-cream/70",
+      render: (user) => (user.created_at ? formatAdminDate(user.created_at, { locale: "ar-EG-u-nu-latn" }) : "—"),
+    },
+    {
+      key: "actions",
+      header: "إدارة الدور",
+      className: "min-w-[12rem]",
+      render: (user) => {
+        const isSelf = user.id === currentAdminId;
+        const effectiveRole = (user.effective_role ?? user.role ?? "user") as AdminRole;
+        return isSelf ? (
+          <span className="text-xs arabic-muted">لا يمكن تعديل نفسك</span>
+        ) : !canManageRoles ? (
+          <span className="text-xs arabic-muted">عرض فقط</span>
+        ) : !canAssignFullAdminAccounts && (effectiveRole === "admin" || effectiveRole === "super_admin") ? (
+          <span className="text-xs text-amber-200/80">حساب محمي بإدارة المدير الأعلى</span>
+        ) : (
+          <form action={updateUserRoleAuditedAction} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="userId" value={user.id} />
+            <select
+              name="role"
+              defaultValue={effectiveRole}
+              className="rounded-lg border border-brand-gold/20 bg-black/25 px-3 py-2 text-xs text-brand-cream outline-none focus:border-brand-gold/60"
+              dir="rtl"
+            >
+              {roleOptions.map((value) => (
+                <option key={value} value={value}>
+                  {ROLE_LABELS[value]}
+                </option>
+              ))}
+            </select>
+            <Button size="sm" variant="outline" type="submit">
+              حفظ
+            </Button>
+          </form>
+        );
+      },
+    },
+  ];
+
   const updateQuery = (value: string) => {
     setQuery(value);
     setPage(1);
@@ -155,99 +271,13 @@ export function UsersTable({
         </span>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-right text-sm">
-          <thead>
-            <tr className="border-b border-brand-gold/20">
-              <th className="px-4 py-2">الاسم</th>
-              <th className="px-4 py-2">البريد الإلكتروني</th>
-              <th className="px-4 py-2">الدور</th>
-              <th className="px-4 py-2">تاريخ التسجيل</th>
-              <th className="px-4 py-2">إدارة الدور</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleUsers.map((user) => {
-              const isSelf = user.id === currentAdminId;
-              const effectiveRole = (user.effective_role ?? user.role ?? "user") as AdminRole;
-              const privileged = effectiveRole !== "user";
-
-              return (
-                <tr key={user.id} className="border-b border-brand-gold/10">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      {user.avatar_url ? (
-                        <Image
-                          src={user.avatar_url}
-                          alt=""
-                          width={32}
-                          height={32}
-                          sizes="32px"
-                          className="h-8 w-8 rounded-full object-cover ring-1 ring-brand-gold/20"
-                        />
-                      ) : (
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/25 text-xs text-brand-gold/60 ring-1 ring-brand-gold/20">
-                          {(user.display_name?.[0] ?? user.email?.[0] ?? "م").toUpperCase()}
-                        </span>
-                      )}
-                      <span>
-                        {user.display_name || "مستخدم"}
-                        {isSelf && <span className="mr-1 text-xs text-brand-gold/60">(أنت)</span>}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-brand-cream/70">{user.email || "—"}</td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={
-                        privileged
-                          ? "rounded-full bg-brand-gold/20 px-2 py-1 text-xs font-semibold text-brand-gold"
-                          : "rounded-full bg-brand-gold/10 px-2 py-1 text-xs text-brand-cream/70"
-                      }
-                    >
-                      {ROLE_LABELS[effectiveRole] ?? effectiveRole}
-                    </span>
-                    <span className="mt-1 block text-[10px] text-ink-faint">
-                      {ADMIN_ROLE_PERMISSIONS[effectiveRole]?.length ?? 0} صلاحية فعالة
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-brand-cream/70">
-                    {user.created_at ? new Date(user.created_at).toLocaleDateString("ar-EG-u-nu-latn") : "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    {isSelf ? (
-                      <span className="text-xs arabic-muted">لا يمكن تعديل نفسك</span>
-                    ) : !canManageRoles ? (
-                      <span className="text-xs arabic-muted">عرض فقط</span>
-                    ) : !canAssignFullAdminAccounts && (effectiveRole === "admin" || effectiveRole === "super_admin") ? (
-                      <span className="text-xs text-amber-200/80">حساب محمي بإدارة المدير الأعلى</span>
-                    ) : (
-                      <form action={updateUserRoleAuditedAction} className="flex flex-wrap items-center gap-2">
-                        <input type="hidden" name="userId" value={user.id} />
-                        <select
-                          name="role"
-                          defaultValue={effectiveRole}
-                          className="rounded-lg border border-brand-gold/20 bg-black/25 px-3 py-2 text-xs text-brand-cream outline-none focus:border-brand-gold/60"
-                          dir="rtl"
-                        >
-                          {roleOptions.map((value) => (
-                            <option key={value} value={value}>
-                              {ROLE_LABELS[value]}
-                            </option>
-                          ))}
-                        </select>
-                        <Button size="sm" variant="outline" type="submit">
-                          حفظ
-                        </Button>
-                      </form>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <AdminTable
+        rows={visibleUsers}
+        getRowKey={(user) => user.id}
+        emptyTitle="لا توجد نتائج مطابقة."
+        emptyDescription="غيّر البحث أو مرشّح الدور."
+        columns={columns}
+      />
 
       {visibleUsers.length === 0 && (
         <div className="py-8 text-center">

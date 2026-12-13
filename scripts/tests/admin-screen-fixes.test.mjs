@@ -59,7 +59,10 @@ assert.ok(library.includes("hasAdminPermission(adminProfile.role, 'knowledge.man
 assert.ok(library.includes("hasAdminPermission(adminProfile.role, 'content.publish')"), "Library page must derive publish capability from the admin role");
 assert.ok(library.includes("hasAdminPermission(adminProfile.role, 'content.delete')"), "Library page must derive delete capability from the admin role");
 assert.ok(library.includes("{canSetReviewStatus && <form"), "Review-status form must render only for roles that may run it");
-assert.ok(library.includes("{canPublish && !item.published && <form"), "Publish form must render only for roles that may run it");
+// The publish control is a button that opens a confirm carrying the source, not a form in the cell, so the
+// shape changed while the guard did not: it still renders only for a role that may publish.
+assert.ok(library.includes("{canPublish && !item.published && <LibraryPublishConfirm"), "Publish control must render only for roles that may run it");
+assert.ok(library.includes("action={mutate}"), "Publish confirm must submit the page's own server action");
 assert.ok(library.includes("{canPublish && item.published && <form"), "Unpublish form must render only for roles that may run it");
 assert.ok(library.includes("{canDelete && <form"), "Delete form must render only for roles that may run it");
 assert.ok(library.includes("تظهر لك فقط الإجراءات التي تسمح بها صلاحيات دورك"), "Library page must explain that hidden actions are role-gated");

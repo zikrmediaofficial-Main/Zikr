@@ -848,7 +848,12 @@ assert.ok(adminManager.includes('supabaseServerAdminCount("kids_content")'), "th
 assert.ok(adminManager.includes("totalCount !== null ? totalCount"), "the Kids admin total must distinguish an unavailable count from zero");
 assert.ok(adminManager.includes("آخر 300 سجل"), "the Kids admin list must disclose its bounded sample size");
 assert.ok(adminManager.includes('{ok ? totalCount === null ? `عرض ${rows.length} سجل؛ الإجمالي غير متاح` : `عرض ${rows.length} من ${totalCount} سجل` : "غير متاح"}'), "the Kids list must distinguish displayed sample size from total rows");
-assert.ok(adminManager.includes("{ok && rows.length === 0 && <p"), "the empty state must appear only after a successful empty database read");
+// The empty state moved into AdminTable, which chooses between "unavailable" and "empty" from the
+// `unavailable` prop. The property is the same one: an empty read and a failed read must not look alike.
+assert.ok(adminManager.includes("unavailable={!ok}"), "the Kids table must be told when the read failed");
+assert.ok(adminManager.includes('emptyTitle="لا توجد سجلات في قاعدة البيانات حتى الآن."'), "the Kids table must carry its own empty title");
+const adminTableSource = readFileSync("src/features/admin/components/ui/admin-table.tsx", "utf8");
+assert.ok(adminTableSource.includes('unavailable ? "البيانات غير متاحة حاليًا." : emptyTitle'), "AdminTable must prefer the unavailable message over the empty one");
 assert.ok(adminManager.includes('label="بيانات الاختبار (مطلوبة عند اختيار نوع اختبار)"'), "the quiz field must explain that quiz records require structured questions");
 const mediaAssetLimits = readFileSync("src/features/media/services/media-asset-limits.ts", "utf8");
 assert.ok(imageField.includes("MAX_MEDIA_IMAGE_BYTES") && mediaAssetLimits.includes("3 * 1024 * 1024"), "the Kids server-action upload must use the shared 3 MB limit below the 4 MB action body limit");
@@ -952,7 +957,10 @@ assert.ok(kidsGamesAdminPage.includes('supabaseServerAdminCount("kids_games", { 
 assert.ok(kidsGamesAdminPage.includes("آخر 100 سجل"), "the game comparison table must disclose its bounded sample size");
 assert.ok(kidsGamesAdminPage.includes('gamesResult.status === "fulfilled" && missingRuntime.length > 0'), "runtime mismatch warnings must not be inferred from a failed games query");
 assert.ok(kidsGamesAdminPage.includes('gamesResult.status === "fulfilled" && missingDatabase.length > 0'), "missing database game warnings must only appear after a successful read");
-assert.ok(kidsLevelsAdminPage.includes('gamesResult.status === "fulfilled" ? gameNames.get(level.game_id) ?? "لعبة غير معروفة" : "غير متاح"'), "level rows must distinguish unavailable game metadata from a real missing game");
+// The ternary became a named flag when the table moved to the shared component; the distinction it
+// protects is the same one: an unreadable games list must not read as a missing game.
+assert.ok(kidsLevelsAdminPage.includes("gamesReadable ?") && kidsLevelsAdminPage.includes("لعبة غير معروفة") && kidsLevelsAdminPage.includes("غير متاح"), "level rows must distinguish unavailable game metadata from a real missing game");
+assert.ok(kidsLevelsAdminPage.includes("gamesReadable"), "the levels table must decide from the games read result");
 
 assert.match(adminManager, /name="published" type="checkbox" defaultChecked=\{false\}/, "Kids content must default to draft until an editor explicitly publishes it");
 const service = readFileSync("src/features/kids/services/kids-content.ts", "utf8");

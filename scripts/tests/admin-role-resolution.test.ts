@@ -69,9 +69,11 @@ assert.match(contentPage, /hasAdminPermission\(admin\.role, 'content\.publish'\)
 assert.match(contentPage, /hasAdminPermission\(admin\.role, 'content\.delete'\)/);
 assert.match(contentPage, /canPublish=\{canPublish\}/);
 assert.match(contentPage, /canDelete=\{canDelete\}/);
-assert.match(contentConsole, /canPublish \? <form action=\{safeTogglePublishAction\}/);
+// The console renders these across lines now that the table is the shared one; the assertion is about
+// the gate being on the action, not about how the JSX is wrapped.
+assert.match(contentConsole, /canPublish \? \(\s*<form action=\{safeTogglePublishAction\}/);
 assert.match(contentConsole, /canPublish && scheduledAvailable/);
-assert.match(contentConsole, /canDelete \? <form action=\{safeDeleteContentAction\}/);
+assert.match(contentConsole, /canDelete \? \(\s*<form action=\{safeDeleteContentAction\}/);
 
 assert.equal(hasAdminPermission("moderator", "kids.manage"), true);
 assert.equal(hasAdminPermission("moderator", "media.manage"), false);
@@ -182,11 +184,23 @@ assert.match(
   /resolveAdminRoleState\(\s*profile\.role,\s*assignment\?\.role,\s*false,?\s*\)/,
   "the resolver must be asked only after the lookup succeeded",
 );
-assert.match(
-  profileService,
-  /resolveAdminRole\(\s*profileRes\.data\?\.\[0\]\?\.role,\s*assignmentRes\.data\?\.role,\s*Boolean\(assignmentRes\.error\),?\s*\)/,
-  "profile UI data must use the same fail-closed role resolver",
-);
+// Two correct spellings, one accepted: the inline `Boolean(assignmentRes.error)` and a named
+// `roleUnresolved` extracted for readability. Pinning one of them turns a readability edit into a
+// red gate, which is the same mistake as measuring the distance between two strings. What the rule
+// requires is that the third argument carries the lookup failure, so the variable form has to be
+// shown to come from the error rather than merely be named for it.
+const profileResolverCall =
+  /resolveAdminRole\(\s*profileRes\.data\?\.\[0\]\?\.role,\s*assignmentRes\.data\?\.role,\s*(Boolean\(assignmentRes\.error\)|roleUnresolved)\s*,?\s*\)/.exec(
+    profileService,
+  );
+assert.ok(profileResolverCall, "profile UI data must use the same fail-closed role resolver");
+if (profileResolverCall[1] === "roleUnresolved") {
+  assert.match(
+    profileService,
+    /const roleUnresolved = Boolean\(assignmentRes\.error\);/,
+    "a named roleUnresolved must be derived from the assignment lookup error, not merely named for it",
+  );
+}
 assert.match(
   profileService,
   /assignedRole\s*=\s*effectiveRole !== "admin" && effectiveRole !== "user"/,

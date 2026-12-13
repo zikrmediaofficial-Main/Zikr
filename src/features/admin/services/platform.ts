@@ -56,12 +56,33 @@ export type AdminWorkflowRun = {
 };
 
 export type AdminGitHubHealth = {
+  /** Whether a token exists at all. A check with no token is not a check that failed. */
+  tokenConfigured: boolean;
   statusesAvailable: boolean;
   workflowsAvailable: boolean;
+  /** Why a source could not be read: the HTTP status or the transport error, never a guess. */
+  statusesUnavailableReason: string | null;
+  workflowsUnavailableReason: string | null;
+  /**
+   * Check runs are the source the CI actually writes to. The combined commit-status endpoint
+   * answers 200 with an empty statuses list and state "pending" on a repository whose CI reports
+   * through Actions, so a panel that reads only that endpoint shows a permanently dark card.
+   */
+  checksAvailable: boolean;
+  checksUnavailableReason: string | null;
+  checksOverall: string | null;
+  checks: AdminGitHubCheckRun[];
   overall: string | null;
   commitSha: string | null;
   statuses: AdminGitHubStatus[];
   workflows: AdminWorkflowRun[];
+};
+
+export type AdminGitHubCheckRun = {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  url: string | null;
 };
 
 export type AdminHealth = {
@@ -194,6 +215,9 @@ const GITHUB_WORKFLOW_PATHS = new Set([
 async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
   const token = getServerEnv().GITHUB_DISPATCH_TOKEN?.trim() || null;
   const publicHeaders = {
+    // GitHub rejects a REST call with no User-Agent with 403 "Request forbidden by
+    // administrative rules", and Node's fetch does not always send one.
+    "User-Agent": "zikr-admin-panel",
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
   };
@@ -209,24 +233,40 @@ async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
         ? { ...publicHeaders, Authorization: `Bearer ${token}` }
         : publicHeaders,
     });
-    if (authenticated.status === 401 && token) {
-      console.warn("[admin/health] GitHub rejected the optional dispatch token; retrying public CI status without authentication.");
+    // 403 is GitHub's rate-limit answer as well as its "bad credentials" answer, and the panel
+    // used to treat it as "source not available" without saying which. Retry unauthenticated on
+    // both, and let the caller report the status when it still fails.
+    if ((authenticated.status === 401 || authenticated.status === 403) && token) {
+      console.warn("[admin/health] GitHub rejected the optional dispatch token; retrying public CI status without authentication.", authenticated.status);
       return fetch(url, { ...request, headers: publicHeaders });
     }
     return authenticated;
   }
 
-  const [statusResult, runsResult] = await Promise.allSettled([
+  const [statusResult, runsResult, checksResult] = await Promise.allSettled([
     fetchPublicGitHub("https://api.github.com/repos/zikrmediaofficial-Main/Zikr/commits/main/status"),
     fetchPublicGitHub("https://api.github.com/repos/zikrmediaofficial-Main/Zikr/actions/runs?branch=main&per_page=100"),
+    fetchPublicGitHub("https://api.github.com/repos/zikrmediaofficial-Main/Zikr/commits/main/check-runs?per_page=50"),
   ]);
 
   let statusesAvailable = false;
   let workflowsAvailable = false;
+  let statusesUnavailableReason: string | null = null;
+  let workflowsUnavailableReason: string | null = null;
+  let checksAvailable = false;
+  let checksUnavailableReason: string | null = null;
+  let checksOverall: string | null = null;
+  let checks: AdminGitHubCheckRun[] = [];
   let overall: string | null = null;
   let commitSha: string | null = null;
   let statuses: AdminGitHubStatus[] = [];
   let workflows: AdminWorkflowRun[] = [];
+
+  if (statusResult.status !== "fulfilled") {
+    statusesUnavailableReason = statusResult.reason instanceof Error ? statusResult.reason.message : "فشل طلب GitHub.";
+  } else if (!statusResult.value.ok) {
+    statusesUnavailableReason = `GitHub رد بـ ${statusResult.value.status}${statusResult.value.status === 403 ? " (حد الطلبات أو صلاحية الرمز)" : ""}.`;
+  }
 
   if (statusResult.status === "fulfilled" && statusResult.value.ok) {
     try {
@@ -245,9 +285,16 @@ async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
         targetUrl: item.target_url ?? null,
         updatedAt: item.updated_at ?? null,
       }));
-    } catch {
+    } catch (cause) {
       statusesAvailable = false;
+      statusesUnavailableReason = cause instanceof Error ? `رد GitHub لم يُقرأ: ${cause.message}` : "رد GitHub لم يُقرأ.";
     }
+  }
+
+  if (runsResult.status !== "fulfilled") {
+    workflowsUnavailableReason = runsResult.reason instanceof Error ? runsResult.reason.message : "فشل طلب GitHub.";
+  } else if (!runsResult.value.ok) {
+    workflowsUnavailableReason = `GitHub رد بـ ${runsResult.value.status}${runsResult.value.status === 403 ? " (حد الطلبات أو صلاحية الرمز)" : ""}.`;
   }
 
   if (runsResult.status === "fulfilled" && runsResult.value.ok) {
@@ -275,12 +322,56 @@ async function getAdminGitHubHealth(): Promise<AdminGitHubHealth> {
           createdAt: run.created_at ?? "",
           url: run.html_url ?? "",
         }));
-    } catch {
+    } catch (cause) {
       workflowsAvailable = false;
+      workflowsUnavailableReason = cause instanceof Error ? `رد GitHub لم يُقرأ: ${cause.message}` : "رد GitHub لم يُقرأ.";
     }
   }
 
-  return { statusesAvailable, workflowsAvailable, overall, commitSha, statuses, workflows };
+  if (checksResult.status !== "fulfilled") {
+    checksUnavailableReason = checksResult.reason instanceof Error ? checksResult.reason.message : "فشل طلب GitHub.";
+  } else if (!checksResult.value.ok) {
+    checksUnavailableReason = `GitHub رد بـ ${checksResult.value.status}${checksResult.value.status === 403 ? " (حد الطلبات أو صلاحية الرمز)" : ""}.`;
+  } else {
+    try {
+      const payload = await checksResult.value.json() as {
+        check_runs?: Array<{ name?: string; status?: string; conclusion?: string | null; html_url?: string | null }>;
+      };
+      checksAvailable = true;
+      checks = (payload.check_runs ?? []).map((run) => ({
+        name: run.name ?? "check",
+        status: run.status ?? "unknown",
+        conclusion: run.conclusion ?? null,
+        url: run.html_url ?? null,
+      }));
+      // The overall state is derived, not read: a failing check is a failure even while another
+      // check is still running, and a check that has not finished is not a pass.
+      const failing = checks.some((run) =>
+        ["failure", "timed_out", "cancelled", "action_required", "startup_failure"].includes(run.conclusion ?? ""),
+      );
+      const unfinished = checks.some((run) => run.status !== "completed");
+      checksOverall = !checks.length ? null : failing ? "failure" : unfinished ? "pending" : "success";
+    } catch (cause) {
+      checksAvailable = false;
+      checksUnavailableReason = cause instanceof Error ? `رد GitHub لم يُقرأ: ${cause.message}` : "رد GitHub لم يُقرأ.";
+    }
+  }
+
+  return {
+    tokenConfigured: Boolean(token),
+    statusesAvailable,
+    workflowsAvailable,
+    statusesUnavailableReason,
+    workflowsUnavailableReason,
+    checksAvailable,
+    checksUnavailableReason,
+    checksOverall,
+    checks,
+    overall,
+    commitSha,
+    statuses,
+    workflows,
+  };
 }
 
 async function getExactStatusCounts(

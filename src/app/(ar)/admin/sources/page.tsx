@@ -1,7 +1,11 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
+import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { setSourceVerifiedAction } from "./actions";
@@ -38,6 +42,73 @@ export default async function AdminSourcesPage() {
   });
   const count = (value: number) => (sourcesUnavailable ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn"));
 
+  const columns: readonly AdminColumn<(typeof sources)[number]>[] = [
+    {
+      key: "name",
+      header: "المصدر",
+      className: "min-w-[10rem]",
+      render: (source) => (
+        <>
+          <div className="font-medium text-brand-cream/85">{source.name_ar || source.name_en || "بدون اسم"}</div>
+          {source.name_en && <div className="mt-1 text-xs text-ink-faint" dir="ltr">{source.name_en}</div>}
+        </>
+      ),
+    },
+    // A type is a machine value: wrapped anywhere it reads as "qu ra n".
+    { key: "type", header: "النوع", break: "keep", className: "min-w-[6rem] text-brand-cream/45", render: (source) => source.source_type || "—" },
+    {
+      // A source URL is long and the reader needs the whole of it, so it wraps instead of holding
+      // the table open on one line.
+      key: "url",
+      header: "الرابط",
+      className: "min-w-[10rem] max-w-[18rem] text-xs",
+      render: (source) =>
+        source.url ? (
+          <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-brand-gold/70 hover:text-brand-gold">
+            <BreakableValue value={source.url} />
+          </a>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      key: "rights",
+      header: "الحقوق/النسب",
+      className: "min-w-[9rem] text-brand-cream/45",
+      render: (source) => [source.license, source.attribution].filter(Boolean).join(" · ") || "—",
+    },
+    { key: "authority", header: "السلطة", break: "keep", className: "text-brand-gold", render: (source) => source.authority_level },
+    {
+      key: "verified",
+      header: "التحقق",
+      break: "keep",
+      render: (source) =>
+        source.verified ? <span className="text-emerald-300">موثّق</span> : <span className="text-amber-300">غير موثّق</span>,
+    },
+    {
+      key: "updated",
+      header: "آخر تحديث",
+      className: "min-w-[8rem] whitespace-nowrap text-xs text-brand-cream/40",
+      render: (source) => (source.updated_at ? formatAdminDateTime(source.updated_at, { locale: "ar-EG-u-nu-latn" }) : "—"),
+    },
+    {
+      key: "action",
+      header: "إجراء",
+      // A button label that wraps makes the row as tall as the wrapped label: the row follows its
+      // tallest cell, and this cell is the tallest whenever the column is squeezed.
+      className: "min-w-[6.5rem]",
+      render: (source) => (
+        <form action={setSourceVerifiedAction}>
+          <input type="hidden" name="id" value={source.id} />
+          <input type="hidden" name="verified" value={source.verified ? "false" : "true"} />
+          <button type="submit" className="whitespace-nowrap rounded-lg border border-brand-gold/20 px-2.5 py-1.5 text-xs text-brand-gold">
+            {source.verified ? "إلغاء التوثيق" : "توثيق"}
+          </button>
+        </form>
+      ),
+    },
+  ];
+
   return (
     <Container className="py-10 space-y-6" dir="rtl">
       <header>
@@ -49,23 +120,23 @@ export default async function AdminSourcesPage() {
       </header>
 
       {sourcesUnavailable ? (
-        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-brand-cream/60">
+        <section role="alert" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-4 text-sm leading-7 text-ink">
           تعذّرت قراءة جدول المصادر، فالأرقام أدناه غير معروفة وليست صفرًا، والقائمة غير معروضة. أعد تحميل الصفحة قبل أن تعتمد مصدرًا أو تحكم على تغطية الحقوق.
         </section>
       ) : null}
 
       <section className="grid gap-3 md:grid-cols-3">
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+        <div className="rounded-2xl border border-brand-gold/20 bg-paper-raised p-5">
           <p className="text-xs text-ink-faint">إجمالي المصادر</p>
           <p className="mt-2 text-3xl font-bold text-brand-gold">{count(sources.length)}</p>
         </div>
-        <div className="rounded-2xl border border-emerald-500/15 bg-emerald-500/5 p-5">
+        <div className="rounded-2xl border border-emerald-600/20 bg-paper-raised p-5">
           <p className="text-xs text-ink-faint">مصادر موثقة</p>
           <p className="mt-2 text-3xl font-bold text-emerald-300">
             {count(sources.filter((source) => source.verified).length)}
           </p>
         </div>
-        <div className="rounded-2xl border border-amber-500/15 bg-amber-500/5 p-5">
+        <div className="rounded-2xl border border-amber-600/25 bg-paper-raised p-5">
           <p className="text-xs text-ink-faint">تحتاج مراجعة</p>
           <p className="mt-2 text-3xl font-bold text-amber-300">
             {count(sources.filter((source) => !source.verified).length)}
@@ -73,61 +144,15 @@ export default async function AdminSourcesPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-brand-gold/10 bg-black/15 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-sm">
-            <thead className="bg-black/20">
-              <tr>
-                {["المصدر", "النوع", "الرابط", "الحقوق/النسب", "السلطة", "التحقق", "آخر تحديث", "إجراء"].map((heading) => (
-                  <th key={heading} className="px-4 py-3 text-right text-brand-gold/70">
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sources.map((source) => (
-                <tr key={source.id} className="border-t border-brand-gold/8 align-top">
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-brand-cream/85">{source.name_ar || source.name_en || "بدون اسم"}</div>
-                    {source.name_en && <div className="mt-1 text-xs text-ink-faint" dir="ltr">{source.name_en}</div>}
-                  </td>
-                  <td className="px-4 py-3 text-brand-cream/45">{source.source_type || "—"}</td>
-                  <td className="px-4 py-3 max-w-[280px]">
-                    {source.url ? (
-                      <a href={source.url} target="_blank" rel="noopener noreferrer" className="block truncate text-brand-gold/70 hover:text-brand-gold" dir="ltr">
-                        {source.url}
-                      </a>
-                    ) : "—"}
-                  </td>
-                  <td className="px-4 py-3 text-brand-cream/45">
-                    {[source.license, source.attribution].filter(Boolean).join(" · ") || "—"}
-                  </td>
-                  <td className="px-4 py-3 text-brand-gold">{source.authority_level}</td>
-                  <td className="px-4 py-3">
-                    {source.verified ? <span className="text-emerald-300">موثّق</span> : <span className="text-amber-300">غير موثّق</span>}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-brand-cream/40">
-                    {source.updated_at ? new Date(source.updated_at).toLocaleString("ar-EG-u-nu-latn") : "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <form action={setSourceVerifiedAction}>
-                      <input type="hidden" name="id" value={source.id} />
-                      <input type="hidden" name="verified" value={source.verified ? "false" : "true"} />
-                      <button type="submit" className="rounded-lg border border-brand-gold/20 px-2.5 py-1.5 text-xs text-brand-gold">
-                        {source.verified ? "إلغاء التوثيق" : "توثيق"}
-                      </button>
-                    </form>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {sources.length === 0 && (
-          <p className="p-8 text-center text-sm text-brand-cream/40">لا توجد مصادر مسجلة حاليًا.</p>
-        )}
-      </section>
+      <AdminCard padded={false}>
+        <AdminTable
+          rows={sources}
+          getRowKey={(source) => source.id}
+          emptyTitle="لا توجد مصادر مسجلة حاليًا."
+          emptyDescription="أضف مصدرًا ليظهر في هذا الجدول."
+          columns={columns}
+        />
+      </AdminCard>
     </Container>
   );
 }

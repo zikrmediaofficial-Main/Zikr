@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 
 type WorkerRun = { status?: string; runId?: string; runUrl?: string; at?: string; event?: string };
@@ -38,7 +39,7 @@ export async function VideoWorkerHealthBanner() {
       <p className="font-bold">تنبيه: عامل توليد الفيديو متعطل</p>
       <p className="mt-1 text-red-100/80">
         {failed
-          ? `آخر تشغيل في GitHub Actions انتهى بحالة «${last?.status === "cancelled" ? "ملغى" : "فشل"}»${last?.at ? ` بتاريخ ${new Date(last.at).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" })}` : ""}.`
+          ? `آخر تشغيل في GitHub Actions انتهى بحالة «${last?.status === "cancelled" ? "ملغى" : "فشل"}»${last?.at ? ` بتاريخ ${formatAdminDateTime(last.at, { locale: "ar-EG", ...({ timeZone: "Africa/Cairo" }) })}` : ""}.`
           : null}{" "}
         {stale && lastFinished
           ? `آخر معالجة فعلية للطابور كانت قبل ${Math.floor(hoursSince ?? 0)} ساعة (الحد المتوقع ${STALE_AFTER_HOURS} ساعة).`

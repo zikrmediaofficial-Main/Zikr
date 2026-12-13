@@ -1,6 +1,7 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
+import { countLabel } from "@/lib/i18n/arabic-count";
 import { AdminEmptyState } from "@/features/admin/components/ui/admin-empty-state";
 import { ADMIN_TYPE } from "@/features/admin/components/ui/admin-type";
 
@@ -75,7 +76,7 @@ export async function KidsAnalyticsSection() {
       {resultsCount !== null && resultsCount < 30 && (
         <AdminEmptyState
           tone="unavailable"
-          title={`حجم بيانات اللعب الحالي صغير (${number(resultsCount)} نتيجة).`}
+          title={`حجم بيانات اللعب الحالي صغير (${countLabel(resultsCount, { one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة" })}).`}
           description="استخدم هذه الشاشة لمراقبة وصول البيانات وسلامة التسجيل، وليس لاستخلاص اتجاهات أو مقارنة أداء الألعاب إحصائيًا حتى تتجمع عينة أكبر."
         />
       )}
@@ -86,7 +87,7 @@ export async function KidsAnalyticsSection() {
         <Metric label="XP مسجل في العينة" value={recentResult.status === "fulfilled" ? number(sampleXp) : "غير متاح"} tone="sky" />
       </AdminCardGrid>
 
-      <AdminCard title="توزيع آخر النتائج حسب اللعبة" description={`آخر ${number(recent.length)} نتيجة`}>
+      <AdminCard title="توزيع آخر النتائج حسب اللعبة" description={`آخر ${countLabel(recent.length, { one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة" })}`}>
         {recentResult.status === "fulfilled" && games.length > 0 ? (
           <div className="space-y-3">
             {games.map(([game, count]) => (

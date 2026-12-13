@@ -105,9 +105,13 @@ check(
 );
 
 // 2. Per-platform state, readable without colour.
+// The queue row and the phone card moved into their own components when the queue was split, so the
+// strip is counted across the files that render those two surfaces rather than inside the screen file.
+const queueRowView = readFileSync("src/app/(ar)/admin/social/queue-row-view.ts", "utf8");
+const queueCards = readFileSync("src/app/(ar)/admin/social/queue-cards.tsx", "utf8");
 check(
-  socialClient.includes("PlatformStateStrip") &&
-    (socialClient.match(/<PlatformStateStrip\b/g) ?? []).length >= 2,
+  [socialClient, queueRowView, queueCards].join("\n").includes("PlatformStateStrip") &&
+    ((socialClient + queueRowView + queueCards).match(/<PlatformStateStrip\b/g) ?? []).length >= 2,
   `${SOCIAL_CLIENT}: the queue row and the phone card must both carry the per-platform state strip`,
 );
 for (const state of ["published", "failed", "pending", "not_attempted", "deferred"]) {
@@ -180,9 +184,9 @@ for (const surface of [
   // reaches the pending formatter as the tile's value
   "countOrPending(tile.value)",
   "countOrPending(publishedVideos.length)",
-  "countOrPending(stats.published)",
-  "countOrPending(stats.queued)",
-  "countOrPending(stats.failed)",
+  // The queue tiles take one count each, derived from the items by status, so every status count goes
+  // through the same formatter rather than one call per status.
+  "count: countOrPending(items.filter(item => item.status === status).length)",
 ]) {
   check(socialClient.includes(surface), `${SOCIAL_CLIENT}: ${surface} must render the pending state, not a zero`);
 }

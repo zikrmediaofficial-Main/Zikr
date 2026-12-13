@@ -1478,11 +1478,26 @@ footer {
    ───────────────────────────────────────────────────────────────────────── */
 
 .admin-surface {
+  /* Muted text on the admin's paper. The reading palette's --ink-faint measures 4.05:1 on
+     --paper-sunk cards, under the 4.5:1 floor; inside the admin it is darkened until it clears
+     the floor on both paper and sunk paper (5.0:1 and 4.6:1). The public site keeps its own. */
+  --ink-faint: #55635b;
   --admin-ok: #0b5f46;
   --admin-warn: #7a4e00;
   --admin-danger: #992222;
   --admin-info: #18547c;
   --admin-muted: #46564f;
+}
+
+/* A sideways-scrolling table that says so. The two local gradients scroll with the content and
+   cover the scroll shadow when that edge is reached; the two scroll gradients stay at the edges.
+   Only the side with more content shows a shadow, in either direction, with no JavaScript. */
+.admin-table-scroll {
+  background:
+    linear-gradient(to left, var(--paper-sunk, #f3ecdd) 40%, rgba(243, 236, 221, 0)) right center / 28px 100% no-repeat local,
+    linear-gradient(to right, var(--paper-sunk, #f3ecdd) 40%, rgba(243, 236, 221, 0)) left center / 28px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, rgba(18, 33, 28, 0.16), rgba(18, 33, 28, 0)) right center / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 0 50%, rgba(18, 33, 28, 0.16), rgba(18, 33, 28, 0)) left center / 14px 100% no-repeat scroll;
 }
 
 /* The sheet the cards sit on. #main-content turns the layout's dark green root

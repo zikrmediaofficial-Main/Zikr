@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Activity, AlertTriangle, BellRing, Radio, ShieldCheck } from "lucide-react";
 import { getAdminSnapshot } from "@/features/admin/services/platform";
 import { ADMIN_NAVIGATION } from "@/features/admin/config/navigation";
@@ -393,7 +394,7 @@ export async function AdminPlatformCommandCenter() {
         })}
       </section>
 
-      <p className="text-center text-xs text-brand-cream/20">آخر تحديث للبيانات: {new Date(snapshot.generatedAt).toLocaleString("ar-EG-u-nu-latn")}</p>
+      <p className="text-center text-xs text-brand-cream/20">آخر تحديث للبيانات: {formatAdminDateTime(snapshot.generatedAt, { locale: "ar-EG-u-nu-latn" })}</p>
     </div>
   );
 }

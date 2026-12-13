@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -236,7 +237,7 @@ export default async function AdminAutomationPage() {
       <section className="rounded-2xl border border-brand-gold/10 bg-black/10 p-5 text-sm leading-7 text-brand-cream/50">
         {latestRes.rows[0] ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <div><span className="text-ink-faint">وقت الانتهاء</span><p className="mt-1 text-brand-cream/75">{latestRes.rows[0].finished_at ? new Date(latestRes.rows[0].finished_at).toLocaleString("ar-EG-u-nu-latn") : "غير معروف"}</p></div>
+            <div><span className="text-ink-faint">وقت الانتهاء</span><p className="mt-1 text-brand-cream/75">{latestRes.rows[0].finished_at ? formatAdminDateTime(latestRes.rows[0].finished_at) : "غير معروف"}</p></div>
             <div><span className="text-ink-faint">أُنشئ</span><p className="mt-1 font-bold text-brand-gold">{latestRes.rows[0].created_count ?? 0}</p></div>
             <div><span className="text-ink-faint">عولج</span><p className="mt-1 font-bold text-brand-gold">{latestRes.rows[0].processed_count ?? 0}</p></div>
             <div><span className="text-ink-faint">اكتمل</span><p className="mt-1 font-bold text-emerald-300">{latestRes.rows[0].completed_count ?? 0}</p></div>

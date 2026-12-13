@@ -115,11 +115,23 @@ async function requireAuthenticatedAdminProfile(): Promise<AdminProfile> {
   return access.profile;
 }
 
+/**
+ * A real denial sends the admin to an admin page that names the permission.
+ *
+ * It used to send them to /profile?error=admin_permission_required, which put a signed-in admin
+ * on the member profile with a raw token and no way to tell a denial from a downgrade. Three
+ * measurement passes read that redirect as the panel silently losing a role.
+ */
+async function redirectToDenied(permission: string): Promise<never> {
+  const nextPath = await requestedAdminPath();
+  redirect(`/access-unavailable?next=${encodeURIComponent(nextPath)}&reason=denied&permission=${encodeURIComponent(permission)}`);
+}
+
 export async function requireAdminPermission(permission: AdminPermission) {
   const profile = await requireAuthenticatedAdminProfile();
   if (!hasAdminPermission(profile.role, permission)) {
     // A real denial, and it says so: the account is readable and the role is known.
-    redirect('/profile?error=admin_permission_required');
+    await redirectToDenied(permission);
   }
   return profile;
 }
@@ -127,7 +139,7 @@ export async function requireAdminPermission(permission: AdminPermission) {
 export async function requireAnyAdminPermission(permissions: readonly AdminPermission[]) {
   const profile = await requireAuthenticatedAdminProfile();
   if (!permissions.some((permission) => hasAdminPermission(profile.role, permission))) {
-    redirect('/profile?error=admin_permission_required');
+    await redirectToDenied(permissions.join(" or "));
   }
   return profile;
 }

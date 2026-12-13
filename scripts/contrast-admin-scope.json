@@ -1,20 +1,21 @@
 {
   "theme": "light",
-  "note": "The admin has one theme, not two: globals.css declares color-scheme: light, .admin-surface paints on --paper-sunk, there is no prefers-color-scheme rule and no data-theme attribute under src, and the admin chrome has no theme control. A signed-in screenshot is required per screen because every admin route answers the login page to an anonymous visitor, so contrast-sweep.mjs cannot reach them; scripts/contrast-admin-check.mjs measures a screenshot plus the boxes the page reported.",
-  "measured": 1,
+  "note": "The admin has one theme, not two: globals.css declares color-scheme: light, .admin-surface paints on --paper-sunk, there is no prefers-color-scheme rule and no data-theme attribute under src, and the admin chrome has no theme control. Every admin route answers the login page to an anonymous visitor, so contrast-sweep.mjs cannot reach them; scripts/contrast-admin-capture.mjs measures a screenshot plus the boxes the page reported, taken either from a signed-in capture of the deployed panel or from the branch's own rendering with the service layer fixtured. A route with no capture is listed here as uncaptured with the reason, never omitted.",
+  "measured": 57,
   "routes": [
     {
       "href": "/admin",
       "section": "اليوم",
       "label": "لوحة التحكم",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -23,13 +24,14 @@
       "section": "اليوم",
       "label": "مركز القيادة والتحكم",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -38,13 +40,14 @@
       "section": "اليوم",
       "label": "مركز الطوابير",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -53,13 +56,14 @@
       "section": "اليوم",
       "label": "التنبيهات",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -68,13 +72,14 @@
       "section": "اليوم",
       "label": "التذكيرات",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -90,6 +95,7 @@
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -98,13 +104,14 @@
       "section": "المحتوى",
       "label": "إدارة المحتوى",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -113,13 +120,14 @@
       "section": "المحتوى",
       "label": "مكتبة المحتوى",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -128,13 +136,14 @@
       "section": "المحتوى",
       "label": "التحرير والنشر",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -143,13 +152,14 @@
       "section": "المحتوى",
       "label": "التصنيفات",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -158,13 +168,14 @@
       "section": "المحتوى",
       "label": "المناسبات",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -173,13 +184,14 @@
       "section": "المحتوى",
       "label": "الربط بين المحتوى",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -188,13 +200,14 @@
       "section": "المحتوى",
       "label": "الأقسام وترتيبها",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -203,13 +216,14 @@
       "section": "المحتوى",
       "label": "البحث والفهرسة",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -218,13 +232,14 @@
       "section": "المحتوى",
       "label": "مصادر المحتوى",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -233,13 +248,14 @@
       "section": "المحتوى",
       "label": "المعرفة الإسلامية",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -248,13 +264,14 @@
       "section": "المحتوى",
       "label": "الأنبياء",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -263,13 +280,14 @@
       "section": "المحتوى",
       "label": "الغزوات",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -278,13 +296,14 @@
       "section": "الإنتاج",
       "label": "مركز الفيديو والإنتاج",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -293,13 +312,14 @@
       "section": "الإنتاج",
       "label": "طلبات الفيديو والطابور",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -310,11 +330,13 @@
       "theme": "light",
       "captured": false,
       "state": "uncaptured",
+      "reason": "client-only page: it paints after its own data loads, so a static capture reads an empty shell. Owned by the studio lane.",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -323,13 +345,14 @@
       "section": "الإنتاج",
       "label": "المحتوى الموثق للفيديو",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -338,13 +361,14 @@
       "section": "الإنتاج",
       "label": "مكتبة المقاطع الجاهزة",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -353,13 +377,14 @@
       "section": "الإنتاج",
       "label": "استوديو القوالب",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -368,13 +393,14 @@
       "section": "الإنتاج",
       "label": "ضبط الجودة",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -383,13 +409,14 @@
       "section": "الإنتاج",
       "label": "أداء الهوك",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -398,13 +425,14 @@
       "section": "الإنتاج",
       "label": "خط إنتاج الفيديو",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -413,13 +441,14 @@
       "section": "الإنتاج",
       "label": "مركز الصوت",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -428,13 +457,14 @@
       "section": "الإنتاج",
       "label": "تلاوات القرآن",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -443,13 +473,14 @@
       "section": "الإنتاج",
       "label": "الأذان",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -458,13 +489,14 @@
       "section": "الإنتاج",
       "label": "تحويل النص إلى صوت",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -475,11 +507,13 @@
       "theme": "light",
       "captured": false,
       "state": "uncaptured",
+      "reason": "client-only page: it paints after its own data loads, so a static capture reads an empty shell.",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -488,13 +522,14 @@
       "section": "الإنتاج",
       "label": "مكتبة الوسائط والذاكرة",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -503,13 +538,14 @@
       "section": "النشر والتحليلات",
       "label": "مركز النشر الاجتماعي",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -518,13 +554,14 @@
       "section": "النشر والتحليلات",
       "label": "مصنع المنشورات المكتوبة",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -533,13 +570,14 @@
       "section": "النشر والتحليلات",
       "label": "حملات الإشعارات",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -548,13 +586,14 @@
       "section": "النشر والتحليلات",
       "label": "تحليلات المنصة",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -563,13 +602,14 @@
       "section": "النشر والتحليلات",
       "label": "تحسين الظهور",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -578,13 +618,14 @@
       "section": "عالم الأطفال",
       "label": "محتوى الأطفال",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -593,13 +634,14 @@
       "section": "عالم الأطفال",
       "label": "الألعاب",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -608,13 +650,14 @@
       "section": "عالم الأطفال",
       "label": "المستويات",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -623,13 +666,14 @@
       "section": "عالم الأطفال",
       "label": "الأصول",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -640,11 +684,13 @@
       "theme": "light",
       "captured": false,
       "state": "uncaptured",
+      "reason": "client-only explorer: it paints after its own data loads, so a static capture reads an empty shell.",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -653,13 +699,14 @@
       "section": "التشغيل التقني",
       "label": "استوديو الموقع والتطبيق",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -668,13 +715,14 @@
       "section": "التشغيل التقني",
       "label": "منشئ الصفحات",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -683,13 +731,14 @@
       "section": "التشغيل التقني",
       "label": "مصمم سير العمل",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -698,13 +747,14 @@
       "section": "التشغيل التقني",
       "label": "استوديو قاعدة البيانات",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -713,13 +763,14 @@
       "section": "التشغيل التقني",
       "label": "وكلاء أومنيس",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -728,13 +779,14 @@
       "section": "التشغيل التقني",
       "label": "مركز تطوير الكود",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -743,13 +795,14 @@
       "section": "التشغيل التقني",
       "label": "مركز الخدمات السحابية",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -758,13 +811,14 @@
       "section": "التشغيل التقني",
       "label": "تجربة الموقع",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -773,13 +827,14 @@
       "section": "التشغيل التقني",
       "label": "التشغيل الآلي",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -788,13 +843,14 @@
       "section": "التشغيل التقني",
       "label": "حدود الخطط المجانية",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -803,13 +859,14 @@
       "section": "النظام",
       "label": "سجل التدقيق",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -818,13 +875,14 @@
       "section": "النظام",
       "label": "مركز الإصدار",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -833,13 +891,14 @@
       "section": "النظام",
       "label": "المستخدمون والأدوار",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -848,13 +907,14 @@
       "section": "النظام",
       "label": "أمن لوحة الإدارة",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -863,13 +923,14 @@
       "section": "النظام",
       "label": "إصدار أندرويد",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -878,13 +939,14 @@
       "section": "النظام",
       "label": "إعدادات الإدارة",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     },
@@ -893,13 +955,14 @@
       "section": "النظام",
       "label": "متغيرات التشغيل والأسرار",
       "theme": "light",
-      "captured": false,
-      "state": "uncaptured",
+      "captured": true,
+      "state": "measured",
       "plannedWidths": [
         1280,
         390
       ],
       "measuredWidths": [
+        390,
         1280
       ]
     }

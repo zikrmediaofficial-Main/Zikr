@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -104,7 +105,7 @@ export default async function WorkflowDesignerPage({ searchParams }: { searchPar
             <ul className="space-y-2 text-sm">
               {runs.map((run) => (
                 <li key={run.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-gold/10 bg-black/15 p-3">
-                  <span><span className="font-mono" dir="ltr">{run.workflow_key}</span> · {run.mode === "dry_run" ? "تجريبي" : "فعلي"} · {run.status} · {run.attempts} محاولة · {new Date(run.created_at).toLocaleString("ar-EG")}</span>
+                  <span><span className="font-mono" dir="ltr">{run.workflow_key}</span> · {run.mode === "dry_run" ? "تجريبي" : "فعلي"} · {run.status} · {run.attempts} محاولة · {formatAdminDateTime(run.created_at, { locale: "ar-EG" })}</span>
                   {run.status === "needs_approval" ? (
                     <form action={approveRunAction}><input type="hidden" name="runId" value={run.id} /><button type="submit" className={button}>اعتماد وتنفيذ</button></form>
                   ) : null}

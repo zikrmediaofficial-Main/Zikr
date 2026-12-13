@@ -1,5 +1,6 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { VIDEO_VOICE_PROFILES } from "@/features/videos/services/voice-profiles";
 
@@ -19,28 +20,30 @@ export default async function AudioTtsAdminPage() {
         </p>
       </header>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <AdminCardGrid columns={4}>
         {VIDEO_VOICE_PROFILES.filter((profile) => profile.mode === "tts").map((profile) => (
-          <div key={profile.id} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+          <AdminCard key={profile.id}>
             <h2 className="font-bold text-brand-gold">{profile.labelAr}</h2>
             <p className="mt-2 text-xs leading-6 text-brand-cream/45">{profile.descriptionAr}</p>
             <div className="mt-4 space-y-1 text-xs text-brand-cream/60">
               <p dir="ltr">{profile.voice}</p>
               <p dir="ltr">rate {profile.rate} · pitch {profile.pitch}</p>
             </div>
-          </div>
+          </AdminCard>
         ))}
-      </section>
+      </AdminCardGrid>
 
-      <section className="rounded-2xl border border-emerald-400/15 bg-emerald-400/5 p-6">
-        <h2 className="font-semibold text-brand-gold">بوابة منع الأخطاء</h2>
+      {/* The emerald cue is a ring, not a replaced border: the shared card's border and background stay
+          the ones every other card uses, and the tone is added on a property they do not touch, so it
+          cannot lose a stylesheet-order race with the base classes. */}
+      <AdminCard title="بوابة منع الأخطاء" className="ring-1 ring-emerald-400/20">
         <ul className="mt-3 space-y-2 text-sm leading-7 text-brand-cream/65">
           <li>• المصدر الديني لا يعاد صياغته داخل الاقتباس.</li>
           <li>• النص يخضع لفحص عربي أساسي قبل التوليد.</li>
           <li>• الصوت يخضع لفحص المدة والـword rate والصمت غير الطبيعي ومستوى الصوت.</li>
           <li>• الفيديو القرآني يرفض TTS تمامًا ويحتاج تلاوة بشرية موثقة.</li>
         </ul>
-      </section>
+      </AdminCard>
 
       <div className="flex flex-wrap gap-3">
         <Link href="/admin/video/studio?panel=voices" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15">ملفات الأصوات</Link>

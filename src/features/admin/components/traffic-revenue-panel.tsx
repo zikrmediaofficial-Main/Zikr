@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import {
   Activity,
   ArrowUpLeft,
@@ -84,7 +85,7 @@ export async function TrafficRevenuePanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="growth-heading" className="font-bold text-brand-cream">مؤشرات النمو وتحقيق الدخل</h3>
           <span className="text-xs text-ink-faint">
-            آخر قراءة: {new Date(snapshot.generatedAt).toLocaleString("ar-EG-u-nu-latn")}
+            آخر قراءة: {formatAdminDateTime(snapshot.generatedAt, { locale: "ar-EG-u-nu-latn" })}
           </span>
         </div>
         <StatGrid>

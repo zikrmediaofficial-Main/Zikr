@@ -1,6 +1,7 @@
 "use client";
 
 import { isKidsVideoContentMarker, normalizeVideoMarker, resolveVideoRequestAudience } from "@/features/videos/services/video-audience-visibility";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import Image from "next/image";
@@ -91,7 +92,7 @@ function VideoTechnicalQaPanel({ content, errorText }: { content: unknown; error
           <h3 className="font-semibold text-red-200">فحص P08 رفض هذا الرندر</h3>
           <p className="text-[11px] text-brand-cream/45">
             المرحلة: {rejection.stage || "غير محددة"}
-            {rejection.at ? " · " + new Date(rejection.at).toLocaleString("ar-EG-u-nu-latn") : ""}
+            {rejection.at ? " · " + formatAdminDateTime(rejection.at, { locale: "ar-EG-u-nu-latn" }) : ""}
           </p>
           {rejection.reasons.length > 0 && (
             <ul className="list-disc space-y-1 pe-5 text-sm leading-6 text-brand-cream/75">
@@ -965,7 +966,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                   <p className="mt-2 text-sm text-brand-cream/55">{request.description || "بدون وصف"}</p>
                   <div className="mt-2 flex flex-wrap gap-3 text-xs text-ink-faint">
                     <span>الفئة: {request.category}</span>
-                    <span>{new Date(request.created_at).toLocaleString("ar-EG-u-nu-latn")}</span>
+                    <span>{formatAdminDateTime(request.created_at, { locale: "ar-EG-u-nu-latn" })}</span>
                     {request.stale_processing && <span className="text-amber-300">متوقف: تجاوز مهلة العامل</span>}
                     {request.video_url && <a href={request.video_url} target="_blank" rel="noopener noreferrer" className="text-brand-gold hover:underline">فتح الفيديو</a>}
                   </div>
@@ -1082,8 +1083,8 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
               <div><dt className="text-ink-faint">الحالة</dt><dd className="mt-1 text-brand-cream/75">{details.status}</dd></div>
               <div><dt className="text-ink-faint">العنوان</dt><dd className="mt-1 text-brand-cream/75">{details.title}</dd></div>
               <div><dt className="text-ink-faint">التصنيف</dt><dd className="mt-1 text-brand-cream/75">{details.category}</dd></div>
-              <div><dt className="text-ink-faint">تاريخ الإنشاء</dt><dd className="mt-1 text-brand-cream/75">{new Date(details.created_at).toLocaleString("ar-EG-u-nu-latn")}</dd></div>
-              <div><dt className="text-ink-faint">آخر تحديث</dt><dd className="mt-1 text-brand-cream/75">{new Date(details.updated_at).toLocaleString("ar-EG-u-nu-latn")}</dd></div>
+              <div><dt className="text-ink-faint">تاريخ الإنشاء</dt><dd className="mt-1 text-brand-cream/75">{formatAdminDateTime(details.created_at, { locale: "ar-EG-u-nu-latn" })}</dd></div>
+              <div><dt className="text-ink-faint">آخر تحديث</dt><dd className="mt-1 text-brand-cream/75">{formatAdminDateTime(details.updated_at, { locale: "ar-EG-u-nu-latn" })}</dd></div>
             </dl>
             <VideoTechnicalQaPanel content={details.content} errorText={details.error_details ?? details.error_message ?? null} />
             {details.video_url && (

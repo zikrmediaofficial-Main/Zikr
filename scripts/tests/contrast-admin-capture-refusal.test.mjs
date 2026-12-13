@@ -84,4 +84,12 @@ const clean = run([
 assert.equal(clean.status, 0, "a clean capture must be accepted");
 assert.equal(clean.wroteBaseline, true, "a clean capture must write the baseline");
 
+// A page that is wider than the viewport scrolls sideways: that is the clipped right edge a
+// screenshot shows, and it is refused at any colour.
+const overflowing = run([
+  { route: "/admin/health", width: 390, innerWidth: 390, scrollWidth: 512, image: imagePath, status: 200, pageTitle: "admin", pageText: "لوحة", boxes: [box] },
+]);
+assert.equal(overflowing.status, 1, "a page wider than its viewport must fail the run");
+assert.match(overflowing.stderr, /wider than the 390px viewport/, "the refusal must name the overflow");
+
 console.log("contrast-admin-capture-refusal: a rate-limit page and a mislabelled width both stop the run and write nothing");

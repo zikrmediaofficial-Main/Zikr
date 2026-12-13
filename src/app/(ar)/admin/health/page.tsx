@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminHealth, getAdminSettings } from "@/features/admin/services/platform";
@@ -120,7 +121,7 @@ export default async function AdminHealthPage() {
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
           <p className="text-xs text-brand-cream/40">آخر فحص</p>
-          <p className="mt-2 text-sm text-brand-cream/70">{new Date(health.generatedAt).toLocaleString('ar-EG-u-nu-latn')}</p>
+          <p className="mt-2 text-sm text-brand-cream/70">{formatAdminDateTime(health.generatedAt, { locale: "ar-EG-u-nu-latn" })}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
           <p className="text-xs text-brand-cream/40">صوت القرآن</p>
@@ -169,7 +170,7 @@ export default async function AdminHealthPage() {
       <section className="space-y-4 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
         <header>
           <h2 className="text-lg font-bold text-brand-gold">حالة النشر والتكاملات</h2>
-          <p className="mt-1 text-sm text-brand-cream/45">قراءة مباشرة لحالة Vercel وCircleCI وعمليات GitHub Actions من آخر حالة على main.</p>
+          <p className="mt-1 text-sm text-brand-cream/45">قراءة مباشرة لحالات الفحص على main وعمليات GitHub Actions، من آخر حالة مسجلة على الفرع الأساسي.</p>
         </header>
 
         {!health.github.statusesAvailable && !health.github.workflowsAvailable && (
@@ -205,7 +206,7 @@ export default async function AdminHealthPage() {
         )}
 
         {health.github.statusesAvailable && !health.github.workflowsAvailable && (
-          <p role="status" className="text-xs text-amber-200/70">تمت قراءة حالات Vercel وCircleCI، لكن تعذرت قراءة GitHub Actions. تحقق من صلاحية actions:read للرمز.</p>
+          <p role="status" className="text-xs text-amber-200/70">تمت قراءة حالات الفحص على main، لكن تعذرت قراءة GitHub Actions؛ السبب مطبوع بجانب البطاقة.</p>
         )}
         {!health.github.statusesAvailable && health.github.workflowsAvailable && (
           <p role="status" className="text-xs text-amber-200/70">تمت قراءة GitHub Actions، لكن تعذرت قراءة حالة Commit checks.</p>
@@ -220,7 +221,7 @@ export default async function AdminHealthPage() {
               <div key={run.name + run.createdAt + index} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/10 p-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-brand-cream/75">{run.name}</p>
-                  <p className="mt-1 text-xs text-ink-faint">{run.createdAt ? new Date(run.createdAt).toLocaleString("ar-EG-u-nu-latn") : "وقت غير متاح"}</p>
+                  <p className="mt-1 text-xs text-ink-faint">{run.createdAt ? formatAdminDateTime(run.createdAt, { locale: "ar-EG-u-nu-latn" }) : "وقت غير متاح"}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className={(run.conclusion ?? run.status) === "success" ? "text-xs font-bold text-emerald-300" : (run.conclusion ?? run.status) === "failure" ? "text-xs font-bold text-red-300" : "text-xs font-bold text-amber-300"}>{run.conclusion ?? run.status}</span>
