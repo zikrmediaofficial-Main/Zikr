@@ -1212,7 +1212,12 @@ export function buildDistrictChunk(
       // road ribbon at y 0 while the pavement mesh sat at y 0.16 thirteen metres
       // back. A kerb that stops short of the corner is wrong everywhere, so it
       // runs nearly the full edge and the crossing street's own kerb meets it.
-      const [p0, p1, p2, p3] = edgeGeometry(e, graph, w, 0, 1.2);
+      // No end inset. A 1.2 m inset at each end leaves a 2.4 m hole in the
+      // pavement wherever the graph splits a straight street at a node, and a
+      // passenger stop that lands on that node stands in the hole: measured at
+      // 1,196 m, pavement at 0.16 four metres either side and bare road at 0.008
+      // exactly on the stop. The kerbs now meet at the node instead.
+      const [p0, p1, p2, p3] = edgeGeometry(e, graph, w, 0, 0);
       // The two long sides of the carriageway are p0-p3 and p1-p2.
       const inner0 = side === 1 ? p0 : p1;
       const inner1 = side === 1 ? p3 : p2;
