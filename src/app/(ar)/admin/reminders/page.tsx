@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { countLabel } from "@/lib/i18n/arabic-count";
 import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -88,7 +89,11 @@ export default async function AdminRemindersPage({ searchParams }: { searchParam
             ))}
           </ul>
         )}
-        <p className="mt-3 text-[11px] text-brand-cream/40">الأعداد حسب النوع من عينة آخر {rows.length} صف.</p>
+        <p className="mt-3 text-[11px] text-brand-cream/40">
+          {rows.length === 0
+            ? "الأعداد حسب النوع: العينة فارغة."
+            : `الأعداد حسب النوع من عينة آخر ${countLabel(rows.length, { one: "صف واحد", two: "صفين", few: "صفوف", many: "صفًا" })}.`}
+        </p>
       </section>
 
       <section className="rounded-3xl border border-brand-gold/20 bg-paper-raised p-5">

@@ -11,6 +11,17 @@ import { getAdminSettingVersionHistory } from "@/features/admin/services/setting
 import { AdminSettingVersionHistoryPanel } from "@/features/admin/components/admin-setting-version-history";
 import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 
+/**
+ * A decision, written down so the next person does not undo it out of tidiness: this page fails whole,
+ * and it has no per-card "could not read" state on purpose.
+ *
+ * Every other data screen in the panel degrades per card, because a list that cannot read one source
+ * still shows the rest and says which source failed. A settings page is the opposite case. If the read
+ * fails and the page still renders the cards that happened to load, the admin can toggle one of them and
+ * press save, which writes a partial state over a real one: the settings that failed to read are then
+ * written as whatever the form defaults to. A failed read here is the route error boundary, which shows
+ * nothing and writes nothing. Do not add a per-setting failure card.
+ */
 export const metadata: Metadata = { title: "إعدادات الإدارة | الأدمن" };
 
 const BOOLEAN_SETTINGS = ADMIN_SETTING_REGISTRY.filter(

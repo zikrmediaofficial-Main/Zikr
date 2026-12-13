@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { countLabel } from "@/lib/i18n/arabic-count";
 import { revalidatePath, updateTag } from 'next/cache';
 import { createAdminClient, supabaseServerAdminRequest } from '@/lib/supabase/server';
 import { requireAdminPermission } from '@/features/admin/services/admin';
@@ -359,13 +360,13 @@ export default async function AdminLibraryPage({
       )}
 
       <AdminCard padded={false}>
-        <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا ({itemsAvailable ? rows.length : 'غير متاح'} صفًا معروضًا)؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
+        <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا ({itemsAvailable ? countLabel(rows.length, { one: "صف واحد معروض", two: "صفان معروضان", few: "صفوف معروضة", many: "صفًا معروضًا" }) : 'غير متاح'})؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
         <div className="flex flex-wrap items-center gap-3 border-b border-brand-gold/10 px-4 py-3">
           <form method="get" className="flex flex-wrap items-center gap-2">
             <input type="search" name="q" defaultValue={searchQuery} placeholder="بحث في العنوان أو التصنيف" className="rounded-lg border border-brand-gold/15 bg-black/30 p-2 text-sm text-brand-cream" />
             <button className="rounded-lg border border-brand-gold/20 px-3 py-2 text-sm">بحث</button>
           </form>
-          <p className="text-xs text-brand-cream/40">{filteredCount === null ? 'عدد النتائج غير متاح' : `${filteredCount} نتيجة${searchQuery ? ' لهذا البحث' : ''} · صفحة ${currentPage}${totalPages ? ` من ${totalPages}` : ''}`} · العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
+          <p className="text-xs text-brand-cream/40">{filteredCount === null ? 'عدد النتائج غير متاح' : `${countLabel(filteredCount, { one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة" })}${searchQuery ? ' لهذا البحث' : ''} · صفحة ${currentPage}${totalPages ? ` من ${totalPages}` : ''}`} · العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
           <div className="mr-auto flex items-center gap-2 text-sm">
             {currentPage > 1 && <a className="rounded-lg border border-brand-gold/20 px-3 py-1" href={buildPageHref(currentPage - 1)}>السابق</a>}
             {totalPages === null || currentPage < totalPages ? <a className="rounded-lg border border-brand-gold/20 px-3 py-1" href={buildPageHref(currentPage + 1)}>التالي</a> : null}

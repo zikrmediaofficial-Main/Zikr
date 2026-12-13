@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { countLabel } from "@/lib/i18n/arabic-count";
 import { SITE_CATALOG, getCatalogItemKey } from '@/lib/navigation/catalog';
 
 // ─── Full site sections list ──────────────────────────────────────────────────
@@ -142,14 +143,14 @@ export default function AdminSectionsPage() {
         <div className="flex items-center gap-4 flex-wrap">
           <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span className="text-sm text-emerald-300 font-semibold">{enabledCount} قسم مفعّل</span>
+            <span className="text-sm text-emerald-300 font-semibold">{countLabel(enabledCount, { one: "قسم واحد مفعّل", two: "قسمان مفعّلان", few: "أقسام مفعّلة", many: "قسمًا مفعّلًا" })}</span>
           </div>
           <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-red-500/25 bg-red-500/8">
             <span className="w-2 h-2 rounded-full bg-red-400" />
-            <span className="text-sm text-red-300 font-semibold">{disabledCount} قسم مخفي</span>
+            <span className="text-sm text-red-300 font-semibold">{countLabel(disabledCount, { one: "قسم واحد مخفي", two: "قسمان مخفيان", few: "أقسام مخفية", many: "قسمًا مخفيًا" })}</span>
           </div>
           <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-brand-gold/20 bg-brand-gold/5">
-            <span className="text-sm text-brand-gold">{ALL_SECTIONS.length} قسم إجمالي</span>
+            <span className="text-sm text-brand-gold">الإجمالي: {countLabel(ALL_SECTIONS.length, { one: "قسم واحد", two: "قسمان", few: "أقسام", many: "قسمًا" })}</span>
           </div>
         </div>
 
