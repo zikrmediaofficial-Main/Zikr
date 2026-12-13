@@ -298,7 +298,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                     </form>
                   </div>
                 ) : (
-                  <Link href={loginHrefFor(pathname)} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
+                  <Link href={loginHrefFor(pathname, isEnglish ? 'en' : 'ar')} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
                     <ICON_REGISTRY.LogIn className="h-5 w-5" aria-hidden="true" />
                     {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.sign-in")}
                   </Link>

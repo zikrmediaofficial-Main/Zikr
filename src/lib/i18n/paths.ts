@@ -52,8 +52,29 @@ export function stripLocalePrefix(pathname: string | null | undefined): string {
  */
 const ARABIC_ONLY_PREFIXES = ["/auth", "/admin", "/api"];
 
+/**
+ * Paths inside an Arabic-only prefix that do have a generated English route.
+ *
+ * /en/auth/login exists and answers with English chrome. Leaving it inside the blanket
+ * /auth rule made every English page's Sign in link lose its prefix on the way to the DOM:
+ * LocaleLink asks hasEnglishMirror before it keeps the /en, got false, and stripped it, so
+ * an English reader was handed /auth/login, which is the Arabic page. The rule is now the
+ * truth about the tree rather than a guess from the prefix: /auth/register still has no
+ * English route and still resolves to Arabic.
+ */
+const ENGLISH_MIRROR_EXCEPTIONS = ["/auth/login"];
+
 export function hasEnglishMirror(pathname: string | null | undefined): boolean {
-  const path = stripLocalePrefix(pathname ?? "/");
+  // Compare without the query or hash: the exception list names paths, and a link like
+  // /auth/login?next=%2Fen is the same path as /auth/login.
+  const path = stripLocalePrefix(pathname ?? "/").split(/[?#]/)[0] || "/";
+  if (
+    ENGLISH_MIRROR_EXCEPTIONS.some(
+      (exception) => path === exception || path.startsWith(`${exception}/`),
+    )
+  ) {
+    return true;
+  }
   return !ARABIC_ONLY_PREFIXES.some(
     (prefix) => path === prefix || path.startsWith(`${prefix}/`),
   );
@@ -61,9 +82,18 @@ export function hasEnglishMirror(pathname: string | null | undefined): boolean {
 
 /** Build the path for a locale from any equivalent path in either tree. */
 export function localizePath(pathname: string | null | undefined, locale: Locale): string {
-  const base = stripLocalePrefix(pathname);
-  if (locale === "en") return base === "/" ? ENGLISH_PREFIX : `${ENGLISH_PREFIX}${base}`;
-  return base;
+  const raw = pathname ?? "/";
+  // The query and hash are not part of the locale decision and must not be dropped by it.
+  // They used to be: normalizePathname cuts at ? and #, so localising /auth/login?next=/en
+  // returned /auth/login and the reader was sent to the login page with nowhere to come back
+  // to. Every sign-in link in the product carried a next= that never survived the link.
+  const cut = raw.search(/[?#]/);
+  const suffix = cut === -1 ? "" : raw.slice(cut);
+  const base = stripLocalePrefix(raw);
+  if (locale === "en") {
+    return `${base === "/" ? ENGLISH_PREFIX : `${ENGLISH_PREFIX}${base}`}${suffix}`;
+  }
+  return `${base}${suffix}`;
 }
 
 /**
