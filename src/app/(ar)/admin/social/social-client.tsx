@@ -14,6 +14,7 @@ import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { AdminPanelBoundary } from "@/features/admin/components/ui/admin-panel-boundary";
 import { SocialAnalyticsPanel } from "./analytics-panel";
+import { QueueHealthPanel } from "./queue-health-panel";
 import { PlatformStateStrip, type PlatformStateEntry } from "@/features/admin/components/platform-state-strip";
 import { DeletePostDialog, type DeleteOption } from "@/features/admin/components/delete-post-dialog";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
@@ -298,7 +299,9 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
     facebookEnvironmentTokenConfigured: false,
     facebookAuthBlocked: 0,
   });
-  const [platformStats, setPlatformStats] = useState<PlatformStats>({});
+  // null, not {}: an absent payload is an unread count, and {} would render three zeros that
+  // read as "nothing is queued, nothing published, nothing failed".
+  const [platformStats, setPlatformStats] = useState<PlatformStats | null>(null);
   const [socialAnalytics, setSocialAnalytics] = useState<SocialAnalytics | null>(null);
   const [automation, setAutomation] = useState<AutomationStatus>({
     enabled: true,
@@ -341,7 +344,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
         throw new Error(payload.error || "تعذر تحميل طابور النشر.");
       setItems(Array.isArray(payload.items) ? payload.items : []);
       if (payload.health) setHealth(payload.health);
-      setPlatformStats(payload.platformStats ?? {});
+      setPlatformStats(payload.platformStats ?? null);
       setSocialAnalytics(payload.socialAnalytics ?? null);
       setAutomation(payload.automation ?? {
         enabled: false,
@@ -1618,74 +1621,14 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           </button>
         ))}
       </section>
-      <section className="grid gap-3 md:grid-cols-3">
-        {(["youtube", "facebook_reels", "facebook"] as const).map(platform => {
-          const stats = platformStats[platform] ?? {
-            queued: 0,
-            published: 0,
-            failed: 0,
-          };
-          const total = stats.published + stats.failed;
-          const successRate = total
-            ? Math.round((stats.published / total) * 100)
-            : null;
-          return (
-            <Card key={platform}>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-semibold text-brand-gold">
-                  {platform === "youtube"
-                    ? "YouTube"
-                    : platform === "facebook_reels"
-                      ? "Facebook Reels"
-                      : "Facebook"}
-                </span>
-                <span className="text-xs text-brand-cream/40">
-                  {loading
-                    ? "…"
-                    : successRate === null
-                      ? "لا توجد نتائج"
-                      : `${successRate}% نجاح`}
-                </span>
-              </div>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-                <div>
-                  <b className="block text-lg text-emerald-300">
-                    {countOrPending(stats.published)}
-                  </b>
-                  نُشر
-                </div>
-                <div>
-                  <b className="block text-lg text-sky-300">{countOrPending(stats.queued)}</b>
-                  قيد الانتظار
-                </div>
-                <div>
-                  <b className="block text-lg text-red-300">{countOrPending(stats.failed)}</b>
-                  فشل
-                </div>
-              </div>
-            </Card>
-          );
-        })}
-        <Card key="tiktok">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-semibold text-brand-gold">TikTok</span>
-            <span
-              className={`rounded-full border px-2 py-0.5 text-[11px] ${tiktokLinked ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-brand-gold/15 bg-brand-gold/10 text-brand-gold"}`}
-            >
-              {tiktokLinked ? "الحساب مربوط" : "الحساب غير مربوط"}
-            </span>
-          </div>
-          <p className="mt-3 text-xs leading-5 text-brand-cream/55">
-            ما سيُنشر: نفس الفيديو المعتمد الذي يذهب إلى YouTube وFacebook، بالعنوان والوصف نفسهما.
-          </p>
-          <p className="mt-1 text-xs leading-5 text-brand-cream/45">
-            {lastTikTokPost
-              ? "آخر نشر: " + lastTikTokPost
-              : "آخر نشر: لا يوجد نشر بعد. لا نعرض صفرًا مكان عدد لم يُقرأ."}
-          </p>
-          <p className="mt-1 text-xs leading-5 text-brand-cream/40">الربط من بطاقة TikTok في قسم الاتصالات أعلاه.</p>
-        </Card>
-      </section>
+      <AdminPanelBoundary title="حالة النشر لكل منصة">
+        <QueueHealthPanel
+          platformStats={platformStats}
+          loading={loading}
+          tiktokLinked={tiktokLinked}
+          lastTikTokPost={lastTikTokPost}
+        />
+      </AdminPanelBoundary>
       {oldestQueuedAt && (
         <p className="text-xs leading-5 text-brand-cream/40">
           أقدم عنصر قيد التشغيل أو الانتظار:{" "}
