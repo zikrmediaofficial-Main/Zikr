@@ -25,6 +25,10 @@ const ALLOWED = new Map([
     "src/features/videos/providers/comfyui-provider.ts",
     "same Node renderer path as the Hugging Face provider",
   ],
+  [
+    "src/features/videos/services/caption-font-availability.ts",
+    "checks that the caption family a render asks for exists in the fonts directory before ffmpeg runs; only scripts/jobs/template-video-automation.ts imports it, nothing in src/app or any route does, and the fonts live on the Node runner's disk",
+  ],
 ]);
 
 const FS_IMPORT = /(?:from\s*|require\(\s*)["'](?:node:)?(?:fs|fs\/promises)["']/;
