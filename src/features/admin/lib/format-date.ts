@@ -10,6 +10,24 @@ const DEFAULT_LOCALE = "ar-EG-u-nu-latn";
 
 type AdminDateFormatOptions = Intl.DateTimeFormatOptions & { locale?: string };
 
+// A style and an explicit component cannot both be given: Intl throws "Invalid option : option"
+// and the whole page fails to render. Two screens passed `weekday` and `timeZone` alongside the
+// default `dateStyle`, which crashed the analytics dashboard on its first row. So when a caller
+// names the parts it wants, the parts win and the styles step aside.
+const COMPONENT_KEYS = [
+  "weekday",
+  "era",
+  "year",
+  "month",
+  "day",
+  "dayPeriod",
+  "hour",
+  "minute",
+  "second",
+  "fractionalSecondDigits",
+  "timeZoneName",
+] as const;
+
 function format(
   value: string | number | Date | null | undefined,
   fallback: Intl.DateTimeFormatOptions,
@@ -19,7 +37,9 @@ function format(
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
   const { locale = DEFAULT_LOCALE, ...rest } = options ?? {};
-  return new Intl.DateTimeFormat(locale, { timeZone: ADMIN_TIME_ZONE, ...fallback, ...rest }).format(date);
+  const namesComponents = COMPONENT_KEYS.some((key) => rest[key] !== undefined);
+  const base = namesComponents ? { timeZone: ADMIN_TIME_ZONE } : { timeZone: ADMIN_TIME_ZONE, ...fallback };
+  return new Intl.DateTimeFormat(locale, { ...base, ...rest }).format(date);
 }
 
 export function formatAdminDateTime(
