@@ -32,9 +32,12 @@ as $function$
           '',
           'g'
         ),
-        -- 0621 is listed with no target character, and translate deletes a source
-        -- character that has none. «ءادم» and «آدم» both come out «ادم».
-        U&'\0621\0622\0623\0625\0671\0649\0626\0624',
+        -- 0621 is listed last, with no target character: translate deletes a source that
+        -- has none, and only a trailing source can have none. Put it first instead and every
+        -- mapping shifts one place, so «آدم» becomes «ادم» but «ؤ» is the character that gets
+        -- deleted and «ء» becomes an alef: «ءادم» normalises to «اادم» and the two spellings
+        -- still do not meet. That is the failure this line used to produce.
+        U&'\0622\0623\0625\0671\0649\0626\0624\0621',
         U&'\0627\0627\0627\0627\064A\064A\0648'
       ),
       '[[:space:]]+',
