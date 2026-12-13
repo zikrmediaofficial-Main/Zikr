@@ -1,12 +1,12 @@
 "use client";
 
-
+import { useEffect, useState } from "react";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Badge } from "@/components/ui/badge";
 import { Container } from "@/components/ui/container";
 import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
-import { BookOpen, Scroll, Star } from "lucide-react";
+import { BookOpen, ChevronDown, Scroll, Star } from "lucide-react";
 
 const FACEBOOK_PAGE_URL = "https://www.facebook.com/zikrmediaofficial1";
 const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@zikrmediaofficial";
@@ -84,6 +84,16 @@ const legalLinks: FooterLink[] = [
   { href: "/data-deletion", ar: "حذف البيانات", en: "Data deletion" },
 ];
 
+/**
+ * Site footer.
+ *
+ * On a phone the four groups are long: twenty-seven links stacked under four
+ * headings made the block about 850px tall and pushed the last group under the fixed
+ * bottom navigation, which is what the screenshots showed. So on mobile the groups
+ * live behind one disclosure, the whole block is short by default, and the footer
+ * reserves the height of the bottom bar so nothing ends underneath it. From lg the
+ * groups are always open, in four columns that share a baseline row.
+ */
 export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp = false }: { socialLinks?: FooterSocialLinks; hiddenHrefs?: string[]; sectionOrder?: string[]; inApp?: boolean }) {
   const { isEnglish } = useLanguage();
   const hidden = new Set(hiddenHrefs);
@@ -97,6 +107,18 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
   const instagramUrl = safeExternalUrl(socialLinks?.instagramUrl);
   const xUrl = safeExternalUrl(socialLinks?.xUrl ?? socialLinks?.twitterUrl);
 
+  // Open from lg up, closed on a phone. The first paint is closed, which is the
+  // mobile-first answer; a desktop visitor sees it open once hydration runs.
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(min-width: 1024px)");
+    const apply = () => setGroupsOpen(query.matches);
+    apply();
+    query.addEventListener("change", apply);
+    return () => query.removeEventListener("change", apply);
+  }, []);
+
   const copy = isEnglish
     ? {
         description:
@@ -105,6 +127,7 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
         tools: "Tools & account",
         support: "About & support",
         legal: "Policies",
+        groupsToggle: "Sections, tools and policies",
         copyright: `© ${new Date().getFullYear()} ZIKR | ذِكرٌ — All rights reserved.`,
       }
     : {
@@ -114,6 +137,7 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
         tools: "الأدوات والحساب",
         support: "عن المنصة والمساعدة",
         legal: "السياسات",
+        groupsToggle: "الأقسام والأدوات والسياسات",
         copyright: `© ${new Date().getFullYear()} ZIKR | ذِكرٌ — جميع الحقوق محفوظة.`,
       };
 
@@ -132,17 +156,14 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
   }
 
   return (
-    <footer className="relative mt-20 overflow-hidden border-t border-brand-gold/15 bg-brand-emeraldDeep py-12 sm:py-16">
+    <footer className="relative mt-16 overflow-hidden border-t border-brand-gold/15 bg-brand-emeraldDeep pb-24 pt-8 sm:mt-20 lg:pb-12 lg:pt-12">
       <div className="pointer-events-none absolute inset-0 bg-[url('/branding/pattern.svg')] opacity-[0.02]" />
-      <Container className="relative grid grid-cols-2 gap-x-5 gap-y-10 sm:gap-x-8 lg:grid-cols-5">
-        <div className="col-span-2 space-y-4 lg:col-span-1">
-          <Link href="/" className="inline-flex text-2xl font-bold text-brand-gold">
+      <Container className="relative">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <Link href="/" className="text-xl font-bold text-brand-gold sm:text-2xl">
             ZIKR | ذِكرٌ
           </Link>
-          <p className="max-w-sm text-sm leading-7 text-brand-cream/75">
-            {copy.description}
-          </p>
-          <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+          <div className="flex flex-wrap items-center gap-1 text-xs">
             {!hidden.has("/quran") ? <Link href="/quran" aria-label={isEnglish ? "Quran" : "القرآن الكريم"} className="rounded-lg p-2 text-brand-gold/80 hover:bg-brand-gold/10 hover:text-brand-gold">
               <BookOpen className="h-5 w-5" aria-hidden="true" />
             </Link> : null}
@@ -161,20 +182,41 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
             {instagramUrl ? <a href={instagramUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 text-brand-cream/70 hover:bg-brand-gold/10 hover:text-brand-gold">Instagram</a> : null}
             {xUrl ? <a href={xUrl} target="_blank" rel="noopener noreferrer" className="rounded-lg px-2 py-2 text-brand-cream/70 hover:bg-brand-gold/10 hover:text-brand-gold">X</a> : null}
           </div>
-          <Badge variant="outline" className="border-brand-gold/20 text-[10px] text-brand-gold/70">
-            {isEnglish ? "App version" : "إصدار التطبيق"} {APP_VERSION}
-          </Badge>
         </div>
 
-        <FooterColumn title={copy.sections} links={visibleSectionLinks} isEnglish={isEnglish} />
-        <FooterColumn title={copy.tools} links={visibleToolLinks} isEnglish={isEnglish} />
-        <FooterColumn title={copy.support} links={visibleSupportLinks} isEnglish={isEnglish} />
-        <FooterColumn title={copy.legal} links={legalLinks} isEnglish={isEnglish} />
-      </Container>
+        <p className="mt-3 hidden max-w-xl text-sm leading-7 text-brand-cream/70 lg:block">
+          {copy.description}
+        </p>
 
-      <Container className="relative mt-10">
+        <button
+          type="button"
+          onClick={() => setGroupsOpen((open) => !open)}
+          aria-expanded={groupsOpen}
+          aria-controls="footer-groups"
+          className="mt-6 flex w-full items-center justify-between gap-3 border-y border-brand-gold/15 py-3 text-sm font-bold text-brand-gold lg:hidden"
+        >
+          <span>{copy.groupsToggle}</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={"h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none " + (groupsOpen ? "rotate-180" : "")}
+          />
+        </button>
+
+        <div
+          id="footer-groups"
+          className={
+            "grid-cols-2 items-start gap-x-6 gap-y-7 lg:mt-8 lg:grid-cols-4 lg:gap-x-8 " +
+            (groupsOpen ? "mt-5 grid" : "hidden lg:grid")
+          }
+        >
+          <FooterColumn title={copy.sections} links={visibleSectionLinks} isEnglish={isEnglish} />
+          <FooterColumn title={copy.tools} links={visibleToolLinks} isEnglish={isEnglish} />
+          <FooterColumn title={copy.support} links={visibleSupportLinks} isEnglish={isEnglish} />
+          <FooterColumn title={copy.legal} links={legalLinks} isEnglish={isEnglish} />
+        </div>
+
         <section
-          className="flex flex-col gap-4 rounded-2xl border border-brand-gold/20 bg-brand-emerald/20 p-5 sm:flex-row sm:items-center sm:justify-between"
+          className="mt-8 flex flex-col gap-3 rounded-2xl border border-brand-gold/20 bg-brand-emerald/20 p-4 sm:flex-row sm:items-center sm:justify-between lg:mt-10 lg:p-5"
           dir={isEnglish ? "ltr" : "rtl"}
           aria-label={isEnglish ? "Download the ZIKR Android app" : "تحميل تطبيق ذِكرٌ"}
         >
@@ -204,10 +246,13 @@ export function Footer({ socialLinks, hiddenHrefs = [], sectionOrder = [], inApp
             </Link>
           </div>
         </section>
-      </Container>
 
-      <Container className="relative mt-10 border-t border-brand-gold/15 pt-6 text-center text-xs text-brand-cream/60 sm:mt-12 sm:pt-8">
-        <p dir={isEnglish ? "ltr" : "rtl"}>{copy.copyright}</p>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-brand-gold/15 pt-4 text-xs text-brand-cream/60 lg:mt-8 lg:pt-6">
+          <p dir={isEnglish ? "ltr" : "rtl"}>{copy.copyright}</p>
+          <Badge variant="outline" className="border-brand-gold/20 text-[10px] text-brand-gold/70">
+            {isEnglish ? "App version" : "إصدار التطبيق"} {APP_VERSION}
+          </Badge>
+        </div>
       </Container>
     </footer>
   );
@@ -223,16 +268,14 @@ function FooterColumn({
   isEnglish: boolean;
 }) {
   return (
-    <div className="space-y-4">
-      <h2 className="text-xs font-bold uppercase tracking-widest text-brand-gold">
-        {title}
-      </h2>
-      <ul className="space-y-2.5 text-sm">
+    <div className="min-w-0">
+      <h2 className="text-xs font-bold uppercase tracking-widest text-brand-gold">{title}</h2>
+      <ul className="mt-2 space-y-0.5 text-sm">
         {links.map((link) => (
           <li key={link.href}>
             <Link
               href={link.href}
-              className="inline-flex min-h-8 items-center text-brand-cream/75 underline-offset-4 transition-colors hover:text-brand-gold hover:underline"
+              className="inline-flex min-h-9 items-center py-1 text-brand-cream/75 underline-offset-4 transition-colors hover:text-brand-gold hover:underline"
             >
               {isEnglish ? link.en : link.ar}
             </Link>

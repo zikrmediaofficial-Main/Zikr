@@ -460,13 +460,10 @@ html:not([data-locale]) footer {
 }
 
 footer {
-  min-height: 460px;
+  min-height: 480px;
 }
 
 @media (max-width: 639px) {
-  footer {
-    min-height: 680px;
-  }
 
   main > div:first-child > section:first-of-type
     div:has(> a[href="/auth/register"], > a[href="/profile"]) {
