@@ -7,10 +7,14 @@ import { Container } from "@/components/ui/container";
 import { getCatalogItem, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { useLanguage } from "./language-provider";
 import { BookOpen, ChevronDown, Scroll, Star } from "lucide-react";
+import packageJson from "../../../package.json";
 
 const FACEBOOK_PAGE_URL = "https://www.facebook.com/zikrmediaofficial1";
 const YOUTUBE_CHANNEL_URL = "https://www.youtube.com/@zikrmediaofficial";
-const APP_VERSION = "1.1.23";
+// Read from package.json rather than repeated here: a version badge that stops
+// tracking releases is worse than no badge, and this one had already been copied
+// into the README, RELEASE_STATUS and the release notes by hand.
+const APP_VERSION = packageJson.version;
 
 type FooterSocialLinks = {
   facebookPageUrl?: string | null;
