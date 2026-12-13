@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
 const BUCKET = "youtube-facebook-media";
 const SAFETY_DELAY_MS = 10 * 60 * 1000;
 const MAX_BATCH = 10;

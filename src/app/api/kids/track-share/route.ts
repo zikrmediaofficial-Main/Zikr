@@ -4,6 +4,8 @@ import { consumeKidsShareRateLimit } from '@/features/kids/services/share-rate-l
 import { getTrustedClientAddress } from '@/features/kids/services/client-address';
 import { MAX_REQUEST_BODY_BYTES, readBoundedJsonBody } from '@/lib/request/bounded-json-body';
 
+export const dynamic = "force-dynamic";
+
 const VALID_PLATFORMS = new Set([
   'facebook',
   'whatsapp',
