@@ -753,6 +753,63 @@ jobs:
             exit 1
           fi
 
+      # The commit assertion above passed at 10:39Z on a Worker whose search returned an empty
+      # array for every query in both languages, and nothing in this pipeline noticed. A commit
+      # is the right question about the code and the wrong question about the database: on
+      # 2026-12-13 the route was repaired by a migration while the Worker stayed on the same
+      # commit, so /api/health was telling the truth and search was telling a different truth.
+      #
+      # So there are two checks here, not one. The commit answers "which code is serving"; the
+      # search answers "does the thing work". Neither substitutes for the other, and both are a
+      # single request.
+      - name: Post-deploy search answers
+        env:
+          SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # A word with a known non-empty result set in Arabic, chosen because it is an ordinary
+          # reader's word rather than a fixture. 2 bytes is the failure this exists for: the route
+          # answers 200 with an empty array when a branch throws or when a source times out.
+          fail=0
+          for query in "%D8%A7%D9%84%D8%B5%D8%A8%D8%B1" "%D8%A7%D9%84%D9%88%D8%B3%D9%88%D8%B3%D8%A9"; do
+            for attempt in 1 2 3 4 5; do
+              code=$(curl -sS -m 30 -o /tmp/search.json -w '%{http_code}'                 -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" \
+                "$SMOKE_BASE_URL/api/search?q=$query&lang=ar" || echo "000")
+              if [ "$code" = "429" ] || grep -q "1027" /tmp/search.json 2>/dev/null; then
+                echo "::warning::Search was not verified: Cloudflare answered with error 1027 (daily Worker allowance)."
+                exit 0
+              fi
+              rows=$(jq 'if type == "array" then length else -1 end' /tmp/search.json 2>/dev/null || echo -1)
+              if [ "$code" = "200" ] && [ "${rows:-0}" -gt 0 ]; then break; fi
+              sleep 5
+            done
+            bytes=$(wc -c < /tmp/search.json | tr -d ' ')
+            echo "search q=$query -> http $code, $bytes bytes, ${rows:-?} rows" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$code" != "200" ] || [ "${rows:-0}" -le 0 ]; then
+              echo "::error::search returned no results for q=$query (http $code, $bytes bytes). A route that answers 200 with an empty array is the failure this check exists for; see the 2026-12-13 incident."
+              fail=1
+            fi
+          done
+
+          # Which corpus answered the hadith half. The bundled snapshot labels its rows
+          # "hadith-<book name> — Open-Hadith-Data"; a row from the hadiths table carries the row's
+          # own uuid. On 2026-12-13 the site was quietly serving the 2,964-row snapshot while the
+          # table held 36,370 published hadiths, and every gate was green because nothing asked
+          # which one answered. This asks.
+          hadith_id=$(jq -r 'if type == "array" then ([.[] | select(.type == "hadith") | .id] | first // "") else "" end' /tmp/search.json 2>/dev/null || true)
+          echo "hadith result id: ${hadith_id:-<none>}" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$hadith_id" in
+            "")
+              echo "::warning::No hadith result in the search response, so the corpus could not be identified. This is a warning rather than a failure because a word can legitimately have none."
+              ;;
+            hadith-*)
+              echo "::error::the hadith results come from the bundled snapshot (id '${hadith_id}'), not from the hadiths table. The table holds the published corpus; the snapshot is a stale subset."
+              fail=1
+              ;;
+          esac
+          exit "$fail"
+
       # Startup CPU is what rejected the build on 2026-12-05 ("Script startup
       # exceeded CPU time limit"), and it is the one number that tells us how
       # much headroom is left. Wrangler prints it on every successful deploy, so
