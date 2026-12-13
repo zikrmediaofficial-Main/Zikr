@@ -1,3 +1,5 @@
+// resource-gate: cost requests=4 bytes=20000
+// verifies the state, exchanges the code, stores the token and records one audit event
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdminApi } from "@/features/admin/services/admin";

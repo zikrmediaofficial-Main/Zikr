@@ -1,3 +1,5 @@
+// resource-gate: cost requests=0 bytes=2000
+// builds a signed OAuth state and redirects; no upstream read, so the only cost is the invocation
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdminApi } from "@/features/admin/services/admin";
 import { buildCanonicalOAuthStartRedirect } from "@/features/social/services/oauth-canonical-origin";

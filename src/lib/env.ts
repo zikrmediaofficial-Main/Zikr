@@ -188,6 +188,10 @@ export function getServerEnv() {
       validatedEnv.HADITH_API_BASE_URL || "https://ummahapi.com/api/hadith",
     NOMINATIM_BASE_URL:
       validatedEnv.NOMINATIM_BASE_URL || "https://nominatim.openstreetmap.org",
+    GOOGLE_CLIENT_ID: validatedEnv.GOOGLE_CLIENT_ID || "",
+    GOOGLE_CLIENT_SECRET: validatedEnv.GOOGLE_CLIENT_SECRET || "",
+    GA4_PROPERTY_ID: validatedEnv.GA4_PROPERTY_ID || "",
+    GA4_REFRESH_TOKEN: validatedEnv.GA4_REFRESH_TOKEN || "",
     YOUTUBE_API_KEY: validatedEnv.YOUTUBE_API_KEY || "",
     YOUTUBE_CLIENT_ID: validatedEnv.YOUTUBE_CLIENT_ID || "",
     YOUTUBE_CLIENT_SECRET: validatedEnv.YOUTUBE_CLIENT_SECRET || "",
