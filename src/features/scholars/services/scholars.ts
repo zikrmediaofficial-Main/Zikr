@@ -121,7 +121,7 @@ export async function searchScholars(query: string): Promise<Scholar[]> {
     try {
       const rows = await supabaseServerAnonRequest<ScholarRow[]>(
         `/rest/v1/scholars?select=id,slug,name_ar,name_en,bio_ar,bio_en,thumbnail_url,website_url,youtube_url,published,created_at,updated_at,metadata&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
-        { timeoutMs: 8000, retries: 1, cache: "no-store" },
+        { timeoutMs: 5000, retries: 0, cache: "no-store" },
       );
       if (rows.length) return rows.filter(isScholarRow).map(mapScholarRow);
     } catch (error) {

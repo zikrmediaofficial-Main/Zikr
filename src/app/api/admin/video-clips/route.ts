@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
   try {
     const rows = await supabaseServerAdminRequest<ClipLibraryRow[]>(
       '/rest/v1/video_clip_library?select=' + encodeURIComponent(SELECT_FIELDS),
-      {
+      { retries: 0,
         method: 'POST',
         headers: { Prefer: 'return=representation' },
         body: JSON.stringify({
@@ -226,7 +226,7 @@ export async function PATCH(request: NextRequest) {
     const rows = await supabaseServerAdminRequest<ClipLibraryRow[]>(
       '/rest/v1/video_clip_library?id=eq.' + encodeURIComponent(id) +
         '&select=' + encodeURIComponent(SELECT_FIELDS) + '&limit=1',
-      { method: 'GET', timeoutMs: 10000 },
+      { retries: 0, method: 'GET', timeoutMs: 10000 },
     );
     const current = rows?.[0];
     if (!current) return responseError('المقطع غير موجود.', 404);
@@ -256,7 +256,7 @@ export async function PATCH(request: NextRequest) {
     const updated = await supabaseServerAdminRequest<ClipLibraryRow[]>(
       '/rest/v1/video_clip_library?id=eq.' + encodeURIComponent(id) + statusFilter +
         '&select=' + encodeURIComponent(SELECT_FIELDS),
-      {
+      { retries: 0,
         method: 'PATCH',
         headers: { Prefer: 'return=representation' },
         body: JSON.stringify({ status: nextStatus, ...approvalMetadata }),

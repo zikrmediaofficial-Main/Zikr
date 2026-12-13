@@ -98,6 +98,13 @@ async function restRequest<T>(
   const callerAbortedAtEntry = callerSignal?.aborted ?? false;
   const url = await getSupabaseUrl();
   const key = await getServiceKey();
+  // This module is the background client: job scripts import it and nothing on a
+  // request path should, because a job can afford to wait and a reader cannot.
+  // server.ts carries the short request-path default (5s, no retry); this one
+  // keeps what background work already had (12s with one retry, so at most 24s),
+  // so no call site has to remember which budget it is on and no job loses time
+  // it was relying on. The boundary is enforced by
+  // scripts/tests/supabase-client-boundary.test.mjs.
   const { timeoutMs = 12000, retries, ...fetchInit } = init ?? {};
   const method = (fetchInit.method ?? "GET").toUpperCase();
   const retryableMethod = method === "GET" || method === "HEAD" || init?.retryable === true;
