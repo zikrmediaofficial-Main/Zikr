@@ -69,9 +69,11 @@ assert.match(contentPage, /hasAdminPermission\(admin\.role, 'content\.publish'\)
 assert.match(contentPage, /hasAdminPermission\(admin\.role, 'content\.delete'\)/);
 assert.match(contentPage, /canPublish=\{canPublish\}/);
 assert.match(contentPage, /canDelete=\{canDelete\}/);
-assert.match(contentConsole, /canPublish \? <form action=\{safeTogglePublishAction\}/);
+// The console renders these across lines now that the table is the shared one; the assertion is about
+// the gate being on the action, not about how the JSX is wrapped.
+assert.match(contentConsole, /canPublish \? \(\s*<form action=\{safeTogglePublishAction\}/);
 assert.match(contentConsole, /canPublish && scheduledAvailable/);
-assert.match(contentConsole, /canDelete \? <form action=\{safeDeleteContentAction\}/);
+assert.match(contentConsole, /canDelete \? \(\s*<form action=\{safeDeleteContentAction\}/);
 
 assert.equal(hasAdminPermission("moderator", "kids.manage"), true);
 assert.equal(hasAdminPermission("moderator", "media.manage"), false);
