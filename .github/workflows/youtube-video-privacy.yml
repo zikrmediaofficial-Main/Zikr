@@ -81,8 +81,4 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
         run: |
-          if [[ -n "${{ inputs.since }}" ]]; then
-            pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --since="${{ inputs.since }}"
-          else
-            pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}"
-          fi --set-private
+          pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}" --set-private
