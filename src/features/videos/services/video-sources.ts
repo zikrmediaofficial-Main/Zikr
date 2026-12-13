@@ -1,4 +1,5 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
+import { quranPipelineAudioBaseUrl } from "@/features/videos/services/quran-reciter";
 import { quranVideoReciterLabel } from "@/features/videos/services/quran-reciter";
 import { getServerEnv } from "@/lib/env";
 import { PRIMARY_STORY_SOURCES } from "@/features/stories/data/fallback";
@@ -83,8 +84,9 @@ const SITE_BASE = getServerEnv().NEXT_PUBLIC_SITE_URL;
 const QURAN_VIDEO_RECITER_CODE = process.env.QURAN_VIDEO_RECITER_CODE?.trim() || "alafasy";
 
 const QURAN_AYAH_AUDIO_RECITER_CODE = process.env.QURAN_AYAH_AUDIO_RECITER_CODE?.trim() || "alafasy";
-const QURAN_AYAH_AUDIO_BASE_URL =
-  process.env.QURAN_AYAH_AUDIO_BASE_URL?.trim() || "https://verses.quran.com/Alafasy/mp3";
+// The base and the reciter the credit names come from one place: the verified catalogue.
+// See quranPipelineAudioBaseUrl() in features/videos/services/quran-reciter.ts.
+const QURAN_AYAH_AUDIO_BASE_URL = quranPipelineAudioBaseUrl();
 
 function clean(value: string | null | undefined) {
   return value?.replace(/\s+/g, " ").trim() ?? "";

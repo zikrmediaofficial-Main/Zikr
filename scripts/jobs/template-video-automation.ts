@@ -34,7 +34,7 @@ import { buildVideoSocialQueueUpdateFilter } from "../../src/features/social/ser
 import { resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
-import { pickNextQuranReciter, quranAyahAudioUrl, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
+import { pickNextQuranReciter, quranAyahAudioUrl, quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
@@ -3612,9 +3612,17 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
     visualDisclosure,
     tags[request.category] ?? tags.other,
     request.category === "quran"
-      ? quranFoundationCreditLine(quranReciterArabicNameForCode(
-          typeof request.content.reciterAudioCode === "string" ? request.content.reciterAudioCode : null,
-        ))
+      ? quranFoundationCreditLine(
+          // The reciter the audio actually names, when the row recorded it. A row that did not
+          // record it has the pipeline's CDN reciter on the recording by construction, because
+          // the resolver only accepts a URL canonical for that base - so the credit comes from
+          // the same catalogue the resolver reads rather than from a name written here by hand.
+          quranReciterArabicNameForCode(
+            typeof request.content.reciterAudioCode === "string" && request.content.reciterAudioCode.trim()
+              ? request.content.reciterAudioCode
+              : quranPipelineAudioReciter()?.code ?? null,
+          ) ?? quranPipelineReciterNameAr(),
+        )
       : "",
     sourceDisclosureLine,
     linkLine,
