@@ -305,3 +305,29 @@ export const pushSubscriptionRows = [
   { platform: "android" },
   { platform: "ios" },
 ];
+
+/**
+ * صفحات OMNIS المخصصة ونسخها: صفحة منشورة وأخرى مسودة، ونسخة محتوى للمعاينة.
+ *
+ * The branches this exists to render: a page with a published version and a page that is still a draft,
+ * so the list shows both labels, and one version with real blocks so the preview card renders content
+ * instead of an empty frame.
+ */
+export const omnisCustomPageRows = [
+  { id: "page-1", slug: "about-us", title: "من نحن", published_version: 3, updated_at: "2026-12-12T18:00:00.000Z" },
+  { id: "page-2", slug: "privacy", title: "سياسة الخصوصية", published_version: null, updated_at: "2026-12-11T10:30:00.000Z" },
+];
+
+export const omnisCustomPageVersionRows = [
+  {
+    version: 3,
+    blocks: [
+      { type: "heading", level: 2, text: "من نحن" },
+      { type: "paragraph", text: "ذِكر منصة إدارة ونشر للمحتوى الإسلامي، تعمل بفريق صغير وأدوات تحقق." },
+      { type: "callout", text: "هذه معاينة نسخة غير منشورة، وتُحفظ كنسخة جديدة عند كل حفظ." },
+      { type: "links", items: [{ label: "القرآن الكريم", href: "/quran" }] },
+      { type: "cta", label: "ابدأ الآن", href: "/quran" },
+    ],
+    created_at: "2026-12-12T17:40:00.000Z",
+  },
+];
