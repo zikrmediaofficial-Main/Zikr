@@ -106,20 +106,49 @@ let shapeSample = null;
 // entry that carries none of them is not published: unknown is not timeless.
 const REVALIDATE_FIELDS = ["revalidate", "initialRevalidateSeconds", "revalidateSeconds"];
 
-function revalidateOf(parsed) {
+function readFields(container, prefix) {
   for (const field of REVALIDATE_FIELDS) {
-    if (!(field in parsed)) continue;
-    const value = parsed[field];
-    if (value === false) return { value: false, from: field };
-    if (typeof value === "number") return { value, from: field };
+    if (!container || !(field in container)) continue;
+    const value = container[field];
+    if (value === false) return { value: false, from: prefix + field };
+    if (typeof value === "number") return { value, from: prefix + field };
     if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) {
-      return { value: Number(value), from: field };
+      return { value: Number(value), from: prefix + field };
     }
   }
-  for (const [name, value] of Object.entries(parsed.headers ?? {})) {
-    if (!/revalidate/i.test(name)) continue;
+  return null;
+}
+
+function readHeaders(headers, prefix) {
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    if (!/revalidate|stale/i.test(name)) continue;
     const numeric = Number(value);
-    if (!Number.isNaN(numeric)) return { value: numeric, from: `headers.${name}` };
+    if (!Number.isNaN(numeric)) return { value: numeric, from: `${prefix}${name}` };
+  }
+  return null;
+}
+
+// A prerendered page's cache entry in this Next version has the shape
+// { type, meta, html, rsc, segmentData }, so the revalidate is not at the top level. The
+// first deploy that carried the filter reported 1746 entries, 0 written and 1746 with "no
+// revalidate field": it looked at the top level and at parsed.headers, and this shape has
+// neither. Every container the value is known to live in is searched, and the shape sample
+// now prints the meta keys too, so the next report says where it is instead of only that it
+// was not found.
+function revalidateOf(parsed) {
+  const containers = [
+    [parsed, ""],
+    [parsed.meta, "meta."],
+    [parsed.meta?.headers, "meta.headers."],
+    [parsed.headers, "headers."],
+  ];
+  for (const [container, prefix] of containers) {
+    const found = readFields(container, prefix);
+    if (found) return found;
+  }
+  for (const [container, prefix] of containers) {
+    const found = readHeaders(container, prefix);
+    if (found) return found;
   }
   return { value: undefined, from: null };
 }
@@ -143,6 +172,11 @@ for (const entry of entries) {
     shapeSample = {
       routePath: entry.routePath,
       keys: Object.keys(parsed),
+      metaKeys: parsed.meta && typeof parsed.meta === "object" ? Object.keys(parsed.meta) : null,
+      metaHeaderKeys:
+        parsed.meta && parsed.meta.headers && typeof parsed.meta.headers === "object"
+          ? Object.keys(parsed.meta.headers)
+          : null,
       revalidate: revalidate.value === undefined ? null : revalidate.value,
       revalidateFrom: revalidate.from,
     };
