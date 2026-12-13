@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -46,7 +47,7 @@ export default async function OmnisPushPage({ searchParams }: { searchParams: Pr
       <ul className="space-y-3 text-sm">
         {campaigns.map((c) => (
           <li key={c.id} className="space-y-2 rounded-xl border border-brand-gold/10 bg-black/15 p-4">
-            <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{c.title}</span><span className="text-xs text-brand-cream/50">{c.audience} · {c.status} · {new Date(c.created_at).toLocaleString("ar-EG")}</span></div>
+            <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{c.title}</span><span className="text-xs text-brand-cream/50">{c.audience} · {c.status} · {formatAdminDateTime(c.created_at, { locale: "ar-EG" })}</span></div>
             <p className="text-brand-cream/70">{c.body}</p>
             <form action={transitionCampaignAction} className="flex flex-wrap gap-2">
               <input type="hidden" name="id" value={c.id} />

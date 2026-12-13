@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
@@ -108,7 +109,7 @@ export default async function AdminSourcesPage() {
                     {source.verified ? <span className="text-emerald-300">موثّق</span> : <span className="text-amber-300">غير موثّق</span>}
                   </td>
                   <td className="px-4 py-3 text-xs text-brand-cream/40">
-                    {source.updated_at ? new Date(source.updated_at).toLocaleString("ar-EG-u-nu-latn") : "—"}
+                    {source.updated_at ? formatAdminDateTime(source.updated_at, { locale: "ar-EG-u-nu-latn" }) : "—"}
                   </td>
                   <td className="px-4 py-3">
                     <form action={setSourceVerifiedAction}>

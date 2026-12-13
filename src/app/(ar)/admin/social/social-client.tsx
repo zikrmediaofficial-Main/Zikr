@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { isFacebookQueryNoticeStale, stripFacebookQueryParams } from "@/features/social/services/facebook-status-notice";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
@@ -171,7 +172,7 @@ function facebookReelsDeferredUntil(item: QueueItem): string | null {
 }
 
 function formatDeferredAt(value: string): string {
-  return new Date(value).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" });
+  return formatAdminDateTime(value, { locale: "ar-EG", ...({ dateStyle: "short", timeStyle: "short" }) });
 }
 
 /**
@@ -1218,7 +1219,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                   : "غير متاح") +
               " · آخر تحقق: " +
               (health.youtubeLastCheckedAt
-                ? new Date(health.youtubeLastCheckedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
+                ? formatAdminDateTime(health.youtubeLastCheckedAt, { locale: "ar-EG", ...({ dateStyle: "medium", timeStyle: "short" }) })
                 : "لم يتم بعد") +
               " · الرفع التلقائي: " +
               (health.youtubeUploadReady ? "جاهز" : "غير جاهز"),
@@ -1292,7 +1293,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                 ? "صلاحية read_insights متاحة."
                 : "تحتاج read_insights من Meta ثم إعادة ربط الصفحة؛ النشر الحالي لا يتأثر."),
             health.facebookLastCheckedAt
-              ? "آخر تحقق: " + new Date(health.facebookLastCheckedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
+              ? "آخر تحقق: " + formatAdminDateTime(health.facebookLastCheckedAt, { locale: "ar-EG", ...({ dateStyle: "medium", timeStyle: "short" }) })
               : "لم يتم التحقق بعد.",
           ]
             .filter(Boolean)
@@ -1349,7 +1350,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
             health.tiktokConnectionMessage,
             health.tiktokConnectedAt
               ? "آخر ربط: " +
-                new Date(health.tiktokConnectedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
+                formatAdminDateTime(health.tiktokConnectedAt, { locale: "ar-EG", ...({ dateStyle: "medium", timeStyle: "short" }) })
               : "لم يُسجَّل ربط بعد.",
           ]
             .filter(Boolean)
@@ -1546,7 +1547,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h2 className="text-xl font-bold text-brand-gold">تحليلات كل منصة على حدة</h2><p className="text-xs text-brand-cream/45">بيانات من مصادر المنصات الرسمية؛ الأرقام غير المتاحة لا تُعرض كأصفار.</p></div>
-            <p className="text-xs text-brand-cream/40">آخر تجميع: {socialAnalytics?.capturedAt ? new Date(socialAnalytics.capturedAt).toLocaleString("ar-EG") : "غير متاح"}</p>
+            <p className="text-xs text-brand-cream/40">آخر تجميع: {socialAnalytics?.capturedAt ? formatAdminDateTime(socialAnalytics.capturedAt, { locale: "ar-EG" }) : "غير متاح"}</p>
           </div>
           {socialAnalytics ? (
             <>
@@ -1585,7 +1586,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                 <div className="overflow-x-auto">
                   <table className="min-w-[850px] w-full text-sm">
                     <thead className="text-xs text-brand-cream/45"><tr><th className="p-2 text-right">المحتوى</th><th className="p-2 text-right">المنصة</th><th className="p-2 text-right">تاريخ النشر</th><th className="p-2 text-right">مشاهدات</th><th className="p-2 text-right">إعجابات</th><th className="p-2 text-right">تعليقات</th><th className="p-2 text-right">مشاركات</th><th className="p-2 text-right">الرابط</th></tr></thead>
-                    <tbody className="divide-y divide-brand-gold/10">{socialAnalytics.posts.map(post => <tr key={`${post.id}-${post.platform}`}><td className="max-w-[240px] truncate p-2">{post.title}</td><td className="p-2">{post.platform === "youtube" ? "YouTube" : post.platform === "facebook_reels" ? "Facebook Reels" : "Facebook"}</td><td className="p-2 text-xs" dir="ltr">{new Date(post.publishedAt).toLocaleDateString("ar-EG")}</td><td className="p-2 tabular-nums">{post.views?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2 tabular-nums">{post.likes?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2 tabular-nums">{post.comments?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2 tabular-nums">{post.shares?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2">{post.url ? <a href={post.url} target="_blank" rel="noreferrer" className="text-brand-gold underline">فتح</a> : "—"}</td></tr>)}</tbody>
+                    <tbody className="divide-y divide-brand-gold/10">{socialAnalytics.posts.map(post => <tr key={`${post.id}-${post.platform}`}><td className="max-w-[240px] truncate p-2">{post.title}</td><td className="p-2">{post.platform === "youtube" ? "YouTube" : post.platform === "facebook_reels" ? "Facebook Reels" : "Facebook"}</td><td className="p-2 text-xs" dir="ltr">{formatAdminDate(post.publishedAt, { locale: "ar-EG" })}</td><td className="p-2 tabular-nums">{post.views?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2 tabular-nums">{post.likes?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2 tabular-nums">{post.comments?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2 tabular-nums">{post.shares?.toLocaleString("ar-EG") ?? "—"}</td><td className="p-2">{post.url ? <a href={post.url} target="_blank" rel="noreferrer" className="text-brand-gold underline">فتح</a> : "—"}</td></tr>)}</tbody>
                   </table>
                 </div>
                 {!socialAnalytics.posts.length && <p className="py-8 text-center text-sm text-brand-cream/45">لا توجد منشورات منشورة مسجلة بعد.</p>}
@@ -1879,7 +1880,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                       <h3 className="break-words font-bold text-brand-cream">{item.title}</h3>
                       <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-[11px] text-brand-cream/60">نُشر</span>
                     </div>
-                    <p className="mt-1 text-xs text-brand-cream/45">{item.content_type} · {new Date(item.published_at ?? item.created_at).toLocaleString("ar-EG")}</p>
+                    <p className="mt-1 text-xs text-brand-cream/45">{item.content_type} · {formatAdminDateTime(item.published_at ?? item.created_at, { locale: "ar-EG" })}</p>
                   </div>
                   <Button variant="outline" size="sm" disabled={busy} onClick={() => void load()}>تحديث</Button>
                 </div>
@@ -1905,7 +1906,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
                         {remoteId ? <p className="break-all font-mono text-[11px] text-brand-cream/40" dir="ltr">{remoteId}</p> : <p className="text-xs leading-5 text-amber-100/65">لا يوجد معرّف منشور محفوظ لهذا السجل؛ لا يمكن تنفيذ حذف آمن.</p>}
                         {deletion?.status === "failed" && typeof deletion.error === "string" && <p className="text-xs leading-5 text-red-300/80">{deletion.error}</p>}
                         {platform === "youtube" && !health.youtubeDeleteReady && <p className="text-xs leading-5 text-amber-200/80">حذف فيديو YouTube يحتاج إعادة ربط بالموافقة على صلاحية الحذف (youtube.force-ssl). حتى ذلك الحين لا يظهر زر حذف، لأن الطلب سيرفض.</p>}
-                        {deleted && typeof deletion.deletedAt === "string" && <p className="text-[11px] text-brand-cream/40">تاريخ الحذف: {new Date(deletion.deletedAt).toLocaleString("ar-EG")}</p>}
+                        {deleted && typeof deletion.deletedAt === "string" && <p className="text-[11px] text-brand-cream/40">تاريخ الحذف: {formatAdminDateTime(deletion.deletedAt, { locale: "ar-EG" })}</p>}
                         <div className="flex flex-wrap gap-2">
                           {href && !deleted && <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-lg border border-brand-gold/15 px-3 py-2 text-xs text-brand-gold underline underline-offset-2">فتح المنشور</a>}
                           <Button
@@ -1931,8 +1932,8 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           title={deleteTarget.title}
           dateText={
             deleteTarget.published_at
-              ? new Date(deleteTarget.published_at).toLocaleDateString("ar-EG")
-              : new Date(deleteTarget.created_at).toLocaleDateString("ar-EG")
+              ? formatAdminDate(deleteTarget.published_at, { locale: "ar-EG" })
+              : formatAdminDate(deleteTarget.created_at, { locale: "ar-EG" })
           }
           platformText={
             platformStateEntries(deleteTarget, facebookReelsDeferredUntil(deleteTarget))

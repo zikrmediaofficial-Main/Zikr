@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { formatAdminDate } from "@/features/admin/lib/format-date";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { updateUserRoleAuditedAction } from "@/features/admin/actions/users";
@@ -212,7 +213,7 @@ export function UsersTable({
                     </span>
                   </td>
                   <td className="px-4 py-3 text-sm text-brand-cream/70">
-                    {user.created_at ? new Date(user.created_at).toLocaleDateString("ar-EG-u-nu-latn") : "—"}
+                    {user.created_at ? formatAdminDate(user.created_at, { locale: "ar-EG-u-nu-latn" }) : "—"}
                   </td>
                   <td className="px-4 py-3">
                     {isSelf ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { CalendarClock, Check, Filter, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import type { ManagedContentItem, ScheduledContentItem } from "@/features/admin/
 import { formatLocalDateTimeInputValue, getLocalDateTimeOffsetMinutes, localDateTimeToUtcIso } from "@/features/admin/services/content-schedule";
 
 type Props = { content: ManagedContentItem[]; scheduled: ScheduledContentItem[]; scheduledAvailable?: boolean; canPublish: boolean; canDelete: boolean };
-const dateLabel = (value: string) => new Date(value).toLocaleString("ar-EG-u-nu-latn", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dateLabel = (value: string) => formatAdminDateTime(value, { locale: "ar-EG-u-nu-latn", ...({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) });
 
 export function ContentConsole({ content, scheduled, scheduledAvailable = true, canPublish, canDelete }: Props) {
   const [query, setQuery] = useState("");

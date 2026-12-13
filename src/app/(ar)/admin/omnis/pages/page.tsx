@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -108,7 +109,7 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
                 <ul className="space-y-2 text-sm">
                   {versions.map((v) => (
                     <li key={v.version} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-gold/10 bg-black/15 p-3">
-                      <span>نسخة {v.version} · {new Date(v.created_at).toLocaleString("ar-EG")} {selected.published_version === v.version ? "· منشورة" : ""}</span>
+                      <span>نسخة {v.version} · {formatAdminDateTime(v.created_at, { locale: "ar-EG" })} {selected.published_version === v.version ? "· منشورة" : ""}</span>
                       {selected.published_version !== v.version ? (
                         <form action={publishCustomPageVersionAction}>
                           <input type="hidden" name="id" value={selected.id} />

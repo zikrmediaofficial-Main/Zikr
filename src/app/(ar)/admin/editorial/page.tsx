@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -108,7 +109,7 @@ export default async function AdminEditorialPage({
                       <span className="text-amber-300">مطلوب قبل النشر</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-brand-cream/40">{new Date(row.updated_at).toLocaleString("ar-EG-u-nu-latn")}</td>
+                  <td className="px-4 py-3 text-xs text-brand-cream/40">{formatAdminDateTime(row.updated_at, { locale: "ar-EG-u-nu-latn" })}</td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       {STATUS.filter((next) => canTransitionReview(row.review_status, next)).map((next) => (

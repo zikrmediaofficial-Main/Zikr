@@ -1,33 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 // A date formatted with the runtime's own timezone renders one string on the server (UTC) and
 // another in the browser, and React reports a hydration mismatch (#418/#419). The admin formats
-// through one helper that pins the zone so both sides agree.
-const converted = [
-  "src/app/(ar)/admin/audit/page.tsx",
-  "src/app/(ar)/admin/reminders/page.tsx",
-  "src/app/(ar)/admin/release/page.tsx",
-  "src/app/(ar)/admin/audio/adhan/page.tsx",
-  "src/app/(ar)/admin/automation/page.tsx",
-  "src/app/(ar)/admin/video/page.tsx",
-];
+// through one helper that pins the zone, so both sides agree and the reader sees the project's
+// time. The scan is over the source, not a list, because a hand-kept list of files drifts.
+const roots = ["src/app/(ar)/admin", "src/features/admin"];
+const offenders = [];
+const walk = (dir) => {
+  for (const entry of readdirSync(dir)) {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) { walk(path); continue; }
+    if (!/\.tsx?$/.test(path)) continue;
+    if (path.includes("lib/format-date.ts")) continue;
+    const source = readFileSync(path, "utf8");
+    if (/new Date\([^)]*\)\.toLocale(Date|Time)?String\(/.test(source)) offenders.push(path);
+  }
+};
+for (const root of roots) walk(root);
+assert.deepEqual(offenders, [], "date formatted in the runtime's own zone: " + offenders.join(", "));
 
 test("the helper pins the project timezone", () => {
   const source = readFileSync("src/features/admin/lib/format-date.ts", "utf8");
   assert.match(source, /timeZone: ADMIN_TIME_ZONE/);
   assert.match(source, /Africa\/Cairo/);
 });
-
-for (const file of converted) {
-  test(`${file} formats dates through the helper`, () => {
-    const source = readFileSync(file, "utf8");
-    assert.match(source, /from "@\/features\/admin\/lib\/format-date"/, "imports the helper");
-    assert.doesNotMatch(
-      source,
-      /new Date\([^)]*\)\.toLocale(Date|Time)?String\(/,
-      "no date is formatted in the runtime's own zone",
-    );
-  });
-}

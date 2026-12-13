@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -51,7 +52,7 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
 
       {index.available ? (
         <div className="space-y-1">
-          <p className="text-[11px] text-ink-faint" dir="ltr">Branch: {index.branch} · Commit: {index.commitSha?.slice(0, 12)} · Indexed: {new Date(index.generatedAt).toLocaleString("en-GB")} · Showing up to 500 resources</p>
+          <p className="text-[11px] text-ink-faint" dir="ltr">Branch: {index.branch} · Commit: {index.commitSha?.slice(0, 12)} · Indexed: {formatAdminDateTime(index.generatedAt, { locale: "en-GB" })} · Showing up to 500 resources</p>
           <p className="text-[11px] text-brand-cream/45">
             خريطة الاستيراد: {index.importGraphAvailable
               ? `${index.importGraph?.files.length ?? 0} ملفًا و${index.importGraph?.edgeCount ?? 0} علاقة داخلية مؤكدة لنفس Commit`

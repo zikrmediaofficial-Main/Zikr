@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime, formatAdminTime } from "@/features/admin/lib/format-date";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -68,7 +69,7 @@ export default async function AdminOmnisPage() {
             <h2 className="text-xl font-bold text-brand-gold">الحالة التشغيلية الموحدة</h2>
             <p className="mt-1 text-xs leading-6 text-brand-cream/45">فحوص مباشرة من Supabase وGitHub والطوابير وحالة Vercel المنشورة في Commit Status؛ كل نتيجة تعرض مصدرها ووقت فحصها.</p>
           </div>
-          <p className="text-[11px] text-ink-faint" dir="ltr">Last probe: {new Date(moduleStatusSnapshot.checkedAt).toLocaleString("en-GB")}</p>
+          <p className="text-[11px] text-ink-faint" dir="ltr">Last probe: {formatAdminDateTime(moduleStatusSnapshot.checkedAt, { locale: "en-GB" })}</p>
         </div>
         {!moduleStatusSnapshot.available ? (
           <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-brand-cream/60">
@@ -91,7 +92,7 @@ export default async function AdminOmnisPage() {
                 <p className="break-words text-[10px] leading-4 text-brand-gold/55">{dependency.source ?? "المصدر غير متاح"}</p>
                 <div className="flex items-center justify-between gap-2 border-t border-brand-gold/10 pt-2 text-[10px] text-ink-faint">
                   <span>{dependency.freshness === "fresh" ? "فحص حديث" : dependency.freshness === "stale" ? "الفحص قديم" : "لم يتم الفحص"}</span>
-                  <span dir="ltr">{dependency.checkedAt ? new Date(dependency.checkedAt).toLocaleTimeString("en-GB") : "—"}</span>
+                  <span dir="ltr">{dependency.checkedAt ? formatAdminTime(dependency.checkedAt, { locale: "en-GB" }) : "—"}</span>
                 </div>
               </article>
             ))}
@@ -133,7 +134,7 @@ export default async function AdminOmnisPage() {
                     <span>المسؤول: {incident.owner}</span>
                     <span>الوحدات: {incident.affectedModules.map(getOmnisModuleLabel).join("، ")}</span>
                     <span>حداثة الفحص: {incident.freshness === "fresh" ? "حديث" : incident.freshness === "stale" ? "قديم" : "مفقود"}</span>
-                    {incident.checkedAt ? <span dir="ltr">{new Date(incident.checkedAt).toLocaleString("en-GB")}</span> : null}
+                    {incident.checkedAt ? <span dir="ltr">{formatAdminDateTime(incident.checkedAt, { locale: "en-GB" })}</span> : null}
                   </div>
                   {canManage && incident.lifecycleState !== "acknowledged" ? (
                     <form action={updateOmnisIncidentLifecycleAction} className="flex flex-wrap items-center gap-2 border-t border-brand-gold/10 pt-2">
@@ -173,7 +174,7 @@ export default async function AdminOmnisPage() {
                         <p className="text-xs font-semibold text-brand-cream/75">
                           {event.incidentKey} · {event.action === "acknowledged" ? "تم الإقرار والاستلام" : "تم الإغلاق بعد التعافي"}
                         </p>
-                        <p className="text-[10px] text-ink-faint" dir="ltr">{new Date(event.createdAt).toLocaleString("en-GB")}</p>
+                        <p className="text-[10px] text-ink-faint" dir="ltr">{formatAdminDateTime(event.createdAt, { locale: "en-GB" })}</p>
                         {event.note ? <p className="text-[11px] leading-5 text-brand-cream/45">{event.note}</p> : null}
                       </div>
                       {canManage && canResolve ? (
@@ -290,7 +291,7 @@ export default async function AdminOmnisPage() {
                 </div>
                 <p className="text-[11px] leading-5 text-brand-cream/45">{operational?.summary ?? "لا تتوفر قراءة تشغيلية لهذا المركز."}</p>
                 {operational?.checkedAt ? (
-                  <p className="text-[10px] text-brand-cream/25" dir="ltr">Last probe: {new Date(operational.checkedAt).toLocaleString("en-GB")}</p>
+                  <p className="text-[10px] text-brand-cream/25" dir="ltr">Last probe: {formatAdminDateTime(operational.checkedAt, { locale: "en-GB" })}</p>
                 ) : null}
                 {operationalDependencies.length ? (
                   <details className="pt-1">
@@ -402,7 +403,7 @@ export default async function AdminOmnisPage() {
             {snapshot.events.slice(0, 10).map((event) => (
               <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-gold/10 py-2 text-xs">
                 <span className="text-brand-cream/70">{event.task_key} · {STATE_LABELS[event.next_state] ?? event.next_state}</span>
-                <span className="text-ink-faint">{new Date(event.created_at).toLocaleString("ar-EG")}</span>
+                <span className="text-ink-faint">{formatAdminDateTime(event.created_at, { locale: "ar-EG" })}</span>
               </div>
             ))}
           </div>

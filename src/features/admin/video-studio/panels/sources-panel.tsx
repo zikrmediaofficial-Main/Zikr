@@ -1,4 +1,5 @@
 import { requireAdminPermission } from "@/features/admin/services/admin";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { SourceLogo } from "@/features/admin/video-sources/components/source-logo";
 
@@ -38,7 +39,7 @@ function safeEndpointLabel(value: string | null): string | null {
 
 function formatDate(value: string | null): string {
   if (!value || !Number.isFinite(Date.parse(value))) return "لم يتم الاختبار بعد";
-  return new Date(value).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" });
+  return formatAdminDateTime(value, { locale: "ar-EG", ...({ dateStyle: "medium", timeStyle: "short" }) });
 }
 
 function typeLabel(value: string): string {

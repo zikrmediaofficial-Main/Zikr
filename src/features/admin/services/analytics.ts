@@ -1,4 +1,5 @@
 import "server-only";
+import { formatAdminDate } from "@/features/admin/lib/format-date";
 
 import { partialSources } from "./analytics-completeness";
 import { unstable_cache } from "next/cache";
@@ -259,8 +260,8 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
       .map(([key, count]) => ({
         label:
           rangeDays <= 7
-            ? new Date(key).toLocaleDateString("ar-EG-u-nu-latn", { weekday: "short", timeZone: "UTC" })
-            : new Date(key).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: "UTC" }),
+            ? formatAdminDate(key, { locale: "ar-EG-u-nu-latn", ...({ weekday: "short", timeZone: "UTC" }) })
+            : formatAdminDate(key, { locale: "ar-EG-u-nu-latn", ...({ day: "numeric", month: "short", timeZone: "UTC" }) }),
         count,
       })),
     routeViews: [...routeMap.entries()]

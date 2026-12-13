@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -238,7 +239,7 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
                   <td className="py-2 text-brand-cream/60">{ageGroupLabels[item.age_group ?? ""] ?? item.age_group ?? "—"}</td>
                   <td className="py-2">{item.type !== "story" ? "—" : item.metadata?.age_appropriate === true ? <span className="text-emerald-300">معتمد للتوليد</span> : <span className="text-amber-300">غير معتمد للتوليد</span>}</td>
                   <td className="py-2">{item.published && item.is_active ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مخفي/مسودة</span>}</td>
-                  <td className="py-2 text-xs text-brand-cream/40">{item.updated_at ? new Date(item.updated_at).toLocaleString("ar-EG-u-nu-latn") : "—"}</td>
+                  <td className="py-2 text-xs text-brand-cream/40">{item.updated_at ? formatAdminDateTime(item.updated_at, { locale: "ar-EG-u-nu-latn" }) : "—"}</td>
                 </tr>
               ))}
             </tbody>

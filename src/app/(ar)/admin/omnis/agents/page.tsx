@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -61,7 +62,7 @@ export default async function OmnisAgentsPage({ searchParams }: { searchParams: 
         <ul className="space-y-3 text-sm">
           {proposals.map((p) => (
             <li key={p.id} className="space-y-2 rounded-xl border border-brand-gold/10 bg-black/15 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{p.title}</span><span className="text-xs text-brand-cream/50">{p.agent_key} · {p.status} · {new Date(p.created_at).toLocaleString("ar-EG")}</span></div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{p.title}</span><span className="text-xs text-brand-cream/50">{p.agent_key} · {p.status} · {formatAdminDateTime(p.created_at, { locale: "ar-EG" })}</span></div>
               <p className="font-mono text-xs text-brand-cream/50" dir="ltr">{p.target}</p>
               <pre className="max-h-48 overflow-auto rounded-lg bg-black/40 p-3 text-xs" dir="ltr">{p.diff}</pre>
               <form action={reviewProposalAction} className="flex flex-wrap gap-2">

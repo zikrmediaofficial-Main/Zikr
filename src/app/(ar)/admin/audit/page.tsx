@@ -128,7 +128,7 @@ export default async function AdminAuditPage({
               </span>
             ),
           },
-          { key: "outcome", header: "النتيجة", render: (row) => <span className={`font-semibold ${outcomeClass(row.outcome)}`}>{row.outcome}</span> },
+          { key: "outcome", header: "النتيجة", className: "min-w-[5rem]", render: (row) => <span className={`font-semibold ${outcomeClass(row.outcome)}`}>{row.outcome}</span> },
           {
             key: "request_id",
             header: "معرّف الطلب",

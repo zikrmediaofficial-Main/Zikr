@@ -1,4 +1,5 @@
 import { requireAdminPermission } from "@/features/admin/services/admin";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { type SiteSettingValue } from "@/features/site-content/services/site-content";
@@ -219,7 +220,7 @@ export default async function AndroidReleaseAdminPage() {
                   <h3 className="text-sm font-semibold text-brand-cream/80">{workflow.label}</h3>
                   <span className={`rounded-full border px-2 py-1 text-[10px] ${tone}`}>{state.label}</span>
                 </div>
-                {run?.createdAt ? <p className="text-[10px] text-ink-faint">{new Date(run.createdAt).toLocaleString("ar-EG-u-nu-latn")}</p> : null}
+                {run?.createdAt ? <p className="text-[10px] text-ink-faint">{formatAdminDateTime(run.createdAt, { locale: "ar-EG-u-nu-latn" })}</p> : null}
                 {run?.url ? <a href={run.url} target="_blank" rel="noreferrer" className="text-xs text-brand-gold underline">فتح سجل التشغيل</a> : null}
               </article>
             );
@@ -230,7 +231,7 @@ export default async function AndroidReleaseAdminPage() {
               <span className={`rounded-full border px-2 py-1 text-[10px] ${assetLinksStatus.tone === "success" ? "border-emerald-400/20 text-emerald-200" : assetLinksStatus.tone === "failure" ? "border-red-400/20 text-red-200" : "border-amber-400/20 text-amber-200"}`}>{assetLinksStatus.label}</span>
             </div>
             <p className="text-[11px] leading-5 text-brand-cream/45">{assetLinksStatus.detail}</p>
-            <p className="text-[10px] text-ink-faint">{new Date(assetLinksStatus.checkedAt).toLocaleString("ar-EG-u-nu-latn")}</p>
+            <p className="text-[10px] text-ink-faint">{formatAdminDateTime(assetLinksStatus.checkedAt, { locale: "ar-EG-u-nu-latn" })}</p>
             <a href={new URL("/.well-known/assetlinks.json", siteConfig.url).toString()} target="_blank" rel="noreferrer" className="text-xs text-brand-gold underline">فتح ملف Digital Asset Links</a>
           </article>
           <article className="space-y-2 rounded-xl border border-brand-gold/10 bg-black/15 p-4">
