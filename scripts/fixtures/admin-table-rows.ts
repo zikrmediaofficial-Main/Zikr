@@ -180,3 +180,37 @@ export const pinnedMessageRows = [
 export const contentPublishQueueRows = [
   { id: "q1", content_table: "articles", content_id: "ar2", scheduled_at: "2026-12-14T06:30:00.000Z", status: "queued", updated_at: "2026-12-12T19:00:00.000Z" },
 ];
+
+/**
+ * Admin notifications. Three rows so the screen shows a read row, an unread row with a link, and one
+ * with a long body that has to wrap: an empty list renders the empty state and measures nothing.
+ */
+export const notificationRows = [
+  {
+    id: "notification-1",
+    title: "تجاوز حد Supabase للتخزين",
+    body: "بلغ تخزين ملفات Supabase 98% من الحد المجاني. راجع البديل في صفحة ميزانية الخطط المجانية قبل أن يتوقف الرفع.",
+    type: "admin",
+    read: false,
+    metadata: { link: "/admin/free-tier" },
+    created_at: "2026-12-13T14:05:00.000Z",
+  },
+  {
+    id: "notification-2",
+    title: "فشل نشر فيديو على YouTube",
+    body: "رفض YouTube الرفع لأن الملف مكرر على القناة. المنشور نفسه نُشر على Facebook، فلا حاجة لإعادة المحاولة هناك.",
+    type: "publishing",
+    read: false,
+    metadata: { link: "/admin/social" },
+    created_at: "2026-12-13T09:40:00.000Z",
+  },
+  {
+    id: "notification-3",
+    title: "نسخة احتياطية مكتملة",
+    body: "اكتملت النسخة الاحتياطية اليومية لقاعدة البيانات ورفعت إلى التخزين البارد دون أخطاء.",
+    type: "system",
+    read: true,
+    metadata: null,
+    created_at: "2026-12-12T23:10:00.000Z",
+  },
+];
