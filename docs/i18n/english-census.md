@@ -127,3 +127,14 @@ So the sections that can be finished by writing English in the repository are th
 copy is chrome in code or records that live in `src/`: seerah (done), and the static routes.
 The content library needs its English written as content, reviewed as content, and landed
 where the site actually reads it.
+
+## Two blocks that already render English, so nobody localizes them twice
+
+`lib/content-topics.ts` (`CONTENT_TOPICS`) and `lib/navigation/catalog.ts` (`SITE_CATALOG`)
+carry Arabic labels and already render English on `/en` through a translation layer. They
+look like every other Arabic block at module scope and they are not: the work there is
+already done, and doing it again would produce a second source of truth for the same label.
+
+The same trap in the other direction: a bilingual block shaped as `{ ar: {...}, en: {...} }`
+looks like Arabic-only to any check that counts `en:` per line. `/platform` is that shape
+and is fully bilingual. Judge these by reading the block, not by counting keys.
