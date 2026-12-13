@@ -45,6 +45,18 @@ which is why CI is green while a clean local tree is not.
 node scripts/generate-db-inventory.mjs
 ```
 
+### Open the dev server at localhost, not 127.0.0.1
+
+Next blocks its own dev resources across origins, so a page loaded from
+`http://127.0.0.1:3000` serves its server HTML but never hydrates: the nav
+renders, client components stay empty, and a page that waits on data sits on its
+loading text indefinitely with nothing in the console. On 13 December 2026 this
+cost two separate lanes an evening of measuring a page that was working.
+
+If a page looks dead in development, check the hostname before the code. To
+allow another host deliberately, add it to `allowedDevOrigins` in
+`next.config.ts` and restart the server.
+
 Useful verification commands:
 
 ```bash
