@@ -255,8 +255,11 @@ export const adhanRows = [
 /**
  * القراء: قائمة فيها القارئ الإنتاجي، وقارئ بلا اسم، وقارئ بلا رمز.
  *
- * The branches this exists to render: the production reciter highlighted by code, a row with no
- * name_ar (falls back to the code), and a row with neither (falls back to قارئ and an em dash).
+ * The branches this exists to render: the production reciter highlighted by code, and two rows with
+ * no name_ar (the code becomes the title and the card says بدون اسم عربي underneath). The last row
+ * keeps a code and loses the name, which is the shape a real catalogue can be in. A reciter with no
+ * code at all is deliberately not fixtured: the video factory addresses reciters by code, so that row
+ * cannot exist in the catalogue, and the fallback for it is defensive rather than a state to measure.
  */
 export const quranReciterRows = [
   { id: "reciter-1", code: "alafasy", name_ar: "مشاري العفاسي" },
@@ -265,5 +268,6 @@ export const quranReciterRows = [
   { id: "reciter-4", code: "minshawi", name_ar: "محمد صديق المنشاوي" },
   { id: "reciter-5", code: "sudais", name_ar: "عبد الرحمن السديس" },
   { id: "reciter-6", code: "shuraym", name_ar: null },
-  { id: "reciter-7", code: null, name_ar: null },
+  { id: "reciter-7", code: "misc", name_ar: null },
+  { id: "reciter-8", code: "maher", name_ar: "ماهر المعيقلي" },
 ];

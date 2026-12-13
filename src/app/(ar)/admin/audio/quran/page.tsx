@@ -63,8 +63,14 @@ export default async function AudioQuranPage() {
           {reciters.slice(0, 60).map((reciter) => (
             <div key={reciter.id} className={`rounded-xl border p-3 ${reciter.code === defaultReciterCode ? "ring-1 ring-brand-gold/30" : "border-brand-gold/8 bg-black/10"}`}>
               <p className="font-semibold text-brand-cream/80">{reciter.name_ar || reciter.code || "قارئ"}</p>
-              {/* A reciter with no Arabic name already shows the code as its title; printing it twice says nothing. */}
-              {reciter.name_ar ? <p className="mt-1 text-xs text-ink-faint" dir="ltr">{reciter.code || "—"}</p> : null}
+              {/* A reciter with no Arabic name shows its code as the title, so the line underneath says what is
+                  missing rather than repeating the code. A card that only carries a code leaves the reader to
+                  guess whether the name is absent or failed to load. */}
+              {reciter.name_ar ? (
+                <p className="mt-1 text-xs text-ink-faint" dir="ltr">{reciter.code || "—"}</p>
+              ) : (
+                <p className="mt-1 text-xs text-ink-faint">بدون اسم عربي</p>
+              )}
             </div>
           ))}
         </div>
