@@ -108,10 +108,8 @@ jobs:
     if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env:
-      # The canonical hostname challenges scripted clients, so every request the
-      # checks make to it carries the header the zone's custom ruleset skips on.
-      ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+    # No job-level env: a secret at this level reaches every step in the job, including the
+    # ones that never make a request. ZIKR_CI_SMOKE_TOKEN is set on the steps that do.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -394,6 +392,8 @@ jobs:
 
       - name: Deploy the admin worker
         env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -484,6 +484,8 @@ jobs:
       # «غير متاح» and the settings page threw. This calls the probe that reads one real row
       # and requires a 200. The body is a boolean and a code, so printing it leaks nothing.
       - name: Prove the admin Worker can read its data
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
@@ -698,6 +700,8 @@ jobs:
       # deploy. The commit is stamped onto the Worker and then read back from the
       # Worker's own health route; a mismatch fails the job.
       - name: Assert the public worker serves this commit
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

@@ -27,10 +27,6 @@ jobs:
   baseline:
     name: Measure the live site
     runs-on: ubuntu-latest
-    env:
-      # The canonical hostname challenges scripted clients, so every request the
-      # check makes to it carries the header the zone's custom ruleset skips on.
-      ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
     # Measured on 2026-12-11: the sweep costs about 33 seconds a page at 8000px, and the
     # full set is 78 pages, so forty minutes was not enough for the job that must succeed
     # unattended every night.
@@ -81,6 +77,11 @@ jobs:
       - name: Sweep the live site
         continue-on-error: true
         env:
+          # The canonical hostname challenges scripted clients, so every request the sweep
+          # makes to it carries the header the zone's custom ruleset skips on. Scoped to this
+          # step rather than the job: a workflow- or job-level env hands the secret to every
+          # step, including the ones that never make a request.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
           SWEEP_JSON_OUT: /tmp/contrast-live.json
           SWEEP_EMIT_ALL: "1"

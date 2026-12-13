@@ -20,10 +20,6 @@ jobs:
   freshness:
     name: Published pages against their rows
     runs-on: ubuntu-latest
-    env:
-      # The canonical hostname challenges scripted clients, so every request the
-      # check makes to it carries the header the zone's custom ruleset skips on.
-      ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -32,6 +28,10 @@ jobs:
           node-version: "22"
       - name: Compare every published page with its source row
         env:
+          # The canonical hostname challenges scripted clients, so the request this check
+          # makes to it carries the header the zone's custom ruleset skips on. Scoped to this
+          # step: a job-level env would hand the secret to every step in the job.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           STATIC_BASE_URL: https://zikrmediaofficial.dpdns.org
