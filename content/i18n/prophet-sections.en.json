@@ -1,0 +1,9 @@
+{
+  "comment": "English framing for the prophet_sections rows. The 'quranText' block applies to every section whose section_type is 'stories': those 25 rows hold the Quranic passages of the story in Arabic, and their English used to say 'This section is an original editorial summary for educational use', which claims the Quran as our summary. One framing for all 25, applied by scripts/i18n/apply-prophet-section-framing-en.mjs.",
+  "version": 1,
+  "quranText": {
+    "titleEn": "The Quranic text of this story",
+    "contentEn": "This section holds the Quranic passages of this story in Arabic, with the surah and ayah references shown beside each passage. The Arabic is the revealed text; the English around it is ours. Nothing here paraphrases or replaces revelation.",
+    "expectedTitleAr": "النص القرآني الكامل للقصة ومواضعها"
+  }
+}
