@@ -8,6 +8,14 @@ import SourcesPanel from "@/features/admin/video-studio/panels/sources-panel";
 import VisualsPanel from "@/features/admin/video-studio/panels/visuals-panel";
 import VoicesPanel from "@/features/admin/video-studio/panels/voices-panel";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
+import LaylProgramPanel from "@/features/admin/video-studio/components/layl-program-panel";
+import ProphetsPanel from "@/features/admin/video-studio/components/prophets-panel";
+import {
+  HadyGenerator,
+  KidsGenerator,
+  PromoGenerator,
+  ProphetGenerator,
+} from "@/features/admin/video-studio/components/advanced-video-generators";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 
 export const dynamic = "force-dynamic";
@@ -66,6 +74,16 @@ export default async function AdminVideoStudioPage({
             ),
           },
           { id: "assets", label: "الأصول والحقوق", content: <AssetsPanel /> },
+          // The five families used to sit in a collapsed disclosure at the bottom
+          // of the create panel, labelled as not part of the six steps. They are
+          // peers now: each one is a generator that makes a real film, so it gets
+          // a place beside the panels rather than a footnote under the form.
+          { id: "layl", label: "ليل", content: <LaylProgramPanel /> },
+          { id: "hady", label: "هادي", content: <HadyGenerator /> },
+          { id: "prophets", label: "قصص الأنبياء", content: <ProphetsPanel /> },
+          { id: "prophets-clay", label: "قصص الأنبياء بالصلصال", content: <ProphetGenerator /> },
+          { id: "kids", label: "قصص الأطفال", content: <KidsGenerator /> },
+          { id: "promos", label: "الحملات", content: <PromoGenerator /> },
         ]}
       />
     </Container>

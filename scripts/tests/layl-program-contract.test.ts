@@ -139,12 +139,29 @@ assert.ok(mascot.includes('id="layl-character"'), "the program mascot must be th
 assert.ok(mascot.includes("../../icons/icon-512.png"), "the only explicit watermark source must be the original ZIKR app icon");
 
 const panel = readFileSync("src/features/admin/video-studio/components/layl-program-panel.tsx", "utf8");
-const studio = readFileSync("src/features/admin/video-studio/components/admin-video-studio-client.tsx", "utf8");
+// The families are peers of the other studio panels now, so Layl is mounted by the
+// studio page's tab row rather than inside the create form. The contract follows the
+// mount: it must be a tab in that row, not a footnote under the six steps.
+const studio = readFileSync("src/app/(ar)/admin/video/studio/page.tsx", "utf8");
 assert.ok(panel.includes("/api/admin/videos/create"), "Layl must submit into the existing production queue");
 assert.ok(panel.includes("/api/admin/video-generation"), "Layl must read its actual production queue");
 assert.ok(panel.includes("/video/templates/layl.svg"), "the admin panel must preview the actual Layl cartoon presenter");
 assert.ok(panel.includes("visualBackground: activeEpisode.visualBackground"), "the admin panel must send the selected episode's visual background");
 assert.ok(studio.includes("<LaylProgramPanel />"), "the Layl program panel must be mounted in the site/mobile admin studio");
+assert.ok(studio.includes('label: "ليل"'), "Layl must be a tab in the studio panel row, not a collapsed section");
+for (const [label, component] of [
+  ["هادي", "<HadyGenerator />"],
+  ["قصص الأنبياء", "<ProphetsPanel />"],
+  ["قصص الأنبياء بالصلصال", "<ProphetGenerator />"],
+  ["قصص الأطفال", "<KidsGenerator />"],
+  ["الحملات", "<PromoGenerator />"],
+] as const) {
+  assert.ok(studio.includes(`label: "${label}"`), `the ${label} family must be a tab in the studio panel row`);
+  assert.ok(studio.includes(component), `the ${label} tab must render its generator`);
+}
+// And the create panel must no longer disown them in a collapsed disclosure.
+const client = readFileSync("src/features/admin/video-studio/components/admin-video-studio-client.tsx", "utf8");
+assert.ok(!client.includes("لا تدخل في الخطوات الست"), "the studio must not label the families as outside the six steps");
 // The panel paints its own navy surface inside #main-content, which maps every
 // cream-on-dark utility to dark ink. Measured on the owner's phone: the intro
 // paragraph and the four chips were invisible, and the episode titles read as dark
