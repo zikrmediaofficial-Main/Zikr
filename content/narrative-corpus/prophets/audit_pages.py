@@ -93,6 +93,20 @@ def exception_for(slug, order, q):
     return None
 
 
+# Fixture: quotations read by eye against the printed page and confirmed verbatim.
+# If any of these is not found on its page, the check is wrong and it says so instead of
+# reporting a number. Each entry is (shamela index, span as it appears in the corpus,
+# where it was read).
+FIXTURE = [
+    (377, 'قَالَ ابْن إِسْحَق: كَانَ رَجُلًا مِنَ الرُّومِ',
+     'ayyub 1, read on ص٣٦٠'),
+    (377, 'وَحَكَى ابْنُ عَسَاكِرَ أَنَّ أُمَّهُ بِنْتُ لُوطٍ عَلَيْهِ السَّلَامُ',
+     'ayyub 1, read on ص٣٦٠'),
+    (444, 'وَأخي هرون هُوَ أَفْصَحُ مِنِّي لِسَانًا',
+     'harun 3, read on ص٣٠'),
+]
+
+
 def main(index_path, corpus_dir, vocalised_path=None):
     raw = json.load(open(index_path, encoding='utf-8'))
     # Three folds, same as the Quran check: strip the dagger alef, read it as an alef, or
@@ -112,6 +126,20 @@ def main(index_path, corpus_dir, vocalised_path=None):
     if vocalised_path and os.path.exists(vocalised_path):
         for k, v in json.load(open(vocalised_path, encoding='utf-8')).items():
             vocal[int(k)] = letters(v)
+
+    bad_fixtures = []
+    for page, span, where in FIXTURE:
+        q = letters(span)
+        if not any(q in pf[f] for pf in [pages_f.get(page, {})] for f in ('strip', 'map')) \
+                and q.replace('ا', '') not in pages_f.get(page, {}).get('alef', ''):
+            bad_fixtures.append((page, where, span[:40]))
+    print('fixture: %d quotations read against the printed page, %d failing'
+          % (len(FIXTURE), len(bad_fixtures)))
+    for b in bad_fixtures:
+        print('    FIXTURE FAIL', b)
+    if bad_fixtures:
+        print('check is wrong: a quotation read verbatim on its page is not found. stopping.')
+        return 2
 
     failures = 0
     unvocalised = 0
