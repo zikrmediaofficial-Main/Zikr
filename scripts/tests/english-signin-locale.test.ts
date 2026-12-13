@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hasEnglishMirror, localizePath } from "../../src/lib/i18n/paths";
+import { hasEnglishMirror, localizeHref, localizePath } from "../../src/lib/i18n/paths";
 import { loginHrefFor } from "../../src/lib/auth/login-path";
 
 // An English reader clicking Sign in must stay in the English tree. /en/auth/login exists and
@@ -20,10 +20,13 @@ assert.equal(hasEnglishMirror("/en/quran"), true, "ordinary routes keep their mi
 // LocaleLink keeps the prefix only when hasEnglishMirror says so; this is the exact call it
 // makes for the sign-in href on an English page.
 assert.equal(
-  localizePath("/en/auth/login?next=%2Fen", "en"),
+  localizeHref("/en/auth/login?next=%2Fen", "en"),
   "/en/auth/login?next=%2Fen",
-  "the prefixed login link must survive localisation",
+  "the prefixed login link must survive localisation with its query",
 );
+// localizePath stays the canonical helper: it drops the query and the hash on purpose, and
+// scripts/tests/en-locale-paths.test.ts pins that.
+assert.equal(localizePath("/en/auth/login?next=%2Fen", "en"), "/en/auth/login");
 
 // And the href the nav builds carries the prefix and the return path.
 assert.equal(loginHrefFor("/en", "en"), "/en/auth/login?next=%2Fen");
@@ -62,7 +65,7 @@ assert.ok(
   !topics.includes('`/en${route.href}`'),
   "topics must not hand-build the English prefix; LocaleLink adds it",
 );
-assert.equal(localizePath("/quran", "en"), "/en/quran");
-assert.equal(localizePath("/quran", "ar"), "/quran");
+assert.equal(localizeHref("/quran", "en"), "/en/quran");
+assert.equal(localizeHref("/quran", "ar"), "/quran");
 
 console.log("english-signin-locale tests passed");

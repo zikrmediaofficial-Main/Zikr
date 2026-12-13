@@ -82,18 +82,26 @@ export function hasEnglishMirror(pathname: string | null | undefined): boolean {
 
 /** Build the path for a locale from any equivalent path in either tree. */
 export function localizePath(pathname: string | null | undefined, locale: Locale): string {
+  const base = stripLocalePrefix(pathname);
+  if (locale === "en") return base === "/" ? ENGLISH_PREFIX : `${ENGLISH_PREFIX}${base}`;
+  return base;
+}
+
+/**
+ * localizePath for a link a reader will follow, where the query and the hash are part of where
+ * the link goes.
+ *
+ * localizePath is for canonical output and drops both on purpose. Using it for navigation lost
+ * them: /auth/login?next=/en came back as /auth/login, so nobody was returned to the page they
+ * signed in from, /hadith/<slug>?page=2 came back as /hadith/<slug> so next and previous both
+ * landed on page one, and /quran/2?ayah=2:153 opened the surah at its start. Every one of those
+ * was a link, not a canonical tag.
+ */
+export function localizeHref(pathname: string | null | undefined, locale: Locale): string {
   const raw = pathname ?? "/";
-  // The query and hash are not part of the locale decision and must not be dropped by it.
-  // They used to be: normalizePathname cuts at ? and #, so localising /auth/login?next=/en
-  // returned /auth/login and the reader was sent to the login page with nowhere to come back
-  // to. Every sign-in link in the product carried a next= that never survived the link.
   const cut = raw.search(/[?#]/);
   const suffix = cut === -1 ? "" : raw.slice(cut);
-  const base = stripLocalePrefix(raw);
-  if (locale === "en") {
-    return `${base === "/" ? ENGLISH_PREFIX : `${ENGLISH_PREFIX}${base}`}${suffix}`;
-  }
-  return `${base}${suffix}`;
+  return `${localizePath(raw, locale)}${suffix}`;
 }
 
 /**
