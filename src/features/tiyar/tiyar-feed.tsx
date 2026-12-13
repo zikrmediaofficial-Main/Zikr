@@ -24,6 +24,18 @@ export function TiyarFeed({
   const bodyLang = (item: FeedItem) => (locale === "en" && item.textEn ? "en" : "ar");
   const titleOf = (item: FeedItem) => (locale === "en" && item.titleEn ? item.titleEn : item.title);
   const sourceOf = (item: FeedItem) => (locale === "en" && item.sourceEn ? item.sourceEn : item.source);
+  /**
+   * How much frame the text should take. A short verse at reading size floats in
+   * two voids on a full-screen card, and a long record at display size overflows it,
+   * so the size follows the text length instead of the card kind. Diacritics are
+   * stripped before counting: they inflate Arabic length without taking up width.
+   */
+  const scaleOf = (item: FeedItem) => {
+    const letters = (bodyOf(item) ?? "").replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g, "").length;
+    if (letters <= 45) return "card__script--short";
+    if (letters <= 110) return "card__script--mid";
+    return "";
+  };
   const [family, setFamily] = useState<FeedFamily | "all">("all");
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -168,7 +180,12 @@ export function TiyarFeed({
                 "card",
                 `card--${item.kind}`,
                 item.kind === "hadith" && item.isnadKept ? "card--hadith-chain" : "",
-                item.kind === "story" || item.kind === "battle" ? "card--scene" : "",
+                item.kind === "story" ||
+                item.kind === "battle" ||
+                item.kind === "seerah" ||
+                item.kind === "prophet"
+                  ? "card--scene"
+                  : "",
               ]
                 .filter(Boolean)
                 .join(" ")}
@@ -300,7 +317,7 @@ export function TiyarFeed({
                   </div>
                 ) : item.kind === "recitation" ? (
                   <div>
-                    <p className="card__script" lang="ar">
+                    <p className={`card__script ${scaleOf(item)}`} lang="ar">
                       {item.text}
                     </p>
                     {focused && (
@@ -329,7 +346,7 @@ export function TiyarFeed({
                     )}
                   </div>
                 ) : (
-                  <p className="card__script" lang={bodyLang(item)}>
+                  <p className={`card__script ${scaleOf(item)}`} lang={bodyLang(item)}>
                     {bodyOf(item)}
                   </p>
                 )}
