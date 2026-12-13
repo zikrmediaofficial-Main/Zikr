@@ -389,7 +389,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
           </div>
         </div>
       )}
-      <div id="kids-world-game-frame" className="relative min-w-0 overflow-hidden rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold">
+      <div id="kids-world-game-frame" className="relative min-w-0 overflow-clip rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold">
         {!hasStarted ? null : (
           <>
             <WorldGameStage

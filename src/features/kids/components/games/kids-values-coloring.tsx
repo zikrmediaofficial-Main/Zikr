@@ -58,6 +58,22 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
   const [active, setActive] = useState<string | null>(null);
   const [actionSteps, setActionSteps] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-a-scene-and-complete-it"));
+
+  // The chain is the one thing on this screen that has to stay legible while a child
+  // scrolls the deeds, and the shell aligns the stage by its bottom on a phone, which
+  // puts the chain header above the viewport at 667 px of height. Sticking it under the
+  // site header keeps the label and the order visible at any height, without asking the
+  // shell to align by the top and cut the deed cards instead.
+  const [stickyTop, setStickyTop] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const header = document.querySelector("header");
+      setStickyTop(header instanceof HTMLElement ? Math.round(header.getBoundingClientRect().height) : 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
   const advancingRef = useRef(false);
   const runTotalsRef = useRef(createGameRunTotals());
   const levelResetPendingRef = useRef(false);
@@ -131,7 +147,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-amber-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.difficulty"), value: difficultyLabel(difficulty, isEnglish), tone: "text-sky-200" },
       ]} /></div>
-      <div className="relative z-20 mx-4 mt-4 rounded-2xl border border-white/10 bg-black/25 px-3 py-3 sm:mx-6">
+      <div className="mx-4 mt-4 rounded-2xl border border-white/10 bg-[#09272b]/95 px-3 py-3 backdrop-blur-md sm:mx-6" style={{ position: "sticky", top: stickyTop, zIndex: 30 }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[11px] font-black tracking-[0.14em] text-brand-gold/85">{isEnglish ? "TODAY'S CHAIN" : "سلسلة اليوم"}</p>
           <p className="text-[11px] text-brand-cream/45">{isEnglish ? "Each deed opens the next" : "كل عمل يفتح ما بعده"}</p>
@@ -158,7 +174,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
             const locked = index > done.length;
             return <div key={deed.id} className={["rounded-[1.7rem] border p-4 transition", doneAlready ? "border-brand-emerald/30 bg-brand-emerald/10 opacity-65" : locked ? "border-white/[0.06] bg-black/10 opacity-45" : isActive ? "border-brand-gold/60 bg-brand-gold/10 -translate-y-1" : "border-white/10 bg-black/20 hover:border-brand-cream/20"].join(" ")}>
               <button type="button" disabled={paused || doneAlready || locked} onClick={() => setActive(isActive ? null : deed.id)} className={"w-full " + (isEnglish ? "text-left" : "text-right")}>
-                <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-sm text-brand-cream/60">{locked ? (isEnglish ? "Opens after the step before" : "يفتح بعد ما قبله") : isEnglish ? "Scene " + (index + 1) : "مشهد " + formatGameNumber(index + 1)}</span></div>
+                <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-sm text-brand-cream/60">{locked ? (isEnglish ? "Opens after the step before" : "يفتح بعد ما قبله") : isEnglish ? "Scene " + (index + 1) : "مشهد " + formatGameNumber(index + 1, isEnglish ? "en" : "ar")}</span></div>
                 <h4 className="mt-4 text-lg font-black text-brand-cream">{isEnglish ? deed.titleEn : deed.title}</h4><p className="mt-2 text-sm leading-7 text-brand-cream/60">{isEnglish ? deed.descriptionEn : deed.description}</p>
               </button>
               {isActive && !doneAlready && <div className="mt-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/[0.05] p-3">
