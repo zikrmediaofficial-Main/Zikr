@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { asWrittenRecord } from "../../src/features/social/services/written-content";
+import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArticle } from "../../src/features/social/services/written-content";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { getFacebookPageConnectionHealth } from "../../src/features/social/services/facebook-credentials";
 import { writtenPostTargetPlatforms, buildWrittenArticleBackfillCreatedAtFilter, buildWrittenBackfillQueuePayload, countUniqueWrittenContentReservations, buildWrittenPost, buildWrittenSocialQueuePayload, chooseWrittenSourceKind, shouldBackfillKidsWrittenPost, scheduleKidsBackfillWithinUtcDay, containsKidsPersonalDataSolicitation, createWrittenAutomationKey, createWrittenSocialAutomationKey, isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isKidsWrittenSourceReservation, isSafeWrittenBackfillSource, normalizeWrittenCategory, validateWrittenArticleBody, validateWrittenPostDraft, type CurrentKidsStory, type WrittenContentSource, type WrittenPostDraft } from "../../src/features/social/services/written-content";
@@ -114,15 +114,20 @@ async function loadSources(includeKids = false):Promise<WrittenContentSource[]>{
   if(!title||!text||!slug||metadata.age_appropriate!==true)continue;
   out.push({kind:"kids_story",id:String(x.id),title,sourceText:text.slice(0,6000),reference:"قصة أطفال منشورة ومعتمدة في عالم ZIKR للأطفال",publicPath:"/kids/"+slug,categoryLabel:"قصص الأطفال",sourceVerified:true,quoteRequired:false,ageGroup});
  }
- for(const x of articles){
-  const metadata=x.metadata&&typeof x.metadata==="object"&&!Array.isArray(x.metadata)?x.metadata as Row:{};
-  if(metadata.automation==="written-content-v2"||isKidsWrittenSourceReservation(metadata))continue;
-  const title=str(x.title_ar)||str(x.title);
-  const text=str(x.content_ar)||str(x.summary_ar)||str(x.content)||str(x.summary);
-  if(!title||!text)continue;
-  out.push({kind:"knowledge",id:String(x.id),title,sourceText:text.slice(0,6000),reference:x.author?"مقال منشور في ZIKR — الكاتب: "+str(x.author):"مقال منشور ومعتمد في ZIKR",publicPath:"/articles/"+str(x.slug),categoryLabel:"معلومة ومعرفة",sourceVerified:true,quoteRequired:false});
- }
- return out;
+ // A published site article is never a source for another site article. Feeding the site's own
+ // pages back in produced near-copies of them: one generated article carried the same title as a
+ // published one, and two more reproduced the opening of the article they were generated from.
+ // The articles read above are the duplicate corpus instead, so a candidate whose title or
+ // opening already exists on the site is dropped before the model is asked to write anything.
+ const publishedArticles: PublishedWrittenArticle[] = articles
+  .filter((x) => x.published === true)
+  .map((x) => ({
+   id: String(x.id),
+   title: str(x.title_ar) || str(x.title),
+   body: str(x.content_ar) || str(x.content) || str(x.summary_ar) || str(x.summary),
+  }))
+  .filter((article) => Boolean(article.title && article.body));
+ return out.filter((source) => !findPublishedWrittenOverlap(source, publishedArticles));
 }
 const WRITTEN_CONTENT_SYSTEM_INSTRUCTION = [
   "أنت محرر محتوى عربي لمنصة إسلامية موثوقة اسمها ZIKR.",

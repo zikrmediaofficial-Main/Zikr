@@ -9,7 +9,10 @@ const studio = readFileSync(
   "utf8"
 );
 
-assert.ok(studio.includes("const DAILY_SHORT_VIDEO_CAP = 3"));
+// The studio's cap is the shared daily target now, not a studio-local number, so
+// the contract binds it to the one source of truth instead of to a literal.
+assert.ok(studio.includes("const DAILY_SHORT_VIDEO_CAP = MAX_VIDEO_DAILY_TARGET"));
+assert.ok(studio.includes('from "@/features/videos/config/daily-target"'));
 assert.ok(studio.includes("if (plans.length >= DAILY_SHORT_VIDEO_CAP) break"));
 assert.ok(studio.includes("data.sources[0] as Source | undefined"));
 assert.ok(

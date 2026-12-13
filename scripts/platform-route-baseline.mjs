@@ -1,5 +1,6 @@
 // Deliberately maintained when canonical platform route files are added or retired.
-// 245 pages = the 158 Arabic-tree routes plus their 84 generated English mirrors under /en.
+// 246 pages = the Arabic tree plus its generated English mirrors under /en; the count rose
+// by one when /access-unavailable gained its /en mirror.
 // The one added is /en/auth/login: the English sign-in route the language switcher links to.
 // The two added are /seerah and /seerah/[slug] with their English mirrors.
 // The two added are the shared section landing, /sections/[group] and its English mirror.
@@ -7,13 +8,23 @@
 // The two added are /about/founder and its English mirror, the founder page inside the
 // platform section.
 // Both route discovery and project-integrity checks import this single source of truth.
-export const EXPECTED_PLATFORM_PAGES = 247;
+// The taxonomy moves consolidate two page entries; the founder pages remain.
+
+// Six admin video pages became panels on /admin/video/studio, so the page count drops by six,
+// and /access-unavailable's English mirror adds one back. public/manus-routes.json is
+// generated: run scripts/generate-manus-routes.mjs whenever a page is added, moved or retired,
+// then move this number with it. The two are compared against a discovery that counts for
+// itself, so a hand-added route shows up as a red gate, not a warning.
+// Two retired: /quran/[surah] and its English mirror. The route is gone because
+// public/_redirects answers /quran/{surah} at the asset layer before the Worker runs, so the
+// page could never execute.
+export const EXPECTED_PLATFORM_PAGES = 238;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
 // /api/admin/video/look-defaults, audio-defaults, publish-defaults and
 // automation-defaults, each GET and POST, all guarded by video.manage.
-export const EXPECTED_PLATFORM_APIS = 95;
+export const EXPECTED_PLATFORM_APIS = 97;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

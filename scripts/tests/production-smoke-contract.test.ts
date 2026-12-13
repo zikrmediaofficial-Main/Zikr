@@ -6,7 +6,7 @@ const supabaseProductionGate = readFileSync("scripts/verify-supabase-production.
 const deploymentReady = readFileSync("scripts/verify-cloudflare-deployment-ready.mjs", "utf8");
 const releaseWorkflow = readFileSync(".github/workflows/release-finalization.yml", "utf8");
 const articleService = readFileSync("src/features/articles/services/articles.ts", "utf8");
-const articlePage = readFileSync("src/app/(ar)/articles/[slug]/page.tsx", "utf8");
+const articlePage = readFileSync("src/app/(ar)/library/[slug]/page.tsx", "utf8");
 const duaService = readFileSync("src/features/dua/services/dua.ts", "utf8");
 const duaPage = readFileSync("src/app/(ar)/dua/[slug]/page.tsx", "utf8");
 const duaLayout = readFileSync("src/app/(ar)/dua/[slug]/layout.tsx", "utf8");
@@ -24,7 +24,7 @@ const requiredContracts = [
   ["The Arabic loading shell must not count as completed content", "جاري تحميل المحتوى القرآني"],
   ["Rendered body content must be validated separately", "check.expectedContent && !check.expectedContent.test(extractText(body))"],
   ["A short published dua gets a detail-page production smoke check", 'path: "/dua/zikr-dua-expansion-14"'],
-  ["Published article detail fallback is covered by production smoke", 'path: "/articles/how-to-read-hadith-carefully"'],
+  ["Published article detail fallback is covered by production smoke", 'path: "/library/how-to-read-hadith-carefully"'],
 ];
 
 for (const [description, token] of requiredContracts) {
@@ -139,8 +139,8 @@ assert.ok(
 assert.ok(
   postdeploySmoke.includes("EXPECTED_REDIRECTS") &&
     postdeploySmoke.includes('"/quran/2": "/mushaf/2"') &&
-    postdeploySmoke.includes("lastStatus !== 308"),
-  "the signed-out sweep must assert the deliberate /quran/{surah} permanent redirect instead of failing on it",
+    postdeploySmoke.includes("lastStatus !== 307"),
+  "the signed-out sweep must assert the deliberate /quran/{surah} redirect instead of failing on it",
 );
 assert.ok(
   postdeploySmoke.includes("redirects to ${expectedRedirect}, which answered") &&

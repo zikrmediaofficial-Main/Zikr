@@ -34,14 +34,16 @@ const utilityLinks = [
   { href: "/terms", ar: "الشروط والأحكام", en: "Terms", icon: "ClipboardList" },
 ];
 
-// The plan's bottom bar: five paths into the seven sections, in reading order.
-// Each tab opens its section page; "group" lets the tab stay lit on any page inside it.
+// The bottom bar: three daily acts, Kids, and a way into everything else.
+// It used to carry five of the seven sections, which left "اعرف" and "اسمع"
+// with no slot at all; the fifth slot is the full menu now, so no section is
+// silently missing from the bar. Kids keeps its slot because a parent needs it
+// in one tap; "أدواتي" and "اسمع" are one tap away in the menu.
 const bottomLinks = [
   { href: "/sections/read", group: "read", ar: "اقرأ", en: "Read", icon: "BookOpen" },
   { href: "/sections/remember", group: "remember", ar: "اذكر", en: "Remember", icon: "MoonStar" },
   { href: "/sections/worship", group: "worship", ar: "اعبد", en: "Worship", icon: "Clock3" },
   { href: "/kids", group: "kids", ar: "الأطفال", en: "Kids", icon: "Sparkle" },
-  { href: "/sections/mine", group: "mine", ar: "أدواتي", en: "My tools", icon: "Settings2" },
 ];
 
 function isCurrentPath(pathname: string, href: string) {
@@ -55,6 +57,31 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const [menuQuery, setMenuQuery] = useState("");
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+
+  // The tab bar publishes its own height on the root, so anything that has to sit above it reads
+  // one number instead of searching the DOM for a sibling that may not have mounted yet. The
+  // install banner used to look for this element for two seconds after it appeared and then
+  // settle for zero, which is how it covered the bar on a cold load: the offer arrives before a
+  // slow chunk finishes hydrating, and the offset it settled on was no offset at all.
+  useEffect(() => {
+    const element = navRef.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const publish = () => {
+      root.style.setProperty("--zikr-mobile-nav-h", `${Math.round(element.getBoundingClientRect().height)}px`);
+    };
+    publish();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(publish) : null;
+    observer?.observe(element);
+    window.addEventListener("resize", publish);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", publish);
+      // The bar is route-dependent, so the number must not outlive it.
+      root.style.removeProperty("--zikr-mobile-nav-h");
+    };
+  }, []);
   const drawerRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const hiddenHrefSet = useMemo(() => new Set(hiddenHrefs), [hiddenHrefs]);
@@ -389,6 +416,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
       </button>
 
       <nav
+        ref={navRef}
         data-mobile-nav
         aria-label={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.primary-mobile-navigation")}
         dir={dir}
@@ -416,6 +444,16 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-haspopup="dialog"
+            aria-controls="mobile-navigation-dialog"
+            className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10px] font-semibold text-brand-cream/65 transition-colors hover:text-brand-gold"
+          >
+            <ICON_REGISTRY.Menu className="h-5 w-5" aria-hidden="true" />
+            <span>{t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.more")}</span>
+          </button>
         </div>
       </nav>
     </>

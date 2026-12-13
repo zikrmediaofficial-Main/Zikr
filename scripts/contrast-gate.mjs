@@ -14,6 +14,9 @@
  * Usage: node scripts/contrast-gate.mjs --prod prod.json --preview preview.json
  */
 import { existsSync, readFileSync } from "node:fs";
+import { TOLERANCE, judgePageDelta } from "./contrast-instruments.mjs";
+
+import { compareElements } from "./contrast-elements.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -58,6 +61,9 @@ if (prodPath) {
 
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const axeByPath = prod.axe ?? {};
+// The per-element ratios the nightly recorded, when it recorded them. A baseline from before
+// 2026-12-13 has none, and every page then falls back to the count rule below.
+const ratiosByPath = prod.ratios ?? {};
 const sectionsByPath = prod.sections ?? {};
 const regressions = [];
 const unmeasured = [];
@@ -66,6 +72,8 @@ const unmeasured = [];
 // not a page the net failed to read, so it is reported and it does not fail the deploy. The
 // fatal unmeasured list stays for the page the preview itself could not render.
 const baselineGap = [];
+const contestedPages = [];
+const verdictByPath = new Map();
 const rows = [];
 
 for (const page of preview.pages) {
@@ -130,6 +138,55 @@ for (const page of preview.pages) {
     unmeasured.push(page.path);
     continue;
   }
+  // Element by element, when the baseline carries a ratio for every element it measured. The
+  // count rule below asks whether the page's total moved; that total follows the element set
+  // the preview rendered as much as it follows the change, and on 2026-12-13 two unrelated
+  // branches reported the same deltas down to the element counts. Comparing keys asks the
+  // question a colour change is answerable for: did this element get worse?
+  const elements = compareElements({
+    before: ratiosByPath[page.path],
+    after: page.elementRatios,
+    floor: preview.floor ?? 4.5,
+  });
+  if (elements.mode === "elements") {
+    if (elements.regressions.length > 0) {
+      const named = elements.regressions
+        .slice(0, 5)
+        .map((item) => `"${item.key}" ${item.before} -> ${item.after}`)
+        .join(", ");
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `${elements.regressions.length} element(s) worse than production: ${named}`,
+      });
+    } else if (elements.contested.length > 0) {
+      const named = elements.contested
+        .slice(0, 3)
+        .map((item) => `"${item.key}" ${item.before} -> ${item.after}`)
+        .join(", ");
+      console.log(
+        `  review ${page.path}: ${elements.contested.length} element(s) crossed the floor by less than the instruments disagree (${named}); reported for a human look, not failed`,
+      );
+    }
+    if (elements.settled.length > 0) {
+      console.log(`  better ${page.path}: ${elements.settled.length} baseline failure(s) no longer failing`);
+    }
+    if (elements.added.length > 0) {
+      console.log(`  ${page.path}: ${elements.added.length} element(s) measured that the baseline did not have, not judged`);
+    }
+    // A failing element the baseline did not have, on a page whose total also rose, is the
+    // featured-videos case: something shipped failing. When the total did not rise, a settled
+    // failure offsets it and the likelier reading is a copy change moving the element's key.
+    if (elements.regressions.length === 0 && elements.addedFailing.length > 0 && page.below > beforeBelow) {
+      const named = elements.addedFailing.slice(0, 5).join(", ");
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `${elements.addedFailing.length} failing element(s) the baseline never measured, and the page total rose: ${named}`,
+      });
+    }
+    continue;
+  }
   // A regression has to survive a second opinion. axe-core resolves the real background from
   // the stylesheet and cannot be fooled by the antialiasing fringe inside a gold button, which
   // is what the pixel method picks up: 8.19:1 read as a failure. So when the baseline carries an
@@ -137,9 +194,24 @@ for (const page of preview.pages) {
   // failing the gate. Without an axe count in the baseline the old rule stands.
   const axeWorse =
     typeof page.axeBelow === "number" && typeof beforeAxe === "number" ? page.axeBelow > beforeAxe : null;
-  if (page.below > beforeBelow && axeWorse !== false) {
+  // The two instruments disagree with each other by up to ~0.4 of a ratio point on identical
+  // text, so a page whose count moves by one or two is reporting the instrument rather than the
+  // page. judgePageDelta turns that into a verdict instead of a comparison.
+  const contested = Number.isFinite(page.disagreements) ? page.disagreements : 0;
+  const verdict = judgePageDelta({ beforeBelow, below: page.below, contested, elements: page.elements });
+  verdictByPath.set(page.path, verdict.verdict);
+  if (verdict.verdict === "contested") {
+    contestedPages.push(page.path);
+    console.log(
+      `  contested ${page.path}: ${contested} of ${page.elements} element(s) are contested by more than ${TOLERANCE}:1, so its count is not a verdict`,
+    );
+  } else if (verdict.verdict === "within-tolerance") {
+    console.log(
+      `  within-tolerance ${page.path}: ${beforeBelow} -> ${page.below} below the floor, but ${contested} element(s) are contested by more than ${TOLERANCE}:1`,
+    );
+  } else if (verdict.verdict === "regression" && axeWorse !== false) {
     regressions.push({ ...page, beforeBelow, reason: `+${page.below - beforeBelow} below the floor` });
-  } else if (page.below > beforeBelow && axeWorse === false) {
+  } else if (verdict.verdict === "regression" && axeWorse === false) {
     console.log(
       `  review ${page.path}: pixels ${beforeBelow} -> ${page.below} but axe ${beforeAxe} -> ${page.axeBelow}; reported for a human look, not failed`,
     );
@@ -150,7 +222,18 @@ const widened = rows.filter((row) => row.afterBelow > row.beforeBelow);
 console.log(`[contrast-gate] ${rows.length} pages compared against production`);
 for (const row of rows.filter((r) => (r.afterBelow > 0 || r.beforeBelow > 0) && !unmeasured.includes(r.path))) {
   const delta = row.afterBelow - row.beforeBelow;
-  const mark = baselineGap.includes(row.path) ? "gap" : delta > 0 ? "WORSE" : delta < 0 ? "better" : "same";
+  const judged = verdictByPath.get(row.path);
+  const mark = baselineGap.includes(row.path)
+    ? "gap"
+    : judged === "within-tolerance"
+      ? "tolerated"
+      : judged === "contested"
+        ? "contested"
+        : delta > 0
+          ? "WORSE"
+          : delta < 0
+            ? "better"
+            : "same";
   console.log(`  ${mark.padEnd(6)} ${row.path}: ${row.beforeBelow} -> ${row.afterBelow} below 4.5:1 (${row.beforeElements} -> ${row.afterElements} elements)`);
 }
 if (baselineGap.length) {
@@ -158,6 +241,9 @@ if (baselineGap.length) {
 }
 if (unmeasured.length) {
   console.log(`[contrast-gate] unmeasured on both builds (reported, not passed): ${unmeasured.join(", ")}`);
+}
+if (contestedPages.length) {
+  console.log(`[contrast-gate] contested by the instruments (reported, not passed): ${contestedPages.join(", ")}`);
 }
 
 // Deploy mode. The pull-request gate measures a branch build that cannot render privileged

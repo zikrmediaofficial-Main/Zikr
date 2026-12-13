@@ -160,7 +160,11 @@ assert.equal(
   "a blank Gemini key must not enable AI planning",
 );
 const videoWorker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-assert.ok(videoWorker.includes("return isVideoAiPlanningEnabled();"), "the video worker must use the shared Gemini opt-in policy");
+// The worker no longer plans with a model at all, so there is no opt-in to honour:
+// the contract is now that no model endpoint and no API key may appear in it.
+assert.ok(!videoWorker.includes("isVideoAiPlanningEnabled"), "the video worker must not depend on a model opt-in policy");
+assert.ok(!videoWorker.includes("generativelanguage.googleapis.com"), "the video worker must not call a model endpoint");
+assert.ok(!videoWorker.includes("GEMINI_API_KEY"), "the video worker must not read a model API key");
 
 assert.equal(resolveRenderDuration(0, 20), 20, "invalid audio duration must fall back to the requested target duration");
 assert.throws(

@@ -67,7 +67,7 @@ for (const asset of ["calm","dawn","emerald","gold","night","paper","rose","anda
 if (!template.includes("visualThemeReviewed")) failures.push("automated QA must validate audience-specific visual theme approval");
 if (!template.includes("const visualTheme = boundTemplate?.config.assetKey")) failures.push("renderer must persist the exact immutable or deterministic theme");
 
-if (!template.includes('persistedAi?.provider === "google-gemini"')) failures.push("deterministic fallback must not override per-content visual variation with the default calm Gemini placeholder");
+if (!template.includes("resolveDeterministicVideoScene({ id: request.id, category: request.category, audience })")) failures.push("the deterministic plan must vary the scene per content id, not fall back to one calm placeholder");
 const composition = read("src/features/videos/services/video-composition.ts");
 for (const token of ["resolveVideoComposition", "paginateCaptionText", "quran:", "hadith:", "dua:", "adhkar:", "story:", "kids:", "cameraPath"]) {
   if (!composition.includes(token)) failures.push(`category-led video composition preset missing: ${token}`);

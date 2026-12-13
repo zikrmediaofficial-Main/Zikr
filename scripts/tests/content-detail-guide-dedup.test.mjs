@@ -10,7 +10,7 @@ assert.ok(editorial.includes("if (normalized === '/' || normalized === '/about' 
 assert.ok(expansion.includes("  '/': page("), "the homepage retains its focused ContentExpansion guide");
 assert.ok(editorial.includes("const dedicatedUtilityGuideRoutes = new Set(["));
 assert.ok(editorial.includes("if (dedicatedUtilityGuideRoutes.has(normalized)) return null;"));
-for (const route of ["/prayer-times", "/qibla", "/tasbeeh", "/memorization", "/wird"]) {
+for (const route of ["/prayer-times", "/qibla", "/tasbeeh", "/wird/memorization", "/wird"]) {
   assert.ok(utility.includes("'" + route + "':"), "the route must keep its specialized utility guide: " + route);
 }
 
@@ -20,10 +20,14 @@ assert.match(editorial, /if \(hasSpecializedDetailGuide && !staticKidsRoutes\.ha
 assert.match(editorial, /'\/kids\/games'/, "static Kids landing pages retain the generic Kids guide");
 assert.match(editorial, /'\/kids\/parent-dashboard'/, "the parent dashboard retains its existing guide");
 
-for (const prefix of ["/quran", "/hadith", "/dua", "/prophets", "/companions", "/scholars", "/articles", "/stories", "/videos", "/kids/videos", "/content"]) {
+const [landingGuides, detailGuides] = expansion.split("const DETAIL_CONTENT");
+assert.equal(landingGuides.match(/'\/library': page\(/g)?.length, 1, "the articles shelf has one landing guide");
+assert.equal(landingGuides.match(/'\/library\/knowledge': page\(/g)?.length, 1, "the knowledge shelf has a separate landing guide");
+
+for (const prefix of ["/quran", "/hadith", "/dua", "/prophets", "/companions", "/scholars", "/library", "/stories", "/videos", "/kids/videos", "/library/knowledge"]) {
   const expected = "'" + prefix + "': page(";
   assert.ok(
-    expansion.includes(expected),
+    detailGuides.includes(expected),
     "the expanded content layer must provide a focused guide for " + prefix,
   );
 }

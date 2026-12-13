@@ -135,3 +135,7 @@ vendor/
 
 # Built by scripts/build-app-pack.mjs into the APK; not a source file.
 mobile-shell/data/
+
+# Derived from supabase/migrations and src/app/api at build time. Never committed: a stored
+# copy is a copy that goes stale, and it manufactured a conflict in every migration PR.
+src/features/admin/omnis/db-inventory.generated.json

@@ -84,7 +84,7 @@ if (!writtenPage.includes('requireAdminPermission("social.manage")') ||
     !writtenPage.includes("WrittenStudioClient")) {
   failures.push("written Facebook posts studio must render directly and require social.manage");
 }
-if (!navigation.includes('key: "media-audio"') || !navigation.includes('href: "/admin/social"')) {
+if (!navigation.includes('key: "publishing"') || !navigation.includes('href: "/admin/social"')) {
   failures.push("permission-gated social publishing center must be present in admin navigation");
 }
 if (!runner.includes("processSocialPublishQueue") ||

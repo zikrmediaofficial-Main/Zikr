@@ -64,7 +64,7 @@ const specifierEntries = await Promise.all(absoluteFiles.map(async (file, index)
   const source = await readFile(file, "utf8");
   return [relativeFiles[index], collectSpecifiers(relativeFiles[index], source)] as const;
 }));
-const candidateSha = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.CIRCLE_SHA1 ?? process.env.GITHUB_SHA ?? null;
+const candidateSha = process.env.ZIKR_COMMIT_SHA ?? process.env.GITHUB_SHA ?? process.env.CIRCLE_SHA1 ?? null;
 const commitSha = candidateSha && /^[0-9a-f]{40}$/i.test(candidateSha) ? candidateSha.toLowerCase() : null;
 const graph = buildOmnisImportGraph({
   files: relativeFiles,

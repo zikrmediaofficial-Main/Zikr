@@ -22,14 +22,54 @@ permissions:
   contents: read
 
 concurrency:
+  # Serialised on purpose, and it must stay false. A deploy uploads the public Worker and then the
+  # admin Worker, and the admin panel's client chunks live in the public Worker's asset set, so
+  # cancelling between the two uploads leaves /admin asking for chunk hashes nobody serves. That is
+  # how a failed deploy on 2026-12-11 became a panel that could not open.
+  #
+  # The queue is kept short by the freshness job below instead: a run whose head is no longer main's
+  # tip skips its gate and its deploy, so a burst of merges becomes one real deploy and a set of
+  # cheap no-ops rather than fourteen queued deploys of older and older commits.
   group: deploy-cloudflare-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # A queued run whose head is no longer main's tip would deploy an older commit over newer work.
+  # On 2026-12-13 the queue reached fourteen such runs, each green for a commit three batches old,
+  # while the site fell hours behind main. This lets those runs skip rather than fail: a red run on
+  # a healthy push trains people to ignore red, and nothing is cancelled halfway through a paired
+  # upload.
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      stale: ${{ steps.tip.outputs.stale }}
+    steps:
+      - id: tip
+        run: |
+          set -euo pipefail
+          tip=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          if [ -z "$tip" ]; then
+            # Cannot see the tip, so cannot prove this run is current. Deploy rather than skip: a
+            # guard that stops the site shipping on a network error is worse than the risk.
+            echo "::warning::Could not read main's tip; this run proceeds."
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::notice::Skipping: this run is on $GITHUB_SHA but main's tip is $tip. The run on $tip ships instead."
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "This run is on main's tip ($GITHUB_SHA)."
+          echo "stale=false" >> "$GITHUB_OUTPUT"
+
   # A deploy must not land on red. These are the checks that were failing
   # silently while deploys went out: route inventory, lint errors and types.
   # The full Quality Gate still runs as its own workflow.
   gate:
+    needs: freshness
+    if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -41,6 +81,10 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      # db-inventory.generated.json is derived, gitignored and generated, and the gate does not
+      # build, so its type step would fail on the missing module without this.
+      - name: Generate db inventory
+        run: node scripts/generate-db-inventory.mjs
       - name: Route inventory
         run: pnpm routes:check
       - name: Navigation contract
@@ -58,7 +102,8 @@ jobs:
         run: pnpm test
 
   deploy:
-    needs: gate
+    needs: [freshness, gate]
+    if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -608,7 +653,7 @@ jobs:
             echo "Cloudflare secrets are not set; nothing was deployed to assert."
             exit 0
           fi
-          jq -n --arg v "$GITHUB_SHA" '{name:"VERCEL_GIT_COMMIT_SHA",text:$v,type:"secret_text"}' > /tmp/commit-secret.json
+          jq -n --arg v "$GITHUB_SHA" '{name:"ZIKR_COMMIT_SHA",text:$v,type:"secret_text"}' > /tmp/commit-secret.json
           curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             -H "Content-Type: application/json" \
@@ -619,13 +664,36 @@ jobs:
             jq -r '.errors[]?.message' /tmp/commit-secret-response.json
             exit 1
           fi
+          # A quota page is not evidence about which commit is deployed. When the account is
+          # over its daily Worker allowance, Cloudflare answers with error 1027: HTTP 429 and an
+          # HTML page, before the Worker runs. On 2026-12-12 that failed three deploys (#264,
+          # #265, #266) that had in fact uploaded and deployed their build, which is a lie in the
+          # other direction and it kept main undelivered for hours. So: a wrong commit from a
+          # health endpoint that answered is a failure; a quota page is a warning, and the deploy
+          # keeps the upload proof from the step above. Zone rules cannot exempt this — the smoke
+          # header's skip rule is already in place and error 1027 still comes back — so there is
+          # nothing to retry and no reason to hold the queue for an allowance that resets.
           served=""
+          quota_blocked=""
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            served=$(curl -sS -m 20 -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" https://zikrmediaofficial.dpdns.org/api/health | jq -r '.commit // ""' || true)
+            code=$(curl -sS -m 20 -o /tmp/health.json -w '%{http_code}' -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" https://zikrmediaofficial.dpdns.org/api/health || echo "000")
+            if [ "$code" = "429" ] || grep -q "1027" /tmp/health.json 2>/dev/null; then
+              quota_blocked="$code"
+              break
+            fi
+            served=$(jq -r '.commit // ""' /tmp/health.json 2>/dev/null || true)
             if [ "$served" = "$GITHUB_SHA" ]; then break; fi
             sleep 6
           done
           echo "worker serves commit: ${served:-<none>} (expected $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
+            echo "::warning::The deploy could not be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), which is the account's daily Worker allowance, not our Worker. The upload and the deploy in the step above succeeded; the served commit stays unverified until the allowance resets."
+            {
+              echo ""
+              echo "**Deploy not verified** — the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself succeeded."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$served" != "$GITHUB_SHA" ]; then
             echo "::error::the public worker is not serving this commit (serves '${served:-none}', built '$GITHUB_SHA'). The deploy step did not reach the Worker."
             exit 1
@@ -639,6 +707,26 @@ jobs:
         if: always()
         run: |
           node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log >> "$GITHUB_STEP_SUMMARY"
+
+      # A six-hour edge TTL means a deploy can leave yesterday's HTML on the edge,
+      # so the cache is cleared on every deploy and the guard immediately below
+      # warms it again. Purge before the warm, never after: purging after the warm
+      # would hand visitors a cold Worker, which is the 1102 burst the guard exists
+      # to prevent.
+      - name: Purge the edge cache
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set, so the edge cache still holds the previous build"
+            exit 1
+          fi
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}' | tee /tmp/purge.json | jq -e '.success == true' > /dev/null
 
       # Warm the cache and prove the deploy is healthy before anything else runs.
       # A cold Worker on the free plan (10ms CPU/request against a 16-19ms p50)

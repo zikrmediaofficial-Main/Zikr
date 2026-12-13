@@ -36,7 +36,14 @@ assert.doesNotMatch(
 
 // 3. The lock, the cooldown and the cached fallback are unchanged: a failing feed
 //    must not be able to hammer YouTube.
-assert.match(youtube, /const SYNC_LOCK_MS = 10 \* 60 \* 1000;/, "the sync lock must stay");
+// The PR exists to change the interval, so pinning the literal 10 would make the change fail the
+// test that describes it. The rule is a lock of at least half an hour, declared once, in minutes.
+const lock = youtube.match(/const SYNC_LOCK_MS = (\d+) \* 60 \* 1000;/);
+assert.ok(lock, "the sync lock must be declared once as SYNC_LOCK_MS, in minutes");
+assert.ok(
+  Number(lock![1]) >= 30,
+  `the sync lock must be at least 30 minutes, found ${lock![1]}`,
+);
 assert.match(youtube, /const CACHE_TTL_MS = 15 \* 60 \* 1000;/, "the feed must refresh inside the page window");
 assert.match(youtube, /const ERROR_COOLDOWN_MS = 15 \* 60 \* 1000;/, "the failure cooldown must stay");
 assert.match(youtube, /const QUOTA_COOLDOWN_MS = 6 \* 60 \* 60 \* 1000;/, "the quota cooldown must stay");

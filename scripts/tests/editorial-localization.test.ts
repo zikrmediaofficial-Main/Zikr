@@ -5,8 +5,8 @@ import { getEnglishEditorialPage } from "../../src/components/content/editorial-
 const arabicCharacters = /[\u0600-\u06ff]/;
 const editorialRoutes = [
   "/", "/quran", "/hadith", "/adhkar", "/dua", "/prophets", "/companions",
-  "/scholars", "/articles", "/stories", "/tafsir", "/battles", "/conquests",
-  "/mushaf", "/reciters", "/kids", "/poetry", "/tawasheeh", "/videos",
+  "/scholars", "/library", "/stories", "/tafsir", "/battles", "/battles/conquests",
+  "/mushaf", "/reciters", "/kids", "/tawasheeh/poetry", "/tawasheeh", "/videos",
   "/platform", "/faq",
 ];
 
@@ -26,7 +26,7 @@ for (const route of editorialRoutes) {
   }
 }
 
-for (const route of ["/quran/2", "/hadith/bukhari", "/dua/travel", "/prophets/yusuf", "/companions/abu-bakr", "/scholars/example", "/articles/example", "/stories/example", "/videos/example", "/kids/example"]) {
+for (const route of ["/quran/2", "/hadith/bukhari", "/dua/travel", "/prophets/yusuf", "/companions/abu-bakr", "/scholars/example", "/library/example", "/stories/example", "/videos/example", "/kids/example"]) {
   assert.ok(getEnglishEditorialPage(route), "Dynamic detail route must receive an English editorial guide: " + route);
 }
 
@@ -35,7 +35,7 @@ const siteShell = readFileSync("src/components/layout/site-shell.tsx", "utf8");
 const editorialBlocks = readFileSync("src/components/content/editorial-blocks.tsx", "utf8");
 const deepSource = readFileSync("src/components/content/editorial-depth.tsx", "utf8");
 for (const route of [
-  "/prayer-times", "/qibla", "/tasbeeh", "/memorization", "/wird", "/zakat",
+  "/prayer-times", "/qibla", "/tasbeeh", "/wird/memorization", "/wird", "/zakat",
   "/spiritual-ai", "/radio", "/youtube", "/search", "/offline-library",
 ]) {
   assert.ok(utilitySource.includes('"' + route + '": {'), "English utility guide is missing: " + route);

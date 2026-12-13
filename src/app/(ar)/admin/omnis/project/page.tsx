@@ -51,7 +51,7 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
 
       {index.available ? (
         <div className="space-y-1">
-          <p className="text-[11px] text-brand-cream/35" dir="ltr">Branch: {index.branch} · Commit: {index.commitSha?.slice(0, 12)} · Indexed: {new Date(index.generatedAt).toLocaleString("en-GB")} · Showing up to 500 resources</p>
+          <p className="text-[11px] text-ink-faint" dir="ltr">Branch: {index.branch} · Commit: {index.commitSha?.slice(0, 12)} · Indexed: {new Date(index.generatedAt).toLocaleString("en-GB")} · Showing up to 500 resources</p>
           <p className="text-[11px] text-brand-cream/45">
             خريطة الاستيراد: {index.importGraphAvailable
               ? `${index.importGraph?.files.length ?? 0} ملفًا و${index.importGraph?.edgeCount ?? 0} علاقة داخلية مؤكدة لنفس Commit`
@@ -93,19 +93,19 @@ export default async function OmnisProjectExplorerPage({ searchParams }: PagePro
           <div className="space-y-3 rounded-xl border border-brand-gold/10 bg-black/10 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><code className="text-xs text-brand-gold" dir="ltr">{impact.path}</code><span className={impact.confidence === "import-graph" ? "text-[10px] text-emerald-200" : "text-[10px] text-amber-200"}>{impact.confidence === "import-graph" ? "علاقات استيراد مؤكدة من نفس Commit" : "تقدير حسب نطاق المسار"}</span></div>
             <p className="text-xs leading-6 text-brand-cream/60">{impact.explanation}</p>
-            <div><p className="text-xs text-brand-cream/35">المراكز المالكة مباشرة</p><p className="mt-1 text-sm text-brand-cream/75">{impact.directModules.map((id) => centerLabels.get(id) ?? id).join("، ") || "غير محدد؛ يلزم تعيين مالك يدويًا"}</p></div>
-            <div><p className="text-xs text-brand-cream/35">المراكز المتأثرة عبر الاعتماديات المشتركة</p><p className="mt-1 text-sm leading-6 text-brand-cream/75">{impact.affectedModules.map((id) => centerLabels.get(id) ?? id).join("، ") || "لا توجد علاقات مسجلة لهذا المسار"}</p></div>
-            <div><p className="text-xs text-brand-cream/35">الاعتماديات المشتركة</p><p className="mt-1 text-sm text-brand-cream/60">{impact.sharedDependencies.map((id) => dependencyLabels.get(id) ?? id).join("، ") || "لا توجد"}</p></div>
+            <div><p className="text-xs text-ink-faint">المراكز المالكة مباشرة</p><p className="mt-1 text-sm text-brand-cream/75">{impact.directModules.map((id) => centerLabels.get(id) ?? id).join("، ") || "غير محدد؛ يلزم تعيين مالك يدويًا"}</p></div>
+            <div><p className="text-xs text-ink-faint">المراكز المتأثرة عبر الاعتماديات المشتركة</p><p className="mt-1 text-sm leading-6 text-brand-cream/75">{impact.affectedModules.map((id) => centerLabels.get(id) ?? id).join("، ") || "لا توجد علاقات مسجلة لهذا المسار"}</p></div>
+            <div><p className="text-xs text-ink-faint">الاعتماديات المشتركة</p><p className="mt-1 text-sm text-brand-cream/60">{impact.sharedDependencies.map((id) => dependencyLabels.get(id) ?? id).join("، ") || "لا توجد"}</p></div>
             {impact.confidence === "import-graph" ? (
               <>
                 <div>
-                  <p className="text-xs text-brand-cream/35">الملفات المتأثرة عبر الاستيراد ({impact.impactedFiles.length})</p>
+                  <p className="text-xs text-ink-faint">الملفات المتأثرة عبر الاستيراد ({impact.impactedFiles.length})</p>
                   <div className="mt-1 max-h-40 space-y-1 overflow-auto rounded-lg border border-brand-gold/10 p-2">
                     {impact.impactedFiles.map((path) => <code key={path} className="block break-all text-[10px] text-brand-cream/60" dir="ltr">{path}</code>)}
                   </div>
                 </div>
                 <div>
-                  <p className="text-xs text-brand-cream/35">الاختبارات التي تستورد المورد ({impact.relatedTests.length})</p>
+                  <p className="text-xs text-ink-faint">الاختبارات التي تستورد المورد ({impact.relatedTests.length})</p>
                   <div className="mt-1 space-y-1">
                     {impact.relatedTests.length
                       ? impact.relatedTests.map((path) => <code key={path} className="block break-all text-[10px] text-emerald-100/70" dir="ltr">{path}</code>)

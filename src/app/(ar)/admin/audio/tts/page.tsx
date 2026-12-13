@@ -12,7 +12,7 @@ export default async function AudioTtsAdminPage() {
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/audio" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مركز الصوت</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">ARABIC TTS</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">ARABIC TTS</p>
         <h1 className="text-3xl font-bold text-brand-gold">تحويل النص العربي إلى صوت</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           هذا المسار للإنتاج المراقب وليس لاستبدال النصوص الدينية. النصوص الحديثية تبقى مقفلة بالمصدر، ويدخل الصوت مرحلة فحص للمدة والسرعة والصمت قبل الرندر النهائي.
@@ -43,8 +43,8 @@ export default async function AudioTtsAdminPage() {
       </section>
 
       <div className="flex flex-wrap gap-3">
-        <Link href="/admin/video/voices" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15">ملفات الأصوات</Link>
-        <Link href="/admin/video/scripts" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/30 hover:text-brand-gold">مراجعة النصوص</Link>
+        <Link href="/admin/video/studio?panel=voices" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15">ملفات الأصوات</Link>
+        <Link href="/admin/video/studio?panel=scripts" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/30 hover:text-brand-gold">مراجعة النصوص</Link>
       </div>
     </Container>
   );

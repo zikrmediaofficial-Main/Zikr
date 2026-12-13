@@ -174,7 +174,8 @@ assert.ok(!letterLab.includes("Choose the letter you hear and see."), "Letter La
 assert.ok(!letterLab.includes("Listen and try again."), "Letter Lab retry feedback must not imply unavailable audio");
 assert.ok(!letterLab.includes("Say the letter aloud, then choose the matching card."), "Letter Lab must not imply speaking is detected or required");
 assert.ok(letterLab.includes("Choose the matching Arabic letter."), "Letter Lab instruction must match visual gameplay");
-assert.ok(letterLab.includes("Look at the target letter, then choose the matching card."), "Letter Lab must describe the actual visual interaction");
+assert.ok(letterLab.includes("The letter appears for a moment. Watch it, then find it among the cards."), "Letter Lab must describe the actual visual interaction: a brief reveal, then a recall choice");
+assert.ok(letterLab.includes("Hidden. Choose it from memory."), "Letter Lab must say plainly that the letter is hidden rather than leave the child guessing");
 assert.ok(letterLab.includes("Look closely at the target letter and try again."), "Letter Lab retry feedback must match visual gameplay");
 const letterBlock = letterLab.match(/const LETTERS = \[([\s\S]*?)\];/)?.[1] ?? "";
 const letterInventory = Array.from(letterBlock.matchAll(/"([^"]+)"/g), match => match[1]);
@@ -184,7 +185,7 @@ assert.equal(new Set(letterInventory).size, 28, "Letter Lab base-letter inventor
 assert.equal(GAME_REGISTRY["letter-lab"].skillEn, "Visual recognition & attention", "Letter Lab must not overstate literacy skills it does not teach");
 const letterManifest = manifest.find(entry => entry.gameId === "letter-lab")!;
 assert.equal(letterManifest.reviewStatus, "repository-copy-review-complete", "Letter Lab repository copy and base inventory review must be recorded");
-assert.equal(letterManifest.revision, 2, "Letter Lab content manifest revision must advance after educational copy review");
+assert.equal(letterManifest.revision, 3, "Letter Lab content manifest revision must advance when the interaction it records changes");
 assert.ok(letterManifest.reviewNote?.includes("Formal age-specific curriculum/pedagogy sign-off remains pending"), "Letter Lab must not be mistaken for externally curriculum-certified content");
 
 const deedsManifest = manifest.find(entry => entry.gameId === "good-deeds")!;

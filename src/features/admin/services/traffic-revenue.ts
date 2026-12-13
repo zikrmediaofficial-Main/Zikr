@@ -2,6 +2,8 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
+import { getSecretValue } from "@/lib/secrets/secret-resolver";
+
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getYouTubeRefreshToken, inspectStoredYouTubeAnalyticsCredential } from "@/features/social/services/youtube-oauth-credentials";
@@ -12,6 +14,12 @@ type CountResult = { count: number | null; error: { message: string } | null };
 export type YoutubeAnalyticsSnapshot = {
   status: YoutubeAnalyticsStatus;
   message: string;
+  /**
+   * Google's own code/reason (never a token, never a raw body) when the token or the report
+   * call failed. GA4 has had this field and printed it; YouTube kept only a status enum, so a
+   * 401, a quota error and a dead fetch all rendered as "temporarily unavailable".
+   */
+  failure?: string;
   startDate: string | null;
   endDate: string | null;
   views: number | null;
@@ -84,7 +92,11 @@ const ga4ChannelLabels: Record<string, string> = {
 async function fetchGa4AnalyticsSnapshot(): Promise<Ga4AnalyticsSnapshot> {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-  const refreshToken = process.env.GA4_REFRESH_TOKEN?.trim();
+  // The connect route stores the refresh token in the encrypted admin vault, so
+  // a re-consent from the panel takes effect without a deploy. The environment
+  // stays as the fallback for a token set out of band.
+  const refreshToken =
+    (await getSecretValue("GA4_REFRESH_TOKEN"))?.trim() || process.env.GA4_REFRESH_TOKEN?.trim();
   const propertyId = process.env.GA4_PROPERTY_ID?.trim();
   const unavailable = (status: Ga4AnalyticsSnapshot["status"]): Ga4AnalyticsSnapshot => ({
     status, startDate: null, endDate: null, activeUsers: null, sessions: null,
@@ -322,9 +334,10 @@ function trafficSourceLabel(source: string): string {
 async function fetchYoutubeAnalyticsSnapshot(): Promise<YoutubeAnalyticsSnapshot> {
   const clientId = process.env.YOUTUBE_CLIENT_ID?.trim();
   const clientSecret = process.env.YOUTUBE_CLIENT_SECRET?.trim();
-  const unavailable = (status: YoutubeAnalyticsStatus): YoutubeAnalyticsSnapshot => ({
+  const unavailable = (status: YoutubeAnalyticsStatus, failure?: string): YoutubeAnalyticsSnapshot => ({
     status,
     message: getYoutubeAnalyticsStatusPresentation(status).description,
+    ...(failure ? { failure } : {}),
     startDate: null, endDate: null, views: null, estimatedMinutesWatched: null,
     averageViewDurationSeconds: null, averageViewPercentage: null, subscribersGained: null,
     subscribersLost: null, likes: null, comments: null, shares: null, trafficSources: null, capturedAt: null,
@@ -332,6 +345,7 @@ async function fetchYoutubeAnalyticsSnapshot(): Promise<YoutubeAnalyticsSnapshot
   if (!clientId || !clientSecret) return unavailable("not_configured");
   const credential = await inspectStoredYouTubeAnalyticsCredential();
   if (credential.status === "permission_missing") return unavailable("scope_missing");
+  if (credential.status === "channel_mismatch") return unavailable("channel_mismatch");
   if (credential.status === "unavailable") return unavailable("unavailable");
   if (credential.status !== "ready" || !credential.refreshToken) return unavailable("not_configured");
   const refreshToken = credential.refreshToken;
@@ -351,7 +365,9 @@ async function fetchYoutubeAnalyticsSnapshot(): Promise<YoutubeAnalyticsSnapshot
     });
     const tokenPayload = await tokenResponse.json().catch(() => ({})) as { access_token?: string; error?: string };
     if (!tokenResponse.ok) {
-      return unavailable(classifyYoutubeOAuthTokenError(tokenResponse.status, tokenPayload));
+      // The error code only: never the token, never the raw body.
+      const code = tokenPayload.error ? `: ${tokenPayload.error}` : "";
+      return unavailable(classifyYoutubeOAuthTokenError(tokenResponse.status, tokenPayload), `oauth ${tokenResponse.status}${code}`);
     }
     if (!tokenPayload.access_token) return unavailable("authorization_required");
 
@@ -386,7 +402,16 @@ async function fetchYoutubeAnalyticsSnapshot(): Promise<YoutubeAnalyticsSnapshot
     ]);
     const summaryPayload = await summaryResponse.json().catch(() => ({})) as AnalyticsReport & { error?: unknown };
     if (!summaryResponse.ok) {
-      return unavailable(classifyYoutubeAnalyticsApiError(summaryResponse.status, summaryPayload));
+      const apiError = (summaryPayload as {
+        error?: { status?: string; message?: string; details?: Array<{ reason?: string }> };
+      }).error;
+      const reason = apiError?.details?.[0]?.reason;
+      const code = [apiError?.status, reason].filter(Boolean).join(" / ");
+      const message = apiError?.message ? ` (${apiError.message.slice(0, 140)})` : "";
+      return unavailable(
+        classifyYoutubeAnalyticsApiError(summaryResponse.status, summaryPayload),
+        `reports ${summaryResponse.status}${code ? `: ${code}` : ""}${message}`,
+      );
     }
     const summary = summaryPayload;
     const row = summary.rows?.[0];
@@ -422,9 +447,10 @@ async function fetchYoutubeAnalyticsSnapshot(): Promise<YoutubeAnalyticsSnapshot
       trafficSources,
       capturedAt: new Date().toISOString(),
     };
-  } catch {
+  } catch (error) {
     // Token, access-token, and raw API responses are intentionally never logged or returned.
-    return unavailable("unavailable");
+    // The error name is enough to tell a network or subrequest failure from a data problem.
+    return unavailable("unavailable", `fetch failed (${error instanceof Error ? error.name : typeof error})`);
   }
 }
 

@@ -93,6 +93,7 @@ export const messages = {
   "page.page.a-verse-to-keep-close": { ar: "آية للتدبر والعمل", en: "A verse to keep close" },
   "page.page.read-quran": { ar: "اقرأ القرآن", en: "Read Quran" },
   "page.page.open-adhkar": { ar: "افتح الأذكار", en: "Open Adhkar" },
+  ".components.layout.mobile-nav.more": { ar: "المزيد", en: "More" },
   "page.page.the-seven-sections": { ar: "أقسام ذِكر", en: "The seven sections" },
   "page.page.seven-sections-each-with-its-own-path": { ar: "سبعة أقسام، كل واحد له مساره", en: "Seven sections, each with its own path" },
   "page.page.all-sections": { ar: "كل الأقسام", en: "All sections" },
@@ -158,6 +159,9 @@ export const messages = {
   "sections.page.one-clear-home-for-every-feature": { ar: "قاعدة التنظيم", en: "One clear home for every feature" },
   "sections.page.related-features-stay-together-in-one-plac": { ar: "الوظائف المتشابهة تجتمع في مسار واحد. والأقسام التي يخفيها مديرو المنصة تختفي من دليل التصفح والقوائم العامة حتى إعادة تفعيلها.", en: "Related features stay together in one place. Sections hidden by the platform administrators are removed from public navigation until they are enabled again." },
   "videos.page.zikr-videos-social-channels": { ar: "فيديوهات ذِكر وقنوات التواصل", en: "ZIKR Videos & Social Channels" },
+  // The heading names the brand; the <title> must not, because the root layout's template
+  // appends "| ZIKR" and the reader would see it twice. One string, two jobs, so two keys.
+  "videos.page.meta-title": { ar: "فيديوهات ذِكر وقنوات التواصل", en: "Videos & Social Channels" },
   "videos.page.watch-zikr-videos-and-the-latest-videos-fr": { ar: "شاهد فيديوهات ذِكر والفيديوهات الحديثة من قناة YouTube الرسمية، وتابع صفحات ذِكر على منصات التواصل.", en: "Watch ZIKR videos and the latest videos from its official YouTube channel, and follow the official social pages." },
   "videos.page.zikr-media-hub": { ar: "مركز ذِكر المرئي", en: "ZIKR Media Hub" },
   "videos.page.watch-original-zikr-videos-and-the-latest": { ar: "شاهد إنتاج ذِكر الأصلي وأحدث فيديوهات قناة YouTube الرسمية من داخل الموقع. تابع صفحاتنا، وافتح المنصة لتسجيل الإعجاب والاشتراك بحسابك الشخصي.", en: "Watch original ZIKR videos and the latest public videos from our official YouTube channel. Follow our social pages and open each platform to like, subscribe, and interact with your own account." },
@@ -286,7 +290,6 @@ export const messages = {
   "features.kids.components.games.kids-learning-games.zikr-memory": { ar: "ذاكرة ذِكر", en: "ZIKR Memory" },
   "features.kids.components.games.kids-learning-games.score": { ar: "النقاط", en: "Score" },
   "features.kids.components.games.kids-learning-games.pairs": { ar: "الأزواج", en: "Pairs" },
-  "features.kids.components.games.kids-learning-games.moves": { ar: "المحاولات", en: "Moves" },
   "features.kids.components.games.kids-learning-games.streak": { ar: "السلسلة", en: "Streak" },
   "features.kids.components.games.kids-learning-games.level": { ar: "المستوى", en: "Level" },
   "features.kids.components.games.kids-learning-games.the-hint-costs-35-points-and-briefly-highl": { ar: "التلميح يخصم 35 نقطة ويكشف الزوج بصريًا للحظات.", en: "The hint costs 35 points and briefly highlights a matching pair." },
@@ -319,7 +322,6 @@ export const messages = {
   "features.kids.components.games.kids-learning-games.that-is-not-correct-review-the-answer-and": { ar: "ليست الإجابة الصحيحة. راجعها ثم تابع.", en: "That is not correct. Review the answer and continue." },
   "features.kids.components.games.kids-learning-games.zikr-quiz": { ar: "اختبار ذِكر", en: "ZIKR Quiz" },
   "features.kids.components.games.kids-learning-games.correct": { ar: "الصحيح", en: "Correct" },
-  "features.kids.components.games.kids-learning-games.time": { ar: "الوقت", en: "Time" },
   "features.kids.components.games.kids-learning-games.50-50-is-available-once-per-question-and-n": { ar: "ميزة 50/50 متاحة مرة واحدة لكل سؤال، وتفتح لك آخر خيارين محتملين.", en: "50/50 is available once per question and narrows the choices to two." },
   "features.kids.components.games.game-shell.how-to-play": { ar: "طريقة اللعب", en: "HOW TO PLAY" },
   "features.kids.components.games.game-shell.goal": { ar: "الهدف", en: "Goal" },

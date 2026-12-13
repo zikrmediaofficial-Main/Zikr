@@ -3,7 +3,7 @@ import "server-only";
 import { createClient, supabaseServerAnonRequest } from '@/lib/supabase/server';
 import type { Competition } from '@/features/competitions/types';
 import { FALLBACK_COMPETITIONS } from '@/features/competitions/data/fallback';
-import { CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
+import { CATALOG_ITEMS, SECTION_SHELF_HREFS, getCatalogItemKey } from '@/lib/navigation/catalog';
 
 import { withTimeout } from "@/lib/with-timeout";
 export type SiteSettingValue = {
@@ -109,8 +109,8 @@ export async function getSectionVisibility(): Promise<Record<string, boolean>> {
     ? setting.visibility
     : legacySetting ?? {};
   const visibility = Object.fromEntries(
-    CATALOG_ITEMS.map((item) => {
-      const key = getCatalogItemKey(item.href);
+    [...CATALOG_ITEMS.map((item) => item.href), ...SECTION_SHELF_HREFS].map((href) => {
+      const key = getCatalogItemKey(href);
       return [key, typeof stored[key] === "boolean" ? stored[key] : true];
     }),
   );
@@ -127,7 +127,7 @@ export async function getSectionDisplayOrder(): Promise<string[]> {
   const storedOrder = Array.isArray(setting?.order)
     ? setting.order.filter((key): key is string => typeof key === "string")
     : [];
-  const validKeys = new Set(defaultOrder);
+  const validKeys = new Set([...defaultOrder, ...SECTION_SHELF_HREFS.map(getCatalogItemKey)]);
   const uniqueStored = [...new Set(storedOrder)].filter((key) => validKeys.has(key));
   return [...uniqueStored, ...defaultOrder.filter((key) => !uniqueStored.includes(key))];
 }

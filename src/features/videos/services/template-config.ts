@@ -59,7 +59,7 @@ export const VIDEO_TEMPLATE_ASSETS = [
 
 export type VideoTemplateAsset = (typeof VIDEO_TEMPLATE_ASSETS)[number];
 export type VideoTemplateAudience = "general" | "kids";
-export type VideoTemplateFontPreset = "auto" | "naskh" | "sans";
+export type VideoTemplateFontPreset = "auto" | "naskh" | "sans" | "uthmani";
 export type VideoTemplatePalette = "template" | "gold" | "emerald" | "monochrome";
 export type VideoTemplateSafeArea = "standard" | "wide";
 export type VideoTemplateCaptionStyle = "classic" | "minimal" | "boxed";
@@ -162,7 +162,7 @@ export function parseVideoTemplateConfig(value: unknown): VideoTemplateConfig | 
   const sourceCardStyle = candidate.sourceCardStyle ?? DEFAULT_TEMPLATE_OPTIONS.sourceCardStyle;
   const audioPolicy = candidate.audioPolicy ?? DEFAULT_TEMPLATE_OPTIONS.audioPolicy;
 
-  if (fontPreset !== "auto" && fontPreset !== "naskh" && fontPreset !== "sans") return null;
+  if (fontPreset !== "auto" && fontPreset !== "naskh" && fontPreset !== "sans" && fontPreset !== "uthmani") return null;
   if (palette !== "template" && palette !== "gold" && palette !== "emerald" && palette !== "monochrome") return null;
   if (safeArea !== "standard" && safeArea !== "wide") return null;
   if (captionStyle !== "classic" && captionStyle !== "minimal" && captionStyle !== "boxed") return null;

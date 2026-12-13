@@ -11,6 +11,7 @@ import { pageMetadata, siteConfig } from '@/lib/site';
 import { getHadithBook } from '@/features/hadith/services/hadith';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { parsePositiveIntegerRouteSegment } from '@/lib/route-params';
+import { HadithSourceNote } from "@/features/hadith/components/hadith-source-note";
 
 interface HadithDetailPageProps {
   params: Promise<{ book: string; id: string }>;
@@ -146,6 +147,7 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
         }}
       />
       </div>
+          <HadithSourceNote locale={locale} />
     </DetailShell>
   );
 }

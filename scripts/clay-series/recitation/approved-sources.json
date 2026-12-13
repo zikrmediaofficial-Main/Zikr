@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "note": "The only sources a build may use for recitation. Empty on purpose: until the owner chooses a source, every render that needs recitation stops. Editing a builder cannot widen this list.",
+  "sources": []
+}
