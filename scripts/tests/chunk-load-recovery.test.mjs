@@ -95,6 +95,22 @@ test("a second failure in the same session does not reload again", async () => {
   assert.equal(state.reloads, 1, "a loop of reloads is worse than the error page");
 });
 
+test("an asset that comes back as HTML instead of JavaScript is the same failure", () => {
+  // The incident this was written for: a proxy answered a chunk request with an interstitial,
+  // the parser choked on the "<", and the app died into the error boundary with a retry that
+  // re-ran the same failing path.
+  const failures = [
+    "Uncaught SyntaxError: Unexpected token '<'",
+    "Unexpected token <",
+    "Failed to load module script: Expected a JavaScript module script but the server responded with a MIME type of \"text/html\".",
+    "The MIME type of \"text/html\" is not executable.",
+    "Response is not valid JavaScript",
+  ];
+  for (const message of failures) {
+    assert.equal(isChunkLoadFailure(message), true, message);
+  }
+});
+
 test("an unrelated error is left alone", async () => {
   const { host, state, fire } = makeHost();
   installChunkLoadRecovery(host);

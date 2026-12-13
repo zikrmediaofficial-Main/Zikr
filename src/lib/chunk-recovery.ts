@@ -19,6 +19,14 @@ export const CHUNK_FAILURE_PATTERNS: RegExp[] = [
   /loading chunk [\w-]+ failed/i,
   /chunkloaderror/i,
   /importing a module script failed/i,
+  // The asset arrived, but not as JavaScript: a proxy, a block page or a captive portal answered
+  // with an HTML interstitial and the module parser choked on the first "<" of it. This is the
+  // one that turns into an error page with a retry button that re-runs the same failing path, so
+  // it belongs in the same recovery as a chunk that 404s.
+  /unexpected token ['\u2018\u2019"]?</i,
+  /is not valid javascript/i,
+  /mime type of ["'][^"']+["'] is not executable/i,
+  /expected a javascript module script/i,
 ];
 
 export function isChunkLoadFailure(message: unknown): boolean {
