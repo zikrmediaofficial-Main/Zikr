@@ -31,7 +31,6 @@ jobs:
   apply:
     runs-on: ubuntu-latest
     env:
-      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       MIGRATIONS: |
         supabase/migrations/20261213080000_badr_narrative_corpus.sql
         supabase/migrations/20261213081000_uhud_narrative_corpus.sql
@@ -58,6 +57,7 @@ jobs:
       - name: Record the state before
         shell: bash
         env:
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -uo pipefail
@@ -76,6 +76,7 @@ jobs:
       - name: Apply the corpus migrations
         shell: bash
         env:
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -uo pipefail
@@ -106,6 +107,7 @@ jobs:
       - name: Assert the corpus landed
         shell: bash
         env:
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -uo pipefail
