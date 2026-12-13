@@ -208,6 +208,13 @@ jobs:
         run: bash scripts/tests/social-publish-target-platforms.integration.sh
         timeout-minutes: 5
 
+      # db-inventory.generated.json is derived, gitignored and generated rather than committed, and
+      # the gate does not build, so the import check and the type step both need it on disk first.
+      - name: Generate db inventory
+        shell: bash
+        run: node scripts/generate-db-inventory.mjs
+        timeout-minutes: 2
+
       # The build runs with the service-role key, so a public route that reads through
       # the admin helper must filter for published rows. This fails when one does not.
       - name: Verify public admin reads keep their published filters
