@@ -131,10 +131,6 @@
     "budget": 19,
     "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
   },
-  "/qibla": {
-    "budget": 26,
-    "reason": "page copy we wrote, still owed an English version; the budget only goes down as each page lands"
-  },
   "/radio": {
     "budget": 83,
     "reason": "Arabic scripture and narration stay Arabic under an English heading and one-line description; the UI copy around them is still owed English"
