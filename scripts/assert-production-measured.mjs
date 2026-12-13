@@ -52,10 +52,15 @@ if (process.argv[1]?.endsWith("assert-production-measured.mjs")) {
     console.error(`[production-measured] unread: ${item.path}${status}: ${item.error ?? "no reason recorded"}`);
   }
   if (!result.usable) {
-    console.error("[production-measured] FAILED: production lost too many pages to serve as a reference, so the comparison would be against nothing.");
+    // A reference that could not be measured is not a reference that got worse. The two are
+    // reported with different words and different exit codes so a reader of this log can tell
+    // them apart without opening the artifact, and so the workflow can label the step.
+    const kind = report?.verdict?.kind ?? null;
+    const label = kind === "unmeasured" ? "UNMEASURED" : "FAILED";
+    console.error(`[production-measured] ${label}: production lost too many pages to serve as a reference, so the comparison would be against nothing.`);
     for (const reason of result.reasons) console.error(`[production-measured]   ${reason}`);
-    console.error("[production-measured] a 403 here usually means the sweep reached the canonical host without the zone's skip header (SWEEP_HEADERS=x-zikr-ci-smoke:$ZIKR_CI_SMOKE_TOKEN).");
-    process.exit(1);
+    console.error("[production-measured] a 403 or 429 here usually means the host refused the sweep (the zone's skip header is SWEEP_HEADERS=x-zikr-ci-smoke:$ZIKR_CI_SMOKE_TOKEN); that is a measurement failure, not a contrast regression.");
+    process.exit(kind === "unmeasured" ? 2 : 1);
   }
   const tolerated = result.unread.length > 0 ? `, ${result.unread.length} lost to a flake and named above` : "";
   console.log(`[production-measured] ok: ${result.measured} of ${result.asked} production page(s) readable${tolerated}`);
