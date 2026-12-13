@@ -21,7 +21,7 @@ export const EXPECTED_PLATFORM_PAGES = 240;
 // The last four are the video default rows the studio edits:
 // /api/admin/video/look-defaults, audio-defaults, publish-defaults and
 // automation-defaults, each GET and POST, all guarded by video.manage.
-export const EXPECTED_PLATFORM_APIS = 95;
+export const EXPECTED_PLATFORM_APIS = 97;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or
