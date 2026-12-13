@@ -27,6 +27,13 @@ import { Component, type ReactNode } from "react";
  * before. For the boundary to catch anything, the panel has to be its own component: the read moves
  * into a child, the child renders below the boundary, and its throw lands there. That extraction is
  * the work a boundary needs, and a boundary added without it is decoration.
+ *
+ * The second way this fails is quieter, and it caught the publishing queue: a panel is not wrapped
+ * until every place that renders its data is a child. The queue's table was wrapped and the page
+ * still blanked, because the same row title was also rendered by the phone-card list, which lived in
+ * the screen's own JSX. One value, two renderings, one of them above the boundary. So when a panel
+ * has a second rendering (a phone layout, a summary, a detail view), each of those is its own child
+ * or the boundary covers none of them.
  */
 type Props = { title: string; children: ReactNode };
 type State = { error: Error | null };
