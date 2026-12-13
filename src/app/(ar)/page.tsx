@@ -13,7 +13,13 @@ import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
 
 import { withTimeout } from "@/lib/with-timeout";
-export const metadata: import("next").Metadata = { alternates: { canonical: "/" } };
+// A page names itself and the root template appends " | ZIKR", so the home title carries no
+// brand of its own. Before this the home route declared a canonical and no title at all, which is
+// the one tag every visitor and every crawler sees first.
+export const metadata: import("next").Metadata = {
+  title: "القرآن والذكر والتعلّم",
+  alternates: { canonical: "/" },
+};
 
 // Fully static: prerendered at build time and served straight from the deployed
 // assets. An ISR page (revalidate > 0) needs a writable cache at runtime, and on
