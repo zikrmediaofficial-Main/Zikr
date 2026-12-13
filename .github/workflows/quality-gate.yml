@@ -107,6 +107,19 @@ jobs:
           fi
         timeout-minutes: 5
 
+      # These two guards read source only and ran exclusively in the deploy job until
+      # 2026-12-13, which is how #523 passed a green Quality Gate on a commit the deploy
+      # then refused: the gate promised shippable and could not see the check that decided
+      # it. A guard that only the deploy runs makes the gate a promise it cannot keep, so
+      # every source-only guard belongs here, and the deploy keeps its own copy as the last
+      # line of defence rather than the first.
+      - name: Static shell guard (also runs in the deploy job)
+        run: node scripts/verify-static-shell.mjs
+
+      - name: On-dark panel guard (also runs in the deploy job)
+        run: node scripts/verify-on-dark-panels.mjs
+
+
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash
         run: pnpm kids:db-trigger:check
