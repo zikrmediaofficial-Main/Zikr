@@ -143,3 +143,16 @@ export const profileRows = [
   { id: "u3", display_name: "سارة الأحمدي", email: "sara.alahmadi.editorial@example.com", role: "user", avatar_url: null, created_at: "2026-11-02T07:45:00.000Z", updated_at: "2026-12-09T16:10:00.000Z" },
   { id: "u4", display_name: null, email: "unknown.reader@example.com", role: "user", avatar_url: null, created_at: "2026-12-01T21:30:00.000Z", updated_at: "2026-12-01T21:30:00.000Z" },
 ];
+
+// Video generation requests, for the analytics template-performance table: three scenes, a mix of
+// completed, failed and still-running requests, and one scene with no measured duration.
+export const videoGenerationRows = [
+  { scene: "curated-prophets-portrait", status: "completed", render_duration_ms: 8_400 },
+  { scene: "curated-prophets-portrait", status: "completed", render_duration_ms: 9_100 },
+  { scene: "curated-prophets-portrait", status: "failed", render_duration_ms: null },
+  { scene: "quran-ayah-vertical", status: "completed", render_duration_ms: 12_600 },
+  { scene: "quran-ayah-vertical", status: "completed", render_duration_ms: 14_200 },
+  { scene: "quran-ayah-vertical", status: "active", render_duration_ms: null },
+  { scene: "hadith-card-square", status: "completed", render_duration_ms: 5_300 },
+  { scene: "hadith-card-square", status: "failed", render_duration_ms: null },
+];

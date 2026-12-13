@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ANALYTICS_RANGES, type AdminAnalytics } from "@/features/admin/services/analytics";
 import { StatCard, StatGrid, type StatTone } from "@/features/admin/components/stat-card";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
+import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 
 const format = (value: number | null) =>
   value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn");
@@ -29,6 +31,76 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
   const maxActivity = Math.max(...data.activityByDay.map((item) => item.count), 1);
   const maxRouteViews = Math.max(...data.routeViews.map((item) => item.views), 1);
   const contentStats = CONTENT_STATS.map((item) => ({ ...item, value: data.stats[item.key] ?? null }));
+  const columns: readonly AdminColumn<(typeof data.templatePerformance)[number]>[] = [
+    {
+      key: "scene",
+      header: "القالب",
+      className: "min-w-[12rem]",
+      render: (item) => {
+        const averageRatio =
+          item.averageRenderDurationMs && data.templatePerformance[0]?.averageRenderDurationMs
+            ? Math.min(100, Math.max(8, (item.averageRenderDurationMs / data.templatePerformance[0].averageRenderDurationMs) * 100))
+            : 0;
+        return (
+          <>
+            <p className="font-mono text-sm text-brand-cream" dir="ltr">
+              <BreakableValue value={item.scene} boundaries="-_." />
+            </p>
+            <div className="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-brand-gold/80" style={{ width: `${averageRatio}%` }} />
+            </div>
+          </>
+        );
+      },
+    },
+    {
+      key: "average",
+      header: "متوسط الرندر",
+      className: "min-w-[6rem] whitespace-nowrap font-semibold tabular-nums text-brand-gold",
+      render: (item) => formatDuration(item.averageRenderDurationMs),
+    },
+    {
+      key: "range",
+      header: "الأسرع / الأبطأ",
+      className: "min-w-[8rem] whitespace-nowrap text-xs tabular-nums text-brand-cream/55",
+      render: (item) => (
+        <>
+          {formatDuration(item.fastestRenderDurationMs)} <span className="px-1 text-brand-cream/50">/</span>{" "}
+          {formatDuration(item.slowestRenderDurationMs)}
+        </>
+      ),
+    },
+    {
+      key: "measured",
+      header: "الطلبات المقاسة",
+      className: "min-w-[7rem] whitespace-nowrap tabular-nums",
+      render: (item) => (
+        <>
+          {format(item.measuredRenders)} <span className="text-xs text-ink-faint">من {format(item.totalRequests)}</span>
+        </>
+      ),
+    },
+    {
+      key: "success",
+      header: "النجاح",
+      className: "min-w-[5rem] whitespace-nowrap tabular-nums",
+      render: (item) => {
+        const successRate = item.totalRequests ? Math.round((item.completedRequests / item.totalRequests) * 100) : 0;
+        return `${successRate}%`;
+      },
+    },
+    {
+      key: "status",
+      header: "الحالة",
+      className: "min-w-[7rem]",
+      render: (item) => (
+        <span className="inline-flex items-center gap-1 text-xs text-emerald-200/75">
+          <CheckCircle2 size={14} /> {item.failedRequests ? `${format(item.failedRequests)} فشل` : "مستقر"}
+        </span>
+      ),
+    },
+  ];
+
   const maxContentCount = Math.max(
     ...contentStats.map((item) => (item.value === null ? 0 : item.value)),
     1,
@@ -146,47 +218,13 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
               <p className="mt-2 text-xs leading-6 text-ink-faint">ستظهر القوالب هنا بعد اكتمال تشغيلات التوليد القادمة.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-[760px] w-full text-right text-sm">
-                <thead className="bg-white/[0.03] text-xs text-brand-cream/45">
-                  <tr>
-                    <th className="px-5 py-3 font-medium">القالب</th>
-                    <th className="px-4 py-3 font-medium">متوسط الرندر</th>
-                    <th className="px-4 py-3 font-medium">الأسرع / الأبطأ</th>
-                    <th className="px-4 py-3 font-medium">الطلبات المقاسة</th>
-                    <th className="px-4 py-3 font-medium">النجاح</th>
-                    <th className="px-5 py-3 font-medium">الحالة</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-brand-gold/8">
-                  {data.templatePerformance.map((item) => {
-                    const successRate = item.totalRequests ? Math.round((item.completedRequests / item.totalRequests) * 100) : 0;
-                    const averageRatio = item.averageRenderDurationMs && data.templatePerformance[0]?.averageRenderDurationMs
-                      ? Math.min(100, Math.max(8, (item.averageRenderDurationMs / data.templatePerformance[0].averageRenderDurationMs) * 100))
-                      : 0;
-                    return (
-                      <tr key={item.scene} className="text-brand-cream/70">
-                        <td className="px-5 py-4">
-                          <p className="font-mono text-sm text-brand-cream" dir="ltr">{item.scene}</p>
-                          <div className="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-white/10">
-                            <div className="h-full rounded-full bg-brand-gold/80" style={{ width: `${averageRatio}%` }} />
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 font-semibold tabular-nums text-brand-gold">{formatDuration(item.averageRenderDurationMs)}</td>
-                        <td className="px-4 py-4 text-xs tabular-nums text-brand-cream/55">
-                          {formatDuration(item.fastestRenderDurationMs)} <span className="px-1 text-brand-cream/25">/</span> {formatDuration(item.slowestRenderDurationMs)}
-                        </td>
-                        <td className="px-4 py-4 tabular-nums">{format(item.measuredRenders)} <span className="text-xs text-ink-faint">من {format(item.totalRequests)}</span></td>
-                        <td className="px-4 py-4 tabular-nums">{successRate}%</td>
-                        <td className="px-5 py-4">
-                          <span className="inline-flex items-center gap-1 text-xs text-emerald-200/75"><CheckCircle2 size={14} /> {item.failedRequests ? `${format(item.failedRequests)} فشل` : "مستقر"}</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <AdminTable
+              rows={data.templatePerformance}
+              getRowKey={(item) => item.scene}
+              emptyTitle="لا توجد قياسات مسجلة بعد."
+              emptyDescription="ستظهر القوالب هنا بعد اكتمال تشغيلات التوليد القادمة."
+              columns={columns}
+            />
           )}
         </Card>
       </section>
