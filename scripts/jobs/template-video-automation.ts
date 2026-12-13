@@ -3781,7 +3781,61 @@ async function registerGeneratedVideoOnSite(
   let videoId = existingVideo?.id ?? "";
   const existingPublished = existingVideo?.published === true;
   if (existingPublished) {
-    console.log("[video-worker] Internal video already published; preserving existing site record:", videoId);
+    // This used to return here, which preserved the published row by never refreshing it: a
+    // re-render left the catalog describing the previous render, with its old master, its old
+    // approval fingerprint and its old QA snapshot. The publisher reads the catalog row, so a
+    // correct re-render then failed its own approval gate and could never go out. Measured on
+    // 2026-12-13: catalog v1797114907 / snapshot 412e2d26 against request v1797160672 / ddef55b7.
+    //
+    // Refresh only what describes the media and its approval. Everything the site shows — the
+    // slug, the title, the published flag, the ordering — is left exactly as it is, which is what
+    // the original guard was protecting.
+    const approvalFields = [
+      "approvalStatus",
+      "approvalReviewerId",
+      "approvalReviewedAt",
+      "approvalSnapshotHash",
+      "automatedVideoQa",
+      "qualityReview",
+    ] as const;
+    const refreshed: Record<string, unknown> = {
+      generatedVideoUrl: rendered.videoUrl,
+      videoUrl: rendered.videoUrl,
+      thumbnailUrl: resolveCloudinaryVideoPoster(rendered.videoUrl),
+      contentHash: rendered.contentHash,
+      sourceHash: rendered.sourceHash,
+      renderDurationSeconds: rendered.durationSeconds,
+      renderDurationMs: rendered.renderDurationMs,
+      templateVersion: rendered.templateVersion,
+      generatedAt: now,
+    };
+    for (const key of approvalFields) {
+      if (Object.prototype.hasOwnProperty.call(request.content, key)) {
+        refreshed[key] = (request.content as Record<string, unknown>)[key];
+      }
+    }
+    const refreshRows = await adminRequest<Array<{ id: string }>>(
+      "/rest/v1/videos?id=eq." + encodeURIComponent(videoId) + "&published=eq.true",
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({
+          metadata: { ...(existingVideo?.metadata ?? {}), ...refreshed },
+          thumbnail_url: resolveCloudinaryVideoPoster(rendered.videoUrl),
+          updated_at: buildNextRowVersionUpdatedAt(existingVideo?.updated_at ?? null),
+        }),
+      },
+    );
+    if (!refreshRows?.[0]?.id) {
+      throw new Error(
+        "Published video catalog record " + videoId + " changed during a re-render refresh; preserving the newer row.",
+      );
+    }
+    console.log(
+      "[video-worker] Refreshed the published catalog record for a re-render:",
+      videoId,
+      rendered.videoUrl,
+    );
     return { videoId, published: true, queued: false };
   }
   if (options.recoverPurgedRecord === true && existingVideo) {
