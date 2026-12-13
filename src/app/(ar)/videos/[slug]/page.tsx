@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { Container } from '@/components/ui/container';
 import { getVideoBySlug } from '@/features/videos/services/videos';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
 import { pageMetadata } from '@/lib/site';
@@ -20,12 +22,12 @@ export async function generateMetadata({ params }: VideoDetailPageProps): Promis
   const { slug } = await params;
   const video = await loadVideo(slug);
   if (!video) {
-    return pageMetadata({
-      title: 'الفيديو غير موجود',
-      description: 'الفيديو المطلوب غير موجود.',
-      path: `/videos/${slug}`,
-      noindex: true,
-    });
+    // A video that is not public must answer 404, not 200 with a "not found" card: a 200
+    // tells a crawler and every link checker that the URL is a real page. This throw lives
+    // in generateMetadata because metadata resolves before the response starts streaming;
+    // the page component below still renders the inline state instead of throwing, because
+    // a notFound() thrown after streaming begins cannot change the status code.
+    notFound();
   }
 
   return pageMetadata({
@@ -51,10 +53,31 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
   const { slug } = await params;
   const video = await loadVideo(slug);
   if (!video) {
-    // A video that is not public must answer 404, not 200 with a "not found" card.
-    // A 200 tells a crawler and every link checker that the URL is a real page, so a
-    // missing film keeps collecting traffic and getting indexed.
-    notFound();
+    return (
+      <div className="min-h-screen bg-[#fbf7ef] text-brand-emeraldDeep">
+        <Container className="max-w-3xl py-20">
+          <DetailCard className="space-y-4 text-center">
+            <h1
+              className="text-2xl font-bold text-[#8a6828]"
+              style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
+            >
+              الفيديو غير موجود
+            </h1>
+            <p className="leading-7 text-brand-emeraldDeep/70">
+              ربما حُذف الفيديو أو لم يعد متاحًا للعامة. يمكنك العودة إلى مكتبة الفيديوهات.
+            </p>
+            <p>
+              <Link
+                href="/videos"
+                className="inline-flex rounded-full border border-brand-gold/40 px-4 py-2 text-sm font-semibold text-[#8a6828] hover:bg-brand-gold/10"
+              >
+                العودة إلى الفيديوهات
+              </Link>
+            </p>
+          </DetailCard>
+        </Container>
+      </div>
+    );
   }
 
   const directVideoCandidate =
