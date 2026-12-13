@@ -12,6 +12,7 @@ export type FeedStrings = {
   chain: string;
   chainHint: string;
   close: string;
+  imageFailed: string;
   fullText: string;
   openMushaf: string;
   pickAnswer: string;
@@ -43,6 +44,7 @@ export const FEED_STRINGS: Record<FeedLocale, FeedStrings> = {
     chain: "السند",
     chainHint: "سلسلة الرواة كما وردت في المصدر",
     close: "إغلاق",
+    imageFailed: "تعذّر تحميل الصورة",
     fullText: "النص كامل",
     openMushaf: "افتح المصحف",
     pickAnswer: "اختر إجابة",
@@ -72,6 +74,7 @@ export const FEED_STRINGS: Record<FeedLocale, FeedStrings> = {
     chain: "Chain",
     chainHint: "The chain of transmission as the source records it",
     close: "Close",
+    imageFailed: "Image unavailable",
     fullText: "Full text",
     openMushaf: "Open the mushaf",
     pickAnswer: "Pick an answer",
