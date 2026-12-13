@@ -84,6 +84,37 @@ A guard that reports a conclusion it cannot see is worse than no guard, because 
 
 Before trusting a green, ask what the check would have to see in order to fail.
 
+### `mergeable_state` is a word, not a verdict
+
+GitHub's `mergeable_state` is computed from every check on the commit and from the
+review state, not from the required checks alone. `unstable` means at least one
+non-required check is not green. It does not mean a required check failed, and it
+does not mean the branch conflicts. `dirty` means it conflicts; `behind` means
+main moved.
+
+On 13 December #491 sat with `ZIKR / Quality Gate` and `CI mirror: config-guard`
+both green and was held because the field said `unstable`. The two pull requests
+behind it merged first, and by the time anyone looked, three branches conflicted
+in `public/content-bundles/article-files.json` - a generated file, so the cost was
+three rebases and a regeneration each. The hold caused the conflict it was
+avoiding.
+
+The rule: both required checks success, and the only non-green check is the
+contrast sweep's no-baseline delta, which this repository has decided is not a
+real failure - that is a merge. Any other non-green check is read and named
+before merging. Never merge on the field alone and never hold on the field alone;
+read the check runs, which say which check and why.
+
+### After a rebase, fetch before you push
+
+`git push --force-with-lease` refusing with `stale info` means the remote is not
+where your remote-tracking ref says it is, which is exactly what the lease exists
+to catch. A stale tracking ref is the thing it protects you from, not a reason to
+override it. Fetch, read the actual remote sha, then decide with that number in
+front of you. On 13 December the reflex was to retry with plain `--force` on three
+of this repository's own branches; nothing was lost, and on a branch another lane
+has touched the same reflex deletes work silently.
+
 ### No drafts
 
 Work is either ready to review or it is not opened. A pull request is opened when its branch is ready for the gate; a branch that is not ready stays a branch.
