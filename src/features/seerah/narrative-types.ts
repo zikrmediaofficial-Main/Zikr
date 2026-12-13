@@ -32,5 +32,11 @@ export type SeerahNarrative = {
   weakReports: SeerahNarrativeWeakReport[];
   notRecorded: string[];
   editorialNotes: string;
+  /**
+   * A line shown above the sections when the stage is being read in English, saying what the
+   * reader is looking at: the source in Arabic with English around it, verses in the site's
+   * translation, hadith left in Arabic.
+   */
+  notice_en?: string;
   sources: SeerahNarrativeSource[];
 };

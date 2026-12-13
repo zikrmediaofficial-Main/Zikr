@@ -97,6 +97,12 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
           <p className="text-lg leading-9 text-brand-cream/80">{stage.summary}</p>
         </section>
 
+        {isEnglish && narrative?.notice_en && (
+          <section className="rounded-2xl border border-brand-gold/25 bg-brand-gold/5 p-5">
+            <p className="text-sm leading-7 text-brand-cream/70">{narrative.notice_en}</p>
+          </section>
+        )}
+
         {narrative?.sections.map((section) => {
           const translated = Boolean(section.body_en);
           return (
