@@ -9,6 +9,8 @@
  * Only recitations with a published timing set appear here. A reciter absent from this map
  * plays exactly as before, without verse sync.
  */
+import recitationTimingsAllowlist from "@/features/quran/data/recitation-timings-allowlist.json";
+
 export const MP3QURAN_RECITATION_ID: Record<string, number> = {
   "3siri": 3,
   "a-ahmed": 53,
@@ -127,8 +129,27 @@ export type AyahTiming = [ayah: number, startMs: number, endMs: number];
 const TIMINGS_CACHE = "zikr-quran-timings-v1";
 const TIMINGS_ORIGIN = "https://api.mp3quran.net";
 
+/**
+ * Which recitations may serve verse sync.
+ *
+ * Appearing in MP3QURAN_RECITATION_ID is not enough. A timing set can be short an ayah,
+ * overlap itself, or split a long ayah into several segments and renumber the rest — the
+ * player then highlights the wrong verse from the first split onward, which in a Qur'an
+ * reader is worse than no highlight at all. 55 of the 110 recitations in the map fail that
+ * test today.
+ *
+ * The allowlist is a measurement, not a list someone typed: scripts/quran/verify-recitation-timings.mjs
+ * walks every recitation against every surah, holds the timings to the mushaf text and to
+ * the real length of the audio file we serve, and writes the result here. The nightly job
+ * regenerates it, so it cannot go stale quietly.
+ *
+ * Fail closed: a recitation missing from the file serves no verse sync. To allow one that
+ * the verifier rejected, fix the timings or fix the check — do not add a name here by hand.
+ */
+const VERIFIED_RECITATIONS: ReadonlySet<string> = new Set(recitationTimingsAllowlist.allowlist);
+
 export function hasAyahTimings(reciterCode: string): boolean {
-  return Number.isInteger(MP3QURAN_RECITATION_ID[reciterCode]);
+  return VERIFIED_RECITATIONS.has(reciterCode) && Number.isInteger(MP3QURAN_RECITATION_ID[reciterCode]);
 }
 
 export function ayahTimingsUrl(surah: number, reciterCode: string): string | null {
