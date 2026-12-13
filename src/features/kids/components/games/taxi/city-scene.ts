@@ -2107,6 +2107,28 @@ export function buildDistrictChunk(
         );
       }
     };
+    // The seaward kerb at this x: nearest street point, its normal, and the side
+    // whose normal points at lower z (the sea). 14 m clear of the centre line is
+    // a pavement and a beach edge, not a carriageway.
+    const landmarkSeawardZ = (lx: number, guess: number): number => {
+      let best: { d: number; pz: number; nz: number } | null = null;
+      for (const e of graph.edges) {
+        const a = graph.nodes[e.a];
+        const b = graph.nodes[e.b];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const len2 = dx * dx + dz * dz || 1;
+        let t = ((lx - a.x) * dx + (guess - a.z) * dz) / len2;
+        t = Math.max(0, Math.min(1, t));
+        const px = a.x + dx * t;
+        const pz = a.z + dz * t;
+        const d = Math.hypot(px - lx, pz - guess);
+        if (!best || d < best.d) best = { d, pz, nz: dx / Math.sqrt(len2) };
+      }
+      if (!best) return guess - 14;
+      const sign = best.nz > 0 ? -1 : 1;
+      return best.pz + best.nz * sign * 14;
+    };
     const kind: LandmarkKind = district.landmark;
     const centreX = (district.box.x0 + district.box.x1) / 2;
     const coast = coastZ(centreX);
@@ -2115,11 +2137,10 @@ export function buildDistrictChunk(
     // name has gone off the screen names nothing. Here he passes it on the way
     // in, with only the pavement between him and it.
     // 130 m along the district rather than 60: a landmark beside the road is a
-    // thing you pass. The chase camera caught Qaitbay for about eight metres of
-    // travel at the extreme left edge of the frame. Projected through that
-    // camera at 60 m: screen x 86 at 0.010, 67 at 0.015, 6 at 0.024, -81 at
-    // 0.030. At 130 m: 238, 244, 272 with the top from y 127 to 47, centre-right
-    // and in frame for the whole approach. The building moved, not the shot.
+    // thing you pass, and the chase camera caught Qaitbay for about eight metres
+    // of travel at the extreme left edge of the frame. A landmark ahead on the
+    // axis the car is heading down is the one a driver sees coming. Measured at
+    // 60 m: screen x 86 at 0.010, 67 at 0.015, 6 at 0.024, -81 at 0.030.
     const x = district.box.x0 + Math.min(130, (district.box.x1 - district.box.x0) * 0.55);
     // 8 m off the kerb, not the 20 m the real fort stands out on its spit. The
     // chase camera is a 30 degree field on a portrait phone, and a landmark 20 m
@@ -2129,7 +2150,12 @@ export function buildDistrictChunk(
     // and naming it is the landmark's whole job. The water, the spit and the sea
     // wall stay where they are, so the setting still reads as Qaitbay. Do not
     // "correct" this back to the surveyed position.
-    const z = district.box.z0 === 0 ? coastZ(x) - 8 : coast + 9;
+    // Off the road's seaward kerb, not off the coastline at the district entry.
+    // The coast curves away from the Corniche by the time the landmark's x comes
+    // round, so a landmark placed against coastZ stood across the road from the
+    // water. Find the street nearest this x, take its own normal, and put the
+    // landmark on the side that faces the sea.
+    const z = district.box.z0 === 0 ? landmarkSeawardZ(x, coast) : coast + 9;
     if (kind === "fort") {
       // Qaitbay is a limestone fort on its own spit: an outer rampart with round
       // corner towers, a stepped keep inside it, and the small mosque with its
