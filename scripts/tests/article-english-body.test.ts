@@ -90,14 +90,15 @@ assert.equal(
  * Arabic characters, which is the placeholder defect with better manners. So the check is English
  * words per 1,000 Arabic characters, which is the same measure for every article whatever its length.
  *
- * What the library actually looks like, measured across the 151 files: median 66, and the three
- * full-length samples written this week sat at 171 to 187. The two numbers are far apart because the
- * existing 130 articles are deliberately condensed, so the threshold below is set from the library's
- * own distribution and not from the samples. Below HARD_FLOOR fails the build. Between the floors the
- * test lists the files so the number stays visible instead of becoming a green light nobody reads.
+ * What the library actually looks like, measured across the 151 files, is not one distribution. A
+ * cluster of 48 sits at 25 to 44 words per 1,000 characters; the other 82 run from 46 to 266 with a
+ * median of 88 and quartiles at 80 and 180. A median across the two describes neither, so the review
+ * floor is the lower quartile of the 82 rather than a number picked from the three samples written
+ * this week (171 to 187). Below HARD_FLOOR fails the build; below REVIEW_FLOOR the test lists the
+ * files, so the number stays visible instead of becoming a green light nobody reads.
  */
 const HARD_FLOOR = 20;
-const REVIEW_FLOOR = 45;
+const REVIEW_FLOOR = 80;
 
 const thin: string[] = [];
 const stubs: string[] = [];
