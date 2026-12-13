@@ -9,6 +9,7 @@ import {
   getRidePlan,
   hazardsFor,
   passengerStops,
+  pointInCarriageway,
   rideOutcome,
   rideScore,
   rideSpeed,
@@ -44,7 +45,7 @@ import {
   type DistrictId,
   type Route,
 } from "@/features/kids/components/games/taxi/city-graph";
-import { createCityScenery, type CityScenery } from "@/features/kids/components/games/taxi/city-scene";
+import { createCityScenery, ROAD_WIDTH, type CityScenery } from "@/features/kids/components/games/taxi/city-scene";
 import { RoutePath } from "@/features/kids/components/games/taxi/taxi-drive";
 import type { WorldHud } from "@/features/kids/components/games/world-game-stage";
 
@@ -376,6 +377,27 @@ export class TaxiRideEngine {
   private buildActors() {
     const seed = this.difficulty.length * 977 + 31;
     this.stops = passengerStops(this.plan, seed);
+    // A passenger stands on a pavement. Measured on this route, one stop's kerb
+    // spot sat 0.22 m from a crossing street's centreline while the street the
+    // ride was on passed 6.1 m away, so that stop put a person in the middle of
+    // a road and no kerb or pavement geometry could have made it right. Stops
+    // that land in another carriageway walk forward until they are clear.
+    const carriageways = this.graph.edges.map((edge) => {
+      const a = this.graph.nodes[edge.a];
+      const b = this.graph.nodes[edge.b];
+      return { ax: a.x, az: a.z, bx: b.x, bz: b.z, halfWidth: ROAD_WIDTH[edge.street] / 2 };
+    });
+    this.stops = this.stops.map((stop) => {
+      let at = stop.at;
+      for (let guard = 0; guard < 16; guard += 1) {
+        const own = this.route.at(at).edge;
+        const spot = this.route.at(at, this.kerbOffset(stop.lane, at));
+        const others = carriageways.filter((_, index) => index !== own);
+        if (!pointInCarriageway({ x: spot.x, z: spot.z }, others)) break;
+        at += 2.5;
+      }
+      return at === stop.at ? stop : { ...stop, at };
+    });
     this.hazards = hazardsFor(this.plan, seed, this.stops);
 
     for (const stop of this.stops) {

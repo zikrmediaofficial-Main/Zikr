@@ -327,7 +327,7 @@ export type BuildOptions = {
 /** Where a drive starts, so the tram line is laid through it and not past it. */
 const START_DISTRICT: DistrictId = "shatbi";
 
-const ROAD_WIDTH = { corniche: 14, artery: 14, street: 9 } as const;
+export const ROAD_WIDTH = { corniche: 14, artery: 14, street: 9 } as const;
 const PAVEMENT = 4.2;
 const LANE_MARK = 0.18;
 

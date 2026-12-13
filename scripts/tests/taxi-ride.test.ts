@@ -7,6 +7,7 @@ import {
   laneCentre,
   laneForX,
   passengerStops,
+  pointInCarriageway,
   rideDistrict,
   rideOutcome,
   rideScore,
@@ -161,4 +162,22 @@ test("every passenger is going to a landmark ahead of them, inside the route", (
       }
     }
   }
+});
+
+test("a point inside another street's carriageway is rejected", () => {
+  // The street the ride is on runs north, its carriageway 4.5 m either side.
+  const own = { ax: 0, az: -50, bx: 0, bz: 50, halfWidth: 4.5 };
+  // A crossing street runs parallel 6.1 m to the west, which is the shape that
+  // was measured on the Corniche: the kerb spot sat 0.22 m from its centreline.
+  const crossing = { ax: -6.1, az: -50, bx: -6.1, bz: 50, halfWidth: 4.5 };
+  assert.equal(pointInCarriageway({ x: -6.1, z: 0 }, [crossing]), true, "the kerb spot is in the crossing street");
+  assert.equal(pointInCarriageway({ x: -6.1, z: 0 }, [own]), false, "it is outside the street it belongs to");
+  assert.equal(pointInCarriageway({ x: -6.1, z: 0 }, [own, crossing]), true, "and the crossing catches it");
+  // Clear of both: past the crossing's far kerb.
+  assert.equal(pointInCarriageway({ x: -10.7, z: 0 }, [own, crossing]), false, "past the far kerb is clear");
+  // Past the end of the crossing's segment.
+  assert.equal(pointInCarriageway({ x: -6.1, z: 60 }, [own, crossing]), false, "beyond the end of the crossing is clear");
+  // Inclusive at exactly one half-width from the centreline.
+  assert.equal(pointInCarriageway({ x: -4.5, z: 0 }, [own]), true, "exactly one half-width out is inside");
+  assert.equal(pointInCarriageway({ x: -4.51, z: 0 }, [own]), false, "a centimetre past it is outside");
 });

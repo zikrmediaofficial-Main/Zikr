@@ -222,6 +222,38 @@ function seeded(seed: number) {
  * always holds more stops than the target, which is what makes missing one a
  * recoverable mistake rather than a lost ride.
  */
+/** A street's carriageway as a segment and a half-width, for point tests. */
+export type Carriageway = {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  halfWidth: number;
+};
+
+/**
+ * Whether a point on the map is inside any of these carriageways.
+ *
+ * A passenger stands on a pavement. A stop whose kerb spot lands inside another
+ * street's carriageway puts them in the middle of the road: measured at one stop
+ * on the Corniche route, the spot was 0.22 m from a crossing street's centreline
+ * while the street the ride was on passed 6.1 m away, so no amount of pavement
+ * or kerb geometry could have made that stop correct. The check belongs where
+ * the stops are placed, and it is pure geometry so it can be tested in a second.
+ */
+export function pointInCarriageway(point: { x: number; z: number }, carriageways: Carriageway[]): boolean {
+  for (const lane of carriageways) {
+    const dx = lane.bx - lane.ax;
+    const dz = lane.bz - lane.az;
+    const lengthSquared = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((point.x - lane.ax) * dx + (point.z - lane.az) * dz) / lengthSquared));
+    const nearestX = lane.ax + dx * t;
+    const nearestZ = lane.az + dz * t;
+    if (Math.hypot(point.x - nearestX, point.z - nearestZ) <= lane.halfWidth) return true;
+  }
+  return false;
+}
+
 export function passengerStops(plan: RidePlan, seed: number): PassengerStop[] {
   const random = seeded(seed);
   const stops: PassengerStop[] = [];
