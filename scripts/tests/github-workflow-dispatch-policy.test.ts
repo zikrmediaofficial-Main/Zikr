@@ -158,3 +158,59 @@ for (const step of androidReleaseWorkflow.split(/(?=^      - name: )/m)) {
 }
 
 console.log("GitHub workflow dispatch environment policy checks passed.");
+
+/*
+ * The half of the policy that never ran.
+ *
+ * `if (!isVercelRuntime) return true` meant the production rule had never been applied to the
+ * deployment that serves the site: the app runs on Cloudflare Workers, where VERCEL and
+ * VERCEL_URL are unset. These cases pin the rule on the runtime that actually runs it, and they
+ * are the reason the fix must not simply invert the early return: denying the Worker would break
+ * the publish button, which dispatches through this same function.
+ */
+const runtimeCases: Array<{
+  name: string;
+  env: Record<string, string | undefined>;
+  runtime: "cloudflare-workers" | "vercel" | "node";
+  expected: boolean;
+}> = [
+  {
+    name: "the deployed Worker is production and may dispatch",
+    env: { NODE_ENV: "production" },
+    runtime: "cloudflare-workers",
+    expected: true,
+  },
+  {
+    name: "the Worker naming a non-main ref is refused",
+    env: { NODE_ENV: "production", VERCEL_GIT_COMMIT_REF: "release/tag" },
+    runtime: "cloudflare-workers",
+    expected: false,
+  },
+  {
+    name: "a non-Vercel runtime that reports preview is refused",
+    env: { VERCEL_ENV: "preview" },
+    runtime: "node",
+    expected: false,
+  },
+  {
+    name: "local development keeps its dispatch",
+    env: {},
+    runtime: "node",
+    expected: true,
+  },
+];
+
+for (const testCase of runtimeCases) {
+  assert.equal(
+    isGitHubWorkflowDispatchAllowed(testCase.env, testCase.runtime),
+    testCase.expected,
+    testCase.name,
+  );
+}
+
+// The dispatch helper must pass NODE_ENV through as well, or the policy reads a variable the
+// Worker never sets and lands back on the old behaviour.
+assert.ok(
+  dispatchSource.includes("NODE_ENV: process.env.NODE_ENV"),
+  "dispatch helper must pass NODE_ENV to the environment policy",
+);
