@@ -43,6 +43,22 @@ export function TiyarFeed({
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [chainOpen, setChainOpen] = useState<string | null>(null);
+
+  /**
+   * A chain that runs past the panel has to say so. Without the fade the last visible line
+   * looks like the end of the isnad, which is the one thing this card must not suggest.
+   */
+  const chainOverflow = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const update = () => {
+      const overflows = el.scrollHeight > el.clientHeight + 1;
+      const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+      el.dataset.overflow = overflows ? "true" : "false";
+      el.dataset.atend = atEnd ? "true" : "false";
+    };
+    update();
+    el.onscroll = update;
+  }, []);
   /** Cards whose media may load. Empty until a card is actually on screen. */
   const [inView, setInView] = useState<Record<string, true>>({});
 
@@ -402,7 +418,8 @@ export function TiyarFeed({
                 ) : null}
               </div>
               {chainOpen === item.id && item.isnad && (
-                <div className="card__chain" role="dialog" aria-label={t.chain}>
+                <div className="card__chain-wrap">
+                <div className="card__chain" role="dialog" aria-label={t.chain} ref={chainOverflow}>
                   <div className="card__chain-head">
                     <span>{t.chain}</span>
                     <button
@@ -417,6 +434,8 @@ export function TiyarFeed({
                   <p className="card__chain-text" lang="ar">
                     {item.isnad}
                   </p>
+                </div>
+                <div className="card__chain-fade" aria-hidden="true" />
                 </div>
               )}
             </article>

@@ -486,12 +486,19 @@ body {
 .card__chain-toggle[aria-expanded="true"] { background: var(--green); color: var(--paper); }
 
 /* The chain opens over the card, whole, rather than pushing the card around. */
-.card__chain {
+.card__chain-wrap {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
   z-index: 5;
   max-height: 72%;
+  display: flex;
+  flex-direction: column;
+}
+
+.card__chain {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 16px 20px 20px;
   background: var(--paper);
@@ -519,6 +526,19 @@ body {
 }
 
 .card__chain-hint { margin: 6px 0 10px; font-size: 12px; color: var(--ink-soft); }
+
+/* The fade only appears while there is more chain below the fold. */
+.card__chain-fade { display: none; }
+
+.card__chain[data-overflow="true"]:not([data-atend="true"]) + .card__chain-fade {
+  display: block;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 52px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--paper) 42%, color-mix(in srgb, var(--paper) 40%, transparent) 72%, transparent);
+}
 
 .card__chain-text {
   margin: 0;
@@ -551,7 +571,20 @@ body {
   .card--scene .card__script { font-size: 21px; }
   .card__question { font-size: 34px; }
   .card__chain { padding: 22px 32px 26px; }
-  .card__chain-text { font-size: 20px; max-width: 70ch; margin-inline: auto; }
+  /* The fade only appears while there is more chain below the fold. */
+.card__chain-fade { display: none; }
+
+.card__chain[data-overflow="true"]:not([data-atend="true"]) + .card__chain-fade {
+  display: block;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 52px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--paper) 42%, color-mix(in srgb, var(--paper) 40%, transparent) 72%, transparent);
+}
+
+.card__chain-text { font-size: 20px; max-width: 70ch; margin-inline: auto; }
   .card__chain-head, .card__chain-hint { max-width: 70ch; margin-inline: auto; }
   .tiyar__bar { padding: 12px 32px 10px; }
   .tiyar__name { font-size: 30px; }
