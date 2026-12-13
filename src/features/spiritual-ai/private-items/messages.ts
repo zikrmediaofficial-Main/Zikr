@@ -15,7 +15,7 @@ export function pickMessage(notes: ShelfMessage[], prompts: ShelfMessage[], hist
 }
 export function promptMessages(en: boolean): ShelfMessage[] {
   return [
-    { id: 'bukhari-6405', kind: 'dhikr', body: en ? 'Take a quiet moment to say “Subḥānallāhi wa biḥamdih.”' : 'لو عندك لحظة هدوء، قول: سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.', source: en ? 'Sahih al-Bukhari 6405' : 'صحيح البخاري 6405', href: 'https://sunnah.com/bukhari:6405' },
-    { id: 'quran-20-114', kind: 'dua', body: en ? 'Before you start learning, you can ask: “My Lord, increase me in knowledge.”' : 'قبل ما تبدأ تتعلّم، ممكن تدعي: رَبِّ زِدْنِي عِلْمًا.', source: en ? 'Quran 20:114' : 'القرآن 20:114', href: '/quran/20/114' },
+    { id: 'bukhari-6405', kind: 'dhikr', body: en ? 'Take a quiet moment to say “Subḥānallāhi wa biḥamdih.”' : 'خُد لحظة وقول: سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.', source: en ? 'Sahih al-Bukhari 6405' : 'صحيح البخاري 6405', href: 'https://sunnah.com/bukhari:6405' },
+    { id: 'quran-20-114', kind: 'dua', body: en ? 'Before you start learning, you can ask: “My Lord, increase me in knowledge.”' : 'قبل ما تبدأ تتعلّم، قول: رَبِّ زِدْنِي عِلْمًا.', source: en ? 'Quran 20:114' : 'القرآن 20:114', href: '/quran/20/114' },
   ];
 }

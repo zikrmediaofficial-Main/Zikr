@@ -135,7 +135,7 @@ export function LaylShelf({ locale }: { locale: 'ar' | 'en' }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/video/shows/layl/avatar-512.png" alt="" width={44} height={44} draggable={false} className="rounded-full object-cover" />
         </LocaleLink>
-        {message && !preview && <div className={`pointer-events-auto absolute bottom-0 w-[min(20rem,calc(100dvw-5rem))] rounded-2xl border border-[#cfc5a9] bg-[#fbf7ef] py-2 ps-3 pe-11 text-[#253b32] shadow-md ${left ? 'left-[calc(100%+0.5rem)]' : 'right-[calc(100%+0.5rem)]'}`} style={{ bottom: (placement.fraction < 0.18 ? 'auto' : 0), top: placement.fraction < 0.18 ? 0 : 'auto' }}>
+        {message && !preview && <div className={`pointer-events-auto absolute bottom-0 w-[min(14rem,calc(100dvw-5rem))] sm:w-[min(20rem,calc(100dvw-5rem))] rounded-2xl border border-[#cfc5a9] bg-[#fbf7ef] py-2 ps-3 pe-11 text-[#253b32] shadow-md ${left ? 'left-[calc(100%+0.5rem)]' : 'right-[calc(100%+0.5rem)]'}`} style={{ bottom: (placement.fraction < 0.18 ? 'auto' : 0), top: placement.fraction < 0.18 ? 0 : 'auto' }}>
           <LocaleLink href="/spiritual-ai" prefetch={false} className="block rounded-sm text-sm font-medium leading-5 focus-visible:outline-2 focus-visible:outline-[#0e4b45]" onClick={() => {
             try { sessionStorage.setItem(SHELF_REPLY, JSON.stringify({ id: message.id, kind: message.kind, owner: message.kind === 'note' ? scope : null, at: Date.now() })); } catch { /* route still opens */ }
           }}><span dir="auto" className="line-clamp-2 break-words">{message.body}</span></LocaleLink>
