@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FEED_STRINGS, type FeedLocale } from "./strings";
 import type { FeedFamily, FeedItem } from "./types";
@@ -215,27 +216,18 @@ export function TiyarFeed({
                 item.kind === "prophet") && (
                 <>
                   {inView[item.id] ? (
-                    <picture>
-                      <source
-                        type="image/avif"
-                        srcSet={`${item.scene}-390.avif 390w, ${item.scene}-780.avif 780w`}
-                        sizes="(min-width: 900px) 900px, 100vw"
-                      />
-                      <source
-                        type="image/webp"
-                        srcSet={`${item.scene}-390.webp 390w, ${item.scene}-780.webp 780w`}
-                        sizes="(min-width: 900px) 900px, 100vw"
-                      />
-                      <img
-                        className="card__bg"
-                        src={`${item.scene}-390.webp`}
-                        alt=""
-                        aria-hidden="true"
-                        width={390}
-                        height={693}
-                        decoding="async"
-                      />
-                    </picture>
+                    <div
+                      className="card__bg"
+                      aria-hidden="true"
+                      style={
+                        {
+                          "--scene-avif-390": `url("${item.scene}-390.avif")`,
+                          "--scene-webp-390": `url("${item.scene}-390.webp")`,
+                          "--scene-avif-780": `url("${item.scene}-780.avif")`,
+                          "--scene-webp-780": `url("${item.scene}-780.webp")`,
+                        } as React.CSSProperties
+                      }
+                    />
                   ) : null}
                   <div className="card__scrim" />
                 </>
@@ -244,15 +236,14 @@ export function TiyarFeed({
               {item.kind === "teaser" && (
                 <>
                   {inView[item.id] ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
+                    <Image
                       className="card__poster"
                       src={item.poster}
                       alt=""
                       aria-hidden="true"
-                      width={780}
-                      height={1387}
-                      decoding="async"
+                      fill
+                      unoptimized
+                      sizes="(min-width: 900px) 900px, 100vw"
                     />
                   ) : null}
                   <div className="card__scrim" />
@@ -272,16 +263,15 @@ export function TiyarFeed({
               {/* The figure is 200 KB and sits far down the feed, so it is not requested
                   until its own card is on screen, the same rule the scene art follows. */}
               {item.kind === "recitation" && inView[item.id] && (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
+                <Image
                   className="card__pose"
                   src={item.pose}
                   alt=""
                   aria-hidden="true"
                   width={512}
                   height={512}
+                  unoptimized
                   loading="lazy"
-                  decoding="async"
                 />
               )}
 

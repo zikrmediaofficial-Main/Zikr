@@ -189,13 +189,26 @@ body {
 /* scene cards */
 .card--scene { color: var(--paper); }
 
+/*
+ * The scene art is a backdrop, not a document image, so it is a background rather than an
+ * img. image-set keeps the format negotiation (avif first, webp behind it) and the media
+ * query keeps the two widths, with no optimiser in the request path.
+ */
 .card--scene .card__bg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
   z-index: 0;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  /* The custom properties hold the whole url(), so they are used directly here. */
+  background-image: var(--scene-webp-390);
+  background-image: image-set(
+    var(--scene-avif-390) type("image/avif"),
+    var(--scene-webp-390) type("image/webp")
+  );
 }
 
 .card--scene .card__scrim {
@@ -563,6 +576,13 @@ body {
   .card__band > * { max-width: 720px; margin-inline: auto; width: 100%; }
   .card__ribbon { padding: 18px 32px 0; }
   .card--scene .card__script { font-size: 21px; }
+  .card--scene .card__bg {
+    background-image: var(--scene-webp-780);
+    background-image: image-set(
+      var(--scene-avif-780) type("image/avif"),
+      var(--scene-webp-780) type("image/webp")
+    );
+  }
   .card__question { font-size: 34px; }
   .card__chain { padding: 22px 32px 26px; }
   /* The fade only appears while there is more chain below the fold. */
