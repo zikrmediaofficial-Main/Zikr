@@ -25,7 +25,7 @@ const LABELS = {
     suggestions: 'اقتراحات البحث',
     results: (count: number) => `${count} نتيجة`,
     sampled: (count: number) =>
-      `${count} نتيجة من عيّنة المطابقات، والكلمات الشائعة جدًا قد يكون لها نتائج أدقّ خارجها`,
+      `${count} نتيجة من عيّنة المطابقات، والكلمات الشائعة جدًا قد يكون لها نتائج أخرى خارجها`,
     noResults: (query: string) => `لا توجد نتائج لـ "${query}". جرب كلمات أخرى.`,
     tooShort: 'اكتب حرفين على الأقل للبحث.',
     searching: 'جارٍ البحث…',
@@ -39,7 +39,7 @@ const LABELS = {
     suggestions: 'Suggested searches',
     results: (count: number) => `${count} result${count === 1 ? '' : 's'}`,
     sampled: (count: number) =>
-      `${count} result${count === 1 ? '' : 's'} from a sample of the matches. Very common words may have closer matches outside it.`,
+      `${count} result${count === 1 ? '' : 's'} from a sample of the matches. Very common words may have more matches outside it.`,
     noResults: (query: string) => `No results for "${query}". Try different words.`,
     tooShort: 'Type at least two characters to search.',
     searching: 'Searching…',
