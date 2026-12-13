@@ -15,6 +15,7 @@
 | PATCH | `/api/admin/media` | `media.manage` |
 | GET | `/api/admin/overview` | `dashboard.view` |
 | POST | `/api/admin/page-view` | `admin.access` — records the current admin route after removing query strings and fragments; it is write-only telemetry, not analytics data access |
+| POST | `/api/admin/secrets/export` | `settings.manage` — ينزّل نسخة نصية من كل المفاتيح؛ يشترط تأكيد الهوية بكلمة المرور أو تسجيل دخول خلال خمس دقائق قبل كل تصدير، ولا يُخزَّن الملف على الخادم |
 | GET | `/api/admin/sections` | `sections.manage` |
 | POST | `/api/admin/sections` | `sections.manage` |
 | GET | `/api/admin/site-audio` | `audio.manage` |

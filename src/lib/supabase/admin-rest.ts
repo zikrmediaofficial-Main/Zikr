@@ -1,4 +1,4 @@
-import { getSecretValue } from "@/lib/secrets/secret-resolver";
+import { getSecretValue, secretEpoch } from "@/lib/secrets/secret-resolver";
 
 type RestRequestInit = RequestInit & {
   timeoutMs?: number;
@@ -24,10 +24,24 @@ async function getSupabaseUrl(): Promise<string> {
   return url;
 }
 
+/**
+ * The service-role key is resolved once per process and held.
+ *
+ * A vault lookup in front of every admin REST call is a database round trip on the hot path, and
+ * it also means a caller's abort cannot reach the thing that is actually hanging. Rotation goes
+ * through forgetSecret, which bumps the resolver's epoch, so a rotated key is picked up without a
+ * timer here.
+ */
+let serviceKey: string | null = null;
+let serviceKeyEpoch = -1;
+
 async function getServiceKey(): Promise<string> {
+  if (serviceKey && serviceKeyEpoch === secretEpoch()) return serviceKey;
   const key = ((await getSecretValue("SUPABASE_SERVICE_ROLE_KEY")) || "").trim();
   if (!key) throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY.");
-  return key;
+  serviceKey = key;
+  serviceKeyEpoch = secretEpoch();
+  return serviceKey;
 }
 
 function isRetryableTransportError(error: unknown): boolean {

@@ -66,20 +66,50 @@ const dispatchSource = readFileSync(
   resolve(process.cwd(), "src/lib/github/dispatch-workflow.ts"),
   "utf8",
 );
-const guardIndex = dispatchSource.indexOf(
-  "isGitHubWorkflowDispatchAllowed({",
+/**
+ * The guard must run before the token is read, and that is a property of order, not of text.
+ *
+ * This used to pin the exact call "const token = githubToken();". The helper made the token
+ * function async, the call became "const token = await githubToken();", and the test failed on a
+ * refactor that had kept the order exactly right. Matching a different literal would only move
+ * the trap, so what is asserted here is position: the first assignment that reads a write-capable
+ * token comes after the environment guard. An added await, a renamed variable or a reformatted
+ * call all pass; moving the read above the guard still fails.
+ */
+function guardRunsBeforeTokenRead(source: string): boolean {
+  const guard = source.search(/isGitHubWorkflowDispatchAllowed\s*\(/);
+  const reads = [...source.matchAll(/(?:const|let|var)\s+\w+\s*=\s*(?:await\s+)?githubToken\s*\(/g)];
+  if (guard < 0 || reads.length === 0) return false;
+  return Math.min(...reads.map((match) => match.index ?? -1)) > guard;
+}
+
+assert.ok(
+  dispatchSource.search(/isGitHubWorkflowDispatchAllowed\s*\(/) >= 0,
+  "dispatch helper must enforce the environment policy",
 );
-const tokenIndex = dispatchSource.indexOf("const token = githubToken();");
-assert.ok(guardIndex >= 0, "dispatch helper must enforce the environment policy");
 for (const field of ["VERCEL", "VERCEL_URL", "VERCEL_ENV", "VERCEL_GIT_COMMIT_REF"]) {
-  assert.ok(
-    dispatchSource.includes(`${field}: process.env.${field}`),
-    `dispatch helper must pass ${field} explicitly to the environment policy`,
+  const passed = new RegExp(field + "\\s*:\\s*process\\.env\\." + field);
+  assert.match(
+    dispatchSource,
+    passed,
+    "dispatch helper must pass " + field + " explicitly to the environment policy",
   );
 }
 assert.ok(
-  tokenIndex > guardIndex,
+  guardRunsBeforeTokenRead(dispatchSource),
   "the environment guard must run before reading a write-capable token",
+);
+// The check is only worth having if it can fail: put the read above the guard and it must.
+const tokenRead = /(?:const|let|var)\s+\w+\s*=\s*(?:await\s+)?githubToken\s*\(/;
+const tokenReadSource = dispatchSource.match(tokenRead)?.[0];
+assert.ok(tokenReadSource, "the dispatch helper must read a write-capable token at all");
+const movedAboveGuard = dispatchSource
+  .replace(tokenRead, "")
+  .replace(/isGitHubWorkflowDispatchAllowed\s*\(/, (call) => (tokenReadSource ?? "") + "\n" + call);
+assert.equal(
+  guardRunsBeforeTokenRead(movedAboveGuard),
+  false,
+  "moving the token read above the guard must fail this check",
 );
 
 
