@@ -1158,7 +1158,7 @@ export function ZikrRoadGame({
             },
             {
               label: isEnglish ? "Lanterns" : "الفوانيس",
-              value: state.lanterns + "/" + rules.lanterns,
+              value: isEnglish ? state.lanterns + "/" + rules.lanterns : formatGameNumber(state.lanterns) + "/" + formatGameNumber(rules.lanterns),
               tone: state.lanterns <= 1 ? "text-rose-200" : "text-amber-200",
             },
             {
@@ -1175,7 +1175,7 @@ export function ZikrRoadGame({
         />
       </div>
 
-      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="lantern" total={rules.lanterns} remaining={state.lanterns} label={isEnglish ? "Lanterns to deliver" : "فوانيس للتوصيل"} /></div>
+      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="lantern" total={rules.lanterns} remaining={state.lanterns} label={isEnglish ? "Lanterns to deliver" : "فوانيس للتوصيل"}  isEnglish={isEnglish} /></div>
 
       <div className="relative mx-4 mt-4 h-[580px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#0b2a34] sm:mx-6">
         <RoadScene theme={getRoadTheme(state.levelIndex)} distance={state.distance} />

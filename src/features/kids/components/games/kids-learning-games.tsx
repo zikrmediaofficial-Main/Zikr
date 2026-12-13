@@ -282,7 +282,7 @@ export function ZikrMemoryGame({ difficulty, restartToken, paused, onHud, onResu
           { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.streak"), value: combo, tone: "text-violet-200" },
           { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
         ]} />
-        <div className="mt-3"><ScarcityMeter kind="chance" total={chanceBudget} remaining={Math.max(0, chanceBudget - chancesSpent)} label={isEnglish ? "Chances on this board" : "فرص هذه اللوحة"} /></div>
+        <div className="mt-3"><ScarcityMeter kind="chance" total={chanceBudget} remaining={Math.max(0, chanceBudget - chancesSpent)} label={isEnglish ? "Chances on this board" : "فرص هذه اللوحة"}  isEnglish={isEnglish} /></div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.the-hint-costs-35-points-and-briefly-highl")}</p>
           <button type="button" onClick={useHint} disabled={paused || locked || complete || Boolean(hintId)} className="min-h-11 rounded-xl border border-brand-gold/30 bg-brand-gold/5 px-4 py-2 text-xs font-black text-brand-gold disabled:opacity-40">💡 {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.hint")}</button>
@@ -474,7 +474,7 @@ export function WuduChallengeGame({ difficulty, restartToken, paused, onHud, onR
           paused={paused}
         />
       )}
-      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="drop" total={waterBudget} remaining={Math.max(0, waterBudget - state.mistakes)} label={isEnglish ? "Water in the vessel" : "الماء في الإناء"} /></div>
+      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="drop" total={waterBudget} remaining={Math.max(0, waterBudget - state.mistakes)} label={isEnglish ? "Water in the vessel" : "الماء في الإناء"}  isEnglish={isEnglish} /></div>
       <WaterVessel theme={getWuduTheme(levelIndex)} done={state.stepIndex} total={steps.length} mistakes={state.mistakes} />
       <div className="mx-4 mt-4 rounded-[2rem] border border-white/10 bg-[#072530]/70 p-5 sm:mx-6 sm:p-6">
         <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.wudu-step-sequence")}>
@@ -653,7 +653,7 @@ export function VersePuzzleGame({ difficulty, restartToken, paused, onHud, onRes
         <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.the-hint-adds-one-mistake-but-points-towar")}</p>
         <button type="button" onClick={useVerseHint} disabled={paused || complete || hintVisible} className="min-h-11 rounded-xl border border-brand-gold/30 bg-brand-gold/5 px-4 py-2 text-xs font-black text-brand-gold disabled:opacity-40">🔎 {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.hint")}</button>
       </div></div>
-      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="try" total={slack} remaining={Math.max(0, slack - slackUsed)} label={isEnglish ? "Tries before the verse restarts" : "محاولات قبل أن تعود الآية للبداية"} /></div>
+      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="try" total={slack} remaining={Math.max(0, slack - slackUsed)} label={isEnglish ? "Tries before the verse restarts" : "محاولات قبل أن تعود الآية للبداية"}  isEnglish={isEnglish} /></div>
       <VerseLightString theme={getVerseTheme(levelIndex)} total={tokens.length} placed={answer.length} />
       
       <div className="mx-3 mt-3 min-w-0 rounded-[1.5rem] border border-violet-200/10 bg-black/20 p-3 sm:mx-6 sm:mt-4 sm:rounded-[2rem] sm:p-5">
@@ -852,7 +852,7 @@ export function ZikrQuizGame({ difficulty, restartToken, paused, onHud, onResult
         { label: isEnglish ? "Time left" : "الوقت المتبقي", value: formatSeconds(Math.max(0, remaining)), tone: remaining <= 5 ? "text-rose-200" : "text-sky-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.level"), value: levelIndex + 1, tone: "text-amber-200" },
       ]} />
-      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="clock" total={questionSeconds} remaining={Math.max(0, remaining)} label={isEnglish ? "Time for this question" : "وقت هذا السؤال"} /></div>
+      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="clock" total={questionSeconds} remaining={Math.max(0, remaining)} label={isEnglish ? "Time for this question" : "وقت هذا السؤال"}  isEnglish={isEnglish} /></div>
       <QuizPath theme={getQuizTheme(levelIndex)} total={questions.length} index={index} streak={streak} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-learning-games.50-50-is-available-once-per-question-and-n")}</p>
