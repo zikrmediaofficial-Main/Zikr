@@ -38,6 +38,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { PNG } from "pngjs";
 
 import { measureBox } from "./contrast-pixels.mjs";
+import { AA_FLOOR, DISABLED_FLOOR, MEASUREMENT_RULES_VERSION } from "./contrast/measurement-rules.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -47,8 +48,8 @@ function arg(name, fallback) {
 const IMAGE = arg("image");
 const BOXES = arg("boxes");
 const PAGE = arg("path", "");
-const FLOOR = Number(arg("floor", process.env.ADMIN_CONTRAST_FLOOR ?? "4.5"));
-const DISABLED_FLOOR = Number(arg("disabled-floor", process.env.ADMIN_DISABLED_CONTRAST_FLOOR ?? "3"));
+const FLOOR = Number(arg("floor", process.env.ADMIN_CONTRAST_FLOOR ?? String(AA_FLOOR)));
+const DISABLED_AT = Number(arg("disabled-floor", process.env.ADMIN_DISABLED_CONTRAST_FLOOR ?? String(DISABLED_FLOOR)));
 const JSON_OUT = arg("json-out");
 
 if (!IMAGE || !BOXES) {
@@ -76,7 +77,7 @@ for (const box of boxes) {
   }
   const ratio = Number(sample.ratio.toFixed(2));
   const isDisabled = box.disabled === true;
-  const floor = isDisabled ? DISABLED_FLOOR : FLOOR;
+  const floor = isDisabled ? DISABLED_AT : FLOOR;
   const record = { label: box.label, text: box.text ?? "", ratio, fg: sample.fg, bg: sample.bg, disabled: isDisabled };
   (isDisabled ? disabledResults : results).push(record);
   const verdict = ratio < floor ? (isDisabled ? "BELOW-DISABLED" : "BELOW") : "ok";
@@ -113,7 +114,7 @@ function readExisting(path) {
 
 const lowestDisabled = disabledResults.length ? Math.min(...disabledResults.map((r) => r.ratio)) : null;
 const disabledSummary = disabledResults.length
-  ? `${disabledResults.length} disabled controls measured separately, lowest ${lowestDisabled}:1 against a ${DISABLED_FLOOR}:1 floor`
+  ? `${disabledResults.length} disabled controls measured separately, lowest ${lowestDisabled}:1 against a ${DISABLED_AT}:1 floor`
   : "no disabled controls in this capture";
 
 if (JSON_OUT) {
@@ -124,7 +125,7 @@ if (JSON_OUT) {
     JSON.stringify(
       {
         floor: FLOOR,
-        disabledFloor: DISABLED_FLOOR,
+        disabledFloor: DISABLED_AT,
         note:
           "Measured from a signed-in screenshot with scripts/contrast-admin-check.mjs. Enabled elements must reach `floor`; disabled controls are measured separately against `disabledFloor` because WCAG 1.4.3 exempts inactive components, and the earlier version of this script skipped them entirely.",
         pages: { ...(JSON_OUT.includes("baseline") ? readExisting(JSON_OUT) : {}), [PAGE || "unknown"]: results },
@@ -137,14 +138,14 @@ if (JSON_OUT) {
 }
 
 if (failures > 0) {
-  console.error(`[contrast:admin] FAILED: ${failures} of ${results.length} enabled elements are below ${FLOOR}:1 (${disabledSummary})`);
+  console.error(`[contrast:admin rules v${MEASUREMENT_RULES_VERSION}] FAILED: ${failures} of ${results.length} enabled elements are below ${FLOOR}:1 (${disabledSummary})`);
   process.exit(1);
 }
 if (disabledFailures > 0) {
   console.error(
-    `[contrast:admin] FAILED-DISABLED: ${disabledFailures} disabled controls are below the ${DISABLED_FLOOR}:1 floor, lowest ${lowestDisabled}:1. ` +
+    `[contrast:admin rules v${MEASUREMENT_RULES_VERSION}] FAILED-DISABLED: ${disabledFailures} disabled controls are below the ${DISABLED_AT}:1 floor, lowest ${lowestDisabled}:1. ` +
       "This is not an AA failure: WCAG 1.4.3 exempts inactive components. It means the control no longer reads as a control, which is a discoverability defect.",
   );
   process.exit(1);
 }
-console.log(`[contrast:admin] ok: ${results.length} elements on ${PAGE || "the page"} at or above ${FLOOR}:1; ${disabledSummary}`);
+console.log(`[contrast:admin rules v${MEASUREMENT_RULES_VERSION}] ok: ${results.length} elements on ${PAGE || "the page"} at or above ${FLOOR}:1; ${disabledSummary}`);
