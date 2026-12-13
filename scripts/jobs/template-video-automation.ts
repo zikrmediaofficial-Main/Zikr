@@ -3808,7 +3808,9 @@ async function registerGeneratedVideoOnSite(
       renderDurationSeconds: rendered.durationSeconds,
       renderDurationMs: rendered.renderDurationMs,
       templateVersion: rendered.templateVersion,
-      generatedAt: now,
+      // `now` is declared further down the function, after the record is built; this branch runs
+      // before that. A fresh timestamp is the honest value either way: the media was produced now.
+      generatedAt: new Date().toISOString(),
     };
     for (const key of approvalFields) {
       if (Object.prototype.hasOwnProperty.call(request.content, key)) {
