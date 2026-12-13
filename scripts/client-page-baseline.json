@@ -1,0 +1,90 @@
+{
+  "_comment": "Pages that are client components. A client page cannot export generateMetadata, so it cannot declare its own title, canonical, openGraph or robots; a static route is rescued by the path-keyed title map, which is why most of these look fine. The list is a ratchet and it is checked rather than trusted: an entry marked \"client\" must actually use a browser or React hook, and an entry marked \"wrapper\" must not, because those only need the client to render a client child and should become server pages. Dynamic routes are not allowed here at all.",
+  "pages": [
+    {
+      "file": "src/app/(ar)/auth/register/page.tsx",
+      "kind": "wrapper",
+      "why": "Only renders <RegisterPage/>; nothing in the page itself needs the browser, so it can become a server page."
+    },
+    {
+      "file": "src/app/(ar)/auth/reset/page.tsx",
+      "kind": "wrapper",
+      "why": "Only renders <ResetPasswordPage/>; nothing in the page itself needs the browser, so it can become a server page."
+    },
+    {
+      "file": "src/app/(ar)/contact/page.tsx",
+      "kind": "client",
+      "why": "A contact form with local validation state."
+    },
+    {
+      "file": "src/app/(ar)/faq/page.tsx",
+      "kind": "client",
+      "why": "Filter and accordion state for the question list."
+    },
+    {
+      "file": "src/app/(ar)/kids/adventures/page.tsx",
+      "kind": "client",
+      "why": "Adventure progress is read and written in the browser as the child plays."
+    },
+    {
+      "file": "src/app/(ar)/kids/page.tsx",
+      "kind": "client",
+      "why": "The kids hub owns client state for its interactive rows."
+    },
+    {
+      "file": "src/app/(ar)/kids/parent-dashboard/page.tsx",
+      "kind": "client",
+      "why": "Client-side progress data for the dashboard."
+    },
+    {
+      "file": "src/app/(ar)/kids/puzzle/page.tsx",
+      "kind": "client",
+      "why": "The puzzle board is a client game with drag state and a timer."
+    },
+    {
+      "file": "src/app/(ar)/poetry/page.tsx",
+      "kind": "client",
+      "why": "A reader with local playback and filter state."
+    },
+    {
+      "file": "src/app/(ar)/prayer-times/page.tsx",
+      "kind": "client",
+      "why": "Calls useLanguage and renders the live prayer clock with the visitor's location controls."
+    },
+    {
+      "file": "src/app/(ar)/qibla/page.tsx",
+      "kind": "client",
+      "why": "Calls useLanguage and reads device orientation for the compass."
+    },
+    {
+      "file": "src/app/(ar)/radio/page.tsx",
+      "kind": "client",
+      "why": "Streams audio in a player that owns playback state."
+    },
+    {
+      "file": "src/app/(ar)/reciters/page.tsx",
+      "kind": "client",
+      "why": "Reciter list with playback state and a client fetch."
+    },
+    {
+      "file": "src/app/(ar)/settings/page.tsx",
+      "kind": "client",
+      "why": "Reads and writes the visitor's local reading, language and prayer settings in the browser."
+    },
+    {
+      "file": "src/app/(ar)/spiritual-ai/page.tsx",
+      "kind": "client",
+      "why": "A chat surface with local conversation state."
+    },
+    {
+      "file": "src/app/(ar)/tasbeeh/page.tsx",
+      "kind": "wrapper",
+      "why": "Only renders <TasbeehPage/>; nothing in the page itself needs the browser, so it can become a server page."
+    },
+    {
+      "file": "src/app/(ar)/tawasheeh/page.tsx",
+      "kind": "client",
+      "why": "Audio playback state for the tawasheeh player."
+    }
+  ]
+}
