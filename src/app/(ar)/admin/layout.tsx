@@ -50,9 +50,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminPageViewTracker />
       <AdminSidebar groups={visibleGroups} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-20 border-b border-brand-gold/10 px-4 py-3">
-          {/* Same rule as the public header: keep the blur off the sticky container so fixed
-              overlays inside it (the admin quick search) cover the viewport, not the header strip. */}
+        <div className="border-b border-brand-gold/10 px-4 py-3">
+          {/* Keep the blur off the container itself so fixed overlays inside it (the admin quick
+              search) cover the viewport rather than the strip. This bar is deliberately not
+              sticky: the public header is sticky top-0 z-40, so a sticky bar here would pin at
+              the same offset and paint underneath it. Whether the admin wants a bar of its own
+              pinned under the header is a decision for the admin rebuild, not a side effect of
+              the body overflow fix in globals.css. */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-brand-emeraldDeep/95 backdrop-blur-md" />
           <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-3">
             <div>
