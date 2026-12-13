@@ -59,9 +59,13 @@ jobs:
           # The diff against the base branch decides which pages are in scope.
           fetch-depth: 0
 
+      # No package-manager cache here: setup-node v5 turns it on by default, reads pnpm from
+      # package.json's packageManager field, and fails the job when pnpm is not installed yet.
+      # This job installs nothing, so it has nothing to cache.
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+          package-manager-cache: false
 
       - name: Pages in scope from the diff
         id: diff
