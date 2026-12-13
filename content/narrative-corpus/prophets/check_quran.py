@@ -20,6 +20,17 @@ Run: python3 check_quran.py . /tmp/verses.json /tmp/surah_names.json
 """
 import json, re, sys, glob, os
 
+CHECKER = 'check_quran.py'
+VERSION = '3.0'
+RULE = ('span rule: a ﴿…﴾ quotation must be contained in the verse its own reference names, '
+        'under one of three exact folds (strip dagger alef / read it as alef / alef-free); '
+        'no scoring, no prefixes')
+
+
+def announce():
+    print('%s v%s | %s' % (CHECKER, VERSION, RULE))
+    print('read %s' % __file__)
+
 DIAC = re.compile(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08E1\u0640]')
 AR = re.compile(r'[\u0622-\u064A]')
 AR_D = '٠١٢٣٤٥٦٧٨٩'
@@ -82,6 +93,7 @@ VERSE = re.compile(r'﴿([^﴾]{4,600})﴾')
 
 
 def main(corpus_dir, verses_path, names_path):
+    announce()
     raw_verses = json.load(open(verses_path, encoding='utf-8'))
     verses = {k: letters(v) for k, v in raw_verses.items()}
     verses_map = {k: letters(v, dagger='map') for k, v in raw_verses.items()}
