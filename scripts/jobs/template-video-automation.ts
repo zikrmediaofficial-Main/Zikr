@@ -1118,7 +1118,7 @@ function makeAss(
     "Style: CTA," + baseFont + "," + (composition.isVertical ? 27 : 22) + "," + composition.accentAss + ",&H00000000,&H00101513,&H7A07110E,1,0,0,0,100,100,0,0,1,2,1,2,70,70,95,1",
     // Small, quiet, and legible on a phone: the attribution is an obligation, not a design
     // element, so it sits at the very bottom edge in the source style's warm grey.
-    "Style: EndCard," + baseFont + "," + (composition.isVertical ? 18 : 16) + ",&H00D8C8A6,&H00000000,&H00101513,&H00000000,0,0,0,0,100,100,0,0,1,1,1,2,60,60,40,1",
+    "Style: EndCard," + baseFont + "," + (composition.isVertical ? 20 : 18) + ",&H00FFFFFF,&H00000000,&H00101513,&H96000000,0,0,0,0,100,100,0,0,3,2,0,2,50,50,44,1",
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
