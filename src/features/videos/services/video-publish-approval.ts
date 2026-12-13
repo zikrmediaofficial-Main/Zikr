@@ -728,6 +728,8 @@ export function assertPublishRowsAgree(input: {
   catalogGeneratedVideoUrl: string | null;
   requestSnapshotHash: string | null;
   catalogSnapshotHash: string | null;
+  requestQaStatus?: string | null;
+  queueQaStatus?: string | null;
 }): void {
   const normalize = (value: string | null | undefined) => (typeof value === "string" ? value.trim() : "");
   const masters = {
@@ -757,6 +759,20 @@ export function assertPublishRowsAgree(input: {
     throw new Error(
       "Refusing to publish: the approval fingerprint disagrees — request=" + (requestHash || "none") +
         " catalog=" + (catalogHash || "none") + ". The catalog is describing a different render.",
+    );
+  }
+  // The QA verdict is copied onto the queue row at enqueue time and nothing refreshes it, so a
+  // re-render leaves the queue row vouching for a render that no longer exists. On 2026-12-13
+  // queue row a194a874 carried a 07:04 "passed" verdict for five and a half hours after its
+  // re-render had failed rights and visuals, and it did no harm only because the publisher
+  // happened to read the request row instead. That is an implementation detail, not a guard, so
+  // the disagreement is refused here rather than left to which row a code path selects.
+  const requestQa = normalize(input.requestQaStatus).toLowerCase();
+  const queueQa = normalize(input.queueQaStatus).toLowerCase();
+  if (requestQa && queueQa && requestQa !== queueQa) {
+    throw new Error(
+      "Refusing to publish: the QA verdict disagrees — request=" + requestQa + " queue=" + queueQa +
+        ". The queue row is describing an earlier render; refresh it from the request before publishing.",
     );
   }
 }

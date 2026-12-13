@@ -117,6 +117,22 @@ assert.throws(
   "a request with no fingerprint must stop the publish",
 );
 
+// 8. The QA verdict on the queue row is a copy taken at enqueue time and never refreshed. A
+//    re-render that fails leaves the queue row saying "passed" for a render that no longer exists.
+assert.throws(
+  () => assertPublishRowsAgree({ ...agreeing, requestQaStatus: "blocked", queueQaStatus: "passed" }),
+  /QA verdict disagrees/,
+  "a queue row carrying an earlier render's verdict must stop the publish",
+);
+assert.doesNotThrow(
+  () => assertPublishRowsAgree({ ...agreeing, requestQaStatus: "passed", queueQaStatus: "passed" }),
+  "agreeing verdicts must publish",
+);
+assert.doesNotThrow(
+  () => assertPublishRowsAgree({ ...agreeing }),
+  "a row with no verdict at all is not a disagreement; the approval check owns that case",
+);
+
 console.log(
-  "video catalog write-back: a stale master or fingerprint fails at the render, and four disagreeing copies stop the publish",
+  "video catalog write-back: a stale master, fingerprint or QA verdict fails at the render, and disagreeing copies stop the publish",
 );
