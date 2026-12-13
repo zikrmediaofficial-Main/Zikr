@@ -284,3 +284,24 @@ export const reminderRows = [
   { id: "reminder-2", type: "wird", enabled: true, created_at: "2026-12-09T21:40:00.000Z", updated_at: "2026-12-11T06:30:00.000Z" },
   { id: "reminder-3", type: "fasting", enabled: false, created_at: "2026-12-08T14:20:00.000Z", updated_at: "2026-12-10T15:05:00.000Z" },
 ];
+
+/**
+ * لقطات إحصاءات المنشورات: منصتان، ولقطتان لنفس المنشور حتى يظهر أن الأحدث فقط يُحتسب.
+ *
+ * The branches this exists to render: two platforms so the grid is not one tile, and a post captured
+ * twice so the "latest snapshot per post" rule has something to deduplicate. Without the duplicate the
+ * no-double-counting property is invisible in the render.
+ */
+export const socialInsightRows = [
+  { queue_id: "q-1", platform: "facebook", metrics: { views: 1240, likes: 96, comments: 14 }, captured_at: "2026-12-12T09:00:00.000Z" },
+  { queue_id: "q-1", platform: "facebook", metrics: { views: 1980, likes: 143, comments: 21 }, captured_at: "2026-12-13T09:00:00.000Z" },
+  { queue_id: "q-2", platform: "youtube", metrics: { views: 3410, likes: 220, comments: 38 }, captured_at: "2026-12-13T09:00:00.000Z" },
+  { queue_id: "q-3", platform: "youtube", metrics: { views: 860, likes: 51, comments: 9 }, captured_at: "2026-12-11T09:00:00.000Z" },
+];
+
+/** اشتراكات الإشعارات، لأن حجم الجمهور يُحسب منها. */
+export const pushSubscriptionRows = [
+  { platform: "android" },
+  { platform: "android" },
+  { platform: "ios" },
+];
