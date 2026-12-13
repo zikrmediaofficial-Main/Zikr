@@ -4,9 +4,12 @@
  * The prophet rows carry `metadata.narrative` - the contested readings, the weak reports, the
  * Isra'iliyyat and what the source does not record - and the page rendered only
  * `metadata.references`, so the most careful part of the corpus was invisible while the entries
- * that have it looked thinner than they are. This reads the same shape the battles pages read,
- * in either key spelling, because the two corpora are written by the same lane against the same
- * standard and the field names have drifted once already (`weakReports` vs `weak_reports`).
+ * that have it looked thinner than they are.
+ *
+ * The contract is snake_case: `weak_reports`, `not_recorded`, `israiliyyat`, `quranic`. That is
+ * what the stories lane writes. camelCase (`weakReports`, `notRecorded`) is legacy: the battles
+ * field drifted into it once, so it is accepted here as a courtesy to rows written before the
+ * standard settled. If nothing has needed the camelCase path once the corpus is full, it can go.
  */
 
 export type NarrativeContested = {
