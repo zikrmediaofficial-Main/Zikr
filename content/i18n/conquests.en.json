@@ -1,0 +1,66 @@
+{
+  "comment": "English descriptions for the fifteen conquests, all of which carried one identical placeholder string. Written from each row's description_ar. Keyed by row id, with expectedNameAr so a swapped row fails loudly. Applied by scripts/i18n/apply-conquests-en.mjs, dry run by default.",
+  "version": 1,
+  "conquests": {
+    "aa042e4f-b195-5b4d-a753-6538894793b0": {
+      "expectedNameAr": "فتح الشام",
+      "descriptionEn": "The conquest widened under Abu Bakr and Umar after Yarmuk, and the administration changed while many cities kept their existing treaties."
+    },
+    "6ce180cf-e095-525f-b793-eeac5adabaa6": {
+      "expectedNameAr": "فتح العراق",
+      "descriptionEn": "Campaigns followed one another from Iraq to al-Qadisiyyah and al-Mada'in, and a new administration took shape for the region."
+    },
+    "735dec26-a352-51d8-b976-5d408bb84175": {
+      "expectedNameAr": "فتح فارس",
+      "descriptionEn": "The major battles continued until Nihawand, and the conquest overlapped with the fall of the Sasanian order and the founding of new administrative cities."
+    },
+    "e96abf7f-d8c7-50de-8d77-7941bb15af9a": {
+      "expectedNameAr": "فتح إفريقية",
+      "descriptionEn": "The Muslim entry into Ifriqiya stretched over interrupted stages, between campaigns, truces, and the settling of people and administration."
+    },
+    "98319bbd-db16-5a35-83ab-d886c916867a": {
+      "expectedNameAr": "فتح قبرص",
+      "descriptionEn": "An early naval campaign that ended in an agreement with conditions, and showed the growth of Muslim sea power."
+    },
+    "039332ad-478a-5a34-ac67-3f4ade3a6b55": {
+      "expectedNameAr": "فتح أرمينية",
+      "descriptionEn": "The cities of Armenia came in under differing treaties, and the Byzantine and Caucasian frontiers overlapped there."
+    },
+    "27f4c4d7-ee9c-58d5-a005-75f6cf3325e1": {
+      "expectedNameAr": "فتح خراسان",
+      "descriptionEn": "The campaigns moved east through many cities and oases, and treaties and reversals repeated before things settled."
+    },
+    "158acb8a-52b8-5d22-ad8b-bebb3fd925db": {
+      "expectedNameAr": "فتح السند",
+      "descriptionEn": "The campaign began under al-Walid ibn Abd al-Malik, and was tied to the sea routes, to trade, and to the centres of Sindh."
+    },
+    "bc15b0c8-7d66-5b64-8c87-b587f720d1ca": {
+      "expectedNameAr": "فتح الأندلس",
+      "descriptionEn": "The crossing to al-Andalus began and control then widened across many cities, with reports differing on the details and the numbers."
+    },
+    "7e550e4a-4aa5-51bb-b078-305d4be0ee58": {
+      "expectedNameAr": "محاولات فتح القسطنطينية الأموية",
+      "descriptionEn": "Naval and land campaigns against Constantinople were repeated, and the city was not taken in that period."
+    },
+    "56968e0b-82a7-52c6-9740-7e4d8af33816": {
+      "expectedNameAr": "استكمال فتح مصر",
+      "descriptionEn": "After the entry into Fustat and Alexandria the administration settled gradually, with treaties for the inhabitants and successive political phases."
+    },
+    "f6a53cb8-79f4-58ef-b5f6-bf900b7746eb": {
+      "expectedNameAr": "فتح المغرب الأوسط والأقصى",
+      "descriptionEn": "The campaigns reached west in stages, and the local people later took part in the armies, in the administration, and in the spread of learning."
+    },
+    "4c053412-6522-57cd-a451-47059c8e45be": {
+      "expectedNameAr": "فتح ما وراء النهر",
+      "descriptionEn": "The campaigns moved through Bukhara, Samarkand and other areas, with differing treaties and changes in administration."
+    },
+    "1545ea9b-d29c-5934-977f-df4f1cc22958": {
+      "expectedNameAr": "فتح بيت المقدس في عهد عمر",
+      "descriptionEn": "The surrender came after Yarmuk, and a covenant of safety for the people of the city is attributed to Umar, with disagreement over the wording of the documents and their details."
+    },
+    "b1ee1df4-382a-505a-80c7-386a1825339f": {
+      "expectedNameAr": "فتح مكة",
+      "descriptionEn": "The Prophet entered Mecca with the least fighting, declared safety and pardoned the general population, and cleansed the House of idols."
+    }
+  }
+}

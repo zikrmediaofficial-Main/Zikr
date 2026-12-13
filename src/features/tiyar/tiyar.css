@@ -639,9 +639,26 @@ body {
   .card__body > * { max-width: 640px; margin-inline: auto; width: 100%; }
   .card__script { font-size: 40px; max-width: 15em; }
   .card__script--mid { font-size: 56px; max-width: 10em; }
-  .card__script--short { font-size: 80px; max-width: 6em; }
+  /* The phone rule already tops out at 96px and a 7em measure; the wide-screen override
+     was setting 80px and 6em, which made the verse *smaller* on a screen 3.3 times as wide
+     and left it as a 480px island in the middle of the card. Same ceiling, same measure. */
+  .card__script--short { font-size: 96px; max-width: 7em; }
   .card__script--short:lang(en) { font-size: 60px; max-width: 10em; }
   .card__script--mid:lang(en) { font-size: 40px; max-width: 14em; }
+  /*
+   * Text cards on a wide screen: the words are set between two hairlines, so a one-line
+   * ayah becomes a ruled plate rather than a line floating between two bands of empty
+   * paper. The rules span the reading measure, not the card, and carry the gold the
+   * rosette and the ribbon already use, so the air above and below reads as margin
+   * around a deliberate object.
+   */
+  .card--ayah .card__script,
+  .card--hadith .card__script,
+  .card--dua .card__script {
+    padding: 0.42em 0;
+    border-top: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  }
   .card__ribbon { font-size: 14px; }
   .card__band { padding: 0 32px 18px; }
   .card__band > * { max-width: 640px; margin-inline: auto; width: 100%; }

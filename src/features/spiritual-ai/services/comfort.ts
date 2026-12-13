@@ -10,6 +10,8 @@
  * retrieval still runs, and the model (when it is available) still composes the reply.
  */
 
+import { stripArabicMarks } from '@/lib/search/arabic-marks';
+
 export type ComfortStateId = 'sadness' | 'anxiety' | 'gratitude' | 'regret' | 'decision' | 'loss';
 
 export type ComfortAyah = {
@@ -89,9 +91,7 @@ export const COMFORT_STATES: ComfortState[] = [
 
 /** Normalize the question the same way the rest of the search does, then look for a state. */
 export function detectComfortState(question: string): ComfortState | null {
-  const normalized = String(question ?? '')
-    .normalize('NFKC')
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  const normalized = stripArabicMarks(String(question ?? '').normalize('NFKC'))
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه');

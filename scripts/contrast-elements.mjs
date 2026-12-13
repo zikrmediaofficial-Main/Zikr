@@ -25,6 +25,12 @@ export const DEFAULT_TOLERANCE = 0.25;
 // against every floor and would read as "above", so it is refused rather than trusted.
 const ratioOf = (item) => (Number.isFinite(item?.ratio) ? item.ratio : null);
 const thresholdOf = (item, fallback) => (Number.isFinite(item?.threshold) ? item.threshold : fallback);
+// The surface the ratio was measured against. Without it a delta is a number to guess at:
+// "6.87 -> 3.06" cannot say whether the text got darker or the backdrop moved under it.
+const backdropOf = (item) =>
+  Array.isArray(item?.bg) && item.bg.length === 3 && item.bg.every((channel) => Number.isFinite(channel))
+    ? item.bg.map((channel) => Math.round(channel))
+    : null;
 
 /**
  * @param {{before?: unknown, after?: unknown, floor?: number, tolerance?: number}} input
@@ -38,51 +44,85 @@ export function compareElements({ before, after, floor = 4.5, tolerance = DEFAUL
   // A baseline that measured no elements cannot speak for the page, and a preview that measured
   // none has nothing to compare. Both are gaps, not clean pages.
   if (before.length === 0 || after.length === 0) return { mode: "count" };
+  // A key is not unique. It is the section heading plus the element's own text, and a page can
+  // carry the same text many times under one heading: /videos has one "داخل ذِكر" badge per card,
+  // all under the section title, so five elements share one key. The first version kept the last
+  // prior element per key, which paired a badge with whichever badge happened to be last and
+  // produced a delta nobody could explain (6.87 -> 3.06 on the same key, five times over).
+  //
+  // So occurrences are kept in document order on both sides and paired positionally: the first
+  // badge with the first badge. It is still a pairing by position rather than by identity, and a
+  // page that reorders will pair the wrong ones, which is why the count of collided keys is
+  // returned and printed: a positional comparison must say that it is positional.
   const beforeByKey = new Map();
   for (const item of before) {
     if (typeof item?.key !== "string" || item.key === "" || ratioOf(item) === null) return { mode: "count" };
-    beforeByKey.set(item.key, item);
+    if (!beforeByKey.has(item.key)) beforeByKey.set(item.key, []);
+    beforeByKey.get(item.key).push(item);
   }
+  const afterByKey = new Map();
+  for (const item of after) {
+    if (typeof item?.key !== "string" || item.key === "" || ratioOf(item) === null) return { mode: "count" };
+    if (!afterByKey.has(item.key)) afterByKey.set(item.key, []);
+    afterByKey.get(item.key).push(item);
+  }
+  const collided = new Set();
+  for (const [key, list] of beforeByKey) if (list.length > 1) collided.add(key);
+  for (const [key, list] of afterByKey) if (list.length > 1) collided.add(key);
+
   const regressions = [];
   const contested = [];
   const settled = [];
   const added = [];
   const addedFailing = [];
-  const afterKeys = new Set();
-  for (const item of after) {
-    if (typeof item?.key !== "string" || item.key === "" || ratioOf(item) === null) return { mode: "count" };
-    afterKeys.add(item.key);
-    const prior = beforeByKey.get(item.key);
-    if (!prior) {
-      added.push(item.key);
-      // An element the baseline never measured may be new or may be the same element after a
-      // copy change, which moves its text and so its key. The two are not distinguishable from
-      // keys alone, so it is named here and the caller decides with the page total: a new
-      // failing element that also raises the total is a regression, one that a settled failure
-      // offsets is a copy change.
-      if (item.ratio < thresholdOf(item, floor)) addedFailing.push(item.key);
-      continue;
+  for (const [key, afterList] of afterByKey) {
+    const beforeList = beforeByKey.get(key) ?? [];
+    const pairs = Math.min(beforeList.length, afterList.length);
+    for (let index = 0; index < afterList.length; index += 1) {
+      const item = afterList[index];
+      const prior = index < pairs ? beforeList[index] : null;
+      if (!prior) {
+        added.push(key);
+        if (item.ratio < thresholdOf(item, floor)) addedFailing.push(key);
+        continue;
+      }
+      const threshold = thresholdOf(item, thresholdOf(prior, floor));
+      const wasBelow = prior.ratio < thresholdOf(prior, floor);
+      const isBelow = item.ratio < threshold;
+      if (!isBelow) continue;
+      if (!wasBelow) {
+        const crossing = prior.ratio - item.ratio;
+        const element = {
+          key,
+          occurrence: index,
+          before: Number(prior.ratio.toFixed(2)),
+          after: Number(item.ratio.toFixed(2)),
+          threshold,
+          backdrop: backdropOf(item),
+          backdropBefore: backdropOf(prior),
+        };
+        if (crossing <= tolerance) contested.push(element);
+        else regressions.push(element);
+        continue;
+      }
+      if (prior.ratio - item.ratio > tolerance) {
+        regressions.push({
+          key,
+          occurrence: index,
+          before: Number(prior.ratio.toFixed(2)),
+          after: Number(item.ratio.toFixed(2)),
+          threshold,
+          backdrop: backdropOf(item),
+          backdropBefore: backdropOf(prior),
+        });
+      }
     }
-    const threshold = thresholdOf(item, thresholdOf(prior, floor));
-    const wasBelow = prior.ratio < thresholdOf(prior, floor);
-    const isBelow = item.ratio < threshold;
-    if (!isBelow) continue;
-    if (!wasBelow) {
-      // It crossed the floor during this change. A crossing smaller than the instruments'
-      // disagreement is the instruments, not the change; anything larger is a regression on a
-      // named element.
-      const crossing = prior.ratio - item.ratio;
-      const element = { key: item.key, before: Number(prior.ratio.toFixed(2)), after: Number(item.ratio.toFixed(2)), threshold };
-      if (crossing <= tolerance) contested.push(element);
-      else regressions.push(element);
-      continue;
-    }
-    // Failing before and failing now: the page's total moving is not this element getting worse.
-    if (prior.ratio - item.ratio > tolerance) {
-      regressions.push({ key: item.key, before: Number(prior.ratio.toFixed(2)), after: Number(item.ratio.toFixed(2)), threshold });
-    }
+    if (afterList.length > beforeList.length) continue;
   }
-  for (const key of beforeByKey.keys()) if (!afterKeys.has(key)) settled.push(key);
+  for (const [key, beforeList] of beforeByKey) {
+    const afterCount = afterByKey.get(key)?.length ?? 0;
+    for (let index = afterCount; index < beforeList.length; index += 1) settled.push(key);
+  }
   return {
     mode: "elements",
     regressions,
@@ -90,6 +130,7 @@ export function compareElements({ before, after, floor = 4.5, tolerance = DEFAUL
     settled,
     added,
     addedFailing,
+    collided: [...collided],
     common: after.length - added.length,
   };
 }

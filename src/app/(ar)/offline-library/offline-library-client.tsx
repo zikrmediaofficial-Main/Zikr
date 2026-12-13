@@ -6,6 +6,7 @@ import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/components/layout/language-provider';
+import { percentFigure, storageFigure } from '@/lib/i18n/bidi-figures';
 import { QuranFullDownload } from '@/features/quran/components/quran-full-download';
 import {
   fetchOfflineManifest,
@@ -98,11 +99,13 @@ const DATASET_LABELS_EN: Record<string, string> = {
 const COPY = {
   ar: {
     numberLocale: 'ar-EG',
-    kicker: 'PWA · IndexedDB · Cache Storage · Sitemap',
+    megabyte: 'ميجابايت',
+    percentSign: '٪',
+    kicker: 'تطبيق ويب · تخزين المتصفح · ذاكرة مؤقتة · خريطة الموقع',
     title: 'مكتبة ذِكر الكاملة دون إنترنت',
     intro:
-      'هذه ليست حزمة لجزء من الموقع فقط. تقوم المكتبة باكتشاف المحتوى العام من manifest المحلي، والـ routes الإضافية، وملف sitemap الفعلي، ثم تحفظ قواعد البيانات والصفحات العامة في دفعات صغيرة حتى لا تسقط العملية بسبب حد عدد الصفحات في طلب واحد.',
-    scanning: 'جاري فحص مكتبة ذِكر ومصادر المحتوى…',
+      'هذه ليست حزمة لجزء من الموقع فقط. تقوم المكتبة باكتشاف المحتوى العام من ملف المحتوى المحلي، والمسارات الإضافية، وملف خريطة الموقع الفعلي، ثم تحفظ قواعد البيانات والصفحات العامة في دفعات صغيرة حتى لا تسقط العملية بسبب حد عدد الصفحات في طلب واحد.',
+    scanning: 'جارٍ فحص مكتبة ذِكر ومصادر المحتوى…',
     discoveredAllFailed: 'تعذر اكتشاف كل الصفحات تلقائيًا؛ يمكنك إعادة المحاولة لتنزيل الحزمة الحالية.',
     completeStatus: (cached: string) =>
       `المكتبة مكتملة محليًا: ${cached} صفحة محفوظة وتم التحقق من قواعد البيانات.`,
@@ -110,7 +113,8 @@ const COPY = {
       `تم اكتشاف ${total} صفحة عامة. المكتبة تحتاج إلى تحديث أو استكمال.`,
     version: 'الإصدار',
     unavailable: 'غير متاح',
-    datasets: 'datasets',
+    loadingValue: '…',
+    datasets: 'مجموعات البيانات',
     totalRecords: 'إجمالي السجلات',
     discoveredPages: 'الصفحات العامة المكتشفة',
     progressLabel: 'تقدم تجهيز الصفحات',
@@ -118,15 +122,15 @@ const COPY = {
     routesLine: (cached: string, failed: string) => `${cached} صفحة محفوظة · ${failed} فشلت وتحتاج إعادة محاولة`,
     quotaLine: (text: string) => `مساحة التخزين التقريبية: ${text}`,
     activeBatch: (n: number) => `الدفعة الحالية: ${n}`,
-    datasetWord: 'Dataset',
+    datasetWord: 'مجموعة بيانات',
     recordsNote: 'سجل/سجلات محفوظة محليًا ضمن الحزمة الأساسية.',
     includesTitle: 'ماذا تشمل المكتبة؟',
     includesTextStrong: 'المحتوى النصي والبيانات:',
     includesText:
-      ' القرآن والآيات، التفسير المتاح، كتب الحديث والأحاديث، قصص الأنبياء والصحابة، الغزوات والفتوحات وأحداثها، المقالات، الأدعية ومحتوى الأطفال، وكل datasets التي يوفرها manifest المحلي.',
+      ' القرآن والآيات، التفسير المتاح، كتب الحديث والأحاديث، قصص الأنبياء والصحابة، الغزوات والفتوحات وأحداثها، المقالات، الأدعية ومحتوى الأطفال، وكل مجموعات البيانات التي يوفرها ملف المحتوى المحلي.',
     includesPagesStrong: 'الصفحات العامة:',
     includesPages:
-      ' صفحات الأقسام والتفاصيل العامة تُكتشف من sitemap ومن قوائم المسارات المحلية، لذلك لا تعتمد الحزمة على قائمة ثابتة قد تصبح قديمة بعد إضافة صفحة جديدة.',
+      ' صفحات الأقسام والتفاصيل العامة تُكتشف من خريطة الموقع ومن قوائم المسارات المحلية، لذلك لا تعتمد الحزمة على قائمة ثابتة قد تصبح قديمة بعد إضافة صفحة جديدة.',
     excludesStrong: 'ما لا ننزله تلقائيًا:',
     excludes:
       ' ملفات الصوت والفيديو الخارجية الضخمة، وحسابات المستخدمين وبيانات الإدارة. الصفحات والبيانات الوصفية تظل متاحة عند انقطاع الشبكة، بينما البث الخارجي يحتاج اتصالًا.',
@@ -134,20 +138,20 @@ const COPY = {
     update:
       ' استخدم زر التحديث وأنت متصل لإعادة مزامنة البيانات والصفحات. العملية مقسمة إلى دفعات حتى تتعامل بأمان مع مكتبة كبيرة.',
     quickTitle: 'الصفحات والبحث السريع',
-    hydrating: 'جاري تجهيز المكتبة الكاملة…',
+    hydrating: 'جارٍ تجهيز المكتبة الكاملة…',
     hydrate: 'تحديث وتجهيز المكتبة كاملة',
-    clearing: 'جاري إفراغ التخزين…',
+    clearing: 'جارٍ إفراغ التخزين…',
     clear: 'إفراغ المكتبة المحلية',
-    storageNote: 'الحفظ يتم في IndexedDB وCache Storage، مع الاحتفاظ بالمفضلة وإعدادات المستخدم.',
+    storageNote: 'الحفظ يتم في تخزين المتصفح المحلي، مع الاحتفاظ بالمفضلة وإعدادات المستخدم.',
     failedDatasetsTitle: 'مجموعات بيانات تحتاج مراجعة',
     failedRoutesTitle: 'صفحات تحتاج إعادة محاولة',
-    clearingStatus: 'جاري إفراغ المكتبة المحلية مع الإبقاء على الإعدادات والمفضلة…',
+    clearingStatus: 'جارٍ إفراغ المكتبة المحلية مع الإبقاء على الإعدادات والمفضلة…',
     clearedStatus: 'تم إفراغ مكتبة الأوفلاين. اضغط «تحديث وتجهيز المكتبة كاملة» لإعادة تنزيل أحدث نسخة.',
     clearFailed: 'تعذر إفراغ المكتبة المحلية بالكامل. أعد المحاولة بعد إغلاق الصفحات المفتوحة.',
     offline: 'اتصل بالإنترنت أولًا لتنزيل أحدث نسخة كاملة من مكتبة ذِكر.',
-    downloading: 'جاري تنزيل قواعد البيانات وتجهيز كل الصفحات العامة في حزمة واحدة قابلة للتحقق…',
+    downloading: 'جارٍ تنزيل قواعد البيانات وتجهيز كل الصفحات العامة في حزمة واحدة قابلة للتحقق…',
     routeProgress: (cached: string, total: string) => `تجهيز الصفحات دون اتصال: ${cached} / ${total} صفحة…`,
-    bundleFailed: 'تعذر تنزيل الحزمة الأساسية. تحقق من الاتصال وملفات manifest ثم أعد المحاولة.',
+    bundleFailed: 'تعذر تنزيل الحزمة الأساسية. تحقق من الاتصال وملفات المحتوى ثم أعد المحاولة.',
     fullyComplete: (routes: string, records: string, datasets: string, persistent: boolean) =>
       `اكتملت المكتبة بالكامل: ${routes} صفحة عامة و${records} سجل من ${datasets} مجموعات بيانات. ${persistent ? 'تم طلب حفظ التخزين بصورة دائمة من المتصفح.' : 'قد يحذف المتصفح بعض الملفات عند ضغط مساحة التخزين.'}`,
     datasetsFailed: (names: string) => `مجموعات البيانات التي فشلت: ${names}.`,
@@ -163,6 +167,8 @@ const COPY = {
   },
   en: {
     numberLocale: 'en-US',
+    megabyte: 'MB',
+    percentSign: '%',
     kicker: 'PWA · IndexedDB · Cache Storage · Sitemap',
     title: 'The whole ZIKR library, offline',
     intro:
@@ -175,6 +181,7 @@ const COPY = {
       `${total} public pages were discovered. The library needs an update or a refresh.`,
     version: 'Version',
     unavailable: 'Not available',
+    loadingValue: '…',
     datasets: 'datasets',
     totalRecords: 'Total records',
     discoveredPages: 'Public pages discovered',
@@ -367,8 +374,13 @@ export default function OfflineLibraryClient() {
     if (!quota.usage || !quota.quota) return null;
     const usedMb = quota.usage / 1024 / 1024;
     const quotaMb = quota.quota / 1024 / 1024;
-    return `${usedMb.toFixed(1)} MB / ${quotaMb.toFixed(1)} MB`;
-  }, [quota]);
+    // A number and its unit are one left-to-right run. Inside an Arabic paragraph the
+    // bidi algorithm reorders two of them around each other, which is how "40.3 MB /
+    // 10280.3 MB" reached the page as "MB 10280.3 MB 40.3": the units doubled in front of
+    // the numbers and the pair read backwards. Each figure is isolated so the pair keeps
+    // its order, and the unit comes from the copy rather than being hardcoded Latin.
+    return `${storageFigure(usedMb, copy)} / ${storageFigure(quotaMb, copy)}`;
+  }, [quota, copy]);
 
   const clearLibrary = async () => {
     if (isHydrating || isClearing) return;
@@ -499,15 +511,18 @@ export default function OfflineLibraryClient() {
 
       <Card className="space-y-5 border-brand-gold/20 bg-brand-gold/5">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div><p className="text-xs text-muted-foreground">{copy.version}</p><p className="mt-1 font-semibold text-brand-gold">{manifest?.version ?? copy.unavailable}</p></div>
-          <div><p className="text-xs text-muted-foreground">{copy.datasets}</p><p className="mt-1 text-2xl font-bold text-foreground">{number(datasets.length)}</p></div>
-          <div><p className="text-xs text-muted-foreground">{copy.totalRecords}</p><p className="mt-1 text-2xl font-bold text-foreground">{number(totalRecords)}</p></div>
-          <div><p className="text-xs text-muted-foreground">{copy.discoveredPages}</p><p className="mt-1 text-2xl font-bold text-foreground">{number(discoveredRoutes.length)}</p></div>
+          {/* Until the manifest is read there is no version and no count: a zero there is
+              not a measurement, it is an empty panel wearing one, and the Arabic-Indic zero
+              reads as a bullet beside a label. The row says "loading" instead. */}
+          <div><p className="text-xs text-muted-foreground">{copy.version}</p><p className="mt-1 font-semibold text-brand-gold">{manifest?.version ?? copy.loadingValue}</p></div>
+          <div><p className="text-xs text-muted-foreground">{copy.datasets}</p><p className="mt-1 text-2xl font-bold text-foreground">{manifest ? number(datasets.length) : copy.loadingValue}</p></div>
+          <div><p className="text-xs text-muted-foreground">{copy.totalRecords}</p><p className="mt-1 text-2xl font-bold text-foreground">{manifest ? number(totalRecords) : copy.loadingValue}</p></div>
+          <div><p className="text-xs text-muted-foreground">{copy.discoveredPages}</p><p className="mt-1 text-2xl font-bold text-foreground">{discoveredRoutes.length === 0 ? copy.loadingValue : number(discoveredRoutes.length)}</p></div>
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">{copy.progressLabel}</span>
-            <span className="font-bold text-brand-gold">{completionPercent}%</span>
+            <span className="font-bold text-brand-gold">{percentFigure(completionPercent, copy)}</span>
           </div>
           <div className="h-3 overflow-hidden rounded-full bg-black/30" aria-label={copy.progressAria(completionPercent)}>
             <div className="h-full rounded-full bg-brand-gold transition-all" style={{ width: `${completionPercent}%` }} />

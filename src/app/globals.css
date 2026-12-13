@@ -705,8 +705,22 @@ footer {
 
 #main-content .on-dark {
   --surface-ink: 246, 240, 229;
-  --surface-gold: 199, 168, 107;
+  /* Gold as type on a dark surface. The previous value, 199,168,107, measured 4.38:1
+     on the green and 4.4:1 on the dark panels: it passed the 3:1 large-text floor and
+     failed the 4.5:1 one that the 11px labels on those surfaces need. 222,198,148 is
+     5.97:1 on the green. One value, measured, for every dark surface. */
+  --surface-gold: 222, 198, 148;
   color: rgba(var(--surface-ink), 0.95);
+}
+
+/* A dark hero owns its foreground the same way .on-dark does. The detail hero is the
+   green band at the top of every detail page (hadith, prophet, story), and it was
+   inheriting gold-as-type from the light surface: rgb(116,85,26) on rgb(14,75,69) is
+   1.45:1, a page title that is invisible rather than dim. It declares its own now,
+   with the same measured gold, which also clears 4.5:1 for the 11px eyebrow. */
+#main-content header.hero-dark {
+  --surface-ink: 246, 240, 229;
+  --surface-gold: 222, 198, 148;
 }
 
 /* Body copy: cream-on-dark becomes ink-on-paper, keeping the same hierarchy. */
@@ -1169,6 +1183,16 @@ footer {
   --kids-sun: #b07c1e;
 }
 
+/* The kids room repaints dark fills as paper (see the rules below), so a subtree that
+   declares .on-dark inside it is not dark: its ink and gold have to be the room's own, or a
+   repainted panel keeps light gold on a paper card. The contract is unchanged - the surface
+   that owns the text still declares the foreground; this is the room saying what its
+   surfaces are. */
+#main-content .kids-room .on-dark {
+  --surface-ink: 18, 33, 28;
+  --surface-gold: 110, 80, 25;
+}
+
 /* Page shells: the dark page background becomes warm paper. */
 #main-content .kids-room main[class*="bg-[#0"],
 #main-content .kids-room main[class*="bg-[#1"],
@@ -1221,6 +1245,23 @@ footer {
 
 .kids-game-stage .kids-loading-line {
   color: rgba(246, 240, 229, 0.9);
+}
+
+/* A badge over a thumbnail: the scrim is the whole point, and the surface contract is
+   what chooses the ink.
+   These pills sit on video artwork whose brightness we do not control, so the fill has to
+   guarantee a dark surface. The ink is not chosen here: the pill carries .on-dark, the class
+   that already tells the reading area "this subtree paints its own dark surface", and
+   text-brand-gold then resolves to the light gold rgb(199,168,107) through --surface-gold.
+   That is the whole defect this class fixes - the badges painted a dark scrim without
+   declaring one, so they kept the paper's deep gold rgb(116,85,26): 1.47:1 on the 75% scrim
+   over a white thumbnail, 2.98:1 on black. With the light gold the same scrim measures
+   4.56:1 over a pure white thumbnail, 7.17:1 over mid grey and 9.24:1 over black, and at 85%
+   the worst case is 6.66:1 - 4.56 clears the floor by 0.06, inside the 0.4 the sweep's two
+   instruments disagree by, and a badge that clears by a coin toss is not a badge that clears.
+   No component below needs to know any of this; it declares .on-dark once. */
+.media-badge-scrim {
+  background-color: rgba(0, 0, 0, 0.85);
 }
 
 /* The game tile's category chip. It sits on the game art under a white/90

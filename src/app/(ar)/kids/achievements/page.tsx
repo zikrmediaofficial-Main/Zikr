@@ -1,3 +1,8 @@
+// resource-gate: cost requests=1 bytes=91385
+// Measured on production, signed out, with the smoke header on 2026-12-13: 91,385 bytes of
+// HTML, 16,382 gzipped, for /en/kids/achievements. Signed out there are no earned badges, so
+// a signed-in view of this page is the heavier one.
+
 import { ContentGuide } from "@/components/content/content-guide";
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site';

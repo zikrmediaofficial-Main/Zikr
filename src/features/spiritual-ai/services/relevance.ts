@@ -15,6 +15,8 @@
  *    that says الكبرى is not answered by الأولى.
  */
 
+import { stripArabicMarks } from '@/lib/search/arabic-marks';
+
 export type RankableSource = {
   title: string;
   excerpt: string;
@@ -62,8 +64,7 @@ export function questionTokens(value: string): string[] {
 
 /** One letter-form normalization for both sides of every comparison below. */
 export function normalizeArabicForMatch(value: unknown): string {
-  return String(value ?? '')
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  return stripArabicMarks(String(value ?? ''))
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه');

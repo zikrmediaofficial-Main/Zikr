@@ -120,3 +120,15 @@ has touched the same reflex deletes work silently.
 Work is either ready to review or it is not opened. A pull request is opened when its branch is ready for the gate; a branch that is not ready stays a branch.
 
 All 24 drafts open on 13 December had their work already committed and no commit after creation. The flag cost the queue 24 slots and told a reader nothing about the work: #214 through #251 were one census batch of finished fixes, each waiting for someone to press a button.
+
+## A hydration failure in this sandbox is not a defect (2026-12-13)
+
+Every page served by `next dev` inside the agent sandbox renders its server HTML and then never
+hydrates: no React props land on any DOM node, clicks do nothing, and the HMR websocket fails its
+handshake with `ERR_INVALID_HTTP_RESPONSE`. It is every page, not one route - `/quran` and
+`/ramadan` behave identically - and the client chunks themselves answer 200. The same build
+hydrates in production.
+
+So this is the sandbox's HTTP layer, not this repository's dev configuration. An interaction test
+run against a local dev server here proves nothing about the client: run it against a deployed
+build instead.
