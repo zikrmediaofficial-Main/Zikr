@@ -36,7 +36,7 @@ import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import AxeBuilder from "@axe-core/playwright";
 
-import { isHtmlDocument, measureElement, sweepExitCode, sweepVerdict } from "./contrast-pixels.mjs";
+import { isHtmlDocument, measureElement, sweepExitCode, sweepOutcome, sweepVerdict } from "./contrast-pixels.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -601,7 +601,10 @@ if (JSON_OUT) {
   }
   const verdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages });
   finalVerdict = verdict;
-  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, notHtml: nonHtmlPages, verdict }, null, 2));
+  // The artifact carries the same three-state answer the console does, so a later reader does
+  // not have to infer "could not measure" from a count.
+  const kindForArtifact = sweepOutcome({ verdict, failures, emptyPages });
+  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, notHtml: nonHtmlPages, verdict: { ...verdict, kind: kindForArtifact } }, null, 2));
   if (verdict.reasons.length > 0) {
     for (const reason of verdict.reasons) console.error(`[contrast] ${reason}`);
   }
@@ -619,9 +622,16 @@ if (unmeasured.length > 0) {
   console.warn(`[contrast] unmeasured, recorded and not fatal on its own: ${unmeasured.map((entry) => entry.path).join(", ")}`);
 }
 if (problems.length > 0) {
-  for (const problem of problems) console.error(`[contrast] FAILED: ${problem}`);
+  // Two verdicts, because they are two different things. "unmeasured" means the host refused
+  // the pages: there is no reading of the site here, and a reader must not take it for a
+  // regression. "FAILED" is reserved for a page or an element that was read and is wrong.
+  const kind = sweepOutcome({ verdict: finalVerdict, failures, emptyPages });
+  for (const problem of problems) {
+    const isSilence = finalVerdict.reasons.includes(problem);
+    console.error(`[contrast] ${isSilence && kind === "unmeasured" ? "UNMEASURED" : "FAILED"}: ${problem}`);
+  }
   // The artifact is written above this line, and this line runs whether or not it was: a run
   // that saves its numbers and fails still exits non-zero.
-  process.exit(sweepExitCode({ failures, emptyPages, verdict: finalVerdict }));
+  process.exit(sweepExitCode({ failures, emptyPages, verdict: finalVerdict, kind }));
 }
 console.log(`[contrast] ok: ${measured} elements measured across ${PAGES.length} pages, none below ${FLOOR}:1`);

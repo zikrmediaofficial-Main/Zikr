@@ -186,7 +186,19 @@ jobs:
             echo "::error::Production produced no measurement in this run, so there is nothing to compare the branch against."
             exit 1
           fi
+          # The sweep and this assertion now separate "could not measure" from "measured, and it
+          # is worse": exit 2 is the host refusing the pages, exit 1 is a real finding. The step
+          # still fails on both, because a comparison against nothing must not go green, but the
+          # annotation says which one happened so nobody has to do the archaeology to find out.
+          set +e
           node scripts/assert-production-measured.mjs /tmp/contrast-prod.json
+          measured_code=$?
+          set -e
+          if [ "$measured_code" = "2" ]; then
+            echo "::error::Production could not be measured: the host refused enough pages that there is no reference to compare the branch against. That is a measurement failure, not a contrast regression, and the contrast gate cannot run against it."
+            exit 1
+          fi
+          exit "$measured_code"
 
       - name: Pixel contrast sweep, this branch
         continue-on-error: true
