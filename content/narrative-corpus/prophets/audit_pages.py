@@ -34,6 +34,17 @@ Run: python3 audit_pages.py /tmp/pageindex2.json . [--vocalised /tmp/vraw.json]
 """
 import json, re, sys, glob, os
 
+CHECKER = 'audit_pages.py'
+VERSION = '2.0'
+RULE = ('span rule: every «…» span is split on the ellipsis and must appear verbatim on a '
+        'page the station cites, under one of three exact folds; a span found only on a page '
+        'two pages away is reported separately, never passed silently')
+
+
+def announce():
+    print('%s v%s | %s' % (CHECKER, VERSION, RULE))
+    print('read %s' % __file__)
+
 # One normaliser for the whole corpus. This file used to carry its own, with the
 # combining range truncated at 0652 and no dagger-alef handling — the same fault that
 # made 57 correct Quran spans look like transcriptions. A second copy of a normaliser is
@@ -108,6 +119,7 @@ FIXTURE = [
 
 
 def main(index_path, corpus_dir, vocalised_path=None):
+    announce()
     raw = json.load(open(index_path, encoding='utf-8'))
     # Three folds, same as the Quran check: strip the dagger alef, read it as an alef, or
     # drop every alef from both sides. A span found only by the third is reported as such.
