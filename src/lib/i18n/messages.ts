@@ -478,6 +478,13 @@ export const messages = {
   "qibla.page.denied": { ar: "تم رفض إذن الموقع. يمكنك اختيار مدينة أو إدخال الإحداثيات يدوياً.", en: "Location permission was refused. You can pick a city or enter the coordinates by hand." },
   "qibla.page.unavailable": { ar: "تعذر تحديد الموقع. حاول مرة أخرى أو أدخل الإحداثيات يدوياً.", en: "Your location could not be found. Try again or enter the coordinates by hand." },
   "qibla.page.invalid-coords": { ar: "أدخل إحداثيات صحيحة: خط العرض بين -90 و 90، خط الطول بين -180 و 180.", en: "Enter valid coordinates: latitude between -90 and 90, longitude between -180 and 180." },
+  "lessons.page.title": { ar: "الدروس", en: "Lessons" },
+  "lessons.page.intro": { ar: "دروس مرتبة بترتيب منطقي، مش مقتطفات. كل درس بيبني على اللي قبله، وآخره تمرين قصير تقدر تعمله لوحدك.", en: "Lessons in a deliberate order, not excerpts. Each one builds on the one before it and ends with a short exercise you can do on your own." },
+  "lessons.page.ready": { ar: "{count} درس جاهز", en: "{count} lessons ready" },
+  "lessons.page.being-written": { ar: "قيد الكتابة", en: "Being written" },
+  "lessons.page.in-the-curriculum": { ar: " · {count} في المنهج", en: " · {count} in the curriculum" },
+  "lessons.page.start": { ar: "ابدأ من الدرس الأول ←", en: "Start from the first lesson →" },
+  "lessons.page.soon": { ar: "هننشر أول درس قريب", en: "The first lesson is coming soon" },
   "features.quran.components.mushaf-reader.favourite-2": { ar: "☆ مفضلة", en: "☆ Favourite" },
 } as const satisfies Record<string, MessageEntry>;
 

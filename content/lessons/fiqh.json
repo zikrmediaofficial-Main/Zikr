@@ -1,7 +1,9 @@
 {
   "track": "fiqh",
   "title": "الفقه للمبتدئين",
+  "titleEn": "Fiqh for beginners",
   "subtitle": "48 درساً في ثمانية أبواب: العبادات والمعاملات والأسرة والأخلاق. المنهج مكتوب بالكامل، والدروس بتتنشر واحدة واحدة بعد المراجعة.",
+  "subtitleEn": "48 lessons across eight chapters: worship, transactions, family and character. The curriculum is written in full, and lessons are published one at a time after review.",
   "status": "curriculum",
   "source": {
     "name": "منهج مبني على الأبواب المتفق عليها في كتب الفقه",
