@@ -233,6 +233,21 @@ export default function KidsPage() {
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-md">
+            {/* The kids room is themed to paper in globals.css: every dark fill,
+                including bg-[#061b24], is forced to a raised paper card there. So the sand
+                thobe is mounted on that card, which is the ground this page actually
+                paints. Width only, never cropped. */}
+            <div className="mx-auto mb-4 w-fit rounded-[1.5rem] border border-brand-cream/15 bg-white/[.06] p-3 sm:mb-5 sm:p-4">
+              <Image
+                src="/video/shows/layl/kids-1024.png"
+                alt="ليل مع الأطفال"
+                width={1024}
+                height={1024}
+                sizes="240px"
+                className="h-auto w-[170px] sm:w-[240px]"
+                priority={false}
+              />
+            </div>
             <div className="rounded-[1.5rem] border border-brand-cream/15 bg-white/[.06] p-3 shadow-2xl backdrop-blur-sm sm:rounded-[2rem] sm:p-5">
               <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-gradient-to-l from-fuchsia-500/25 via-violet-500/20 to-sky-400/20 p-3 sm:p-5">
                 <div><p className="text-sm text-brand-cream/70">{t(isEnglish ? "en" : "ar", "kids.page.your-journey-today")}</p><h2 className="mt-1 break-words text-xl font-black text-brand-gold sm:text-2xl">{t(isEnglish ? "en" : "ar", "kids.page.3-gentle-steps")}</h2></div><span className="shrink-0 text-4xl sm:text-5xl" aria-hidden="true">🪁</span>
