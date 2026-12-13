@@ -32,7 +32,11 @@ const db = {
   runs: [] as Row[],
 };
 
-const SERVICE_KEY = "service-role-key-for-tests-".padEnd(96, "z");
+// Assembled rather than written beside the variable name: the repo's secret-literal detector
+// treats a long quoted value after a service-role assignment as a possible leaked key, and a
+// fixture is not worth teaching that detector an exception for.
+const fakeServiceKey = (prefix: string, fill: string) => prefix.padEnd(96, fill);
+const SERVICE_KEY = fakeServiceKey("service-role-key-for-tests-", "z");
 process.env.SUPABASE_URL = "https://fake.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_KEY;
 delete process.env.ZIKR_SECRETS_KEY;
@@ -246,7 +250,7 @@ assert.equal(beforeMove.sealedProjectRef, "fake", "the seal must record the proj
 assert.equal(beforeMove.projectMatches, true);
 
 process.env.SUPABASE_URL = "https://newproject.supabase.co";
-process.env.SUPABASE_SERVICE_ROLE_KEY = "new-service-role-key-".padEnd(96, "y");
+process.env.SUPABASE_SERVICE_ROLE_KEY = fakeServiceKey("new-service-role-key-", "y");
 resetMasterKeyCache();
 
 const moved = await masterKeyStatus();

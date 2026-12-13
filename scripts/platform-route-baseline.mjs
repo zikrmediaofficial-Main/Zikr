@@ -24,7 +24,9 @@ export const EXPECTED_PLATFORM_PAGES = 238;
 // The last four are the video default rows the studio edits:
 // /api/admin/video/look-defaults, audio-defaults, publish-defaults and
 // automation-defaults, each GET and POST, all guarded by video.manage.
-export const EXPECTED_PLATFORM_APIS = 97;
+// The newest is /api/admin/secrets/export, the plaintext export of the admin secret store,
+// which requires settings.manage and re-authentication before it answers.
+export const EXPECTED_PLATFORM_APIS = 98;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or
