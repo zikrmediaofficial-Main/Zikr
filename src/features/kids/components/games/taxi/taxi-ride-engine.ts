@@ -896,9 +896,21 @@ export class TaxiRideEngine {
         const doorX = this.taxi.position.x + dx * 1.05 + Math.sin(this.taxi.rotation.y) * 0.38;
         const doorZ = this.taxi.position.z + dz * 1.05 + Math.cos(this.taxi.rotation.y) * 0.38;
         const ease = t * t * (3 - 2 * t);
-        group.position.set(spot.x + (doorX - spot.x) * ease, Math.abs(Math.sin(ease * Math.PI)) * 0.06, spot.z + (doorZ - spot.z) * ease);
+        // Then one step in past the sill before he goes. Measured either side of
+        // the old cut, he stood at the door at 2.35 s and was gone at 2.55 with
+        // nothing in between: a person deleted, not a person getting in. Now he
+        // keeps moving into the doorway for another 0.3 s and the closing door
+        // is what takes him out of the picture.
+        const into = Math.min(1, Math.max(0, (age - 2.4) / 0.3));
+        const seatX = this.taxi.position.x + dx * 0.42;
+        const seatZ = this.taxi.position.z + dz * 0.42;
+        group.position.set(
+          spot.x + (doorX - spot.x) * ease + (seatX - doorX) * into,
+          Math.abs(Math.sin(ease * Math.PI)) * 0.06,
+          spot.z + (doorZ - spot.z) * ease + (seatZ - doorZ) * into,
+        );
         group.rotation.y = Math.atan2(this.taxi.position.x - group.position.x, this.taxi.position.z - group.position.z);
-        if (t >= 1) group.visible = false;
+        if (into >= 1) group.visible = false;
         continue;
       }
       group.position.set(spot.x, Math.sin(this.time * 2.6 + stop.id) * 0.04, spot.z);
@@ -1073,7 +1085,11 @@ export class TaxiRideEngine {
     if (this.activeStop && this.stopHold > 0) {
       const age = this.time - this.dwellStart;
       const open = Math.min(1, Math.max(0, (age - 1) / 0.8));
-      target = open * open * (3 - 2 * open) * (75 * Math.PI) / 180;
+      // Shut again before the car moves: a taxi pulling away with its door
+      // standing proud of the flank is the one thing a player notices.
+      const shut = Math.min(1, Math.max(0, (age - 2.5) / 0.4));
+      const swing = open * open * (3 - 2 * open) * (1 - shut * shut * (3 - 2 * shut));
+      target = swing * (75 * Math.PI) / 180;
       const spot = this.route.at(this.activeStop.at, this.kerbOffset(this.activeStop.lane, this.activeStop.at));
       const heading = this.taxi.rotation.y;
       const dx = spot.x - this.taxi.position.x;
@@ -1155,12 +1171,12 @@ export class TaxiRideEngine {
       // the lens and the taxi. Distance to him comes out about 8 m, which holds
       // him near the 17 per cent the floor and the framing agree on.
       this.camera.position.set(
-        this.taxi.position.x - Math.sin(heading) * 5.2 + dx * 8.1,
+        this.taxi.position.x - Math.sin(heading) * 6.5 + dx * 5.5,
         // 2.9 m up, not 2.2: the camera sits out over the pavement, and at eye
         // height a passing pedestrian walks through the lens as a ghost across
         // the bottom of the frame.
         2.9,
-        this.taxi.position.z - Math.cos(heading) * 5.2 + dz * 8.1,
+        this.taxi.position.z - Math.cos(heading) * 6.5 + dz * 5.5,
       );
       this.camera.lookAt(
         boarding.position.x * 0.65 + this.taxi.position.x * 0.35,
