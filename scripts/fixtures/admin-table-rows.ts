@@ -214,3 +214,40 @@ export const notificationRows = [
     created_at: "2026-12-12T23:10:00.000Z",
   },
 ];
+
+/**
+ * مكتبة الأذان: ملف أساسي وبديل، ومسار طويل، وسجل بلا تاريخ تحديث.
+ *
+ * The branches this exists to render: the primary badge and the alternative badge, a path long
+ * enough to need `break-all`, and a row whose `updated_at` is null so the date column is exercised
+ * rather than assumed. A page captured with no rows measures nothing.
+ */
+export const adhanRows = [
+  {
+    id: "adhan-1",
+    title: "أذان المسجد الحرام",
+    storage_path: "audio/adhan/haram/2026/adhan-makkah-fajr-full-48khz-stereo-128kbps.mp3",
+    mime_type: "audio/mpeg",
+    size_bytes: 4812032,
+    is_primary: true,
+    updated_at: "2026-12-11T04:12:00.000Z",
+  },
+  {
+    id: "adhan-2",
+    title: "أذان المدينة المنورة",
+    storage_path: "audio/adhan/madinah/2026/adhan-madinah-maghrib.mp3",
+    mime_type: "audio/mpeg",
+    size_bytes: 2048100,
+    is_primary: false,
+    updated_at: "2026-12-09T17:44:00.000Z",
+  },
+  {
+    id: "adhan-3",
+    title: "أذان مختصر للتنبيه",
+    storage_path: "audio/adhan/short/adhan-short-chime.wav",
+    mime_type: "audio/wav",
+    size_bytes: 96400,
+    is_primary: false,
+    updated_at: null,
+  },
+];

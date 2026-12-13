@@ -45,3 +45,21 @@ export function applyBoom(path: string, payload: unknown, flag: string | null): 
 
   return payload;
 }
+
+/**
+ * The other half of the same idea: make a *read* fail, so a screen's unavailable path renders.
+ *
+ * `applyBoom` throws inside a component's render and tests a boundary. This one throws inside the
+ * server-read stub, which the screen's own `readAdminRows` catches and turns into `ok: false`. That
+ * is the only way to see the state that matters most on a data screen, the one where the numbers on
+ * screen are not real: a page that reports zeros because a read failed reads exactly like a page
+ * reporting zeros because the table is empty.
+ */
+export function applyReadBoom(path: string): void {
+  if (typeof window === "undefined") return;
+  const flag = new URLSearchParams(window.location.search).get("boom");
+  if (!flag) return;
+  if (flag === "adhan" && path.includes("site_audio_assets")) {
+    throw new Error("fixture: the adhan read fails on purpose");
+  }
+}
