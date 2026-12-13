@@ -444,6 +444,9 @@ export async function GET() {
           tiktokConnectedAt: tiktokConnection.connectedAt,
           tiktokGrantedScopes: tiktokConnection.grantedScopes,
           tiktokMissingScopes: tiktokConnection.missingScopes,
+          tiktokPublishReady: tiktokConnection.publishReady,
+          tiktokMissingPublishScopes: tiktokConnection.missingPublishScopes,
+          tiktokPublishMessage: tiktokConnection.publishMessage,
           tiktokConnectionMessage: tiktokConnection.message,
         },
         automation: {

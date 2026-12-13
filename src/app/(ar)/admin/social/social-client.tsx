@@ -58,6 +58,10 @@ type Health = {
   tiktokOpenId?: string | null;
   tiktokConnectedAt?: string | null;
   tiktokGrantedScopes?: string[];
+  /** Linking and publishing are separate grants; the card must not conflate them. */
+  tiktokPublishReady?: boolean;
+  tiktokMissingPublishScopes?: string[];
+  tiktokPublishMessage?: string | null;
   tiktokMissingScopes?: string[];
   tiktokConnectionMessage?: string | null;
 };
@@ -1320,10 +1324,12 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
         />
         <ConnectionCard
           platform="TikTok"
-          platformNote="النشر والتحليلات"
+          platformNote="الهوية والنشر"
           state={
             health.tiktokConnectionStatus === "connected"
-              ? "connected"
+              ? health.tiktokPublishReady
+                ? "connected"
+                : "degraded"
               : health.tiktokConnectionStatus === "degraded"
                 ? "degraded"
                 : health.tiktokConnectionStatus === "not_configured"
@@ -1332,7 +1338,9 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           }
           stateLabel={
             health.tiktokConnectionStatus === "connected"
-              ? "متصل"
+              ? health.tiktokPublishReady
+                ? "مربوط — النشر ممنوح"
+                : "مربوط — النشر غير ممنوح"
               : health.tiktokConnectionStatus === "degraded"
                 ? "متصل بصلاحيات ناقصة"
                 : health.tiktokConnectionStatus === "not_configured"
@@ -1347,6 +1355,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           }
           message={[
             health.tiktokConnectionMessage,
+            health.tiktokPublishMessage,
             health.tiktokConnectedAt
               ? "آخر ربط: " +
                 new Date(health.tiktokConnectedAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
@@ -1357,10 +1366,20 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
           facts={[
             ...(health.tiktokDisplayName ? [{ label: "الحساب", value: health.tiktokDisplayName }] : []),
             ...(health.tiktokGrantedScopes?.length
-              ? [{ label: "الصلاحيات الممنوحة", value: health.tiktokGrantedScopes.length + " صلاحية" }]
+              ? [{ label: "الصلاحيات الممنوحة", value: health.tiktokGrantedScopes.join(" · ") }]
+              : []),
+            ...(health.tiktokConnectionStatus === "connected"
+              ? [
+                  {
+                    label: "النشر",
+                    value: health.tiktokPublishReady
+                      ? "ممنوح"
+                      : "غير ممنوح — " + (health.tiktokMissingPublishScopes?.join("، ") || "video.publish") + " مفقود",
+                  },
+                ]
               : []),
           ]}
-          grants="الربط يمنح صلاحية واحدة الآن: user.info.basic لقراءة اسم الحساب وصورته. لا نطلب video.publish ولا أي صلاحية نشر، لأن النشر إلى TikTok غير موصول بعد؛ وحين يُوصل يُطلب في إعادة ربط صريحة. لا نطلب صلاحية الحذف."
+          grants="الربط الحالي يمنح user.info.basic فقط: قراءة اسم الحساب وصورته. النشر إلى TikTok يحتاج video.publish، وهو غير ممنوح الآن؛ ويفتحه إعادة ربط توافق فيها على نشر الفيديو. وحتى ذلك الحين يبقى النشر متوقفًا، ومفتاح تشغيله ليس إعدادًا في هذه اللوحة. لا نطلب صلاحية الحذف."
           actions={
             <>
               <Button variant="outline" size="sm" disabled={busy || !canPublish} onClick={() => void connectTikTok()}>
