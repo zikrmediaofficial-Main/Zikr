@@ -679,7 +679,7 @@ export function MushafReader({ initialPage, prevPage, nextPage, totalPages, reci
           <audio
             ref={audio}
             src={audioUrl}
-            preload="metadata"
+            preload="none"
             onEnded={() => {
               setPlaying(false);
               setAudioTime(0);

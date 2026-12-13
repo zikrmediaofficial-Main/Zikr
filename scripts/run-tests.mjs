@@ -37,6 +37,7 @@ const RUNNERS = {
   // Imports verse-references, which carries a server-only guard; needs the server condition.
   "arabic-marks.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "control-plane-contracts.test.mjs": ["node", "--test"],
+  "mushaf-audio-preload.test.mjs": ["node"],
   "offline-export-parent-scope.test.mjs": ["node", "--test"],
   "offline-export-route-pruning.test.mjs": ["node", "--test"],
 };
