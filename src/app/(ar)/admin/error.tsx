@@ -19,6 +19,15 @@ export default function AdminError({
   reset: () => void;
 }) {
   const chunkFailed = CHUNK_ERROR.test(error?.message ?? "");
+  // A failed chunk needs the browser to fetch the file again, which reset() cannot do; anything else is a
+  // render error that reset() handles. Named rather than inline so the boundary contract can point at it.
+  const retry = () => {
+    if (chunkFailed && claimChunkReload(chunkIdentity(error))) {
+      window.location.reload();
+      return;
+    }
+    reset();
+  };
 
   useEffect(() => {
     // The digest is what a person can read off the screen, so the console line carries it first:
@@ -43,10 +52,7 @@ export default function AdminError({
         {error.digest ? <p className="mt-3 font-mono text-[11px] text-brand-cream/25" dir="ltr">مرجع الخطأ: {error.digest}</p> : null}
         <button
           type="button"
-          onClick={() => {
-            if (chunkFailed && claimChunkReload(chunkIdentity(error))) window.location.reload();
-            else reset();
-          }}
+          onClick={retry}
           className="mt-6 rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-5 py-2.5 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15"
         >
           إعادة المحاولة

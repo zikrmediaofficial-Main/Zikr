@@ -19,6 +19,15 @@ export default function GlobalError({
 }) {
   const showDiagnostics = process.env.NODE_ENV !== 'production';
   const chunkFailed = CHUNK_ERROR.test(error?.message ?? "");
+  // A failed chunk needs the browser to fetch the file again, which reset() cannot do; anything else is a
+  // render error that reset() handles. Named rather than inline so the boundary contract can point at it.
+  const retry = () => {
+    if (chunkFailed && claimChunkReload(chunkIdentity(error))) {
+      window.location.reload();
+      return;
+    }
+    reset();
+  };
 
   useEffect(() => {
     console.error('[global-error-boundary]', {
@@ -119,10 +128,7 @@ export default function GlobalError({
             <div style={{ display: 'grid', gap: '12px', marginTop: '24px' }}>
               <button
                 type="button"
-                onClick={() => {
-                  if (chunkFailed && claimChunkReload(chunkIdentity(error))) window.location.reload();
-                  else reset();
-                }}
+                onClick={retry}
                 style={{
                   ...buttonStyle,
                   background: '#e8c982',

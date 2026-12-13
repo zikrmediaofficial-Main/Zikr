@@ -137,12 +137,13 @@ for (const [name, source] of boundaries) {
   const reloadSites = source.match(/location\.reload\s*\(/g) ?? [];
   assert.ok(reloadSites.length <= 1, `${name} must not reload from more than one place`);
   if (reloadSites.length === 1) {
-    const reloadIndex = source.indexOf("location.reload");
-    const before = source.slice(0, reloadIndex);
-    assert.ok(
-      before.lastIndexOf("onClick=") > before.lastIndexOf("useEffect("),
-      `${name} reloads the page on its own: the reload is not inside a control the person presses`,
-    );
+    // The reload lives in a named retry handler now, and the only way to reach it is the button. Both
+    // halves are asserted: the handler owns the reload, and no effect does.
+    const handler = source.match(/const retry = \(\) => \{[\s\S]*?\n  \};/);
+    assert.ok(handler, `${name} must name its retry handler`);
+    assert.match(handler[0], /location\.reload/, `${name}: the retry handler must own the reload`);
+    assert.match(source, /onClick=\{retry\}/, `${name} must only reach that reload through a control the person presses`);
+    assert.doesNotMatch(source, /useEffect\([\s\S]*?location\.reload[\s\S]*?\}\)/, `${name} must not reload from an effect`);
     assert.match(source, /chunkFailed && claimChunkReload\(chunkIdentity\(error\)\)/, `${name} must claim one reload per failed chunk`);
   }
   assert.doesNotMatch(source, /location\.href\s*=/, `${name} must not navigate on its own`);
