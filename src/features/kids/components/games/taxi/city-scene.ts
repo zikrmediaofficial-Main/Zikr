@@ -380,6 +380,26 @@ class MeshBuilder {
   }
 
   /**
+   * A convex polygon as a triangle fan.
+   *
+   * Pavements are clipped against other streets' carriageways before they are
+   * drawn, and a clipped rectangle is not a rectangle any more, so the result
+   * comes in here rather than through `quad`.
+   */
+  polygon(points: Array<[number, number, number]>, normal: [number, number, number], color: number): void {
+    if (points.length < 3) return;
+    const base = this.positions.length / 3;
+    const tint = new THREE.Color(color);
+    for (const p of points) {
+      this.positions.push(p[0], p[1], p[2]);
+      this.normals.push(normal[0], normal[1], normal[2]);
+      this.uvs.push(0, 0, 1, 1);
+      this.colors.push(tint.r, tint.g, tint.b);
+    }
+    for (let i = 1; i < points.length - 1; i += 1) this.indices.push(base, base + i, base + i + 1);
+  }
+
+  /**
    * A quad with its own corner UVs.
    *
    * `quad` takes one uv box and lays it over the corners in its own order, which
@@ -566,6 +586,30 @@ function edgeGeometry(edge: CityEdge, graph: CityGraph, width: number, y: number
     { x: bx - nx * half, z: bz - nz * half },
     { x: bx + nx * half, z: bz + nz * half },
   ];
+}
+
+function pointInConvex(p: Point, poly: Point[]): boolean {
+  let area = 0;
+  for (let i = 0; i < poly.length; i += 1) {
+    const j = (i + 1) % poly.length;
+    area += poly[i].x * poly[j].z - poly[j].x * poly[i].z;
+  }
+  const sign = area >= 0 ? 1 : -1;
+  for (let i = 0; i < poly.length; i += 1) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    if (sign * ((b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x)) < 0) return false;
+  }
+  return true;
+}
+
+function crossingPoint(p: Point, q: Point, a: Point, b: Point): Point {
+  const r = { x: q.x - p.x, z: q.z - p.z };
+  const s = { x: b.x - a.x, z: b.z - a.z };
+  const denominator = r.x * s.z - r.z * s.x;
+  if (Math.abs(denominator) < 1e-9) return { x: q.x, z: q.z };
+  const t = ((a.x - p.x) * s.z - (a.z - p.z) * s.x) / denominator;
+  return { x: p.x + r.x * t, z: p.z + r.z * t };
 }
 
 /** Building height ranges per district: downtown tall and tight, suburbs low. */
@@ -1202,6 +1246,13 @@ export function buildDistrictChunk(
   }
 
   // --- kerbs and pavements -------------------------------------------------
+  // Every edge in the graph, not just this district's: the pavement that landed
+  // on a road at 1,190 m belongs to one district and the road it covered belongs
+  // to another, so a district that only checks its own streets cannot see it.
+  const carriagewayPolys = graph.edges.map((e) => {
+    const [q0, q1, q2, q3] = edgeGeometry(e, graph, ROAD_WIDTH[e.street], 0, 0);
+    return { poly: [q0, q1, q2, q3] };
+  });
   const kerb = new MeshBuilder();
   for (const e of edges) {
     const w = ROAD_WIDTH[e.street];
@@ -1249,15 +1300,63 @@ export function buildDistrictChunk(
       const pz0 = z0 + nz * PAVEMENT;
       const px1 = x1 + nx * PAVEMENT;
       const pz1 = z1 + nz * PAVEMENT;
-      kerb.quad(
-        [x0, 0.16, z0],
-        [x1, 0.16, z1],
-        [px1, 0.16, pz1],
-        [px0, 0.16, pz0],
-        [0, 1, 0],
-        [0, 0, 1, 1],
-        0xc9bda6,
+      // Where this pavement would lie on another street's carriageway it is cut
+      // out of it. The rectangles are drawn per edge and edges do not know about
+      // each other, so at an acute junction one street's paving lands on the
+      // other's road: measured at 670 m and 1,190 m, the surface under the
+      // carriageway was pavement at y 0.16. Only the pavements that actually
+      // cross a road are cut; the rest are still one quad each.
+      const corners = [
+        { x: x0, z: z0 },
+        { x: x1, z: z1 },
+        { x: px1, z: pz1 },
+        { x: px0, z: pz0 },
+      ];
+      const crossed = carriagewayPolys.filter(
+        (road) =>
+          corners.some((c) => pointInConvex(c, road.poly)) ||
+          road.poly.some((c) => pointInConvex(c, corners)) ||
+          corners.some((c, i) => pointInConvex({ x: (c.x + corners[(i + 1) % 4].x) / 2, z: (c.z + corners[(i + 1) % 4].z) / 2 }, road.poly)),
       );
+      if (crossed.length === 0) {
+        kerb.quad(
+          [x0, 0.16, z0],
+          [x1, 0.16, z1],
+          [px1, 0.16, pz1],
+          [px0, 0.16, pz0],
+          [0, 1, 0],
+          [0, 0, 1, 1],
+          0xc9bda6,
+        );
+      } else {
+        // Cut only where it crosses: walk the pavement's length in short steps
+        // and emit one quad per run that is clear of every carriageway. A grid
+        // over the whole pavement was the first attempt and it took the district's
+        // props buffer from 13,940 vertices to 785,292, which is not a trade a
+        // phone should pay for a kerb.
+        const at = (u: number, v: number): [number, number, number] => {
+          const ax = x0 + (x1 - x0) * u;
+          const az = z0 + (z1 - z0) * u;
+          const bx = px0 + (px1 - px0) * u;
+          const bz = pz0 + (pz1 - pz0) * u;
+          return [ax + (bx - ax) * v, 0.16, az + (bz - az) * v];
+        };
+        const steps = Math.max(2, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.5));
+        let runStart: number | null = null;
+        for (let i = 0; i <= steps; i += 1) {
+          const u = i / steps;
+          const middle = at(u, 0.5);
+          const blocked = crossed.some((road) => pointInConvex({ x: middle[0], z: middle[2] }, road.poly));
+          if (!blocked && runStart === null) runStart = u;
+          if ((blocked || i === steps) && runStart !== null) {
+            const runEnd = blocked ? u : 1;
+            if (runEnd - runStart > 1e-4) {
+              kerb.quad(at(runStart, 0), at(runEnd, 0), at(runEnd, 1), at(runStart, 1), [0, 1, 0], [0, 0, 1, 1], 0xc9bda6);
+            }
+            runStart = null;
+          }
+        }
+      }
     }
   }
   // The kerb and the waterline go into the same vertex-coloured buffer as the
@@ -1265,10 +1364,14 @@ export function buildDistrictChunk(
   // frame that is calls-bound.
   const mergeInto = (into: MeshBuilder, from: MeshBuilder): void => {
     const base = into.positions.length / 3;
-    into.positions.push(...from.positions);
-    into.normals.push(...from.normals);
-    into.uvs.push(...from.uvs);
-    into.colors.push(...from.colors);
+    // Loops, not spreads: `push(...array)` puts every element on the call stack
+    // as an argument, and a district's buffers are large enough to overflow it.
+    // Measured: with clipped pavements the spread threw "Maximum call stack size
+    // exceeded" and the whole district failed to build.
+    for (let i = 0; i < from.positions.length; i += 1) into.positions.push(from.positions[i]);
+    for (let i = 0; i < from.normals.length; i += 1) into.normals.push(from.normals[i]);
+    for (let i = 0; i < from.uvs.length; i += 1) into.uvs.push(from.uvs[i]);
+    for (let i = 0; i < from.colors.length; i += 1) into.colors.push(from.colors[i]);
     for (const i of from.indices) into.indices.push(i + base);
   };
 
