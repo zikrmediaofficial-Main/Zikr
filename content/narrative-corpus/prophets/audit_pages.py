@@ -1,68 +1,215 @@
 # -*- coding: utf-8 -*-
-"""Audit: locate each station's own quotations on the page it cites.
+"""Audit: every quotation must be found IN FULL on a page the station cites.
 
-How it works: fetch the book's pages once, normalise them (strip diacritics,
-unify alef/ya/ta-marbuta), and for each station take the quotations out of its
-body and search for the first 60 (then 45, 32, 22, 16) characters of each
-quotation fragment in the page texts. A station passes when every cited page
-number is within ±2 of a page where one of its quotations was found.
+The previous version matched a 60-character PREFIX of each quotation, with both sides
+normalised. It therefore proved only that the opening words of a quotation appear on
+the page, and it stayed green on 28 quotations whose wording the page does not have —
+for example «بعد بعث موسى» where the page reads «بعد بعثه موسى», a divergence that
+starts after the part the check looked at. A check that answers a narrower question
+than the one being asked is worse than no check, because it reports success.
 
-THE 400-CHARACTER CAP BELOW IS LOAD-BEARING. The quote pattern is
-«([^»]{40,2000})» and an earlier version of this script capped it at 400. That
-cap silently skipped the two longest quotations in the corpus (shuayb stations
-2 and 9), which then looked like unverified citations when the data was fine.
-If a performance limit is ever added here, it must not be a length cap on the
-quotation: a cap can only produce a false miss, never a false match, so a
-"clean" run under a cap is weaker evidence than it looks, and a "flagged" run
-under a cap may be an artefact. Record which numbers were produced under which
-version of this script.
+What this version does:
 
-Known non-errors the checker will still flag, because they are not quotations:
-range endpoints (adam 1 cites ص١-٦ and adam 4 cites ص٢-٨; the first number of
-a range is not itself a location) and cross-references to a page discussed in
-another station (lut 4 refers back to ص٢٥٤).
+- A quotation is the text between «…». It must be a contiguous verbatim span of the
+  page. If the entry needs to skip words inside a quotation it writes an explicit
+  ellipsis (… or ...), and the check treats that as a span break: each side of the
+  break must be verbatim on its own.
+- Comparison is on Arabic letters only: diacritics, punctuation, spacing and the
+  editor's footnote digits inside the page text are ignored. That is a spelling
+  difference, not a wording one.
+- No prefix ladder: the whole span must match. Page placement keeps a two-page
+  window around the cited pages, because a station cites the passage it discusses and
+  a verse it quotes may sit a page earlier; that window is about citation precision,
+  not about wording, and it is the only tolerance left.
+- A station that cites a page without quoting it is not an error — cross-references
+  and range endpoints were the two false positives of the old version, and this
+  formulation has neither.
+- Secondary check, reported separately: a quotation that is verbatim but carries no
+  diacritics while the page's own text has them. The source is vocalised in both
+  volumes; an unvocalised quotation is either a re-typing or a quotation taken from a
+  stripped index, and both deserve a look.
+- A failing quotation fails the entry: the script exits non-zero.
 
-Figures to quote in reports: the first pass (400-char cap) reported 71 of 79
-and then 11 of 11; both were false-miss-prone and are superseded. The complete
-run, after widening the cap, covers all 11 entries and 100 stations.
+Run: python3 audit_pages.py /tmp/pageindex2.json . [--vocalised /tmp/vraw.json]
 """
-import json, re, sys
+import json, re, sys, glob, os
 
-def nd(s):
-    s = re.sub(r'[\u064B-\u0652\u0670\u0640]', '', s)
-    for a, b in [('أ','ا'), ('إ','ا'), ('آ','ا'), ('ى','ي'), ('ة','ه')]:
-        s = s.replace(a, b)
-    s = re.sub(r'[^\w\u0621-\u064A]+', ' ', s)
-    return re.sub(r'\s+', ' ', s).strip()
+CHECKER = 'audit_pages.py'
+VERSION = '2.0'
+RULE = ('span rule: every «…» span is split on the ellipsis and must appear verbatim on a '
+        'page the station cites, under one of three exact folds; a span found only on a page '
+        'two pages away is reported separately, never passed silently')
 
-AR = '٠١٢٣٤٥٦٧٨٩'
-def num(s): return int(''.join(str(AR.index(c)) for c in s))
 
-def main(index_path, corpus_dir):
-    pages = {int(k): v for k, v in json.load(open(index_path)).items()}
-    import glob, os
+def announce():
+    print('%s v%s | %s' % (CHECKER, VERSION, RULE))
+    print('read %s' % __file__)
+
+# One normaliser for the whole corpus. This file used to carry its own, with the
+# combining range truncated at 0652 and no dagger-alef handling — the same fault that
+# made 57 correct Quran spans look like transcriptions. A second copy of a normaliser is
+# a second chance to get it wrong.
+from check_quran import DIAC, letters  # noqa: E402
+AR = re.compile(r'[\u0621-\u064A]')
+AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
+ELLIPSIS = re.compile(r'\.\.\.|…')
+MIN_LETTERS = 12
+
+
+
+
+def has_diacritics(text):
+    return bool(DIAC.search(text))
+
+
+def num(arabic_digits):
+    return int(''.join(str(AR_DIGITS.index(c)) for c in arabic_digits))
+
+
+def cited_pages(body):
+    """Printed page numbers a station cites, with ranges expanded."""
+    pages = set()
+    for m in re.finditer(r'ص\s*([٠-٩]+)(?:\s*[-–]\s*([٠-٩]+))?', body):
+        a = num(m.group(1))
+        pages.add(a)
+        if m.group(2):
+            b = num(m.group(2))
+            if 0 < b - a <= 40:
+                pages.update(range(a, b + 1))
+    return pages
+
+
+
+# Documented exceptions, enforced here rather than only written in the entries. A rule
+# that lives in prose is not a rule: an unexplained flag becomes noise, and noise gets
+# silenced by whoever is annoyed by it — most likely by conforming to the scan. Each
+# entry names the span (first letters, matched on letters only), the reason, and the
+# authority that outranks the page.
+EXCEPTIONS = [
+    {"slug": "musa", "station": 12,
+     "starts": "واجعلليوزيرامناهلي",
+     "authority": "quran طه ٢٩-٣٢",
+     "reason": "the printed page reads «اشدُد بن أزري»; the Quran reads «اشدد به أزري». For a verse the canonical text is the authority, not the scan."},
+    {"slug": "harun", "station": 4,
+     "starts": "واجعلليوزيرامناهلي",
+     "authority": "quran طه ٢٩-٣٢",
+     "reason": "same span, same page, same corruption: «اشدُد بن أزري» in print, «اشدد به أزري» in the Quran."},
+]
+
+
+def exception_for(slug, order, q):
+    for e in EXCEPTIONS:
+        if e["slug"] == slug and e["station"] == order and q.startswith(letters(e["starts"])):
+            return e
+    return None
+
+
+# Fixture: quotations read by eye against the printed page and confirmed verbatim.
+# If any of these is not found on its page, the check is wrong and it says so instead of
+# reporting a number. Each entry is (shamela index, span as it appears in the corpus,
+# where it was read).
+FIXTURE = [
+    (377, 'قَالَ ابْن إِسْحَق: كَانَ رَجُلًا مِنَ الرُّومِ',
+     'ayyub 1, read on ص٣٦٠'),
+    (377, 'وَحَكَى ابْنُ عَسَاكِرَ أَنَّ أُمَّهُ بِنْتُ لُوطٍ عَلَيْهِ السَّلَامُ',
+     'ayyub 1, read on ص٣٦٠'),
+    (444, 'وَأخي هرون هُوَ أَفْصَحُ مِنِّي لِسَانًا',
+     'harun 3, read on ص٣٠'),
+]
+
+
+def main(index_path, corpus_dir, vocalised_path=None):
+    announce()
+    raw = json.load(open(index_path, encoding='utf-8'))
+    # Three folds, same as the Quran check: strip the dagger alef, read it as an alef, or
+    # drop every alef from both sides. A span found only by the third is reported as such.
+    def folds(t):
+        a = letters(t)
+        return {'strip': a, 'map': letters(t, dagger='map'), 'alef': a.replace('ا', '')}
+    pages_f = {int(k): folds(v['text']) for k, v in raw.items()}
+    def find_in(pf, key, q):
+        for f in ('strip', 'map'):
+            if q in pf[f]:
+                return f
+        if q.replace('ا', '') in pf['alef']:
+            return 'alef'
+        return None
+    vocal = {}
+    if vocalised_path and os.path.exists(vocalised_path):
+        for k, v in json.load(open(vocalised_path, encoding='utf-8')).items():
+            vocal[int(k)] = letters(v)
+
+    bad_fixtures = []
+    for page, span, where in FIXTURE:
+        q = letters(span)
+        if not any(q in pf[f] for pf in [pages_f.get(page, {})] for f in ('strip', 'map')) \
+                and q.replace('ا', '') not in pages_f.get(page, {}).get('alef', ''):
+            bad_fixtures.append((page, where, span[:40]))
+    print('fixture: %d quotations read against the printed page, %d failing'
+          % (len(FIXTURE), len(bad_fixtures)))
+    for b in bad_fixtures:
+        print('    FIXTURE FAIL', b)
+    if bad_fixtures:
+        print('check is wrong: a quotation read verbatim on its page is not found. stopping.')
+        return 2
+
+    failures = 0
+    unvocalised = 0
+    excused = 0
     for path in sorted(glob.glob(os.path.join(corpus_dir, '*.json'))):
         d = json.load(open(path, encoding='utf-8'))
-        flagged = []
+        refs = {num(r['printed'][1:]): int(r['shamela']) for r in d.get('page_refs') or []}
+        bad = []
+        plain = []
+        far = []
         for st in d['stations']:
-            cited = [num(x) for x in re.findall(r'ص\s*([٠-٩]+)', st['body'])]
-            found = []
-            # the cap is 2000 here on purpose: see the note at the top of the file
-            for quote in re.findall(r'«([^»]{40,2000})»', st['body']):
-                for frag in re.split(r'\.\.\.|…', quote):
-                    if len(nd(frag)) < 30:
-                        continue
-                    fn = nd(frag)
-                    for L in (60, 45, 32, 22, 16):
-                        hits = [pg for pg, t in pages.items() if fn[:L] in t]
-                        if hits:
-                            found.append(hits[0]); break
-            if not found:
+            wanted = cited_pages(st['body'])
+            idx = sorted({refs.get(p) for p in wanted if refs.get(p)})
+            if not idx:
                 continue
-            bad = [c for c in cited if not any(abs(f - c) <= 2 for f in found)]
-            if bad:
-                flagged.append((st['order'], sorted(set(cited)), sorted(set(found))))
-        print(d['slug'], len(d['stations']), 'flagged:', flagged)
+            for m in re.finditer(r'«([^»]{1,3000})»', st['body']):
+                for span in ELLIPSIS.split(m.group(1)):
+                    # The Quran is not checked against the page. A verse inside the marks is
+                    # owned by check_quran.py, which tests it against the canonical text; here
+                    # it only produced failures where the author's verse and the page's
+                    # typesetting differ. The prose around it stays checkable.
+                    span = re.sub(r'﴿[^﴾]*﴾', ' ', span)
+                    q = letters(span)
+                    if len(q) < MIN_LETTERS:
+                        continue
+                    e = exception_for(d['slug'], st['order'], q)
+                    if e is not None:
+                        excused += 1
+                        continue
+                    where = [i for i, pf in pages_f.items() if find_in(pf, i, q)]
+                    if not where:
+                        bad.append((st['order'], span.strip()[:80]))
+                        continue
+                    near = [i for i in where if any(abs(i - c) <= 2 for c in idx)]
+                    if not near:
+                        far.append((st['order'], span.strip()[:60], sorted(where)[:3]))
+                        continue
+                    hit = near[0]
+                    if vocal and not has_diacritics(span) and hit in vocal and q in vocal[hit]:  # noqa
+                        plain.append((st['order'], span.strip()[:60]))
+        failures += len(bad) + len(far)
+        unvocalised += len(plain)
+        print('%-10s %2d stations  misquoted: %d  off-page: %d  unvocalised: %d'
+              % (d['slug'], len(d['stations']), len(bad), len(far), len(plain)))
+        for o, s in bad:
+            print('    MISQUOTE  st%-2d %s' % (o, s))
+        for o, s, w in far:
+            print('    OFF-PAGE  st%-2d found on %s : %s' % (o, w, s))
+        for o, s in plain:
+            print('    NO VOWELS st%-2d %s' % (o, s))
+    print('\ntotal failing spans (misquoted + off-page): %d | verbatim but unvocalised: %d | documented exceptions: %d'
+          % (failures, unvocalised, excused))
+    return 1 if failures else 0
+
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    voc = None
+    if '--vocalised' in sys.argv:
+        voc = sys.argv[sys.argv.index('--vocalised') + 1]
+    sys.exit(main(args[0], args[1], voc))

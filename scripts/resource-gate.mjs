@@ -32,7 +32,8 @@
  * a bound is the rule being deleted quietly.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 
 const BUDGET = JSON.parse(readFileSync(new URL("./resource-budget.json", import.meta.url), "utf8"));
 
@@ -59,6 +60,14 @@ const SKIP = [
 ];
 
 const WRITE_CALL = /\.(insert|upsert|update|delete)\s*\(/;
+/**
+ * The same call shape on something that is not a database. `.delete(` is a Map, a Set, a cache
+ * and a DOM node as well as a table, so the receiver decides whether this is a database write:
+ * a PostgREST chain (`.from(...)`) or a client we can name. Without this, a Map delete inside a
+ * loop is reported as a database write and the only way past it is to add the batched escape
+ * comment to code that never touches the database, which is how a rule stops meaning anything.
+ */
+const DB_WRITE = /(?:\bfrom\s*\(|\b(?:supabase|supabaseAdmin|db|client|pool|tx|knex|prisma|sql|conn)\s*\.)/;
 /** A page or a route handler: the surfaces that cost an invocation per view. */
 const ROUTE_FILE = /^src\/app\/.*\/(page|route)\.(ts|tsx|js|jsx)$/;
 /** A declared cache policy: ISR, a forced static render, a Cache-Control header, or the marker. */
@@ -189,7 +198,7 @@ export function codeFindings(cwd, added) {
 
     // Rule 5c: a write inside a loop. One statement per row is the shape that turns a batch of
     // 200 into 200 round trips and 200 rows of write volume.
-    if (WRITE_CALL.test(l.text)) {
+    if (WRITE_CALL.test(l.text) && DB_WRITE.test(l.text)) {
       const back = ctx.back.join("\n");
       if (/(^|\n)\s*(for\s*\(|for\s+await\s*\(|while\s*\(|\.forEach\s*\()/.test(back)) {
         findings.push({
@@ -344,9 +353,19 @@ export function addedDependencies(cwd, base) {
   const flat = (pkg) => ({ ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) });
   const b = flat(before);
   const a = flat(after);
+  const runtime = (pkg) => pkg.dependencies ?? {};
+  const beforeRuntime = runtime(before);
+  const afterRuntime = runtime(after);
   return Object.keys(a)
     .filter((name) => !(name in b))
-    .map((name) => ({ name, range: a[name] }));
+    .map((name) => ({
+      name,
+      range: a[name],
+      // A devDependency is installed in CI and erased at build: never installed in production
+      // and never bundled. It is counted toward the count ceiling, which is the install cost,
+      // and it is not weighed against the weight ceiling, which is the shipping cost.
+      dev: !(name in afterRuntime) && !(name in beforeRuntime),
+    }));
 }
 
 async function registryWeight({ name, range }) {
@@ -366,6 +385,163 @@ async function registryWeight({ name, range }) {
     unpackedKb: Math.round((pick.dist?.unpackedSize ?? 0) / 1024),
     directDeps: Object.keys(pick.dependencies ?? {}).length,
   };
+}
+
+/**
+ * A package over the weight ceiling may be recorded in `scripts/resource-budget.json` with the
+ * reason it is over and the scope it is allowed in, because the rule's own reason asks for exactly
+ * that: a package this size needs a written reason at the pull request. A reason and nothing else
+ * would be the rule deleted quietly, so the scope is checked rather than trusted.
+ *
+ * `client-only` means every import of the package has a "use client" module between it and the app
+ * router. The gate fails when an import of the package appears in a server component, a route
+ * handler, or anywhere a server entry can reach, so the exception is a permission with a guard
+ * attached and not a silence. This reads the whole tree, not the diff: a library that must not
+ * reach the server is worth a rule that keeps proving it has not.
+ */
+const USE_CLIENT = /^(?:\s*\/\/[^\n]*\n|\s*\/\*[\s\S]*?\*\/\n|\s*\n)*\s*["']use client["'];?/;
+const IMPORT_SPEC =
+  /(?:\bfrom\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)|\brequire\s*\(\s*["']([^"']+)["']\s*\)|\bimport\s*["']([^"']+)["'])/g;
+const APP_ROUTE = /(^|\/)src\/app\/(?:.+\/)?route\.(?:ts|tsx|js|jsx)$/;
+const MIDDLEWARE = /(^|\/)(?:src\/)?middleware\.(?:ts|tsx|js|jsx)$/;
+
+function sourceTree(root) {
+  const files = [];
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+      const p = join(dir, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (SOURCE_FILE.test(entry.name)) files.push(p);
+    }
+  };
+  walk(join(root, "src"));
+  for (const m of [join(root, "middleware.ts"), join(root, "src/middleware.ts")]) {
+    if (existsSync(m)) files.push(m);
+  }
+  return files;
+}
+
+function resolveSpec(spec, from, root) {
+  let base;
+  if (spec.startsWith(".")) base = join(dirname(from), spec);
+  else if (spec.startsWith("@/")) base = join(root, "src", spec.slice(2));
+  else return null;
+  for (const ext of ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", "/index.ts", "/index.tsx", "/index.js"]) {
+    const candidate = base + ext;
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+  }
+  return null;
+}
+
+/** Every import in the tree, both ways, for the packages an exception names. */
+function importGraph(root) {
+  const files = sourceTree(root);
+  const source = new Map();
+  const importers = new Map();
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    source.set(file, text);
+    for (const m of text.matchAll(IMPORT_SPEC)) {
+      const spec = m[1] ?? m[2] ?? m[3] ?? m[4];
+      if (!spec) continue;
+      const target = resolveSpec(spec, file, root);
+      if (!target) continue;
+      if (!importers.has(target)) importers.set(target, new Set());
+      importers.get(target).add(file);
+    }
+  }
+  const importsOf = (name) => {
+    const hits = [];
+    for (const [file, text] of source) {
+      text.split("\n").forEach((line, i) => {
+        if (!/(?:from|import|require)\b/.test(line)) return;
+        for (const m of line.matchAll(IMPORT_SPEC)) {
+          const spec = m[1] ?? m[2] ?? m[3] ?? m[4];
+          if (spec === name || (spec && spec.startsWith(name + "/"))) hits.push({ file, line: i + 1, spec });
+        }
+      });
+    }
+    return hits;
+  };
+  return { source, importers, importsOf };
+}
+
+/** A module the app router loads on the server, or one that is not a client module at all. */
+function serverEntry(file, text, root) {
+  if (APP_ROUTE.test(file) || MIDDLEWARE.test(file)) return true;
+  const rel = relative(root, file);
+  if (!rel.startsWith("src/app/")) return false;
+  return !USE_CLIENT.test(text);
+}
+
+export function dependencyScopeFindings(root) {
+  const exceptions = BUDGET.dependency.exceptions ?? [];
+  const findings = [];
+  if (exceptions.length === 0) return findings;
+  const graph = importGraph(root);
+  for (const ex of exceptions) {
+    if (!ex.name) {
+      findings.push({ rule: "dependency/exception", detail: "an exception with no package name" });
+      continue;
+    }
+    if (!ex.why || String(ex.why).trim().length < 40) {
+      findings.push({
+        rule: "dependency/exception",
+        detail: `${ex.name}: an exception needs its reason written out, not a word`,
+      });
+    }
+    if ((ex.scope ?? "client-only") !== "client-only") {
+      findings.push({
+        rule: "dependency/exception",
+        detail: `${ex.name}: scope "${ex.scope}" is not one this gate can check`,
+      });
+      continue;
+    }
+    const hits = graph.importsOf(ex.name);
+    if (hits.length === 0) {
+      console.log(`resource-gate deps: ${ex.name} is excepted and imported nowhere`);
+      continue;
+    }
+    console.log(`resource-gate deps: ${ex.name} imported by ${hits.length} module(s), checking the client boundary`);
+    const reported = new Set();
+    for (const hit of hits) {
+      const text = graph.source.get(hit.file) ?? "";
+      // A client module is the boundary: what it imports runs in the client bundle.
+      if (USE_CLIENT.test(text)) continue;
+      const seen = new Set([hit.file]);
+      const queue = [...(graph.importers.get(hit.file) ?? [])];
+      let reached = serverEntry(hit.file, text, root) ? hit.file : null;
+      while (!reached && queue.length) {
+        const file = queue.shift();
+        if (seen.has(file)) continue;
+        seen.add(file);
+        const up = graph.source.get(file) ?? "";
+        if (serverEntry(file, up, root)) {
+          reached = file;
+          break;
+        }
+        if (USE_CLIENT.test(up)) continue;
+        for (const next of graph.importers.get(file) ?? []) if (!seen.has(next)) queue.push(next);
+      }
+      if (reached && !reported.has(hit.file)) {
+        reported.add(hit.file);
+        findings.push({
+          rule: "dependency/server-reachable",
+          file: relative(root, hit.file),
+          line: hit.line,
+          detail: `${ex.name} is allowed only behind a "use client" boundary, and ${relative(root, reached)} reaches this import on the server`,
+        });
+      }
+    }
+  }
+  return findings;
 }
 
 async function runDeps(cwd, base) {
@@ -389,10 +565,21 @@ async function runDeps(cwd, base) {
       detail: `${rows.length} added, ceiling ${BUDGET.dependency.maxAddedPerPullRequest}`,
     });
   }
+  const excepted = new Set((BUDGET.dependency.exceptions ?? []).map((e) => e.name));
   for (const r of rows) {
     if (r.error) {
       findings.push({ rule: "dependency/unmeasured", detail: `${r.name}: ${r.error}` });
+    } else if (r.dev) {
+      console.log(
+        `  ${r.name}@${r.version ?? "?"} ${r.unpackedKb ?? "?"} KB unpacked is a devDependency: counted, not weighed, because it is erased at build and never bundled`,
+      );
     } else if (r.unpackedKb > BUDGET.dependency.maxUnpackedKb) {
+      if (excepted.has(r.name)) {
+        console.log(
+          `  ${r.name} is over the ceiling and recorded as an exception in scripts/resource-budget.json; its scope is checked by dependencyScopeFindings`,
+        );
+        continue;
+      }
       findings.push({
         rule: "dependency/weight",
         detail: `${r.name}@${r.version} is ${r.unpackedKb} KB unpacked, ceiling ${BUDGET.dependency.maxUnpackedKb} KB`,
@@ -482,7 +669,7 @@ if (isMain) {
     const added = addedLines(cwd, base);
     report([...codeFindings(cwd, added), ...routeFindings(cwd, added, base)], "code and route");
   }
-  else if (mode === "deps") report(await runDeps(cwd, base), "deps");
+  else if (mode === "deps") report([...(await runDeps(cwd, base)), ...dependencyScopeFindings(cwd)], "deps");
   else if (mode === "bundle") {
     const startup = process.env.RESOURCE_GATE_STARTUP_MS ? Number(process.env.RESOURCE_GATE_STARTUP_MS) : null;
     report(runBundle(cwd, arg ?? ".open-next", startup), "bundle");
@@ -492,6 +679,7 @@ if (isMain) {
       ...codeFindings(cwd, added),
       ...routeFindings(cwd, added, base),
       ...(await runDeps(cwd, base)),
+      ...dependencyScopeFindings(cwd),
     ];
     report(findings, "code and deps");
   } else {
