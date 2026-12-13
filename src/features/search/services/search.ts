@@ -30,8 +30,13 @@ const MAX_RESULTS = 40;
  * file's import graph, scripts/tests/search-route-corpus-free.test.mjs fails.
  */
 
-async function searchIndexedContent(query: string): Promise<PublicSearchResult[] | null> {
-  if (!isSupabaseConfigured()) return null;
+type IndexOutcome =
+  | { state: "ok"; results: PublicSearchResult[] }
+  | { state: "unconfigured" }
+  | { state: "failed" };
+
+async function searchIndexedContent(query: string): Promise<IndexOutcome> {
+  if (!isSupabaseConfigured()) return { state: "unconfigured" };
 
   try {
     const rows = await supabaseServerAnonRequest<unknown[]>(
@@ -47,10 +52,14 @@ async function searchIndexedContent(query: string): Promise<PublicSearchResult[]
 
     if (!Array.isArray(rows)) throw new Error("Search RPC returned an unexpected payload.");
 
-    return mapPublicSearchRows(rows);
+    return { state: "ok", results: mapPublicSearchRows(rows) };
   } catch (error) {
-    console.error("[search] Indexed Supabase search failed; using bounded fallback:", error);
-    return null;
+    // A failed index is not an unconfigured index. This used to return the same thing for both,
+    // and the caller answered a timeout by loading the bundled corpus: the most expensive path in
+    // the Worker, taken because the cheap one was slow. A reader on a slow query then paid the
+    // timeout and the cold parse, which is how a slow request becomes a dead one.
+    console.error("[search] Indexed search failed; answering empty rather than loading the corpus:", error);
+    return { state: "failed" };
   }
 }
 
@@ -58,8 +67,12 @@ export async function globalSearch(query: string): Promise<PublicSearchResult[]>
   const cleanQuery = query.trim();
   if (cleanQuery.length < 2 || cleanQuery.length > 100) return [];
 
-  const indexedResults = await searchIndexedContent(cleanQuery);
-  if (indexedResults !== null) return normalizeSurahRows(indexedResults).slice(0, MAX_RESULTS);
+  const indexed = await searchIndexedContent(cleanQuery);
+  if (indexed.state === "ok") return normalizeSurahRows(indexed.results).slice(0, MAX_RESULTS);
+
+  // A failed index answers empty. Loading the corpus here would make the slow path pay for the
+  // fast path's failure, on the query that was already the expensive one.
+  if (indexed.state === "failed") return [];
 
   // Only a deployment with no index configured gets here, and only then does the
   // bundled corpus get loaded, on demand, so the indexed path never pays for it.
