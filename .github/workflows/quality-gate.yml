@@ -39,7 +39,13 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
       AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
-      QUALITY_GATE_FULL_SCOPE: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'codex/zikr-comprehensive-repair-') || startsWith(github.head_ref, 'codex/zikr-final-cleanup-') || startsWith(github.head_ref, 'audit/zikr-'))) }}
+      # Pull requests run the full suite, not verify:pr. On 2026-12-14 #558 merged a fixture
+      # carrying an example.org URL, main went red at placeholder-media:check, and a red main
+      # blocks every deploy - including the one carrying a fix three videos were waiting on.
+      # verify:pr is narrower, so that class of check first ran after the merge. Measured on
+      # 2026-12-14: pnpm verify is 6m03s inside the pull-request gate and 4m57s in the deploy
+      # gate, against a 3m25s subset before it. The pull-request gate job end to end is 8m42s.
+      QUALITY_GATE_FULL_SCOPE: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'pull_request' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
