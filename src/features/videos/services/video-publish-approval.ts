@@ -422,6 +422,84 @@ export type VideoPublishApprovalDiagnostics = {
   approvalStatus: string | null;
 };
 
+/**
+ * A re-render replaces the master file, and the approval record describes the file it replaced.
+ *
+ * On 2026-12-14 a Quran video did not publish at its 06:30 slot. Its queue row was due and claimable; the
+ * gate refused it because the queue named one file and the request named another, and the request's
+ * qualityReview - all five checks, written the afternoon before - described the older of the two. Nobody had
+ * reviewed the file that would actually have gone out.
+ *
+ * So a replaced master invalidates the review rather than inheriting it. The gate then has nothing to approve
+ * until somebody reviews the new file, which is the only state that is both safe and visible. This is the same
+ * rule the catalog refresh already enforces with its approval fingerprint, applied to the request side, so the
+ * three places that carry a URL cannot disagree about which file was reviewed.
+ */
+/**
+ * The queue row and the generation request each carry the master URL, and nothing kept them honest with each
+ * other except a comparison at the publish gate - which is how a re-render at 00:09 left a due row naming the
+ * old file and the publish silently refused it at 06:30.
+ *
+ * The two are allowed to disagree in exactly one place: the completion path, which reconciles the queue row to
+ * the master it just produced. Anywhere else a disagreement is a defect in the caller, so this returns the two
+ * URLs and the caller decides - and where the caller has no business reconciling, it throws.
+ */
+export function queueMasterMismatch(input: {
+  queueVideoUrl: string | null | undefined;
+  requestVideoUrl: string | null | undefined;
+}): { queueVideoUrl: string; requestVideoUrl: string } | null {
+  const queue = typeof input.queueVideoUrl === "string" ? input.queueVideoUrl.trim() : "";
+  const request = typeof input.requestVideoUrl === "string" ? input.requestVideoUrl.trim() : "";
+  // One side empty is not a disagreement: a queue row can exist before a request has a file, and a request can
+  // be re-rendered before anything is queued.
+  if (!queue || !request || queue === request) return null;
+  return { queueVideoUrl: queue, requestVideoUrl: request };
+}
+
+export function assertQueueMasterMatches(input: {
+  queueVideoUrl: string | null | undefined;
+  requestVideoUrl: string | null | undefined;
+  where: string;
+}): void {
+  const mismatch = queueMasterMismatch(input);
+  if (!mismatch) return;
+  throw new Error(
+    `${input.where}: the social queue row names ${mismatch.queueVideoUrl} while the request names ` +
+      `${mismatch.requestVideoUrl}. Reconcile it in the completion path; any other write that leaves these ` +
+      `two disagreeing publishes a file nobody reviewed.`,
+  );
+}
+
+export function invalidateApprovalForReplacedMaster(input: {
+  content: Record<string, unknown> | null | undefined;
+  previousVideoUrl: string | null | undefined;
+  nextVideoUrl: string | null | undefined;
+  invalidatedAt: string;
+}): Record<string, unknown> | null {
+  const content = input.content && typeof input.content === "object" ? { ...input.content } : null;
+  if (!content) return content;
+  const previous = typeof input.previousVideoUrl === "string" ? input.previousVideoUrl.trim() : "";
+  const next = typeof input.nextVideoUrl === "string" ? input.nextVideoUrl.trim() : "";
+  // Same file, or no previous master: nothing to invalidate. A first render has no older file that a review
+  // could describe, so there is nothing to lose.
+  if (!previous || !next || previous === next) return content;
+  if (!content.qualityReview && !content.approvalStatus) return content;
+
+  const previousReview = record(content.qualityReview);
+  return {
+    ...content,
+    // Null rather than edited: a review is a verdict about one file, and there is no partial version of it
+    // that means anything for a different one.
+    qualityReview: null,
+    approvalStatus: "invalidated",
+    approvalInvalidatedAt: input.invalidatedAt,
+    approvalInvalidatedReason: "استُبدل ملف الفيديو بعد المراجعة، فالمراجعة السابقة تصف ملفًا آخر ولا تصلح للنشر.",
+    approvalInvalidatedMasterUrl: next,
+    approvalInvalidatedPreviousMasterUrl: previous || null,
+    approvalInvalidatedPreviousReview: previousReview ?? null,
+  };
+}
+
 export function inspectVideoQueueItemApproval(input: {
   contentType: string;
   contentId: string | null;
