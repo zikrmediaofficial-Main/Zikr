@@ -1,0 +1,2168 @@
+[
+  {
+    "id": "hifz-surah-001",
+    "slug": "hifz-surah-al-faatiha",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الفاتحة",
+    "target": {
+      "kind": "surah",
+      "surah": 1,
+      "ayahs": 7,
+      "page": 1
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-002",
+    "slug": "hifz-surah-al-baqara",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة البقرة",
+    "target": {
+      "kind": "surah",
+      "surah": 2,
+      "ayahs": 286,
+      "page": 2
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-003",
+    "slug": "hifz-surah-aal-i-imraan",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة آل عمران",
+    "target": {
+      "kind": "surah",
+      "surah": 3,
+      "ayahs": 200,
+      "page": 50
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-004",
+    "slug": "hifz-surah-an-nisaa",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة النساء",
+    "target": {
+      "kind": "surah",
+      "surah": 4,
+      "ayahs": 176,
+      "page": 77
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-005",
+    "slug": "hifz-surah-al-maaida",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة المائدة",
+    "target": {
+      "kind": "surah",
+      "surah": 5,
+      "ayahs": 120,
+      "page": 106
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-006",
+    "slug": "hifz-surah-al-an'aam",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الأنعام",
+    "target": {
+      "kind": "surah",
+      "surah": 6,
+      "ayahs": 165,
+      "page": 128
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-007",
+    "slug": "hifz-surah-al-a'raaf",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الأعراف",
+    "target": {
+      "kind": "surah",
+      "surah": 7,
+      "ayahs": 206,
+      "page": 151
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-008",
+    "slug": "hifz-surah-al-anfaal",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الأنفال",
+    "target": {
+      "kind": "surah",
+      "surah": 8,
+      "ayahs": 75,
+      "page": 177
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-009",
+    "slug": "hifz-surah-at-tawba",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة التوبة",
+    "target": {
+      "kind": "surah",
+      "surah": 9,
+      "ayahs": 129,
+      "page": 187
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-010",
+    "slug": "hifz-surah-yunus",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة يونس",
+    "target": {
+      "kind": "surah",
+      "surah": 10,
+      "ayahs": 109,
+      "page": 208
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-011",
+    "slug": "hifz-surah-hud",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة هود",
+    "target": {
+      "kind": "surah",
+      "surah": 11,
+      "ayahs": 123,
+      "page": 221
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-012",
+    "slug": "hifz-surah-yusuf",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة يوسف",
+    "target": {
+      "kind": "surah",
+      "surah": 12,
+      "ayahs": 111,
+      "page": 235
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-013",
+    "slug": "hifz-surah-ar-ra'd",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الرعد",
+    "target": {
+      "kind": "surah",
+      "surah": 13,
+      "ayahs": 43,
+      "page": 249
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-014",
+    "slug": "hifz-surah-ibrahim",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة إبراهيم",
+    "target": {
+      "kind": "surah",
+      "surah": 14,
+      "ayahs": 52,
+      "page": 255
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-015",
+    "slug": "hifz-surah-al-hijr",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الحجر",
+    "target": {
+      "kind": "surah",
+      "surah": 15,
+      "ayahs": 99,
+      "page": 262
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-016",
+    "slug": "hifz-surah-an-nahl",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة النحل",
+    "target": {
+      "kind": "surah",
+      "surah": 16,
+      "ayahs": 128,
+      "page": 267
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-017",
+    "slug": "hifz-surah-al-israa",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الإسراء",
+    "target": {
+      "kind": "surah",
+      "surah": 17,
+      "ayahs": 111,
+      "page": 282
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-018",
+    "slug": "hifz-surah-al-kahf",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الكهف",
+    "target": {
+      "kind": "surah",
+      "surah": 18,
+      "ayahs": 110,
+      "page": 293
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-019",
+    "slug": "hifz-surah-maryam",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة مريم",
+    "target": {
+      "kind": "surah",
+      "surah": 19,
+      "ayahs": 98,
+      "page": 305
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-020",
+    "slug": "hifz-surah-taa-haa",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة طه",
+    "target": {
+      "kind": "surah",
+      "surah": 20,
+      "ayahs": 135,
+      "page": 312
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-021",
+    "slug": "hifz-surah-al-anbiyaa",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الأنبياء",
+    "target": {
+      "kind": "surah",
+      "surah": 21,
+      "ayahs": 112,
+      "page": 322
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-022",
+    "slug": "hifz-surah-al-hajj",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الحج",
+    "target": {
+      "kind": "surah",
+      "surah": 22,
+      "ayahs": 78,
+      "page": 332
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-023",
+    "slug": "hifz-surah-al-muminoon",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة المؤمنون",
+    "target": {
+      "kind": "surah",
+      "surah": 23,
+      "ayahs": 118,
+      "page": 342
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-024",
+    "slug": "hifz-surah-an-noor",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة النور",
+    "target": {
+      "kind": "surah",
+      "surah": 24,
+      "ayahs": 64,
+      "page": 350
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-025",
+    "slug": "hifz-surah-al-furqaan",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الفرقان",
+    "target": {
+      "kind": "surah",
+      "surah": 25,
+      "ayahs": 77,
+      "page": 359
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-026",
+    "slug": "hifz-surah-ash-shu'araa",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الشعراء",
+    "target": {
+      "kind": "surah",
+      "surah": 26,
+      "ayahs": 227,
+      "page": 367
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-027",
+    "slug": "hifz-surah-an-naml",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة النمل",
+    "target": {
+      "kind": "surah",
+      "surah": 27,
+      "ayahs": 93,
+      "page": 377
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-028",
+    "slug": "hifz-surah-al-qasas",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة القصص",
+    "target": {
+      "kind": "surah",
+      "surah": 28,
+      "ayahs": 88,
+      "page": 385
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-029",
+    "slug": "hifz-surah-al-ankaboot",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة العنكبوت",
+    "target": {
+      "kind": "surah",
+      "surah": 29,
+      "ayahs": 69,
+      "page": 396
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-030",
+    "slug": "hifz-surah-ar-room",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الروم",
+    "target": {
+      "kind": "surah",
+      "surah": 30,
+      "ayahs": 60,
+      "page": 404
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-031",
+    "slug": "hifz-surah-luqman",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة لقمان",
+    "target": {
+      "kind": "surah",
+      "surah": 31,
+      "ayahs": 34,
+      "page": 411
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-032",
+    "slug": "hifz-surah-as-sajda",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة السجدة",
+    "target": {
+      "kind": "surah",
+      "surah": 32,
+      "ayahs": 30,
+      "page": 415
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-033",
+    "slug": "hifz-surah-al-ahzaab",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الأحزاب",
+    "target": {
+      "kind": "surah",
+      "surah": 33,
+      "ayahs": 73,
+      "page": 418
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-034",
+    "slug": "hifz-surah-saba",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة سبأ",
+    "target": {
+      "kind": "surah",
+      "surah": 34,
+      "ayahs": 54,
+      "page": 428
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-035",
+    "slug": "hifz-surah-faatir",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة فاطر",
+    "target": {
+      "kind": "surah",
+      "surah": 35,
+      "ayahs": 45,
+      "page": 434
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-036",
+    "slug": "hifz-surah-yaseen",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة يس",
+    "target": {
+      "kind": "surah",
+      "surah": 36,
+      "ayahs": 83,
+      "page": 440
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-037",
+    "slug": "hifz-surah-as-saaffaat",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الصافات",
+    "target": {
+      "kind": "surah",
+      "surah": 37,
+      "ayahs": 182,
+      "page": 446
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-038",
+    "slug": "hifz-surah-saad",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة ص",
+    "target": {
+      "kind": "surah",
+      "surah": 38,
+      "ayahs": 88,
+      "page": 453
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-039",
+    "slug": "hifz-surah-az-zumar",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الزمر",
+    "target": {
+      "kind": "surah",
+      "surah": 39,
+      "ayahs": 75,
+      "page": 458
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-040",
+    "slug": "hifz-surah-ghafir",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة غافر",
+    "target": {
+      "kind": "surah",
+      "surah": 40,
+      "ayahs": 85,
+      "page": 467
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-041",
+    "slug": "hifz-surah-fussilat",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة فصلت",
+    "target": {
+      "kind": "surah",
+      "surah": 41,
+      "ayahs": 54,
+      "page": 477
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-042",
+    "slug": "hifz-surah-ash-shura",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الشورى",
+    "target": {
+      "kind": "surah",
+      "surah": 42,
+      "ayahs": 53,
+      "page": 483
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-043",
+    "slug": "hifz-surah-az-zukhruf",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الزخرف",
+    "target": {
+      "kind": "surah",
+      "surah": 43,
+      "ayahs": 89,
+      "page": 489
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-044",
+    "slug": "hifz-surah-ad-dukhaan",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الدخان",
+    "target": {
+      "kind": "surah",
+      "surah": 44,
+      "ayahs": 59,
+      "page": 496
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-045",
+    "slug": "hifz-surah-al-jaathiya",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الجاثية",
+    "target": {
+      "kind": "surah",
+      "surah": 45,
+      "ayahs": 37,
+      "page": 499
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-046",
+    "slug": "hifz-surah-al-ahqaf",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الأحقاف",
+    "target": {
+      "kind": "surah",
+      "surah": 46,
+      "ayahs": 35,
+      "page": 502
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-047",
+    "slug": "hifz-surah-muhammad",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة محمد",
+    "target": {
+      "kind": "surah",
+      "surah": 47,
+      "ayahs": 38,
+      "page": 507
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-048",
+    "slug": "hifz-surah-al-fath",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الفتح",
+    "target": {
+      "kind": "surah",
+      "surah": 48,
+      "ayahs": 29,
+      "page": 511
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-049",
+    "slug": "hifz-surah-al-hujuraat",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الحجرات",
+    "target": {
+      "kind": "surah",
+      "surah": 49,
+      "ayahs": 18,
+      "page": 515
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-050",
+    "slug": "hifz-surah-qaaf",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة ق",
+    "target": {
+      "kind": "surah",
+      "surah": 50,
+      "ayahs": 45,
+      "page": 518
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-051",
+    "slug": "hifz-surah-adh-dhaariyat",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الذاريات",
+    "target": {
+      "kind": "surah",
+      "surah": 51,
+      "ayahs": 60,
+      "page": 520
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-052",
+    "slug": "hifz-surah-at-tur",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الطور",
+    "target": {
+      "kind": "surah",
+      "surah": 52,
+      "ayahs": 49,
+      "page": 523
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-053",
+    "slug": "hifz-surah-an-najm",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة النجم",
+    "target": {
+      "kind": "surah",
+      "surah": 53,
+      "ayahs": 62,
+      "page": 526
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-054",
+    "slug": "hifz-surah-al-qamar",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة القمر",
+    "target": {
+      "kind": "surah",
+      "surah": 54,
+      "ayahs": 55,
+      "page": 528
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-055",
+    "slug": "hifz-surah-ar-rahmaan",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الرحمن",
+    "target": {
+      "kind": "surah",
+      "surah": 55,
+      "ayahs": 78,
+      "page": 531
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-056",
+    "slug": "hifz-surah-al-waaqia",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الواقعة",
+    "target": {
+      "kind": "surah",
+      "surah": 56,
+      "ayahs": 96,
+      "page": 534
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-057",
+    "slug": "hifz-surah-al-hadid",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الحديد",
+    "target": {
+      "kind": "surah",
+      "surah": 57,
+      "ayahs": 29,
+      "page": 537
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-058",
+    "slug": "hifz-surah-al-mujaadila",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة المجادلة",
+    "target": {
+      "kind": "surah",
+      "surah": 58,
+      "ayahs": 22,
+      "page": 542
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-059",
+    "slug": "hifz-surah-al-hashr",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الحشر",
+    "target": {
+      "kind": "surah",
+      "surah": 59,
+      "ayahs": 24,
+      "page": 545
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-060",
+    "slug": "hifz-surah-al-mumtahana",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الممتحنة",
+    "target": {
+      "kind": "surah",
+      "surah": 60,
+      "ayahs": 13,
+      "page": 549
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-061",
+    "slug": "hifz-surah-as-saff",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الصف",
+    "target": {
+      "kind": "surah",
+      "surah": 61,
+      "ayahs": 14,
+      "page": 551
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-062",
+    "slug": "hifz-surah-al-jumu'a",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الجمعة",
+    "target": {
+      "kind": "surah",
+      "surah": 62,
+      "ayahs": 11,
+      "page": 553
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-063",
+    "slug": "hifz-surah-al-munaafiqoon",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة المنافقون",
+    "target": {
+      "kind": "surah",
+      "surah": 63,
+      "ayahs": 11,
+      "page": 554
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-064",
+    "slug": "hifz-surah-at-taghaabun",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة التغابن",
+    "target": {
+      "kind": "surah",
+      "surah": 64,
+      "ayahs": 18,
+      "page": 556
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-065",
+    "slug": "hifz-surah-at-talaaq",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الطلاق",
+    "target": {
+      "kind": "surah",
+      "surah": 65,
+      "ayahs": 12,
+      "page": 558
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-066",
+    "slug": "hifz-surah-at-tahrim",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة التحريم",
+    "target": {
+      "kind": "surah",
+      "surah": 66,
+      "ayahs": 12,
+      "page": 560
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-067",
+    "slug": "hifz-surah-al-mulk",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الملك",
+    "target": {
+      "kind": "surah",
+      "surah": 67,
+      "ayahs": 30,
+      "page": 562
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-068",
+    "slug": "hifz-surah-al-qalam",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة القلم",
+    "target": {
+      "kind": "surah",
+      "surah": 68,
+      "ayahs": 52,
+      "page": 564
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-069",
+    "slug": "hifz-surah-al-haaqqa",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الحاقة",
+    "target": {
+      "kind": "surah",
+      "surah": 69,
+      "ayahs": 52,
+      "page": 566
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-070",
+    "slug": "hifz-surah-al-ma'aarij",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة المعارج",
+    "target": {
+      "kind": "surah",
+      "surah": 70,
+      "ayahs": 44,
+      "page": 568
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-071",
+    "slug": "hifz-surah-nooh",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة نوح",
+    "target": {
+      "kind": "surah",
+      "surah": 71,
+      "ayahs": 28,
+      "page": 570
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-072",
+    "slug": "hifz-surah-al-jinn",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الجن",
+    "target": {
+      "kind": "surah",
+      "surah": 72,
+      "ayahs": 28,
+      "page": 572
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-073",
+    "slug": "hifz-surah-al-muzzammil",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة المزمل",
+    "target": {
+      "kind": "surah",
+      "surah": 73,
+      "ayahs": 20,
+      "page": 574
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-074",
+    "slug": "hifz-surah-al-muddaththir",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة المدثر",
+    "target": {
+      "kind": "surah",
+      "surah": 74,
+      "ayahs": 56,
+      "page": 575
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-075",
+    "slug": "hifz-surah-al-qiyaama",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة القيامة",
+    "target": {
+      "kind": "surah",
+      "surah": 75,
+      "ayahs": 40,
+      "page": 577
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-076",
+    "slug": "hifz-surah-al-insaan",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الإنسان",
+    "target": {
+      "kind": "surah",
+      "surah": 76,
+      "ayahs": 31,
+      "page": 578
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-077",
+    "slug": "hifz-surah-al-mursalaat",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة المرسلات",
+    "target": {
+      "kind": "surah",
+      "surah": 77,
+      "ayahs": 50,
+      "page": 580
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-078",
+    "slug": "hifz-surah-an-naba",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة النبأ",
+    "target": {
+      "kind": "surah",
+      "surah": 78,
+      "ayahs": 40,
+      "page": 582
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-079",
+    "slug": "hifz-surah-an-naazi'aat",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة النازعات",
+    "target": {
+      "kind": "surah",
+      "surah": 79,
+      "ayahs": 46,
+      "page": 583
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-080",
+    "slug": "hifz-surah-abasa",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة عبس",
+    "target": {
+      "kind": "surah",
+      "surah": 80,
+      "ayahs": 42,
+      "page": 585
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-081",
+    "slug": "hifz-surah-at-takwir",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة التكوير",
+    "target": {
+      "kind": "surah",
+      "surah": 81,
+      "ayahs": 29,
+      "page": 586
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-082",
+    "slug": "hifz-surah-al-infitaar",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الانفطار",
+    "target": {
+      "kind": "surah",
+      "surah": 82,
+      "ayahs": 19,
+      "page": 587
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-083",
+    "slug": "hifz-surah-al-mutaffifin",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة المطففين",
+    "target": {
+      "kind": "surah",
+      "surah": 83,
+      "ayahs": 36,
+      "page": 587
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-084",
+    "slug": "hifz-surah-al-inshiqaaq",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الانشقاق",
+    "target": {
+      "kind": "surah",
+      "surah": 84,
+      "ayahs": 25,
+      "page": 589
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-085",
+    "slug": "hifz-surah-al-burooj",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة البروج",
+    "target": {
+      "kind": "surah",
+      "surah": 85,
+      "ayahs": 22,
+      "page": 590
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-086",
+    "slug": "hifz-surah-at-taariq",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الطارق",
+    "target": {
+      "kind": "surah",
+      "surah": 86,
+      "ayahs": 17,
+      "page": 591
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-087",
+    "slug": "hifz-surah-al-a'laa",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الأعلى",
+    "target": {
+      "kind": "surah",
+      "surah": 87,
+      "ayahs": 19,
+      "page": 591
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-088",
+    "slug": "hifz-surah-al-ghaashiya",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الغاشية",
+    "target": {
+      "kind": "surah",
+      "surah": 88,
+      "ayahs": 26,
+      "page": 592
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-089",
+    "slug": "hifz-surah-al-fajr",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الفجر",
+    "target": {
+      "kind": "surah",
+      "surah": 89,
+      "ayahs": 30,
+      "page": 593
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-090",
+    "slug": "hifz-surah-al-balad",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة البلد",
+    "target": {
+      "kind": "surah",
+      "surah": 90,
+      "ayahs": 20,
+      "page": 594
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-091",
+    "slug": "hifz-surah-ash-shams",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الشمس",
+    "target": {
+      "kind": "surah",
+      "surah": 91,
+      "ayahs": 15,
+      "page": 595
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-092",
+    "slug": "hifz-surah-al-lail",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الليل",
+    "target": {
+      "kind": "surah",
+      "surah": 92,
+      "ayahs": 21,
+      "page": 595
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-093",
+    "slug": "hifz-surah-ad-dhuhaa",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الضحى",
+    "target": {
+      "kind": "surah",
+      "surah": 93,
+      "ayahs": 11,
+      "page": 596
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-094",
+    "slug": "hifz-surah-ash-sharh",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الشرح",
+    "target": {
+      "kind": "surah",
+      "surah": 94,
+      "ayahs": 8,
+      "page": 596
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-095",
+    "slug": "hifz-surah-at-tin",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة التين",
+    "target": {
+      "kind": "surah",
+      "surah": 95,
+      "ayahs": 8,
+      "page": 597
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-096",
+    "slug": "hifz-surah-al-alaq",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة العلق",
+    "target": {
+      "kind": "surah",
+      "surah": 96,
+      "ayahs": 19,
+      "page": 597
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-097",
+    "slug": "hifz-surah-al-qadr",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة القدر",
+    "target": {
+      "kind": "surah",
+      "surah": 97,
+      "ayahs": 5,
+      "page": 598
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-098",
+    "slug": "hifz-surah-al-bayyina",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة البينة",
+    "target": {
+      "kind": "surah",
+      "surah": 98,
+      "ayahs": 8,
+      "page": 598
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-099",
+    "slug": "hifz-surah-az-zalzala",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الزلزلة",
+    "target": {
+      "kind": "surah",
+      "surah": 99,
+      "ayahs": 8,
+      "page": 599
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-100",
+    "slug": "hifz-surah-al-aadiyaat",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة العاديات",
+    "target": {
+      "kind": "surah",
+      "surah": 100,
+      "ayahs": 11,
+      "page": 599
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-101",
+    "slug": "hifz-surah-al-qaari'a",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة القارعة",
+    "target": {
+      "kind": "surah",
+      "surah": 101,
+      "ayahs": 11,
+      "page": 600
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-102",
+    "slug": "hifz-surah-at-takaathur",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة التكاثر",
+    "target": {
+      "kind": "surah",
+      "surah": 102,
+      "ayahs": 8,
+      "page": 600
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-103",
+    "slug": "hifz-surah-al-asr",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة العصر",
+    "target": {
+      "kind": "surah",
+      "surah": 103,
+      "ayahs": 3,
+      "page": 601
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-104",
+    "slug": "hifz-surah-al-humaza",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الهمزة",
+    "target": {
+      "kind": "surah",
+      "surah": 104,
+      "ayahs": 9,
+      "page": 601
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-105",
+    "slug": "hifz-surah-al-fil",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الفيل",
+    "target": {
+      "kind": "surah",
+      "surah": 105,
+      "ayahs": 5,
+      "page": 601
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-106",
+    "slug": "hifz-surah-quraish",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة قريش",
+    "target": {
+      "kind": "surah",
+      "surah": 106,
+      "ayahs": 4,
+      "page": 602
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-107",
+    "slug": "hifz-surah-al-maa'un",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الماعون",
+    "target": {
+      "kind": "surah",
+      "surah": 107,
+      "ayahs": 7,
+      "page": 602
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-108",
+    "slug": "hifz-surah-al-kawthar",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الكوثر",
+    "target": {
+      "kind": "surah",
+      "surah": 108,
+      "ayahs": 3,
+      "page": 602
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-109",
+    "slug": "hifz-surah-al-kaafiroon",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الكافرون",
+    "target": {
+      "kind": "surah",
+      "surah": 109,
+      "ayahs": 6,
+      "page": 603
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-110",
+    "slug": "hifz-surah-an-nasr",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة النصر",
+    "target": {
+      "kind": "surah",
+      "surah": 110,
+      "ayahs": 3,
+      "page": 603
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-111",
+    "slug": "hifz-surah-al-masad",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة المسد",
+    "target": {
+      "kind": "surah",
+      "surah": 111,
+      "ayahs": 5,
+      "page": 603
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-112",
+    "slug": "hifz-surah-al-ikhlaas",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الإخلاص",
+    "target": {
+      "kind": "surah",
+      "surah": 112,
+      "ayahs": 4,
+      "page": 604
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-113",
+    "slug": "hifz-surah-al-falaq",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الفلق",
+    "target": {
+      "kind": "surah",
+      "surah": 113,
+      "ayahs": 5,
+      "page": 604
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "hifz-surah-114",
+    "slug": "hifz-surah-an-naas",
+    "series": "hifz-surah",
+    "title": "مسابقة حفظ سورة الناس",
+    "target": {
+      "kind": "surah",
+      "surah": 114,
+      "ayahs": 6,
+      "page": 604
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  }
+]

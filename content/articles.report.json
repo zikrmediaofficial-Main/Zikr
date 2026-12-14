@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-05T03:41:41.283Z",
+  "articles_rows": 123,
+  "articles_written": 123,
+  "duplicate_slugs": [],
+  "library_rows": 91,
+  "library_slug_overlap": 63,
+  "library_body_differs": 61,
+  "library_differs_sample": [
+    {
+      "slug": "zikr-article-expansion-02",
+      "library_chars": 3187,
+      "article_chars": 6611
+    },
+    {
+      "slug": "zikr-article-expansion-18",
+      "library_chars": 3158,
+      "article_chars": 5253
+    },
+    {
+      "slug": "zikr-guide-07",
+      "library_chars": 3714,
+      "article_chars": 5168
+    },
+    {
+      "slug": "zikr-guide-12",
+      "library_chars": 3582,
+      "article_chars": 5817
+    },
+    {
+      "slug": "seerah-study-method",
+      "library_chars": 3854,
+      "article_chars": 5118
+    },
+    {
+      "slug": "zikr-article-expansion-20",
+      "library_chars": 3353,
+      "article_chars": 5543
+    },
+    {
+      "slug": "understanding-digital-qibla",
+      "library_chars": 4295,
+      "article_chars": 5234
+    },
+    {
+      "slug": "zikr-deep-editorial-05",
+      "library_chars": 4390,
+      "article_chars": 5694
+    },
+    {
+      "slug": "zikr-article-expansion-03",
+      "library_chars": 3445,
+      "article_chars": 5838
+    },
+    {
+      "slug": "zakat-digital-guidance",
+      "library_chars": 4186,
+      "article_chars": 5105
+    }
+  ]
+}

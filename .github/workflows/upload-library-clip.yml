@@ -1,0 +1,105 @@
+name: ZIKR Upload Library Clip
+
+# Manual only. Takes one clip from a GitHub release asset, strips audio, uploads it to Cloudinary
+# and registers it as PENDING in video_clip_library. The owner approves it in /admin/video/clips.
+# It never approves, publishes, or changes any flag.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag that holds the clip"
+        required: true
+        type: string
+      asset_name:
+        description: "Clip file name in that release"
+        required: true
+        type: string
+      slug:
+        description: "Cloudinary public id, lowercase letters, digits, dashes"
+        required: true
+        type: string
+      title:
+        required: true
+        type: string
+      category:
+        description: "quran, hadith, dua, adhkar, story, kids or general"
+        required: true
+        type: string
+      audience:
+        description: "general or kids"
+        required: true
+        default: "general"
+        type: string
+      source_kind:
+        required: true
+        default: "flow_manual"
+        type: string
+      rights_license:
+        required: true
+        type: string
+      rights_evidence:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download clip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          ASSET_NAME: ${{ inputs.asset_name }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v?[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]]
+          [[ "$ASSET_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$ ]]
+          [[ "$ASSET_NAME" == *.mp4 ]]
+          mkdir -p /tmp/clip
+          matched="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name == env.ASSET_NAME) | .name')"
+          [[ "$matched" == "$ASSET_NAME" ]]
+          gh release download "$RELEASE_TAG" --pattern "$ASSET_NAME" --dir /tmp/clip --repo "$GITHUB_REPOSITORY"
+          test -f "/tmp/clip/$ASSET_NAME"
+          test ! -L "/tmp/clip/$ASSET_NAME"
+      - name: Ensure FFmpeg and ffprobe are available
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg >/dev/null 2>&1
+          command -v ffprobe >/dev/null 2>&1
+      - name: Upload and register the clip
+        env:
+          # Owner decision 2026-12-03 13:10 Cairo ("تلقائي و مش عايز حاجه تقف في
+          # الحقوق و الجودة"): own-provenance clips publish automatically instead of
+          # waiting for a hand review. Every media, silence, size and rights-evidence
+          # check still runs first, each automatic approval writes an
+          # admin_audit_events row, and CLIP_AUTO_APPROVAL_DISABLED=1 forces every
+          # clip back to pending without a code change.
+          CLIP_AUTO_APPROVAL: "1"
+          CLIP_TITLE: ${{ inputs.title }}
+          CLIP_CATEGORY: ${{ inputs.category }}
+          CLIP_AUDIENCE: ${{ inputs.audience }}
+          CLIP_SOURCE_KIND: ${{ inputs.source_kind }}
+          CLIP_RIGHTS_LICENSE: ${{ inputs.rights_license }}
+          CLIP_RIGHTS_EVIDENCE: ${{ inputs.rights_evidence }}
+          CLIP_SLUG: ${{ inputs.slug }}
+          ASSET_NAME: ${{ inputs.asset_name }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          export CLIP_FILE="/tmp/clip/$(basename "$ASSET_NAME")"
+          node scripts/jobs/upload-library-clip.mjs

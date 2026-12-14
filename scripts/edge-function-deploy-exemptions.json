@@ -1,0 +1,11 @@
+{
+  "$comment": "Every entry here lets a release skip an Edge Function deploy for one exact, inert source change. The verifier compares the release diff line by line against these patterns; a change that does not match every added and removed line fails the skip and requires a real deploy. Never widen a pattern to make a release pass.",
+  "exemptions": [
+    {
+      "path": "supabase/functions/prayer-notification-worker/index.ts",
+      "removed_lines_match": "^  Deno\\.env\\.get\\(\"PUSH_CONTACT\"\\) \\?\\? \"mailto:admin@zikrmediaofficial\\.vercel\\.app\";$",
+      "added_lines_match": "^  Deno\\.env\\.get\\(\"PUSH_CONTACT\"\\) \\?\\? \"mailto:admin@zikrmediaofficial\\.dpdns\\.org\";$",
+      "why": "Only the fallback value of the VAPID contact changes, and it is read only when PUSH_CONTACT is unset. No request path, no schedule, no delivery logic is touched."
+    }
+  ]
+}

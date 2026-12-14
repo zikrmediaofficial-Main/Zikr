@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const appDir = join(root, "src", "app");
+// Arabic-tree pages live in the (ar) route group; English mirrors stay under /en.
+const arDir = join(appDir, "(ar)");
+
+// The generated English tree must match its source routes exactly.
+const check = spawnSync(process.execPath, ["scripts/generate-en-routes.mjs", "--check"], {
+  cwd: root,
+  encoding: "utf8",
+});
+assert.equal(
+  check.status,
+  0,
+  [check.stdout, check.stderr].filter(Boolean).join("\n") ||
+    "English route tree is out of date; run node scripts/generate-en-routes.mjs",
+);
+
+function walk(dir, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, out);
+    else if (entry.name === "page.tsx") out.push(full);
+  }
+  return out;
+}
+
+const EXCLUDED = new Set(["admin", "api", "auth"]);
+const publicPages = walk(arDir)
+  .map((file) => relative(arDir, file).split(sep).join("/"))
+  .filter((rel) => !EXCLUDED.has(rel.split("/")[0]));
+
+assert.ok(publicPages.length > 50, "expected a substantial public route surface");
+
+for (const rel of publicPages) {
+  const mirror = join(appDir, "en", rel);
+  assert.ok(existsSync(mirror), `missing English mirror for /${rel}`);
+  const source = readFileSync(mirror, "utf8");
+  assert.match(source, /englishRouteMetadata/, `${rel} mirror must rebuild metadata for /en`);
+  assert.match(source, /withEnglishLocale\(ArabicPage\)/, `${rel} mirror must render the Arabic page component in English`);
+}
+
+// No English mirror may exist for private or API routes.
+//
+// Auth is the one exception, and only for the sign-in page: /en/auth/login exists so an
+// English reader signs in at an English URL with English chrome. The language switcher
+// produced that URL by localising /auth/login, and it answered 404 until the route existed.
+for (const excluded of EXCLUDED) {
+  if (excluded === "en") continue;
+  if (excluded === "auth") {
+    assert.ok(
+      existsSync(join(appDir, "en", "auth", "login", "page.tsx")),
+      "the English tree must carry the sign-in page at /en/auth/login",
+    );
+    for (const other of readdirSync(join(appDir, "en", "auth"))) {
+      assert.equal(other, "login", `English auth mirrors only the sign-in page, found ${other}`);
+    }
+    continue;
+  }
+  assert.equal(
+    existsSync(join(appDir, "en", excluded)),
+    false,
+    `English tree must not mirror ${excluded}`,
+  );
+}
+
+console.log(`en-route-tree: ok (${publicPages.length} mirrors)`);

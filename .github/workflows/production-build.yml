@@ -1,0 +1,55 @@
+name: production-build
+
+# Builds the app on a runner with enough memory (the sandbox has 2 GB and the
+# Next.js build workers die with a heap OOM there). The artifact this produces
+# is what a Pages deployment consumes, so a green run here is the gate for
+# "the build is clean", independent of the host.
+on:
+  # Dispatch-only on purpose: a push to feat/mushaf-604 already builds the exact
+  # same tree inside deploy-cloudflare (which runs its gate first and then deploys
+  # what it built). Running this build again on the same push doubled the cost of
+  # every deploy push and produced nothing the deploy consumed.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: pnpm build
+
+      - name: Report build size
+        if: always()
+        run: |
+          du -sh .next 2>/dev/null || true
+          test -f .next/BUILD_ID && echo "BUILD_ID=$(cat .next/BUILD_ID)"
+
+      - name: Upload build output
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: next-build
+          path: .next
+          retention-days: 7
+          include-hidden-files: true

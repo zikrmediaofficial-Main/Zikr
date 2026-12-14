@@ -1,0 +1,85 @@
+'use client';
+
+import { LogOut, User as UserIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { logoutAction } from '@/app/(ar)/auth/actions';
+import { usePathname } from 'next/navigation';
+import { useAuthState } from './auth-state-provider';
+import { useLanguage } from './language-provider';
+import { loginHrefFor } from "@/lib/auth/login-path";
+import { navAuthView } from "./nav-auth-view";
+
+/**
+ * Header account controls.
+ *
+ * They read the shared AuthStateProvider value instead of resolving the session
+ * themselves: the provider owns the single session read for the header and the
+ * mobile drawer, so the two can never disagree about whether the visitor is
+ * signed in.
+ */
+export function AuthNavActions() {
+  const { isEnglish } = useLanguage();
+  const pathname = usePathname() ?? '/';
+  const { user, isAdmin, resolution } = useAuthState();
+  // The unknown state is bounded: after the bound it renders the sign-in control, because a
+  // skeleton that never resolves is a dead end (measured on the English routes, 2026-12-14).
+  const view = navAuthView({ user, resolution });
+  // One place builds the sign-in URL for every entry point, so the nav and the mobile
+  // drawer cannot send an English reader somewhere different from the profile page.
+  // The locale comes from the page's own language context, not only from the pathname:
+  // on an English page the sign-in link must stay English even if the pathname the router
+  // reports is the un-prefixed one.
+  const loginHref = loginHrefFor(pathname, isEnglish ? 'en' : 'ar');
+
+  if (view === "skeleton") {
+    // A live wait: hold the slot instead of showing a "sign in" label that would be wrong for
+    // a signed-in visitor. Only a live wait gets this - see nav-auth-view.ts.
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block h-9 w-20 animate-pulse rounded-md bg-brand-gold/10"
+      />
+    );
+  }
+
+  if (view === "sign-in" || !user) {
+    return (
+      <Button href={loginHref} className="text-sm">
+        {isEnglish ? 'Sign in' : 'تسجيل الدخول'}
+      </Button>
+    );
+  }
+
+  // Signed-in actions must stay inside a 390px header. Below sm the account
+  // links collapse to icon-only buttons (labels return from sm up) and the
+  // admin link moves into the mobile drawer's reach by hiding on phones.
+  return (
+    <>
+      <Button
+        variant="ghost"
+        href="/profile"
+        aria-label={isEnglish ? 'My profile' : 'الملف الشخصي'}
+        className="h-9 gap-1 px-2 text-sm sm:h-auto sm:px-3 sm:py-1.5"
+      >
+        <UserIcon className="h-5 w-5 sm:hidden" aria-hidden="true" />
+        <span className="hidden sm:inline">{isEnglish ? 'My profile' : 'الملف الشخصي'}</span>
+      </Button>
+      {isAdmin && (
+        <Button variant="ghost" href="/admin" className="hidden text-sm md:inline-flex">
+          {isEnglish ? 'Admin' : 'الأدمن'}
+        </Button>
+      )}
+      <form action={logoutAction} className="flex">
+        <Button
+          variant="secondary"
+          type="submit"
+          aria-label={isEnglish ? 'Sign out' : 'تسجيل الخروج'}
+          className="h-9 gap-1 px-2 text-sm sm:h-auto sm:px-3 sm:py-1.5"
+        >
+          <LogOut className="h-5 w-5 sm:hidden" aria-hidden="true" />
+          <span className="hidden sm:inline">{isEnglish ? 'Sign out' : 'تسجيل الخروج'}</span>
+        </Button>
+      </form>
+    </>
+  );
+}

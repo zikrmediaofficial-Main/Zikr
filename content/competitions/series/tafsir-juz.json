@@ -1,0 +1,512 @@
+[
+  {
+    "id": "tafsir-juz-01",
+    "slug": "tafsir-juz-1",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١",
+    "target": {
+      "kind": "juz",
+      "juz": 1
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-02",
+    "slug": "tafsir-juz-2",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢",
+    "target": {
+      "kind": "juz",
+      "juz": 2
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-03",
+    "slug": "tafsir-juz-3",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٣",
+    "target": {
+      "kind": "juz",
+      "juz": 3
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-04",
+    "slug": "tafsir-juz-4",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٤",
+    "target": {
+      "kind": "juz",
+      "juz": 4
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-05",
+    "slug": "tafsir-juz-5",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٥",
+    "target": {
+      "kind": "juz",
+      "juz": 5
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-06",
+    "slug": "tafsir-juz-6",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٦",
+    "target": {
+      "kind": "juz",
+      "juz": 6
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-07",
+    "slug": "tafsir-juz-7",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٧",
+    "target": {
+      "kind": "juz",
+      "juz": 7
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-08",
+    "slug": "tafsir-juz-8",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٨",
+    "target": {
+      "kind": "juz",
+      "juz": 8
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-09",
+    "slug": "tafsir-juz-9",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٩",
+    "target": {
+      "kind": "juz",
+      "juz": 9
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-10",
+    "slug": "tafsir-juz-10",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١٠",
+    "target": {
+      "kind": "juz",
+      "juz": 10
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-11",
+    "slug": "tafsir-juz-11",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١١",
+    "target": {
+      "kind": "juz",
+      "juz": 11
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-12",
+    "slug": "tafsir-juz-12",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١٢",
+    "target": {
+      "kind": "juz",
+      "juz": 12
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-13",
+    "slug": "tafsir-juz-13",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١٣",
+    "target": {
+      "kind": "juz",
+      "juz": 13
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-14",
+    "slug": "tafsir-juz-14",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١٤",
+    "target": {
+      "kind": "juz",
+      "juz": 14
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-15",
+    "slug": "tafsir-juz-15",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١٥",
+    "target": {
+      "kind": "juz",
+      "juz": 15
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-16",
+    "slug": "tafsir-juz-16",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١٦",
+    "target": {
+      "kind": "juz",
+      "juz": 16
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-17",
+    "slug": "tafsir-juz-17",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١٧",
+    "target": {
+      "kind": "juz",
+      "juz": 17
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-18",
+    "slug": "tafsir-juz-18",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١٨",
+    "target": {
+      "kind": "juz",
+      "juz": 18
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-19",
+    "slug": "tafsir-juz-19",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ١٩",
+    "target": {
+      "kind": "juz",
+      "juz": 19
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-20",
+    "slug": "tafsir-juz-20",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢٠",
+    "target": {
+      "kind": "juz",
+      "juz": 20
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-21",
+    "slug": "tafsir-juz-21",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢١",
+    "target": {
+      "kind": "juz",
+      "juz": 21
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-22",
+    "slug": "tafsir-juz-22",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢٢",
+    "target": {
+      "kind": "juz",
+      "juz": 22
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-23",
+    "slug": "tafsir-juz-23",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢٣",
+    "target": {
+      "kind": "juz",
+      "juz": 23
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-24",
+    "slug": "tafsir-juz-24",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢٤",
+    "target": {
+      "kind": "juz",
+      "juz": 24
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-25",
+    "slug": "tafsir-juz-25",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢٥",
+    "target": {
+      "kind": "juz",
+      "juz": 25
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-26",
+    "slug": "tafsir-juz-26",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢٦",
+    "target": {
+      "kind": "juz",
+      "juz": 26
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-27",
+    "slug": "tafsir-juz-27",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢٧",
+    "target": {
+      "kind": "juz",
+      "juz": 27
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-28",
+    "slug": "tafsir-juz-28",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢٨",
+    "target": {
+      "kind": "juz",
+      "juz": 28
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-29",
+    "slug": "tafsir-juz-29",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٢٩",
+    "target": {
+      "kind": "juz",
+      "juz": 29
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "tafsir-juz-30",
+    "slug": "tafsir-juz-30",
+    "series": "tafsir-juz",
+    "title": "مسابقة تفسير الجزء ٣٠",
+    "target": {
+      "kind": "juz",
+      "juz": 30
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  }
+]

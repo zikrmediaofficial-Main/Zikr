@@ -1,0 +1,65 @@
+name: ZIKR Supabase Production Health
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/verify-supabase-production.mjs"
+      - "supabase/**"
+      - ".github/workflows/supabase-production-health.yml"
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # The scheduled health gate must not fail quietly: it opens an issue instead.
+  issues: write
+
+concurrency:
+  group: zikr-supabase-production-health-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  health:
+    name: Supabase production health
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      # Public anon key for read-only checks; never use the service-role key here.
+      SUPABASE_PUBLIC_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Run production Supabase health gate
+        run: node scripts/verify-supabase-production.mjs
+
+      # A red health gate used to be visible only to whoever opened the Actions tab.
+      # That is the same silent-failure class as a backup with no ledger: if the daily
+      # check breaks, the project can pause or the site can lose its data layer with
+      # nobody told. One open issue per failure streak, never a duplicate per run.
+      - name: Open an issue when the health gate fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          title="Supabase production health check failed"
+          existing=$(gh issue list --state open --search "$title in:title" --json number --jq 'length')
+          body="The Supabase production health gate failed at $(date -u +%Y-%m-%dT%H:%M:%SZ).
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          A failing gate means the live site's database or its public API contract is broken, and a paused free-plan project looks the same from the outside."
+          if [ "$existing" = "0" ]; then
+            gh issue create --title "$title" --body "$body"
+          else
+            echo "An open issue for this failure already exists; not creating a duplicate."
+          fi

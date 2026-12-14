@@ -1,0 +1,24 @@
+{
+  "tables": [],
+  "cards": [
+    "src/app/(ar)/admin/loading.tsx",
+    "src/app/(ar)/admin/omnis/page.tsx",
+    "src/app/(ar)/admin/omnis/studio/page.tsx",
+    "src/app/(ar)/admin/omnis/workflows/page.tsx",
+    "src/app/(ar)/admin/seo/page.tsx",
+    "src/app/(ar)/admin/social/written-studio/written-studio-client.tsx",
+    "src/app/(ar)/admin/video/page.tsx",
+    "src/app/(ar)/admin/video/performance/page.tsx",
+    "src/app/(ar)/admin/video/qa/page.tsx",
+    "src/features/admin/components/admin-live-queue-dashboard.tsx",
+    "src/features/admin/components/admin-module-directory.tsx",
+    "src/features/admin/components/admin-platform-command-center.tsx",
+    "src/features/admin/components/admin-section-hub.tsx",
+    "src/features/admin/components/admin-setting-version-history.tsx",
+    "src/features/admin/video-studio/panels/assets-panel.tsx",
+    "src/features/admin/video-studio/panels/scripts-panel.tsx",
+    "src/features/admin/video-studio/panels/sources-panel.tsx",
+    "src/features/admin/video-studio/panels/visuals-panel.tsx",
+    "src/features/admin/video-studio/panels/voices-panel.tsx"
+  ]
+}

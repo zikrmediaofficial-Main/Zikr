@@ -1,0 +1,633 @@
+import "server-only";
+
+import { readPublicJson, readPublicText } from "@/lib/server/public-asset";
+import {
+  supabaseServerAdminRequest,
+  supabaseServerAnonRequest,
+} from "@/lib/supabase/server";
+import type { Surah, Ayah, Reciter, QuranTafsirSource } from "@/features/quran/types/quran";
+import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
+import { getServerEnv } from "@/lib/env";
+import {
+  reciters as fallbackReciters,
+  surahs as fallbackSurahs,
+} from "@/features/quran/data/fallback";
+import {
+  mapDbSurah,
+  mapDbAyah,
+  mapDbReciter,
+  type DbSurah,
+  type DbAyah,
+  type DbReciter,
+  type DbTafsir,
+  type Locale,
+} from "./quran";
+import { isAllowedQuranAudioUrl, isValidQuranAudioDownloadRequest } from "./audio-download-policy";
+
+/** Prefer server-only reads in Production; Preview/Development intentionally use the public read path. */
+const quranDbRequest = async <T>(path: string, publicFallbackPath: string = path): Promise<T> => {
+  const options = {
+    timeoutMs: 15_000,
+    retries: 1,
+    cache: "force-cache" as const,
+    next: { revalidate: 86400 },
+  };
+
+  if (!getServerEnv().SUPABASE_SERVICE_ROLE_KEY) {
+    return supabaseServerAnonRequest<T>(publicFallbackPath, options);
+  }
+
+  try {
+    return await supabaseServerAdminRequest<T>(path, options);
+  } catch (adminError) {
+    console.warn(
+      "[quran-server] admin read unavailable; trying public read:",
+      adminError instanceof Error ? adminError.message : "unknown error",
+    );
+    return supabaseServerAnonRequest<T>(publicFallbackPath, options);
+  }
+};
+
+type LocalQuranRow = {
+  id: string;
+  surah_id: number;
+  ayah_number: number;
+  text_ar: string;
+  text_en: string | null;
+  text_en_edition?: string | null;
+  text_uthmani: string | null;
+  text_simple: string | null;
+  page: number | null;
+  juz: number | null;
+  hizb: number | null;
+  rub: number | null;
+  sajda: boolean | null;
+};
+
+// Resolved rows only: a cached promise does not survive a reused isolate.
+let localCorpus: LocalQuranRow[] | null = null;
+
+async function loadLocalQuranCorpus(): Promise<LocalQuranRow[]> {
+  if (localCorpus) return localCorpus;
+  const raw = await readPublicText("quran/mushaf-hafs.json");
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed) || parsed.length !== 6236) {
+    throw new Error(
+      `Local Quran corpus is invalid: expected 6236 ayahs, received ${Array.isArray(parsed) ? parsed.length : 0}`,
+    );
+  }
+  localCorpus = parsed as LocalQuranRow[];
+  return localCorpus;
+}
+
+const BASMALA_PREFIXES = [
+  "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+  "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+];
+
+function getDisplayedLocalArabicText(row: LocalQuranRow): string {
+  let text = row.text_uthmani ?? row.text_ar;
+  if (row.ayah_number === 1 && row.surah_id !== 1 && row.surah_id !== 9) {
+    for (const prefix of BASMALA_PREFIXES) {
+      if (text.startsWith(prefix)) {
+        text = text.slice(prefix.length).trim();
+        break;
+      }
+    }
+  }
+  return text;
+}
+
+function mapLocalAyah(
+  row: LocalQuranRow,
+  locale: Locale,
+): Ayah {
+  const displayArabic = getDisplayedLocalArabicText(row);
+  return mapDbAyah(
+    {
+      id: row.id,
+      surah_id: row.surah_id,
+      ayah_number: row.ayah_number,
+      text_ar: displayArabic,
+      text_en: row.text_en,
+      text_en_edition: row.text_en_edition ?? null,
+      text_uthmani: displayArabic,
+      text_simple: row.text_simple,
+      page: row.page,
+      juz: row.juz,
+      hizb: row.hizb,
+      rub: row.rub,
+      sajda: row.sajda,
+    },
+    locale,
+  );
+}
+
+async function getLocalSurahRows(surahId: number): Promise<LocalQuranRow[]> {
+  const corpus = await loadLocalQuranCorpus();
+  const rows = corpus
+    .filter((row) => row.surah_id === surahId)
+    .sort((a, b) => a.ayah_number - b.ayah_number);
+
+  if (!rows.length) return [];
+  return rows;
+}
+
+function getFallbackSurahs(locale: Locale): Surah[] {
+  return fallbackSurahs.map((surah) => ({
+    number: surah.id,
+    name: locale === "en" ? surah.nameEn : surah.nameAr,
+    englishName: surah.nameEn,
+    englishNameTranslation: surah.nameEn,
+    revelationType: surah.revelationPlace === "medinan" ? "Medinan" : "Meccan",
+    numberOfAyahs: surah.ayahCount,
+  }));
+}
+
+/**
+ * Local-corpus-first Quran Service (Server-Only)
+ * The complete Quran corpus is tracked in Git and deployed with the app.
+ * Supabase remains a compatibility fallback for exceptional legacy states.
+ */
+
+export async function getAllSurahsFromDb(
+  locale: Locale = "ar"
+): Promise<Surah[] | null> {
+  try {
+    const corpus = await loadLocalQuranCorpus();
+    const counts = new Map<number, number>();
+    for (const row of corpus) {
+      counts.set(row.surah_id, (counts.get(row.surah_id) ?? 0) + 1);
+    }
+    if (counts.size === 114 && corpus.length === 6236) {
+      return getFallbackSurahs(locale).map((surah) => ({
+        ...surah,
+        numberOfAyahs: counts.get(surah.number) ?? surah.numberOfAyahs,
+      }));
+    }
+  } catch (error) {
+    console.error("[quran-server] local Quran corpus unavailable; falling back to Supabase:", error);
+  }
+
+  try {
+    const dbSurahs = await quranDbRequest<DbSurah[]>(
+      "/rest/v1/quran_surahs?select=id,name_ar,name_en,name_translation,revelation_place,ayahs_count&order=id.asc"
+    );
+
+    if (dbSurahs?.length !== 114) {
+      console.error(`[quran-server] Incomplete Quran catalog: ${dbSurahs?.length ?? 0}/114`);
+      return getFallbackSurahs(locale);
+    }
+    return dbSurahs.map(surah => mapDbSurah(surah, locale));
+  } catch (error) {
+    console.error("[quran-server] canonical Supabase surah catalog unavailable:", error);
+    return getFallbackSurahs(locale);
+  }
+}
+
+export async function getSurahMetaFromDb(
+  surahId: number,
+  locale: Locale = "ar"
+): Promise<Surah | null> {
+  try {
+    const rows = await getLocalSurahRows(surahId);
+    const fallback = getFallbackSurahs(locale).find((surah) => surah.number === surahId) ?? null;
+    if (fallback && rows.length) {
+      return { ...fallback, numberOfAyahs: rows.length };
+    }
+  } catch (error) {
+    console.error(`[quran-server] local metadata failed for ${surahId}:`, error);
+  }
+
+  try {
+    const dbSurahs = await quranDbRequest<DbSurah[]>(
+      `/rest/v1/quran_surahs?id=eq.${surahId}&select=id,name_ar,name_en,name_translation,revelation_place,ayahs_count&limit=1`
+    );
+    if (dbSurahs?.[0]) return mapDbSurah(dbSurahs[0], locale);
+    return getFallbackSurahs(locale).find((surah) => surah.number === surahId) ?? null;
+  } catch (error) {
+    console.error(
+      `[quran-server] getSurahMetaFromDb failed for ${surahId}:`,
+      error
+    );
+    return getFallbackSurahs(locale).find((surah) => surah.number === surahId) ?? null;
+  }
+}
+
+export async function getSurahFromDb(
+  surahId: number,
+  locale: Locale = "ar"
+): Promise<{ surah: Surah; ayahs: Ayah[] } | null> {
+  if (locale !== "en") {
+    try {
+      const rows = await getLocalSurahRows(surahId);
+      const fallback = getFallbackSurahs(locale).find((surah) => surah.number === surahId) ?? null;
+      if (fallback && rows.length === fallback.numberOfAyahs) {
+        return {
+          surah: { ...fallback, numberOfAyahs: rows.length },
+          ayahs: rows.map((row) => mapLocalAyah(row, locale)),
+        };
+      }
+    } catch (error) {
+      console.error(`[quran-server] local Quran surah ${surahId} unavailable:`, error);
+    }
+  }
+
+  try {
+    const dbSurahs = await quranDbRequest<DbSurah[]>(
+      `/rest/v1/quran_surahs?id=eq.${surahId}&select=id,name_ar,name_en,name_translation,revelation_place,ayahs_count`
+    );
+    if (!dbSurahs?.[0]) return null;
+
+    const dbAyahs = await quranDbRequest<DbAyah[]>(
+      `/rest/v1/quran_ayahs?surah_id=eq.${surahId}&select=id,surah_id,ayah_number,text_ar,text_en,text_en_edition,text_uthmani,text_simple,page,juz,hizb,rub,sajda&order=ayah_number.asc`
+    );
+
+    return {
+      surah: mapDbSurah(dbSurahs[0], locale),
+      ayahs: (dbAyahs ?? []).map(ayah => mapDbAyah(ayah, locale)),
+    };
+  } catch (error) {
+    console.error(`[quran-server] canonical Supabase surah ${surahId} unavailable:`, error);
+    return null;
+  }
+}
+
+const AYAH_SEARCH_COLUMNS =
+  "id,surah_id,ayah_number,text_ar,text_en,text_en_edition,text_uthmani,text_simple,page,juz,hizb,rub,sajda";
+
+/**
+ * Builds a Postgres full-text query for the Arabic ayah search.
+ *
+ * searchable_normalized is a tsvector built from normalize_arabic_search_text,
+ * so it already holds the normalized tokens. Two details keep recall usable:
+ * each word matches as a prefix, and the Uthmani script drops the long-vowel
+ * alif that modern spelling keeps (ٱلصَّٰبِرِينَ tokenizes to الصبرين), so the
+ * stripped form is matched as well.
+ */
+function buildArabicTsQuery(normalized: string): string {
+  const words = normalized
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\p{Script=Arabic}\p{L}\p{N}]/gu, ""))
+    .filter(Boolean)
+    .slice(0, 8);
+
+  const terms = words.map((word) => {
+    const variants = new Set<string>([word]);
+    const stripped = word.replace(/(?!^)ا/gu, "");
+    if (stripped.length >= 2) variants.add(stripped);
+    return `(${[...variants].map((variant) => `${variant}:*`).join(" | ")})`;
+  });
+
+  return terms.join(" & ");
+}
+
+export async function searchLocalQuran(
+  query: string,
+  locale: Locale = "ar",
+): Promise<Ayah[]> {
+  const cleanQuery = normalizeArabicSearchText(query);
+  if (!cleanQuery) return [];
+
+  if (locale === "en") {
+    try {
+      const encoded = encodeURIComponent(query.trim().replace(/[%_*]/g, " "));
+      const rows = await quranDbRequest<DbAyah[]>(
+        `/rest/v1/quran_ayahs?and=(text_en.not.is.null,text_en.ilike.*${encoded}*)&limit=50&order=surah_id.asc,ayah_number.asc&select=${AYAH_SEARCH_COLUMNS}`,
+      );
+      return (rows ?? []).map((row) => mapDbAyah(row, "en"));
+    } catch (error) {
+      console.error("[quran-server] English Quran search unavailable:", error);
+      return [];
+    }
+  }
+
+  // The Worker has no filesystem, so the corpus read below throws there and the
+  // catch returned an empty list: verse search silently matched nothing in
+  // production. Query the canonical table the same way the English branch does,
+  // and keep the local corpus as the fallback for runtimes that do have files.
+  try {
+    const tsQuery = buildArabicTsQuery(cleanQuery);
+    if (tsQuery) {
+      const rows = await quranDbRequest<DbAyah[]>(
+        `/rest/v1/quran_ayahs?searchable_normalized=fts.${encodeURIComponent(tsQuery)}&limit=50&order=surah_id.asc,ayah_number.asc&select=${AYAH_SEARCH_COLUMNS}`,
+      );
+      if (Array.isArray(rows) && rows.length > 0) {
+        return rows.map((row) => mapDbAyah(row, "ar"));
+      }
+
+      const plainRows = await quranDbRequest<DbAyah[]>(
+        `/rest/v1/quran_ayahs?searchable_normalized=plfts.${encodeURIComponent(cleanQuery)}&limit=50&order=surah_id.asc,ayah_number.asc&select=${AYAH_SEARCH_COLUMNS}`,
+      );
+      if (Array.isArray(plainRows) && plainRows.length > 0) {
+        return plainRows.map((row) => mapDbAyah(row, "ar"));
+      }
+    }
+  } catch (error) {
+    console.error("[quran-server] Arabic Quran search unavailable:", error);
+  }
+
+  try {
+    const corpus = await loadLocalQuranCorpus();
+    return corpus
+      .filter((row) => {
+        const candidates = [
+          getDisplayedLocalArabicText(row),
+          row.text_ar,
+          row.text_simple ?? "",
+          row.text_uthmani ?? "",
+          row.text_en ?? "",
+        ];
+        return candidates.some((value) =>
+          normalizeArabicSearchText(value).includes(cleanQuery),
+        );
+      })
+      .slice(0, 50)
+      .map((row) => mapLocalAyah(row, locale));
+  } catch (error) {
+    console.error("[quran-server] Local Quran search unavailable:", error);
+    return [];
+  }
+}
+
+export async function getAyahFromDb(
+  surahId: number,
+  ayahNumber: number,
+  locale: Locale = "ar"
+): Promise<Ayah | null> {
+  if (locale !== "en") {
+    try {
+      const rows = await getLocalSurahRows(surahId);
+      const local = rows.find((row) => row.ayah_number === ayahNumber);
+      if (local) return mapLocalAyah(local, locale);
+    } catch (error) {
+      console.error(
+        `[quran-server] local Quran ayah ${surahId}:${ayahNumber} unavailable:`,
+        error
+      );
+    }
+  }
+
+  try {
+    const result = await quranDbRequest<DbAyah[]>(
+      `/rest/v1/quran_ayahs?surah_id=eq.${surahId}&ayah_number=eq.${ayahNumber}&limit=1&select=id,surah_id,ayah_number,text_ar,text_en,text_en_edition,text_uthmani,text_simple,page,juz,hizb,rub,sajda`
+    );
+
+    if (!result?.[0]) return null;
+    return mapDbAyah(result[0], locale);
+  } catch (error) {
+    console.error(
+      `[quran-server] getAyahFromDb failed for ${surahId}:${ayahNumber}:`,
+      error
+    );
+    return null;
+  }
+}
+
+type LocalTafsirRow = {
+  surah_id: number;
+  ayah_number: number;
+  tafsir_ar: string;
+  tafsir_en: string | null;
+  author: string | null;
+};
+
+let localTafsir: LocalTafsirRow[] | null = null;
+
+async function loadLocalTafsir(): Promise<LocalTafsirRow[]> {
+  if (localTafsir) return localTafsir;
+  const raw = await readPublicText("offline-content/v1/tafsir.json");
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed)) {
+    throw new Error("Local tafsir corpus is invalid.");
+  }
+  localTafsir = parsed as LocalTafsirRow[];
+  return localTafsir;
+}
+
+export type QuranTafsirRecord = DbTafsir & {
+  author: string | null;
+  source_url: string | null;
+  retrieved_at: string | null;
+};
+
+export async function getTafsirRecordFromDb(
+  surahId: number,
+  ayahNumber: number,
+): Promise<QuranTafsirRecord | null> {
+  try {
+    const local = await loadLocalTafsir();
+    const localRecord = local.find(
+      (row) =>
+        row.surah_id === surahId &&
+        row.ayah_number === ayahNumber &&
+        Boolean(row.tafsir_ar?.trim()),
+    );
+
+    if (localRecord) {
+      return {
+        tafsir_ar: localRecord.tafsir_ar,
+        tafsir_en: localRecord.tafsir_en,
+        author: localRecord.author,
+        source_url: null,
+        retrieved_at: null,
+      };
+    }
+  } catch (error) {
+    console.error(
+      `[quran-server] Local tafsir unavailable for ${surahId}:${ayahNumber}:`,
+      error,
+    );
+  }
+
+  try {
+    const result = await quranDbRequest<QuranTafsirRecord[]>(
+      `/rest/v1/quran_tafsir?surah_id=eq.${surahId}&ayah_number=eq.${ayahNumber}&order=author.asc&limit=1&select=tafsir_ar,tafsir_en,author,source_url,retrieved_at`,
+    );
+    return result?.[0] ?? null;
+  } catch (error) {
+    console.error(
+      `[quran-server] getTafsirRecordFromDb failed for ${surahId}:${ayahNumber}:`,
+      error,
+    );
+    return null;
+  }
+}
+
+export async function getTafsirFromDb(
+  surahId: number,
+  ayahNumber: number,
+  locale: Locale = "ar",
+): Promise<string | null> {
+  const record = await getTafsirRecordFromDb(surahId, ayahNumber);
+  return locale === "en" ? record?.tafsir_en ?? null : record?.tafsir_ar ?? null;
+}
+
+
+export async function getTafsirSourcesFromDb(): Promise<QuranTafsirSource[]> {
+  try {
+    const local = await loadLocalTafsir();
+    const byAuthor = new Map<string, QuranTafsirSource>();
+
+    for (const row of local) {
+      const author = row.author?.trim();
+      if (!author || byAuthor.has(author)) continue;
+      byAuthor.set(author, { author, sourceUrl: null });
+    }
+
+    if (byAuthor.size > 0) return [...byAuthor.values()];
+  } catch (error) {
+    console.error("[quran-server] Local tafsir source catalogue unavailable:", error);
+  }
+
+  try {
+    const rows = await quranDbRequest<
+      Array<{ author: string | null; source_url: string | null }>
+    >(
+      "/rest/v1/quran_tafsir?select=author,source_url&order=author.asc&limit=200",
+    );
+
+    const byAuthor = new Map<string, QuranTafsirSource>();
+    for (const row of rows ?? []) {
+      const author = row.author?.trim();
+      if (!author || byAuthor.has(author)) continue;
+      byAuthor.set(author, { author, sourceUrl: row.source_url ?? null });
+    }
+
+    return [...byAuthor.values()];
+  } catch (error) {
+    console.error("[quran-server] getTafsirSourcesFromDb failed:", error);
+    return [];
+  }
+}
+
+export async function getRecitersFromDb(): Promise<Reciter[] | null> {
+  try {
+    const dbReciters = await quranDbRequest<DbReciter[]>(
+      "/rest/v1/quran_reciters?select=id,code,name_ar,name_en,base_url_template&order=name_en.asc"
+    );
+
+    if (!dbReciters?.length) return null;
+    return dbReciters.map(mapDbReciter);
+  } catch (error) {
+    console.error("[quran-server] getRecitersFromDb failed:", error);
+    return null;
+  }
+}
+
+
+export type QuranAudioRecord = {
+  audio_url: string | null;
+  source_url: string | null;
+  retrieved_at: string | null;
+};
+
+type QuranAudioDbRow = QuranAudioRecord & {
+  storage_url?: string | null;
+  storage_status?: "pending" | "uploading" | "ready" | "failed" | "external" | null;
+  storage_path?: string | null;
+};
+
+export async function getQuranAudioFromDb(
+  surahId: number,
+  reciterCode: string,
+): Promise<
+  | { audio: QuranAudioRecord; reason?: undefined }
+  | { audio: null; reason: string }
+> {
+  if (!isValidQuranAudioDownloadRequest(surahId, reciterCode)) {
+    return { audio: null, reason: "invalid_audio_request" };
+  }
+
+  const candidates = [...new Set([
+    reciterCode,
+    reciterCode.replace(/^ar\./i, ""),
+    `ar.${reciterCode.replace(/^ar\./i, "")}`,
+  ])];
+
+  try {
+    const reciters = await quranDbRequest<Array<{
+      id: string;
+      code: string | null;
+      base_url_template: string | null;
+    }>>(
+      `/rest/v1/quran_reciters?select=id,code,base_url_template&code=in.(${candidates.map((value) => encodeURIComponent(value)).join(",")})&limit=10`,
+    );
+    const reciterRow = reciters?.find(
+      (row) => typeof row.code === "string" && candidates.includes(row.code),
+    );
+    const fallbackReciter = fallbackReciters.find((item) => candidates.includes(item.code));
+    const resolvedReciter = reciterRow ?? (fallbackReciter
+      ? {
+          id: fallbackReciter.id,
+          code: fallbackReciter.code,
+          base_url_template: fallbackReciter.baseUrlTemplate,
+        }
+      : null);
+    if (!resolvedReciter?.id) {
+      return { audio: null, reason: "reciter_not_found" };
+    }
+
+    if (!reciterRow?.id) {
+      if (!fallbackReciter?.baseUrlTemplate) {
+        return { audio: null, reason: "reciter_not_found" };
+      }
+      const fallbackAudioUrl = `${fallbackReciter.baseUrlTemplate.replace(/\/$/, "")}/${String(surahId).padStart(3, "0")}.mp3`;
+      if (!isAllowedQuranAudioUrl(fallbackAudioUrl)) return { audio: null, reason: "untrusted_audio_url" };
+      return {
+        audio: {
+          audio_url: fallbackAudioUrl,
+          source_url: "https://www.mp3quran.net/",
+          retrieved_at: null,
+        },
+      };
+    }
+
+    const audio = await quranDbRequest<QuranAudioDbRow[]>(
+      `/rest/v1/quran_audio?surah_id=eq.${surahId}&reciter_id=eq.${encodeURIComponent(resolvedReciter.id)}&select=audio_url,source_url,retrieved_at,storage_url,storage_status,storage_path&limit=1`,
+      `/rest/v1/quran_audio?surah_id=eq.${surahId}&reciter_id=eq.${encodeURIComponent(resolvedReciter.id)}&select=audio_url,source_url,retrieved_at&limit=1`,
+    );
+    const row = audio?.[0] ?? null;
+
+    if (row?.storage_status === "ready" && row.storage_url && isAllowedQuranAudioUrl(row.storage_url)) {
+      return {
+        audio: {
+          audio_url: row.storage_url,
+          source_url: row.source_url,
+          retrieved_at: row.retrieved_at,
+        },
+      };
+    }
+
+    // Only return a direct external audio URL; Storage is not required.
+    const storedUrl = row?.audio_url;
+    const fallbackAudioUrl = resolvedReciter.base_url_template
+      ? `${resolvedReciter.base_url_template.replace(/\/$/, "")}/${String(surahId).padStart(3, "0")}.mp3`
+      : null;
+    const externalUrl = isAllowedQuranAudioUrl(storedUrl)
+      ? storedUrl
+      : isAllowedQuranAudioUrl(fallbackAudioUrl)
+        ? fallbackAudioUrl
+        : null;
+    if (externalUrl) {
+      return {
+        audio: {
+          audio_url: externalUrl,
+          source_url: row?.source_url ?? null,
+          retrieved_at: row?.retrieved_at ?? null,
+        },
+      };
+    }
+
+    return {
+      audio: null,
+      reason: storedUrl || row?.storage_url ? "untrusted_audio_url" : "not_imported",
+    };
+  } catch (error) {
+    console.error(
+      `[quran-server] getQuranAudioFromDb failed for ${surahId}/${reciterCode}:`,
+      error,
+    );
+    return { audio: null, reason: "storage_unavailable" };
+  }
+}

@@ -1,0 +1,103 @@
+name: startup-lab
+
+# Measures Worker startup time without touching the live site.
+#
+# `wrangler versions upload` uploads a version without activating it and prints
+# the same "Worker Startup Time" a deploy does, so one build can be sampled
+# several times and a variant (for example the Worker without the admin routes)
+# can be compared against the baseline. Nothing here is deployed.
+on:
+  # A push to lab/startup-baseline or lab/startup-no-admin runs that variant. These
+  # branches are measurement-only and never deploy.
+  push:
+    branches: ['lab/startup-*']
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "baseline, no-admin, split-public (removes admin and the video factory with type checking on), or admin-prune (the zikr-admin shape the deploy builds)"
+        default: baseline
+      samples:
+        description: "How many version uploads to sample"
+        default: "5"
+
+permissions:
+  contents: read
+
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply variant
+        run: |
+          VARIANT="${{ inputs.variant }}"
+          if [ -z "$VARIANT" ]; then VARIANT="${GITHUB_REF_NAME#lab/startup-}"; fi
+          echo "VARIANT=$VARIANT" >> "$GITHUB_ENV"
+          if [ "$VARIANT" = "split-public" ]; then
+            # What the real admin split would ship: the public worker is built
+            # without the admin surface and without the automation/video factory.
+            # Type checking stays on, so this variant also proves the pruned tree
+            # compiles without ignoreBuildErrors.
+            rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
+            # The omnis import graph is generated from admin sources; the public
+            # worker has no admin surface, so the generator becomes a no-op here.
+            printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
+            # The repo's own scripts type-check against admin sources that this
+            # variant removes. The full Quality Gate still type-checks them on
+            # the real tree; the pruned worker build only needs src/.
+            sed -i 's#"scripts/\*\*/\*.ts",##' tsconfig.json
+            echo "pruned admin and automation for the public worker"
+          fi
+          if [ "$VARIANT" = "admin-prune" ]; then
+            # The exact shape the deploy job builds for zikr-admin: prune the tree,
+            # then build. A version upload proves the build and reports startup time
+            # without activating anything, so a broken prune costs a lab run rather
+            # than a release.
+            node scripts/verify-static-shell.mjs
+            node scripts/prune-admin-build.mjs
+            echo "WRANGLER_CONFIG=wrangler.admin.jsonc" >> "$GITHUB_ENV"
+            echo "pruned the admin tree and will upload a zikr-admin version"
+          fi
+          if [ "$VARIANT" = "no-admin" ]; then
+            rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin/components/admin-setting-version-history.tsx src/features/admin/components/kids-content-manager.tsx
+            sed -i "s/^const nextConfig: NextConfig = {/const nextConfig: NextConfig = {\n  typescript: { ignoreBuildErrors: true },/" next.config.ts
+            echo "removed admin routes for this measurement only"
+          fi
+
+      - name: OpenNext build
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: pnpm cf:build
+
+      - name: Bundle composition
+        run: |
+          ls -l .open-next/server-functions/default/handler.mjs
+          node scripts/bundle-report.mjs .open-next | head -60
+          if [ "$VARIANT" = "admin-prune" ]; then
+            node scripts/verify-admin-bundle.mjs .open-next
+          fi
+
+      - name: Sample startup time
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          : > /tmp/samples.txt
+          for i in $(seq 1 "${{ inputs.samples || 5 }}"); do
+            npx wrangler versions upload -c "${WRANGLER_CONFIG:-wrangler.jsonc}" --message "startup-lab $VARIANT $i" 2>&1 | tee /tmp/upload-$i.log | grep -E "Worker Startup Time|Total Upload|ERROR|rror:" || true
+            grep -oE "Worker Startup Time: [0-9.]+ ms" /tmp/upload-$i.log | grep -oE "[0-9.]+" >> /tmp/samples.txt || true
+          done
+          echo "### startup-lab $VARIANT" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "samples (ms): $(paste -sd' ' /tmp/samples.txt)" | tee -a "$GITHUB_STEP_SUMMARY"

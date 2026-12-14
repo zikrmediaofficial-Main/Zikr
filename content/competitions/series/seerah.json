@@ -1,0 +1,376 @@
+[
+  {
+    "id": "seerah-01",
+    "slug": "seerah-makkah-before",
+    "series": "seerah",
+    "title": "مسابقة السيرة: مكة قبل البعثة",
+    "target": {
+      "kind": "seerah",
+      "stage": "makkah-before"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-02",
+    "slug": "seerah-birth-childhood",
+    "series": "seerah",
+    "title": "مسابقة السيرة: المولد والنشأة",
+    "target": {
+      "kind": "seerah",
+      "stage": "birth-childhood"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-03",
+    "slug": "seerah-youth-trade",
+    "series": "seerah",
+    "title": "مسابقة السيرة: الشباب والتجارة وزواجه بخديجة",
+    "target": {
+      "kind": "seerah",
+      "stage": "youth-trade"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-04",
+    "slug": "seerah-revelation",
+    "series": "seerah",
+    "title": "مسابقة السيرة: نزول الوحي وأول ما نزل",
+    "target": {
+      "kind": "seerah",
+      "stage": "revelation"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-05",
+    "slug": "seerah-secret-dawah",
+    "series": "seerah",
+    "title": "مسابقة السيرة: الدعوة السرية",
+    "target": {
+      "kind": "seerah",
+      "stage": "secret-dawah"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-06",
+    "slug": "seerah-public-dawah",
+    "series": "seerah",
+    "title": "مسابقة السيرة: الجهر بالدعوة",
+    "target": {
+      "kind": "seerah",
+      "stage": "public-dawah"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-07",
+    "slug": "seerah-persecution",
+    "series": "seerah",
+    "title": "مسابقة السيرة: الأذى والاضطهاد في مكة",
+    "target": {
+      "kind": "seerah",
+      "stage": "persecution"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-08",
+    "slug": "seerah-abyssinia",
+    "series": "seerah",
+    "title": "مسابقة السيرة: الهجرة إلى الحبشة",
+    "target": {
+      "kind": "seerah",
+      "stage": "abyssinia"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-09",
+    "slug": "seerah-boycott",
+    "series": "seerah",
+    "title": "مسابقة السيرة: حصار بني هاشم",
+    "target": {
+      "kind": "seerah",
+      "stage": "boycott"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-10",
+    "slug": "seerah-taif",
+    "series": "seerah",
+    "title": "مسابقة السيرة: عام الحزن ورحلة الطائف",
+    "target": {
+      "kind": "seerah",
+      "stage": "taif"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-11",
+    "slug": "seerah-isra-miraj",
+    "series": "seerah",
+    "title": "مسابقة السيرة: الإسراء والمعراج",
+    "target": {
+      "kind": "seerah",
+      "stage": "isra-miraj"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-12",
+    "slug": "seerah-aqabah",
+    "series": "seerah",
+    "title": "مسابقة السيرة: بيعتا العقبة",
+    "target": {
+      "kind": "seerah",
+      "stage": "aqabah"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-13",
+    "slug": "seerah-hijrah",
+    "series": "seerah",
+    "title": "مسابقة السيرة: الهجرة إلى المدينة",
+    "target": {
+      "kind": "seerah",
+      "stage": "hijrah"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-14",
+    "slug": "seerah-madinah-start",
+    "series": "seerah",
+    "title": "مسابقة السيرة: بناء المسجد والدولة في المدينة",
+    "target": {
+      "kind": "seerah",
+      "stage": "madinah-start"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-15",
+    "slug": "seerah-badr",
+    "series": "seerah",
+    "title": "مسابقة السيرة: غزوة بدر",
+    "target": {
+      "kind": "seerah",
+      "stage": "badr"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-16",
+    "slug": "seerah-uhud",
+    "series": "seerah",
+    "title": "مسابقة السيرة: غزوة أحد",
+    "target": {
+      "kind": "seerah",
+      "stage": "uhud"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-17",
+    "slug": "seerah-khandaq",
+    "series": "seerah",
+    "title": "مسابقة السيرة: غزوة الخندق",
+    "target": {
+      "kind": "seerah",
+      "stage": "khandaq"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-18",
+    "slug": "seerah-hudaybiyah",
+    "series": "seerah",
+    "title": "مسابقة السيرة: صلح الحديبية",
+    "target": {
+      "kind": "seerah",
+      "stage": "hudaybiyah"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-19",
+    "slug": "seerah-khaybar-mutah",
+    "series": "seerah",
+    "title": "مسابقة السيرة: خيبر ومؤتة",
+    "target": {
+      "kind": "seerah",
+      "stage": "khaybar-mutah"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-20",
+    "slug": "seerah-fath-makkah",
+    "series": "seerah",
+    "title": "مسابقة السيرة: فتح مكة",
+    "target": {
+      "kind": "seerah",
+      "stage": "fath-makkah"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-21",
+    "slug": "seerah-tabuk",
+    "series": "seerah",
+    "title": "مسابقة السيرة: غزوة تبوك وعام الوفود",
+    "target": {
+      "kind": "seerah",
+      "stage": "tabuk"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  },
+  {
+    "id": "seerah-22",
+    "slug": "seerah-farewell",
+    "series": "seerah",
+    "title": "مسابقة السيرة: حجة الوداع والوفاة",
+    "target": {
+      "kind": "seerah",
+      "stage": "farewell"
+    },
+    "description": null,
+    "prize": null,
+    "rules": null,
+    "imageUrl": null,
+    "starts_at": null,
+    "ends_at": null,
+    "published": false
+  }
+]

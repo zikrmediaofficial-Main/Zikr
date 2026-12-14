@@ -1,0 +1,5 @@
+[
+  {"label": "data-read card label", "text": "قراءة البيانات بصلاحية الخدمة", "x": 41, "y": 318, "w": 900, "h": 22},
+  {"label": "data-read card value", "text": "تعمل", "x": 41, "y": 344, "w": 900, "h": 32},
+  {"label": "data-read card sentence", "text": "قرأ الفحص سطرًا حقيقيًا من admin_settings في … ms", "x": 41, "y": 380, "w": 900, "h": 22}
+]

@@ -1,0 +1,120 @@
+name: ZIKR Repair Quran Credit Descriptions
+
+# Puts the Quran Foundation attribution into published Quran video descriptions that were
+# published without it. Measured 2026-12-13: 51 of 65 readable published Quran videos carried no
+# "Quran data provided by Quran Foundation" at all, and 46 carried no reciter line in any form.
+# The caption builder is fixed for new rows; this repairs the ones already on the platform.
+#
+# Dry run by default. It reads the platform, compares each live description with the rule, and
+# reports what it would change. A live repair needs mode=apply and the typed confirmation,
+# because it rewrites descriptions people have already published, and every write records the
+# previous description on the row so a revert is a data change rather than a guess.
+#
+# YouTube charges 50 quota units per videos.update out of a 10,000 daily budget shared with
+# uploads at 1,600 each, so the run is bounded and stops cleanly when Google reports quotaExceeded.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry_run reports only; apply rewrites live published descriptions"
+        required: true
+        type: choice
+        options: [dry_run, apply]
+        default: dry_run
+      confirmation:
+        description: "Type APPLY_QURAN_CREDIT to authorize rewriting published descriptions"
+        required: false
+        type: string
+        default: ""
+      limit:
+        description: "How many published rows this run may scan"
+        required: false
+        type: string
+        default: "100"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-repair-quran-credit
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    if: github.ref == 'refs/heads/main' || inputs.mode == 'dry_run'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      QURAN_CREDIT_REPAIR_LIMIT: ${{ inputs.limit }}
+    steps:
+      - name: Checkout the dispatched revision
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Require typed confirmation before rewriting published descriptions
+        if: inputs.mode == 'apply'
+        shell: bash
+        env:
+          REPAIR_CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          test "${REPAIR_CONFIRMATION}" = "APPLY_QURAN_CREDIT" || {
+            echo "::error::Rewriting published descriptions requires typed confirmation APPLY_QURAN_CREDIT." >&2
+            exit 1
+          }
+
+      - name: Validate the credentials this job needs
+        shell: bash
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in YOUTUBE_CLIENT_ID YOUTUBE_CLIENT_SECRET SUPABASE_SERVICE_ROLE_KEY; do
+            eval "value=\${$name:-}"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          test -z "$missing" || {
+            echo "::error::Missing required secret(s):$missing" >&2
+            exit 1
+          }
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+
+      - name: Report what would change (dry run)
+        if: inputs.mode == 'dry_run'
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: pnpm exec tsx scripts/jobs/repair-quran-credit-descriptions.ts
+
+      - name: Repair the descriptions
+        if: inputs.mode == 'apply'
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: pnpm exec tsx scripts/jobs/repair-quran-credit-descriptions.ts --apply

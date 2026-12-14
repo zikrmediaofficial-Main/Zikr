@@ -1,0 +1,95 @@
+{
+  "slug": "public-call",
+  "order": 6,
+  "sections": [
+    {
+      "key": "place_time",
+      "title": "المكان والزمان",
+      "body": "المكان مكة، وأشهر مواضعها في هذه المرحلة الصفا: صعد عليه النبي ﷺ ينادي بطون قريش حتى اجتمعوا. ثم شعاب مكة التي كان أصحابه يستخفون فيها بصلاتهم، ثم مجالس الأشراف الذين وفدوا إلى أبي طالب في داره.\n\nوأما الزمان فقال ابن إسحاق: وكان بين ما أخفى رسول الله ﷺ أمره واستتر به إلى أن أمره الله تعالى بإظهار دينه ثلاث سنين — فيما بلغني — من مبعثه (ابن هشام، ج١ ص٢٦٢). واللفظ بصيغة «فيما بلغني» لا بتحديد قاطع.",
+      "title_en": "Place and time",
+      "body_en": "The place is Mecca, and its most prominent setting in this stage is al-Safa: the Prophet, peace be upon him, climbed it and called out to the clans of Quraysh until they gathered. Then the ravines of Mecca, where his companions hid their prayer, and then the gatherings of the chiefs who came to Abu Talib in his house.\n\nAs for the time, Ibn Ishaq says: between the Messenger of God, peace be upon him, concealing his affair and keeping it hidden, and God's command to him to make his religion public, there were three years, so I was told, from his being sent (Ibn Hisham, vol. 1, p. 262). The wording is \"so I was told\", not a firm reckoning."
+    },
+    {
+      "key": "lineage_before",
+      "title": "الحال قبل",
+      "body": "قبل الأمر بالجهر كان النبي ﷺ يخصّ بالدعوة من يطمئن إليه. قال ابن إسحاق: وجعل رسول الله ﷺ يذكر جميع ما أنعم الله به عليه وعلى العباد من النبوة سرًّا إلى من يطمئن إليه من أهله (ابن كثير، البداية والنهاية، ج٣، فصل تتابع الوحي).\n\nثم جاء الأمر بالانتقال من السر إلى العلن. قال ابن إسحاق: ثم إن الله عز وجل أمر رسوله ﷺ أن يصدع بما جاءه منه وأن يبادي الناس بأمره وأن يدعو إليه، ثم قال الله تعالى له: ﴿فَاصْدَعْ بِمَا تُؤْمَرُ وَأَعْرِضْ عَنِ الْمُشْرِكِينَ﴾ [الحجر: ٩٤]، وقال: ﴿وَأَنذِرْ عَشِيرَتَكَ الْأَقْرَبِينَ ۞ وَاخْفِضْ جَنَاحَكَ لِمَنِ اتَّبَعَكَ مِنَ الْمُؤْمِنِينَ﴾ [الشعراء: ٢١٤-٢١٥]، وقال: ﴿وَقُلْ إِنِّي أَنَا النَّذِيرُ الْمُبِينُ﴾ [الحجر: ٨٩] (ابن هشام، ج١ ص٢٦٢-٢٦٣).",
+      "title_en": "The state before",
+      "body_en": "Before the command to go public, the Prophet, peace be upon him, restricted the call to those he trusted. Ibn Ishaq says: the Messenger of God, peace be upon him, began to mention all that God had favoured him and the servants with of prophethood, secretly, to those he trusted of his family (Ibn Kathir, al-Bidaya wa al-Nihaya, vol. 3, the chapter on the succession of revelation).\n\nThen came the command to move from secrecy to openness. Ibn Ishaq says: then God, mighty and exalted, commanded His Messenger, peace be upon him, to proclaim what had come to him from Him, to confront people with His command and to call to it. Then God said to him: \"So proclaim that which thou art commanded, and withdraw from the idolaters\" (al-Hijr 94), and said: \"And warn thy tribe of near kindred, and lower thy wing (in kindness) unto those believers who follow thee\" (ash-Shuara 214-215), and said: \"And say: Lo! I, even I, am a plain warner\" (al-Hijr 89) (Ibn Hisham, vol. 1, pp. 262-263)."
+    },
+    {
+      "key": "events",
+      "title": "الأحداث",
+      "body": "صعد النبي ﷺ الصفا فنادى قومه. روى البخاري عن ابن عباس قال: لما نزلت ﴿وَأَنذِرْ عَشِيرَتَكَ الْأَقْرَبِينَ﴾ صعد النبي ﷺ على الصفا فجعل ينادي: «يا بني فِهر، يا بني عدي» لبطون قريش حتى اجتمعوا، فجعل الرجل إذا لم يستطع أن يخرج أرسل رسولًا لينظر ما هو، فجاء أبو لهب وقريش فقال: «أرأيتكم لو أخبرتكم أن خيلًا بالوادي تريد أن تغير عليكم أكنتم مصدّقيّ؟» قالوا: نعم، ما جرّبنا عليك إلا صدقًا. قال: «فإني نذير لكم بين يدي عذاب شديد». فقال أبو لهب: تبا لك سائر اليوم، ألهذا جمعتنا؟ فنزلت ﴿تَبَّتْ يَدَا أَبِي لَهَبٍ وَتَبَّ﴾ (البخاري، ٤٧٧٠).\n\nوكان أصحابه يصلّون مستخفين في الشعاب، وفي ذلك وقع أول دم في الإسلام. قال ابن إسحاق: وكان أصحاب رسول الله ﷺ إذا صلوا ذهبوا في الشعاب فاستخفوا بصلاتهم من قومهم، فبينا سعد بن أبي وقاص في نفر من أصحاب رسول الله ﷺ في شعب من شعاب مكة إذ ظهر عليهم نفر من المشركين وهم يصلون، فناكروهم وعابوا عليهم ما يصنعون حتى قاتلوهم، فضرب سعد بن أبي وقاص يومئذ رجلًا من المشركين بلحي بعير فشجّه، فكان أول دم أهريق في الإسلام (ابن هشام، ج١ ص٢٦٣).\n\nولم يواجه قومه بالعداء من أول يوم. قال ابن إسحاق: فلما بادى رسول الله ﷺ قومه بالإسلام وصدع به كما أمره الله لم يبعد منه قومه ولم يردوا عليه — فيما بلغني — حتى ذكر آلهتهم وعابها، فلما فعل ذلك أعظموه وناكروه وأجمعوا خلافه وعداوته، إلا من عصم الله منهم بالإسلام وهم قليل مستخفون، وحدب على رسول الله ﷺ عمه أبو طالب فمنعه وقام دونه (ابن هشام، ج١ ص٢٦٤).\n\nفمشى أشراف قريش إلى أبي طالب أول مرة. قال ابن إسحاق: مشى رجال من أشراف قريش إلى أبي طالب: عتبة وشيبة ابنا ربيعة، وأبو سفيان بن حرب، وأبو البختري، والأسود بن المطلب، وأبو جهل، والوليد بن المغيرة، ونبيه ومنبه ابنا الحجاج، والعاص بن وائل، فقالوا: يا أبا طالب، إن ابن أخيك قد سبّ آلهتنا وعاب ديننا وسفّه أحلامنا وضلّل آباءنا، فإما أن تكفّه عنا وإما أن تخلّي بيننا وبينه، فإنك على مثل ما نحن عليه من خلافه فنكفيكه. فقال لهم أبو طالب قولًا رفيقًا وردّهم ردًّا جميلًا فانصرفوا عنه (ابن هشام، ج١ ص٢٦٤-٢٦٥).\n\nثم عادوا إليه ثانية بلهجة أشد. قال ابن إسحاق: ومضى رسول الله ﷺ على ما هو عليه يظهر دين الله ويدعو إليه، ثم شرِيَ الأمر بينه وبينهم حتى تباعد الرجال وتضاغنوا وأكثرت قريش ذكر رسول الله ﷺ بينها، ثم إنهم مشوا إلى أبي طالب مرة أخرى فقالوا: يا أبا طالب، إن لك سنًّا وشرفًا ومنزلة فينا، وإنا قد استنهيناك من ابن أخيك فلم تنهه عنا، وإنا والله لا نصبر على هذا من شتم آبائنا وتسفيه أحلامنا وعيب آلهتنا حتى تكفّه عنا، أو ننازله وإياك في ذلك حتى يهلك أحد الفريقين. فانصرفوا عنه، فعظم على أبي طالب فراق قومه وعداوتهم، ولم تطب نفسه بإسلام رسول الله ﷺ لهم ولا بخذلانه (ابن هشام، ج١ ص٢٦٥).\n\nفأرسل أبو طالب إلى النبي ﷺ يقول له: أبقِ عليّ وعلى نفسك. قال ابن إسحاق: فظن رسول الله ﷺ أنه قد بدا لعمه فيه بداء، وأنه قد ضعف عن نصرته، فقال ﷺ: «يا عم، والله لو وضعوا الشمس في يميني والقمر في يساري على أن أترك هذا الأمر حتى يظهره الله أو أهلك فيه ما تركته». ثم استعبر فبكى ثم قام، فلما ولّى ناداه أبو طالب: أقبل يا ابن أخي، فأقبل عليه، فقال: «اذهب يا ابن أخي فقل ما أحببت، فوالله لا أسلمك لشيء أبدًا» (ابن هشام، ج١ ص٢٦٦).\n\nثم جاء الوفد الثالث وفيه عمارة بن الوليد بن المغيرة. قال ابن إسحاق: مشوا إليه بعمارة بن الوليد فقالوا: يا أبا طالب، هذا عمارة بن الوليد أنهد فتى في قريش وأجمله، فخذه فلك عقله ونصره واتخذه ولدًا فهو لك، وأسلم إلينا ابن أخيك هذا الذي خالف دينك ودين آبائك وفرّق جماعة قومك وسفّه أحلامهم فنقتله، فإنما هو رجل برجل. فقال أبو طالب: «والله لبئس ما تسومونني، أتعطونني ابنكم أغذوه لكم وأعطيكم ابني تقتلونه؟ هذا والله ما لا يكون أبدًا». فقال المطعم بن عدي: والله يا أبا طالب لقد أنصفك قومك وجهدوا على التخلص مما تكرهه فما أراك تريد أن تقبل منهم شيئًا. فقال أبو طالب: «والله ما أنصفوني، ولكنك قد أجمعت خذلاني ومظاهرة القوم عليّ، فاصنع ما بدا لك». قال ابن إسحاق: فحقب الأمر وحميت الحرب وتنابذ القوم وبادى بعضهم بعضًا (ابن هشام، ج١ ص٢٦٦-٢٦٧).",
+      "title_en": "The events",
+      "body_en": "The Prophet, peace be upon him, climbed al-Safa and called out to his people. Al-Bukhari reports from Ibn Abbas: when \"And warn thy tribe of near kindred\" was revealed, the Prophet, peace be upon him, climbed al-Safa and began calling: «يا بني فِهر، يا بني عدي», naming the clans of Quraysh until they gathered. If a man could not come out himself he sent a messenger to see what it was, and Abu Lahab and Quraysh came. He said: «أرأيتكم لو أخبرتكم أن خيلًا بالوادي تريد أن تغير عليكم أكنتم مصدّقيّ؟» They said: yes, we have tried nothing of you but truthfulness. He said: «فإني نذير لكم بين يدي عذاب شديد». Abu Lahab said: may you perish the rest of the day, is this what you gathered us for? Then \"The power of Abu Lahab will perish, and he will perish\" (al-Masad 1) was revealed (al-Bukhari, 4770).\n\nHis companions used to pray in hiding in the ravines, and there the first blood in Islam was shed. Ibn Ishaq says: when the companions of the Messenger of God, peace be upon him, prayed they went into the ravines and hid their prayer from their people. One day, while Sad ibn Abi Waqqas was among a group of the companions of the Messenger of God, peace be upon him, in one of the ravines of Mecca, some of the idolaters came upon them while they were praying, and they objected to them and found fault with what they were doing until they fought them. That day Sad ibn Abi Waqqas struck one of the idolaters with the jawbone of a camel and wounded him, and it was the first blood shed in Islam (Ibn Hisham, vol. 1, p. 263).\n\nHe did not meet his people with hostility from the first day. Ibn Ishaq says: when the Messenger of God, peace be upon him, confronted his people with Islam and proclaimed it as God had commanded him, they did not draw away from him and did not reject him, so I was told, until he mentioned their gods and found fault with them. When he did that they took it as grave, opposed him and agreed on resisting and opposing him, except those God protected among them by Islam, and they were few and in hiding; and his uncle Abu Talib leaned towards the Messenger of God, peace be upon him, and protected him and stood up for him (Ibn Hisham, vol. 1, p. 264).\n\nSo the chiefs of Quraysh went to Abu Talib the first time. Ibn Ishaq says: men of the chiefs of Quraysh went to Abu Talib: Utbah and Shaybah the sons of Rabiah, Abu Sufyan ibn Harb, Abu al-Bakhtari, al-Aswad ibn al-Muttalib, Abu Jahl, al-Walid ibn al-Mughirah, Nubayh and Munabbih the sons of al-Hajjaj, and al-As ibn Wail. They said: Abu Talib, your brother's son has insulted our gods, found fault with our religion, made fools of our minds and led our fathers astray; either you restrain him from us or you leave him to us, for you are in the same position we are in of opposing him, and we will spare you him. Abu Talib answered them with gentle words and turned them away with a fair refusal, and they left him (Ibn Hisham, vol. 1, pp. 264-265).\n\nThen they came back a second time in a harsher tone. Ibn Ishaq says: the Messenger of God, peace be upon him, continued as he was, making God's religion public and calling to it, and the matter between him and them worsened until men drew apart and harboured grudges and Quraysh spoke much of the Messenger of God, peace be upon him, among themselves. Then they went to Abu Talib again and said: Abu Talib, you have age, honour and standing among us, and we have asked you to restrain your brother's son and you have not restrained him from us. By God, we will not be patient with this of insulting our fathers, making fools of our minds and finding fault with our gods, until you restrain him from us, or we will fight him and you together over it until one of the two sides perishes. They left him, and their parting and enmity weighed heavily on Abu Talib; he was not willing to hand over the Messenger of God, peace be upon him, to them, nor to abandon him (Ibn Hisham, vol. 1, p. 265).\n\nSo Abu Talib sent to the Prophet, peace be upon him, saying: spare me and spare yourself. Ibn Ishaq says: the Messenger of God, peace be upon him, thought his uncle had changed his mind about him and had weakened in supporting him, and he said: «يا عم، والله لو وضعوا الشمس في يميني والقمر في يساري على أن أترك هذا الأمر حتى يظهره الله أو أهلك فيه ما تركته». Then he shed a tear and wept and stood up, and when he turned away Abu Talib called him: come here, son of my brother. He came to him and Abu Talib said: «اذهب يا ابن أخي فقل ما أحببت، فوالله لا أسلمك لشيء أبدًا» (Ibn Hisham, vol. 1, p. 266).\n\nThen the third delegation came, among them Umarah ibn al-Walid ibn al-Mughirah. Ibn Ishaq says: they went to him with Umarah ibn al-Walid and said: Abu Talib, this is Umarah ibn al-Walid, the strongest and handsomest young man of Quraysh; take him, you have his mind and his support, and take him as a son, he is yours, and hand over to us your brother's son, this one who has opposed your religion and the religion of your fathers, split the unity of your people and made fools of their minds, and we will kill him, for it is a man for a man. Abu Talib said: «والله لبئس ما تسومونني، أتعطونني ابنكم أغذوه لكم وأعطيكم ابني تقتلونه؟ هذا والله ما لا يكون أبدًا». Al-Mutim ibn Adi said: Abu Talib, by God, your people have been fair to you and have done their utmost to rid themselves of what you dislike, and I do not see you willing to accept anything from them. Abu Talib said: «والله ما أنصفوني، ولكنك قد أجمعت خذلاني ومظاهرة القوم عليّ، فاصنع ما بدا لك». Ibn Ishaq says: the matter hardened, the war heated up, the people disowned one another and declared it openly (Ibn Hisham, vol. 1, pp. 266-267)."
+    },
+    {
+      "key": "lessons",
+      "title": "الدروس",
+      "body": "هذه قراءة تحريرية، لا خبرًا تاريخيًّا.\n\nالأول: قريش لم تكره الدعوة في أولها، إنما كرهت حين عِيب على آلهتها. قال المصدر: لم يبعد منه قومه ولم يردوا عليه حتى ذكر آلهتهم وعابها. وهذا يوضح أن ما يُغضب الناس غالبًا ليس الدعوة إلى الخير في نفسها، بل ما يلزم عنها من تفكيك ما يعيشون عليه.\n\nالثاني: الصفا كان إعلانًا بالصلة قبل الإنذار: «أرأيتكم لو أخبرتكم أن خيلًا بالوادي تريد أن تغير عليكم أكنتم مصدّقيّ؟» حتى قالوا: ما جرّبنا عليك إلا صدقًا، ثم بنى على تلك الشهادة. فالشهادة بشرف الصاحب لا تُطلب بعد الدعوى، بل تُستدعى قبلها.\n\nالثالث: كلام أبي طالب يوم أن قال «والله لو وضعوا الشمس...» كان أشدّ الناس أثرًا، لأنه قاله بعد أن خشي أن يكون ردّه خذلانًا. والقوة في الحق لا تُقاس بالصوت، بل بحال من يسمعها من أوليائه.\n\nالرابع: أول دم في الإسلام كان من اختصام على صلاة صغيرة في شعب. وفي هذا أن الحرية في العبادة كانت أول ما اعتُدي عليه، وأن البدايات الصغيرة تحمل ثقل الكبائر التي تأتي بعدها.",
+      "title_en": "The lessons",
+      "body_en": "This is an editorial reading, not a historical report.\n\nFirst: Quraysh did not hate the call at its beginning; they hated it when their gods were found fault with. The source says they did not draw away from him and did not reject him until he mentioned their gods and found fault with them. That shows what usually angers people is not the call to good in itself, but what it requires of dismantling what they live on.\n\nSecond: al-Safa was a declaration of relationship before a warning. He began with a question they could only answer one way, until they said: we have tried nothing of you but truthfulness. Then he built on that testimony. The testimony to a man's honour is not asked for after the claim, but before it.\n\nThird: Abu Talib's words that day were the most powerful of all, because he said them after he had feared his refusal would be abandonment. Strength in the right is not measured by the voice, but by the state of those closest to you who hear it.\n\nFourth: the first blood in Islam came of a quarrel over a small prayer in a ravine. In that, freedom of worship was the first thing to be transgressed against, and small beginnings carry the weight of the greater things that come after them."
+    },
+    {
+      "key": "sources",
+      "title": "المصادر",
+      "body": "السيرة النبوية لابن هشام، تحقيق السقا والأبياري والشلبي: ج١ ص٢٦٢-٢٦٦ (أمر الصدع، ومدة الكتمان، وأول دم في الإسلام، ووفود قريش على أبي طالب الثلاثة، وقول النبي ﷺ «لو وضعوا الشمس في يميني»). https://shamela.ws/book/23833/285 و https://shamela.ws/book/23833/289\n\nصحيح البخاري: حديث ٤٧٧٠، خبر صعود النبي ﷺ الصفا عند نزول ﴿وأنذر عشيرتك الأقربين﴾ ونزول سورة المسد. https://sunnah.com/bukhari:4770\n\nالبداية والنهاية لابن كثير: ج٣، فصل تتابع الوحي إلى رسول الله ﷺ، وفيه أن الدعوة كانت سرًّا إلى من يطمئن إليه من أهله. https://ar.wikisource.org/wiki/البداية_والنهاية/الجزء_الثالث/فصل_تتابع_الوحي_إلى_رسول_الله_عليه_الصلاة_والسلام\n\nالقرآن الكريم: الحجر ٨٩ و٩٤، والشعراء ٢١٤-٢١٥، والمسد ١.",
+      "title_en": "Sources",
+      "body_en": "The Life of the Prophet by Ibn Hisham, edited by al-Saqa, al-Abyari and al-Shalabi: vol. 1, pp. 262-266 (the command to proclaim, the length of the concealment, the first blood in Islam, Quraysh's three delegations to Abu Talib, and the Prophet's words \"if they put the sun in my right hand\"). https://shamela.ws/book/23833/285 and https://shamela.ws/book/23833/289\n\nSahih al-Bukhari: hadith 4770, the report of the Prophet, peace be upon him, climbing al-Safa when \"And warn thy tribe of near kindred\" was revealed, and the revelation of Surat al-Masad. https://sunnah.com/bukhari:4770\n\nal-Bidaya wa al-Nihaya by Ibn Kathir: vol. 3, the chapter on the succession of revelation to the Messenger of God, peace be upon him, which states that the call was secret to those he trusted of his family. https://ar.wikisource.org/wiki/البداية_والنهاية/الجزء_الثالث/فصل_تتابع_الوحي_إلى_رسول_الله_عليه_الصلاة_والسلام\n\nThe Quran: al-Hijr 89 and 94, ash-Shuara 214-215, and al-Masad 1. English translation as carried on the site."
+    }
+  ],
+  "contested": [
+    {
+      "claim": "مدة ما بين البعثة والجهر",
+      "positions": "ثلاث سنين «فيما بلغني» عند ابن إسحاق، ولم يذكر غيره في المصدر عددًا",
+      "resolution": "أُثبت العدد بلفظه وبصيغة التمريض، ولم يُقدَّم على أنه محكم."
+    },
+    {
+      "claim": "هل كان الوفد الأول إلى أبي طالب بعد الجهر مباشرة",
+      "positions": "سياق ابن إسحاق يذكر أولًا مباداته ﷺ قومه وعيبه آلهتهم، ثم مشي الأشراف إلى أبي طالب",
+      "resolution": "رُتّبت الأحداث على سياق المصدر نفسه، دون إضافة تواريخ لم يذكرها."
+    }
+  ],
+  "weakReports": [
+    {
+      "report": "عدد سنوات الكتمان ثلاث سنين",
+      "grading": "جاءت بلفظ «فيما بلغني» عند ابن إسحاق، وهي صيغة تمريض لا جزم",
+      "source": "ابن هشام، ج١ ص٢٦٢"
+    },
+    {
+      "report": "قول قريش إنهم «استنهوا» أبا طالب مرتين قبل الوفد الثالث",
+      "grading": "من رواية ابن إسحاق بلا إسناد صريح في الموضع",
+      "source": "ابن هشام، ج١ ص٢٦٥"
+    }
+  ],
+  "notRecorded": [
+    "لا يذكر المصدر تاريخًا للجهر بالدعوة بيوم وشهر، ولا عدد من حضر مجلس الصفا.",
+    "لا يذكر أسماء الذين أسلموا في هذه المرحلة إلا بالإجمال «قليل مستخفون».",
+    "لا يذكر نص ما قاله أبو طالب للوفد الأول والثاني إلا وصفًا: قولًا رفيقًا وردًّا جميلًا."
+  ],
+  "editorialNotes": "خبر الصفا نُقل من البخاري ٤٧٧٠ بلفظه بعد التحقق من رقمه، وخبر وفود قريش من ابن هشام. القول المشهور «لو وضعوا الشمس في يميني» هو في ابن هشام بهذا اللفظ. لم يُضف أي تاريخ ميلادي أو هجري للمرحلة.",
+  "sources": [
+    {
+      "work": "السيرة النبوية لابن هشام",
+      "author": "عبد الملك بن هشام (ت ٢١٨هـ)",
+      "edition": "تحقيق مصطفى السقا وإبراهيم الأبياري وعبد الحفيظ الشلبي، مصطفى البابي الحلبي، الطبعة الثانية ١٣٧٥هـ",
+      "locator": "ج١ ص٢٦٢-٢٦٦",
+      "url": "https://shamela.ws/book/23833/285"
+    },
+    {
+      "work": "صحيح البخاري",
+      "author": "محمد بن إسماعيل البخاري (ت ٢٥٦هـ)",
+      "edition": "ترقيم دار طوق النجاة المعتمد في sunnah.com",
+      "locator": "حديث ٤٧٧٠ (وأصله في كتاب التفسير ٤٥٧٢)",
+      "url": "https://sunnah.com/bukhari:4770"
+    },
+    {
+      "work": "البداية والنهاية",
+      "author": "إسماعيل بن عمر بن كثير (ت ٧٧٤هـ)",
+      "edition": "نسخة ويكي مصدر",
+      "locator": "ج٣، فصل تتابع الوحي إلى رسول الله ﷺ",
+      "url": "https://ar.wikisource.org/wiki/البداية_والنهاية/الجزء_الثالث/فصل_تتابع_الوحي_إلى_رسول_الله_عليه_الصلاة_والسلام"
+    }
+  ],
+  "notice_en": "Quranic verses appear here in the site's own English translation, which is attributed. The Prophet's own words, peace be upon him, and the hadith text stay in Arabic, in the block set apart from the narration, which is in English. The lessons are our editorial reading."
+}

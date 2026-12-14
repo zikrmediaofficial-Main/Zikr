@@ -1,0 +1,130 @@
+{
+  "comment": "English for the sixty conquest_events rows. Two section types repeat the same Arabic on every conquest (background, treaties) and are written once in 'shared'; the other two differ per conquest and are keyed by row id, checked against expectedTitleAr. Applied by scripts/i18n/apply-conquest-events-en.mjs, dry run by default.",
+  "version": 1,
+  "shared": {
+    "الخلفية والطرق": "Reading starts by placing the region and the trade and political routes that made it matter, rather than reducing the event to a single battle.",
+    "العهود والإدارة": "The situation of the cities changed through treaties, settlements and administration arriving in stages, and the details differ between local, Byzantine, Persian and Arabic sources."
+  },
+  "events": {
+    "38596c93-eb83-5c64-b635-c129047a6a47": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The conquest widened under Abu Bakr and Umar after Yarmuk, and the administration changed while many cities kept their existing treaties."
+    },
+    "c2cb721d-5918-5b1b-bb85-62493f69c223": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "A historical account that keeps in view how the reports differ and how many cities were involved."
+    },
+    "2e050140-d0d0-5fc4-98b4-1c1c68b9402e": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "Campaigns followed one another from Iraq to al-Qadisiyyah and al-Mada'in, and a new administration took shape for the region."
+    },
+    "c0c68e6f-9f5e-5706-b3ad-c8e139613d50": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "The military sequence was tied to the administration of cities, roads and treaties."
+    },
+    "84b13aa5-824b-57ca-af2d-e9f916d6442d": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The major battles continued until Nihawand, and the conquest overlapped with the fall of the Sasanian order and the founding of new administrative cities."
+    },
+    "a2fef591-8225-50f9-b126-cc03eebec226": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "A single battle must be distinguished from a long political process."
+    },
+    "7f74840a-c47e-5b90-994e-52ad66c4c845": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The Muslim entry into Ifriqiya stretched over interrupted stages, between campaigns, truces, and the settling of people and administration."
+    },
+    "46c07640-aec7-5e98-94f4-f099cefad4b3": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "Geographic expansion was not one event but differing stages."
+    },
+    "8b18de79-953a-5005-b165-f8182260d750": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "An early naval campaign that ended in an agreement with conditions, and showed the growth of Muslim sea power."
+    },
+    "f308fd61-97ef-5622-a116-285a6db55444": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "Naval history is a basic part of the history of the conquests."
+    },
+    "ef3f74ea-69b0-5cfa-af77-69ac80a7d3ee": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The cities of Armenia came in under differing treaties, and the Byzantine and Caucasian frontiers overlapped there."
+    },
+    "d94ee094-096e-56e9-8a1c-aa30138eb194": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "Geographic documentation explains why the dates of cities and treaties differ."
+    },
+    "acb8d7bd-8591-5ca1-9032-0c406a664c8a": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The campaigns moved east through many cities and oases, and treaties and reversals repeated before things settled."
+    },
+    "30fe6b65-8448-53ae-97b8-0dae90a1bb8d": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "Routes, resources and cities explain why the process was long."
+    },
+    "0a85048d-5d26-5820-87cf-41e9788d7271": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The campaign began under al-Walid ibn Abd al-Malik, and was tied to the sea routes, to trade, and to the centres of Sindh."
+    },
+    "e2b95be1-96aa-5425-94c4-bcb620988e64": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "The event should be read within the history of the region, not as a separate military story."
+    },
+    "b6bd7c8b-e55e-57f7-bb74-d9954602eb71": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The crossing to al-Andalus began and control then widened across many cities, with reports differing on the details and the numbers."
+    },
+    "fa5fff75-f294-59bf-8448-07a3777c3489": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "The conquest is presented with a warning that the sources differ and that popular stories are not asserted as fact."
+    },
+    "cf6c840f-9e0e-5f51-9620-b0e04ff404d5": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "Naval and land campaigns against Constantinople were repeated, and the city was not taken in that period."
+    },
+    "8f8e1028-a760-53a7-b78f-f4e6ef2f7658": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The Prophet entered Mecca with the least fighting, declared safety and pardoned the general population, and cleansed the House of idols."
+    },
+    "a495c6d9-3142-5b81-aeed-694677bf857b": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "A historical attempt is not a conquest, and the difference between the two matters."
+    },
+    "abf7fe91-07b7-567c-a94a-76a8e365f3b7": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "After the entry into Fustat and Alexandria the administration settled gradually, with treaties for the inhabitants and successive political phases."
+    },
+    "4b552eb4-603e-519f-88e0-404298e89b82": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "Administrative and urban development carried the military event forward."
+    },
+    "80c651c8-1835-52df-a86e-5744f5060908": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The campaigns reached west in stages, and the local people later took part in the armies, in the administration, and in the spread of learning."
+    },
+    "3359a7dd-d03b-54d5-af1d-f436a4111461": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "Local history and cultural interaction are part of the full picture."
+    },
+    "d571f668-0cf3-50dc-9645-e5af6edba2aa": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The campaigns moved through Bukhara, Samarkand and other areas, with differing treaties and changes in administration."
+    },
+    "c22f12b5-de14-5e8e-8d08-2a1b01f28fd6": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "Commercial cities and scholarly routes explain the importance of the region."
+    },
+    "f5bba879-ced4-58c3-ac49-349798e1dd0f": {
+      "expectedTitleAr": "الحملة والقيادة",
+      "contentEn": "The surrender came after Yarmuk, and a covenant of safety for the people of the city is attributed to Umar, with disagreement over the wording of the documents and their details."
+    },
+    "3a14ac00-fe51-57c4-99df-e8579f5f01f2": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "The treaties should be presented with a warning that the wording of the historical reports differs."
+    },
+    "9758b7b8-b0e8-5a1f-aaff-af6ebca40c14": {
+      "expectedTitleAr": "الأثر التاريخي",
+      "contentEn": "Pardon, mercy and restraint in the use of force are among the clearest meanings of the event."
+    }
+  }
+}

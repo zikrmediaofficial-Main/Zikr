@@ -1,0 +1,171 @@
+name: apply-corpus-narrative-migrations
+
+# Manual only. Applies the battles + prophets narrative-corpus migrations through the Supabase
+# management query endpoint, because the deploy workflow has no migration step: a merged
+# migration stays in the repository and never reaches the database.
+#
+# Why this exists: as of 2026-12-13 the twelve written prophets entries and the battles corpus
+# are on the branch but the live database has no `metadata.narrative` for any of them, so
+# /prophets still renders the seeded prose. Verified against /api/content/prophets, not assumed
+# from the branch state.
+#
+# Each file runs inside its own transaction. The workflow reads the target rows before the change
+# and asserts them after, so the state on both sides of the mutation is on the record.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Apply only these migration filenames (space or newline separated). Empty = the whole list."
+        required: false
+        default: ""
+        type: string
+      backfill:
+        description: "Record these already-applied files in schema_migrations without running them (space separated). Marked as backfilled."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apply-corpus-narrative-migrations
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      MIGRATIONS: |
+        supabase/migrations/20261215990000_prophet_sections_section_type_widen.sql
+        supabase/migrations/20261213080000_badr_narrative_corpus.sql
+        supabase/migrations/20261213081000_uhud_narrative_corpus.sql
+        supabase/migrations/20261213090000_khandaq_narrative_corpus.sql
+        supabase/migrations/20261213091000_khaybar_narrative_corpus.sql
+        supabase/migrations/20261213092000_hunayn_narrative_corpus.sql
+        supabase/migrations/20261214000019_battles_series_order_taif_tabuk.sql
+        supabase/migrations/20261216000000_adam_narrative_corpus.sql
+        supabase/migrations/20261216000001_idris_narrative_corpus.sql
+        supabase/migrations/20261216000002_nuh_narrative_corpus.sql
+        supabase/migrations/20261216000003_hud_narrative_corpus.sql
+        supabase/migrations/20261216000004_salih_narrative_corpus.sql
+        supabase/migrations/20261216000005_ibrahim_narrative_corpus.sql
+        supabase/migrations/20261216000006_ismail_narrative_corpus.sql
+        supabase/migrations/20261216000007_ishaq_narrative_corpus.sql
+        supabase/migrations/20261216000008_yaqub_narrative_corpus.sql
+        supabase/migrations/20261216000009_lut_narrative_corpus.sql
+        supabase/migrations/20261216000010_shuayb_narrative_corpus.sql
+        supabase/migrations/20261216000011_ayyub_narrative_corpus.sql
+        supabase/migrations/20261216000012_prophets_series_order.sql
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Record the state before
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            jq -Rs '{query: .}' <<<"$1" > /tmp/q.json
+            curl -s --max-time 120 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          ask "select count(*) as with_narrative from prophets where metadata ? 'narrative'"
+          ask "select slug, order_num from prophets order by order_num"
+
+      - name: Apply the corpus migrations
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          # The battles half of this corpus was already applied before this workflow existed.
+          # Re-running it is a scoped delete plus an insert, which is safe but is not free, so
+          # `only` lets a caller apply one file at a time and read the page between files.
+          files="$MIGRATIONS"
+          if [ -n "${{ inputs.only }}" ]; then files="${{ inputs.only }}"; fi
+          for file in $files; do
+            echo "applying $file"
+            test -f "$file" || { echo "migration file missing: $file"; exit 1; }
+            # The record commits with the change or not at all. On 2026-12-14 this table had
+            # 546 rows and not one for any 20261216 migration - including files this workflow
+            # had applied and proved - because the SQL was applied without ever writing here.
+            # A table named schema_migrations that does not record what ran is worse than no
+            # table: the next tool to read it re-runs everything it thinks is outstanding.
+            #
+            # The row goes in first, so a file that carries its own begin/commit still commits
+            # the record with the work it did; a file that fails rolls both back.
+            version=$(basename "$file" | sed -E 's/^([0-9]+)_.*/\1/')
+            name=$(basename "$file" .sql | sed -E 's/^[0-9]+_//' | sed "s/'/''/g")
+            { printf 'begin;\n'
+              printf "insert into supabase_migrations.schema_migrations (version, name) values ('%s', '%s') on conflict (version) do nothing;\n" "$version" "$name"
+              cat "$file"
+              printf '\ncommit;\n'
+            } > /tmp/body.sql
+            jq -Rs '{query: .}' /tmp/body.sql > /tmp/body.json
+            code=$(curl -s --max-time 600 -o /tmp/result.json -w '%{http_code}' \
+              -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/body.json)
+            echo "management query http status: $code"
+            if [ "$code" != "200" ] && [ "$code" != "201" ]; then
+              echo "migration statement failed in $file; response follows"
+              cat /tmp/result.json
+              exit 1
+            fi
+          done
+          echo "migrations applied inside one transaction each"
+
+      # A row reconstructed after the fact has to be distinguishable from one written when the
+      # file ran, or the table trades one false record for another. Backfilled rows carry the
+      # date in the name and are inserted only, never applied.
+      - name: Backfill rows for migrations already applied
+        if: ${{ inputs.backfill != '' }}
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            jq -Rs '{query: .}' <<<"$1" > /tmp/q.json
+            curl -s --max-time 120 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          for file in ${{ inputs.backfill }}; do
+            test -f "$file" || { echo "backfill file missing: $file"; exit 1; }
+            version=$(basename "$file" | sed -E 's/^([0-9]+)_.*/\1/')
+            name=$(basename "$file" .sql | sed -E 's/^[0-9]+_//' | sed "s/'/''/g")
+            echo "backfilling $version ($file)"
+            ask "insert into supabase_migrations.schema_migrations (version, name) values ('$version', '$name [backfilled $(date -u +%Y-%m-%d)]') on conflict (version) do nothing returning version, name"
+          done
+
+      - name: Assert the corpus landed
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            jq -Rs '{query: .}' <<<"$1" > /tmp/q.json
+            curl -s --max-time 120 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          ask "select count(*) as with_narrative from prophets where metadata ? 'narrative'"
+          ask "select p.slug, count(s.id) as stations from prophets p join prophet_sections s on s.prophet_id = p.id where p.metadata ? 'narrative' group by 1 order by 1"
+          ask "select slug, order_num from prophets order by order_num"

@@ -1,0 +1,98 @@
+name: ZIKR Verse Reflections
+
+# Writes one reflection per queued verse and rebuilds that verse's caption.
+# Nothing is published here: it prepares the queue rows so the caption says
+# something about the verse instead of one template for every video.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the reflections without writing them to the queue."
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      limit:
+        description: "How many queued verses to prepare in this run."
+        required: false
+        default: "5"
+        type: string
+      force:
+        description: "Re-draft verses that already carry a reflection (with dry run, tests the model)."
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      approved_row:
+        description: "Queue row id whose reflection the owner approved. With approved_text, the model is not called."
+        required: false
+        default: ""
+        type: string
+      approved_text:
+        description: "The approved reflection, written verbatim into that row and its caption."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-background-worker
+  cancel-in-progress: false
+
+jobs:
+  reflect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      VIDEO_AI_ENABLED: "true"
+      VIDEO_FREE_ONLY: "false"
+      GEMINI_MODEL: gemini-3.8-flash
+      REFLECTION_DRY_RUN: ${{ inputs.dry_run }}
+      REFLECTION_LIMIT: ${{ inputs.limit }}
+      REFLECTION_FORCE: ${{ inputs.force }}
+      REFLECTION_APPROVED_ROW: ${{ inputs.approved_row }}
+      REFLECTION_APPROVED_TEXT: ${{ inputs.approved_text }}
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Write reflections for queued verses
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
+          test -n "${GEMINI_API_KEY:-}" || { echo "::error::Missing GEMINI_API_KEY secret; no reflection can be written." >&2; exit 1; }
+          pnpm exec tsx scripts/jobs/verse-reflections.ts

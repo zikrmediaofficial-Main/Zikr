@@ -1,0 +1,41 @@
+{
+  // The admin surface runs on its own Worker so the public Worker does not have
+  // to carry the admin bundle. Both Workers sit on the same hostname: the routes
+  // below take /admin and /api/admin, and the public Worker keeps everything
+  // else through its custom domain. Same hostname means the Supabase session
+  // cookie is host-only and works on both, with no second sign-in.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zikr-admin",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // The runtime env needs the project URL under its own name. Code that resolves secrets
+  // dynamically reads process.env at run time, so a NEXT_PUBLIC_ build-time value is not
+  // visible to it and the Supabase REST helpers fail with a missing-URL error.
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org",
+    "SUPABASE_URL": "https://zqtssvlvmkzeeyqghqfk.supabase.co",
+    // The admin's runtime env check reads this at request time and the Worker had
+    // no value for it, so the cloud-requirements page reported it missing. It is
+    // the public anon key by design: it already ships in the browser bundle and is
+    // committed in the CI workflows. RLS protects the data, not its secrecy.
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "routes": [
+    {
+      "pattern": "zikrmediaofficial.dpdns.org/admin*",
+      "zone_name": "zikrmediaofficial.dpdns.org"
+    },
+    {
+      "pattern": "zikrmediaofficial.dpdns.org/api/admin*",
+      "zone_name": "zikrmediaofficial.dpdns.org"
+    }
+  ]
+}

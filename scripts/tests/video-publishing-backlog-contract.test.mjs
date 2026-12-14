@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const worker = readFileSync(new URL("../jobs/social-publishing.ts", import.meta.url), "utf8");
+const rebalanceAt = worker.indexOf("await rebalanceDueVideoPublishBacklog()");
+const claimAt = worker.indexOf("claimPendingSocialPublishItems(limit");
+assert.ok(rebalanceAt >= 0 && claimAt > rebalanceAt, "Backlog must be scheduled before the publisher claims rows.");
+assert.ok(worker.includes("content_type=like.*_video"));
+assert.ok(worker.includes("status=in.(queued,partial,processing,published)"));
+assert.ok(worker.includes("scheduled_at: nextScheduledAt"));
+assert.ok(worker.includes("metadata&order=created_at.asc,id.asc&limit=1000"), "Backlog balancing must inspect per-platform publication results.");
+assert.ok(worker.includes("if ((rows ?? []).length >= 1000)"), "Backlog balancing must fail closed when the slot inventory may be truncated.");
+assert.ok(worker.includes("function completedVideoPublishPlatforms"), "Confirmed remote IDs must be converted into completed target platforms.");
+assert.ok(worker.includes("completed_platforms: completedVideoPublishPlatforms(row.metadata)"), "Existing queue rows must preserve per-platform completion state.");
+assert.ok(worker.includes("targetPlatforms: (row.target_platforms ?? []).filter((platform) => !(row.completed_platforms ?? []).includes(platform))"), "Rescheduling must only allocate capacity for targets that still need delivery.");
+assert.ok(worker.includes('Prefer: "return=representation"'));
+assert.ok(worker.includes("backlogScheduleBlocked: true"), "Worker must fail closed when backlog scheduling fails.");
+const generationWorker = readFileSync(new URL("../jobs/template-video-automation.ts", import.meta.url), "utf8");
+assert.ok(generationWorker.includes("resolveWorkerDailyTarget(process.env.DAILY_VIDEO_TARGET)"));
+assert.ok(generationWorker.includes("async function loadTemplateSelectionCatalog(now: Date)"), "Automation must load active immutable Template Studio versions before creating requests.");
+assert.ok(generationWorker.includes("const promoDailyCapacity = Math.max(0, Math.min(batchSize, dailyTarget - dailyQuota.reservedCount))"));
+assert.ok(generationWorker.includes("seedWeeklyPromotionalVideoRequests(now, promoDailyCapacity, templateCatalog)"));
+assert.ok(generationWorker.includes("const alreadySeededToday = dailyQuota.reservedCount + promoCreated"));
+assert.ok(generationWorker.includes("const remainingRunBatch = Math.max(0, batchSize - promoCreated)"));
+assert.ok(generationWorker.includes("Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance)"));
+assert.ok(generationWorker.indexOf("const dailyQuota = calculateDailyVideoQuotaState(todaysRows)") < generationWorker.indexOf("seedWeeklyPromotionalVideoRequests(now, promoDailyCapacity, templateCatalog)"), "Campaign seeding must reserve quota before inserting promotional requests.");
+assert.ok(generationWorker.includes("Run Now bypasses time-of-day pacing only. It never bypasses the daily quota."));
+console.log("Video publishing backlog contract tests passed.");

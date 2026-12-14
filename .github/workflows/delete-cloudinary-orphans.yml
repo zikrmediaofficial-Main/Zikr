@@ -1,0 +1,49 @@
+name: ZIKR Delete Cloudinary Orphans (manual, confirmed ids)
+
+# Manual only. For generated media whose database rows were removed in the owner-approved clean start
+# (requested through main's relay of the owner's messages 32435320 and 32435782; I cannot see the originals).
+# Defaults to a dry run. Aborts the whole run if any id is still referenced by a remaining row.
+on:
+  workflow_dispatch:
+    inputs:
+      asset_ids:
+        description: "Exact ids as video:auto-..., comma or newline separated (max 150)"
+        required: true
+        type: string
+      dry_run:
+        description: "true = verify only; false = delete"
+        required: true
+        default: "true"
+        type: string
+      confirm:
+        description: "For a real delete type exactly: DELETE <number of ids> ASSETS"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delete-cloudinary-orphans
+  cancel-in-progress: false
+
+jobs:
+  delete:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify, then delete only if confirmed
+        env:
+          ASSET_IDS: ${{ inputs.asset_ids }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          CONFIRM: ${{ inputs.confirm }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: node scripts/jobs/delete-cloudinary-orphans.mjs

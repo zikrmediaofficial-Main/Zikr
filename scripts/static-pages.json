@@ -1,0 +1,80 @@
+{
+  "note": "Routes whose prerendered HTML is published as a static asset so the asset layer answers them before the Worker. A route here is frozen until the next deploy, so a page whose content moves on its own does not belong. Each prefix carries how new content reaches it and the check that catches a page disagreeing with its own row.",
+  "pages": [
+    "/kids",
+    "/about",
+    "/",
+    "/prayer-times",
+    "/adhkar",
+    "/audio",
+    "/contact",
+    "/auth/forgot",
+    "/auth/register",
+    "/auth/reset",
+    "/kids/achievements",
+    "/en",
+    "/quran",
+    "/mushaf",
+    "/en/mushaf",
+    "/hadith",
+    "/en/hadith",
+    "/en/about",
+    "/en/about/founder",
+    "/en/terms",
+    "/en/privacy",
+    "/en/editorial-policy",
+    "/en/data-deletion",
+    "/en/platform",
+    "/en/knowledge",
+    "/en/adhkar",
+    "/en/audio"
+  ],
+  "prefixes": [
+    "/mushaf/",
+    "/en/mushaf/",
+    "/prophets/",
+    "/en/prophets/"
+  ],
+  "freshness": [
+    {
+      "prefix": "/mushaf/",
+      "how": "The Quran text is fixed. A correction reaches the page on the next deploy, and the admin save that makes one dispatches that deploy.",
+      "table": "quran_ayahs",
+      "route": "/mushaf/{page}",
+      "groupBy": "page",
+      "probe": "text_simple"
+    },
+    {
+      "prefix": "/prophets/",
+      "how": "A prophet story changes when an editor saves it; the save dispatches a deploy, so the page follows within one deploy.",
+      "table": "prophets",
+      "route": "/prophets/{slug}",
+      "key": "slug",
+      "probe": "name_ar"
+    },
+    {
+      "prefix": "/en/prophets/",
+      "how": "The English mirror of the same prophet story. An editor save dispatches a deploy, so the page follows within one deploy, exactly like /prophets/.",
+      "table": "prophets",
+      "route": "/en/prophets/{slug}",
+      "key": "slug",
+      "probe": "name_ar"
+    }
+  ],
+  "excluded": {
+    "/en/faq": "Not published: the build marks the route dynamic (ƒ), so there is no prerendered HTML to publish. It was listed on the English footer pass and failed the deploy twice on 2026-12-14 with `[static-pages] no prerendered html for: /en/faq, /en/contact, /en/spiritual-ai, /en/tawasheeh, /en/prayer-times`. Either the route becomes static or it stays out of this list.",
+    "/en/contact": "Not published: dynamic (ƒ) in the build, same as /en/faq.",
+    "/en/spiritual-ai": "Not published: dynamic (ƒ) in the build, same as /en/faq.",
+    "/en/tawasheeh": "Not published: dynamic (ƒ) in the build, same as /en/faq. /en/tawasheeh/poetry is dynamic for the same reason.",
+    "/en/prayer-times": "Not published: dynamic (ƒ) in the build, same as /en/faq. The Arabic /prayer-times is static and is published.",
+    "/kids/": "Not published: /kids/[slug] is a client component with force-dynamic, so its build output is a shell and its content arrives from an API at runtime. Publishing it would serve an empty page as if it were the story.",
+    "/sections": "Not published: the route reads searchParams and the database (section visibility and display order), so the build marks it dynamic (ƒ) and there is no prerendered HTML to publish.",
+    "/auth/login": "Not published: the route reads searchParams for the next param, so the build marks it dynamic (ƒ) and there is no prerendered HTML. /auth/forgot, /auth/register and /auth/reset are static and can be.",
+    "/quran": "Not published yet: prerendered with a 1h revalidate, so its HTML is expected to change hourly and a published copy would be frozen until the next deploy. Candidate once its revalidate is false.",
+    "/battles": "Not published yet: 15m revalidate, same reason as /quran.",
+    "/conquests": "Not published yet: 15m revalidate, same reason as /quran.",
+    "/videos": "Not published: 5m revalidate, a listing that is meant to move between deploys. Publishing it would freeze new videos out of the page until the next deploy.",
+    "/stories": "Not published: force-dynamic, so there is no prerendered HTML to publish.",
+    "/settings": "Not published: per-visitor settings, dynamic by design."
+  }
+}
