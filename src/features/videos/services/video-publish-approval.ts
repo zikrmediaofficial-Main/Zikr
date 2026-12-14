@@ -506,6 +506,46 @@ export function invalidateApprovalForReplacedMaster(input: {
   };
 }
 
+/**
+ * The patch an administrator's asset replacement writes.
+ *
+ * This is the second of the two admin paths that may withdraw a review: the admin is saying "this file is
+ * not the one that was reviewed", so the row must come out unreviewed until a render produces a verdict for
+ * whatever file it ends up with. The previous master and the previous review stay on the row as evidence,
+ * and the reason the admin gave is recorded beside them - a replacement nobody can explain later is
+ * indistinguishable from a mistake.
+ */
+export function buildMasterReplacementPatch(input: {
+  content: unknown;
+  previousVideoUrl: string | null | undefined;
+  nextVideoUrl: string;
+  reason: string;
+  replacedAt: string;
+}): { videoUrl: string; content: Record<string, unknown> } | null {
+  const next = input.nextVideoUrl.trim();
+  const reason = input.reason.trim();
+  const previous = typeof input.previousVideoUrl === "string" ? input.previousVideoUrl.trim() : "";
+  if (!next || !reason || !Number.isFinite(Date.parse(input.replacedAt))) return null;
+  // Replacing a file with itself is not a replacement, and the caller has to say which asset.
+  if (next === previous) return null;
+  const base = record(input.content) ?? {};
+  const invalidated = invalidateApprovalForReplacedMaster({
+    content: base,
+    previousVideoUrl: previous,
+    nextVideoUrl: next,
+    invalidatedAt: input.replacedAt,
+  }) ?? base;
+  return {
+    videoUrl: next,
+    content: {
+      ...invalidated,
+      approvalStatus: "invalidated",
+      approvalReplacedByAdminAt: input.replacedAt,
+      approvalReplacedByAdminReason: reason,
+    },
+  };
+}
+
 export function inspectVideoQueueItemApproval(input: {
   contentType: string;
   contentId: string | null;

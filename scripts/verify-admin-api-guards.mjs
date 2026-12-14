@@ -135,6 +135,7 @@ const CANONICAL_API_GUARDS = {
   // Both guards must be present: video.manage is the unconditional step-up
   // permission; kids.manage is enforced only when the stored request is Kids.
   "src/app/api/admin/videos/[id]/retry/route.ts POST": ["video.manage", "kids.manage"],
+  "src/app/api/admin/video/requests/[id]/master/route.ts POST": ["video.manage"],
   "src/app/api/admin/videos/[id]/route.ts GET": ["video.manage", "kids.manage"],
   "src/app/api/admin/videos/[id]/route.ts PATCH": ["video.manage", "kids.manage"],
   // video.delete is unconditional; Kids requests additionally require kids.manage.
