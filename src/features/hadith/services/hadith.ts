@@ -1,5 +1,5 @@
 import "server-only";
-import { recordHadithSnapshotFallback } from "./hadith-fallback-health";
+import { recordHadithReadAttempt, recordHadithSnapshotFallback } from "./hadith-fallback-health";
 
 import { cache } from "react";
 
@@ -436,6 +436,7 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
 
   const safeQuery = normalizeArabicSearchText(q).slice(0, 100);
   if (!safeQuery) return [];
+  recordHadithReadAttempt();
   const dbHadiths = await readSupabase<DbHadith[]>(
     `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
   );
@@ -446,7 +447,10 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
   }
 
   const offlineMatches = await searchOfflineHadith(q);
-  if (offlineMatches.length > 0) return offlineMatches;
+  if (offlineMatches.length > 0) {
+    recordHadithSnapshotFallback("search", "database read failed; answered from the bundled snapshot");
+    return offlineMatches;
+  }
 
   const books = await getHadithBooks(locale);
   const seedBooks = books.slice(0, 3);
