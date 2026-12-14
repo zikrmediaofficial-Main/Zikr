@@ -23,6 +23,12 @@ export type ResolvedNarration = {
   sourceUrl: string;
   sourceLabel: string;
   grade?: string | null;
+  /**
+   * The corpus row the text came from. Carried because two things downstream need it: the per-video page
+   * has to name the row to fix when the text is wrong, and a source-level claim on duplicates has to key
+   * on the row rather than on the curated entry's id.
+   */
+  sourceRowId: string;
 };
 
 export type ResolveReaders = {
@@ -62,6 +68,7 @@ export async function resolveCuratedNarration(
         sourceUrl: entry.sourceUrl ?? "",
         sourceLabel: row.ref ? `السنة النبوية — ${row.ref}` : "السنة النبوية",
         grade: row.grade,
+        sourceRowId: ref.id,
       },
     };
   }
@@ -78,6 +85,7 @@ export async function resolveCuratedNarration(
         sourceUrl: `https://quran.com/${ref.surah}/${ref.ayah}`,
         sourceLabel: `القرآن الكريم — سورة ${ref.surah}، الآية ${ref.ayah}`,
         grade: null,
+        sourceRowId: `${ref.surah}:${ref.ayah}`,
       },
     };
   }
@@ -93,6 +101,7 @@ export async function resolveCuratedNarration(
       sourceUrl: row.sourceUrl ?? entry.sourceUrl ?? "https://zikrmediaofficial.dpdns.org/dua",
       sourceLabel: row.sourceLabel ?? "دعاء من مكتبة ذِكر",
       grade: null,
+      sourceRowId: ref.id,
     },
   };
 }

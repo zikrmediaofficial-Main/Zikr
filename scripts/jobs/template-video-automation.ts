@@ -307,6 +307,7 @@ async function narratableCuratedSources(category: VideoSourceCategory | "other")
       sourceUrl: resolved.narration.sourceUrl,
       sourceLabel: resolved.narration.sourceLabel,
       grade: resolved.narration.grade ?? undefined,
+      sourceId: resolved.narration.sourceRowId,
       additionalSources: entry.additionalSources,
     });
   }

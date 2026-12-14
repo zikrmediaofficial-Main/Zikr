@@ -50,3 +50,10 @@ assert.equal(dua.ok, true);
 assert.equal(dua.ok ? dua.narration.sourceLabel : "", "دعاء موثق");
 
 console.log("curated source resolution: reference, missing, empty and dua passed.");
+
+// The corpus row id travels with the text: the per-video page needs it to name the row to fix, and a
+// source-level claim on duplicates has to key on the row rather than on the curated entry's id.
+const withRow = await resolveCuratedNarration({ id: "curated-adhkar-subhanallah", sourceRef: { kind: "hadith", id: "h-1" } }, readers);
+assert.equal(withRow.ok ? withRow.narration.sourceRowId : "", "h-1");
+const ayahRow = await resolveCuratedNarration({ id: "curated-ayah", sourceRef: { kind: "quran", surah: 30, ayah: 17 } }, readers);
+assert.equal(ayahRow.ok ? ayahRow.narration.sourceRowId : "", "30:17", "an ayah identifies itself by surah and number");
