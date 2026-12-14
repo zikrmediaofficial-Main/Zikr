@@ -1,0 +1,32 @@
+{
+  "ar": {
+    "story": "القصة",
+    "stories": "القصة",
+    "miracles": "المعجزة",
+    "biography": "السيرة",
+    "miracle": "المعجزة",
+    "lesson": "الدروس والعبر",
+    "teachings": "الدروس والعبر",
+    "context": "السياق",
+    "legacy": "ملاحظات ومراجع",
+    "death": "الوفاة",
+    "virtues": "الفضائل والمناقب",
+    "weak_reports": "روايات ضعيفة",
+    "contested": "موضع خلاف"
+  },
+  "en": {
+    "story": "Story",
+    "stories": "Story",
+    "miracle": "Miracle",
+    "miracles": "Miracle",
+    "biography": "Life",
+    "lesson": "Lessons",
+    "teachings": "Lessons",
+    "context": "Context",
+    "legacy": "Notes and references",
+    "death": "Death",
+    "virtues": "Virtues",
+    "weak_reports": "Weak reports",
+    "contested": "Contested point"
+  }
+}

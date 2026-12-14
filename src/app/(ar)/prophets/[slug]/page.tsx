@@ -18,6 +18,7 @@ import {
 } from "@/features/prophets/services/prophet-narrative";
 import { pageMetadata } from "@/lib/site";
 import { getRequestLocale } from "@/lib/i18n/server";
+import SECTION_TYPE_LABELS_FILE from "@/features/prophets/section-type-labels.json";
 
 export const revalidate = 3600;
 
@@ -26,37 +27,15 @@ const LEGACY_PROPHET_SLUG_REDIRECTS: Record<string, string> = {
   zakariyya: "zakariya",
 };
 
-const SECTION_TYPE_LABELS: Record<string, string> = {
-  story: "القصة",
-  stories: "القصة",
-  miracles: "المعجزة",
-  biography: "السيرة",
-  miracle: "المعجزة",
-  lesson: "الدروس والعبر",
-  teachings: "الدروس والعبر",
-  context: "السياق",
-  legacy: "ملاحظات ومراجع",
-  death: "الوفاة",
-  virtues: "الفضائل والمناقب",
-  weak_reports: "روايات ضعيفة",
-  contested: "موضع خلاف",
-};
-
-const SECTION_TYPE_LABELS_EN: Record<string, string> = {
-  story: "Story",
-  stories: "Story",
-  miracle: "Miracle",
-  miracles: "Miracle",
-  biography: "Life",
-  lesson: "Lessons",
-  teachings: "Lessons",
-  context: "Context",
-  legacy: "Notes and references",
-  death: "Death",
-  virtues: "Virtues",
-  weak_reports: "Weak reports",
-  contested: "Contested point",
-};
+// The section-type labels live in one JSON file so a build check can read the same
+// source of truth as this page and fail when a type in the corpus has no label. A map
+// kept only in this file proved nothing: the chip fell back to the raw section_type
+// ("biography") and no check could see it.
+// Typed as Record<string, string> on purpose: the JSON import gives literal keys, and
+// indexing a literal-keyed object with a runtime string is a type error. The check script
+// is what guarantees the runtime key exists.
+const SECTION_TYPE_LABELS: Record<string, string> = SECTION_TYPE_LABELS_FILE.ar;
+const SECTION_TYPE_LABELS_EN: Record<string, string> = SECTION_TYPE_LABELS_FILE.en;
 
 export async function generateStaticParams() {
   const prophets = await getProphets();
@@ -205,6 +184,12 @@ export default async function ProphetDetailPage({
               <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/60">
                 {t(isEnglish ? "en" : "ar", "prophets.page.content-is-shown-as-stored-in-the-publishe")}
               </p>
+              {isEnglish && (
+                <p className="mt-1 text-sm leading-7 text-brand-emeraldDeep/60">
+                  The source texts below are quoted in their original Arabic; the section
+                  headings are ours.
+                </p>
+              )}
             </div>
 
             {prophet.sections.map((section, index) => (
@@ -226,7 +211,7 @@ export default async function ProphetDetailPage({
                       {section.sectionType &&
                         SECTION_TYPE_LABELS[section.sectionType] && (
                           <span className="rounded-full border border-brand-gold/15 px-2 py-0.5 text-xs text-brand-gold/55">
-                            {isEnglish ? SECTION_TYPE_LABELS_EN[section.sectionType] ?? section.sectionType : SECTION_TYPE_LABELS[section.sectionType]}
+                            {isEnglish ? SECTION_TYPE_LABELS_EN[section.sectionType] : SECTION_TYPE_LABELS[section.sectionType]}
                           </span>
                         )}
                     </div>
