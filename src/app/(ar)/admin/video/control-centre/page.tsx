@@ -7,7 +7,7 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
-import { loadControlCentre, type Section } from "@/features/admin/video-control/control-centre";
+import { loadControlCentre, switchLabelAr, type Section } from "@/features/admin/video-control/control-centre";
 
 export const dynamic = "force-dynamic";
 
@@ -37,14 +37,8 @@ function Unavailable({ section, titleAr }: { section: Extract<Section<unknown>, 
   );
 }
 
-function switchValue(value: boolean | number | null): string {
-  if (value === true) return "مفعّل";
-  if (value === false) return "متوقف";
-  if (typeof value === "number") return String(value);
-  // A row that is not there is not the same as a row that could not be read: the section reports unreadable
-  // when the read fails, so a null value here means the setting has never been written.
-  return "غير مضبوط";
-}
+// The label comes from the module so it can be asserted: a switch that renders "off" while it is on is the
+// most dangerous thing this screen could show.
 
 export default async function AdminVideoControlCentrePage() {
   await requireAdminPermission("video.manage");
@@ -130,7 +124,17 @@ export default async function AdminVideoControlCentrePage() {
             {snapshot.switches.value.map((item) => (
               <div key={item.key} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
                 <p className="text-xs text-ink-faint">{item.labelAr}</p>
-                <p className="mt-1 text-lg font-bold text-brand-cream/85">{switchValue(item.value)}</p>
+                <p
+                  className={`mt-2 inline-block rounded-xl border px-3 py-1 text-2xl font-bold ${
+                    item.value === true
+                      ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200"
+                      : item.value === false
+                        ? "border-red-400/40 bg-red-400/10 text-red-200"
+                        : "border-brand-gold/25 bg-black/20 text-brand-cream/80"
+                  }`}
+                >
+                  {switchLabelAr(item.value)}
+                </p>
                 <p className="mt-2 text-[11px] text-brand-cream/50">آخر تغيير: {item.lastChangeAr}</p>
                 <p className="mt-1 text-[11px] text-ink-faint" dir="ltr">
                   {item.sourceAr}

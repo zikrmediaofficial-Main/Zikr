@@ -58,6 +58,18 @@ export type ControlCentre = {
   schedulerNoteAr: string;
 };
 
+/**
+ * What a switch says on the screen. Extracted and tested because a control that shows "off" while it is on is
+ * the most dangerous thing a control centre can render: the owner presses it to turn publishing on and turns
+ * it off. The mapping is asserted for a known true, a known false and a missing row.
+ */
+export function switchLabelAr(value: boolean | number | null): string {
+  if (value === true) return "مفعّل";
+  if (value === false) return "مغلق";
+  if (typeof value === "number") return String(value);
+  return "غير مضبوط";
+}
+
 const WEEKDAYS_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 
 function clockLabel(minuteOfDay: number): string {
