@@ -96,6 +96,7 @@ import { assertCloudinaryVideoUrl } from "../../src/features/videos/services/vid
 import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVideoCaptionTrack, VIDEO_AUDIO_POLICY_VERSION } from "../../src/features/videos/services/video-audio-policy";
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
 import { pickUnusedReminder } from "../../src/features/videos/services/reminder-pool";
+import { checkNarrationText } from "../../src/features/videos/services/narration-source";
 import {
   createQaSnapshot,
   isVideoMediaFactsValid,
@@ -1768,6 +1769,9 @@ export async function seedAutomatedVideoRequests(
   const day = resolveSeriesDayIndex(now, quotaWindow.dayIndex);
   const fridayProgramEnabled = seriesProgramEnabled && isCairoFriday(now);
   let created = seriesProgramEnabled ? 0 : await seedWeeklyLaylEpisodeRequest(now);
+  // Rows refused because the text is a note about the video rather than content for it. Counted and
+  // printed so a silent pool of briefs shows up as a number instead of as nothing being made.
+  let refusedAsBrief = 0;
   if (!seriesProgramEnabled) created += await seedWeeklyHadyEpisodeRequest(now);
 
   // Daily quota keys and inventory are scoped to the resolved Cairo local day so UTC
@@ -2127,6 +2131,14 @@ export async function seedAutomatedVideoRequests(
 
     const content = payload.content as Record<string, unknown>;
     const text = typeof content.textAr === "string" ? content.textAr : "";
+    // Eleven published adhkar videos narrated a production brief because the source's text field held a
+    // description of the video. No branch may narrate a note, so the check sits here, before a row exists.
+    const narrationVerdict = checkNarrationText(text);
+    if (narrationVerdict.brief) {
+      refusedAsBrief += 1;
+      console.warn(`[template-video] Refusing ${key}: ${narrationVerdict.reasonAr}`);
+      continue;
+    }
     if (!templateCatalog.candidates.length) {
       throw new Error("No active Template Studio catalogue was loaded; refusing to seed a daily automated request.");
     }
@@ -2171,6 +2183,11 @@ export async function seedAutomatedVideoRequests(
     }
   }
 
+  if (refusedAsBrief > 0) {
+    console.warn(
+      `[template-video] ${refusedAsBrief} source(s) refused because their text describes the video instead of being its content. Those slots were left empty on purpose: narrating a note is worse than a quiet slot.`,
+    );
+  }
   return created;
 }
 export function contentText(request: GeneratedRequest) {
