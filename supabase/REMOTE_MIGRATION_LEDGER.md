@@ -718,3 +718,17 @@ Only `public.quran_ayahs` has a mapped column. Every other table is strip-only *
 by decision**, and that is known debt: `hadiths`, `duas`, `prophets` and `articles` each need a mapped
 column before the same class of word is searchable there. The end state that removes the double scan is
 20261216120000's both-folds-in-one-column rebuild, which is still not applied.
+
+## Two rows written after the fact, 2026-12-14
+
+Both migrations landed. Neither is recorded here as a fix that worked, because the product does not show
+one of them working, and the ledger's job is to say what is true rather than what was intended.
+
+| Version | What landed | What it did not do |
+|---|---|---|
+| `20261214153000_search_public_content_reads_mapped_fold.sql` | Applied through the apply workflow, http 201, guards passed, recorded in the same transaction. `search_public_content` now matches `searchable_normalized` OR `searchable_normalized_mapped` on the Quran branch and ranks by `greatest()` of the two scores. The `SET statement_timeout TO '20s'` that production already carried is preserved in the file and the guard fails without it. | It did not lift `q=الصلاة` off zero ayahs. The function itself returns six ayah rows for that query when called directly (`fn_ayah_rows` 6, run 49298399635), and the built tsquery matches 62 mapped rows - but the reader's ayah results never come from this function. `src/features/search/services/search.ts` builds the ayah section from `searchLocalQuran`, which queries `/rest/v1/quran_ayahs?searchable_normalized=fts.<tsquery>` - the strip column only, lines 313 and 320 of `src/features/quran/services/quran-server.ts`. The RPC's quran rows are displayed as surah links. So the fix is correct in the database and invisible in the product, and the reader-facing defect lives one layer up. |
+| `20261216140000_search_vector_repair_log.sql` | Applied through the same workflow, http 201. `public.search_vector_repair_log` exists with RLS on and `anon`/`authenticated` revoked. | Nothing to report against it, except the thing that made it worth recording: the table already held **27 rows** when the migration ran. The vector lane had been writing production data into a table the repository could not explain, for as long as the batched repair has been running. That is the same drift as the two above, one layer down: a working mechanism whose record was missing. |
+
+The lesson worth keeping from this pair, and the reason both rows read the way they do: a migration can be
+correct, applied, recorded and verified in the database and still change nothing a reader sees, because the
+reader is served by something else. The measurement that matters is the one taken where the reader is.
