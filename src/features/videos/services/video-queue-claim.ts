@@ -75,6 +75,27 @@ export function buildStaleVideoRequestRecoveryFilter(
  * the render was thrown away and the log blamed another worker. Whatever the row holds when it is claimed is
  * what the lease carries.
  */
+/**
+ * Does this write replace the master without saying anything about the file it replaces it with?
+ *
+ * The completion path rebuilds the review for the file it is writing, so its patches carry content and this
+ * answers no. The duplicate-cancel write used to move video_url to the duplicate render and send no content
+ * at all, leaving the row naming one file and holding a review of another. Publication is refused for that
+ * row today because it is cancelled, which is exactly the kind of accident that stops being harmless later.
+ */
+export function masterWriteNeedsContent(input: {
+  nextVideoUrl: string | null | undefined;
+  currentVideoUrl: string | null | undefined;
+  patchHasContent: boolean;
+}): boolean {
+  const next = typeof input.nextVideoUrl === "string" ? input.nextVideoUrl.trim() : "";
+  const current = typeof input.currentVideoUrl === "string" ? input.currentVideoUrl.trim() : "";
+  // Writing null clears the master; there is nothing for a review to describe.
+  if (!next) return false;
+  if (input.patchHasContent) return false;
+  return next !== current;
+}
+
 export function initialLeaseVideoUrl(row: { video_url?: string | null } | null | undefined): string | null {
   const url = typeof row?.video_url === "string" ? row.video_url.trim() : "";
   return url || null;

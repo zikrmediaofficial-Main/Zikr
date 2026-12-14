@@ -55,6 +55,7 @@ import {
   buildContentPublishQueueRecoveryFilter,
   buildProcessingVideoRequestLeaseFilter,
   initialLeaseVideoUrl,
+  masterWriteNeedsContent,
   buildUnpublishedVideoCatalogUpdateFilter,
   buildStaleVideoRequestRecoveryFilter,
   buildVideoRequestClaimFilter,
@@ -5297,6 +5298,20 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     let leaseUpdatedAt = claimUpdatedAt;
     let leaseVideoUrl: string | null = claimVideoUrl;
     const patchProcessingRequestWithLease = createSerializedLeaseMutation(async (patch: Record<string, unknown>) => {
+      // A write that replaces the master must carry the content that describes it. Two fields drifting
+      // apart is how a row ends up naming a file while its review describes another, and the publish gate
+      // then refuses a file nobody reviewed while the record looks reviewed.
+      if (masterWriteNeedsContent({
+        nextVideoUrl: typeof patch.video_url === "string" ? patch.video_url : null,
+        currentVideoUrl: leaseVideoUrl,
+        patchHasContent: Object.prototype.hasOwnProperty.call(patch, "content"),
+      })) {
+        throw new Error(
+          `Refusing to write a new master for ${request.id} without the content built for it: ` +
+          `video_url would become ${String(patch.video_url)} while the stored review still describes ` +
+          `${leaseVideoUrl ?? "nothing"}. Send the content in the same patch.`,
+        );
+      }
       const leaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, leaseUpdatedAt, leaseVideoUrl);
       if (!leaseFilter) {
         throw new VideoRequestLeaseLostError(
@@ -5551,6 +5566,9 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
         await patchProcessingRequestWithLease({
           status: "cancelled",
           video_url: rendered.videoUrl,
+          // The row is about to point at a different file, so it carries the verdict built for that file.
+          // Without this the row kept a review of the old master while its URL named the new one.
+          content: request.content,
           scene: rendered.scene,
           render_duration_ms: rendered.renderDurationMs,
           generation_attempts: attempts,

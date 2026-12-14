@@ -12,6 +12,7 @@ import {
   buildVideoSocialQueueRecoveryClaimFilter,
   buildVideoSocialQueueRecoveryLeaseFilter,
   initialLeaseVideoUrl,
+  masterWriteNeedsContent,
 } from "../../src/features/videos/services/video-queue-claim";
 import {
   createSerializedLeaseMutation,
@@ -209,6 +210,49 @@ test("a claim starts its lease from the master the row already holds", () => {
   const reRenderLease = buildProcessingVideoRequestLeaseFilter("request-7", updatedAt, initialLeaseVideoUrl({ video_url: generatedVideoUrl }));
   assert.ok(reRenderLease?.includes("video_url=eq." + encodeURIComponent(generatedVideoUrl)), "the lease pins the row's own master");
   assert.ok(!reRenderLease?.includes("is.null"), "and never assumes the row is empty");
+});
+
+test("a write that replaces the master must carry the content that describes it", () => {
+  const otherUrl = "https://res.cloudinary.com/example/video/upload/v2/auto-request-4-b.mp4";
+  // The duplicate-cancel shape: video_url moves to a new file and no content is sent. Before this rule the
+  // row ended up naming the new file while its stored content still carried a review of the old one.
+  assert.equal(
+    masterWriteNeedsContent({ nextVideoUrl: otherUrl, currentVideoUrl: generatedVideoUrl, patchHasContent: false }),
+    true,
+    "a new master without content is refused",
+  );
+  assert.equal(
+    masterWriteNeedsContent({ nextVideoUrl: generatedVideoUrl, currentVideoUrl: generatedVideoUrl, patchHasContent: false }),
+    false,
+    "writing the same master again is not a replacement",
+  );
+  assert.equal(
+    masterWriteNeedsContent({ nextVideoUrl: otherUrl, currentVideoUrl: generatedVideoUrl, patchHasContent: true }),
+    false,
+    "the completion path sends the verdict it just built, so it passes",
+  );
+  assert.equal(
+    masterWriteNeedsContent({ nextVideoUrl: null, currentVideoUrl: generatedVideoUrl, patchHasContent: false }),
+    false,
+    "clearing the master has nothing for a review to describe",
+  );
+  assert.equal(
+    masterWriteNeedsContent({ nextVideoUrl: otherUrl, currentVideoUrl: null, patchHasContent: false }),
+    true,
+    "a first master written without content is the same defect",
+  );
+});
+
+test("the duplicate-cancel write sends its content", () => {
+  // The wiring, not just the rule: the worker's cancel-duplicate patch must carry content, or the rule above
+  // would throw at render time instead of the row staying consistent.
+  const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+  const cancel = worker.slice(worker.indexOf('error_message: "Duplicate generated content; publication skipped"') - 900);
+  assert.match(
+    cancel,
+    /status: "cancelled",[\s\S]{0,400}content: request\.content/,
+    "the cancel-duplicate patch sends the content built for the URL it writes",
+  );
 });
 
 test("pending social queue handoffs can be claimed immediately by exact row version", () => {
