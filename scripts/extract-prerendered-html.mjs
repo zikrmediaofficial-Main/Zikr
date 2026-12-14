@@ -25,6 +25,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { createActionGuard } from "./lib/server-action-guard.mjs";
 
 const ROOT = process.argv.includes("--root")
   ? process.argv[process.argv.indexOf("--root") + 1]
@@ -94,7 +95,18 @@ const assetsBefore = existsSync(assetsRoot)
     )
   : 0;
 
+// Same rule as the allowlist publisher, and it has to live in both: this one publishes every
+// timeless prerendered page, so the pages nobody listed are exactly the ones it would hand the
+// asset layer with their actions already dead. See scripts/lib/server-action-guard.mjs.
+const guardMode = (() => {
+  const index = process.argv.indexOf("--guard");
+  const value = index >= 0 ? process.argv[index + 1] : "enforce";
+  return value === "report" ? "report" : "enforce";
+})();
+const guard = createActionGuard(process.cwd());
+
 const written = [];
+const refusedAction = [];
 const skipped = [];
 const failed = [];
 const timed = [];
@@ -171,6 +183,15 @@ for (const entry of entries) {
     else unknown.push({ routePath: entry.routePath, keys: Object.keys(parsed) });
     continue;
   }
+  const verdict = guard.check(entry.routePath === "/" ? "/" : `/${routeKey}`);
+  if (!verdict.publishable) {
+    refusedAction.push({
+      route: entry.routePath,
+      reason: verdict.reason,
+      via: verdict.via ?? null,
+    });
+    if (guardMode === "enforce") continue;
+  }
   for (const target of targetsFor(entry.routePath)) {
     const destination = join(assetsRoot, target);
     if (existsSync(destination)) {
@@ -196,6 +217,9 @@ console.log(
       skippedTimed: timed.length,
       skippedTimedSample: timed.slice(0, 10),
       skippedUnknownRevalidate: unknown.length,
+      guardMode,
+      refusedServerActionPages: refusedAction.length,
+      refusedServerActionSample: refusedAction.slice(0, 20),
       manifestFrom: manifest.from,
       manifestError: manifest.error ?? null,
       timelessRoutes: manifest.timeless.size,

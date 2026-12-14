@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { NAV_AUTH_RESOLUTION_BOUND_MS, type NavAuthResolution } from "./nav-auth-view";
 
@@ -29,9 +29,23 @@ type AuthState = {
    * visitor. The two are kept apart so the log can name which one happened.
    */
   resolution: NavAuthResolution;
+  /**
+   * Ends the session through the API route and drops the local view of it.
+   *
+   * Signing out used to be a Server Action, which posts to the page's own URL, and a page
+   * served from the asset layer answers that POST with 405: on 2026-12-14 nobody could sign
+   * out from any of the 68 asset-served routes. An API route is an address the Worker always
+   * answers, and the header and the drawer both call it here so they cannot drift apart.
+   */
+  signOut: () => Promise<void>;
 };
 
-const AuthStateContext = createContext<AuthState>({ user: undefined, isAdmin: false, resolution: "pending" });
+const AuthStateContext = createContext<AuthState>({
+  user: undefined,
+  isAdmin: false,
+  resolution: "pending",
+  signOut: async () => {},
+});
 
 /**
  * One session read for the whole header and drawer.
@@ -193,7 +207,22 @@ export function AuthStateProvider({
     };
   }, []);
 
-  const value = useMemo(() => ({ user, isAdmin, resolution }), [user, isAdmin, resolution]);
+  const signOut = useCallback(async () => {
+    try {
+      await fetch("/api/auth/signout", { method: "POST", credentials: "same-origin" });
+    } finally {
+      // The cookies are gone either way: leaving the header showing an account the server no
+      // longer has would be the same broken control in a different shape.
+      setUser(null);
+      setIsAdmin(false);
+      setResolution("signed-out");
+    }
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, isAdmin, resolution, signOut }),
+    [user, isAdmin, resolution, signOut],
+  );
 
   return <AuthStateContext.Provider value={value}>{children}</AuthStateContext.Provider>;
 }
