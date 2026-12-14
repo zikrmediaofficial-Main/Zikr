@@ -96,7 +96,7 @@ const PREFETCH =
   /(?:<Link[^>]*\sprefetch(?=[\s>])|<Link[^>]*\sprefetch=\{(?!false\})[^}]*\}|router\.prefetch\s*\()/;
 /** A visibility gate around a timer. */
 const VISIBILITY = /document\.(?:visibilityState|hidden)|visibilitychange|useDocumentVisibility|resource-gate:\s*visible\b/i;
-const BOUND = /\.(limit|range|single|maybeSingle|csv)\s*\(|count:\s*["']exact["']|head:\s*true|\.eq\(\s*["']id["']/;
+const BOUND = /\.(limit|range|single|maybeSingle|csv|in)\s*\(|count:\s*["']exact["']|head:\s*true|\.eq\(\s*["']id["']/;
 const EXEMPT = /resource-gate:\s*(bounded|batched|allowed)\b/i;
 /** A whole-line comment, in the three shapes this repository writes: //, /* and a leading *. */
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
@@ -107,13 +107,34 @@ function git(args, cwd) {
 
 /** Added lines from the diff against `base`, as {file, line, text}. */
 export function addedLines(cwd, base) {
+  const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+  const headSha = git(["rev-parse", "HEAD"], cwd).trim();
   let range = `${base}...HEAD`;
+  let baseSha = "";
+  let note = "";
   try {
-    git(["rev-parse", "--verify", base], cwd);
+    baseSha = git(["rev-parse", "--verify", base], cwd).trim();
   } catch {
-    range = "HEAD~1";
+    baseSha = "";
   }
-  const diff = git(["diff", "--unified=0", "--no-color", range], cwd);
+  if (!baseSha) {
+    range = "HEAD~1..HEAD";
+    note = `base ${base} does not resolve; using HEAD~1`;
+  } else if (baseSha === headSha) {
+    // A push to main hands this gate origin/main, and by the time the job runs the checkout has
+    // already moved that ref to the pushed commit. The range would be empty, and an empty range
+    // reports exactly what a clean scan reports: "no finding". The push means "the commit before
+    // this one", so that is what gets read.
+    range = "HEAD~1..HEAD";
+    note = `base ${base} is HEAD; using HEAD~1`;
+  }
+  let diff;
+  try {
+    diff = git(["diff", "--unified=0", "--no-color", range], cwd);
+  } catch {
+    diff = git(["diff", "--unified=0", "--no-color", `${EMPTY_TREE}..HEAD`], cwd);
+    note = `${note ? note + "; " : ""}no usable parent; reading the whole tree`;
+  }
   const out = [];
   let file = null;
   let lineNo = 0;
@@ -136,7 +157,12 @@ export function addedLines(cwd, base) {
       lineNo += 1;
     }
   }
-  return out.filter((l) => SOURCE_FILE.test(l.file) && !SKIP.some((re) => re.test(l.file)));
+  const added = out.filter((l) => SOURCE_FILE.test(l.file) && !SKIP.some((re) => re.test(l.file)));
+  const files = new Set(added.map((l) => l.file));
+  console.log(
+    `resource-gate: base ${base}${baseSha ? " (" + baseSha.slice(0, 8) + ")" : ""} -> HEAD (${headSha.slice(0, 8)}): ${added.length} added line(s) in ${files.size} file(s)${note ? " | " + note : ""}`,
+  );
+  return added;
 }
 
 /** The block of source a finding sits in: the file, from the line, a little forward and back. */
@@ -653,6 +679,22 @@ function runBundle(cwd, buildDir, startupMs) {
   return findings;
 }
 
+/**
+ * What the run actually read. A gate that prints only "no finding" says the same thing when it
+ * read nothing, and on 2026-12-14 that is how a push to main passed while scanning an empty
+ * diff. These two lines make a green run a claim that can be checked.
+ */
+const DB_CALL = /\.from\s*\(|supabaseServerAdminRequest\s*\(|supabaseServerAnonRequest\s*\(|supabasePublicFetch\s*\(|\.rpc\s*\(|fetch\s*\(/;
+const BUILDER = /\.from\s*\(|\.select\s*\(/;
+
+function reportScope(added) {
+  const dbLines = added.filter((l) => DB_CALL.test(l.text));
+  const builderLines = added.filter((l) => BUILDER.test(l.text));
+  console.log(
+    `resource-gate: read ${added.length} added line(s); ${dbLines.length} mention a database call, ${builderLines.length} use the .from()/.select() builder these rules parse`,
+  );
+}
+
 function report(findings, label) {
   const summary = process.env.GITHUB_STEP_SUMMARY;
   const lines = findings.length
@@ -682,6 +724,7 @@ if (isMain) {
   const base = process.env.RESOURCE_GATE_BASE ?? "origin/main";
   if (mode === "code") {
     const added = addedLines(cwd, base);
+    reportScope(added);
     report([...codeFindings(cwd, added), ...routeFindings(cwd, added, base)], "code and route");
   }
   else if (mode === "deps") report([...(await runDeps(cwd, base)), ...dependencyScopeFindings(cwd)], "deps");
@@ -690,6 +733,7 @@ if (isMain) {
     report(runBundle(cwd, arg ?? ".open-next", startup), "bundle");
   } else if (mode === "all") {
     const added = addedLines(cwd, base);
+    reportScope(added);
     const findings = [
       ...codeFindings(cwd, added),
       ...routeFindings(cwd, added, base),
