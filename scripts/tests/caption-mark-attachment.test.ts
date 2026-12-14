@@ -54,6 +54,10 @@ assert.ok(
   !/assSource: await readFile\(assPath, "utf8"\)[\s\S]{0,400}?caption-mark/.test(videoWorkerSource),
   "the mark probe must not measure the request's own style",
 );
+assert.ok(
+  !/reference\.text === PROBE_ARABIC_TEXT[\s\S]{0,80}?\? probe/.test(videoWorkerSource),
+  "no mark reference reuses the glyph probe: that frame carries the request's own caption style",
+);
 
 const fixtureDir = path.join(process.cwd(), "scripts", "tests", "fixtures", "caption-marks");
 
