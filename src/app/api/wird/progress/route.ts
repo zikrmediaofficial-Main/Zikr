@@ -1,3 +1,4 @@
+// resource-gate: cost requests=2 bytes=4000
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import {

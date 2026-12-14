@@ -1,3 +1,4 @@
+// resource-gate: cost requests=2 bytes=200
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
