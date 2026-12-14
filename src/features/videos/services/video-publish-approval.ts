@@ -480,9 +480,13 @@ export function invalidateApprovalForReplacedMaster(input: {
   if (!content) return content;
   const previous = typeof input.previousVideoUrl === "string" ? input.previousVideoUrl.trim() : "";
   const next = typeof input.nextVideoUrl === "string" ? input.nextVideoUrl.trim() : "";
-  // Same file, or no previous master: nothing to invalidate. A first render has no older file that a review
-  // could describe, so there is nothing to lose.
-  if (!previous || !next || previous === next) return content;
+  // No previous master, or the same file: nothing to invalidate. A first render has no older file that a
+  // review could describe, so there is nothing to lose.
+  //
+  // `next` may be empty. An admin retry is exactly that case: the reviewed file is being withdrawn before a
+  // replacement exists, and the row must come out unreviewed rather than keep a verdict about a file that is
+  // about to be replaced.
+  if (!previous || previous === next) return content;
   if (!content.qualityReview && !content.approvalStatus) return content;
 
   const previousReview = record(content.qualityReview);
@@ -494,7 +498,9 @@ export function invalidateApprovalForReplacedMaster(input: {
     approvalStatus: "invalidated",
     approvalInvalidatedAt: input.invalidatedAt,
     approvalInvalidatedReason: "استُبدل ملف الفيديو بعد المراجعة، فالمراجعة السابقة تصف ملفًا آخر ولا تصلح للنشر.",
-    approvalInvalidatedMasterUrl: next,
+    // Null when the replacement does not exist yet, which is the admin-retry case: the record still names
+    // the file whose review was withdrawn.
+    approvalInvalidatedMasterUrl: next || null,
     approvalInvalidatedPreviousMasterUrl: previous || null,
     approvalInvalidatedPreviousReview: previousReview ?? null,
   };

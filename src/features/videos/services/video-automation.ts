@@ -3,6 +3,7 @@ import { fitTitle, pickTitleHook, resolveSeoTerms } from './video-seo';
 import { getServerEnv } from '@/lib/env';
 import { getYouTubeUploadRefreshToken } from '@/features/social/services/youtube-oauth-credentials';
 import { assertCloudinaryVideoUrl } from '@/features/videos/services/video-media-url';
+import { invalidateApprovalForReplacedMaster } from '@/features/videos/services/video-publish-approval';
 import {
   getFacebookPageCredentials,
   setFacebookReelsNextAllowedAt,
@@ -277,12 +278,12 @@ export async function updateVideoRequestStatus(
     let expectedRowUpdatedAt: string | null = null;
     if (status === 'pending') {
       const existingContentRows = await supabaseServerAdminRequest<unknown>(
-        '/rest/v1/video_generation_requests?id=eq.' + encodeURIComponent(videoId) + '&select=content,status,updated_at&limit=1',
+        '/rest/v1/video_generation_requests?id=eq.' + encodeURIComponent(videoId) + '&select=content,status,updated_at,video_url&limit=1',
       );
       if (!Array.isArray(existingContentRows)) {
         throw new Error("Video retry preflight query returned an invalid row set.");
       }
-      const existingRow = existingContentRows[0] as { content: unknown; status: string; updated_at: string } | undefined;
+      const existingRow = existingContentRows[0] as { content: unknown; status: string; updated_at: string; video_url?: string | null } | undefined;
       if (!existingRow || (expectedStatus && existingRow.status !== expectedStatus)) return false;
       if (
         typeof existingRow.updated_at !== "string" ||
@@ -293,7 +294,22 @@ export async function updateVideoRequestStatus(
       const existing = existingRow.content;
       const content = existing && typeof existing === 'object' && !Array.isArray(existing)
         ? existing as Record<string, unknown> : {};
-      body.content = { ...content, approvalStatus: 'awaiting_human_review', approvalReviewedAt: null, qualityReview: null };
+      // An admin retry withdraws the review of the file that is on the row. The row keeps the previous master
+      // and the previous review as evidence of what was thrown away - before this it overwrote both, so
+      // afterwards nobody could tell which file had been reviewed.
+      const invalidated = invalidateApprovalForReplacedMaster({
+        content,
+        previousVideoUrl: existingRow.video_url ?? null,
+        nextVideoUrl: null,
+        invalidatedAt: new Date().toISOString(),
+      });
+      body.content = {
+        ...(invalidated ?? content),
+        // awaiting_human_review stays the status: the admin list and the delete route filter on it.
+        approvalStatus: 'awaiting_human_review',
+        approvalReviewedAt: null,
+        qualityReview: null,
+      };
       body.error_message = null;
       body.error_details = null;
       body.youtube_id = null;

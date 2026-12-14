@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   inspectVideoQueueItemApproval,
   invalidateApprovalForReplacedMaster,
@@ -88,5 +89,31 @@ const first = invalidateApprovalForReplacedMaster({
   invalidatedAt: "2026-12-14T00:09:04.159Z",
 });
 assert.equal(first?.qualityReview, ALL_CHECKS, "a first render inherits nothing and loses nothing");
+
+// The admin-retry shape: the reviewed file is withdrawn before any replacement exists. The row comes out
+// unreviewed and keeps the previous master and previous review as evidence of what was thrown away.
+const adminRetry = invalidateApprovalForReplacedMaster({
+  content: reviewed.content,
+  previousVideoUrl: FILE_A,
+  nextVideoUrl: null,
+  invalidatedAt: "2026-12-14T05:30:00.000Z",
+});
+assert.equal(adminRetry?.qualityReview, null, "an admin retry withdraws the review of the file on the row");
+assert.equal(adminRetry?.approvalStatus, "invalidated");
+assert.equal(adminRetry?.approvalInvalidatedPreviousMasterUrl, FILE_A, "the file whose review was withdrawn is recorded");
+assert.equal(adminRetry?.approvalInvalidatedMasterUrl, null, "and there is no replacement to name yet");
+assert.deepEqual(
+  adminRetry?.approvalInvalidatedPreviousReview,
+  ALL_CHECKS,
+  "the review itself is kept as evidence rather than overwritten",
+);
+
+// The retry route keeps the status string the admin list and the delete route filter on.
+const retryRoute = readFileSync("src/features/videos/services/video-automation.ts", "utf8");
+assert.match(
+  retryRoute,
+  /invalidateApprovalForReplacedMaster\(\{[\s\S]{0,400}approvalStatus: 'awaiting_human_review'/,
+  "the retry path records the invalidation and still lands on awaiting_human_review",
+);
 
 console.log("video re-render: a replaced master invalidates the review, and the row is no longer eligible.");
