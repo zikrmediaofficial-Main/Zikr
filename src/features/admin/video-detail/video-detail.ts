@@ -102,8 +102,21 @@ export async function loadVideoDetail(id: string): Promise<VideoDetailResult> {
     .eq("id", id)
     .maybeSingle();
   if (error) return { ok: false, reasonAr: `تعذر قراءة الفيديو: ${error.message}` };
-  if (!data) return { ok: false, reasonAr: "لا يوجد فيديو بهذا المعرّف." };
-  const row = data as VideoRow;
+  let resolved = data as VideoRow | null;
+  if (!resolved) {
+    // The generation request's id is not the video's, and the requests list only has the first. Rather than
+    // a dead link, an id that is not a video is looked up as the request that made one - and a failure of
+    // that lookup is reported, not treated as "no video".
+    const byRequest = await supabase
+      .from("videos")
+      .select("id,title,slug,published,created_at,youtube_id,metadata")
+      .eq("metadata->>videoGenerationRequestId", id)
+      .maybeSingle();
+    if (byRequest.error) return { ok: false, reasonAr: `تعذر قراءة الفيديو: ${byRequest.error.message}` };
+    resolved = (byRequest.data as VideoRow | null) ?? null;
+  }
+  if (!resolved) return { ok: false, reasonAr: "لا يوجد فيديو بهذا المعرّف، ولا طلب توليد يقابله." };
+  const row = resolved;
   const metadata = row.metadata ?? null;
 
   const legacyMessage = typeof metadata?.errorMessage === "string" ? metadata.errorMessage : null;
