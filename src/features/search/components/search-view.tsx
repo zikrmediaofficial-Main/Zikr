@@ -157,8 +157,8 @@ export function SearchView({
             {snapshot.used ? (
               <span className="block text-xs font-normal text-brand-cream/55">
                 {isEnglish
-                  ? `The index is not answering right now, so these results come from a saved copy of ${snapshot.rows ?? "a few thousand"} hadiths and may be incomplete.`
-                  : `الفهرس لا يستجيب الآن، فهذه النتائج من نسخة محفوظة تضم ${snapshot.rows ?? "بضعة آلاف"} حديث وقد تكون ناقصة.`}
+                  ? `These results come from a saved copy of ${snapshot.rows ?? "a few thousand"} hadiths; the full index is not answering.`
+                  : `هذه النتائج من نسخة محفوظة تضم ${snapshot.rows ?? "بضعة آلاف"} حديث، والفهرس الكامل لا يستجيب الآن.`}
               </span>
             ) : null}
           </p>
