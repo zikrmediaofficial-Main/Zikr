@@ -4,6 +4,8 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
+import { hookFramePoster } from "@/features/videos/services/video-media-url";
+import { isYoutubeVideoUnavailable } from "@/features/videos/data/unavailable-youtube-ids";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -269,13 +271,21 @@ export default async function VideosPage() {
 
         {videos.length ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {videos.map((video) => (
-              <Link href={"/videos/" + video.slug} key={video.id} className="block h-full">
+            {videos.map((video) => {
+              // A card for a deleted video is a tap that lands on a 404. It says so instead of
+              // offering a black thumbnail and a watch button, and it is not a link.
+              const removed = isYoutubeVideoUnavailable(video.youtubeId);
+              const card = (
                 <Card className="h-full overflow-hidden transition hover:border-brand-gold/40">
                   <div className="relative aspect-video bg-black/40">
-                    {video.thumbnailUrl ? (
+                    {removed ? (
+                      <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+                        <span className="on-dark text-sm font-semibold text-brand-gold">{t(locale, "videos.page.no-longer-available-on-youtube")}</span>
+                        <span className="on-dark text-xs leading-5 text-brand-cream/60">{t(locale, "videos.page.this-video-was-removed-from-youtube")}</span>
+                      </div>
+                    ) : video.thumbnailUrl ? (
                       <Image
-                        src={video.thumbnailUrl}
+                        src={hookFramePoster(video.thumbnailUrl) ?? video.thumbnailUrl}
                         alt={video.title}
                         fill
                         unoptimized
@@ -285,7 +295,9 @@ export default async function VideosPage() {
                     ) : (
                       <div className="flex h-full items-center justify-center text-4xl text-brand-gold/40">▶</div>
                     )}
-                    <span className="on-dark media-badge-scrim absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs text-brand-gold">{t(locale, "videos.page.on-zikr")}</span>
+                    {removed ? null : (
+                      <span className="on-dark media-badge-scrim absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs text-brand-gold">{t(locale, "videos.page.on-zikr")}</span>
+                    )}
                   </div>
                   <div className="space-y-2 p-4">
                     <h2 className="line-clamp-2 font-semibold text-brand-cream">{video.title}</h2>
@@ -294,11 +306,16 @@ export default async function VideosPage() {
                       <span>{formatDate(video.createdAt)}</span>
                       {video.duration ? <span>{Math.floor(video.duration / 60)}:{String(video.duration % 60).padStart(2, "0")}</span> : null}
                     </div>
-                    <Button variant="ghost" size="sm" className="px-0 text-brand-gold">{t(locale, "videos.page.watch-video")}</Button>
+                    {removed ? null : <Button variant="ghost" size="sm" className="px-0 text-brand-gold">{t(locale, "videos.page.watch-video")}</Button>}
                   </div>
                 </Card>
-              </Link>
-            ))}
+              );
+              return removed ? (
+                <div key={video.id} className="block h-full">{card}</div>
+              ) : (
+                <Link href={"/videos/" + video.slug} key={video.id} className="block h-full">{card}</Link>
+              );
+            })}
           </div>
         ) : (
           <Card className="space-y-4 p-8 text-center">
