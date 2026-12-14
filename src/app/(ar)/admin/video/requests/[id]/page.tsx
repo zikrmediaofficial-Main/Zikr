@@ -1,3 +1,8 @@
+// resource-gate: cost requests=2 bytes=24000
+//
+// Two reads per view and nothing else: the video row by id, and the database's own source-review rule
+// for that row's metadata. The metadata block is printed as it is, which is where the bytes go; the
+// declaration is the estimate for a row with a full record, not a promise about the largest one.
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
