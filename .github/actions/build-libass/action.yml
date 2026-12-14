@@ -32,7 +32,7 @@ runs:
         rm -rf "$src"
         git clone --quiet https://github.com/libass/libass.git "$src"
         git -C "$src" checkout --quiet "${{ inputs.commit }}"
-        meson setup "$src/build" --prefix=/opt/libass --libdir=lib --buildtype=release -Dfontconfig=enabled
+        meson setup "$src/build" "$src" --prefix=/opt/libass --libdir=lib --buildtype=release -Dfontconfig=enabled
         ninja -C "$src/build"
         sudo ninja -C "$src/build" install
         echo "LD_LIBRARY_PATH=/opt/libass/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
