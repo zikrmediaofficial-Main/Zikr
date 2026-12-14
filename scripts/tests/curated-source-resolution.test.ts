@@ -14,7 +14,16 @@ const readers: ResolveReaders = {
 const hadith = await resolveCuratedNarration({ id: "curated-adhkar-subhanallah", sourceRef: { kind: "hadith", id: "h-1" } }, readers);
 assert.equal(hadith.ok, true);
 assert.equal(hadith.ok ? hadith.narration.text : "", "سبحان الله وبحمده، سبحان الله العظيم.", "the text comes from the row, not the entry");
-assert.match(hadith.ok ? hadith.narration.sourceUrl : "", /sunnah\.com\/riyadussalihin%3A1451/);
+// The link is not built from row.ref: every published hadith carries a human label there, so a URL built
+// from it resolves to nothing. The caller supplies a resolvable link, and without one the field stays empty
+// rather than holding a guess.
+assert.equal(hadith.ok ? hadith.narration.sourceUrl : "x", "", "no fabricated sunnah.com URL from a label");
+const withEntryUrl = await resolveCuratedNarration(
+  { id: "curated-adhkar-subhanallah", sourceRef: { kind: "hadith", id: "h-1" }, sourceUrl: "https://zikrmediaofficial.dpdns.org/hadith/book-1" },
+  readers,
+);
+assert.equal(withEntryUrl.ok ? withEntryUrl.narration.sourceUrl : "", "https://zikrmediaofficial.dpdns.org/hadith/book-1");
+assert.match(withEntryUrl.ok ? withEntryUrl.narration.sourceLabel : "", /riyadussalihin:1451/, "the label keeps the reference text");
 
 const ayah = await resolveCuratedNarration({ id: "curated-ayah-rum", sourceRef: { kind: "quran", surah: 30, ayah: 17 } }, readers);
 assert.equal(ayah.ok, true);

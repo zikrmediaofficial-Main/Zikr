@@ -464,6 +464,7 @@ type QuranRow = {
 
 type HadithRow = {
   id: string;
+  book_id?: string | null;
   hadith_number: string | null;
   text_ar: string;
   grade_ar: string | null;
@@ -1354,7 +1355,7 @@ async function getSurahName(surahId: number) {
 
 async function getHadithRow(index: number): Promise<HadithRow> {
   const rows = await supabaseServerAdminRequest<HadithRow[]>(
-    "/rest/v1/hadiths?select=id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&order=created_at.asc&limit=500",
+    "/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&order=created_at.asc&limit=500",
   );
   const eligible = (rows ?? []).filter((row) => row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim());
   if (!eligible.length) throw new Error("No short published hadith with a recorded grade is available.");
@@ -1384,7 +1385,7 @@ async function getFridayHadithRow(fallbackIndex: number): Promise<HadithRow> {
   // so scanning only the oldest rows never reached them and the whole run failed.
   const fridayFilter = encodeURIComponent("(text_ar.ilike.*الجمعة*,text_ar.ilike.*جمعة*)");
   const rows = await supabaseServerAdminRequest<HadithRow[]>(
-    `/rest/v1/hadiths?select=id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
+    `/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
   );
   const eligible = (rows ?? []).filter((row) =>
     row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim() &&
@@ -1997,7 +1998,10 @@ export async function seedAutomatedVideoRequests(
       key = fridayProgramEnabled ? `friday-hadith:${cairoDateKeyFor(now)}` : `hadith:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
       const row = fridayProgramEnabled ? await getFridayHadithRow(day * 16 + slot) : await getHadithRow(day * 16 + slot);
-      const sourceUrl = row.ref ? `https://sunnah.com/${encodeURIComponent(row.ref)}` : "https://sunnah.com";
+      // Every published hadith row carries a human label in `ref`, not a path, so a sunnah.com URL built
+      // from it resolves to nothing. The site's own book page always resolves, and the number stays in the
+      // label so the reader can find the hadith there.
+      const sourceUrl = row.book_id ? `${siteUrl()}/hadith/${row.book_id}` : `${siteUrl()}/hadith`;
       payload = {
         title: fridayProgramEnabled ? "حديث الجمعة — فضل يوم الجمعة" : `حديث اليوم — رقم ${row.hadith_number || "مرجعي"}`,
         description: fridayProgramEnabled ? "حديث موثق مرتبط بيوم الجمعة مع درجته ومرجعه." : "فيديو آلي لحديث منشور في مكتبة ذِكر مع نص الحديث ودرجته ومرجع البحث.",

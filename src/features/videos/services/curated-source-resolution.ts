@@ -56,8 +56,11 @@ export async function resolveCuratedNarration(
       ok: true,
       narration: {
         text: row.text,
-        sourceUrl: row.ref ? `https://sunnah.com/${encodeURIComponent(row.ref)}` : entry.sourceUrl ?? "https://sunnah.com",
-        sourceLabel: row.ref ? `السنة النبوية — المرجع ${row.ref}` : "السنة النبوية",
+        // Not built from row.ref: every one of the 36,370 published hadiths carries a human label there
+        // ("صحيح مسلم — hadith-api (عن sunnah.com)"), so a URL built from it points at nothing. The caller
+        // supplies a link it can actually resolve; this fallback is the site root rather than a guess.
+        sourceUrl: entry.sourceUrl ?? "",
+        sourceLabel: row.ref ? `السنة النبوية — ${row.ref}` : "السنة النبوية",
         grade: row.grade,
       },
     };
