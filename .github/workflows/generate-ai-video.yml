@@ -22,6 +22,11 @@ on:
         required: false
         default: "false"
         type: string
+      caption_render_check:
+        description: "Render one caption frame per category with the built libass and upload them (proof run, no generation)"
+        required: false
+        default: "false"
+        type: string
 
 permissions:
   contents: read
@@ -193,6 +198,15 @@ jobs:
           echo "rsvg-convert: $(rsvg-convert --version 2>&1 | head -n 1)"
           echo "Arabic fonts: Noto Naskh Arabic + Noto Sans Arabic available"
 
+      # Ubuntu's libass does not apply the mark offsets HarfBuzz returns, so every Arabic
+      # diacritic is drawn away from its base letter. Build a libass that does, put it ahead of
+      # the system copy for the rest of this job, and prove that the library which loads at render
+      # time is the one that was built. The step fails rather than leaving the system copy in place.
+      - name: Build libass with mark positioning
+        uses: ./.github/actions/build-libass
+        with:
+          commit: 21b5a54fceff49c126c201d4b51c6445287a5072
+
       - name: Verify production video contracts
         run: |
           set -euo pipefail
@@ -310,3 +324,57 @@ jobs:
             -H "Prefer: resolution=merge-duplicates,return=minimal" \
             --data "$body" \
             "$SUPABASE_URL/rest/v1/admin_settings?on_conflict=key" || true
+
+  # Proof run for the subtitle renderer, not the pipeline. It builds the libass this repository
+  # pins, proves the library that actually loads, then draws one caption frame per category and
+  # uploads them. It touches no queue, renders no video and publishes nothing: its only output is
+  # seven frames a person looks at before Arabic video is allowed to publish again.
+  caption-render-check:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.caption_render_check == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22 with pnpm cache
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install ffmpeg and the Arabic fonts
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core
+          ffmpeg -version | head -n 1
+
+      - name: Build libass with mark positioning
+        uses: ./.github/actions/build-libass
+        with:
+          commit: 21b5a54fceff49c126c201d4b51c6445287a5072
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Render one caption frame per category
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm exec tsx scripts/render-caption-category-frames.ts "$RUNNER_TEMP/caption-frames"
+          ls -l "$RUNNER_TEMP/caption-frames"
+
+      - name: Upload the frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: caption-category-frames
+          path: ${{ runner.temp }}/caption-frames/*.png
+          if-no-files-found: error

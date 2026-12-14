@@ -1,0 +1,76 @@
+name: Build libass with mark positioning
+description: >-
+  Build libass at a pinned commit, put it ahead of the system copy for the rest of the job, and
+  prove that the library which loads at render time is the one this job built.
+
+  Ubuntu's ffmpeg links libass dynamically, so this swaps the subtitle renderer and nothing else.
+  The reason: libass up to 0.17.5 does not apply the mark offsets HarfBuzz returns, so every Arabic
+  diacritic is drawn where the font puts it for unpositioned fallback rather than on its base
+  letter. On 2026-12-14 that shipped detached marks on a Quran verse, and it affects every Arabic
+  category, not one.
+
+inputs:
+  commit:
+    description: libass commit to build. Pin it; the renderer decides how every Arabic caption looks.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install libass build dependencies
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get install -y --no-install-recommends \
+          build-essential pkg-config meson ninja-build \
+          libfreetype-dev libharfbuzz-dev libfribidi-dev libfontconfig1-dev
+
+    - name: Build and install libass
+      shell: bash
+      run: |
+        set -euo pipefail
+        src="$RUNNER_TEMP/libass-src"
+        rm -rf "$src"
+        git clone --quiet https://github.com/libass/libass.git "$src"
+        git -C "$src" checkout --quiet "${{ inputs.commit }}"
+        meson setup "$src/build" --prefix=/opt/libass --libdir=lib --buildtype=release -Dfontconfig=enabled
+        ninja -C "$src/build"
+        sudo ninja -C "$src/build" install
+        echo "LD_LIBRARY_PATH=/opt/libass/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+        echo "built libass ${{ inputs.commit }} into /opt/libass"
+
+    - name: Prove which libass renders
+      shell: bash
+      run: |
+        set -euo pipefail
+        export LD_LIBRARY_PATH=/opt/libass/lib:${LD_LIBRARY_PATH:-}
+        echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
+        ls -l /opt/libass/lib/libass.so*
+
+        # 1. ffmpeg must link libass dynamically, or nothing below can change what it draws.
+        resolved=$(ldd "$(command -v ffmpeg)" | awk '/libass\.so/ {print $3}' | head -n 1)
+        echo "ffmpeg resolves libass from: ${resolved:-<not linked>}"
+        case "${resolved:-}" in
+          /opt/libass/*) ;;
+          *) echo "::error::ffmpeg is not loading the libass this job built (${resolved:-none}); the subtitle renderer would be the system copy"; exit 1 ;;
+        esac
+
+        # 2. The library's own banner, from a real subtitles filter render, is the version that
+        #    draws. A build that succeeds while the system library loads is the silent failure this
+        #    step exists to catch.
+        printf '%s\n' \
+          '[Script Info]' 'ScriptType: v4.00+' 'PlayResX: 320' 'PlayResY: 120' '' \
+          '[V4+ Styles]' \
+          'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding' \
+          'Style: Verse,Amiri,32,&H00FFFFFF,&H00000000,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,5,0,0,0,1' \
+          '' '[Events]' \
+          'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text' \
+          'Dialogue: 0,0:00:00.00,0:00:10.00,Verse,,0,0,0,,libass' \
+          > "$RUNNER_TEMP/libass-probe.ass"
+        banner=$(ffmpeg -v verbose -y -f lavfi -i "color=c=black:s=320x120:d=0.1" \
+          -vf "subtitles=$RUNNER_TEMP/libass-probe.ass:fontsdir=public/fonts" \
+          -frames:v 1 "$RUNNER_TEMP/libass-probe.png" 2>&1 | grep -m1 "libass source:" || true)
+        echo "loaded: ${banner:-<no libass banner>}"
+        case "$banner" in
+          *${{ inputs.commit }}*) ;;
+          *) echo "::error::the libass that rendered is not the commit this job built (${{ inputs.commit }}); refusing to treat the renderer as fixed"; exit 1 ;;
+        esac
