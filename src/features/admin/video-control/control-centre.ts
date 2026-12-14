@@ -1,0 +1,264 @@
+import { createAdminClient } from "@/lib/supabase/server";
+import { derivePublishLead, generationStartForSlot, type PublishLead } from "@/features/videos/services/publish-lead";
+import { slotState, type SlotRow, type SlotSkip, type SlotState } from "@/features/videos/services/slot-state";
+
+/**
+ * The control centre's numbers, gathered in one place so the screen holds no rules.
+ *
+ * Every section carries its own state. A table that cannot be read is `unreadable` with the reason, and a
+ * table that is simply empty is `empty` - because "no slots configured" and "the slots table did not answer"
+ * look the same as a list, and a screen that shows the first when it means the second tells the owner their
+ * schedule is gone. The slots table is also not applied to production yet, which is exactly the case that
+ * has to read as "not set up" rather than as zero of something.
+ */
+
+export type Section<T> =
+  | { state: "ok"; value: T }
+  | { state: "empty"; noteAr: string }
+  | { state: "unreadable"; reasonAr: string };
+
+export type SlotView = {
+  id: string;
+  minuteOfDay: number;
+  timeLabel: string;
+  daysLabel: string;
+  enabled: boolean;
+  platforms: string[];
+  /** When generation must start for this slot, from the derived lead. */
+  generationStartLabel: string;
+  state: SlotState;
+  skip: SlotSkip | null;
+};
+
+export type SwitchView = {
+  key: string;
+  labelAr: string;
+  value: boolean | number | null;
+  lastChangeAr: string;
+  sourceAr: string;
+};
+
+export type ControlCentre = {
+  switches: Section<SwitchView[]>;
+  slots: Section<SlotView[]>;
+  lead: Section<PublishLead & { nextSlotAr: string; measuredAr: string }>;
+  counts: Section<Array<{ labelAr: string; value: number; sourceAr: string }>>;
+  schedulerNoteAr: string;
+};
+
+const WEEKDAYS_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+
+function clockLabel(minuteOfDay: number): string {
+  const hours = Math.floor(minuteOfDay / 60);
+  const minutes = minuteOfDay % 60;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+function daysLabel(days: readonly number[]): string {
+  if (days.length === 7) return "كل يوم";
+  return days.map((day) => WEEKDAYS_AR[day] ?? String(day)).join(" · ");
+}
+
+function message(error: { message: string } | null): string {
+  return error?.message ?? "خطأ غير معروف";
+}
+
+/** How a switch reads: the value, when it last changed, and where the number comes from. */
+function switchFromSetting(
+  key: string,
+  labelAr: string,
+  row: { value: unknown } | undefined,
+  version: { created_at: string | null; reason: string | null } | undefined,
+): SwitchView {
+  const raw = row?.value;
+  const value = typeof raw === "boolean" || typeof raw === "number" ? raw : raw == null ? null : String(raw);
+  return {
+    key,
+    labelAr,
+    value: value as boolean | number | null,
+    lastChangeAr: version?.created_at
+      ? `${version.created_at}${version.reason ? ` — ${version.reason}` : ""}`
+      : "لا يوجد تغيير مسجّل",
+    sourceAr: `admin_settings.${key}`,
+  };
+}
+
+export async function loadControlCentre(now = new Date()): Promise<ControlCentre> {
+  const supabase = createAdminClient();
+
+  const [settingsRead, versionsRead, slotsRead, skipsRead, queueRead, publishedRead] = await Promise.all([
+    supabase.from("admin_settings").select("key,value").in("key", [
+      "video_automation_enabled",
+      "video_automation_auto_publish",
+      "video_automation_daily_target",
+      "video_automation_lead_margin_minutes",
+    ]),
+    supabase
+      .from("admin_setting_versions")
+      .select("setting_key,created_at,reason")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("video_publish_slots")
+      .select("id,minute_of_day,days_of_week,platforms,enabled")
+      .order("minute_of_day", { ascending: true }),
+    supabase
+      .from("video_branch_skips")
+      .select("branch,reason_ar,created_at,publish_slot_id")
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase.from("video_generation_requests").select("status,video_url,publish_slot_id,render_duration_ms"),
+    supabase.from("videos").select("id,published,created_at").eq("published", true).order("created_at", { ascending: false }).limit(50),
+  ]);
+
+  // ---- switches -------------------------------------------------------------------------------
+  let switches: Section<SwitchView[]>;
+  if (settingsRead.error) {
+    switches = { state: "unreadable", reasonAr: `تعذر قراءة مفاتيح التشغيل: ${message(settingsRead.error)}` };
+  } else {
+    const rows = (settingsRead.data ?? []) as Array<{ key: string; value: unknown }>;
+    const versions = versionsRead.error
+      ? []
+      : ((versionsRead.data ?? []) as Array<{ setting_key: string; created_at: string | null; reason: string | null }>);
+    const latest = (key: string) => versions.find((version) => version.setting_key === key);
+    const pick = (key: string) => rows.find((row) => row.key === key);
+    switches = {
+      state: "ok",
+      value: [
+        switchFromSetting("video_automation_enabled", "التشغيل الآلي", pick("video_automation_enabled"), latest("video_automation_enabled")),
+        switchFromSetting("video_automation_auto_publish", "النشر التلقائي", pick("video_automation_auto_publish"), latest("video_automation_auto_publish")),
+        switchFromSetting("video_automation_daily_target", "الهدف اليومي", pick("video_automation_daily_target"), latest("video_automation_daily_target")),
+        switchFromSetting(
+          "video_automation_lead_margin_minutes",
+          "هامش القرار (دقائق)",
+          pick("video_automation_lead_margin_minutes"),
+          latest("video_automation_lead_margin_minutes"),
+        ),
+      ],
+    };
+  }
+
+  // ---- derived lead ---------------------------------------------------------------------------
+  const marginRow = ((settingsRead.data ?? []) as Array<{ key: string; value: unknown }>).find(
+    (row) => row.key === "video_automation_lead_margin_minutes",
+  );
+  const marginMinutes = Number(marginRow?.value);
+  // The p90 comes from the queue's own render_duration_ms, because a lead built on a remembered number is a
+  // guess wearing a unit. With no measurements yet the lead says so instead of implying it measured.
+  const measured = queueRead.error
+    ? []
+    : ((queueRead.data ?? []) as Array<{ render_duration_ms?: number | string | null }>)
+        .map((row) => Number(row.render_duration_ms))
+        .filter((value) => Number.isFinite(value) && value > 0)
+        .sort((a, b) => a - b);
+  const p90Ms = measured.length ? measured[Math.min(measured.length - 1, Math.floor(measured.length * 0.9))] : 0;
+  const lead = derivePublishLead({
+    rendersPerSlot: 1,
+    renderP90Seconds: p90Ms / 1000,
+    repairDelayMinutes: 0,
+    marginMinutes: Number.isFinite(marginMinutes) ? marginMinutes : 10,
+  });
+  const leadSourceAr = measured.length
+    ? `p90 من ${measured.length} قياسًا في الطابور`
+    : "لا قياسات في الطابور بعد، فالمستخدم هو الحد الأدنى ٦٠ ثانية";
+
+  // ---- slots ----------------------------------------------------------------------------------
+  let slots: Section<SlotView[]>;
+  if (slotsRead.error) {
+    const missingTable = /does not exist|schema cache|not find the table/i.test(slotsRead.error.message);
+    slots = {
+      state: missingTable ? "empty" : "unreadable",
+      ...(missingTable
+        ? { noteAr: "جدول أوقات النشر غير مُطبَّق على قاعدة البيانات بعد، فلا توجد أوقات محفوظة تُعرض." }
+        : { reasonAr: `تعذر قراءة أوقات النشر: ${slotsRead.error.message}` }),
+    } as Section<SlotView[]>;
+  } else {
+    const slotRows = (slotsRead.data ?? []) as Array<{
+      id: string;
+      minute_of_day: number;
+      days_of_week: number[];
+      platforms: string[];
+      enabled: boolean;
+    }>;
+    if (!slotRows.length) {
+      slots = { state: "empty", noteAr: "لا يوجد وقت نشر محفوظ بعد. أضف وقتًا ليبدأ الجدول بالعمل." };
+    } else {
+      const queueRows = queueRead.error
+        ? []
+        : ((queueRead.data ?? []) as Array<{ status: string | null; video_url?: string | null; publish_slot_id?: string | null }>);
+      const skips = (skipsRead.error
+        ? []
+        : ((skipsRead.data ?? []) as Array<{ branch: string; reason_ar: string; created_at: string; publish_slot_id?: string | null }>));
+      slots = {
+        state: "ok",
+        value: slotRows.map((slot) => {
+          const rows: SlotRow[] = queueRows
+            .filter((row) => row.publish_slot_id === slot.id)
+            .map((row) => ({ status: row.status, videoUrl: row.video_url ?? null }));
+          // A skip belongs to the slot it was recorded against. Showing one slot's skip on every slot was
+          // wrong in a way that read as fact: three different times looked like they had skipped for the
+          // same reason.
+          const skipRow = skips.find((row) => row.publish_slot_id === slot.id);
+          const skip: SlotSkip | null = skipRow
+            ? { branch: skipRow.branch, reasonAr: skipRow.reason_ar, createdAt: skipRow.created_at }
+            : null;
+          return {
+            id: slot.id,
+            minuteOfDay: slot.minute_of_day,
+            timeLabel: clockLabel(slot.minute_of_day),
+            daysLabel: daysLabel(slot.days_of_week ?? []),
+            enabled: slot.enabled,
+            platforms: slot.platforms ?? [],
+            generationStartLabel: clockLabel(generationStartForSlot(slot.minute_of_day, lead.minutes)),
+            state: slotState(rows, skip),
+            skip,
+          };
+        }),
+      };
+    }
+  }
+
+  // ---- lead, with the next slot it serves ------------------------------------------------------
+  const nextSlot =
+    slots.state === "ok"
+      ? [...slots.value].filter((slot) => slot.enabled).sort((a, b) => a.minuteOfDay - b.minuteOfDay)[0]
+      : undefined;
+  const leadSection: Section<PublishLead & { nextSlotAr: string; measuredAr: string }> = {
+    state: "ok",
+    value: {
+      ...lead,
+      measuredAr: leadSourceAr,
+      nextSlotAr: nextSlot
+        ? `أقرب وقت: ${nextSlot.timeLabel} — يبدأ التوليد ${nextSlot.generationStartLabel}`
+        : "لا يوجد وقت نشر مفعّل، فلا موعد يشتق منه",
+    },
+  };
+
+  // ---- counts, each from its own table --------------------------------------------------------
+  const counts: Array<{ labelAr: string; value: number; sourceAr: string }> = [];
+  if (!queueRead.error) {
+    const statuses = ((queueRead.data ?? []) as Array<{ status: string | null }>).map((row) => String(row.status ?? ""));
+    const byStatus = (name: string) => statuses.filter((status) => status === name).length;
+    counts.push({ labelAr: "في الطابور", value: byStatus("pending") + byStatus("processing") + byStatus("retry_wait"), sourceAr: "video_generation_requests" });
+    counts.push({ labelAr: "فشل", value: byStatus("failed"), sourceAr: "video_generation_requests" });
+  }
+  if (!publishedRead.error) {
+    counts.push({ labelAr: "منشور (آخر ٥٠)", value: (publishedRead.data ?? []).length, sourceAr: "videos where published" });
+  }
+  if (!skipsRead.error) {
+    counts.push({ labelAr: "تخطيات مسجّلة (آخر ٢٠)", value: (skipsRead.data ?? []).length, sourceAr: "video_branch_skips" });
+  }
+
+  return {
+    switches,
+    slots,
+    lead: leadSection,
+    counts: counts.length
+      ? { state: "ok", value: counts }
+      : { state: "unreadable", reasonAr: "لم تُقرأ أي طاولة عدّ، فلا توجد أرقام تُعرض." },
+    // The scheduler's own switch is a repository variable, not a database row. Saying so is the honest
+    // thing: a screen that showed a green light for a variable it cannot read would be inventing one.
+    schedulerNoteAr:
+      "مفتاح المجدول (VIDEO_PUBLISH_SCHEDULER_ENABLED) متغيّر في المستودع ولا يُقرأ من هذه الصفحة. ما تراه أعلاه هو حال الطاولات، لا حال ذلك المتغيّر.",
+  };
+}
