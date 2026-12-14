@@ -168,7 +168,7 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
                   </div>
                   <p className="mt-1 text-xs text-brand-cream/60">{slot.daysLabel} · {slot.platforms.join(" · ")}</p>
                   <label className="mt-3 block text-[11px] text-ink-faint">
-                    دقيقة من اليوم (0-1439)
+                    دقيقة من اليوم، من <bdi dir="ltr">0</bdi> إلى <bdi dir="ltr">1439</bdi>
                     <input
                       value={minutes}
                       onChange={(event) => setSlotMinute((current) => ({ ...current, [slot.id]: event.target.value }))}
