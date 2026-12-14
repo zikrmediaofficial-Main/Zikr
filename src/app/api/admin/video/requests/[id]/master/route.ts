@@ -1,3 +1,10 @@
+// resource-gate: cost requests=4 bytes=20000
+//
+// Four requests per call: the request row it is replacing the file on, the queue rows naming the old file,
+// the compare-and-set PATCH, and the audit insert. The byte figure is a bound, not a measurement: the only
+// unbounded piece is that one request row, and the largest row in the table today is 16,437 bytes (measured
+// 2026-12-14 across every video_generation_requests row, p90 7,825), so 20,000 is that maximum with a little
+// headroom. Nothing here scans a table.
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminStepUpApi } from '@/features/admin/services/security';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';

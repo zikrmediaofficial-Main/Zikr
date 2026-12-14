@@ -1,3 +1,8 @@
+// resource-gate: cost requests=4 bytes=4000
+//
+// Four requests: read the setting's previous value, upsert the new one, write the version row through the
+// RPC, and the audit insert. Every value here is a boolean or a short id, so 4,000 bytes is a bound well
+// above what four small rows and their responses can return - not a measured figure.
 import { NextResponse } from "next/server";
 
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";

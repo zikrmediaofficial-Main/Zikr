@@ -1,3 +1,8 @@
+// resource-gate: cost requests=2 bytes=4000
+//
+// Two requests: the compare-and-set PATCH on the one slot row, and the audit insert. A slot row is a time,
+// a day list, a platform list and a flag, so 4,000 bytes is a bound on the row plus the response, not a
+// measurement.
 import { NextResponse } from "next/server";
 
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
