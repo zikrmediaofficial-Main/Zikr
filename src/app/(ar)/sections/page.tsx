@@ -74,7 +74,7 @@ export default async function SectionsPage({
   return (
     <div className="min-h-screen bg-[#fbf7ef] text-brand-emeraldDeep">
     <Container className="py-8 sm:py-12" dir={dir}>
-      <section className="relative overflow-hidden rounded-[2rem] border border-brand-gold/20 bg-[radial-gradient(circle_at_80%_0%,rgba(199,168,107,0.16),transparent_34%),linear-gradient(135deg,#0b3329,#061b15)] p-6 sm:p-10">
+      <section className="on-dark relative overflow-hidden rounded-[2rem] border border-brand-gold/20 bg-[radial-gradient(circle_at_80%_0%,rgba(199,168,107,0.16),transparent_34%),linear-gradient(135deg,#0b3329,#061b15)] p-6 sm:p-10">
         <div className="relative max-w-5xl">
           <span className="inline-flex items-center rounded-full border border-brand-gold/20 bg-black/25 px-3 py-1 text-xs text-brand-gold">
             {t(isEnglish ? "en" : "ar", "sections.page.explore-zikr")}
