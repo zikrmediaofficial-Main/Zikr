@@ -1,21 +1,8 @@
 name: ZIKR Offline Content Snapshot
 
+# Keep this manual while production migration lineage is being reconciled.
+# A snapshot may only be dispatched deliberately after lineage is confirmed.
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/refresh-offline-content.yml"
-      - "scripts/export-offline-content.mjs"
-      - "scripts/lib/android-pack-freshness.mjs"
-      - "scripts/verify-production-migration-coverage.py"
-      - "scripts/supabase-management-sql.py"
-      - "scripts/lib/offline-kids-route-safety.mjs"
-      - "scripts/lib/offline-previous-snapshot.mjs"
-      - "scripts/lib/offline-export-parent-scope.mjs"
-      - "scripts/lib/offline-export-route-pruning.mjs"
-      - "scripts/verify-offline-content.mjs"
-  schedule:
-    - cron: "41 2 * * *"
   workflow_dispatch:
 
 permissions:

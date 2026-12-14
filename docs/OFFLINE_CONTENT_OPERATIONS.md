@@ -1,6 +1,6 @@
 # Offline Content Snapshot Operations
 
-The daily offline snapshot is refreshed by `.github/workflows/refresh-offline-content.yml`. Changes to the exporter or its validation contract also trigger a refresh on `main`; changes to generated JSON assets do not recursively trigger another run.
+`.github/workflows/refresh-offline-content.yml` is manual-only while production migration lineage is reconciled. A push, a schedule tick, or the scheduler watchdog does not start the refresh. Once production coverage is confirmed, dispatch it on `main` and review the resulting snapshot PR. The exporter checks production migration coverage before it attests a snapshot. Until a verified snapshot lands, signed Android release builds reject the old pack.
 
 ## Tafsir source policy
 
