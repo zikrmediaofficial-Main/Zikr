@@ -1,0 +1,130 @@
+import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { Container } from "@/components/ui/container";
+import { requireAdminPermission } from "@/features/admin/services/admin";
+import { loadVideoDetail, type SourceReviewState } from "@/features/admin/video-detail/video-detail";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * One video, everything known about it.
+ *
+ * The page holds no rules of its own: the failure sentence comes from the failure record's own reader, and
+ * the source-review sentence comes from the database function the promotion trigger uses. What it adds is
+ * the arrangement - the reason first, then what the row points at, then the raw metadata for whoever has to
+ * go deeper.
+ */
+
+const REVIEW_STYLE: Record<SourceReviewState["state"], { label: string; className: string }> = {
+  clear: { label: "المصدر مُراجع", className: "border-emerald-400/25 bg-emerald-400/5 text-emerald-200" },
+  blocked: { label: "النشر محجوب: مراجعة المصدر ناقصة", className: "border-red-400/25 bg-red-400/5 text-red-200" },
+  unknown: { label: "حالة المراجعة غير معروفة", className: "border-amber-400/25 bg-amber-400/5 text-amber-200" },
+};
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
+      <p className="text-[11px] text-ink-faint">{label}</p>
+      <p className="mt-1 break-words text-sm text-brand-cream/80" dir="auto">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+export default async function AdminVideoDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdminPermission("video.manage");
+  const { id } = await params;
+  const result = await loadVideoDetail(id);
+
+  if (!result.ok) {
+    return (
+      <Container className="py-10 text-right" dir="rtl">
+        <Link href="/admin/video/requests" className="text-xs text-brand-gold/60 hover:text-brand-gold">
+          ← العودة إلى طلبات الفيديو
+        </Link>
+        <h1 className="mt-4 text-2xl font-bold text-brand-gold">تعذر عرض الفيديو</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-7 text-brand-cream/60">{result.reasonAr}</p>
+      </Container>
+    );
+  }
+
+  const { detail } = result;
+  const review = REVIEW_STYLE[detail.sourceReview.state];
+
+  return (
+    <Container className="space-y-8 py-10 text-right" dir="rtl">
+      <header className="space-y-3">
+        <Link href="/admin/video/requests" className="text-xs text-brand-gold/60 hover:text-brand-gold">
+          ← العودة إلى طلبات الفيديو
+        </Link>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">VIDEO RECORD</p>
+        <h1 className="text-3xl font-bold text-brand-gold">{detail.title}</h1>
+        <p className="text-xs text-ink-faint" dir="ltr">
+          {detail.id}
+        </p>
+      </header>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold text-brand-cream/85">لماذا لم يُنشر، أو لماذا يُنشر</h2>
+        <div className={`rounded-2xl border p-5 ${review.className}`}>
+          <p className="text-sm font-bold">{review.label}</p>
+          {detail.sourceReview.state !== "clear" ? (
+            <p className="mt-2 text-sm leading-7">{detail.sourceReview.reasonAr}</p>
+          ) : (
+            <p className="mt-2 text-sm leading-7">لا شيء في بيانات هذا الصف يمنع النشر.</p>
+          )}
+        </div>
+        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+          <p className="text-[11px] text-ink-faint">
+            {detail.failure.state === "record"
+              ? `سجل الفشل — الخطوة: ${detail.failure.record.step || "غير مسماة"}`
+              : detail.failure.state === "legacy"
+                ? "سبب قديم بصيغة أقل تفصيلًا"
+                : "لا يوجد سبب مسجّل"}
+          </p>
+          <p className="mt-2 text-sm leading-7 text-brand-cream/80">{detail.failureTextAr}</p>
+          {detail.failure.state === "record" ? (
+            <p className="mt-2 text-xs text-ink-faint">
+              الموضع: {detail.failure.record.origin === "source_content" ? "النص المصدر" : detail.failure.record.origin === "machinery" ? "الآلة" : "غير معروف"}
+              {detail.failure.record.atSeconds != null ? ` · عند ${detail.failure.record.atSeconds} ثانية` : ""}
+              {detail.failure.record.attempt != null ? ` · المحاولة ${detail.failure.record.attempt}` : ""}
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Field label="المنشور" value={detail.published ? "نعم" : "لا"} />
+        <Field label="معرّف يوتيوب" value={detail.youtubeId ?? "لا يوجد"} />
+        <Field label="تاريخ الإنشاء" value={detail.createdAt ?? "غير مسجّل"} />
+        <Field label="الرابط" value={detail.slug ? `/videos/${detail.slug}` : "لا يوجد"} />
+      </section>
+
+      {detail.curated ? (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-brand-cream/85">المصدر الذي يقرأ منه هذا الفيديو</h2>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Field label="المدخل" value={detail.curated.id} />
+            <Field label="النوع" value={detail.curated.category} />
+            <Field label="المرجع" value={detail.curated.refLabel} />
+          </div>
+          {detail.series ? (
+            <p className="text-sm leading-7 text-brand-cream/70">
+              حلقة {detail.series.episode ?? "غير مرقّمة"}
+              {detail.series.fromAyah != null && detail.series.toAyah != null
+                ? ` — الآيات ${detail.series.fromAyah}-${detail.series.toAyah}`
+                : ""}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold text-brand-cream/85">بيانات الصف كما هي</h2>
+        <pre className="overflow-x-auto rounded-2xl border border-brand-gold/10 bg-black/25 p-5 text-[11px] leading-6 text-brand-cream/70" dir="ltr">
+          {JSON.stringify(detail.metadata ?? {}, null, 2)}
+        </pre>
+      </section>
+    </Container>
+  );
+}

@@ -1,0 +1,139 @@
+import { createAdminClient } from "@/lib/supabase/server";
+import { describeFailureAr, readFailure, type FailureRead } from "@/features/videos/services/failure-record";
+import { resolveCuratedVideoSource } from "@/features/videos/data/curated-content";
+
+/**
+ * Everything one video's page needs, gathered in one place so the page itself holds no rules.
+ *
+ * The source-review state has three values, not two. The database owns the rule that says whether a row may
+ * be published (video_source_review_block_reason), and this reads that function rather than keeping a copy:
+ * one rule, one place, so the message a writer sees and the explanation the page shows cannot drift apart.
+ * A read that fails is `unknown` with its reason, never `clear` - "not checked" and "nothing wrong" are
+ * different answers, and a page that shows the second when it means the first is the blindness family.
+ */
+
+export type SourceReviewState =
+  | { state: "clear" }
+  | { state: "blocked"; reasonAr: string }
+  | { state: "unknown"; reasonAr: string };
+
+export type VideoDetail = {
+  id: string;
+  title: string;
+  slug: string | null;
+  published: boolean;
+  createdAt: string | null;
+  youtubeId: string | null;
+  /**
+   * Three states, kept apart: a structured record, an older free-text reason, or nothing recorded. A row with
+   * no record is not a broken page - it predates the format, and the page says so instead of showing an
+   * empty reason.
+   */
+  failure: FailureRead;
+  failureTextAr: string;
+  sourceReview: SourceReviewState;
+  curated: {
+    id: string;
+    title: string;
+    category: string;
+    refLabel: string;
+  } | null;
+  series: { episode: number | null; fromAyah: number | null; toAyah: number | null } | null;
+  metadata: Record<string, unknown> | null;
+};
+
+export type VideoDetailResult =
+  | { ok: true; detail: VideoDetail }
+  | { ok: false; reasonAr: string };
+
+type VideoRow = {
+  id: string;
+  title: string | null;
+  slug: string | null;
+  published: boolean | null;
+  created_at: string | null;
+  youtube_id: string | null;
+  metadata: Record<string, unknown> | null;
+};
+
+/** Read the source-review state for a row's metadata through the function the trigger uses. */
+export async function readSourceReviewState(
+  metadata: Record<string, unknown> | null,
+  call: (rowMetadata: Record<string, unknown> | null) => Promise<{ data: unknown; error: { message: string } | null }>,
+): Promise<SourceReviewState> {
+  try {
+    const { data, error } = await call(metadata);
+    if (error) return { state: "unknown", reasonAr: `تعذر قراءة حالة مراجعة المصدر: ${error.message}` };
+    if (typeof data === "string" && data.trim().length > 0) return { state: "blocked", reasonAr: data };
+    // The function answers null when the row may be published, and that is the only null that means clear.
+    if (data === null || data === undefined) return { state: "clear" };
+    return { state: "unknown", reasonAr: `أعادت دالة مراجعة المصدر قيمة غير متوقعة (${typeof data}).` };
+  } catch (error) {
+    return {
+      state: "unknown",
+      reasonAr: `تعذر قراءة حالة مراجعة المصدر: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
+function describeRef(sourceRef: NonNullable<ReturnType<typeof resolveCuratedVideoSource>>["sourceRef"]): string {
+  if (!sourceRef) return "لا مرجع";
+  if (sourceRef.kind === "hadith") return `حديث ${sourceRef.id}`;
+  if (sourceRef.kind === "quran") return `القرآن ${sourceRef.surah}:${sourceRef.ayah}`;
+  if (sourceRef.kind === "quran-range") return `القرآن ${sourceRef.surah}:${sourceRef.fromAyah}-${sourceRef.toAyah}`;
+  return `دعاء ${sourceRef.id}`;
+}
+
+export async function loadVideoDetail(id: string): Promise<VideoDetailResult> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return { ok: false, reasonAr: "معرّف الفيديو غير صالح." };
+  }
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("videos")
+    .select("id,title,slug,published,created_at,youtube_id,metadata")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) return { ok: false, reasonAr: `تعذر قراءة الفيديو: ${error.message}` };
+  if (!data) return { ok: false, reasonAr: "لا يوجد فيديو بهذا المعرّف." };
+  const row = data as VideoRow;
+  const metadata = row.metadata ?? null;
+
+  const legacyMessage = typeof metadata?.errorMessage === "string" ? metadata.errorMessage : null;
+  const failure = readFailure(metadata?.failureRecord ?? null, legacyMessage);
+  const sourceReview = await readSourceReviewState(metadata, async (rowMetadata) => {
+    const result = await supabase.rpc("video_source_review_block_reason", { row_metadata: rowMetadata ?? {} });
+    return { data: result.data, error: result.error ? { message: result.error.message } : null };
+  });
+
+  const curatedId = typeof metadata?.curatedSourceId === "string" ? metadata.curatedSourceId : null;
+  const entry = curatedId ? resolveCuratedVideoSource(curatedId) : null;
+
+  return {
+    ok: true,
+    detail: {
+      id: row.id,
+      title: row.title ?? "(بدون عنوان)",
+      slug: row.slug,
+      published: row.published === true,
+      createdAt: row.created_at,
+      youtubeId: row.youtube_id,
+      failure,
+      failureTextAr: describeFailureAr(failure),
+      sourceReview,
+      curated: entry
+        ? { id: entry.id, title: entry.title, category: String(entry.category), refLabel: describeRef(entry.sourceRef) }
+        : null,
+      series:
+        Number.isInteger(Number(metadata?.seriesEpisode)) ||
+        Number.isInteger(Number(metadata?.seriesSpanFrom))
+          ? {
+              episode: Number.isInteger(Number(metadata?.seriesEpisode)) ? Number(metadata?.seriesEpisode) : null,
+              fromAyah: Number.isInteger(Number(metadata?.seriesSpanFrom)) ? Number(metadata?.seriesSpanFrom) : null,
+              toAyah: Number.isInteger(Number(metadata?.seriesSpanTo)) ? Number(metadata?.seriesSpanTo) : null,
+            }
+          : null,
+      metadata,
+    },
+  };
+}
