@@ -892,6 +892,19 @@ footer {
     0 10px 24px -20px rgba(18, 33, 28, 0.3);
 }
 
+/* The paper remap stops at a declared dark surface.
+   The rule above turns a bordered bg-black/25 into a white card, which is right on paper and
+   wrong inside .on-dark: the /sections hero eyebrow is a bordered bg-black/25 pill on a dark
+   gradient, and the remap painted it white while .on-dark had already chosen the light gold
+   for its ink. Measured on a 390 render of the preview: rgb(222,198,148) on rgb(255,255,255)
+   is 1.67:1, a chip that is unreadable on the one page the surface contract was fixed for.
+   Inside a dark subtree the wash is the wash, and the ink the dark surface declared sits on it. */
+#main-content .on-dark [class~="bg-black/25"][class~="border"],
+#main-content .on-dark [class~="bg-black/30"][class~="border"] {
+  background-color: rgba(0, 0, 0, 0.25) !important;
+  box-shadow: none;
+}
+
 /* A card-sized wash is not a tint. In the old dark theme bg-black/40 was a panel;
    on paper it read as a translucent sheet with no edge, which is what a reader
    photographed on the battles list. A card-sized wash becomes the same opaque
