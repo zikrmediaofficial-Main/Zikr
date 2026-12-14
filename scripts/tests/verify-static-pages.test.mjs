@@ -101,6 +101,31 @@ function check(name, condition, detail) {
   rmSync(root, { recursive: true, force: true });
 }
 
+// 5. The route file exists and only the mapping is wrong. A file under a route group and a
+//    nested directory must map to the URL it serves, and must NOT satisfy the URL that carries
+//    the group's name. This is the bug the first version of the mapping had: it sliced paths
+//    against the wrong root, so en/about.html was read as /about.
+{
+  const root = fixture({
+    html: ["(ar)/library/knowledge/one.html", "en/about.html"],
+    pages: ["/library/knowledge/one", "/en/about"],
+  });
+  const { code, out } = run({ root });
+  check("group and nested paths map to the URL they serve", code === 0, out);
+  rmSync(root, { recursive: true, force: true });
+}
+
+{
+  const root = fixture({
+    html: ["(ar)/library/knowledge/one.html"],
+    pages: ["/ar/library/knowledge/one"],
+  });
+  const { code, out } = run({ root });
+  check("a group name is not part of the URL", code === 1, out);
+  check("the misnamed route is named", out.includes("/ar/library/knowledge/one"), out);
+  rmSync(root, { recursive: true, force: true });
+}
+
 if (failures > 0) {
   console.error(`\n${failures} check(s) failed`);
   process.exit(1);

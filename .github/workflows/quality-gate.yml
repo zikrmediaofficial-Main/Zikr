@@ -355,6 +355,32 @@ jobs:
         shell: bash
         run: node scripts/verify-static-pages.mjs
 
+      - name: The check reads the real tree both ways
+        shell: bash
+        # The fixture proves the logic against a fake tree. This proves it against the tree in
+        # front of it: a route taken off the list must still pass, because the build has more
+        # prerendered pages than the list names, and a route the build does not prerender must
+        # fail and name itself. /settings is dynamic by design and is recorded as such in the
+        # excluded block, so it is the safe route to add back for the second half.
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const config = JSON.parse(fs.readFileSync("scripts/static-pages.json", "utf8"));
+            const dropped = { ...config, pages: config.pages.filter((route) => route !== "/about") };
+            fs.writeFileSync("/tmp/pages-dropped.json", JSON.stringify(dropped));
+            const withDynamic = { ...config, pages: [...config.pages, "/settings"] };
+            fs.writeFileSync("/tmp/pages-dynamic.json", JSON.stringify(withDynamic));
+          '
+          echo "--- a route dropped from the list still passes ---"
+          STATIC_PAGES_FILE=/tmp/pages-dropped.json node scripts/verify-static-pages.mjs
+          echo "--- a dynamic route added to the list must fail ---"
+          if STATIC_PAGES_FILE=/tmp/pages-dynamic.json node scripts/verify-static-pages.mjs; then
+            echo "::error::the check passed a list that names /settings, which the build does not prerender"
+            exit 1
+          fi
+          echo "--- both directions held on the real tree ---"
+
   # The push lane on a branch that is not main exists for one reason: on 2026-12-12 the
   # pull_request event stopped firing, and a branch whose gate never ran could report nothing at
   # all. It runs lint and types only.
