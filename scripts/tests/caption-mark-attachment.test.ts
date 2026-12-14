@@ -12,6 +12,7 @@ import {
   QURAN_CAPTION_MARK_REFERENCES,
   captionMarkReferencesFor,
 } from "../../src/features/videos/services/caption-mark-reference";
+import { buildCanonicalMarkProbeAss } from "../../src/features/videos/services/caption-render-probe";
 
 // Five frames, one path, one style block, one string, one frame each. Two are drawn with complex
 // shaping, which applies the mark offsets; three with the shaping the shipped renderer used, which
@@ -26,6 +27,33 @@ import {
 // The third line is the lesson. It is the frame that passed the first calibration, because that
 // reference was read off a shipped-shaping frame: a check calibrated on the defect calls the defect
 // correct. With the reference read from complex shaping, the same frame fails.
+
+const videoWorkerSource = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+
+// The probe frame has to be the frame the references were read from. The first real render after
+// the shaping fix failed a correct frame because the probe used the request's own caption style:
+// a boxed caption merges its background with the letter bodies and moves the band the marks are
+// measured against. These assertions are what stop that drifting back.
+const canonical = buildCanonicalMarkProbeAss({
+  family: "Amiri",
+  size: 64,
+  text: "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ",
+  width: 1080,
+  height: 1920,
+});
+assert.ok(
+  canonical.includes("Style: Verse,Amiri,64,&H00FFFFFF,&H00000000,&H00101513,&H9A07110E,0,0,0,0,100,100,0,0,1,3,2,5,100,100,190,1"),
+  "the canonical probe style is the style the fixtures were drawn with",
+);
+assert.ok(canonical.includes("\\pos(540,989)"), "the canonical probe sits where the fixtures sit");
+assert.ok(
+  videoWorkerSource.includes("assSource: buildCanonicalMarkProbeAss("),
+  "the mark probe renders the canonical frame rather than the request's composition",
+);
+assert.ok(
+  !/assSource: await readFile\(assPath, "utf8"\)[\s\S]{0,400}?caption-mark/.test(videoWorkerSource),
+  "the mark probe must not measure the request's own style",
+);
 
 const fixtureDir = path.join(process.cwd(), "scripts", "tests", "fixtures", "caption-marks");
 

@@ -86,7 +86,7 @@ import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type Tex
 import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
 import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
 import { PNG } from "pngjs";
-import { PROBE_ARABIC_TEXT, assertCaptionRendersArabic, assertEndCardHasText, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
+import { PROBE_ARABIC_TEXT, assertCaptionRendersArabic, assertEndCardHasText, buildCanonicalMarkProbeAss, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
 import { assertCaptionMarksAttached } from "../../src/features/videos/services/caption-mark-attachment";
 import { captionMarkReferencesFor } from "../../src/features/videos/services/caption-mark-reference";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
@@ -3219,7 +3219,15 @@ const assPath = temp + "/captions.ass";
           const markProbe = reference.text === PROBE_ARABIC_TEXT
             ? probe
             : await probeCaptionRendering({
-                assSource: await readFile(assPath, "utf8"),
+                // The canonical style, not the request's: the reference was read from a frame drawn
+                // this way, and a boxed caption would move the band the marks are measured against.
+                assSource: buildCanonicalMarkProbeAss({
+                  family: composition.fontFamily,
+                  size: composition.bodyFontSize,
+                  text: reference.text,
+                  width,
+                  height,
+                }),
                 fontDir: probeFontDir,
                 width,
                 height,
