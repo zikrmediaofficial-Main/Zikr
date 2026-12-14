@@ -12,7 +12,7 @@ import {
   QURAN_CAPTION_MARK_REFERENCES,
   captionMarkReferencesFor,
 } from "../../src/features/videos/services/caption-mark-reference";
-import { buildCanonicalMarkProbeAss } from "../../src/features/videos/services/caption-render-probe";
+import { buildCanonicalMarkProbeAss, buildProbeAss, canonicalMarkProbePosition } from "../../src/features/videos/services/caption-render-probe";
 
 // Five frames, one path, one style block, one string, one frame each. Two are drawn with complex
 // shaping, which applies the mark offsets; three with the shaping the shipped renderer used, which
@@ -46,6 +46,19 @@ assert.ok(
   "the canonical probe style is the style the fixtures were drawn with",
 );
 assert.ok(canonical.includes("\\pos(540,989)"), "the canonical probe sits where the fixtures sit");
+// The probe rebuilds the ASS dialogue, and the first version dropped the override block with it, so
+// the canonical frame was drawn at the style's default position instead of the reference's. That is
+// what refused a correct render twice. The position has to survive the rebuild.
+const rebuilt = buildProbeAss(canonical, "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ", canonicalMarkProbePosition(1080, 1920));
+assert.ok(
+  rebuilt.ass.includes("\\pos(540,989)"),
+  "the probe line keeps the position the reference was read at",
+);
+assert.ok(
+  videoWorkerSource.includes("override: canonicalMarkProbePosition(width, height)"),
+  "the mark probe passes the reference position through",
+);
+
 assert.ok(
   videoWorkerSource.includes("assSource: buildCanonicalMarkProbeAss("),
   "the mark probe renders the canonical frame rather than the request's composition",
