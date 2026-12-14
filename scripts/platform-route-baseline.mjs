@@ -26,7 +26,11 @@ export const EXPECTED_PLATFORM_PAGES = 242;
 // automation-defaults, each GET and POST, all guarded by video.manage.
 // The newest is /api/admin/secrets/export, the plaintext export of the admin secret store,
 // which requires settings.manage and re-authentication before it answers.
-export const EXPECTED_PLATFORM_APIS = 98;
+// The three added on 2026-12-14 are the control centre's writes: /api/admin/video/switches (flip the
+// automation or auto-publish switch), /api/admin/video/slots (edit a publish slot) and
+// /api/admin/video/requests/[id]/master (replace a request's file and withdraw its review). All three
+// require video.manage with step-up and a written reason.
+export const EXPECTED_PLATFORM_APIS = 101;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or
