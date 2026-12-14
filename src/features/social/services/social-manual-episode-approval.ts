@@ -16,6 +16,14 @@ export type ManualEpisodeApproval = {
   title: Record<string, string>;
   description: Record<string, string>;
   privacyStatus: "public" | "unlisted" | "private" | null;
+  /**
+   * YouTube asks two questions that a factory render answers in its generation request and a
+   * handmade film has nowhere to answer: who is this made for, and does it contain synthetic
+   * media. The approver answers both here, because a film with no request row would otherwise
+   * have them inferred from an absent provider and a queue default.
+   */
+  platformAudience: "general" | "kids";
+  containsSyntheticMedia: boolean;
 };
 
 export type ManualEpisodeApprovalResult =
@@ -81,9 +89,28 @@ export function readManualEpisodeApproval(metadata: Record<string, unknown> | nu
     : null;
   if (requestedPrivacy && !privacyStatus) return { ok: false, reason: "privacy_status_invalid" };
 
+  const requestedAudience = typeof record.platformAudience === "string" ? record.platformAudience.trim().toLowerCase() : "";
+  if (requestedAudience !== "general" && requestedAudience !== "kids") {
+    return { ok: false, reason: "platform_audience_missing" };
+  }
+  const containsSyntheticMedia = record.containsSyntheticMedia;
+  if (typeof containsSyntheticMedia !== "boolean") {
+    return { ok: false, reason: "synthetic_media_declaration_missing" };
+  }
+
   return {
     ok: true,
-    approval: { approver, approvedAt, fileSha256, durationSeconds: Math.round(durationSeconds), title, description, privacyStatus },
+    approval: {
+      approver,
+      approvedAt,
+      fileSha256,
+      durationSeconds: Math.round(durationSeconds),
+      title,
+      description,
+      privacyStatus,
+      platformAudience: requestedAudience,
+      containsSyntheticMedia,
+    },
   };
 }
 

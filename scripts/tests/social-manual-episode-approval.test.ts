@@ -15,14 +15,19 @@ const record = {
   durationSeconds: 421,
   title: { youtube: "الحلقة الأولى: يونس", facebook: "الحلقة الأولى: يونس" },
   description: { youtube: "قصة يونس عليه السلام", facebook: "قصة يونس عليه السلام" },
+  platformAudience: "general",
+  containsSyntheticMedia: true,
 };
 
 function fetchOf(bytes: Buffer): typeof fetch {
   return (async () => new Response(new Uint8Array(bytes), { status: 200 })) as unknown as typeof fetch;
 }
 
-// A complete record is accepted.
-assert.equal(readManualEpisodeApproval({ manualEpisodeApproval: record }).ok, true);
+// A complete record is accepted, and the two platform answers survive the read.
+const complete = readManualEpisodeApproval({ manualEpisodeApproval: record });
+assert.equal(complete.ok, true);
+assert.equal(complete.ok && complete.approval.platformAudience, "general");
+assert.equal(complete.ok && complete.approval.containsSyntheticMedia, true);
 
 // No record means no manual path.
 assert.deepEqual(readManualEpisodeApproval({}), { ok: false, reason: "no_manual_approval_record" });
@@ -58,6 +63,28 @@ assert.equal(unlisted.ok && unlisted.approval.privacyStatus, "unlisted");
 const noPrivacy = readManualEpisodeApproval({ manualEpisodeApproval: record });
 assert.equal(noPrivacy.ok && noPrivacy.approval.privacyStatus, null);
 assert.equal(readManualEpisodeApproval({ manualEpisodeApproval: { ...record, privacyStatus: "hidden" } }).ok, false);
+
+// YouTube's two questions are answered in the record or the record is not an approval. A film
+// with no generation request has nowhere else to answer them, so a default here would publish
+// on a guess.
+for (const platformAudience of [undefined, "", "children", "general audience", 7]) {
+  assert.deepEqual(
+    readManualEpisodeApproval({ manualEpisodeApproval: { ...record, platformAudience } }),
+    { ok: false, reason: "platform_audience_missing" },
+  );
+}
+const kids = readManualEpisodeApproval({ manualEpisodeApproval: { ...record, platformAudience: " KIDS " } });
+assert.equal(kids.ok && kids.approval.platformAudience, "kids");
+
+// A synthetic-media declaration is a boolean, not a string that looks like one.
+for (const containsSyntheticMedia of [undefined, "yes", "true", 1, null]) {
+  assert.deepEqual(
+    readManualEpisodeApproval({ manualEpisodeApproval: { ...record, containsSyntheticMedia } }),
+    { ok: false, reason: "synthetic_media_declaration_missing" },
+  );
+}
+const notSynthetic = readManualEpisodeApproval({ manualEpisodeApproval: { ...record, containsSyntheticMedia: false } });
+assert.equal(notSynthetic.ok && notSynthetic.approval.containsSyntheticMedia, false);
 
 // The bytes must be the approved bytes.
 const good = await verifyManualEpisodeApproval({ manualEpisodeApproval: record }, "https://cdn.example/film.mp4", fetchOf(BYTES));

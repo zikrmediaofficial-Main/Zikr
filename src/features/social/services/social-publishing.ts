@@ -757,6 +757,16 @@ async function getYouTubeVideoDisclosure(item: SocialPublishQueueItem): Promise<
       "&select=content,provider&limit=1",
   );
   if (!Array.isArray(rows) || !rows[0]) {
+    // A handmade film has no generation request to read the audience from. Its approval names
+    // both answers YouTube asks for, and that approval is verified against the media bytes, so
+    // nothing here is inferred from an absent provider or a queue default.
+    const manual = await verifyManualEpisodeApproval(item.metadata ?? null, item.video_url);
+    if (manual.ok) {
+      return {
+        selfDeclaredMadeForKids: manual.approval.platformAudience === "kids",
+        containsSyntheticMedia: manual.approval.containsSyntheticMedia,
+      };
+    }
     throw new Error("YouTube video audience metadata is unavailable; publishing was held.");
   }
 
