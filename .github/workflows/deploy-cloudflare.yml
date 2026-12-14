@@ -970,9 +970,15 @@ jobs:
         run: |
           set -euo pipefail
           pages=$(node scripts/touched-pages.mjs --base HEAD~1 || true)
-          if [ -z "$pages" ]; then
-            echo "No routable page changed in this commit; the net has nothing to assert."
-            exit 0
+          # An empty set is not a clean set. This step used to exit 0 here and finish in 0.0 s
+          # reporting success, which is exactly what 3af5b3c8 and 0017f2a2 did, while 27c62600,
+          # d9d23ac2 and aaa552b3 took 421, 403 and 405 s and actually measured. A diff names
+          # files, not pages: a shared module, a layout or a theme token can change a page the
+          # diff never names, so "no page changed" only means this instrument cannot see what
+          # changed. Sweep a floor set instead of sweeping nothing, and warn so the run says so.
+          if [ -z "${pages//[[:space:]]/}" ]; then
+            echo "::warning::The diff named no page, so this net had nothing to sweep. Sweeping the default set instead: a shared module can change a page the diff never names."
+            pages="/en,/en/kids,/en/sections,/en/hadith,/en/videos,/en/quran,/en/prophets,/en/ramadan"
           fi
           echo "In scope: $pages"
           npx playwright install --with-deps chromium >/dev/null 2>&1 || true
@@ -1057,6 +1063,9 @@ jobs:
             const pages = (report.pages ?? []).length;
             const judged = (report.pages ?? []).filter((page) => !page.unmeasured).length;
             console.log(`contrast net: ${judged} of ${pages} page(s) judged`);
+            if (pages === 0) {
+              console.error("::warning::The contrast net was given no page to judge. This deploy is contrast-unmeasured.");
+            }
             if (pages > 0 && judged === 0) {
               console.error("::error::The contrast net judged no page at all: every page was refused or unread. A deploy cannot be called contrast-clean on a sweep that measured nothing.");
               process.exit(1);
