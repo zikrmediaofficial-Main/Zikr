@@ -213,6 +213,21 @@ function getAiAttemptsPerRunLimit() {
 }
 let aiAttemptsUsed = 0;
 
+/**
+ * The publish slot this run is preparing, when the scheduler dispatched it for one.
+ *
+ * A dispatch carries the slot id so the queue row can say which publish time it was made for; without
+ * it the control centre could only guess a slot's state from timestamps. A run started by anything else
+ * (a manual dispatch, the backstop cron) has no slot, and an empty value is left off the body rather
+ * than written as null, so the column keeps meaning "made for a slot".
+ */
+const PUBLISH_SLOT_ID = (process.env.PUBLISH_SLOT_ID ?? "").trim();
+const PUBLISH_SLOT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function publishSlotStamp(): { publish_slot_id?: string } {
+  return PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? { publish_slot_id: PUBLISH_SLOT_ID } : {};
+}
+
 function videoRetryDelayMinutes(attempt: number, requestId: string) {
   const seed = [...requestId].reduce((sum, character) => sum + character.charCodeAt(0), 0);
   return Math.min(240, 2 ** Math.min(Math.max(0, attempt - 1), 7) * 5 + (seed % 7));
@@ -1421,6 +1436,7 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         ...payload,
+        ...publishSlotStamp(),
         content_hash: contentHash,
         source_hash: sourceHashValue,
         provider: "template",
@@ -1543,6 +1559,7 @@ async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
         description: episode.descriptionAr,
         category: "other",
         content: { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION },
+        ...publishSlotStamp(),
         duration: 120,
         status: "pending",
         automation_key: automationKey,
@@ -1646,6 +1663,7 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
           ...payload,
+          ...publishSlotStamp(),
           content_hash: contentHash,
           source_hash: sourceHashValue,
           provider: "template",
@@ -2105,6 +2123,7 @@ export async function seedAutomatedVideoRequests(
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
           ...payload,
+          ...publishSlotStamp(),
           content_hash: contentHash,
           source_hash: sourceHashValue,
           provider: "template",
