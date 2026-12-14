@@ -155,6 +155,21 @@ export default async function AdminVideoControlCentrePage() {
           switches={snapshot.switches.value
             .filter((item) => item.key === "video_automation_enabled" || item.key === "video_automation_auto_publish")
             .map((item) => ({ key: item.key, labelAr: item.labelAr, value: item.value === true ? true : item.value === false ? false : null }))}
+          slots={
+            snapshot.slots.state === "ok"
+              ? {
+                  state: "ok",
+                  slots: snapshot.slots.value.map((slot) => ({
+                    id: slot.id,
+                    timeLabel: slot.timeLabel,
+                    minuteOfDay: slot.minuteOfDay,
+                    daysLabel: slot.daysLabel,
+                    platforms: slot.platforms,
+                    enabled: slot.enabled,
+                  })),
+                }
+              : { state: "not_applied", noteAr: snapshot.slots.state === "empty" ? snapshot.slots.noteAr : snapshot.slots.reasonAr }
+          }
         />
       ) : null}
 

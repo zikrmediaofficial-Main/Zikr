@@ -137,6 +137,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/videos/[id]/retry/route.ts POST": ["video.manage", "kids.manage"],
   "src/app/api/admin/video/requests/[id]/master/route.ts POST": ["video.manage"],
   "src/app/api/admin/video/switches/route.ts POST": ["video.manage"],
+  "src/app/api/admin/video/slots/route.ts POST": ["video.manage"],
   "src/app/api/admin/videos/[id]/route.ts GET": ["video.manage", "kids.manage"],
   "src/app/api/admin/videos/[id]/route.ts PATCH": ["video.manage", "kids.manage"],
   // video.delete is unconditional; Kids requests additionally require kids.manage.

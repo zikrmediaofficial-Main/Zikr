@@ -17,6 +17,8 @@ import { useState } from "react";
  */
 
 type SwitchItem = { key: string; labelAr: string; value: boolean | null };
+type SlotItem = { id: string; timeLabel: string; minuteOfDay: number; daysLabel: string; platforms: string[]; enabled: boolean };
+type SlotsState = { state: "ok"; slots: SlotItem[] } | { state: "not_applied"; noteAr: string } | { state: "empty"; noteAr: string };
 
 type Outcome =
   | { kind: "idle" }
@@ -24,7 +26,7 @@ type Outcome =
   | { kind: "ok"; text: string }
   | { kind: "error"; text: string };
 
-export function WriteControls({ switches }: { switches: SwitchItem[] }) {
+export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slots: SlotsState }) {
   const router = useRouter();
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [outcome, setOutcome] = useState<Record<string, Outcome>>({});
@@ -32,6 +34,9 @@ export function WriteControls({ switches }: { switches: SwitchItem[] }) {
   const [assetUrl, setAssetUrl] = useState("");
   const [replaceReason, setReplaceReason] = useState("");
   const [replaceOutcome, setReplaceOutcome] = useState<Outcome>({ kind: "idle" });
+  const [slotOutcome, setSlotOutcome] = useState<Record<string, Outcome>>({});
+  const [slotReason, setSlotReason] = useState<Record<string, string>>({});
+  const [slotMinute, setSlotMinute] = useState<Record<string, string>>({});
 
   const setOne = (key: string, value: Outcome) => setOutcome((current) => ({ ...current, [key]: value }));
 
@@ -144,6 +149,96 @@ export function WriteControls({ switches }: { switches: SwitchItem[] }) {
             );
           })}
         </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold text-brand-cream/85">أوقات النشر</h2>
+        {slots.state === "ok" ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            {slots.slots.map((slot) => {
+              const state = slotOutcome[slot.id] ?? { kind: "idle" as const };
+              const minutes = slotMinute[slot.id] ?? String(slot.minuteOfDay);
+              return (
+                <div key={slot.id} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-xl font-bold" dir="ltr">{slot.timeLabel}</p>
+                    <span className="rounded-full border border-current/30 px-2.5 py-1 text-xs">
+                      {slot.enabled ? "مفتوح" : "مقفول"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-brand-cream/60">{slot.daysLabel} · {slot.platforms.join(" · ")}</p>
+                  <label className="mt-3 block text-[11px] text-ink-faint">
+                    دقيقة من اليوم (0-1439)
+                    <input
+                      value={minutes}
+                      onChange={(event) => setSlotMinute((current) => ({ ...current, [slot.id]: event.target.value }))}
+                      dir="ltr"
+                      inputMode="numeric"
+                      className="mt-1 w-full rounded-xl border border-brand-gold/15 bg-black/25 px-3 py-2 text-sm text-brand-cream/85"
+                    />
+                  </label>
+                  <label className="mt-2 block text-[11px] text-ink-faint">
+                    سبب التغيير
+                    <input
+                      value={slotReason[slot.id] ?? ""}
+                      onChange={(event) => setSlotReason((current) => ({ ...current, [slot.id]: event.target.value }))}
+                      className="mt-1 w-full rounded-xl border border-brand-gold/15 bg-black/25 px-3 py-2 text-sm text-brand-cream/85"
+                      placeholder="لماذا تُغيّر هذا الوقت؟"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={state.kind === "busy"}
+                    onClick={async () => {
+                      const reason = (slotReason[slot.id] ?? "").trim();
+                      const minute = Number(minutes);
+                      if (reason.length < 4 || !Number.isInteger(minute)) {
+                        setSlotOutcome((current) => ({ ...current, [slot.id]: { kind: "error", text: "اكتب وقتًا صحيحًا وسببًا للتغيير." } }));
+                        return;
+                      }
+                      setSlotOutcome((current) => ({ ...current, [slot.id]: { kind: "busy", text: "جارٍ الحفظ…" } }));
+                      const response = await fetch("/api/admin/video/slots", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          id: slot.id,
+                          minuteOfDay: minute,
+                          daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+                          platforms: slot.platforms,
+                          enabled: !slot.enabled,
+                          reason,
+                        }),
+                      }).catch(() => null);
+                      const payload = (await response?.json().catch(() => null)) as { error?: string; enabled?: boolean } | null;
+                      if (!response?.ok) {
+                        setSlotOutcome((current) => ({
+                          ...current,
+                          [slot.id]: { kind: "error", text: payload?.error ?? "لم يُحفظ التغيير." },
+                        }));
+                        return;
+                      }
+                      setSlotOutcome((current) => ({
+                        ...current,
+                        [slot.id]: { kind: "ok", text: payload?.enabled ? "صار مفتوحًا." : "صار مقفولًا." },
+                      }));
+                      setSlotReason((current) => ({ ...current, [slot.id]: "" }));
+                      router.refresh();
+                    }}
+                    className="mt-3 rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-bold text-brand-gold disabled:opacity-50"
+                  >
+                    {slot.enabled ? "اقفل الوقت" : "افتح الوقت"}
+                  </button>
+                  {state.kind !== "idle" ? <p className={"mt-2 text-xs leading-6 " + tone(state)}>{state.text}</p> : null}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-brand-gold/15 bg-black/15 p-5">
+            <p className="text-sm font-bold text-brand-cream/80">لا يمكن التحرير بعد</p>
+            <p className="mt-2 text-sm leading-7 text-brand-cream/60">{slots.noteAr}</p>
+          </div>
+        )}
       </section>
 
       <section className="space-y-3">
