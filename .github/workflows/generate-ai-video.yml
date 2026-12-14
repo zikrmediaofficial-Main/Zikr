@@ -198,16 +198,6 @@ jobs:
           echo "rsvg-convert: $(rsvg-convert --version 2>&1 | head -n 1)"
           echo "Arabic fonts: Noto Naskh Arabic + Noto Sans Arabic available"
 
-      # Ubuntu's libass does not apply the mark offsets HarfBuzz returns, so every Arabic
-      # diacritic is drawn away from its base letter. Build a libass that does, put it ahead of
-      # the system copy for the rest of this job, and prove that the library which loads at render
-      # time is the one that was built. The step fails rather than leaving the system copy in place.
-      - name: Build libass and HarfBuzz with mark positioning
-        uses: ./.github/actions/build-libass
-        with:
-          libass: 21b5a54fceff49c126c201d4b51c6445287a5072
-          harfbuzz: ae8e111455a430fc51e6abe1555435192ff5db7d
-
       - name: Verify production video contracts
         run: |
           set -euo pipefail
