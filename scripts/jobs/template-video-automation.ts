@@ -86,9 +86,9 @@ import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type Tex
 import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
 import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
 import { PNG } from "pngjs";
-import { assertCaptionRendersArabic, assertEndCardHasText, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
+import { PROBE_ARABIC_TEXT, assertCaptionRendersArabic, assertEndCardHasText, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
 import { assertCaptionMarksAttached } from "../../src/features/videos/services/caption-mark-attachment";
-import { captionMarkReferenceFor } from "../../src/features/videos/services/caption-mark-reference";
+import { captionMarkReferencesFor } from "../../src/features/videos/services/caption-mark-reference";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -3195,9 +3195,39 @@ const assPath = temp + "/captions.ass";
       // reads where the marks sit against a frame that was looked at, and refuses the render
       // when they are not on their letters. A family nobody has verified is refused too,
       // rather than drawn unmeasured.
-      const markReference = captionMarkReferenceFor(composition.fontFamily);
-      if (markReference) {
-        assertCaptionMarksAttached({ width, height, gray: probe.gray }, markReference, composition.fontFamily);
+      const markReferences = captionMarkReferencesFor(composition.fontFamily);
+      if (markReferences) {
+        // Every verified verse is measured, not just the first. One verse is what let the defect
+        // through: 108:1 comes out acceptable in Amiri on a renderer that drops mark offsets, so a
+        // single-verse check was green on a video whose diacritics were detached.
+        for (const reference of markReferences) {
+          const markProbe = reference.text === PROBE_ARABIC_TEXT
+            ? probe
+            : await probeCaptionRendering({
+                assSource: await readFile(assPath, "utf8"),
+                fontDir: probeFontDir,
+                width,
+                height,
+                text: reference.text,
+                writeProbe: (ass: string) => {
+                  const probePath = path.join(temp, "caption-marks-probe.ass");
+                  writeFileSync(probePath, ass, "utf8");
+                  return probePath;
+                },
+                run: async ({ assPath: probePath, fontDir, width: probeWidth, height: probeHeight }) => {
+                  const rawPath = path.join(temp, "caption-marks-probe.gray");
+                  await execFileAsync(
+                    "ffmpeg",
+                    ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=" + probeWidth + "x" + probeHeight + ":d=0.1",
+                     "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir, "-frames:v", "1",
+                     "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
+                    { maxBuffer: 8 * 1024 * 1024, signal },
+                  );
+                  return new Uint8Array(await readFile(rawPath));
+                },
+              });
+          assertCaptionMarksAttached({ width, height, gray: markProbe.gray }, reference.layout, composition.fontFamily);
+        }
       } else if (request.category === "quran" && composition.fontFamily !== "Noto Sans Arabic") {
         // Every other category keeps the face it has always drawn with. The Quran path is the
         // one that must have been looked at: a face nobody verified is refused rather than

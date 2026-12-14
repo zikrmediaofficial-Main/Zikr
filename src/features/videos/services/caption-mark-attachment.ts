@@ -13,17 +13,18 @@ import type { PosterFrame } from "./poster-glyph-gate";
  * The renderer is libass 0.17.5 on HarfBuzz 2.7.4. HarfBuzz returns the mark offsets that place
  * each mark on its base (`yoff` -161 to -196 units for Noto Naskh Arabic at 1000 upem), and the
  * frame shows those offsets are not applied: the marks stay at the height the font designs them
- * for unpositioned fallback. Which face that ruins is a property of the face. Noto Naskh designs
- * its marks high, so the loss is a detached row; Amiri designs them at the letter, so the same
- * loss costs a small horizontal shift and the marks stay on their letters. That is why the Quran
- * preset now asks for Amiri, and why this check exists.
+ * for unpositioned fallback. It is the renderer, not the face, and no face escapes it. Noto Naskh
+ * designs its marks high, so the loss is a detached row; Amiri designs them nearer the letter, so
+ * the loss is smaller and on some verses invisible. On 30:17 in Amiri it is neither: 16 of 27
+ * marks sit away from where a renderer that applies the offsets puts them.
  *
- * What it does: it reads the marks' positions out of the frame and compares them against a
- * reference layout for the same text in a face that was verified by eye. A render whose marks
- * have moved is a render whose marks are not where the verified face puts them. It is a
- * reference-frame check, not a font-agnostic proof: no pixel measure I calibrated separated
- * attached from detached for every face, and a check that cannot fail on the frame that shipped
- * is not a check.
+ * That is why this check measures more than one verse. It reads the marks' positions out of the
+ * frame and compares them against reference layouts read from frames where the marks are where
+ * they belong. A render whose marks have moved is a render whose marks are not on their letters.
+ * It is a reference-frame check, not a font-agnostic proof: no pixel measure I calibrated
+ * separated attached from detached for every face, and a check that cannot fail on the frame that
+ * shipped is not a check. On the current renderer the 30:17 reference is failed by every Quran
+ * render, which is the true state of the pipeline until libass is upgraded.
  */
 
 export type MarkPoint = { x: number; y: number };
