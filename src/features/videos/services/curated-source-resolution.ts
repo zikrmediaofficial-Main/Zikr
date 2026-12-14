@@ -1,0 +1,95 @@
+/**
+ * A curated entry does not carry its own text. It points at a row in the corpus, and the text is read
+ * from there.
+ *
+ * Why: eleven published adhkar videos narrated a production brief because the curated file's `text`
+ * field held a description of the video rather than the dhikr. Two places also held the same copy, so
+ * fixing one left the other publishing. If the text is never copied, it cannot disagree with itself and
+ * there is nowhere for a brief to sit.
+ *
+ * The resolver takes its readers as arguments rather than importing them, so it can be tested without a
+ * database and so the worker decides where a hadith, an ayah or a dua comes from. An entry that cannot
+ * resolve is refused with a reason that names it - the same refusal path the narration guard writes, now
+ * meaning "this entry has no real source" rather than "this text looks like a note".
+ */
+
+export type CuratedSourceRef =
+  | { kind: "hadith"; id: string }
+  | { kind: "quran"; surah: number; ayah: number }
+  | { kind: "dua"; id: string };
+
+export type ResolvedNarration = {
+  text: string;
+  sourceUrl: string;
+  sourceLabel: string;
+  grade?: string | null;
+};
+
+export type ResolveReaders = {
+  hadith: (id: string) => Promise<{ text: string; ref: string | null; grade: string | null } | null>;
+  quran: (surah: number, ayah: number) => Promise<{ text: string } | null>;
+  dua: (id: string) => Promise<{ text: string; sourceUrl: string | null; sourceLabel: string | null } | null>;
+};
+
+export type ResolveResult =
+  | { ok: true; narration: ResolvedNarration }
+  | { ok: false; reasonAr: string };
+
+export async function resolveCuratedNarration(
+  entry: { id: string; sourceRef?: CuratedSourceRef | null; sourceUrl?: string },
+  readers: ResolveReaders,
+): Promise<ResolveResult> {
+  const ref = entry.sourceRef;
+  if (!ref) {
+    return {
+      ok: false,
+      reasonAr: `الصف «${entry.id}» لا يشير إلى مصدر في المكتبة، فلا يوجد نص يُقرأ. أضف مرجعًا (حديث أو آية أو دعاء) ثم أعد المحاولة.`,
+    };
+  }
+
+  if (ref.kind === "hadith") {
+    const row = await readers.hadith(ref.id);
+    if (!row || !row.text.trim()) {
+      return { ok: false, reasonAr: `الصف «${entry.id}» يشير إلى حديث غير موجود في المكتبة (${ref.id}).` };
+    }
+    return {
+      ok: true,
+      narration: {
+        text: row.text,
+        sourceUrl: row.ref ? `https://sunnah.com/${encodeURIComponent(row.ref)}` : entry.sourceUrl ?? "https://sunnah.com",
+        sourceLabel: row.ref ? `السنة النبوية — المرجع ${row.ref}` : "السنة النبوية",
+        grade: row.grade,
+      },
+    };
+  }
+
+  if (ref.kind === "quran") {
+    const row = await readers.quran(ref.surah, ref.ayah);
+    if (!row || !row.text.trim()) {
+      return { ok: false, reasonAr: `الصف «${entry.id}» يشير إلى آية غير موجودة (${ref.surah}:${ref.ayah}).` };
+    }
+    return {
+      ok: true,
+      narration: {
+        text: row.text,
+        sourceUrl: `https://quran.com/${ref.surah}/${ref.ayah}`,
+        sourceLabel: `القرآن الكريم — سورة ${ref.surah}، الآية ${ref.ayah}`,
+        grade: null,
+      },
+    };
+  }
+
+  const row = await readers.dua(ref.id);
+  if (!row || !row.text.trim()) {
+    return { ok: false, reasonAr: `الصف «${entry.id}» يشير إلى دعاء غير موجود في المكتبة (${ref.id}).` };
+  }
+  return {
+    ok: true,
+    narration: {
+      text: row.text,
+      sourceUrl: row.sourceUrl ?? entry.sourceUrl ?? "https://zikrmediaofficial.dpdns.org/dua",
+      sourceLabel: row.sourceLabel ?? "دعاء من مكتبة ذِكر",
+      grade: null,
+    },
+  };
+}

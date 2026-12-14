@@ -5,6 +5,17 @@ import { buildKidsSeriesEpisode, KIDS_SERIES_EPISODES_PER_SEASON } from "./kids-
 export type CuratedVideoSource = Omit<VideoSource, "category"> & {
   category: VideoSourceCategory | "other";
   editorialNote?: string;
+  /**
+   * Where the text to narrate comes from. An entry with a reference is narrated from the corpus row it
+   * points at; an entry without one cannot be narrated at all.
+   *
+   * The `text` field on these entries is a production brief, not content: it describes what the video
+   * should contain, and it was narrated by mistake in eleven published adhkar videos. The reference is
+   * the fix - the text is read from the row, so a brief has nowhere to sit and two copies cannot
+   * disagree. Entries are being converted one at a time; until an entry has a reference it is refused
+   * by checkNarrationText and by resolveCuratedNarration, by name, rather than narrated.
+   */
+  sourceRef?: import("@/features/videos/services/curated-source-resolution").CuratedSourceRef;
 };
 
 const QURAN = "https://quran.com";
