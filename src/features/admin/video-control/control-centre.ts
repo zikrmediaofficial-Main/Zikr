@@ -64,8 +64,11 @@ export type ControlCentre = {
  * it off. The mapping is asserted for a known true, a known false and a missing row.
  */
 export function switchLabelAr(value: boolean | number | null): string {
-  if (value === true) return "مفعّل";
-  if (value === false) return "مغلق";
+  // His words, not ours: he says «افتحه» and «النشر ميتقفلش», so the two states are «مفتوح» and «مقفول».
+  // «مفعّل» is the vocabulary of the schema, and a control he has to translate in his head is one he will
+  // not trust.
+  if (value === true) return "مفتوح";
+  if (value === false) return "مقفول";
   if (typeof value === "number") return String(value);
   return "غير مضبوط";
 }
