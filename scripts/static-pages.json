@@ -17,7 +17,22 @@
     "/mushaf",
     "/en/mushaf",
     "/hadith",
-    "/en/hadith"
+    "/en/hadith",
+    "/en/about",
+    "/en/about/founder",
+    "/en/terms",
+    "/en/privacy",
+    "/en/faq",
+    "/en/contact",
+    "/en/editorial-policy",
+    "/en/data-deletion",
+    "/en/platform",
+    "/en/knowledge",
+    "/en/spiritual-ai",
+    "/en/tawasheeh",
+    "/en/adhkar",
+    "/en/audio",
+    "/en/prayer-times"
   ],
   "prefixes": [
     "/mushaf/",
