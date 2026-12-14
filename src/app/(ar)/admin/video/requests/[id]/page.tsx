@@ -103,9 +103,13 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
               ? `سجل الفشل — الخطوة: ${detail.failure.record.step || "غير مسماة"}`
               : detail.failure.state === "legacy"
                 ? "سبب قديم بصيغة أقل تفصيلًا"
-                : "لا يوجد سبب مسجّل"}
+                : "سجل الفشل"}
           </p>
-          <p className="mt-2 text-sm leading-7 text-brand-cream/80">{detail.failureTextAr}</p>
+          <p className="mt-2 text-sm leading-7 text-brand-cream/80">
+            {detail.failure.state === "none"
+              ? "لا يوجد سبب مسجّل لهذا الصف. إن كان قد فشل قبل إضافة السجل المنظّم فسببه في الطلب نفسه."
+              : detail.failureTextAr}
+          </p>
           {detail.failure.state === "record" && detail.failure.record.workerRunId ? (
             <p className="mt-2 text-[11px] text-ink-faint" dir="ltr">
               run {detail.failure.record.workerRunId}

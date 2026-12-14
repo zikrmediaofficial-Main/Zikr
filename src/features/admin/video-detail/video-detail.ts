@@ -78,9 +78,9 @@ export async function readSourceReviewState(
 
 function describeRef(sourceRef: NonNullable<ReturnType<typeof resolveCuratedVideoSource>>["sourceRef"]): string {
   if (!sourceRef) return "لا مرجع";
-  if (sourceRef.kind === "hadith") return `حديث ${sourceRef.id}`;
-  if (sourceRef.kind === "quran") return `القرآن ${sourceRef.surah}:${sourceRef.ayah}`;
-  if (sourceRef.kind === "quran-range") return `القرآن ${sourceRef.surah}:${sourceRef.fromAyah}-${sourceRef.toAyah}`;
+  if (sourceRef.kind === "hadith") return `حديث المكتبة ${sourceRef.id}`;
+  if (sourceRef.kind === "quran") return `القرآن — سورة ${sourceRef.surah}، الآية ${sourceRef.ayah}`;
+  if (sourceRef.kind === "quran-range") return `القرآن — سورة ${sourceRef.surah}، الآيات ${sourceRef.fromAyah}-${sourceRef.toAyah}`;
   return `دعاء ${sourceRef.id}`;
 }
 
