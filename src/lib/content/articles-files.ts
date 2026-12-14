@@ -23,6 +23,13 @@ export type ArticleFile = {
   metadata: Record<string, unknown> | null;
   published: boolean | null;
   created_at: string | null;
+  /**
+   * Set when the English body does not exist yet: either the field holds Arabic, or it holds a
+   * one-line placeholder. The English index skips these and the English article page says so
+   * plainly rather than showing a fragment or a 404. scripts/tests/article-english-body.test.ts
+   * fails when a file should carry this and does not.
+   */
+  translation_status?: string | null;
 };
 
 // Generated from content/articles/*.json by scripts/build-content-bundles.mjs.

@@ -5,6 +5,7 @@ import { buildOmnisImportGraph, getTransitiveOmnisImporters } from "@/features/a
 
 test("resource classifier recognizes core project resource categories", () => {
   assert.equal(classifyOmnisResource("src/app/(ar)/admin/page.tsx"), "page");
+  // source-path-ok: a synthetic classifier fixture, not a file this test reads
   assert.equal(classifyOmnisResource("src/app/api/admin/route.ts"), "api");
   assert.equal(classifyOmnisResource("src/features/admin/components/panel.tsx"), "component");
   assert.equal(classifyOmnisResource("src/features/admin/services/platform.ts"), "service");
@@ -20,7 +21,7 @@ test("resource paths reject traversal, absolute and malformed paths", () => {
   assert.equal(normalizeOmnisResourcePath("src/../.env"), null);
   assert.equal(normalizeOmnisResourcePath("src\\\\secrets.env"), null);
   assert.equal(classifyOmnisResource("src/features/admin/components/panel.exe"), null);
-  assert.equal(normalizeOmnisResourcePath("src/app/(ar)/articles/[slug]/page.tsx"), "src/app/(ar)/articles/[slug]/page.tsx");
+  assert.equal(normalizeOmnisResourcePath("src/app/(ar)/library/[slug]/page.tsx"), "src/app/(ar)/library/[slug]/page.tsx");
 });
 
 test("database migration impact includes database and security owners and expands shared dependencies", () => {

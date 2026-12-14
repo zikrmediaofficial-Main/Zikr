@@ -70,6 +70,7 @@ export const GAME_VOICES: Record<string, GameVoice> = {
   "verse-puzzle": { wave: "sine", pitch: 0.85, scale: MAQAM_BAYATI, motif: [0, 3, 5, 7], length: 1.5 },
   "wudu-challenge": { wave: "sine", pitch: 1.05, scale: LYDIAN, motif: [14, 9, 4, 0], length: 1.3 },
   "good-deeds": { wave: "triangle", pitch: 0.95, scale: MAQAM_HIJAZ, motif: [0, 5, 8, 12], length: 1.2 },
+  "alexandria-taxi": { wave: "square", pitch: 0.9, scale: MAQAM_BAYATI, motif: [7, 3, 7, 10], length: 1.1 },
 };
 
 export function snapToScale(frequency: number, scale: number[]): number {

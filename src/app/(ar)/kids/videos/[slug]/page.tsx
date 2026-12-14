@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import { getKidsGeneratedVideoBySlug } from "@/features/videos/services/videos";

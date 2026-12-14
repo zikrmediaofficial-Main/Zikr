@@ -1,8 +1,12 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Activity, ArrowUpLeft, BarChart3, CheckCircle2, Clock3, Eye, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { countLabel } from "@/lib/i18n/arabic-count";
 import { Card } from "@/components/ui/card";
-import type { AdminAnalytics } from "@/features/admin/services/analytics";
+import { ANALYTICS_RANGES, type AdminAnalytics } from "@/features/admin/services/analytics";
+import { StatCard, StatGrid, type StatTone } from "@/features/admin/components/stat-card";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
+import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 
 const format = (value: number | null) =>
   value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn");
@@ -24,37 +28,123 @@ const CONTENT_STATS: Array<{ key: string; label: string }> = [
   { key: "quran_surahs", label: "السور القرآنية" },
 ];
 
-export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
+export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; rangeDays: number }) {
   const maxActivity = Math.max(...data.activityByDay.map((item) => item.count), 1);
   const maxRouteViews = Math.max(...data.routeViews.map((item) => item.views), 1);
   const contentStats = CONTENT_STATS.map((item) => ({ ...item, value: data.stats[item.key] ?? null }));
+  const columns: readonly AdminColumn<(typeof data.templatePerformance)[number]>[] = [
+    {
+      key: "scene",
+      header: "القالب",
+      className: "min-w-[12rem]",
+      render: (item) => {
+        const averageRatio =
+          item.averageRenderDurationMs && data.templatePerformance[0]?.averageRenderDurationMs
+            ? Math.min(100, Math.max(8, (item.averageRenderDurationMs / data.templatePerformance[0].averageRenderDurationMs) * 100))
+            : 0;
+        return (
+          <>
+            <p className="font-mono text-sm text-brand-cream" dir="ltr">
+              <BreakableValue value={item.scene} boundaries="-_." />
+            </p>
+            <div className="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-brand-gold/80" style={{ width: `${averageRatio}%` }} />
+            </div>
+          </>
+        );
+      },
+    },
+    {
+      key: "average",
+      header: "متوسط الرندر",
+      className: "min-w-[6rem] whitespace-nowrap font-semibold tabular-nums text-brand-gold",
+      render: (item) => formatDuration(item.averageRenderDurationMs),
+    },
+    {
+      key: "range",
+      header: "الأسرع / الأبطأ",
+      className: "min-w-[8rem] whitespace-nowrap text-xs tabular-nums text-brand-cream/55",
+      render: (item) => (
+        <>
+          {formatDuration(item.fastestRenderDurationMs)} <span className="px-1 text-brand-cream/50">/</span>{" "}
+          {formatDuration(item.slowestRenderDurationMs)}
+        </>
+      ),
+    },
+    {
+      key: "measured",
+      header: "الطلبات المقاسة",
+      className: "min-w-[7rem] whitespace-nowrap tabular-nums",
+      render: (item) => (
+        <>
+          {format(item.measuredRenders)} <span className="text-xs text-ink-faint">من {format(item.totalRequests)}</span>
+        </>
+      ),
+    },
+    {
+      key: "success",
+      header: "النجاح",
+      className: "min-w-[5rem] whitespace-nowrap tabular-nums",
+      render: (item) => {
+        const successRate = item.totalRequests ? Math.round((item.completedRequests / item.totalRequests) * 100) : 0;
+        return `${successRate}%`;
+      },
+    },
+    {
+      key: "status",
+      header: "الحالة",
+      className: "min-w-[7rem]",
+      render: (item) => (
+        <span className="inline-flex items-center gap-1 text-xs text-emerald-200/75">
+          <CheckCircle2 size={14} /> {item.failedRequests ? `${format(item.failedRequests)} فشل` : "مستقر"}
+        </span>
+      ),
+    },
+  ];
+
   const maxContentCount = Math.max(
     ...contentStats.map((item) => (item.value === null ? 0 : item.value)),
     1,
   );
-  const metrics = [
-    { label: "المستخدمون المسجلون", value: data.userCount, note: "إجمالي الحسابات", icon: Users, tone: "gold" },
-    { label: "مستخدمون نفذوا إجراءً", value: data.activeUsers, note: "من آخر 500 عملية تدقيق خلال 7 أيام", icon: Activity, tone: "emerald" },
-    { label: "زيارات لوحة التحكم", value: data.dashboardVisits, note: "آخر 7 أيام · حتى 500 سجل", icon: Eye, tone: "sky" },
+  // Every card carries the window it covers, so a number never travels to the
+  // owner without saying what period it belongs to.
+  const metrics: Array<{
+    label: string;
+    value: number | null;
+    note: string;
+    period: string;
+    icon: typeof Users;
+    tone: StatTone;
+  }> = [
+    { label: "المستخدمون المسجلون", value: data.userCount, note: "إجمالي الحسابات", period: "تراكمي", icon: Users, tone: "neutral" },
+    { label: "مستخدمون نفذوا إجراءً", value: data.activeUsers, note: "من آخر 500 عملية تدقيق خلال 7 أيام", period: "٧ أيام · عينة ٥٠٠", icon: Activity, tone: "positive" },
+    { label: "زيارات لوحة التحكم", value: data.dashboardVisits, note: "آخر 7 أيام · حتى 500 سجل", period: "٧ أيام · عينة ٥٠٠", icon: Eye, tone: "info" },
     {
       label: "مشاهدات أعلى مقال",
       value: data.topArticlesAvailable ? (data.topArticles[0]?.views ?? 0) : null,
       note: data.topArticlesAvailable ? (data.topArticles[0]?.title ?? "لا توجد مقالات منشورة") : "تعذر تحميل بيانات المقالات",
+      period: "أعلى مقال منشور",
       icon: BarChart3,
-      tone: "amber",
+      tone: "warning",
     },
   ];
+  // A metric we could not read does not get a card. The owner's rule: if the
+  // number is unavailable, remove the field, because a card that exists only to
+  // say it has nothing is worse than a card that is not there.
+  const availableMetrics = metrics.filter(
+    (metric) => metric.value !== null && !Number.isNaN(metric.value),
+  );
 
   return (
     <div className="space-y-7" dir="rtl">
       {data.unavailable.length ? (
-        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm leading-7 text-amber-100/80">
+        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm leading-7 text-brand-cream/60">
           بعض مصادر التحليلات غير متاحة حالياً: {data.unavailable.join("، ")}. لم يتم استبدالها بأرقام تقديرية أو أصفار غير مؤكدة.
         </div>
       ) : null}
 
       {data.partial.length ? (
-        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm leading-7 text-amber-100/80">
+        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm leading-7 text-brand-cream/60">
           أرقام هذه المصادر جزئية لأن الاستعلام بلغ حد الصفوف: {data.partial.join("، ")}. اعتبرها حدًا أدنى.
           {(data.sampleTotals.pageViews !== null || data.sampleTotals.auditEvents !== null || data.sampleTotals.videoRequests !== null) && (
             <span className="block mt-1 text-xs">
@@ -66,37 +156,46 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
           )}
         </div>
       ) : null}
-      <p className="text-xs text-brand-cream/40" dir="ltr">
-        Window: last 7 days from {data.periodStart.slice(0, 10)} · Generated {data.generatedAt.slice(0, 16).replace("T", " ")} UTC · cached up to 30s
-      </p>
-
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="مؤشرات المنصة">
-        {metrics.map(({ label, value, note, icon: Icon, tone }) => (
-          <Card key={label} className="relative overflow-hidden p-5">
-            <div
+      {/* One window for the whole page. Every block below reads it, so two numbers
+          side by side always cover the same days. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="نطاق المدة" className="flex flex-wrap gap-1 rounded-xl border border-brand-gold/15 bg-black/15 p-1">
+          {ANALYTICS_RANGES.map((days) => (
+            <Link
+              key={days}
+              href={days === 7 ? "/admin/analytics" : `/admin/analytics?range=${days}`}
+              aria-current={rangeDays === days ? "true" : undefined}
               className={
-                "absolute inset-x-0 top-0 h-1 " +
-                (tone === "emerald"
-                  ? "bg-emerald-400"
-                  : tone === "sky"
-                    ? "bg-sky-400"
-                    : tone === "amber"
-                      ? "bg-amber-300"
-                      : "bg-brand-gold")
+                "rounded-lg px-3 py-1.5 text-xs font-semibold transition " +
+                (rangeDays === days
+                  ? "bg-brand-gold text-brand-emeraldDeep"
+                  : "text-brand-cream/60 hover:bg-brand-gold/10 hover:text-brand-gold")
               }
+            >
+              {days === 7 ? "٧ أيام" : days === 28 ? "٢٨ يومًا" : "٩٠ يومًا"}
+            </Link>
+          ))}
+        </div>
+        <p className="text-xs text-brand-cream/40">
+          النطاق: آخر {countLabel(rangeDays, { one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا" })} من {data.periodStart.slice(0, 10)} · آخر توليد {data.generatedAt.slice(0, 16).replace("T", " ")} بتوقيت UTC · تُخزَّن النتيجة ٣٠ ثانية
+        </p>
+      </div>
+
+      <section className="space-y-2" aria-label="مؤشرات المنصة">
+        <StatGrid>
+          {availableMetrics.map(({ label, value, note, period, icon, tone }) => (
+            <StatCard
+              key={label}
+              label={label}
+              value={value}
+              note={note}
+              period={period}
+              tone={tone}
+              icon={icon}
+              size="hero"
             />
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-brand-cream/55">{label}</p>
-                <p className="mt-3 text-3xl font-bold tabular-nums text-brand-cream">{format(value)}</p>
-                <p className="mt-1 line-clamp-2 text-xs text-brand-cream/45">{note}</p>
-              </div>
-              <span className="rounded-xl border border-brand-gold/15 bg-brand-gold/10 p-2 text-brand-gold">
-                <Icon size={17} />
-              </span>
-            </div>
-          </Card>
-        ))}
+          ))}
+        </StatGrid>
       </section>
 
       <section aria-labelledby="template-performance-heading">
@@ -117,50 +216,16 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
           ) : !data.templatePerformance.length ? (
             <div className="p-8 text-center">
               <p className="text-sm text-brand-cream/60">لا توجد قياسات مسجلة بعد.</p>
-              <p className="mt-2 text-xs leading-6 text-brand-cream/35">ستظهر القوالب هنا بعد اكتمال تشغيلات التوليد القادمة.</p>
+              <p className="mt-2 text-xs leading-6 text-ink-faint">ستظهر القوالب هنا بعد اكتمال تشغيلات التوليد القادمة.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-[760px] w-full text-right text-sm">
-                <thead className="bg-white/[0.03] text-xs text-brand-cream/45">
-                  <tr>
-                    <th className="px-5 py-3 font-medium">القالب</th>
-                    <th className="px-4 py-3 font-medium">متوسط الرندر</th>
-                    <th className="px-4 py-3 font-medium">الأسرع / الأبطأ</th>
-                    <th className="px-4 py-3 font-medium">الطلبات المقاسة</th>
-                    <th className="px-4 py-3 font-medium">النجاح</th>
-                    <th className="px-5 py-3 font-medium">الحالة</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-brand-gold/8">
-                  {data.templatePerformance.map((item) => {
-                    const successRate = item.totalRequests ? Math.round((item.completedRequests / item.totalRequests) * 100) : 0;
-                    const averageRatio = item.averageRenderDurationMs && data.templatePerformance[0]?.averageRenderDurationMs
-                      ? Math.min(100, Math.max(8, (item.averageRenderDurationMs / data.templatePerformance[0].averageRenderDurationMs) * 100))
-                      : 0;
-                    return (
-                      <tr key={item.scene} className="text-brand-cream/70">
-                        <td className="px-5 py-4">
-                          <p className="font-mono text-sm text-brand-cream" dir="ltr">{item.scene}</p>
-                          <div className="mt-2 h-1.5 w-28 overflow-hidden rounded-full bg-white/10">
-                            <div className="h-full rounded-full bg-brand-gold/80" style={{ width: `${averageRatio}%` }} />
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 font-semibold tabular-nums text-brand-gold">{formatDuration(item.averageRenderDurationMs)}</td>
-                        <td className="px-4 py-4 text-xs tabular-nums text-brand-cream/55">
-                          {formatDuration(item.fastestRenderDurationMs)} <span className="px-1 text-brand-cream/25">/</span> {formatDuration(item.slowestRenderDurationMs)}
-                        </td>
-                        <td className="px-4 py-4 tabular-nums">{format(item.measuredRenders)} <span className="text-xs text-brand-cream/35">من {format(item.totalRequests)}</span></td>
-                        <td className="px-4 py-4 tabular-nums">{successRate}%</td>
-                        <td className="px-5 py-4">
-                          <span className="inline-flex items-center gap-1 text-xs text-emerald-200/75"><CheckCircle2 size={14} /> {item.failedRequests ? `${format(item.failedRequests)} فشل` : "مستقر"}</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <AdminTable
+              rows={data.templatePerformance}
+              getRowKey={(item) => item.scene}
+              emptyTitle="لا توجد قياسات مسجلة بعد."
+              emptyDescription="ستظهر القوالب هنا بعد اكتمال تشغيلات التوليد القادمة."
+              columns={columns}
+            />
           )}
         </Card>
       </section>
@@ -170,7 +235,7 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-brand-gold">إيقاع الزيارات</h2>
-              <p className="mt-1 text-xs text-brand-cream/45">آخر 7 أيام تقويمية حسب UTC · حتى 500 سجل</p>
+              <p className="mt-1 text-xs text-brand-cream/45">آخر {countLabel(rangeDays, { one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا" })} حسب UTC · {rangeDays > 28 ? "كل عمود أسبوع" : "كل عمود يوم"} · حتى 500 سجل</p>
             </div>
             <Badge variant="outline" className="border-brand-gold/20">أسبوعي</Badge>
           </div>
@@ -192,7 +257,7 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
               );
             })}
           </div>
-          <p className="mt-4 text-[11px] leading-5 text-brand-cream/35">
+          <p className="mt-4 text-[11px] leading-5 text-ink-faint">
             الأرقام تخص زيارات صفحات الإدارة المسجلة فقط، وليست زيارات الموقع العامة.
           </p>
         </Card>
@@ -250,7 +315,7 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
                 <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
                   <div className="h-full rounded-full bg-emerald-300/75" style={{ width: String(width) + "%" }} />
                 </div>
-                <p className="mt-2 text-[11px] text-brand-cream/35">
+                <p className="mt-2 text-[11px] text-ink-faint">
                   {item.value === null ? "تعذر قراءة المصدر" : "سجلات قاعدة البيانات"}
                 </p>
               </Card>
@@ -301,7 +366,7 @@ export function AnalyticsDashboard({ data }: { data: AdminAnalytics }) {
             <p className="rounded-xl border border-sky-400/15 bg-sky-400/5 p-3 text-sky-100/70">
               مقياس المستخدمين النشطين يعتمد على حسابات نفذت إجراءً إدارياً مسجلاً خلال آخر 7 أيام، وليس على مجرد فتح الموقع.
             </p>
-            <p className="rounded-xl border border-emerald-400/15 bg-emerald-400/5 p-3 text-emerald-100/70">
+            <p className="rounded-xl border border-emerald-400/15 bg-emerald-400/5 p-3 text-brand-cream/60">
               مخطط توزيع المحتوى يقارن عدد السجلات فقط. راجع حالة النشر والمراجعة قبل اعتبار القسم مكتملاً.
             </p>
           </div>

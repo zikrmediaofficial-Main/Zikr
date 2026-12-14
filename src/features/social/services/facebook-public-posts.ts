@@ -66,7 +66,10 @@ function buildFacebookPostUrl(remoteId: string): string | null {
  * Only display Facebook posts whose delivery ledger confirms a remote Facebook post ID.
  * Drafts, queued items, failed deliveries and posts only published to other platforms stay private.
  */
-export async function getFacebookPublishedPosts(limit = 6): Promise<FacebookPublishedPost[]> {
+/** Public posts read: the /videos hub opts into a revalidated cache. */
+const PUBLIC_POSTS_CACHE = { cache: "force-cache", next: { revalidate: 300 } } as const;
+
+export async function getFacebookPublishedPosts(limit = 6, options?: { cacheable?: boolean }): Promise<FacebookPublishedPost[]> {
   const safeLimit = Math.max(1, Math.min(12, Math.trunc(limit)));
   // Preview/Development intentionally do not receive the production service-role key.
   // Facebook queue metadata is private, so skip this optional public-page section
@@ -80,7 +83,7 @@ export async function getFacebookPublishedPosts(limit = 6): Promise<FacebookPubl
         "&published_at=not.is.null" +
         "&or=(metadata->>audience.is.null,metadata->>audience.eq.general)" +
         "&order=published_at.desc&limit=100",
-      { method: "GET", timeoutMs: 8000, retries: 2 },
+      { method: "GET", timeoutMs: 8000, retries: 2, ...(options?.cacheable ? PUBLIC_POSTS_CACHE : {}) },
     );
 
     return (rows ?? []).flatMap((row) => {

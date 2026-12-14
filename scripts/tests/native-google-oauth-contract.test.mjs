@@ -148,7 +148,18 @@ assert.ok(button.includes("Android OAuth غير مطابق"), "Credential Manage
 assert.ok(activity.includes("ModifiedMainActivityForSocialLoginPlugin"), "MainActivity must implement the required plugin marker interface");
 assert.ok(activity.includes("handleGoogleLoginIntent"), "MainActivity must forward Google activity results");
 assert.ok(proxy.includes('request.headers.get("host")'), "Canonical-host logic must inspect the incoming Host header");
-assert.ok(proxy.includes('process.env.VERCEL_ENV === "production"'), "Preview deployments must not be redirected to production");
+// The rule is that only a production deployment redirects to the canonical host, not that the
+// comparison is spelled with VERCEL_ENV. That variable is never set on Cloudflare Workers, so the
+// old spelling meant production never redirected at all. Accept the shared helper, and require
+// that whatever is used is the production signal rather than a constant.
+assert.ok(
+  proxy.includes('process.env.VERCEL_ENV === "production"') || proxy.includes('deploymentEnvironment() === "production"'),
+  "Preview deployments must not be redirected to production",
+);
+assert.ok(
+  proxy.includes('@/lib/deployment-environment'),
+  "the canonical-host redirect must read the shared deployment environment rather than a variable the Worker never sets",
+);
 assert.ok(proxy.includes("PRODUCTION_URL"), "Production canonical host must come from the single source of truth");
 assert.match(proxy, /isProductionDeployment\s*&&\s*requestHost !== canonicalHost/, "all non-canonical production hosts must redirect before auth cookie creation");
 assert.ok(!proxy.includes('requestHost.endsWith(".vercel.app")'), "production canonicalization must cover custom domains as well as Vercel aliases");
@@ -178,13 +189,16 @@ assert.ok(httpsBridgeSource.includes('url.username === ""') && httpsBridgeSource
 assert.match(authCallback, /Cache-Control.*private, no-store, max-age=0/, "all OAuth callback redirects must be private and non-cacheable");
 assert.equal((authCallback.match(/NextResponse\.redirect\(/g) ?? []).length, 1, "only the no-store redirect helper may create callback redirects");
 assert.match(androidManifest, /android:scheme="com\.zikr\.app"/);
-assert.match(androidManifest, /<intent-filter android:autoVerify="true">[\s\S]*?android:host="zikrmediaofficial\.vercel\.app"/);
-for (const routePrefix of ["/quran", "/hadith", "/articles", "/dua", "/stories", "/kids"]) {
+// Inverted, not dropped: the site moved to the Cloudflare custom domain and the native shell
+// loads it, so the App Links filter must verify that host. The old assertion would have kept
+// certifying a filter for a domain that no longer resolves.
+assert.match(androidManifest, /<intent-filter android:autoVerify="true">[\s\S]*?android:host="zikrmediaofficial\.dpdns\.org"/);
+for (const routePrefix of ["/quran", "/hadith", "/library", "/dua", "/stories", "/kids"]) {
   assert.ok(androidManifest.includes('android:pathPrefix="' + routePrefix + '"'), "Android App Links must include " + routePrefix);
 }
 assert.doesNotMatch(
   androidManifest,
-  /android:scheme="https"[\s\S]*?android:host="zikrmediaofficial\.vercel\.app"[\s\S]*?android:pathPrefix="\/auth\/callback"/,
+  /android:scheme="https"[\s\S]*?android:host="zikrmediaofficial\.dpdns\.org"[\s\S]*?android:pathPrefix="\/auth\/callback"/,
   "Android App Links must not intercept the HTTPS OAuth callback",
 );
 const androidWorkflow = read(".github/workflows/android-native-login-test.yml");

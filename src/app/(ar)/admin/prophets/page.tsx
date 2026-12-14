@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic';
 
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -141,7 +141,7 @@ export default async function AdminProphetsPage() {
       )}
       {hasProphets ? (
         <section className="space-y-4">
-          <p className="text-xs text-brand-cream/35 mr-1">{prophets.length} نبي في قاعدة البيانات</p>
+          <p className="text-xs text-ink-faint mr-1">{prophets.length} نبي في قاعدة البيانات</p>
           {prophets.map((prophet) => {
             const currentVideoId = typeof prophet.metadata?.youtube_video_id === 'string' ? prophet.metadata.youtube_video_id : '';
             return (
@@ -151,7 +151,7 @@ export default async function AdminProphetsPage() {
                     <h3 className="font-bold text-brand-gold text-lg">{prophet.name_ar}</h3>
                     <div className="flex items-center gap-3 text-xs">
                       <span className="text-brand-cream/40">/{prophet.slug}</span>
-                      {prophet.order_num && <span className="text-brand-cream/30">ترتيب: {prophet.order_num}</span>}
+                      {prophet.order_num && <span className="text-ink-faint">ترتيب: {prophet.order_num}</span>}
                       <Link href={`/prophets/${prophet.slug}`} target="_blank" className="text-brand-gold/50 hover:text-brand-gold transition-colors">
                         عرض الصفحة ↗
                       </Link>

@@ -1,6 +1,7 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
+import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { createCategoryAction, toggleCategoryVisibilityAction } from "./actions";
@@ -87,7 +88,7 @@ export default async function AdminCategoriesPage() {
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/content" className="text-xs text-brand-gold/60 hover:text-brand-gold">← إدارة المحتوى</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">CONTENT / TAXONOMY GOVERNANCE</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">CONTENT / TAXONOMY GOVERNANCE</p>
         <h1 className="text-3xl font-bold text-brand-gold">إدارة التصنيفات</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           مركز موحد لأربع مجموعات تصنيف مرتبطة بالمحتوى الفعلي. الإنشاء يبدأ كمسودة غير منشورة، والإيقاف أرشفة قابلة للعكس؛ لا يوجد حذف مباشر حتى لا تنكسر علاقات المحتوى.
@@ -95,7 +96,7 @@ export default async function AdminCategoriesPage() {
       </header>
 
       {readFailures.length > 0 && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-red-100">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/60">
           تعذر تحميل بعض مجموعات التصنيفات أو بيانات الاستخدام: {readFailures.map((group) => group.title).join("، ")}. تعرض هذه المجموعات كغير متاحة، ولا تُعامل كأنها فارغة.
         </div>
       )}
@@ -112,11 +113,11 @@ export default async function AdminCategoriesPage() {
           const enabled = group.rows.filter(active).length;
           const usage = group.rows.reduce((sum, row) => sum + (group.usedCounts.get(row.id) ?? 0), 0);
           return (
-            <article key={group.table} className="overflow-hidden rounded-2xl border border-brand-gold/10 bg-black/15">
+            <article key={group.table} className="overflow-hidden rounded-2xl border border-brand-gold/10 bg-paper-raised">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-brand-gold/10 p-5">
                 <div>
                   <h2 className="text-lg font-bold text-brand-gold">{group.title}</h2>
-                  <p className="mt-1 text-xs text-brand-cream/40" dir="ltr">{group.table} · {group.contentTable}</p>
+                  <p className="mt-1 text-xs text-ink-soft" dir="ltr">{group.table} · {group.contentTable}</p>
                 </div>
                 <div className="text-left text-xs text-brand-cream/45">
                   <p>{group.ok ? `${group.rows.length} تصنيف` : "قراءة غير مكتملة"}</p>
@@ -159,43 +160,59 @@ export default async function AdminCategoriesPage() {
                 </div>
               </form>
 
-              {!group.ok ? (
-                <p className="p-6 text-sm text-red-200">بيانات هذه المجموعة غير متاحة حاليًا.</p>
-              ) : group.rows.length === 0 ? (
-                <p className="p-6 text-sm text-brand-cream/40">لا توجد تصنيفات في هذه المجموعة.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[650px] text-sm">
-                    <thead className="bg-black/20 text-brand-gold/70">
-                      <tr>{["التصنيف", "المحتوى المرتبط", "الحالة", "الإجراء"].map((label) => <th key={label} className="px-4 py-3 text-right">{label}</th>)}</tr>
-                    </thead>
-                    <tbody>
-                      {group.rows.map((row) => {
-                        const isActive = active(row);
-                        return (
-                          <tr key={row.id} className="border-t border-brand-gold/8">
-                            <td className="px-4 py-3">
-                              <p className="font-semibold text-brand-cream/85">{row.name_ar}</p>
-                              <p className="mt-1 text-[11px] text-brand-cream/35" dir="ltr">{row.slug}</p>
-                            </td>
-                            <td className="px-4 py-3 text-brand-cream/65">{(group.usedCounts.get(row.id) ?? 0).toLocaleString("ar-EG-u-nu-latn")}</td>
-                            <td className="px-4 py-3">{isActive ? <span className="text-emerald-300">نشط</span> : <span className="text-amber-300">مؤرشف / مخفي</span>}</td>
-                            <td className="px-4 py-3">
-                              <form action={toggleCategoryVisibilityAction}>
-                                <input type="hidden" name="table" value={group.table} />
-                                <input type="hidden" name="id" value={row.id} />
-                                <button type="submit" className="rounded-lg border border-brand-gold/15 px-3 py-1.5 text-xs text-brand-cream/70 hover:border-brand-gold/35 hover:text-brand-gold">
-                                  {isActive ? "أرشفة" : "إعادة تفعيل"}
-                                </button>
-                              </form>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+              <AdminTable
+                caption={group.title}
+                rows={group.rows}
+                getRowKey={(row) => row.id}
+                unavailable={!group.ok}
+                emptyTitle={group.ok ? "لا توجد تصنيفات في هذه المجموعة." : "بيانات هذه المجموعة غير متاحة حاليًا."}
+                emptyDescription={
+                  group.ok
+                    ? undefined
+                    : "لم تُقرأ جداول هذه المجموعة، وهذا لا يعني أنها فارغة. أعد تحميل الصفحة قبل أن تحكم على التغطية."
+                }
+                columns={[
+                  {
+                    key: "name",
+                    header: "التصنيف",
+                    render: (row) => (
+                      <>
+                        <p className="font-semibold text-ink">{row.name_ar}</p>
+                        <p className="mt-1 text-[11px] text-ink-faint" dir="ltr">{row.slug}</p>
+                      </>
+                    ),
+                  },
+                  {
+                    key: "used",
+                    header: "المحتوى المرتبط",
+                    render: (row) => (
+                      <span className="text-ink-soft">{(group.usedCounts.get(row.id) ?? 0).toLocaleString("ar-EG-u-nu-latn")}</span>
+                    ),
+                  },
+                  {
+                    key: "status",
+                    header: "الحالة",
+                    render: (row) =>
+                      active(row) ? <span className="text-emerald-300">نشط</span> : <span className="text-amber-300">مؤرشف / مخفي</span>,
+                  },
+                  {
+                    key: "action",
+                    header: "الإجراء",
+                    render: (row) => (
+                      <form action={toggleCategoryVisibilityAction}>
+                        <input type="hidden" name="table" value={group.table} />
+                        <input type="hidden" name="id" value={row.id} />
+                        <button
+                          type="submit"
+                          className="rounded-lg border border-brand-gold/20 px-3 py-1.5 text-xs text-ink-soft hover:border-brand-gold/35 hover:text-brand-gold"
+                        >
+                          {active(row) ? "أرشفة" : "إعادة تفعيل"}
+                        </button>
+                      </form>
+                    ),
+                  },
+                ]}
+              />
             </article>
           );
         })}

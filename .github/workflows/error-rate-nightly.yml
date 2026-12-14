@@ -1,0 +1,38 @@
+name: ZIKR Error Rate Guard
+
+# The number this exists for: on 2026-12-11 the site served 15,508 requests that were not our
+# own inspection and failed 0.64 percent of them, spread across dynamic detail routes. Nothing
+# measured that per route, so a regression could only be discovered by a person noticing. This
+# runs once a night, subtracts our own traffic, and fails when any route is worse than the bar.
+on:
+  schedule:
+    - cron: "43 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: error-rate-guard
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: Per-route error rate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      # 2 percent of a route's requests failing is the bar. It is deliberately above the noise
+      # of a handful of requests and below the 8.4 percent we were living with unknowingly.
+      - name: Measure the last 24 hours
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          ERROR_WINDOW_HOURS: "24"
+          ERROR_MIN_REQUESTS: "50"
+          ERROR_MAX_RATE: "0.02"
+        run: node scripts/error-rate-report.mjs

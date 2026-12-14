@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getServerEnv } from "@/lib/env";
@@ -9,12 +9,14 @@ import { reviewState, summarizeBranches, summarizePulls, type BranchSummary, typ
 
 export const metadata: Metadata = { title: "مركز تطوير الكود | ZIKR OMNIS" };
 
-const REPO = "https://api.github.com/repos/zikrmediaofficiall/Zikr";
+const REPO = "https://api.github.com/repos/zikrmediaofficial-Main/Zikr";
 const STATE_LABEL = { draft: "مسودة", needs_reviewer: "بلا مراجع", in_review: "قيد المراجعة" } as const;
 
 async function github(path: string): Promise<unknown | null> {
   const token = getServerEnv().GITHUB_DISPATCH_TOKEN?.trim();
-  const headers: Record<string, string> = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  // GitHub rejects a REST call with no User-Agent with 403 "Request forbidden by administrative
+  // rules", and Node's fetch does not always send one.
+  const headers: Record<string, string> = { "User-Agent": "zikr-admin-panel", Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
   try {
     let response = await fetch(`${REPO}${path}`, { headers: token ? { ...headers, Authorization: `Bearer ${token}` } : headers, cache: "no-store", signal: AbortSignal.timeout(6000) });
     if (response.status === 401 && token) response = await fetch(`${REPO}${path}`, { headers, cache: "no-store", signal: AbortSignal.timeout(6000) });
@@ -38,7 +40,7 @@ export default async function OmnisCodeCenterPage() {
       </header>
       <section className="space-y-2">
         <h2 className="font-bold text-brand-gold">طلبات الدمج المفتوحة</h2>
-        {pulls === null ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">تعذرت قراءة طلبات الدمج من GitHub.</p> : null}
+        {pulls === null ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">تعذرت قراءة طلبات الدمج من GitHub.</p> : null}
         <ul className="space-y-2 text-sm">
           {(pulls ?? []).map((pr) => (
             <li key={pr.number} className="rounded-xl border border-brand-gold/10 bg-black/15 p-3">
@@ -51,7 +53,7 @@ export default async function OmnisCodeCenterPage() {
       </section>
       <section className="space-y-2">
         <h2 className="font-bold text-brand-gold">الفروع</h2>
-        {branches === null ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">تعذرت قراءة الفروع من GitHub.</p> : null}
+        {branches === null ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">تعذرت قراءة الفروع من GitHub.</p> : null}
         <ul className="grid gap-1 text-xs sm:grid-cols-2">
           {(branches ?? []).map((b) => <li key={b.name} className="rounded-lg border border-brand-gold/10 bg-black/15 p-2 font-mono" dir="ltr">{b.name}{b.protectedBranch ? " (محمي)" : ""}</li>)}
         </ul>

@@ -15,8 +15,8 @@ These are the environment variables required by the Next.js application.
 | `NEXT_PUBLIC_SUPABASE_URL` | Public | Yes | Canonical project: `https://zqtssvlvmkzeeyqghqfk.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Yes | Public/publishable Supabase client credential |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only | Yes | Never expose to browser/client code |
-| `NEXT_PUBLIC_SITE_URL` | Public | Yes | Locked canonical origin: `https://zikrmediaofficial.vercel.app` |
-| `AUTH_CALLBACK_URL` | Server/config | Yes | Locked application callback: `https://zikrmediaofficial.vercel.app/auth/callback` |
+| `NEXT_PUBLIC_SITE_URL` | Public | Yes | Locked canonical origin: `https://zikrmediaofficial.dpdns.org` |
+| `AUTH_CALLBACK_URL` | Server/config | Yes | Locked application callback: `https://zikrmediaofficial.dpdns.org/auth/callback` |
 
 The application treats `NEXT_PUBLIC_SUPABASE_ANON_KEY` as the browser-facing canonical name. `SUPABASE_ANON_KEY` is retained only as a server/worker compatibility alias.
 
@@ -53,7 +53,7 @@ YouTube:
 
 `YOUTUBE_REFRESH_TOKEN` is a legacy environment name retained for compatibility only. The current runtime does **not** read it and does not use it as a fallback. YouTube analytics and publishing use scope-verified credentials stored server-side in Supabase's `youtube_oauth_credentials` table. Connect or reconnect the channel through Admin → Social; the OAuth callback stores the granted scopes and channel identity. Do not copy refresh tokens into Vercel variables or GitHub Actions.
 
-YouTube remote deletion is not supported by the current integration.
+YouTube remote deletion requires `youtube.force-ssl` in the stored grant. The Admin consent flow requests it, and the panel offers a delete button only when the stored credential proves it. A token without that scope cannot delete a video.
 
 The standard Admin connection requests upload, channel-read, and analytics-read scopes. Remote YouTube deletion requires a separate destructive scope (`youtube.force-ssl`, `youtube`, or `youtubepartner`) that the standard connection does not request. Remote deletion therefore remains fail-closed until a separately approved, explicit-consent flow is implemented. Never broaden the standard publishing credential to include destructive scopes.
 
@@ -279,7 +279,7 @@ The linked Vercel project already contains the required Supabase runtime variabl
 The current production contract is aligned around:
 
 - Supabase project `zqtssvlvmkzeeyqghqfk`;
-- canonical site `https://zikrmediaofficial.vercel.app`;
+- canonical site `https://zikrmediaofficial.dpdns.org`;
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` as the browser-facing key;
 - `SUPABASE_SERVICE_ROLE_KEY` as the server-only key;
 - GitHub Actions as the sole owner of video generation and social publishing;
@@ -313,8 +313,8 @@ Only placeholders and variable names belong in repository documentation.
 Read-only verification of the connected production Vercel project confirmed these exact runtime values:
 
 - `NEXT_PUBLIC_SUPABASE_URL=https://zqtssvlvmkzeeyqghqfk.supabase.co`
-- `NEXT_PUBLIC_SITE_URL=https://zikrmediaofficial.vercel.app`
-- `AUTH_CALLBACK_URL=https://zikrmediaofficial.vercel.app/auth/callback`
+- `NEXT_PUBLIC_SITE_URL=https://zikrmediaofficial.dpdns.org`
+- `AUTH_CALLBACK_URL=https://zikrmediaofficial.dpdns.org/auth/callback`
 
 The following variables were found in Vercel and are cleanup candidates after confirming ownership:
 
@@ -345,3 +345,49 @@ The production Admin Social connection/readiness check reads these explicit serv
 - `SOCIAL_PUBLISH_YOUTUBE_ENABLED=true` enables YouTube upload readiness.
 
 Set these only in the intended environment after the platform credentials and channel/page connection have been verified. Missing values default to `false`; this prevents the dashboard from claiming a platform is ready when its publishing gate is off. GitHub Actions publishing workflows still apply their own environment-level provider readiness checks.
+
+## Where the secrets live now: the admin vault
+
+`/admin/secrets` is the register of every variable the application or its jobs read, and the place the values are kept. Three rules hold there:
+
+1. **Encrypted at rest.** Values are stored in `public.admin_secrets` as AES-256-GCM ciphertext. The service role is the only role with access; there is no anon or authenticated policy. The screen shows names, purposes and status, never values, and no value reaches a log line or an error message.
+2. **Read automatically.** `src/lib/secrets/secret-resolver.ts` returns a stored value first and the environment second, so a value rotated on the screen takes effect without a redeploy, and an un-migrated deployment keeps working.
+3. **Filled on sign-in.** When an admin with `settings.manage` signs in, `src/lib/secrets/secret-sync.ts` copies every registered variable that exists in the environment and has no stored row. It is insert-only: an existing stored value is never rewritten, so a login cannot revert a rotation. Runs are logged by name and count in `admin_secret_sync_runs`, and only when a run stored something or was blocked.
+
+### The master key does not live only on the host
+
+`ZIKR_SECRETS_KEY` (32 bytes, base64 or hex) encrypts the stored values. If it existed only in the hosting environment, moving host would make every stored value unreadable, which defeats the point of storing them. So a copy of the master key is sealed into `public.admin_vault_keys`, wrapped with a key derived from `SUPABASE_SERVICE_ROLE_KEY` through HKDF-SHA256. The wrapper key is never stored.
+
+Boot order in `src/lib/secrets/master-key.ts`:
+
+1. `ZIKR_SECRETS_KEY` from the environment, when present.
+2. Otherwise the sealed row, opened with the service-role key.
+
+After a host change, reopening the vault needs only the Supabase URL and the service-role key, both of which come from the Supabase account itself. A dump of `admin_vault_keys` alone opens nothing. The sealed copy wraps the same 32 bytes, so values written before the change keep decrypting; nothing is re-encrypted and no key version is tracked.
+
+Two variables must still exist in the hosting environment, because they are read before the vault can be opened: `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) and `SUPABASE_SERVICE_ROLE_KEY`. Both are recoverable from the Supabase dashboard, so neither is a single point of loss in practice.
+
+`ZIKR_SECRETS_KEY` itself is never stored in the vault it opens, and the sync never copies it.
+
+### Moving to another Supabase project
+
+The seal records the project ref and a short fingerprint of the key that wrapped it, so the screen can say which project a store belongs to instead of failing opaquely.
+
+1. Restore the database, including `admin_secrets` and `admin_vault_keys`, into the new project.
+2. Point `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` at the new project, and keep the previous service-role key to hand.
+3. Open `/admin/secrets`. It reports that the store was sealed under the old project and that the current project is the new one.
+4. Paste the previous service-role key into the re-seal field. The server opens the old seal with it, wraps the same 32-byte master key under the new key, and rewrites the row. Every stored value keeps decrypting untouched, and the previous key is used in memory only: never stored, never logged.
+5. If the previous project or its key is gone, re-sealing is impossible. The saved copy of the master key is then the only route: set `ZIKR_SECRETS_KEY` to it on the new host and the vault opens with no re-seal at all.
+
+### The plaintext export
+
+`/admin/secrets` can produce one file with every key in it, and it is the copy that survives the project: if the site, the host or the database is gone, these values rebuild it.
+
+- It requires an admin session with `settings.manage` **and** re-authentication immediately before the download: the password, or a sign-in that happened in the last five minutes. An older session is refused, so a stolen cookie is not enough on its own.
+- The file exists in memory for that one response and nowhere else: no row, no bucket, no temp file, no log line. The response is `no-store`, and the filename is timestamped (`zikr-keys-YYYYMMDD-HHMMSS.txt`) so two exports never overwrite each other.
+- One audit row in `admin_secret_exports` records that an export happened, when, and how many keys. It has no column for a key name and no column for a value.
+- The file carries a header saying it holds live credentials, that anything reading it can act as the owner, and that it belongs in a password manager rather than a folder or a chat.
+
+### Keys that cannot be regenerated
+
+The Android release set (`ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS`, `ANDROID_RELEASE_TAG_GPG_PRIVATE_KEY`, `ANDROID_RELEASE_TAG_GPG_PASSPHRASE`) is flagged on the screen as irrecoverable. Losing the keystore or its passwords ends the ability to update the Play listing permanently, so these are the first values to store and the last to touch.

@@ -80,7 +80,9 @@ assert.match(
 const consoleSource = readFileSync("src/app/(ar)/admin/content/content-console.tsx", "utf8");
 assert.match(consoleSource, /activeSchedule\.status === "processing" \? "قيد النشر"/,
   "the Admin content console must distinguish in-flight publication from a future schedule");
-assert.match(consoleSource, /activeSchedule \? <form action=\{cancelContentPublishAction\}/,
+// The console renders this across lines now that the table is the shared one; the assertion is about the
+// gate being on the cancel action, not about how the JSX is wrapped.
+assert.match(consoleSource, /activeSchedule \? \(\s*<form action=\{cancelContentPublishAction\}/,
   "the Admin content console must expose cancellation for queued and processing schedules");
 
 console.log("Scheduled content publication row-integrity contracts passed.");

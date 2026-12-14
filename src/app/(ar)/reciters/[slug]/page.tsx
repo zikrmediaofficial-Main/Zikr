@@ -5,8 +5,10 @@ import { useEffect, useState } from 'react';
 import { getQuranReciters } from '@/features/quran/services/quran-client';
 import type { Reciter } from '@/features/quran/types/quran';
 import { surahs as FALLBACK_SURAHS } from '@/features/quran/data/fallback';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
+import { useLanguage } from '@/components/layout/language-provider';
+import { surahHref } from '@/lib/content/surah-pages';
 import { QuranAudioPlayer } from '@/features/quran/components/audio-player';
 
 const SURAHS = FALLBACK_SURAHS.map((surah) => ({
@@ -15,6 +17,7 @@ const SURAHS = FALLBACK_SURAHS.map((surah) => ({
 }));
 
 export default function ReciterPage() {
+  const { isEnglish } = useLanguage();
   const params = useParams();
   const slug = typeof params.slug === 'string' ? params.slug : '';
   const [reciter, setReciter] = useState<Reciter | null>(null);
@@ -35,7 +38,7 @@ export default function ReciterPage() {
   }, [slug]);
 
   const shell = (title: string, body: React.ReactNode, subtitle?: string | null, facts: string[] = []) => (
-    <DetailShell groupId="listen" sectionHref="/reciters" sectionLabel="تلاوات القراء" title={title} subtitle={subtitle} facts={facts}>
+    <DetailShell isEnglish={isEnglish} groupId="listen" sectionHref="/reciters" sectionLabel="تلاوات القراء" title={title} subtitle={subtitle} facts={facts}>
       {body}
     </DetailShell>
   );
@@ -61,7 +64,12 @@ export default function ReciterPage() {
     reciter.nameAr,
     <div className="space-y-6">
       {currentSurah && (
-        <QuranAudioPlayer surahId={currentSurah} initialReciterId={reciter.id} />
+        <>
+          <QuranAudioPlayer surahId={currentSurah} initialReciterId={reciter.id} />
+          <Link href={surahHref(currentSurah)} prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-brand-emerald underline underline-offset-4">
+            {isEnglish ? "Read the selected surah in the Mushaf" : "اقرأ السورة المختارة في المصحف"}
+          </Link>
+        </>
       )}
 
       <input

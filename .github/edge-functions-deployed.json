@@ -2,5 +2,6 @@
   "$comment": "The commit whose Edge Function sources production runs, as deployed by the last successful controlled release. A release that cannot deploy functions compares itself against this commit and must prove every difference live before it may skip the deploy. Move this forward only when a release actually deploys the functions.",
   "commit": "d10e875c893825107a032fa7ac9af781b8752e50",
   "recorded_at": "2026-12-04T03:16:25Z",
-  "release_run": "https://github.com/mohamedalaa7785-afk/Zikr/actions/runs/47257922044"
+  "release_run": null,
+  "release_run_note": "Run 47257922044 recorded this baseline in the retired GitHub namespace. That account was suspended on 2026-12-10, so the link cannot resolve; the commit above is the record that matters."
 }

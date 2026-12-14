@@ -160,12 +160,16 @@ assert.equal(
   "a blank Gemini key must not enable AI planning",
 );
 const videoWorker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-assert.ok(videoWorker.includes("return isVideoAiPlanningEnabled();"), "the video worker must use the shared Gemini opt-in policy");
+// The worker no longer plans with a model at all, so there is no opt-in to honour:
+// the contract is now that no model endpoint and no API key may appear in it.
+assert.ok(!videoWorker.includes("isVideoAiPlanningEnabled"), "the video worker must not depend on a model opt-in policy");
+assert.ok(!videoWorker.includes("generativelanguage.googleapis.com"), "the video worker must not call a model endpoint");
+assert.ok(!videoWorker.includes("GEMINI_API_KEY"), "the video worker must not read a model API key");
 
 assert.equal(resolveRenderDuration(0, 20), 20, "invalid audio duration must fall back to the requested target duration");
 assert.throws(
   () => resolveRenderDuration(59.3, 20),
-  /59.3s > 60.0s max/,
+  /60\.1 ثانية مع نهايته، والحد الأقصى 60\.0/,
   "content that cannot fit within the supported 60-second format must fail explicitly rather than be truncated",
 );
 
@@ -173,12 +177,12 @@ assert.ok(Math.abs(resolveRenderDuration(119, 120, 135) - 119.8) < 0.001,
   "the server-authorized Hady programme may preserve a reviewed two-minute narration");
 assert.throws(
   () => resolveRenderDuration(135, 120, 135),
-  /135.0s > 135.0s max/,
+  /135\.8 ثانية مع نهايته، والحد الأقصى 135\.0/,
   "Hady narration beyond the approved ceiling must fail rather than be truncated",
 );
 assert.throws(
   () => resolveRenderDuration(119, 120, 134),
-  /119.0s > 60.0s max/,
+  /119\.8 ثانية مع نهايته، والحد الأقصى 60\.0/,
   "only the exact server-authorized programme ceiling may exceed the standard short limit",
 );
 
@@ -313,7 +317,8 @@ console.log("video contract tests passed");
 
 
 const videoCatalogService = readFileSync("src/features/videos/services/videos.ts", "utf8");
-assert.match(videoCatalogService, /getKidsGeneratedVideos\(safeLimit\)/,
+// The cross-list read now receives the hub's cache policy alongside the limit.
+assert.match(videoCatalogService, /getKidsGeneratedVideos\(safeLimit, options\)/,
   "strictly approved Kids-suitable stories must also be cross-listed in the public video library");
 assert.match(videoCatalogService, /getKidsGeneratedVideoBySlug\(slug\)/,
   "a cross-listed Kids-suitable story must open from the public /videos detail route");

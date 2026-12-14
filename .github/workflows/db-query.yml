@@ -1,0 +1,83 @@
+name: db-query
+
+# Manual, no trigger, no deploy path: a read-only window into the production database.
+#
+# Why this exists. Three questions this afternoon — whether a migration is applied, what
+# statement_timeout is set to, and which body of a function is live — could not be answered
+# from anything we hold: the REST surface exposes 29 RPCs and none of them reads pg_settings
+# or pg_proc, the direct connection is IPv6-only, and no vault credential reaches the
+# management API. The repo's own SUPABASE_ACCESS_TOKEN secret does reach it, which is how the
+# reindex workflow ran this morning. This exposes that same endpoint as a dispatch with a SQL
+# input, so the next question is a dispatch instead of an afternoon.
+#
+# It is read-only by default and refuses anything that is not a read. `allow_write` exists for
+# the day a migration has to be applied from here, and it is a deliberate second step.
+on:
+  workflow_dispatch:
+    inputs:
+      sql:
+        description: 'SQL to run. Read-only by default (select, with, explain, show, values).'
+        required: true
+        type: string
+      allow_write:
+        description: 'Run a statement that is not a read. Only when that is the point.'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-query
+  cancel-in-progress: false
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The ref comes from the repo, not from memory: this is the same project the
+      # reindex workflow and the deploy both point at.
+      PROJECT_REF: zqtssvlvmkzeeyqghqfk
+    steps:
+      - name: Refuse a statement that is not a read
+        if: ${{ !inputs.allow_write }}
+        env:
+          SQL: ${{ inputs.sql }}
+        run: |
+          set -euo pipefail
+          first=$(printf '%s' "$SQL" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]\+/ /g' | cut -d' ' -f1 | tr '[:upper:]' '[:lower:]')
+          case "$first" in
+            select|with|explain|show|values) echo "read: $first" ;;
+            *) echo "::error::refused: '$first' is not a read. Set allow_write if that is really the point."; exit 1 ;;
+          esac
+
+      - name: Run the query
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SQL: ${{ inputs.sql }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN is not set on this repository."
+            exit 1
+          fi
+          jq -n --arg q "$SQL" '{query: $q}' > /tmp/q.json
+          code=$(curl -sS --max-time 300 -o /tmp/r.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H 'Content-Type: application/json' \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            --data-binary @/tmp/q.json)
+          echo "http $code"
+          if ! jq -e . /tmp/r.json > /dev/null 2>&1; then
+            echo "::error::the endpoint did not answer with JSON"; head -c 2000 /tmp/r.json; exit 1
+          fi
+          jq . /tmp/r.json
+          {
+            echo '### db-query result'
+            echo '```json'
+            jq . /tmp/r.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$code" = "200" ] || [ "$code" = "201" ] || exit 1

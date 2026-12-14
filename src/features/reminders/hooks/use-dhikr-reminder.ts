@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { unlockAudioContext } from '@/lib/audio/spiritual-tones';
 import { showDhikrNotification, isInQuietHours } from '@/features/notifications/services/notifications';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { fetchBackgroundReminderSettings } from "@/features/reminders/services/reminder-background-settings";
 
 export type DhikrInterval = 15 | 30 | 60 | 120 | 0; // 0 = disabled
 
@@ -121,10 +122,8 @@ export function useDhikrReminder(): DhikrReminderReturn {
     void getAuthenticatedSession().then(async session => {
       if (cancelled || !session?.user) return;
       try {
-        const response = await fetch('/api/reminders/background', { cache: 'no-store' });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (cancelled) return;
+        const data = await fetchBackgroundReminderSettings();
+        if (!data || cancelled) return;
         const next: DhikrReminderSettings = {
           enabled: Boolean(data.dhikr_enabled),
           intervalMinutes: isDhikrInterval(data.dhikr_interval_minutes)

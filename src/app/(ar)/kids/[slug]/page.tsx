@@ -1,8 +1,9 @@
 "use client";
 export const dynamic = "force-dynamic";
 
+import { t } from "@/lib/i18n/messages";
 import Image from "next/image";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Container } from "@/components/ui/container";
@@ -10,7 +11,10 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { KidsShare } from "@/features/kids/components/kids-share";
 import { KidsWorldGameShell } from "@/features/kids/components/games/game-shell";
-import { GAME_REGISTRY, parseGameContentMetadata } from "@/lib/games/registry";
+import { KidsLoadingLine } from "@/features/kids/components/kids-loading-line";
+import { loadKidsContentDetail, kidsContentDetailPath } from "@/lib/kids/content-detail-loader";
+import { fetchWithDeadline, KIDS_CONTENT_DEADLINE_MS } from "@/lib/kids/fetch-with-deadline";
+import { GAME_REGISTRY, isRegisteredGameId, parseGameContentMetadata, type GameId } from "@/lib/games/registry";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
   normalizeKidsContentRow,
@@ -21,6 +25,30 @@ import {
   shouldUseOfflineKidsContentForNetworkError,
   shouldUseOfflineKidsContentForStatus,
 } from "@/features/kids/services/kids-offline-content";
+
+/**
+ * A registered game's page is built from the registry, not from the database.
+ *
+ * The catalogue at /kids/games already renders from GAME_REGISTRY, so the
+ * registry is the authority for what a game is. Going to the content API for it
+ * meant a page view could not paint until a Worker request reached Supabase,
+ * and when that request was slow the Worker ran out of budget and Cloudflare
+ * answered 1102 instead of the game. Nothing here needs a network: the title,
+ * the description, the age group and the difficulty are all in the bundle.
+ */
+function registryGameContent(gameId: GameId, isEnglish: boolean): KidsContent {
+  const game = GAME_REGISTRY[gameId];
+  return {
+    id: gameId,
+    title_ar: game.titleAr,
+    title_en: game.titleEn,
+    content_ar: isEnglish ? game.descriptionEn : game.descriptionAr,
+    content_en: game.descriptionEn,
+    type: "game",
+    age_group: game.supportedAgeGroups[0],
+    metadata: { gameId, version: game.version, difficulty: game.defaultDifficulty },
+  };
+}
 
 interface KidsContent {
   id: string;
@@ -113,74 +141,66 @@ export default function KidsDetailPage() {
     const controller = new AbortController();
     let active = true;
 
-    const fetchContent = async () => {
-      try {
-        setLoading(true);
-        setContent(null);
-        setQuizAnswers({});
-        setQuizSubmitted(false);
-
-        let response: Response;
+    // A game paints from the bundle immediately, then asks the database whether it
+    // is still published. The two orders are not equivalent: waiting for the answer
+    // before painting is what let a slow database become a 1102 with a page that
+    // never rendered. A game that turns out to be unpublished is withdrawn after
+    // the fact, which is a rare, cheap flash. An admin control that silently did
+    // nothing would be the worse failure.
+    if (isRegisteredGameId(contentSlug)) {
+      setContent(registryGameContent(contentSlug, isEnglish));
+      setLoading(false);
+      const visibility = new AbortController();
+      void (async () => {
         try {
-          response = await fetch(
-            `/api/kids/content/${encodeURIComponent(contentSlug)}`,
-            {
-              signal: controller.signal,
-              headers: { Accept: "application/json" },
-              cache: "no-store",
-            },
+          const response = await fetchWithDeadline(
+            kidsContentDetailPath(contentSlug),
+            { headers: { Accept: "application/json" }, cache: "no-store" },
+            { timeoutMs: KIDS_CONTENT_DEADLINE_MS, signal: visibility.signal },
           );
-        } catch (error) {
-          if (error instanceof DOMException && error.name === "AbortError") return;
-          if (shouldUseOfflineKidsContentForNetworkError(error)) {
-            const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
-            if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
-            return;
-          }
-          throw error;
+          // Only a definite "not found" withdraws the page. A timeout, a 5xx or a
+          // network failure leaves the registry render standing.
+          if (active && response.status === 404) setContent(null);
+        } catch {
+          // Keep what is on screen.
         }
+      })();
+      return () => {
+        active = false;
+        visibility.abort();
+      };
+    }
 
-        if (response.ok) {
-          let payload: unknown;
-          try {
-            payload = await response.json();
-          } catch (error) {
-            if (shouldUseOfflineKidsContentForNetworkError(error)) {
-              const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
-              if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
-              return;
-            }
-            throw error;
-          }
+    setLoading(true);
+    setContent(null);
+    setQuizAnswers({});
+    setQuizSubmitted(false);
 
-          const normalized = toDetailContent(payload);
-          if (normalized && active) {
-            setContent(normalized);
-            return;
-          }
-          if (active) setContent(null);
-          return;
+    // The decision tree lives in the loader so it can be called with a fetch that
+    // never settles. Every branch here is a state the visitor sees; the loader
+    // cannot wait on a request that never ends.
+    void loadKidsContentDetail({
+      slug: contentSlug,
+      normalize: toDetailContent,
+      lookupOffline: () => getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar"),
+      offlineAllowedForNetworkError: shouldUseOfflineKidsContentForNetworkError,
+      offlineAllowedForStatus: shouldUseOfflineKidsContentForStatus,
+      signal: controller.signal,
+    })
+      .then(outcome => {
+        if (!active || outcome.status === "cancelled") return;
+        if (outcome.status === "unavailable") {
+          console.error(`[kids] Content detail unavailable (${outcome.reason}) for ${contentSlug}`);
         }
-
-        if (shouldUseOfflineKidsContentForStatus(response.status)) {
-          const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
-          if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
-          return;
-        }
-
-        // A 404/authorization response is authoritative: do not resurrect
-        // unpublished or removed content from an older offline snapshot.
-        if (active) setContent(null);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
+        setContent(outcome.status === "ok" ? outcome.content : null);
+      })
+      .catch(error => {
         console.error("[kids] Failed to load content detail:", error);
         if (active) setContent(null);
-      } finally {
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    };
-
-    void fetchContent();
+      });
 
     return () => {
       active = false;
@@ -205,7 +225,7 @@ export default function KidsDetailPage() {
   if (loading) {
     return (
       <Container className="py-12">
-        <p role="status" aria-live="polite" className="text-center text-brand-cream/70">{isEnglish ? "Loading activity..." : "جاري تحميل النشاط..."}</p>
+        <KidsLoadingLine>{t(isEnglish ? "en" : "ar", "kids.page.loading-activity")}</KidsLoadingLine>
       </Container>
     );
   }
@@ -214,16 +234,14 @@ export default function KidsDetailPage() {
       <Container className="space-y-5 py-12" dir={isEnglish ? "ltr" : "rtl"}>
         <div role="status" className="space-y-4 text-center">
           <p className="text-brand-cream/75">
-            {isEnglish
-              ? "This activity is unavailable right now. Check your connection or return to Kids activities."
-              : "النشاط غير متاح حاليًا. تحقق من الاتصال أو ارجع إلى أنشطة الأطفال."}
+            {t(isEnglish ? "en" : "ar", "kids.page.this-activity-is-unavailable-right-now-che")}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/kids/adventures" className="inline-flex min-h-11 items-center rounded-xl border border-brand-emerald/40 px-4 py-2 text-sm font-bold text-brand-emerald">
-              {isEnglish ? "Browse activities" : "تصفح الأنشطة"}
+              {t(isEnglish ? "en" : "ar", "kids.page.browse-activities")}
             </Link>
             <Link href="/kids/games" className="inline-flex min-h-11 items-center rounded-xl border border-brand-gold/40 px-4 py-2 text-sm font-bold text-brand-gold">
-              {isEnglish ? "Browse games" : "تصفح الألعاب"}
+              {t(isEnglish ? "en" : "ar", "kids.page.browse-games")}
             </Link>
           </div>
         </div>
@@ -253,12 +271,10 @@ export default function KidsDetailPage() {
         ) : (
           <Card className="space-y-4 border-brand-gold/25 bg-brand-gold/5 p-6">
             <h2 className="text-xl font-bold text-brand-gold">
-              {isEnglish ? "Learning activity" : "نشاط تعليمي"}
+              {t(isEnglish ? "en" : "ar", "kids.page.learning-activity")}
             </h2>
             <p className="text-sm leading-7 text-brand-cream/75">
-              {isEnglish
-                ? "This activity uses the original learning instructions. Follow the steps below with a parent or trusted adult when needed."
-                : "هذا النشاط من المحتوى التعليمي الأصلي. اتبع الخطوات التالية، واستعن بولي الأمر عند الحاجة."}
+              {t(isEnglish ? "en" : "ar", "kids.page.this-activity-uses-the-original-learning-i")}
             </p>
             {!isEnglish && content.metadata?.objective && (
               <p className="leading-7 text-brand-cream/85">
@@ -314,7 +330,7 @@ export default function KidsDetailPage() {
             )}
             {!isEnglish && content.metadata?.familyPrompt && (
               <p className="rounded-xl border border-brand-emerald/25 bg-brand-emerald/5 p-3 text-sm leading-7 text-brand-cream/80">
-                <strong className="text-brand-emerald">{isEnglish ? "Family prompt: " : "سؤال للأسرة: "}</strong>
+                <strong className="text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.family-prompt")}</strong>
                 {content.metadata.familyPrompt}
               </p>
             )}
@@ -450,10 +466,10 @@ export default function KidsDetailPage() {
 
       {(content.type === "quiz" || (isLegacyGameActivity && quizQuestions.length > 0)) && (
         <Card className="p-8 space-y-6 bg-black/30 border-brand-gold/30">
-          <h2 className="text-2xl font-bold text-brand-gold text-center">{isEnglish ? "Test your knowledge" : "اختبر معلوماتك"}</h2>
+          <h2 className="text-2xl font-bold text-brand-gold text-center">{t(isEnglish ? "en" : "ar", "kids.page.test-your-knowledge")}</h2>
           {quizQuestions.length === 0 ? (
             <p className="text-center text-brand-cream/60">
-              {isEnglish ? "No English questions are available for this quiz yet." : "لا توجد أسئلة صالحة لهذا الاختبار حاليًا."}
+              {t(isEnglish ? "en" : "ar", "kids.page.no-english-questions-are-available-for-thi")}
             </p>
           ) : (
             <>
@@ -495,12 +511,12 @@ export default function KidsDetailPage() {
                   className="w-full"
                   variant="primary"
                 >
-                  {isEnglish ? "Submit answers" : "تقديم الإجابات"}
+                  {t(isEnglish ? "en" : "ar", "kids.page.submit-answers")}
                 </Button>
               ) : (
                 <div className="text-center space-y-3 p-4 bg-brand-gold/10 rounded-lg">
                   <p className="text-2xl font-bold text-brand-gold">
-                    {isEnglish ? "Score: " : "النتيجة: "}{calculateQuizScore()}%
+                    {t(isEnglish ? "en" : "ar", "kids.page.score")}{calculateQuizScore()}%
                   </p>
                   <Button
                     onClick={() => {
@@ -509,7 +525,7 @@ export default function KidsDetailPage() {
                     }}
                     variant="outline"
                   >
-                    {isEnglish ? "Try again" : "إعادة المحاولة"}
+                    {t(isEnglish ? "en" : "ar", "kids.page.try-again")}
                   </Button>
                 </div>
               )}
@@ -528,14 +544,14 @@ export default function KidsDetailPage() {
 
       {content.type === "game" ? (
         <Card className="space-y-3 border-brand-emerald/20 bg-brand-emerald/5 p-4 text-center sm:p-6">
-          <h3 className="text-lg font-black text-brand-gold sm:text-xl">{isEnglish ? "Keep exploring" : "واصل الاستكشاف"}</h3>
-          <p className="mx-auto max-w-xl break-words text-sm leading-7 text-brand-cream/75">{isEnglish ? "Choose another short, age-appropriate game and continue at your own pace." : "اختر لعبة تعليمية قصيرة أخرى مناسبة للعمر، وتابع التعلم بالسرعة التي تناسبك."}</p>
+          <h3 className="text-lg font-black text-brand-gold sm:text-xl">{t(isEnglish ? "en" : "ar", "kids.page.keep-exploring")}</h3>
+          <p className="mx-auto max-w-xl break-words text-sm leading-7 text-brand-cream/75">{t(isEnglish ? "en" : "ar", "kids.page.choose-another-short-age-appropriate-game")}</p>
           <Link href="/kids/games" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-gold/40 px-5 py-3 text-sm font-bold text-brand-gold transition hover:bg-brand-gold hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">{isEnglish ? `Browse all ${registeredGameCount} games` : `تصفح الألعاب الـ${registeredGameCount}`}</Link>
         </Card>
       ) : (
         <Card className="space-y-3 bg-brand-gold/10 p-4 text-center sm:p-6">
-          <h3 className="text-lg font-bold text-brand-gold sm:text-xl">{isEnglish ? "Learn at your own pace" : "تعلّم بسهولة"}</h3>
-          <p className="break-words text-sm leading-7 text-brand-cream/90">{isEnglish ? "This activity is designed to help you learn Islamic basics in a clear, enjoyable way." : "هذا المحتوى مصمم لمساعدتك على تعلم أساسيات الإسلام بطريقة ممتعة وسهلة."}</p>
+          <h3 className="text-lg font-bold text-brand-gold sm:text-xl">{t(isEnglish ? "en" : "ar", "kids.page.learn-at-your-own-pace")}</h3>
+          <p className="break-words text-sm leading-7 text-brand-cream/90">{t(isEnglish ? "en" : "ar", "kids.page.this-activity-is-designed-to-help-you-lear")}</p>
         </Card>
       )}
     </Container>

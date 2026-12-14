@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { ADMIN_MODULES } from "@/features/admin/config/modules";
 
 export function AdminBreadcrumbs({ current, parentHref = "/admin" }: { current: string; parentHref?: string }) {

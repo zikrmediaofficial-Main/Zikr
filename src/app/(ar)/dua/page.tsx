@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { pageMetadata } from '@/lib/site';
 import { getDuaCategories, getDuas } from '@/features/dua/services/dua';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -69,17 +69,25 @@ export default async function DuaPage() {
           subtitle={isEnglish ? `${displayDuas.length} duas` : `${displayDuas.length} دعاء`}
         />
 
-        <div className="grid gap-5">
+        {/* Same shape as the search grid: a bare grid's implicit track resolves to max-content, so
+            one long dua title can size the column past the viewport. grid-cols-1 is
+            repeat(1, minmax(0,1fr)) and keeps it bounded. */}
+        <div className="grid grid-cols-1 gap-5">
           {displayDuas.map((dua) => (
             <Link
               key={`${dua.id}-${dua.slug}`}
               href={`/dua/${dua.slug}`}
+              className="min-w-0"
             >
               <Card className="p-6 space-y-4 hover:border-brand-gold/50 transition-colors cursor-pointer">
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-xl font-bold text-brand-gold">{isEnglish ? (dua.titleEn || "English translation unavailable.") : dua.titleAr}</h3>
+                <h3 className="min-w-0 text-xl font-bold text-brand-gold">{isEnglish ? (dua.titleEn || "English translation unavailable.") : dua.titleAr}</h3>
+                {/* The chip carries what the reader is about to read: a hadith reference, or the
+                    disclosure that this wording is ours rather than transmitted. It sits on its own
+                    full-width line before the text for that reason, and because beside the title it
+                    had about 140px and wrapped every long reference onto three lines at 320. */}
+                <div className="flex">
                   {!isEnglish && dua.sourceAr && (
-                    <Badge variant="outline" className="shrink-0 text-xs">
+                    <Badge variant="outline" className="text-xs">
                       {dua.sourceUrl ? (
                         <a href={dua.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
                           {dua.sourceAr}
@@ -110,23 +118,18 @@ export default async function DuaPage() {
       <section>
         <Card className="p-8 text-center space-y-4 bg-brand-gold/10 border-brand-gold/30">
           <h3 className="text-xl font-bold text-brand-gold">{isEnglish ? "Virtue of supplication" : "فضل الدعاء"}</h3>
-          {!isEnglish ? (
-            <>
-              <p className="text-brand-cream/90 font-arabic text-xl leading-loose" dir="rtl">
-                &quot;وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ&quot;
-              </p>
-              <p className="text-brand-gold/70 text-sm">سورة غافر - الآية 60</p>
-              <div className="border-t border-brand-gold/20 pt-4">
-                <p className="text-brand-cream/70 text-sm leading-relaxed">
-                  قال صلى الله عليه وسلم: &quot;الدُّعَاءُ هُوَ الْعِبَادَةُ&quot; — رواه الترمذي
-                </p>
-              </div>
-            </>
-          ) : (
+          {/* The verse and the hadith are Arabic by nature, so both languages show the Arabic
+              text; only the captions around it follow the page. A reader never sees a note
+              about our content source in place of the quotation. */}
+          <p className="text-brand-cream/90 font-arabic text-xl leading-loose" dir="rtl">
+            &quot;وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ&quot;
+          </p>
+          <p className="text-brand-gold/70 text-sm">{isEnglish ? "Surah Ghafir, verse 60" : "سورة غافر - الآية 60"}</p>
+          <div className="border-t border-brand-gold/20 pt-4">
             <p className="text-brand-cream/70 text-sm leading-relaxed">
-              The English translation of this supporting quotation is not stored in the current canonical content source.
+              {isEnglish ? "The Prophet ﷺ said: «الدُّعَاءُ هُوَ الْعِبَادَةُ» — narrated by at-Tirmidhi" : "قال صلى الله عليه وسلم: \"الدُّعَاءُ هُوَ الْعِبَادَةُ\" — رواه الترمذي"}
             </p>
-          )}
+          </div>
         </Card>
       </section>
     </Container>

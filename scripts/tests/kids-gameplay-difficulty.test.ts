@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { getZikrRunnerRules } from "../../src/lib/games/zikr-runner";
+import { getZikrRunnerLevels, getZikrRunnerRules } from "../../src/lib/games/zikr-runner";
 import { getZikrRoadRules } from "../../src/lib/games/zikr-road";
 import { getZikrJumpRules, getZikrJumpLevels } from "../../src/lib/games/zikr-jump";
 import { getHilalFlyRules, getHilalFlyLevels } from "../../src/lib/games/hilal-fly";
@@ -10,6 +10,7 @@ import { getZikrColoringRules, getZikrColoringSheetIndex } from "../../src/lib/g
 import { getVersePuzzleRules } from "../../src/lib/games/verse-puzzle";
 import { getMosqueAdventureRules } from "../../src/lib/games/mosque-adventure";
 import { getVerifiedMemoryPairs } from "../../src/lib/games/verified-content";
+import { getLevelPressure } from "../../src/lib/games/level-pressure";
 import { KIDS_LEVEL_COUNT } from "../../src/lib/games/kids-level-system";
 
 const difficulties = ["easy", "normal", "hard"] as const;
@@ -56,6 +57,52 @@ for (const difficulty of difficulties) {
   assert.equal(new Set(reachable).size, 6, "Every Coloring difficulty must reach all six scenes");
 }
 
+// The road's scarcity is its cargo: a hit breaks a lantern, and the last one ends
+// the run. Harder roads carry fewer, so the same mistake costs more.
+const roadCargo = difficulties.map(getZikrRoadRules);
+assert.ok(roadCargo[0].lanterns > roadCargo[1].lanterns && roadCargo[1].lanterns > roadCargo[2].lanterns, "ZIKR Road must carry fewer lanterns at higher difficulty");
+assert.ok(roadCargo[2].lanterns >= 1, "ZIKR Road must always carry at least one lantern");
+
+// The action games used modulo arithmetic to vary a level, which made every sixth
+// or fourth level a repeat. The shape must climb from level 1 to level 30 at every
+// difficulty, not cycle, or the thirty levels are the same few levels in a loop.
+for (const difficulty of difficulties) {
+  const runnerLevels = getZikrRunnerLevels(difficulty);
+  for (let level = 1; level < runnerLevels.length; level += 1) {
+    assert.ok(
+      runnerLevels[level].speedMultiplier >= runnerLevels[level - 1].speedMultiplier,
+      "Runner speed must never drop back at level " + (level + 1) + " (" + difficulty + ")"
+    );
+    assert.ok(
+      runnerLevels[level].hazardMultiplier >= runnerLevels[level - 1].hazardMultiplier,
+      "Runner hazard density must never drop back at level " + (level + 1) + " (" + difficulty + ")"
+    );
+  }
+  assert.ok(
+    runnerLevels[runnerLevels.length - 1].speedMultiplier > runnerLevels[0].speedMultiplier,
+    "Runner's last level must be faster than its first (" + difficulty + ")"
+  );
+
+  const jumpLevels = getZikrJumpLevels(difficulty);
+  for (let level = 1; level < jumpLevels.length; level += 1) {
+    const previous = jumpLevels[level - 1].platforms;
+    const current = jumpLevels[level].platforms;
+    assert.ok(current.length >= previous.length, "Jump may not ask for fewer platforms as the levels climb (" + difficulty + ")");
+    assert.ok(
+      current[0].y - current[1].y >= previous[0].y - previous[1].y,
+      "Jump's gaps may not close back up at level " + (level + 1) + " (" + difficulty + ")"
+    );
+  }
+
+  const flyLevels = getHilalFlyLevels(difficulty);
+  for (let level = 1; level < flyLevels.length; level += 1) {
+    assert.ok(
+      flyLevels[level].gapScale <= flyLevels[level - 1].gapScale,
+      "Crescent Flight's gaps may not reopen at level " + (level + 1) + " (" + difficulty + ")"
+    );
+  }
+}
+
 const verse = difficulties.map(getVersePuzzleRules);
 assert.equal(verse[0].allowHint, true, "Easy Verse Puzzle must allow hints");
 assert.equal(verse[1].allowHint, false, "Normal Verse Puzzle must disable hints");
@@ -68,9 +115,25 @@ const distinctDhikrCount = new Set(memoryPairs.map(pair => pair.dhikr.trim())).s
 assert.equal(memoryPairs.length, 11, "Memory must use all 11 verified source pairs");
 assert.ok(distinctDhikrCount >= 6, "Memory source pool must contain enough distinct dhikr for its hard boards");
 const learningSource = readFileSync("src/features/kids/components/games/kids-learning-games.tsx", "utf8");
-assert.match(learningSource, /const pairTarget = Math\.max\(2, Math\.min\(pairs\.length, \(difficulty === "easy" \? 3 : difficulty === "normal" \? 4 : 5\) \+ \(levelIndex % 2\)\)\)/, "Memory must increase pair targets by difficulty and alternating level");
-assert.match(learningSource, /const baseCount = difficulty === "easy" \? Math\.min\(5, content\.steps\.length\) : difficulty === "normal" \? Math\.min\(7, content\.steps\.length\) : content\.steps\.length;/, "Wudu step count must change by difficulty");
-assert.match(learningSource, /const count = Math\.max\(4, Math\.min\(allQuestions\.length, \(difficulty === "hard" \? 10 : difficulty === "normal" \? 7 : 5\) \+ \(levelIndex % 2\)\)\)/, "Quiz question count must change by difficulty");
+// The per-level targets used to be literals in the runtime, and the levels cycled
+// because of it. They live in the level curve now, so the rule is asserted there:
+// the target must still rise with difficulty and now also climb with the level.
+const memoryGoals = difficulties.map(difficulty => getLevelPressure("zikr-memory", difficulty, 0).goal ?? 0);
+assert.ok(memoryGoals[0] < memoryGoals[1] && memoryGoals[1] < memoryGoals[2], "Memory must increase its pair target by difficulty");
+assert.ok(
+  (getLevelPressure("zikr-memory", "easy", 12).goal ?? 0) > (getLevelPressure("zikr-memory", "easy", 0).goal ?? 0),
+  "Memory boards must grow as the levels climb, not alternate"
+);
+assert.match(learningSource, /const pairTarget = Math\.max\(2, Math\.min\(pairs\.length, pressure\.goal \?\? 3\)\)/, "Memory board size must come from the level curve");
+
+const wuduSteps = difficulties.map(difficulty => getLevelPressure("wudu-challenge", difficulty, 0).goal ?? 0);
+assert.ok(wuduSteps[0] < wuduSteps[1] && wuduSteps[1] < wuduSteps[2], "Wudu step count must change by difficulty");
+assert.equal(wuduSteps[2], 9, "Wudu on hard must ask for the full verified sequence");
+assert.match(learningSource, /const stepCount = Math\.max\(3, Math\.min\(content\.steps\.length, pressure\.goal \?\? 5\)\)/, "Wudu sequence length must come from the level curve");
+
+const quizQuestions = difficulties.map(difficulty => getLevelPressure("zikr-quiz", difficulty, 0).goal ?? 0);
+assert.ok(quizQuestions[0] < quizQuestions[1] && quizQuestions[1] < quizQuestions[2], "Quiz question count must change by difficulty");
+assert.match(learningSource, /const count = Math\.max\(4, Math\.min\(allQuestions\.length, pressure\.goal \?\? 5\)\)/, "Quiz question count must come from the level curve");
 
 const mosqueAdventure = difficulties.map(getMosqueAdventureRules);
 assert.deepEqual(

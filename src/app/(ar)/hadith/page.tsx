@@ -1,5 +1,6 @@
+import { t } from "@/lib/i18n/messages";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
@@ -20,11 +21,9 @@ export const revalidate = false;
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
   return pageMetadata({
-    title: locale === "en" ? "Prophetic Hadith" : "الأحاديث النبوية",
+    title: t(locale, "hadith.page.prophetic-hadith"),
     description:
-      locale === "en"
-        ? "Browse Hadith collections and available English translations in ZIKR."
-        : "فهرس كتب الحديث النبوي مع تصفح النصوص العربية المتاحة في كل كتاب داخل منصة ذِكر.",
+      t(locale, "hadith.page.browse-hadith-collections-and-available-en"),
     path: "/hadith",
   });
 }
@@ -65,25 +64,23 @@ export default async function HadithPage() {
     <Container className="space-y-12 py-12" dir={isEnglish ? "ltr" : "rtl"}>
       <section className="space-y-4 text-center">
         <h1 className="text-4xl font-bold text-brand-gold">
-          {isEnglish ? "Prophetic Hadith" : "الأحاديث النبوية الشريفة"}
+          {t(locale, "hadith.page.prophetic-hadith")}
         </h1>
         <p className="mx-auto max-w-2xl text-lg leading-8 arabic-muted">
-          {isEnglish ? "An index of Hadith collections with direct links to available material for reading and research." : "فهرس كتب السنة مع روابط مباشرة إلى المواد المتاحة للقراءة والبحث."}
+          {t(locale, "hadith.page.an-index-of-hadith-collections-with-direct")}
         </p>
       </section>
 
+      {/* English has no translated sample cards yet, and a box that announces the
+          absence is worse than no section. The collections index below has content. */}
+      {isEnglish ? null : (
       <section className="space-y-6" aria-labelledby="featured-hadith">
         <SectionHeader
-          title={isEnglish ? "Featured selections" : "نماذج مختارة"}
-          subtitle={isEnglish ? "Selected Hadith from the Sunnah collections" : "أحاديث مشهورة من كتب السنة"}
+          title={t(locale, "hadith.page.featured-selections")}
+          subtitle={t(locale, "hadith.page.selected-hadith-from-the-sunnah-collection")}
         />
 
-        {isEnglish ? (
-          <Card className="p-6 text-center text-brand-cream/65">
-            English translations for the featured sample cards are not available in the current canonical content source.
-          </Card>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
             {featuredHadiths.map((hadith) => (
               <Card key={hadith.reference} className="space-y-4">
                 <p className="font-arabic text-xl leading-loose text-brand-cream" dir="rtl">
@@ -102,17 +99,17 @@ export default async function HadithPage() {
                 </div>
               </Card>
             ))}
-          </div>
-        )}
+        </div>
       </section>
+      )}
 
       <section className="space-y-6" aria-labelledby="hadith-books">
         <SectionHeader
-title={isEnglish ? "Hadith collections" : "كتب الحديث"}
+title={t(locale, "hadith.page.hadith-collections")}
           subtitle={
             books.length > 0
-              ? `${books.length.toLocaleString("en-US")} ${isEnglish ? "collections listed in the index" : "كتب مدرجة في الفهرس"}`
-              : (isEnglish ? "The index is currently unavailable" : "الفهرس غير متاح حاليًا")
+              ? `${books.length.toLocaleString("en-US")} ${t(locale, "hadith.page.collections-listed-in-the-index")}`
+              : (t(locale, "hadith.page.the-index-is-currently-unavailable"))
           }
         />
 
@@ -138,7 +135,7 @@ title={isEnglish ? "Hadith collections" : "كتب الحديث"}
                 </div>
 
                 <p className="text-sm leading-7 text-brand-cream/60">
-                  {isEnglish ? "The collection count recorded in the catalog source." : "العدد المسجل للكتاب في مصدر الفهرس."}
+                  {t(locale, "hadith.page.the-collection-count-recorded-in-the-catal")}
                 </p>
 
                 <Button
@@ -146,41 +143,39 @@ title={isEnglish ? "Hadith collections" : "كتب الحديث"}
                   href={`/hadith/${book.slug ?? book.id}`}
                   className="w-full"
                 >
-                  {isEnglish ? "Browse Hadith" : "تصفح الأحاديث"}
+                  {t(locale, "hadith.page.browse-hadith")}
                 </Button>
               </Card>
             ))}
           </div>
         ) : (
           <Card className="p-8 text-center text-brand-cream/65">
-            {isEnglish ? "Unable to load the collection index. Please try again." : "تعذر تحميل فهرس الكتب الآن. حاول فتح الصفحة مرة أخرى."}
+            {t(locale, "hadith.page.unable-to-load-the-collection-index-please")}
           </Card>
         )}
       </section>
 
       <section className="space-y-4 text-center">
         <Card className="space-y-4 bg-brand-gold/5 py-8">
-          <h2 className="text-2xl text-brand-gold">{isEnglish ? "Search the content" : "ابحث في المحتوى"}</h2>
+          <h2 className="text-2xl text-brand-gold">{t(locale, "hadith.page.search-the-content")}</h2>
           <p className="mx-auto max-w-xl leading-7 arabic-muted">
-            {isEnglish ? "Search Hadith and the rest of the ZIKR library from the unified search page." : "يمكنك البحث في الأحاديث وبقية مكتبة ذِكر من صفحة البحث الموحدة."}
+            {t(locale, "hadith.page.search-hadith-and-the-rest-of-the-zikr-lib")}
           </p>
           <Button href="/search" variant="secondary">
-            {isEnglish ? "Go to search" : "الذهاب للبحث"}
+            {t(locale, "hadith.page.go-to-search")}
           </Button>
         </Card>
       </section>
 
       <section className="text-center">
         <p className="text-sm leading-7 text-brand-cream/45">
-          {isEnglish
-            ? "Texts and data are displayed according to the catalog source. Refer to the original source for study or verification."
-            : "النصوص والبيانات تُعرض بحسب المصدر المتاح في الكتالوج، ويُنصح بالرجوع إلى الأصل عند الدراسة أو التحقق من الرواية."}
+          {t(locale, "hadith.page.texts-and-data-are-displayed-according-to")}
         </p>
         <Link
           href="/editorial-policy"
           className="mt-2 inline-flex text-sm text-brand-gold hover:text-brand-gold/80"
         >
-          {isEnglish ? "Source and review standards" : "معايير المصادر والمراجعة"}
+          {t(locale, "hadith.page.source-and-review-standards")}
         </Link>
       </section>
     </Container>

@@ -6,9 +6,10 @@ import { requireAdminPermission, requireAdminPermissionApi } from "@/features/ad
 import { sanitizeInternalPath } from "@/lib/safe-redirect";
 import type { AdminPermission } from "@/features/admin/services/permissions";
 import { abacAllows, currentEnvironment, parseAbacPolicy } from "@/features/admin/services/abac-policy";
-import { resolveDestructiveMfaRequirement, shouldRequireAdminStepUp } from "@/features/admin/services/security-policy";
+import { resolveDestructiveMfaRequirement } from "@/features/admin/services/security-policy";
 
-async function destructiveMfaRequired() {
+/** Whether a step-up is required at all right now. The policy is the only switch. */
+export async function destructiveMfaRequired() {
   try {
     const rows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
       "/rest/v1/admin_settings?select=value&key=eq.require_mfa_for_destructive&limit=1",
@@ -26,10 +27,10 @@ function abacAllowed(permission: AdminPermission, role: string): boolean {
   return abacAllows({ permission, role, environment: currentEnvironment() }, parseAbacPolicy(process.env.ADMIN_ABAC_POLICY));
 }
 
-export async function requireAdminStepUp(permission: AdminPermission, nextPath = "/admin", forceMfa = false) {
+export async function requireAdminStepUp(permission: AdminPermission, nextPath = "/admin") {
   const profile = await requireAdminPermission(permission);
   if (!abacAllowed(permission, profile.role)) redirect("/profile?error=admin_permission_required");
-  if (!shouldRequireAdminStepUp(await destructiveMfaRequired(), forceMfa)) return profile;
+  if (!(await destructiveMfaRequired())) return profile;
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -42,14 +43,10 @@ export async function requireAdminStepUp(permission: AdminPermission, nextPath =
 }
 
 
-export async function requireAdminStepUpApi(
-  permission: AdminPermission,
-  nextPath = "/admin",
-  forceMfa = false,
-) {
+export async function requireAdminStepUpApi(permission: AdminPermission, nextPath = "/admin") {
   const auth = await requireAdminPermissionApi(permission);
   if (!auth.ok) return auth;
-  if (!shouldRequireAdminStepUp(await destructiveMfaRequired(), forceMfa)) return auth;
+  if (!(await destructiveMfaRequired())) return auth;
 
   const candidate = sanitizeInternalPath(nextPath);
   const safeNext = candidate === "/admin" || candidate.startsWith("/admin/") ? candidate : "/admin";

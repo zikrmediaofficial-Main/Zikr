@@ -1,8 +1,8 @@
 # ZIKR Project Release & Build Status
 
-Last reconciled: 2026-11-24. Android v1.1.17 was verified against GitHub's immutable Release and signed tag; the production web deployment table below remains the historical 2026-11-16 baseline until the current controlled deployment completes.
-Repository: https://github.com/zikrmediaofficiall/Zikr  
-Production URL: https://zikrmediaofficial.vercel.app
+Last reconciled: 2026-12-12. Android v1.1.23 is the current published release, built and published from this repository. The production web deployment table below remains the historical 2026-11-16 Vercel baseline; the live site is now served from Cloudflare at zikrmediaofficial.dpdns.org.
+Repository: https://github.com/zikrmediaofficial-Main/Zikr  
+Production URL: https://zikrmediaofficial.dpdns.org
 
 ## Production web deployment
 
@@ -45,36 +45,36 @@ Pipeline correction: CircleCI application-build-docs is main-only. Semantic Andr
 
 | Item | Verified state |
 |---|---|
-| Android version | 1.1.17 |
-| Android versionCode | 71 |
+| Android version | 1.1.23 |
+| Android versionCode | 77 |
 | Application ID | `com.zikr.app` |
 | Compile / Target SDK | 36 / 36 |
-| Release tag | https://github.com/zikrmediaofficiall/Zikr/releases/tag/v1.1.17 |
-| Tag target commit | `5b7eaed3a796afcab11aefdf978351f32a1b3dc1` |
-| Annotated tag object | `4b3b6bad5ba6dff518f3366118175ff5ab802211` |
-| Git tag signature | Annotated tag, **verified**; GitHub reason: `valid` |
-| GitHub Release ID | `453887269` |
-| Release state | Published, immutable |
-| Published at | 2026-11-21 19:55:05 UTC |
+| Release tag | https://github.com/zikrmediaofficial-Main/Zikr/releases/tag/v1.1.23 |
+| Tag target commit | `c51bf6758ded700b54e7e1f21e1cab17f857cd0b` |
+| Git tag signature | Lightweight tag, **unsigned**; the signing workflow was not used for this release |
+| Signing certificate SHA-256 | `8575f54f3d29a887b94b70cf373d86234958e0226bb358fe782691a4e93a481a` (pinned in `android/expected-signer-sha256.txt`) |
+| GitHub Release ID | `479060932` |
+| Release state | Published |
+| Published at | 2026-12-12 01:35:33 UTC |
 
 ### Published assets
 
 | Asset | Size | SHA-256 |
 |---|---:|---|
-| app-release.apk | 30,148,012 bytes | `d8afec0db71b16f391abaafab2556fbb2c868f4bd4c7b7842206aa6033c73e88` |
-| app-release.aab | 24,943,518 bytes | `20b6de5bbbb0ed1ff589e1e061dc0ccf3313a947c9d8dc6894789d6a74b9b36c` |
-| release-metadata.json | 635 bytes | `f720810473e26ab592f659bb1cfcfcaf19db85d54445765ee83f093e7216eefd` |
-| SHA256SUMS | 243 bytes | `4df006f172daf3151a4f3dff57ca19d7a81c3b7ba5f31df32252d86f05a7bb9c` |
+| zikr-1.1.23.apk | 32,980,661 bytes | `5dc163a3335164d00ca7619f27106b3a9757b7dda2f7715fb134cd99b665d2cf` |
+| zikr-1.1.23.aab | 27,778,760 bytes | `25fd648ae154991799fc66c695812b6a46b62b1c8b8d980e779b6af82ce94fb3` |
+| sha256sums | 164 bytes | `077e06c0f57f6b2f296726a6e7af28db6fc902350944d6deb9bd463860593e51` |
 
-Release: https://github.com/zikrmediaofficiall/Zikr/releases/tag/v1.1.17
+Release: https://github.com/zikrmediaofficial-Main/Zikr/releases/tag/v1.1.23
 
 Published downloads:
-- [Signed APK](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/app-release.apk)
-- [Signed AAB](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/app-release.aab)
-- [SHA256SUMS](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/SHA256SUMS)
-- [Release metadata](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/release-metadata.json)
+- [Signed APK](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.23/zikr-1.1.23.apk)
+- [Signed AAB](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.23/zikr-1.1.23.aab)
+- [sha256sums](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.23/sha256sums)
 
-GitHub API confirms that the release is published and immutable, all four assets are uploaded, and the annotated `v1.1.17` tag signature is cryptographically verified (`verified=true`, `reason=valid`). These observations concern the Android release only; they do not imply that the currently deployed website has been updated to this PR.
+Verified on the published file, not the build: the certificate inside `META-INF/CERT.RSA` hashes to the pinned digest above; the APK's own manifest reports `versionCode 77`, `versionName 1.1.23`, `package com.zikr.app`; the app bundle is inside the APK (255 files under `assets/public/data/`, including `data/meta.json`); `https://zikrmediaofficial.dpdns.org/api/app-version` serves `1.1.23`; and `/api/download/android` returns HTTP 200 with exactly 32,980,661 bytes.
+
+This release is the one where the app stops loading the website: `capacitor.config.json` sets no `server.url`, and the three release checks that used to require it now fail if it returns.
 
 ## Git tag signature and immutable release attestation
 

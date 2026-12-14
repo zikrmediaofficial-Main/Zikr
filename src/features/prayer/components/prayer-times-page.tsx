@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { PrayerTracker } from "@/features/prayer/components/prayer-tracker";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import {
   Moon,
   type LucideIcon,
 } from "lucide-react";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Settings } from "lucide-react";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
@@ -38,6 +39,24 @@ import {
 } from "@/features/prayer/services/prayer-times-device-cache";
 
 const CAIRO = { lat: 30.0444, lon: 31.2357, city: "القاهرة" };
+
+/**
+ * The city line, in the reader's language.
+ *
+ * The default city and the two fallbacks were Arabic literals held in state, so the
+ * English page printed "القاهرة" under its own heading. A place name a visitor searched
+ * for is theirs and is shown as they typed it; these three are ours to name.
+ */
+const CITY_LABELS: Record<string, { ar: string; en: string }> = {
+  "القاهرة": { ar: "القاهرة", en: "Cairo" },
+  "موقعك الحالي": { ar: "موقعك الحالي", en: "Your current location" },
+  "موقع تقريبي": { ar: "موقع تقريبي", en: "Approximate location" },
+};
+
+function displayCity(city: string, english: boolean): string {
+  const known = CITY_LABELS[city];
+  return known ? (english ? known.en : known.ar) : city;
+}
 
 export function PrayerTimesPage() {
   const { isEnglish } = useLanguage();
@@ -321,8 +340,8 @@ export function PrayerTimesPage() {
         <p className="max-w-2xl mx-auto text-lg leading-8 arabic-muted">{t("احصل على مواقيت الصلاة الدقيقة لموقعك", "Get accurate prayer times for your location")}</p>
         {currentLocation && (
           <>
-            <div className="text-lg text-brand-cream">{currentLocation.city}</div>
-            <OpenStreetMapAttribution className="text-xs text-brand-cream/35" />
+            <div className="text-lg text-brand-cream">{displayCity(currentLocation.city, isEnglish)}</div>
+            <OpenStreetMapAttribution locale={isEnglish ? "en" : "ar"} className="text-xs text-brand-cream/35" />
           </>
         )}
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -346,6 +365,12 @@ export function PrayerTimesPage() {
         {timings && <section className="space-y-6"><SectionHeader title={t("أوقات إضافية", "Additional times")} /><div className="grid gap-4 md:grid-cols-3"><Card className="text-center space-y-2"><p className="text-brand-gold font-semibold">{t("الإمساك", "Imsak")}</p><p className="text-2xl font-bold text-brand-cream">{formatPrayerTime(timings.Imsak)}</p></Card><Card className="text-center space-y-2"><p className="text-brand-gold font-semibold">{t("الشروق", "Sunrise")}</p><p className="text-2xl font-bold text-brand-cream">{formatPrayerTime(timings.Sunrise)}</p></Card><Card className="text-center space-y-2"><p className="text-brand-gold font-semibold">{t("منتصف الليل", "Midnight")}</p><p className="text-2xl font-bold text-brand-cream">{formatPrayerTime(timings.Midnight)}</p></Card></div></section>}
         {meta && <Card className="space-y-4"><h3 className="text-lg font-bold text-brand-gold">{t("معلومات الموقع", "Location details")}</h3><div className="grid gap-4 md:grid-cols-2"><div><p className="text-sm text-brand-cream/60">{t("الموقع الجغرافي", "Coordinates")}</p><p className="text-brand-cream">{meta.latitude.toFixed(4)}° N, {meta.longitude.toFixed(4)}° E</p></div><div><p className="text-sm text-brand-cream/60">{t("المنطقة الزمنية", "Time zone")}</p><p className="text-brand-cream">{meta.timezone}</p></div><div><p className="text-sm text-brand-cream/60">{t("طريقة الحساب", "Calculation method")}</p><p className="text-brand-cream">{meta.method.name}</p></div><div><p className="text-sm text-brand-cream/60">{t("مذهب الفقه", "School of jurisprudence")}</p><p className="text-brand-cream">{meta.school === "Shafi" ? t("الشافعي", "Shafi'i") : meta.school}</p></div></div></Card>}
       </>}
+
+      {/* The tracker is a tool for the times above it, not a thing to scroll past to reach
+          them. On a phone the times sat about two screens down because this was rendered
+          between the visitor and the page's whole purpose. */}
+      <PrayerTracker timeZone={meta?.timezone} />
+
       <section className="space-y-4"><SectionHeader title={t("معلومات مهمة", "Important information")} /><div className="grid gap-4 md:grid-cols-2"><Card className="space-y-2"><h3 className="text-lg text-brand-gold">{t("شروط الصلاة", "Conditions of prayer")}</h3><ul className="text-sm leading-7 arabic-muted space-y-1"><li>{t("- الإسلام والعقل والتمييز", "- Islam, sound mind and discernment")}</li><li>{t("- الطهارة من الحدث الأصغر والأكبر", "- Purity from minor and major impurity")}</li><li>{t("- طهارة البدن والثوب والمكان", "- A clean body, clothing and place")}</li><li>{t("- ستر العورة", "- Covering the awrah")}</li><li>{t("- دخول الوقت", "- The prayer time has begun")}</li><li>{t("- استقبال القبلة", "- Facing the Qibla")}</li><li>{t("- النية", "- Intention")}</li></ul></Card><Card className="space-y-2"><h3 className="text-lg text-brand-gold">{t("نصائح مهمة", "Helpful tips")}</h3><ul className="text-sm leading-7 arabic-muted space-y-1"><li>{t("- تحقق من دقة موقعك الجغرافي", "- Check that your location is accurate")}</li><li>{t("- استخدم طريقة حساب معتمدة", "- Use a recognized calculation method")}</li><li>{t("- أضف وقت تنبيه قبل الصلاة", "- Add an alert before the prayer")}</li><li>{t("- حافظ على مواقيت الصلاة", "- Keep to the prayer times")}</li><li>{t("- لا تؤخر الصلاة عن وقتها", "- Do not delay prayer past its time")}</li></ul></Card></div></section>
     </Container>
   );

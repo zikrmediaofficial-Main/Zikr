@@ -422,6 +422,84 @@ export type VideoPublishApprovalDiagnostics = {
   approvalStatus: string | null;
 };
 
+/**
+ * A re-render replaces the master file, and the approval record describes the file it replaced.
+ *
+ * On 2026-12-14 a Quran video did not publish at its 06:30 slot. Its queue row was due and claimable; the
+ * gate refused it because the queue named one file and the request named another, and the request's
+ * qualityReview - all five checks, written the afternoon before - described the older of the two. Nobody had
+ * reviewed the file that would actually have gone out.
+ *
+ * So a replaced master invalidates the review rather than inheriting it. The gate then has nothing to approve
+ * until somebody reviews the new file, which is the only state that is both safe and visible. This is the same
+ * rule the catalog refresh already enforces with its approval fingerprint, applied to the request side, so the
+ * three places that carry a URL cannot disagree about which file was reviewed.
+ */
+/**
+ * The queue row and the generation request each carry the master URL, and nothing kept them honest with each
+ * other except a comparison at the publish gate - which is how a re-render at 00:09 left a due row naming the
+ * old file and the publish silently refused it at 06:30.
+ *
+ * The two are allowed to disagree in exactly one place: the completion path, which reconciles the queue row to
+ * the master it just produced. Anywhere else a disagreement is a defect in the caller, so this returns the two
+ * URLs and the caller decides - and where the caller has no business reconciling, it throws.
+ */
+export function queueMasterMismatch(input: {
+  queueVideoUrl: string | null | undefined;
+  requestVideoUrl: string | null | undefined;
+}): { queueVideoUrl: string; requestVideoUrl: string } | null {
+  const queue = typeof input.queueVideoUrl === "string" ? input.queueVideoUrl.trim() : "";
+  const request = typeof input.requestVideoUrl === "string" ? input.requestVideoUrl.trim() : "";
+  // One side empty is not a disagreement: a queue row can exist before a request has a file, and a request can
+  // be re-rendered before anything is queued.
+  if (!queue || !request || queue === request) return null;
+  return { queueVideoUrl: queue, requestVideoUrl: request };
+}
+
+export function assertQueueMasterMatches(input: {
+  queueVideoUrl: string | null | undefined;
+  requestVideoUrl: string | null | undefined;
+  where: string;
+}): void {
+  const mismatch = queueMasterMismatch(input);
+  if (!mismatch) return;
+  throw new Error(
+    `${input.where}: the social queue row names ${mismatch.queueVideoUrl} while the request names ` +
+      `${mismatch.requestVideoUrl}. Reconcile it in the completion path; any other write that leaves these ` +
+      `two disagreeing publishes a file nobody reviewed.`,
+  );
+}
+
+export function invalidateApprovalForReplacedMaster(input: {
+  content: Record<string, unknown> | null | undefined;
+  previousVideoUrl: string | null | undefined;
+  nextVideoUrl: string | null | undefined;
+  invalidatedAt: string;
+}): Record<string, unknown> | null {
+  const content = input.content && typeof input.content === "object" ? { ...input.content } : null;
+  if (!content) return content;
+  const previous = typeof input.previousVideoUrl === "string" ? input.previousVideoUrl.trim() : "";
+  const next = typeof input.nextVideoUrl === "string" ? input.nextVideoUrl.trim() : "";
+  // Same file, or no previous master: nothing to invalidate. A first render has no older file that a review
+  // could describe, so there is nothing to lose.
+  if (!previous || !next || previous === next) return content;
+  if (!content.qualityReview && !content.approvalStatus) return content;
+
+  const previousReview = record(content.qualityReview);
+  return {
+    ...content,
+    // Null rather than edited: a review is a verdict about one file, and there is no partial version of it
+    // that means anything for a different one.
+    qualityReview: null,
+    approvalStatus: "invalidated",
+    approvalInvalidatedAt: input.invalidatedAt,
+    approvalInvalidatedReason: "استُبدل ملف الفيديو بعد المراجعة، فالمراجعة السابقة تصف ملفًا آخر ولا تصلح للنشر.",
+    approvalInvalidatedMasterUrl: next,
+    approvalInvalidatedPreviousMasterUrl: previous || null,
+    approvalInvalidatedPreviousReview: previousReview ?? null,
+  };
+}
+
 export function inspectVideoQueueItemApproval(input: {
   contentType: string;
   contentId: string | null;
@@ -671,4 +749,108 @@ export function isVideoQueueItemApprovedForPublishing(input: {
   request: VideoPublishRequestSnapshot | null;
 }): boolean {
   return inspectVideoQueueItemExternalApproval(input).approved;
+}
+
+/**
+ * Merge a re-render's fresh fields over a published catalog row's metadata, and refuse the merge
+ * if the row would end up describing two different masters or a stale approval.
+ *
+ * This exists because the catalog document carries two master fields (`videoUrl` and
+ * `generatedVideoUrl`) and an approval fingerprint, and on 2026-12-13 a re-render refreshed one of
+ * the three: the catalog said `v1797114907` while the request said `v1797160672`, and the publish
+ * then failed its own approval gate with "The catalog automated QA snapshot does not match the
+ * current generation request." The video was correct; the row vouching for it was not.
+ *
+ * The check is inside the merge rather than beside it, so a caller cannot refresh the master and
+ * forget the fingerprint without throwing at the render instead of at the publish.
+ */
+export function mergePublishedCatalogRefresh(input: {
+  existingMetadata: Record<string, unknown> | null;
+  refreshed: Record<string, unknown>;
+}): Record<string, unknown> {
+  const merged = { ...(input.existingMetadata ?? {}), ...input.refreshed };
+  const videoUrl = typeof merged.videoUrl === "string" ? merged.videoUrl.trim() : "";
+  const generatedVideoUrl = typeof merged.generatedVideoUrl === "string" ? merged.generatedVideoUrl.trim() : "";
+  if (!videoUrl) throw new Error("Published catalog refresh would leave the row without a master URL.");
+  if (generatedVideoUrl !== videoUrl) {
+    throw new Error(
+      "Published catalog refresh left two masters on one row: videoUrl " + videoUrl +
+        " and generatedVideoUrl " + generatedVideoUrl +
+        ". Both must name the file this render produced.",
+    );
+  }
+  const snapshotHash = typeof merged.approvalSnapshotHash === "string" ? merged.approvalSnapshotHash.trim() : "";
+  const refreshedSnapshotHash =
+    typeof input.refreshed.approvalSnapshotHash === "string" ? input.refreshed.approvalSnapshotHash.trim() : "";
+  if (!snapshotHash || snapshotHash !== refreshedSnapshotHash) {
+    throw new Error(
+      "Published catalog refresh would keep a stale approval fingerprint: the row would carry " +
+        (snapshotHash || "none") + " while this render produced " + (refreshedSnapshotHash || "none") + ".",
+    );
+  }
+  return merged;
+}
+
+/**
+ * The four copies of one artifact, checked in one place before a publish pass.
+ *
+ * The pipeline stores the master and its approval in the generation request, in two fields of the
+ * published catalog row, and in the social queue row. Each of the four has been wrong separately
+ * on 2026-12-13. A publish reads whichever one its code path happens to select, so the only safe
+ * precondition is that all four agree.
+ */
+export function assertPublishRowsAgree(input: {
+  queueVideoUrl: string | null;
+  requestVideoUrl: string | null;
+  catalogVideoUrl: string | null;
+  catalogGeneratedVideoUrl: string | null;
+  requestSnapshotHash: string | null;
+  catalogSnapshotHash: string | null;
+  requestQaStatus?: string | null;
+  queueQaStatus?: string | null;
+}): void {
+  const normalize = (value: string | null | undefined) => (typeof value === "string" ? value.trim() : "");
+  const masters = {
+    queue: normalize(input.queueVideoUrl),
+    request: normalize(input.requestVideoUrl),
+    catalog: normalize(input.catalogVideoUrl),
+    catalogGenerated: normalize(input.catalogGeneratedVideoUrl),
+  };
+  const missing = Object.entries(masters).filter(([, value]) => !value).map(([key]) => key);
+  if (missing.length > 0) {
+    throw new Error(
+      "Refusing to publish: the master URL is missing from " + missing.join(", ") +
+        ". Four copies of one artifact, and a publish that reads an empty one goes out wrong.",
+    );
+  }
+  const distinct = new Set(Object.values(masters));
+  if (distinct.size !== 1) {
+    throw new Error(
+      "Refusing to publish: the master URL disagrees across rows — " +
+        Object.entries(masters).map(([key, value]) => key + "=" + value).join(", ") +
+        ". Refresh the catalog row from the render before publishing it.",
+    );
+  }
+  const requestHash = normalize(input.requestSnapshotHash);
+  const catalogHash = normalize(input.catalogSnapshotHash);
+  if (!requestHash || requestHash !== catalogHash) {
+    throw new Error(
+      "Refusing to publish: the approval fingerprint disagrees — request=" + (requestHash || "none") +
+        " catalog=" + (catalogHash || "none") + ". The catalog is describing a different render.",
+    );
+  }
+  // The QA verdict is copied onto the queue row at enqueue time and nothing refreshes it, so a
+  // re-render leaves the queue row vouching for a render that no longer exists. On 2026-12-13
+  // queue row a194a874 carried a 07:04 "passed" verdict for five and a half hours after its
+  // re-render had failed rights and visuals, and it did no harm only because the publisher
+  // happened to read the request row instead. That is an implementation detail, not a guard, so
+  // the disagreement is refused here rather than left to which row a code path selects.
+  const requestQa = normalize(input.requestQaStatus).toLowerCase();
+  const queueQa = normalize(input.queueQaStatus).toLowerCase();
+  if (requestQa && queueQa && requestQa !== queueQa) {
+    throw new Error(
+      "Refusing to publish: the QA verdict disagrees — request=" + requestQa + " queue=" + queueQa +
+        ". The queue row is describing an earlier render; refresh it from the request before publishing.",
+    );
+  }
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   RENDER_SIZE_CEILING_BYTES,
+  resolveRenderDuration,
   resolveRenderVideoBitrateCap,
 } from "../../src/features/videos/services/render-duration";
 
@@ -25,3 +26,21 @@ assert.equal(resolveRenderVideoBitrateCap(Number.NaN, true), 8_000_000);
 assert.ok(resolveRenderVideoBitrateCap(600, false) >= 1_200_000);
 
 console.log("Render bitrate ceiling contract passed.");
+
+// A length refusal is read by the operator in the saved-videos list, so it must say so
+// in Arabic and name both numbers rather than leaving an English code.
+assert.throws(
+  () => resolveRenderDuration(63.2, 25, 60),
+  (error: Error) => {
+    assert.match(error.message, /أطول من حد الفيديو الآلي/);
+    assert.match(error.message, /64\.0/);
+    assert.match(error.message, /60\.0/);
+    assert.ok(!/[A-Za-z]{4,}/.test(error.message), "The refusal must not fall back to English prose.");
+    return true;
+  },
+);
+assert.equal(
+  Number(resolveRenderDuration(42.4, 25, 60).toFixed(1)),
+  43.2,
+  "A narration inside the limit still renders with its tail.",
+);

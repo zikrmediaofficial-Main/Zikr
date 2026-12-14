@@ -1,5 +1,5 @@
 import * as React from "react";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import type { LinkProps } from "next/link";
 import { cn } from "@/lib/utils";
 

@@ -1,5 +1,6 @@
+import { t } from "@/lib/i18n/messages";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { Badge } from "@/components/ui/badge";
 import { getProphetsWithStats } from "@/features/prophets/services/prophets";
@@ -11,11 +12,9 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
   return pageMetadata({
-    title: locale === "en" ? "Prophets and Messengers" : "قصص الأنبياء والرسل",
+    title: t(locale, "prophets.page.prophets-and-messengers"),
     description:
-      locale === "en"
-        ? "An organized knowledge index of the prophets and messengers mentioned in the Quran."
-        : "قصص الأنبياء والرسل عليهم السلام — فهرس معرفي منظم مع نبذات ومحتوى قصصي قابل للقراءة.",
+      t(locale, "prophets.page.an-organized-knowledge-index-of-the-prophe"),
     path: "/prophets",
   });
 }
@@ -44,17 +43,15 @@ export default async function ProphetsPage() {
 
         <Container className="relative space-y-6">
           <p className="font-arabic text-sm tracking-widest text-brand-gold/60">
-            {isEnglish ? "Prophets and messengers mentioned in the Quran" : "﴿ وَكُلًّا نَّقُصُّ عَلَيْكَ مِنْ أَنبَاءِ الرُّسُلِ ﴾"}
+            {t(locale, "prophets.page.prophets-and-messengers-mentioned-in-the-q")}
           </p>
 
           <h1 className="font-arabic text-5xl font-bold leading-tight text-brand-gold md:text-6xl">
-            {isEnglish ? "Prophets and Messengers" : "قصص الأنبياء والرسل"}
+            {t(locale, "prophets.page.prophets-and-messengers")}
           </h1>
 
           <p className="mx-auto max-w-2xl text-lg leading-8 text-brand-cream/70">
-            {isEnglish
-              ? "An organized index of prophets and messengers mentioned in the Quran, with profiles and direct links to available stories."
-              : "فهرس منظم للأنبياء والرسل المذكورين في القرآن الكريم، مع نبذة لكل نبي وروابط مباشرة إلى القصة والمحتوى المتاح."}
+            {t(locale, "prophets.page.an-organized-index-of-prophets-and-messeng")}
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-8 text-center">
@@ -62,7 +59,7 @@ export default async function ProphetsPage() {
               <p className="text-3xl font-bold text-brand-gold">
                 {displayProphets.length}
               </p>
-              <p className="text-xs text-brand-cream/50">{isEnglish ? "prophets and messengers in the index" : "نبيًا ورسولًا في الفهرس"}</p>
+              <p className="text-xs text-brand-cream/50">{t(locale, "prophets.page.prophets-and-messengers-in-the-index")}</p>
             </div>
 
             <div className="h-10 w-px bg-brand-gold/20" />
@@ -71,16 +68,16 @@ export default async function ProphetsPage() {
               <p className="text-3xl font-bold text-brand-gold">
                 {totalStorySections.toLocaleString(isEnglish ? "en-US" : "ar-EG")}
               </p>
-              <p className="text-xs text-brand-cream/50">{isEnglish ? "story sections available" : "قسمًا قصصيًا متاحًا"}</p>
+              <p className="text-xs text-brand-cream/50">{t(locale, "prophets.page.story-sections-available")}</p>
             </div>
 
             <div className="h-10 w-px bg-brand-gold/20" />
 
             <div>
               <p className="text-3xl font-bold text-brand-gold">
-                {totalStoryChars.toLocaleString("ar-EG")}
+                {totalStoryChars.toLocaleString(isEnglish ? "en-US" : "ar-EG")}
               </p>
-              <p className="text-xs text-brand-cream/50">{isEnglish ? "characters of story content" : "حرفًا من المحتوى القصصي"}</p>
+              <p className="text-xs text-brand-cream/50">{t(locale, "prophets.page.characters-of-story-content")}</p>
             </div>
           </div>
         </Container>
@@ -90,21 +87,21 @@ export default async function ProphetsPage() {
         {displayProphets.length === 0 ? (
           <section className="rounded-2xl border border-brand-gold/20 bg-brand-gold/5 p-8 text-center">
             <h2 className="text-2xl font-bold text-brand-gold">
-              {isEnglish ? "No content is currently available" : "لا يوجد محتوى متاح حاليًا"}
+              {t(locale, "prophets.page.no-content-is-currently-available")}
             </h2>
             <p className="mt-3 text-brand-cream/60">
-              {isEnglish ? "Unable to load the prophets index. Please try again." : "تعذر تحميل فهرس الأنبياء في هذه اللحظة. حاول فتح الصفحة مرة أخرى."}
+              {t(locale, "prophets.page.unable-to-load-the-prophets-index-please-t")}
             </p>
           </section>
         ) : (
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {displayProphets.map((prophet, index) => {
               const colorClass = [
-                "from-amber-900/40 to-yellow-900/40 border-amber-700/30",
-                "from-emerald-900/40 to-teal-900/40 border-emerald-700/30",
-                "from-sky-900/40 to-blue-900/40 border-sky-700/30",
-                "from-rose-900/40 to-pink-900/40 border-rose-700/30",
-                "from-violet-900/40 to-purple-900/40 border-violet-700/30",
+                "from-amber-900/25 to-yellow-900/25 border-amber-700/30",
+                "from-emerald-900/25 to-teal-900/25 border-emerald-700/30",
+                "from-sky-900/25 to-blue-900/25 border-sky-700/30",
+                "from-rose-900/25 to-pink-900/25 border-rose-700/30",
+                "from-violet-900/25 to-purple-900/25 border-violet-700/30",
               ][index % 5];
 
               return (
@@ -114,7 +111,7 @@ export default async function ProphetsPage() {
                   className="group block"
                 >
                   <article
-                    className={"h-full rounded-xl border bg-gradient-to-br " + colorClass + " p-5 transition-all duration-300 hover:scale-[1.02] hover:border-brand-gold/40 hover:shadow-xl hover:shadow-brand-gold/10"}
+                    className={"on-dark h-full rounded-xl border bg-[#0A2A1E] bg-gradient-to-br " + colorClass + " p-5 transition-all duration-300 hover:scale-[1.02] hover:border-brand-gold/40 hover:shadow-xl hover:shadow-brand-gold/10"}
                   >
                     <div className="mb-3 flex items-start gap-4">
                       <div className="relative shrink-0">
@@ -140,8 +137,8 @@ export default async function ProphetsPage() {
                           className="mt-1.5 border-brand-gold/30 text-[10px] text-brand-gold/70"
                         >
                           {prophet.storySections > 0
-                            ? prophet.storySections + (isEnglish ? " story sections" : " أقسام قصصية")
-                            : (isEnglish ? "Profile" : "نبذة وتعريف")}
+                            ? prophet.storySections + (t(locale, "prophets.page.story-sections"))
+                            : (t(locale, "prophets.page.profile"))}
                         </Badge>
                       </div>
                     </div>
@@ -154,18 +151,18 @@ export default async function ProphetsPage() {
 
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-brand-cream/55">
                       <span className="rounded-full border border-brand-gold/20 px-2 py-1 text-brand-gold/75">
-                        {isEnglish ? "Prophet page" : "صفحة النبي"}
+                        {t(locale, "prophets.page.prophet-page")}
                       </span>
 
                       {prophet.storySections > 0 && (
                         <span>
-                          {prophet.storyChars.toLocaleString(isEnglish ? "en-US" : "ar-EG")} {isEnglish ? "characters" : "حرفًا"}
+                          {prophet.storyChars.toLocaleString(isEnglish ? "en-US" : "ar-EG")} {t(locale, "prophets.page.characters")}
                         </span>
                       )}
                     </div>
 
                     <div className="mt-3 flex items-center gap-1 text-xs text-brand-gold/60 transition-colors group-hover:text-brand-gold/90">
-                      <span>{isEnglish ? "Read content" : "اقرأ المحتوى"}</span>
+                      <span>{t(locale, "prophets.page.read-content")}</span>
                       <span aria-hidden="true">←</span>
                     </div>
                   </article>

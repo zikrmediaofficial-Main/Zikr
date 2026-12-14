@@ -31,15 +31,14 @@ test("global command center monitors all five operational sources", () => {
     "github-status",
     "github-workflows",
     "video-generation-queue",
-    "vercel-deployment",
   ]);
 });
 
-test("the global command remains unknown when a required Vercel probe is missing", () => {
+test("the global command remains unknown when a required probe is missing", () => {
   const dependencies = OMNIS_MODULE_DEPENDENCIES.find((item) => item.moduleId === "global-command");
   assert.ok(dependencies);
   const observations: OmnisDependencyObservation[] = dependencies.dependencyIds
-    .filter((dependencyId) => dependencyId !== "vercel-deployment")
+    .filter((dependencyId) => dependencyId !== "github-workflows")
     .map((dependencyId) => ({
       dependencyId,
       state: "healthy",

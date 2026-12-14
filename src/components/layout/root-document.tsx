@@ -189,6 +189,9 @@ export async function RootDocument({
           name="apple-mobile-web-app-title"
           content={siteConfig.shortName}
         />
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+        <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
         {/* Same-origin, so it survives a blocked inline script or a failed hydration: if the

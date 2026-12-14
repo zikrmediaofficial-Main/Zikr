@@ -1,0 +1,237 @@
+/**
+ * The contrast measurement the sweep uses, kept in one place so every caller measures the
+ * same way.
+ *
+ * Why pixels: computed styles lie about translucent layers and gradients. A card whose
+ * background-color is transparent over a dark page reads as paper to a style-based check,
+ * and that mistake shipped three regressions on 2026-12-11. A card whose text is a pale
+ * token over a pale surface measured 1.06:1 on 2026-12-11 while every style rule looked
+ * deliberate.
+ *
+ * Method, per text element: the background is the most common colour inside the element's
+ * own box in a real screenshot; the text colour is the pixel farthest from that background
+ * in the same box; the contrast is the WCAG ratio between them.
+ */
+
+export const linear = (value) => {
+  const c = value / 255;
+  return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+};
+
+export const luminance = (r, g, b) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+
+export const contrastRatio = (a, b) => {
+  const la = luminance(a[0], a[1], a[2]);
+  const lb = luminance(b[0], b[1], b[2]);
+  const hi = Math.max(la, lb);
+  const lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/**
+ * Measure one box of a decoded PNG (`pngjs` shape: {width, height, data}).
+ * Returns null when the box holds nothing or falls outside the image.
+ */
+export const measureBox = (png, box) => {
+  const { x, y, w, h } = box;
+  if (x < 0 || y < 0 || x + w > png.width || y + h > png.height) return null;
+  // Read the inside of the box, not its edges. A rounded or inset element does not fill its own
+  // rectangle, so the corners carry the surface behind it and the dominant colour becomes a
+  // mixture of two surfaces. That mixture is what produced "2.05:1" for a black-on-gold button
+  // that is really 9.24:1. The inset is small and capped, so a one-line label is still read.
+  const insetX = Math.min(Math.round(w * 0.2), 6);
+  const insetY = Math.min(Math.round(h * 0.25), 6);
+  const left = x + insetX;
+  const top = y + insetY;
+  const right = x + w - insetX;
+  const bottom = y + h - insetY;
+  const counts = new Map();
+  let total = 0;
+  for (let row = top; row < bottom; row++) {
+    for (let col = left; col < right; col++) {
+      const i = (png.width * row + col) << 2;
+      const key = (png.data[i] << 16) | (png.data[i + 1] << 8) | png.data[i + 2];
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      total += 1;
+    }
+  }
+  if (counts.size === 0 || total === 0) return null;
+  let bgKey = 0;
+  let bgCount = -1;
+  for (const [key, count] of counts) if (count > bgCount) { bgCount = count; bgKey = key; }
+  const bg = [(bgKey >> 16) & 255, (bgKey >> 8) & 255, bgKey & 255];
+  const bgLum = luminance(bg[0], bg[1], bg[2]);
+  let fg = null;
+  let best = -1;
+  for (const key of counts.keys()) {
+    const candidate = [(key >> 16) & 255, (key >> 8) & 255, key & 255];
+    const distance = Math.abs(luminance(candidate[0], candidate[1], candidate[2]) - bgLum);
+    if (distance > best) { best = distance; fg = candidate; }
+  }
+  if (!fg) return null;
+  const coverage = bgCount / total;
+  return { fg, bg, ratio: contrastRatio(fg, bg), pixels: bgCount, coverage, straddles: coverage < 0.5 };
+};
+
+/**
+ * Composite a colour that may carry alpha over an opaque background, in 8-bit sRGB.
+ */
+export const composite = (fg, bg) => {
+  const a = typeof fg[3] === "number" ? fg[3] : 1;
+  return [
+    Math.round(fg[0] * a + bg[0] * (1 - a)),
+    Math.round(fg[1] * a + bg[1] * (1 - a)),
+    Math.round(fg[2] * a + bg[2] * (1 - a)),
+  ];
+};
+
+/**
+ * Measure one element the way a reader sees it: the surface from pixels, the ink from the
+ * browser's own computed colour.
+ *
+ * Why not pixels for the ink: the box is the element's rectangle, and a rounded or inset
+ * element does not fill it. A gold pill with black text on a white card puts white card
+ * pixels in its own box, so "the pixel farthest from the gold" is the card and the method
+ * reports 2.05:1 for a button that is really 9.24:1. That is not a page defect and a gate
+ * that believes it makes work for a human and eventually gets switched off.
+ *
+ * Why not computed styles for the surface: a translucent or gradient layer over another
+ * layer reads as its own declaration, not as what painted. Pixels are the only honest
+ * source for the background, so the background stays pixel-derived and the ink is
+ * composited over it when the colour carries alpha.
+ *
+ * The pure pixel ratio is kept beside it as a second opinion, and reported when the two
+ * disagree.
+ */
+export const measureElement = (png, box, color) => {
+  const pixel = measureBox(png, box);
+  if (!pixel) return null;
+  if (!Array.isArray(color) || color.length < 3 || color.some((value) => typeof value !== "number")) {
+    return { bg: pixel.bg, fg: pixel.fg, ratio: pixel.ratio, pixelRatio: pixel.ratio, ink: null, coverage: pixel.coverage, straddles: pixel.straddles };
+  }
+  const ink = composite(color, pixel.bg);
+  return {
+    bg: pixel.bg,
+    fg: ink,
+    ink,
+    pixelFg: pixel.fg,
+    ratio: contrastRatio(ink, pixel.bg),
+    pixelRatio: pixel.ratio,
+    coverage: pixel.coverage,
+    straddles: pixel.straddles,
+  };
+};
+
+/**
+ * What a sweep should conclude from what it managed to read.
+ *
+ * A page that navigates under the sweep and crashes it twice is not a page that got worse,
+ * and failing the deploy on it lets a flake block every change on a busy night, which is how
+ * a gate ends up disabled by whoever is in a hurry. So an unread page is recorded and named,
+ * and it fails the run only when it is more than a tenth of the pages asked for, or when a
+ * page that measured clean in the baseline could not be read at all: that is the page whose
+ * silence we cannot explain.
+ */
+export const sweepVerdict = ({ askedPages, unmeasured, baselinePages, tolerance = 0.1 }) => {
+  const asked = Array.isArray(askedPages) ? askedPages : [];
+  const unread = Array.isArray(unmeasured) ? unmeasured : [];
+  const baseline = baselinePages && typeof baselinePages === "object" ? baselinePages : {};
+  const reasons = [];
+
+  const cleanInBaseline = unread.filter((entry) => {
+    const recorded = baseline[entry.path];
+    return Array.isArray(recorded) && recorded.every((element) => element.below === 0 || element.ratio >= (baseline.floor ?? 4.5));
+  });
+  for (const entry of cleanInBaseline) {
+    reasons.push(`${entry.path} measured clean in the baseline and could not be read now`);
+  }
+
+  const limit = Math.floor(asked.length * tolerance);
+  if (unread.length > limit) {
+    reasons.push(`${unread.length} of ${asked.length} pages could not be read, above the ${limit}-page tolerance`);
+  }
+
+  return { fail: reasons.length > 0, reasons, unmeasured: unread.map((entry) => entry.path), limit };
+};
+
+/**
+ * Is this response a document the sweep should measure?
+ *
+ * /llms.txt is text/plain by design, and on 2026-12-12 measuring it reported "no measurable
+ * text" and failed the pull-request job on a route no reader ever sees as a page. A route that
+ * is not HTML is not a page that got worse, so it is named and skipped rather than counted.
+ *
+ * An unknown or missing content type is measured, not skipped: silence is not evidence that a
+ * route is not a document, and the sweep must not lose a page to a header the host forgot.
+ */
+export const isHtmlDocument = (contentType) => {
+  if (typeof contentType !== "string" || contentType.trim() === "") return true;
+  const type = contentType.split(";")[0].trim().toLowerCase();
+  if (type === "text/html" || type === "application/xhtml+xml") return true;
+  // Only a type that is positively not a document is skipped. Anything unrecognised is measured:
+  // skipping a page we do not understand would hide a defect instead of naming one.
+  const notDocuments = [
+    "text/plain",
+    "application/json",
+    "text/json",
+    "text/xml",
+    "application/xml",
+    "application/rss+xml",
+    "application/atom+xml",
+    "text/csv",
+    "text/markdown",
+    "text/yaml",
+    "application/yaml",
+    "text/javascript",
+    "application/javascript",
+  ];
+  return !notDocuments.includes(type);
+};
+
+/**
+ * The exit code the sweep owes its caller.
+ *
+ * This is a function, and it is exported, because the sweep once had the below-floor verdict
+ * written after the artifact and reachable only when no artifact was asked for: a run that
+ * saved its results reported success while it had measured failures. Whether a run is green is
+ * a decision, so the decision lives in one place that a test can pin.
+ */
+export const sweepOutcome = ({ verdict = null, failures = 0, emptyPages = [] } = {}) => {
+  // A page that rendered nothing, or an element below the floor, is a measurement of something
+  // that is wrong. Silence is not: it is a measurement that did not happen.
+  if (failures > 0) return "fail";
+  if (Array.isArray(emptyPages) && emptyPages.length > 0) return "fail";
+  const silence = Array.isArray(verdict?.reasons) ? verdict.reasons : [];
+  // verdict.fail with no reasons is still a failed verdict, and it must never read as green: the
+  // old helper returned 1 on the flag alone, and an older caller that only sets the flag would
+  // otherwise pass here. Silence is the default reading of that flag.
+  if (silence.length > 0 || verdict?.fail === true) return "unmeasured";
+  return "pass";
+};
+
+export const sweepExitCode = ({ failures = 0, emptyPages = [], verdict = null, kind = null } = {}) => {
+  const outcome = kind ?? sweepOutcome({ verdict, failures, emptyPages });
+  // Unmeasured keeps its own code and still fails closed. A run that could not read the pages
+  // must not be green, and a reader of the log must not have to work out whether it was green
+  // for the right reason: 2 says "the host would not let me measure", 1 says "I measured, and
+  // something is below the floor".
+  if (outcome === "unmeasured") return 2;
+  if (outcome === "fail") return 1;
+  return 0;
+};
+
+/**
+ * Can this element be read in the viewport as it stands?
+ *
+ * Two fixed bands paint over a page: the header at the top and the tab bar at the bottom. An
+ * element under either one is measured against the band, not against its own surface, which is
+ * what reported a cream-on-deep-green tab label as the background of every paragraph in the last
+ * 77px of a slice. Such an element is not skipped: the sweep scrolls it above the band and reads
+ * it there, so the bottom of the page is still measured.
+ */
+export const isMeasurableInPlace = ({ top, bottom, viewportHeight, topBand = 0, bottomBand = 0 }) => {
+  if (!Number.isFinite(top) || !Number.isFinite(bottom) || !Number.isFinite(viewportHeight)) return false;
+  if (top < topBand) return false;
+  if (bottom > viewportHeight - bottomBand) return false;
+  return true;
+};

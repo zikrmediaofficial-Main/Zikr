@@ -47,12 +47,12 @@ async function submitRequest(
 
 function Result({ status }: { status: Status }) {
   return <div aria-live="polite" className="space-y-2">
-    {status.error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-100">{status.error}</p>}
+    {status.error && <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm text-brand-cream/85">{status.error}</p>}
     {status.message && <p role="status" className="rounded-lg border border-brand-gold/20 bg-brand-gold/5 p-3 text-sm text-brand-cream">{status.message}</p>}
   </div>;
 }
 
-function KidsGenerator() {
+export function KidsGenerator() {
   const [sequence, setSequence] = useState("1");
   const [status, setStatus] = useState(blankStatus);
   const number = Number(sequence);
@@ -91,7 +91,7 @@ function KidsGenerator() {
   </Card>;
 }
 
-function PromoGenerator() {
+export function PromoGenerator() {
   const [campaign, setCampaign] = useState(ZIKR_PROMOTIONAL_VIDEO_CONCEPTS[0]?.key ?? "");
   const [slot, setSlot] = useState("0");
   const [status, setStatus] = useState(blankStatus);
@@ -133,7 +133,7 @@ function PromoGenerator() {
   </Card>;
 }
 
-function ProphetGenerator() {
+export function ProphetGenerator() {
   const [items, setItems] = useState<Candidate[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [references, setReferences] = useState<string[]>([]);
@@ -212,7 +212,7 @@ const HADY_PARTS = [
   { id: "closing", title: "الخاتمة — 18 إلى 38 كلمة" },
 ] as const;
 
-function HadyGenerator() {
+export function HadyGenerator() {
   const [theme, setTheme] = useState<string>(SEASON_ONE[0]?.theme ?? "patience");
   const [sourceCategory, setSourceCategory] = useState<"quran" | "hadith" | "story">("quran");
   const [surahId, setSurahId] = useState("21");

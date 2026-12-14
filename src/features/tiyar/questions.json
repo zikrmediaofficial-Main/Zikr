@@ -1,0 +1,38 @@
+[
+  {
+    "id": "q-pillars-count",
+    "kind": "question",
+    "family": "question",
+    "title": "سؤال",
+    "text": "كم عدد أركان الإسلام؟",
+    "options": ["ثلاثة", "أربعة", "خمسة", "ستة"],
+    "correctAnswer": 2,
+    "reason": "أركان الإسلام خمسة: الشهادتان، والصلاة، والزكاة، والصوم، والحج.",
+    "source": "اختبار أركان الإسلام · بنك أسئلة ذكر",
+    "sourceUrl": "src/features/kids/data/content.ts"
+  },
+  {
+    "id": "q-pillars-first",
+    "kind": "question",
+    "family": "question",
+    "title": "سؤال",
+    "text": "ما هو الركن الأول من أركان الإسلام؟",
+    "options": ["الصلاة", "الشهادتان", "الصوم", "الزكاة"],
+    "correctAnswer": 1,
+    "reason": "الأول هو الشهادتان، وهي مفتاح الدخول في الإسلام.",
+    "source": "اختبار أركان الإسلام · بنك أسئلة ذكر",
+    "sourceUrl": "src/features/kids/data/content.ts"
+  },
+  {
+    "id": "q-prayers-count",
+    "kind": "question",
+    "family": "question",
+    "title": "سؤال",
+    "text": "كم عدد الصلوات المفروضة في اليوم؟",
+    "options": ["ثلاث صلوات", "أربع صلوات", "خمس صلوات", "ست صلوات"],
+    "correctAnswer": 2,
+    "reason": "خمس صلوات في اليوم والليلة، وهي الركن الثاني.",
+    "source": "اختبار أركان الإسلام · بنك أسئلة ذكر",
+    "sourceUrl": "src/features/kids/data/content.ts"
+  }
+]

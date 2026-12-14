@@ -1,0 +1,278 @@
+name: ZIKR Preview Contrast
+
+# A colour change is measured before it can reach a visitor. This builds the branch, serves
+# it on the runner, and runs the pixel contrast sweep against that server.
+#
+# The requirement is scoped: zero elements below 4.5:1 on the pages this pull request
+# touches, in both languages, because an Arabic page change also changes its English mirror.
+# The whole-site count is reported but does not fail the job until the existing failures are
+# cleared, otherwise the remaining backlog would block every pull request.
+#
+# The 2026-12-11 lesson: three contrast regressions reached production because the sweep
+# ran after the deploy. Measuring a live page is measuring a mistake that already shipped.
+#
+# The 2026-12-12 lesson: production is measured in this run, by this sweep, on this page list.
+# The gate used to compare against the newest nightly artifact, which is a measurement of a
+# different site at a different moment; that morning every pull request was failed against a
+# baseline taken at 03:49Z, before the homepage those branches carried was live. An artifact
+# cannot go stale if nothing is stored: both sides are measured here and compared row by row.
+#
+# The 2026-12-13 lessons, both from measuring the bill:
+#
+# 1. The diff scope was read after the install, the browser download and the build. In sixteen
+#    sampled runs, eight found no routable page changed and did nothing, having already paid
+#    3.3 minutes for a build nobody compared. The scope is now its own job, and the sweep job
+#    does not start without pages.
+# 2. The production sweep carried no skip header, so the canonical host answered every page
+#    with a challenge: "16 of 16 pages could not be read", in under two seconds, reported as a
+#    warning. The gate then said "no page is worse than production" about a comparison that
+#    compared nothing. The header is sent now, and a production measurement that lost its pages
+#    fails the step instead of annotating it.
+
+# The path filter is the first and cheapest saving, and it is why it is here rather than in the
+# scope job. A workflow that does not match a path never starts: no runner is allocated, no
+# checkout, no install, and nothing to bill. The scope job below still decides which *pages* are
+# in scope inside a run that did start, which is a different question — a pull request can touch
+# a component and change no routable page.
+#
+# Measured on 2026-12-13 before this filter existed: 246 runs in one day, 1,889 minutes of
+# runner wall time, for a check that gates nothing, and most of those runs were migrations,
+# workflows and scripts. A visual sweep is only meaningful when something that renders changed,
+# so these are the paths that can change a pixel.
+#
+# contrast-nightly.yml is deliberately not filtered. It is the backstop that catches drift when
+# a pull request's paths were judged wrong, so the saving is spent on the per-commit run, not on
+# the one that runs once a night.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/app/**"
+      - "src/components/**"
+      - "src/features/**/*.tsx"
+      - "src/features/**/*.css"
+      - "src/styles/**"
+      - "src/lib/**/*.css"
+      - "**/*.css"
+      - "tailwind.config.*"
+      - "postcss.config.*"
+      - "next.config.*"
+      - ".github/workflows/preview-contrast.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+  # The empty-scope path publishes the check the sweep job would have published.
+  statuses: write
+
+concurrency:
+  group: preview-contrast-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Cheap on purpose: checkout and one script, so a diff that touches no routable page costs
+  # seconds instead of a full Next build. touched-pages.mjs reads the diff with git and needs
+  # nothing installed.
+  scope:
+    name: Contrast scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      pages: ${{ steps.diff.outputs.pages }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The diff against the base branch decides which pages are in scope.
+          fetch-depth: 0
+
+      # No package-manager cache here: setup-node v5 turns it on by default, reads pnpm from
+      # package.json's packageManager field, and fails the job when pnpm is not installed yet.
+      # This job installs nothing, so it has nothing to cache.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Pages in scope from the diff
+        id: diff
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          pages=$(node scripts/touched-pages.mjs --base "origin/${GITHUB_BASE_REF}")
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+          if [ -z "$pages" ]; then
+            echo "No routable page changed in this diff; the required sweep has nothing to assert."
+          else
+            echo "In scope: $pages"
+          fi
+
+      # The sweep job is skipped when the diff touches no routable page, and a skipped job
+      # publishes nothing. The check still has to exist, or a required context silently
+      # disappears on exactly the pull requests that changed nothing a visitor sees.
+      - name: Publish the check when there is nothing to sweep
+        if: steps.diff.outputs.pages == ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "/repos/${GITHUB_REPOSITORY}/statuses/${TARGET_SHA}" \
+            -f state="success" \
+            -f context="Preview contrast sweep" \
+            -f description="No routable page changed in this diff; nothing to sweep" \
+            -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            --jq '.context + "=" + .state + " on " + .sha'
+
+  contrast:
+    name: Preview contrast sweep
+    needs: scope
+    if: needs.scope.outputs.pages != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The diff against the base branch decides which pages are in scope.
+          fetch-depth: 0
+
+      # Version comes from package.json's packageManager field; setting it here too makes
+      # pnpm refuse to run (ERR_PNPM_BAD_PM_VERSION).
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Install the sweep browser
+        run: npx playwright install --with-deps chromium
+
+      # The gate measures rendered pages, so it builds the app and serves it here rather
+      # than shipping a Worker version. The version upload started failing every attempt on
+      # 2026-12-11 with "Script startup exceeded CPU time limit", which is the free plan's
+      # ceiling on a bundle this size; the gate must not depend on a deploy to see a page.
+      # The deploy-time net in deploy-cloudflare.yml measures the real Worker.
+      - name: Build the app
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: pnpm build
+
+      - name: Serve it
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          nohup pnpm start --port 3000 > /tmp/next-start.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -sf -o /dev/null http://127.0.0.1:3000/; then
+              echo "Server is up after ${attempt} tries."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::The app never answered on port 3000."
+          tail -40 /tmp/next-start.log
+          exit 1
+
+      # PR code is not trusted with the production CI bypass credential.
+      # Compare the two locally built branches instead of probing production.
+      - name: Select local base reference for pull requests
+        id: production
+        run: echo "usable=false" >> "$GITHUB_OUTPUT"
+
+      # The fallback reference: the base branch, built and served on this runner. Same sweep,
+      # same page list, same emit-all rows, so the gate compares two local builds rather than a
+      # local build against whatever the host felt like serving.
+      - name: Build and serve the base branch
+        id: base
+        if: steps.production.outputs.usable != 'true'
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_TELEMETRY_DISABLED: "1"
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          base_ref="${{ github.base_ref }}"
+          echo "reference=base:$base_ref" >> "$GITHUB_OUTPUT"
+          # actions/checkout with fetch-depth 0 gives the history of the checked-out ref, not
+          # necessarily a remote-tracking branch for the base, so name it explicitly.
+          git fetch --no-tags origin "refs/heads/${base_ref}:refs/remotes/origin/${base_ref}"
+          git worktree add "$RUNNER_TEMP/base" "origin/${base_ref}"
+          cd "$RUNNER_TEMP/base"
+          pnpm install --frozen-lockfile --prod=false
+          pnpm build
+          nohup pnpm start --port 3001 > /tmp/base-start.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -sf -o /dev/null http://127.0.0.1:3001/; then
+              echo "Base branch is serving after ${attempt} tries."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::The base branch never answered on port 3001."
+          tail -40 /tmp/base-start.log
+          exit 1
+
+      - name: Measure the base branch with the same sweep
+        if: steps.production.outputs.usable != 'true'
+        env:
+          SWEEP_BASE_URL: http://127.0.0.1:3001
+          SWEEP_PAGES: ${{ needs.scope.outputs.pages }}
+          SWEEP_JSON_OUT: /tmp/contrast-prod.json
+          SWEEP_EMIT_ALL: "1"
+        run: |
+          set -uo pipefail
+          node scripts/contrast-sweep.mjs || echo "::warning::The base-branch sweep reported page failures; its measurement is still the reference."
+          if [ ! -s /tmp/contrast-prod.json ]; then
+            echo "::error::Neither production nor the base branch produced a measurement, so there is nothing to compare the branch against."
+            exit 1
+          fi
+          node scripts/assert-production-measured.mjs /tmp/contrast-prod.json
+
+      # One assertion, one place, whichever reference was used. It fails the job when the
+      # reference is not usable, and it says which reference it checked.
+      - name: Assert the reference was measured
+        if: steps.production.outputs.usable == 'true'
+        run: |
+          set -euo pipefail
+          echo "reference: production (measured live in this run)" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/assert-production-measured.mjs /tmp/contrast-prod.json
+
+      - name: Pixel contrast sweep, this branch
+        continue-on-error: true
+        env:
+          SWEEP_BASE_URL: http://127.0.0.1:3000
+          SWEEP_PAGES: ${{ needs.scope.outputs.pages }}
+          SWEEP_JSON_OUT: /tmp/contrast-preview.json
+          SWEEP_EMIT_ALL: "1"
+        run: node scripts/contrast-sweep.mjs
+
+      # Both measurements, row by row, for the same page list taken minutes apart. The gate is
+      # required: no page may be worse than production as measured in this run.
+      - name: Contrast gate
+        env:
+          SWEEP_PREVIEW_JSON: /tmp/contrast-preview.json
+          SWEEP_PROD_JSON: /tmp/contrast-prod.json
+        run: node scripts/contrast-gate.mjs
+
+      # The per-element rows for both sides, so a delta is always nameable without re-running
+      # the sweep. Kept even when the gate fails, which is exactly when it is needed.
+      - name: Keep both measurements as an artifact
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: contrast-sweeps
+          if-no-files-found: warn
+          path: |
+            /tmp/contrast-preview.json
+            /tmp/contrast-prod.json

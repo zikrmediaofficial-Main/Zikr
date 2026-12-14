@@ -93,7 +93,9 @@ export function PrayerAlertProvider() {
                   حان وقت صلاة {PRAYER_NAMES_AR[activeAlert.prayer]}
                 </p>
                 <p className="text-xs text-brand-cream/60 truncate">
-                  الصلاة خير من النوم — حافظ على صلاتك
+                  {activeAlert.prayer === 'Fajr'
+                    ? 'الصلاة خير من النوم — حافظ على صلاتك'
+                    : 'حافظ على صلاتك في وقتها'}
                 </p>
               </div>
             </div>

@@ -5,11 +5,11 @@ import { selectAndroidRelease } from "../android-release-selection";
 export { selectAndroidRelease } from "../android-release-selection";
 
 const RELEASES_API_BASE =
-  "https://api.github.com/repos/zikrmediaofficiall/Zikr/releases";
+  "https://api.github.com/repos/zikrmediaofficial-Main/Zikr/releases";
 const TAG_RELEASE_API =
-  "https://api.github.com/repos/zikrmediaofficiall/Zikr/releases/tags";
+  "https://api.github.com/repos/zikrmediaofficial-Main/Zikr/releases/tags";
 const ASSET_API_BASE =
-  "https://api.github.com/repos/zikrmediaofficiall/Zikr/releases/assets";
+  "https://api.github.com/repos/zikrmediaofficial-Main/Zikr/releases/assets";
 const MAX_RELEASE_PAGES = 3;
 
 export type GitHubReleaseAsset = {
@@ -97,7 +97,7 @@ function isPublicReleaseAssetUrl(value: string | undefined): value is string {
     return (
       url.protocol === "https:" &&
       url.hostname === "github.com" &&
-      url.pathname.startsWith("/zikrmediaofficiall/Zikr/releases/download/")
+      url.pathname.startsWith("/zikrmediaofficial-Main/Zikr/releases/download/")
     );
   } catch {
     return false;

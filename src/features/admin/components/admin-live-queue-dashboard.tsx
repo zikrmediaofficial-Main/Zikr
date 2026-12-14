@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatAdminTime } from "@/features/admin/lib/format-date";
 import { Activity, AlertTriangle, CheckCircle2, Clock3, LoaderCircle, RefreshCw, Wifi, WifiOff } from "lucide-react";
 
 type StatusMap = Record<string, number>;
@@ -24,8 +25,8 @@ function isLiveOverview(payload: LiveOverview | { error?: string } | null): payl
 const toneClasses = {
   neutral: "border-brand-gold/10 bg-black/15 text-brand-cream",
   info: "border-sky-400/20 bg-sky-400/[0.06] text-sky-100",
-  warning: "border-amber-400/20 bg-amber-400/[0.06] text-amber-100",
-  danger: "border-red-400/25 bg-red-400/[0.08] text-red-100",
+  warning: "border-amber-400/20 bg-amber-400/[0.06] text-brand-cream/85",
+  danger: "border-red-400/25 bg-red-400/[0.08] text-brand-cream/85",
 } as const;
 
 function formatNumber(value: number) {
@@ -46,12 +47,12 @@ function QueueCard({ title, subtitle, statuses, available }: QueueCardProps) {
         </div>
         <div className="text-left">
           <p className="text-2xl font-bold tabular-nums text-brand-gold">{available ? formatNumber(total) : "—"}</p>
-          <p className="text-[10px] text-brand-cream/35">إجمالي العناصر</p>
+          <p className="text-[10px] text-ink-faint">إجمالي العناصر</p>
         </div>
       </div>
 
       {!available ? (
-        <div role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100/80">
+        <div role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs leading-6 text-brand-cream/85">
           <WifiOff size={15} /> تعذر قراءة هذا الطابور حالياً. لا تعرض اللوحة صفراً افتراضياً.
         </div>
       ) : (
@@ -155,7 +156,7 @@ export function AdminLiveQueueDashboard() {
         </div>
       </div>
 
-      {error ? <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs leading-6 text-amber-100/80"><AlertTriangle size={15} className="mt-1 shrink-0" /> {error} سيتم إعادة المحاولة تلقائياً.</div> : null}
+      {error ? <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs leading-6 text-brand-cream/85"><AlertTriangle size={15} className="mt-1 shrink-0" /> {error} سيتم إعادة المحاولة تلقائياً.</div> : null}
       {loading && !data ? <div className="flex items-center gap-2 rounded-xl border border-brand-gold/10 bg-black/15 p-5 text-sm text-brand-cream/55"><LoaderCircle size={17} className="animate-spin" /> جارٍ تحميل حالة الطوابير…</div> : null}
 
       {data ? (
@@ -164,8 +165,8 @@ export function AdminLiveQueueDashboard() {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-brand-gold/10 pt-3 text-[11px] text-brand-cream/35">
-        <span className="inline-flex items-center gap-1.5"><Clock3 size={13} /> آخر قراءة: {shownAt ? new Date(shownAt).toLocaleTimeString("ar-EG-u-nu-latn") : "—"}</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-brand-gold/10 pt-3 text-[11px] text-ink-faint">
+        <span className="inline-flex items-center gap-1.5"><Clock3 size={13} /> آخر قراءة: {shownAt ? formatAdminTime(shownAt, { locale: "ar-EG-u-nu-latn" }) : "—"}</span>
         <span className="inline-flex items-center gap-1.5"><Activity size={13} /> المصدر: API إداري محمي</span>
       </div>
     </section>

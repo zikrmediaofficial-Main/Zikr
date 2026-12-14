@@ -1,0 +1,71 @@
+name: ZIKR Video Master Retention
+
+# A retention policy that waits for a human to type a confirmation phrase is a
+# button, not a policy: fifty films a night against a button is a countdown. This
+# job enforces the rule on its own, and the rule is deliberately narrow.
+#
+# A master is deleted only when the film is confirmed on YouTube AND its catalog
+# record carries every field needed to rebuild it (source, type, voice, template,
+# palette, duration, text, and where its word timings came from) AND it is older
+# than the retention window. Anything else is kept and counted with its reason.
+# A skip on "record-incomplete" is a defect in whatever wrote the record, not a
+# licence to lose the film.
+#
+# Cloudinary credits are the resource that runs out, so the run reports films and
+# reasons; the byte total is logged for the record only.
+
+on:
+  schedule:
+    - cron: "43 2 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report what would be purged without deleting (true) or apply the rule (false)"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-video-master-retention
+  cancel-in-progress: false
+
+jobs:
+  retention:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      EXPECTED_PROJECT_REF: zqtssvlvmkzeeyqghqfk
+      # 30 days: long enough that a wrong publish is still fixable from the master,
+      # short enough that the credit burn stays bounded. Raise it only with the
+      # three-night credit measurement in hand.
+      RETENTION_DAYS: "30"
+      # The nightly schedule applies the rule; a manual run defaults to a dry run.
+      DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || (inputs.dry_run && 'true' || 'false') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Require the retention contract to pass before touching an asset
+        run: npx --yes tsx scripts/tests/video-master-retention.test.ts
+
+      - name: Apply the master retention rule
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+        run: |
+          set -euo pipefail
+          test "${EXPECTED_PROJECT_REF}" = "zqtssvlvmkzeeyqghqfk" || { echo "::error::Unexpected EXPECTED_PROJECT_REF" >&2; exit 1; }
+          node scripts/jobs/purge-generated-video-masters.mjs

@@ -126,6 +126,18 @@ const CONTENT_SOURCES: Record<GameId, SourceDeclaration> = {
     reviewNote:
       "Scenario wording and child-safety review recorded in docs/kids-content-editorial-audit-2026-10-21.md; factual correctness remains bounded by the named source records.",
   },
+  "alexandria-taxi": {
+    kind: "local-runtime",
+    references: [
+      "src/lib/games/taxi-ride.ts#getRidePlan",
+      "src/lib/games/taxi-ride.ts#ROUTE_STAGES",
+    ],
+    fields: ["stage names and streets", "passenger destinations", "fare, combo and star rules"],
+    reviewStatus: "gameplay-only",
+    revision: 2,
+    reviewNote:
+      "No questions and no quiz data: the game asks nothing of the child. Every string it shows is a place name, a passenger name or a score label, reviewed at repository level in docs/kids-content-editorial-audit-2026-10-21.md.",
+  },
   "zikr-jump": {
     kind: "local-runtime",
     references: ["src/lib/games/zikr-jump.ts#getZikrJumpLevels"],
@@ -168,11 +180,11 @@ const CONTENT_SOURCES: Record<GameId, SourceDeclaration> = {
   "letter-lab": {
     kind: "local-runtime",
     references: ["src/features/kids/components/games/kids-letter-lab.tsx#LETTERS"],
-    fields: ["28 isolated Arabic base letters", "visual matching choices", "visual-only feedback", "localized learning objective"],
+    fields: ["28 isolated Arabic base letters", "visual recall after a brief reveal", "visual-only feedback", "localized learning objective"],
     reviewStatus: "repository-copy-review-complete",
-    revision: 2,
+    revision: 3,
     reviewNote:
-      "Repository copy and the 28-letter isolated-form inventory were reviewed against the conventional introductory inventory described by Open University OpenLearn (https://www.open.edu/openlearn/mod/oucontent/view.php?id=171153&section=3). The game deliberately teaches visual matching only: it has no audio prompt and does not teach pronunciation, letter names, or joined forms. Formal age-specific curriculum/pedagogy sign-off remains pending; see docs/kids-content-editorial-audit-2026-10-21.md.",
+      "Repository copy and the 28-letter isolated-form inventory were reviewed against the conventional introductory inventory described by Open University OpenLearn (https://www.open.edu/openlearn/mod/oucontent/view.php?id=171153&section=3). The game deliberately teaches visual recognition only: it has no audio prompt and does not teach pronunciation, letter names, or joined forms. Revision 3 records one interaction change: the target letter is now shown for a brief window and then hidden, so a round asks the child to remember a shape rather than to match two identical glyphs on screen at once. The letter inventory, the copy, and the learning claim are unchanged. Formal age-specific curriculum/pedagogy sign-off remains pending; see docs/kids-content-editorial-audit-2026-10-21.md.",
   },
 };
 

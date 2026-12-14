@@ -191,7 +191,12 @@ export class HuggingFaceSpaceVideoProvider implements VideoProvider {
       };
     } catch (error) {
       const message = (error instanceof Error ? error.message : String(error)).slice(0, 2000);
-      if (/free ZeroGPU quota|ZeroGPU quota.*exceeded|exceeded.*ZeroGPU quota/i.test(message)) {
+      // Both wordings are the same condition: "You have exceeded your ZeroGPU
+      // quota (...)" for the seconds-based check and "You have exceeded your
+      // ZeroGPU runs limit" for the count-based one. Missing the second meant
+      // every later request in the process paid two dead Space calls before
+      // falling through to the renderer.
+      if (/free ZeroGPU quota|ZeroGPU quota.*exceeded|exceeded.*ZeroGPU quota|ZeroGPU runs limit/i.test(message)) {
         freeZeroGpuQuotaExhausted = true;
         console.warn("[hf-video] Free ZeroGPU quota exhausted; skipping remaining Hugging Face providers for this worker process.");
       }

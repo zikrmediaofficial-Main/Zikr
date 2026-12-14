@@ -23,7 +23,7 @@ assert.ok(releaseManager.includes("sign-android-release-tag.yml"), "Admin releas
 assert.ok(!releaseManager.includes('"/git/tags"'), "Admin release manager must never create an unsigned tag through the REST API");
 assert.ok(!releaseManager.includes('"/git/refs"'), "Admin release manager must never publish a tag ref directly");
 assert.ok(!releaseManager.includes('"/releases"'), "Admin release manager must not create a draft before signature verification");
-assert.ok(releaseManager.includes('const REPO = process.env.GITHUB_REPOSITORY?.trim() || "zikrmediaofficiall/Zikr";'), "Admin release manager must use the canonical repository");
+assert.ok(releaseManager.includes('const REPO = process.env.GITHUB_REPOSITORY?.trim() || "zikrmediaofficial-Main/Zikr";'), "Admin release manager must use the canonical repository");
 assert.equal(releaseAction.includes("SIGNED_RELEASE_BLOCKER"), false, "Admin release action must no longer contain the permanent hard-coded blocker");
 assert.ok(releaseAction.includes("prepareAndroidRelease"), "Android release action must invoke the canonical release manager");
 assert.ok(releaseAction.includes("getAndroidReleaseSigningPreflightStatus"), "Android release action must enforce the signing preflight");
@@ -60,7 +60,7 @@ assert.ok(androidTagSigningWorkflow.includes('GITHUB_REF_NAME#android-release-si
 assert.ok(androidTagSigningWorkflow.includes("Release commit is not the current main HEAD"), "Branch-triggered signing must bind the signed tag to the exact current main commit");
 assert.ok(androidTagSigningWorkflow.includes("Verify protected Android Git-tag signing configuration"), "Tag signing must require a successful preflight for the exact release commit");
 assert.ok(androidTagSigningWorkflow.includes("checks: read"), "Tag signing must have read-only permission to verify the exact-commit preflight result");
-assert.ok(androidTagSigningWorkflow.includes("github.actor == 'zikrmediaofficiall'"), "Push-triggered signing must be restricted to the repository owner identity");
+assert.ok(androidTagSigningWorkflow.includes("github.actor == 'zikrmediaofficial-Main'"), "Push-triggered signing must be restricted to the repository owner identity");
 
 
 const androidCircle = read(".circleci/config.yml");
@@ -84,7 +84,12 @@ assert.ok(!androidRebuildJob.includes("Upload verified Android assets to Supabas
 const siteContentService = read("src/features/site-content/services/site-content.ts");
 assert.ok(siteContentService.includes("supabaseServerAnonRequest"), "Public site settings must use the shared server-side REST cache");
 assert.ok(siteContentService.includes("key=eq.${encodeURIComponent(key)}&limit=1"), "Public site-setting lookup must filter to the requested key and a single row");
-assert.ok(siteContentService.includes('["seo", "social", "homepage", "section_visibility"].includes(key) ? 86400 : 300'), "Public editorial settings must use the one-day cache while Android release metadata keeps its short TTL");
+// Inverted on 2026-12-12: the timer was the defect. A fetch-level revalidate sets the
+// route's revalidate, and an ISR route is generated on demand instead of being
+// pre-populated at build, which is why "/" never reached the asset layer. What must
+// hold now is the absence of the timer, with the tag still doing the invalidation
+// (asserted on the next line).
+assert.ok(!/next: \{ revalidate/.test(siteContentService), "Public settings must not carry a fetch-level revalidate: it makes the route ISR and keeps it off the asset layer");
 assert.ok(siteContentService.includes("tags: [`site-setting:${key}`]"), "Cached site settings must remain immediately invalidatable by admin writes");
 assert.ok(siteContentService.includes("rows?.[0]?.value"), "Optional site settings must return null when the filtered REST response contains no row");
 
@@ -107,7 +112,7 @@ assert.ok(recoveryDispatch.includes("getCombinedStatusForRef"), "Dispatched reco
 assert.ok(recoveryDispatch.includes("  statuses: read"), "Android recovery must have read permission for CircleCI commit statuses");
 assert.ok(recoveryDispatch.includes("  actions: write"), "Android recovery must have permission to dispatch the guarded publisher");
 assert.ok(recoveryDispatch.includes("  contents: write"), "owner-only Android recovery must have push visibility to inspect the private draft release");
-assert.ok(recoveryDispatch.includes("github.actor == 'zikrmediaofficiall'"), "Android recovery write visibility must be restricted to the canonical repository owner");
+assert.ok(recoveryDispatch.includes("github.actor == 'zikrmediaofficial-Main'"), "Android recovery write visibility must be restricted to the canonical repository owner");
 assert.ok(recoveryDispatch.includes("isPushRecoveryTrigger") && recoveryDispatch.includes("source_commit: sourceSha"), "only the owner-restricted dispatcher may invoke main publisher with the exact signed tag SHA");
 assert.ok(recoveryDispatch.includes("android-release-dispatch-v*"), "Android recovery must retain an owner-only push fallback for an already-built exact release");
 assert.ok(recoveryDispatch.includes("sourceSha !== eventSha") && recoveryDispatch.includes("isPushRecoveryTrigger"), "manual and push recovery paths must bind publication to the immutable tag target rather than the trigger commit");
@@ -248,7 +253,7 @@ assert.ok(recoveryDispatch.includes('const isTagDispatch = context.ref === "refs
 assert.ok(recoveryDispatch.includes('ref: isPushRecoveryTrigger ? "main" : (isTagDispatch ? tag : recoveryBranch)') && recoveryDispatch.includes("source_commit: sourceSha"), "owner-only recovery must run the latest publisher from main while passing the exact immutable tag source SHA");
 
 
-assert.ok(circle.includes('REPOSITORY="zikrmediaofficiall/Zikr"') && circle.includes('https://github.com/${REPOSITORY}/releases/download/'), "CircleCI Android release metadata must use GitHub Releases in the canonical repository");
+assert.ok(circle.includes('REPOSITORY="zikrmediaofficial-Main/Zikr"') && circle.includes('https://github.com/${REPOSITORY}/releases/download/'), "CircleCI Android release metadata must use GitHub Releases in the canonical repository");
 const androidJob =
   circle.match(/^  android-rebuild:\n([\s\S]*?)(?=^  [a-z0-9_-]+:\n|^workflows:\n)/m)?.[1] ?? "";
 assert.match(
@@ -320,7 +325,7 @@ assert.ok(!finalization.includes("Smoke test deployed app before schema migratio
 const gameRegistry = read("src/lib/games/registry.ts");
 const productionSmoke = read("scripts/verify-production-smoke.mjs");
 const canonicalGameIds = [...gameRegistry.matchAll(/^  "([^"]+)": \{\n    id:/gm)].map((match) => match[1]);
-assert.equal(canonicalGameIds.length, 13, "the current canonical kids game registry should expose thirteen games");
+assert.equal(canonicalGameIds.length, 14, "the current canonical kids game registry should expose fourteen games");
 for (const id of canonicalGameIds) {
   assert.ok(productionSmoke.includes(`"${id}"`), `production smoke must cover kids game slug ${id}`);
 }

@@ -6,7 +6,7 @@ const supabaseProductionGate = readFileSync("scripts/verify-supabase-production.
 const deploymentReady = readFileSync("scripts/verify-cloudflare-deployment-ready.mjs", "utf8");
 const releaseWorkflow = readFileSync(".github/workflows/release-finalization.yml", "utf8");
 const articleService = readFileSync("src/features/articles/services/articles.ts", "utf8");
-const articlePage = readFileSync("src/app/(ar)/articles/[slug]/page.tsx", "utf8");
+const articlePage = readFileSync("src/app/(ar)/library/[slug]/page.tsx", "utf8");
 const duaService = readFileSync("src/features/dua/services/dua.ts", "utf8");
 const duaPage = readFileSync("src/app/(ar)/dua/[slug]/page.tsx", "utf8");
 const duaLayout = readFileSync("src/app/(ar)/dua/[slug]/layout.tsx", "utf8");
@@ -24,7 +24,7 @@ const requiredContracts = [
   ["The Arabic loading shell must not count as completed content", "جاري تحميل المحتوى القرآني"],
   ["Rendered body content must be validated separately", "check.expectedContent && !check.expectedContent.test(extractText(body))"],
   ["A short published dua gets a detail-page production smoke check", 'path: "/dua/zikr-dua-expansion-14"'],
-  ["Published article detail fallback is covered by production smoke", 'path: "/articles/how-to-read-hadith-carefully"'],
+  ["Published article detail fallback is covered by production smoke", 'path: "/library/how-to-read-hadith-carefully"'],
 ];
 
 for (const [description, token] of requiredContracts) {
@@ -139,27 +139,47 @@ assert.ok(
 assert.ok(
   postdeploySmoke.includes("EXPECTED_REDIRECTS") &&
     postdeploySmoke.includes('"/quran/2": "/mushaf/2"') &&
-    postdeploySmoke.includes("lastStatus !== 308"),
-  "the signed-out sweep must assert the deliberate /quran/{surah} permanent redirect instead of failing on it",
+    postdeploySmoke.includes("lastStatus !== 307"),
+  "the signed-out sweep must assert the deliberate /quran/{surah} redirect instead of failing on it",
 );
 assert.ok(
   postdeploySmoke.includes("redirects to ${expectedRedirect}, which answered") &&
     postdeploySmoke.includes("landing.pathname !== expectedRedirect"),
   "the sweep must follow the expected redirect and require a 200 on that exact same-origin page",
 );
+// Release 16: the CI bypass header is gone from the smoke and the load check. It never
+// bypassed anything: no repository secret named SMOKE_BYPASS_TOKEN existed, so both scripts
+// sent an empty header and passed on the browser alone. The assertions below hold the
+// removal, so the header cannot come back without the rule that honours it.
 assert.ok(
-  postdeploySmoke.includes('const BYPASS_HEADER = "x-zikr-ci-smoke"') &&
-    postdeploySmoke.includes("Network.setExtraHTTPHeaders") &&
-    postdeploySmoke.includes("headers: bypassHeaders"),
-  "the smoke must present the CI bypass header on both its fetch and its browser requests",
+  !postdeploySmoke.includes("SMOKE_BYPASS_TOKEN") && !postdeploySmoke.includes("BYPASS_HEADER"),
+  "the smoke must not present a bypass header it cannot honour",
 );
 assert.ok(
-  postdeploySmoke.includes("SMOKE_BYPASS_TOKEN") && !postdeploySmoke.includes("${bypassToken}"),
-  "the smoke must read the CI bypass secret from the environment and never print its value",
+  !deployWorkflow.includes("${{ secrets.SMOKE_BYPASS_TOKEN }}"),
+  "the deploy must not pass a bypass secret that has no rule behind it",
 );
+// What replaced it: a secret that must exist before it is used. The provisioning step and
+// the probe are the only two steps that carry it, and each fails by name on an empty value
+// instead of sending an empty header.
 assert.ok(
-  deployWorkflow.includes("SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}"),
-  "the deploy smoke must receive the CI bypass secret",
+  deployWorkflow.includes("ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}"),
+  "the deploy must pass the health token to the provisioning step and the probe",
+);
+const healthTokenSteps = deployWorkflow
+  .split("\n      - name: ")
+  .filter((block) => block.includes("secrets.ADMIN_HEALTH_TOKEN"))
+  .map((block) => block.split("\n")[0].trim())
+  .sort();
+assert.deepEqual(
+  healthTokenSteps,
+  ["Provision the admin Worker's service-role key", "Prove the admin Worker can read its data"].sort(),
+  "only the provisioning step and the probe may carry the health token",
+);
+assert.equal(
+  deployWorkflow.split('if [ -z "${ADMIN_HEALTH_TOKEN:-}" ]').length - 1,
+  2,
+  "both steps that use the health token must fail on an empty value before using it",
 );
 assert.ok(
   edgeGuards.includes('action: "skip"') &&
@@ -183,6 +203,48 @@ const loadCheck = readFileSync("scripts/load-check.mjs", "utf8");
 // plain fetch burst measures the challenge instead of the app. The burst is a real
 // browser now, and it still fails when a route never reached the app; it also names the
 // wall it hit: the edge challenge or the Worker.
+// And it told a second lie on 2026-12-12: it passed at a 23% failure rate because the
+// routes that were failing were detail routes the burst never touches. 950 requests in ten
+// minutes came back as Cloudflare 1102 (the Worker over its CPU limit) and the check called
+// the deploy green.
+assert.ok(
+  loadCheck.includes("DETAIL_ROUTES"),
+  "the load check must measure the Worker-rendered detail routes, not only the pages the asset layer answers",
+);
+for (const detailPath of ["/hadith/bukhari/3649", "/en/dua/zikr-dua-quran-002201"]) {
+  assert.ok(
+    loadCheck.includes(`"${detailPath}"`),
+    `the detail routes must include ${detailPath}: those are the routes that invoke the Worker`,
+  );
+}
+assert.ok(
+  loadCheck.includes("Cloudflare error code 1102"),
+  "a 1102 must be named as the Worker exceeding its CPU limit, not left to read as an application 5xx",
+);
+
+// And it failed two deploys in a row for its own burst: run 49167411186 on 74e3cd68 and run
+// 49169475197 on 26bac4c8 both failed "Post-deploy load check" while the zone answered 297
+// requests with 200 in the same twenty minutes and 18 of the 20 429s came from the runner
+// itself. It printed p95 == slowest at 25,119ms on both commits, which is the probe's own
+// ceiling and not a latency. A check that fails every deploy cannot report a real failure.
+assert.ok(
+  loadCheck.includes("RATE_LIMIT_MARKERS"),
+  "the load check must name our own rate limiter's answer as a throttle, not as the edge answering",
+);
+assert.ok(
+  loadCheck.includes('"throttled"'),
+  "a 429 from the zone limiter is its own class: neither the site failing nor a pass",
+);
+assert.match(
+  loadCheck,
+  /every page load timed out or was throttled/,
+  "when nothing was measured the check must fail on that sentence rather than on a number",
+);
+assert.match(
+  loadCheck,
+  /p95Ms: ok > 0 \? percentile/,
+  "a route with no successful load must not report a p95: a timeout is not a latency",
+);
 assert.ok(
   loadCheck.includes("no page load reached the app in"),
   "the load check must fail when a route answered no 2xx/3xx at all: a challenge page must never pass as load capacity",
@@ -196,8 +258,12 @@ assert.ok(
   "the load check must name the wall it hit: the edge challenge or the Worker",
 );
 assert.ok(
-  loadCheck.includes("SMOKE_BYPASS_TOKEN") && loadCheck.includes("headers: bypassHeaders"),
-  "the load check must present the CI bypass header so its burst reaches the Worker",
+  loadCheck.includes("Network.enable") && loadCheck.includes("Page.navigate"),
+  "the burst must still drive the browser itself, now without any bypass header",
+);
+assert.ok(
+  !loadCheck.includes("SMOKE_BYPASS_TOKEN") && !loadCheck.includes("bypassHeaders"),
+  "the load check must not present a bypass header it cannot honour",
 );
 // Release 15: 54 of 60 page loads reached the Worker, and the route that failed was not
 // load. /profile is auth-gated, so the Worker answers 307 to the public domain's login
@@ -213,9 +279,4 @@ assert.ok(
     loadCheck.includes('redirect: \"manual\"') &&
     loadCheck.includes("a signed-out visit must redirect to"),
   "the load check must assert the signed-out redirect against the Worker host without following it: the target is the challenged public domain",
-);
-assert.ok(
-  deployWorkflow.includes("SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}") &&
-    deployWorkflow.split("SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}").length === 3,
-  "both the load check and the smoke must receive the CI bypass secret",
 );

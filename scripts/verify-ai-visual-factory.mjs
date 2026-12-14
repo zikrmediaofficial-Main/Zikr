@@ -12,7 +12,11 @@ const read = (path) => {
 
 const worker = read("scripts/jobs/template-video-automation.ts");
 if (!worker.includes('AI_VISUAL_POLICY_VERSION') || !worker.includes('from "../../src/features/videos/providers/ai-visual-policy"')) failures.push("AI visual policy must be explicitly versioned and imported from the shared policy module");
-if (!worker.includes("aiVisualPolicyPromptLine()")) failures.push("AI planner must consume the shared visual policy");
+// The planner no longer calls a model: the plan is derived from the request hash,
+// so there is no prompt to build here. The shared policy still binds every model
+// that does run (the HF providers), which is asserted against that file below.
+if (worker.includes("aiVisualPolicyPromptLine(")) failures.push("AI planner must not build a model prompt: the visual plan is derived from the request, not generated");
+if (!worker.includes("resolveDeterministicVideoScene(")) failures.push("AI planner must resolve the scene deterministically from the request");
 if (!worker.includes("sourceLocked: true")) failures.push("AI planning metadata must record source locking");
 if (!worker.includes("aiVisualPolicyVersion: AI_VISUAL_POLICY_VERSION")) failures.push("render metadata must record the AI visual policy version");
 if (!worker.includes('["quran", "hadith", "dua", "adhkar", "story"].includes(request.category)')) failures.push("verified source categories must all be marked sourceLocked");
@@ -23,7 +27,10 @@ if (!worker.includes("source text")) failures.push("AI planner must operate from
 if (!worker.includes("sourceLocked")) failures.push("AI planner must preserve source-lock semantics");
 
 const policy = read("src/features/videos/providers/ai-visual-policy.ts");
-if (!policy.includes('AI_VISUAL_POLICY_VERSION = "2026-10-02-source-locked-v1"')) failures.push("AI visual policy version is missing");
+if (!policy.includes('AI_VISUAL_POLICY_VERSION = "2026-12-11-source-locked-v3"')) failures.push("AI visual policy version is missing");
+if (!policy.includes("AI_DIVINE_ATTRIBUTION_RULE")) failures.push("AI visual policy must keep the divine-attribution rule (v2)");
+if (!policy.includes("AI_TAFSIR_WORDING_RULE")) failures.push("AI visual policy must keep the tafsir-wording rule (v3)");
+if (!policy.includes("AI_NO_HEDGING_RULE")) failures.push("AI visual policy must keep the no-hedging rule (v3)");
 for (const token of ["prophets or sacred figures", "invented Arabic scripture", "invented religious quotations"]) {
   if (!policy.includes(token)) failures.push(`shared AI visual policy missing: ${token}`);
 }
@@ -56,7 +63,13 @@ if (!hfAdapter.includes("max(2.0, min(5.0, float(duration)))") ||
 
 const router = read("src/features/videos/providers/provider-router.ts");
 if (!router.includes("preferredProvider")) failures.push("AI provider preference routing is missing");
-if (!router.includes("hf_wan") || !router.includes("hf_ltx_fast")) failures.push("HF AI providers are not registered in the router");
+// Ninth contract tonight to assert an implementation that was deliberately removed.
+// The two Hugging Face routes produced nothing in eleven days and nothing ever,
+// so they are out of the route list and off the panel. The adapter stays in the
+// tree until the full removal, and this asserts the thing that matters: the router
+// must not send work to a provider that has never run.
+if (router.includes("hf_wan") || router.includes("hf_ltx_fast")) failures.push("a retired Hugging Face provider is back in the router's route list");
+if (!existsSync("src/features/videos/providers/hf-space-provider.ts")) failures.push("the Hugging Face adapter must stay in the tree until the full removal lands");
 if (!router.includes("providerErrors.join")) failures.push("AI fallback metadata must preserve individual provider error details");
 
 const q = read("src/features/videos/providers/types.ts");

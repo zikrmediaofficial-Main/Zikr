@@ -1,5 +1,7 @@
 import { syncYoutubeAnalyticsSnapshot } from '@/features/videos/services/youtube-analytics-snapshot';
 import { getServerEnv } from '@/lib/env';
+import { after } from 'next/server';
+import { supabaseServerAdminRequest } from '@/lib/supabase/admin-rest';
 import { createAdminClient } from '@/lib/supabase/server';
 
 type YoutubeThumbnail = { url: string; width?: number; height?: number };
@@ -150,11 +152,22 @@ export type YoutubeSyncHealth = {
   lastError: string | null;
 };
 
-const CACHE_TTL_MS = 45 * 60 * 1000;
+const CACHE_TTL_MS = 15 * 60 * 1000;
+/** A cache older than this is shown as cached data, so an upstream outage is visible. */
+export const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
+
+/** True when the last successful sync is old enough that the block is showing cached data. */
+export function isYoutubeCacheStale(lastSuccessAt: string | null | undefined, now: number = Date.now()): boolean {
+  const lastSuccess = lastSuccessAt ? new Date(lastSuccessAt).getTime() : 0;
+  return !lastSuccess || Number.isNaN(lastSuccess) || now - lastSuccess > STALE_AFTER_MS;
+}
 const QUOTA_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const ERROR_COOLDOWN_MS = 15 * 60 * 1000;
 const CACHE_LIMIT = 100;
-const SYNC_LOCK_MS = 10 * 60 * 1000;
+// Thirty minutes, not ten. YouTube answered our egress with 403 on every attempt from 19:58
+// UTC on, and a block that is being tested every ten minutes is a block that can become a ban.
+// Slowing down is not a fix; it is what keeps the door open for the fix.
+const SYNC_LOCK_MS = 30 * 60 * 1000;
 
 export function normalizeYoutubeChannelInput(value: string): string {
   const trimmed = value.trim();
@@ -262,32 +275,37 @@ function toYoutubeChannel(row: Record<string, unknown> | null): YoutubeChannel |
   };
 }
 
-async function readCachedChannel(channelId: string): Promise<YoutubeChannel | null> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from('social_platform_profiles')
-    .select('*')
-    .eq('platform', 'youtube')
-    .eq('external_id', channelId)
-    .maybeSingle();
-  if (error) throw error;
-  return toYoutubeChannel((data ?? null) as Record<string, unknown> | null);
+/**
+ * Cache policy for the cached feed reads. The /videos hub opts in so the route can be
+ * revalidated; the sync paths keep the uncached default because they decide what to
+ * write back.
+ */
+const FEED_READ_CACHE = { cache: 'force-cache', next: { revalidate: 300 } } as const;
+
+async function readCachedChannel(channelId: string, cacheable = false): Promise<YoutubeChannel | null> {
+  const rows = await supabaseServerAdminRequest<Array<Record<string, unknown>>>(
+    `/rest/v1/social_platform_profiles?platform=eq.youtube&external_id=eq.${encodeURIComponent(channelId)}&select=*&limit=1`,
+    cacheable ? FEED_READ_CACHE : undefined,
+  );
+  return toYoutubeChannel((rows?.[0] ?? null) as Record<string, unknown> | null);
 }
 
-async function readCachedVideos(channelId: string): Promise<YoutubeVideo[]> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase.from('youtube_feed_cache').select('video_id,channel_id,title,description,thumbnail_url,published_at,video_url,synced_at').eq('channel_id', channelId).order('published_at', { ascending: false }).limit(CACHE_LIMIT);
-  if (error) throw error;
-  return ((data ?? []) as YoutubeCacheRow[]).map(toVideo);
+async function readCachedVideos(channelId: string, cacheable = false): Promise<YoutubeVideo[]> {
+  const rows = await supabaseServerAdminRequest<YoutubeCacheRow[]>(
+    `/rest/v1/youtube_feed_cache?channel_id=eq.${encodeURIComponent(channelId)}&select=video_id,channel_id,title,description,thumbnail_url,published_at,video_url,synced_at&order=published_at.desc&limit=${CACHE_LIMIT}`,
+    cacheable ? FEED_READ_CACHE : undefined,
+  );
+  return (rows ?? []).map(toVideo);
 }
 
 type YoutubeSyncSnapshot = YoutubeSyncHealth & { cachedPlaylists: YoutubePlaylist[]; updatedAt: string | null };
 
-async function readSyncHealth(channelId: string): Promise<YoutubeSyncSnapshot> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase.from('youtube_sync_state').select('id,channel_id,status,last_attempted_at,last_success_at,next_allowed_sync_at,last_error,updated_at,playlists').eq('id', 1).maybeSingle();
-  if (error) throw error;
-  const row = data as YoutubeSyncStateRow | null;
+async function readSyncHealth(channelId: string, cacheable = false): Promise<YoutubeSyncSnapshot> {
+  const rows = await supabaseServerAdminRequest<YoutubeSyncStateRow[]>(
+    '/rest/v1/youtube_sync_state?id=eq.1&select=id,channel_id,status,last_attempted_at,last_success_at,next_allowed_sync_at,last_error,updated_at,playlists&limit=1',
+    cacheable ? FEED_READ_CACHE : undefined,
+  );
+  const row = (rows?.[0] ?? null) as YoutubeSyncStateRow | null;
   const sameChannel = row?.channel_id === channelId;
   return {
     configured: true,
@@ -304,8 +322,11 @@ async function readSyncHealth(channelId: string): Promise<YoutubeSyncSnapshot> {
 }
 
 export async function getYoutubeSyncHealth(): Promise<YoutubeSyncHealth> {
-  const { YOUTUBE_API_KEY, YOUTUBE_CHANNEL_ID } = getServerEnv();
-  if (!YOUTUBE_API_KEY || !YOUTUBE_CHANNEL_ID) return { configured: false, status: 'never_synced', lastAttemptedAt: null, lastSuccessAt: null, nextAllowedSyncAt: null, lastError: null };
+  // The channel id is what makes the feed readable; the API key is optional now that
+  // the public channel feed can fill the cache, so health must not report an
+  // unconfigured feed just because no key is set.
+  const { YOUTUBE_CHANNEL_ID } = getServerEnv();
+  if (!YOUTUBE_CHANNEL_ID) return { configured: false, status: 'never_synced', lastAttemptedAt: null, lastSuccessAt: null, nextAllowedSyncAt: null, lastError: null };
   try {
     const health = await readSyncHealth(YOUTUBE_CHANNEL_ID);
     return {
@@ -321,18 +342,63 @@ export async function getYoutubeSyncHealth(): Promise<YoutubeSyncHealth> {
   }
 }
 
+/**
+ * Run a feed sync after the response has been sent, so a visitor's page view never
+ * waits on YouTube. Outside a request scope (build, scripts, tests) there is nothing
+ * to attach to and the next request picks the sync up.
+ */
+function scheduleYoutubeFeedSync(maxResults: number): void {
+  // Never schedule during the build: a static render has no response to attach to,
+  // and whether the sync window happened to be open would otherwise decide whether
+  // the route prerenders — a build that changes shape with the clock.
+  if (process.env.NEXT_PHASE === "phase-production-build") return;
+  try {
+    after(() => syncYoutubeFeed(maxResults).catch(() => undefined));
+  } catch {
+    // No request scope to defer into; the cooldown still bounds the next attempt.
+  }
+}
+
+/**
+ * The channel this site follows. The Worker secret is set after the build, so a
+ * prerender would otherwise render an empty block; the sync row already records the
+ * channel id, and it is public either way.
+ */
+async function resolveConfiguredChannelId(): Promise<string | null> {
+  const { YOUTUBE_CHANNEL_ID } = getServerEnv();
+  if (YOUTUBE_CHANNEL_ID) return YOUTUBE_CHANNEL_ID;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ channel_id: string | null }>>(
+      '/rest/v1/youtube_sync_state?id=eq.1&select=channel_id&limit=1',
+      FEED_READ_CACHE,
+    );
+    const recorded = rows?.[0]?.channel_id ?? null;
+    return typeof recorded === 'string' && recorded.trim() ? recorded.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getYoutubeChannelFeed(maxResults = 24): Promise<YoutubeChannelFeed> {
-  const { YOUTUBE_CHANNEL_ID, YOUTUBE_API_KEY } = getServerEnv();
-  if (!YOUTUBE_API_KEY || !YOUTUBE_CHANNEL_ID) return { configured: false, channelId: null, channel: null, videos: [], playlists: [] };
+  // Only the channel id is required: the public channel feed needs no credential,
+  // so the block renders the channel's videos even without an API key.
+  const YOUTUBE_CHANNEL_ID = await resolveConfiguredChannelId();
+  if (!YOUTUBE_CHANNEL_ID) return { configured: false, channelId: null, channel: null, videos: [], playlists: [] };
   try {
     const [videos, health, channel] = await Promise.all([
-      readCachedVideos(YOUTUBE_CHANNEL_ID),
-      readSyncHealth(YOUTUBE_CHANNEL_ID),
-      readCachedChannel(YOUTUBE_CHANNEL_ID),
+      readCachedVideos(YOUTUBE_CHANNEL_ID, true),
+      readSyncHealth(YOUTUBE_CHANNEL_ID, true),
+      readCachedChannel(YOUTUBE_CHANNEL_ID, true),
     ]);
     const nextAllowed = health.nextAllowedSyncAt ? new Date(health.nextAllowedSyncAt).getTime() : 0;
-    if (videos.length === 0 || nextAllowed <= Date.now()) return await syncYoutubeFeed(maxResults);
-    return { configured: true, channelId: YOUTUBE_CHANNEL_ID, channel, videos: videos.slice(0, maxResults), playlists: health.cachedPlaylists };
+    // Nothing cached yet: fill it now, because an empty block is worse than a slow one.
+    if (videos.length === 0) return await syncYoutubeFeed(maxResults);
+    // Cached rows exist: serve them and let the refresh run after the response.
+    if (nextAllowed <= Date.now()) scheduleYoutubeFeedSync(maxResults);
+    // A refresh that keeps failing behind the response would otherwise leave the block
+    // silently frozen, so an old cache is reported as cached data.
+    const stale = isYoutubeCacheStale(health.lastSuccessAt);
+    return { configured: true, channelId: YOUTUBE_CHANNEL_ID, channel, videos: videos.slice(0, maxResults), playlists: health.cachedPlaylists, ...(stale ? { stale: true } : {}) };
   } catch (error) {
     return { configured: true, channelId: YOUTUBE_CHANNEL_ID, channel: null, videos: [], playlists: [], error: safeYoutubeErrorMessage(error), errorCode: 'unknown' };
   }
@@ -340,7 +406,10 @@ export async function getYoutubeChannelFeed(maxResults = 24): Promise<YoutubeCha
 
 export async function syncYoutubeFeed(maxResults = 24): Promise<YoutubeChannelFeed> {
   const { YOUTUBE_CHANNEL_ID, YOUTUBE_API_KEY } = getServerEnv();
-  if (!YOUTUBE_API_KEY || !YOUTUBE_CHANNEL_ID) return { configured: false, channelId: null, channel: null, videos: [], playlists: [], error: 'YouTube is not configured.' };
+  if (!YOUTUBE_CHANNEL_ID) return { configured: false, channelId: null, channel: null, videos: [], playlists: [], error: 'YouTube is not configured.' };
+  // No Data API key: the channel's public feed carries the same latest videos with
+  // their ids, titles and publish times, so the block stays current without one.
+  if (!YOUTUBE_API_KEY) return syncYoutubeFeedFromPublicFeed(maxResults);
 
   const channelId = await resolveYoutubeChannelId(YOUTUBE_CHANNEL_ID);
 
@@ -464,5 +533,142 @@ export async function syncYoutubeFeed(maxResults = 24): Promise<YoutubeChannelFe
       .eq('last_attempted_at', attemptAt);
     const [cached, channel] = await Promise.all([readCachedVideos(channelId), readCachedChannel(channelId)]);
     return { configured: true, channelId, channel, videos: cached.slice(0, maxResults), playlists: health.cachedPlaylists, stale: cached.length > 0 || health.cachedPlaylists.length > 0, error: errorCode === 'quota_exceeded' ? 'YouTube API quota is temporarily exhausted; cached content remains available.' : message, errorCode };
+  }
+}
+
+const YOUTUBE_PUBLIC_FEED_URL = 'https://www.youtube.com/feeds/videos.xml';
+
+function decodeXmlEntities(value: string): string {
+  return value
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+export type YoutubePublicFeedEntry = {
+  videoId: string;
+  title: string;
+  publishedAt: string | null;
+  thumbnailUrl: string | null;
+};
+
+/**
+ * Read the channel's public Atom feed. No credential is involved, and it carries
+ * the latest videos with their ids, titles, publish times and thumbnails, which is
+ * everything youtube_feed_cache stores for the /videos block.
+ */
+export function parseYoutubePublicFeed(xml: string): YoutubePublicFeedEntry[] {
+  const entries: YoutubePublicFeedEntry[] = [];
+  for (const block of xml.split('<entry>').slice(1)) {
+    const videoId = /<yt:videoId>([^<]+)<\/yt:videoId>/.exec(block)?.[1]?.trim();
+    if (!videoId) continue;
+    const title = /<title>([\s\S]*?)<\/title>/.exec(block)?.[1] ?? '';
+    const publishedAt = /<published>([^<]+)<\/published>/.exec(block)?.[1]?.trim() ?? null;
+    const thumbnailUrl = /<media:thumbnail[^>]*url="([^"]+)"/.exec(block)?.[1] ?? null;
+    entries.push({ videoId, title: decodeXmlEntities(title.trim()), publishedAt, thumbnailUrl });
+  }
+  return entries;
+}
+
+export async function syncYoutubeFeedFromPublicFeed(maxResults = 24): Promise<YoutubeChannelFeed> {
+  const { YOUTUBE_CHANNEL_ID } = getServerEnv();
+  if (!YOUTUBE_CHANNEL_ID) return { configured: false, channelId: null, channel: null, videos: [], playlists: [], error: 'YouTube is not configured.' };
+
+  const channelId = await resolveYoutubeChannelId(YOUTUBE_CHANNEL_ID);
+  const supabase = createAdminClient();
+  const health = await readSyncHealth(channelId);
+  const now = Date.now();
+  const nextAllowed = health.nextAllowedSyncAt ? new Date(health.nextAllowedSyncAt).getTime() : 0;
+  if (nextAllowed > now) {
+    const [cached, channel] = await Promise.all([readCachedVideos(channelId), readCachedChannel(channelId)]);
+    return { configured: true, channelId, channel, videos: cached.slice(0, maxResults), playlists: health.cachedPlaylists, stale: true };
+  }
+
+  const attemptAt = new Date().toISOString();
+  const syncLockState = buildYoutubeSyncAttemptState({
+    channelId,
+    attemptedAt: attemptAt,
+    nextAllowedSyncAt: new Date(now + SYNC_LOCK_MS).toISOString(),
+    lastSuccessAt: health.lastSuccessAt,
+    cachedPlaylists: health.cachedPlaylists,
+  });
+  const claimAcquired = await claimYoutubeSyncAttempt({
+    expectedUpdatedAt: health.updatedAt,
+    update: async () => {
+      const { data, error } = await supabase
+        .from('youtube_sync_state')
+        .update(syncLockState)
+        .eq('id', 1)
+        .eq('updated_at', health.updatedAt)
+        .select('id')
+        .maybeSingle();
+      return { data, error };
+    },
+    insert: async () => {
+      const { data, error } = await supabase.from('youtube_sync_state').insert(syncLockState).select('id').maybeSingle();
+      return { data, error };
+    },
+  });
+  if (!claimAcquired) {
+    const [cached, channel] = await Promise.all([readCachedVideos(channelId), readCachedChannel(channelId)]);
+    return { configured: true, channelId, channel, videos: cached.slice(0, maxResults), playlists: health.cachedPlaylists, stale: true, error: 'YouTube sync is already in progress.', errorCode: 'unknown' };
+  }
+
+  try {
+    const response = await fetch(`${YOUTUBE_PUBLIC_FEED_URL}?channel_id=${encodeURIComponent(channelId)}`, {
+      headers: { 'user-agent': 'zikr-site/1.0 (+https://zikrmediaofficial.dpdns.org)' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`YouTube public feed responded ${response.status}.`);
+    const entries = parseYoutubePublicFeed(await response.text());
+    if (entries.length === 0) throw new Error('YouTube public feed returned no entries.');
+
+    const syncedAt = new Date().toISOString();
+    const videoRows = entries.map((entry) => ({
+      video_id: entry.videoId,
+      channel_id: channelId,
+      title: entry.title,
+      description: '',
+      thumbnail_url: entry.thumbnailUrl,
+      published_at: entry.publishedAt,
+      video_url: `https://www.youtube.com/watch?v=${entry.videoId}`,
+      synced_at: syncedAt,
+    }));
+    const { error: cacheError } = await supabase.from('youtube_feed_cache').upsert(videoRows, { onConflict: 'video_id' });
+    if (cacheError) throw cacheError;
+
+    const { error: successStateError } = await supabase
+      .from('youtube_sync_state')
+      .update({
+        status: 'ok',
+        last_attempted_at: attemptAt,
+        last_success_at: syncedAt,
+        next_allowed_sync_at: new Date(Date.now() + CACHE_TTL_MS).toISOString(),
+        last_error: null,
+      })
+      .eq('id', 1)
+      .eq('channel_id', channelId)
+      .eq('last_attempted_at', attemptAt);
+    if (successStateError) throw successStateError;
+
+    const [videos, channel] = await Promise.all([readCachedVideos(channelId), readCachedChannel(channelId)]);
+    return { configured: true, channelId, channel, videos: videos.slice(0, maxResults), playlists: health.cachedPlaylists, stale: false };
+  } catch (error) {
+    const message = safeYoutubeErrorMessage(error);
+    await supabase
+      .from('youtube_sync_state')
+      .update({
+        status: 'error',
+        next_allowed_sync_at: new Date(Date.now() + ERROR_COOLDOWN_MS).toISOString(),
+        last_error: message.slice(0, 500),
+      })
+      .eq('id', 1)
+      .eq('channel_id', channelId)
+      .eq('last_attempted_at', attemptAt);
+    const [cached, channel] = await Promise.all([readCachedVideos(channelId), readCachedChannel(channelId)]);
+    return { configured: true, channelId, channel, videos: cached.slice(0, maxResults), playlists: health.cachedPlaylists, stale: cached.length > 0, error: message, errorCode: 'unknown' };
   }
 }

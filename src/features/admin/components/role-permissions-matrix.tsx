@@ -95,7 +95,7 @@ export function RolePermissionsMatrix() {
                   </ul>
                 </details>
               ) : (
-                <p className="mt-3 text-xs text-brand-cream/35">لا توجد صلاحيات إدارية.</p>
+                <p className="mt-3 text-xs text-ink-faint">لا توجد صلاحيات إدارية.</p>
               )}
             </article>
           );

@@ -3,6 +3,26 @@
 Written 2026-12-09 after release 13, where the post-deploy load check failed on every
 route with `403 x 50` while the site itself was healthy.
 
+## Status, 2026-12-12: Bot Fight Mode is off
+
+Read from the API at 19:39Z on 2026-12-12: `bot_management` reports
+`fight_mode: false` and `enable_js: false`. This document had said it was on since
+9 December, and nobody re-read the zone, so the sentence below was describing a
+state that no longer existed. The custom rules in `http_request_firewall_custom`
+are the only bot defence on this zone right now.
+
+That is also why the scripted-client rule now blocks instead of challenging: a
+challenge only costs a client that cannot solve it, and the clients eating the
+quota solve it and carry on. Verified bots are excluded structurally, with
+`not cf.client.bot`, not by a user-agent string.
+
+Bot Fight Mode is to be turned back on after the quota reset at 00:00Z on
+2026-12-13 and measured for a day against a baseline taken while it was off. The
+test is whether the volume falls without real readers being challenged. Do not
+re-enable it during an outage: with the daily cap masking every effect the
+measurement says nothing, and a global challenge during an outage is the worst
+possible moment to discover that it hurts real visitors.
+
 ## What the zone runs
 
 Three custom rules in the `http_request_firewall_custom` ruleset
@@ -11,13 +31,18 @@ Three custom rules in the `http_request_firewall_custom` ruleset
 1. `skip` — the CI deploy smoke bypass. Fires on the header
    `x-zikr-ci-smoke` carrying the shared secret, with `action_parameters`
    `{"ruleset": "current"}`.
-2. `managed_challenge` — anything sending the scraped `Chrome/158.0.0.0` string.
+2. `block` — anything sending that exact `Chrome/158.0.0.0` string, as of
+   2026-12-12. It was a `managed_challenge` before that; the crawler fleet solved
+   challenges faster than the Worker could afford to serve them, so the action
+   became a block. Because the rule is an `eq` on the whole string it also blocks
+   our own cloud browser, which presents the same user agent.
 3. `managed_challenge` — scripted clients (`HeadlessChrome`, `node`, `python`,
    `Go-http-client`, `curl`, or no user agent) on GET, off `/api/`.
 
-Underneath those, the zone runs **Bot Fight Mode** (`bot_management`:
-`fight_mode: true`, `enable_js: true`). It is on deliberately: it is what stood
-between the Worker and the bot farm behind the 1027 outages on 2026-12-08.
+Underneath those, the zone ran **Bot Fight Mode** (`bot_management`) on
+2026-12-09 (`fight_mode: true`, `enable_js: true`), and it is what stood between
+the Worker and the bot farm behind the 1027 outages on 2026-12-08. It is off as of
+2026-12-12; see the status section above.
 
 ## Why the bypass header does not get a scripted fetch through
 
@@ -100,11 +125,23 @@ the Cache API, with the bypass decided in code. Note also that the regex operato
 rules expressions is Business-only (`not entitled: the use of operator Matches`); path
 matching on this plan is `starts_with`.
 
-## Revoking the CI bypass
+## The CI bypass that was never there
 
-Delete the first rule from the custom ruleset and remove the `SMOKE_BYPASS_TOKEN`
-repository secret. The load check and the smoke keep working for their browser
-requests; only the non-page probes would then be challenged.
+On 2026-12-11 the deploy passed `SMOKE_BYPASS_TOKEN` to the load check and the smoke,
+and the repository held no secret of that name: the variable arrived empty, both
+scripts sent an empty header, and both passed because a real browser on the Worker's
+own hostname is not challenged. Nothing was measuring the header, so nothing noticed.
+
+Release 16 removed it. The load check and the smoke no longer present a bypass header
+at all, and the workflow no longer passes one. The admin data probe uses its own
+secret, `ADMIN_HEALTH_TOKEN`, which the deploy provisions onto the admin Worker and
+checks for a value before use, because it exists to prove a service-role read, not to
+pass an edge rule.
+
+If a real edge bypass is ever needed, it gets built with its Cloudflare rule in the
+same change: the rule in `scripts/apply-edge-traffic-guards.mjs`, the token supplied
+at apply time, and the step that presents it, together. A secret with no rule behind
+it is a header that buys nothing.
 
 ## Record: a temporary IP allow on the zone (2026-12-09)
 
@@ -121,3 +158,38 @@ the runner's IP reputation, not something structural in the rules.
 Why it was not kept: allowlisting the GitHub Actions ranges would need roughly fifty
 CIDRs, and the free plan allows a handful of access rules. The rule was removed and the
 zone is back to the state it was in before the test.
+
+## Verification browsers, and the user agent they must present
+
+Written 2026-12-12, after a day when our own checks were reading the block page
+and reporting it as the site.
+
+Any browser or script that verifies the live site presents this exact string:
+
+    Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 ZikrVerify/1.0
+
+Why that shape:
+
+- It does not match rule 2's `eq` on the `Chrome/158.0.0.0` string, so it is not
+  blocked by the rule that was written for the crawler fleet. No zone rule was
+  changed to make this work, and none should be: the free plan allows five custom
+  rules and the zone is at five.
+- The trailing `ZikrVerify/1.0` token makes our own traffic identifiable in the
+  logs instead of indistinguishable from a reader.
+
+Rules for anyone writing a firewall rule or a verification client after this:
+
+1. No block rule may be written with `eq` on the `ZikrVerify/1.0` string, or on a
+   UA that carries it. A block keyed on our own marker is a block on our own
+   verification.
+2. Do not add a `skip` rule for verification traffic. The existing CI bypass
+   already skips the whole `http_request_firewall_managed` phase and
+   `http_request_sbfm` for a request carrying `x-zikr-ci-smoke`, which is wider
+   than intended; widening it further is the wrong direction.
+3. The UA override must be set where it reaches the request header. On the cloud
+   browser that is the config that carries a real UA override, not the default.
+
+Measured on 2026-12-12, against `/spiritual-ai`: the `Chrome/158.0.0.0` string
+returned the Cloudflare 403 block page, the same string with `x-zikr-ci-smoke`
+returned 200, and the same string with `Chrome/131.0.0.0` returned 200. So the
+block is the user agent alone, not the address and not the managed ruleset.

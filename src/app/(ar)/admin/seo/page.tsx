@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
@@ -93,7 +93,7 @@ export default async function AdminSeoPage({
   return (
     <Container className="space-y-8 py-10" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.2em] text-brand-cream/30">إدارة الموقع والظهور العام</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">إدارة الموقع والظهور العام</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">SEO والصفحة الرئيسية والبيانات الاجتماعية</h1>
         <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/55">
           هذه النماذج تحفظ الإعدادات العامة في site_settings، وتستخدمها الصفحة الرئيسية وبيانات Open Graph وTwitter.
@@ -102,13 +102,13 @@ export default async function AdminSeoPage({
       </header>
 
       {savedSection && savedLabels[savedSection] ? (
-        <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+        <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-brand-cream/60">
           تم حفظ {savedLabels[savedSection]} بنجاح.
         </div>
       ) : null}
 
       {!settingsRes.ok ? (
-        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-red-100">
+        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/60">
           تعذر قراءة إعدادات الموقع. لم تُعرض القيم غير المتاحة كأنها محفوظة؛ أصلح اتصال قاعدة البيانات قبل حفظ الإعدادات.
         </div>
       ) : null}
@@ -178,7 +178,7 @@ export default async function AdminSeoPage({
           </label>
           <label className={labelClass}>مسار صورة المشاركة أو رابط HTTPS
             <input name="ogImageUrl" maxLength={500} defaultValue={normalizeOgImageSetting(social.ogImageUrl)} className={inputClass} />
-            <span className="mt-1 block text-xs font-normal text-brand-cream/35">المسار المحلي الافتراضي: /branding/og-image.jpg</span>
+            <span className="mt-1 block text-xs font-normal text-ink-faint">المسار المحلي الافتراضي: /branding/og-image.jpg</span>
           </label>
           <div className="grid gap-4 md:grid-cols-2">
             <label className={labelClass}>Facebook Page URL

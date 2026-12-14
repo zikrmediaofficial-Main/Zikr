@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import { getGameDefinition } from "@/lib/games/registry";
+import { useLanguage } from "@/components/layout/language-provider";
 
 type Progress = {
   xp: number;
@@ -23,6 +24,8 @@ type Achievement = {
 };
 
 export default function KidsProgressDashboard() {
+  const { isEnglish } = useLanguage();
+  const t = (ar: string, en: string) => (isEnglish ? en : ar);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [games, setGames] = useState<GameProgress[]>([]);
   const [achievements, setAchievements] = useState<Achievement[]>([]);
@@ -73,68 +76,68 @@ export default function KidsProgressDashboard() {
   const xpIntoLevel = xp % 100;
 
   return (
-    <Container className="space-y-8 py-10" dir="rtl">
+    <Container className="space-y-8 py-10" dir={isEnglish ? "ltr" : "rtl"}>
       <section className="space-y-3 text-center">
         <div
           className="mx-auto grid h-20 w-20 place-items-center rounded-full border-4 border-brand-gold/50 bg-brand-emerald/20 text-3xl font-bold text-brand-gold"
-          aria-label="الصورة الافتراضية للملف الشخصي"
+          aria-label={t("الصورة الافتراضية للملف الشخصي", "Default profile picture")}
         >
           ذ
         </div>
         <span className="inline-flex rounded-full border border-brand-gold/30 bg-brand-gold/10 px-4 py-2 text-sm text-brand-gold">
-          عالم ذِكر للأطفال
+          {t("عالم ذِكر للأطفال", "ZIKR Kids")}
         </span>
-        <h1 className="text-4xl font-bold text-brand-gold">تقدمي وشاراتي</h1>
+        <h1 className="text-4xl font-bold text-brand-gold">{t("تقدمي وشاراتي", "My progress and badges")}</h1>
         <p className="mx-auto max-w-2xl text-brand-cream/70">
-          تقدم خاص بك، بلا ترتيب عام ولا مقارنة مع الأطفال الآخرين.
+          {t("تقدم خاص بك، بلا ترتيب عام ولا مقارنة مع الأطفال الآخرين.", "Your own progress, with no public ranking and no comparison with other children.")}
         </p>
         <nav className="flex flex-wrap justify-center gap-3 text-sm">
           <Link
             href="/kids/games"
             className="text-brand-gold underline underline-offset-4"
           >
-            الألعاب
+            {t("الألعاب", "Games")}
           </Link>
           <Link
             href="/kids/progress"
             className="text-brand-gold underline underline-offset-4"
           >
-            التقدم
+            {t("التقدم", "Progress")}
           </Link>
           <Link
             href="/kids/achievements"
             className="text-brand-gold underline underline-offset-4"
           >
-            الإنجازات
+            {t("الإنجازات", "Achievements")}
           </Link>
           <Link
             href="/kids/parent-dashboard"
             className="text-brand-emerald underline underline-offset-4"
           >
-            لوحة ولي الأمر
+            {t("لوحة ولي الأمر", "Parent dashboard")}
           </Link>
         </nav>
       </section>
       {!loggedIn && (
         <Card className="border-brand-emerald/30 bg-brand-emerald/10 p-5 text-center text-brand-cream/75">
-          سجّل الدخول لحفظ تقدمك عبر أجهزتك. اللعب الأساسي متاح محليًا دون حساب.
+          {t("سجّل الدخول لحفظ تقدمك عبر أجهزتك. اللعب الأساسي متاح محليًا دون حساب.", "Sign in to keep your progress across your devices. The core games work locally without an account.")}
         </Card>
       )}
       {loading ? (
         <Card className="p-8 text-center text-brand-cream/70" role="status">
-          جاري تحميل التقدم...
+          {t("جاري تحميل التقدم...", "Loading progress...")}
         </Card>
       ) : (
         <>
           <section className="grid gap-4 sm:grid-cols-4">
-            <Stat label="المستوى" value={level} />
+            <Stat label={t("المستوى", "Level")} value={level} />
             <Stat label="XP" value={xp} />
-            <Stat label="الجولات" value={progress?.total_games ?? 0} />
-            <Stat label="النجوم" value={progress?.total_collectibles ?? 0} />
+            <Stat label={t("الجولات", "Rounds")} value={progress?.total_games ?? 0} />
+            <Stat label={t("النجوم", "Stars")} value={progress?.total_collectibles ?? 0} />
           </section>
           <Card className="space-y-3 border-brand-gold/25 bg-brand-gold/5 p-5">
             <div className="flex items-center justify-between text-sm text-brand-cream/70">
-              <span>التقدم إلى المستوى التالي</span>
+              <span>{t("التقدم إلى المستوى التالي", "Progress to the next level")}</span>
               <span>{xpIntoLevel}/100 XP</span>
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-black/30">
@@ -147,11 +150,11 @@ export default function KidsProgressDashboard() {
           <section className="grid gap-6 lg:grid-cols-2">
             <Card className="space-y-4 p-5">
               <h2 className="text-2xl font-bold text-brand-gold">
-                أفضل النتائج
+                {t("أفضل النتائج", "Best results")}
               </h2>
               {games.length === 0 ? (
                 <p className="text-sm text-brand-cream/60">
-                  ابدأ لعبة لتظهر نتيجتك هنا.
+                  {t("ابدأ لعبة لتظهر نتيجتك هنا.", "Play a game and your best score will show here.")}
                 </p>
               ) : (
                 games.map(game => (
@@ -160,20 +163,20 @@ export default function KidsProgressDashboard() {
                     className="flex items-center justify-between rounded-lg border border-brand-cream/10 p-3"
                   >
                     <span className="text-brand-cream">
-                      {getGameDefinition(game.gameId)?.titleAr ?? game.gameId}
+                      {isEnglish ? (getGameDefinition(game.gameId)?.titleEn ?? game.gameId) : (getGameDefinition(game.gameId)?.titleAr ?? game.gameId)}
                     </span>
                     <span className="text-brand-gold">
-                      {game.bestScore.toLocaleString("ar-SA")}
+                      {game.bestScore.toLocaleString(isEnglish ? "en-GB" : "ar-SA")}
                     </span>
                   </div>
                 ))
               )}
             </Card>
             <Card className="space-y-4 p-5">
-              <h2 className="text-2xl font-bold text-brand-gold">الشارات</h2>
+              <h2 className="text-2xl font-bold text-brand-gold">{t("الشارات", "Badges")}</h2>
               {achievements.length === 0 ? (
                 <p className="text-sm text-brand-cream/60">
-                  ستظهر الشارات بعد تطبيق إعدادات عالم الألعاب.
+                  {t("ستظهر الشارات بعد تطبيق إعدادات عالم الألعاب.", "Badges appear once the games world settings are applied.")}
                 </p>
               ) : (
                 achievements.map(achievement => (

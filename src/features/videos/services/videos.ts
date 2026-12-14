@@ -25,7 +25,7 @@ function isPubliclyRenderableVideo(row: Record<string, unknown>): boolean {
 export async function getVideoCategories(): Promise<VideoCategory[]> {
   if (!isSupabaseConfigured()) return FALLBACK_VIDEO_CATEGORIES;
   const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
-    "/rest/v1/video_categories?select=id,name_ar,name_en,slug,icon&published=eq.true&slug=neq.kids-stories&order=name_ar.asc"
+    "/rest/v1/video_categories?select=id,name_ar,name_en,slug,icon&published=eq.true&slug=neq.kids-stories&order=name_ar.asc", { timeoutMs: 5_000, retries: 0 }
   ).catch(error => {
     console.error("[content] Failed to fetch video categories:", error);
     return [];
@@ -42,9 +42,23 @@ export async function getVideoCategories(): Promise<VideoCategory[]> {
   }));
 }
 
+/**
+ * Cache policy for the public video library. The /videos hub opts in so the route can
+ * be revalidated instead of rendered per visitor; every other caller keeps the
+ * uncached default, including /api/home-videos and the admin surfaces.
+ */
+// No revalidate at all, for the same reason the settings and article reads have
+// none: a fetch-level revalidate sets the route's revalidate, and an ISR route is
+// generated on demand instead of being pre-populated at build, so /videos could
+// never reach the asset layer. The REST helper's option type does not carry `next`
+// tags, so this entry is simply cached until the next deploy, and a publish is a
+// deploy.
+const PUBLIC_VIDEO_CACHE = { cache: "force-cache" } as const;
+
 export async function getVideos(
   categoryId?: string,
-  limit = 20
+  limit = 20,
+  options?: { cacheable?: boolean }
 ): Promise<Video[]> {
   const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
   const fallback = categoryId && categoryId !== "all"
@@ -65,7 +79,8 @@ export async function getVideos(
   query += `&limit=${Math.min(100, safeLimit * 2)}`;
 
   const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
-    query
+    query,
+    options?.cacheable ? PUBLIC_VIDEO_CACHE : undefined
   ).catch(error => {
     console.error("[content] Failed to fetch videos:", error);
     return [];
@@ -90,7 +105,7 @@ export async function getVideos(
   // Reuse the Kids feed's strict request-fingerprint + automated-QA validation.
   // A story that passes it is cross-listed in the public video library as well;
   // it is not hidden from general visitors or confined to /kids.
-  const kidsVideos = await getKidsGeneratedVideos(safeLimit).catch((error) => {
+  const kidsVideos = await getKidsGeneratedVideos(safeLimit, options).catch((error) => {
     console.warn("[content] Could not cross-list Kids-suitable videos in the public library:", error);
     return [] as Video[];
   });
@@ -113,7 +128,7 @@ export async function getVideoBySlug(slug: string): Promise<Video | null> {
 
   const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
     `/rest/v1/videos?select=*&slug=eq.${safeSlug}&published=eq.true&or=(metadata->>audience.is.null,metadata->>audience.eq.general)&limit=1`,
-    { timeoutMs: 8000, retries: 1, cache: "no-store" },
+    { timeoutMs: 5000, retries: 1, cache: "no-store" },
   ).catch(error => {
     console.error("[content] Failed to fetch video by slug:", error);
     return [];
@@ -197,13 +212,14 @@ function hasCurrentAutomatedKidsVideoApproval(
 
 async function loadApprovedKidsVideoRequests(
   requestIds: string[],
+  options?: { cacheable?: boolean },
 ): Promise<Map<string, KidsVideoApprovalRequest>> {
   const uniqueIds = [...new Set(requestIds.filter(isValidVideoRequestId))];
   if (uniqueIds.length === 0) return new Map();
   const filter = uniqueIds.map(encodeURIComponent).join(",");
   const requests = await supabaseServerAdminRequest<KidsVideoApprovalRequest[]>(
     "/rest/v1/video_generation_requests?id=in.(" + filter + ")&status=eq.completed&select=id,status,category,video_url,source_hash,content_hash,template_version,content",
-    { timeoutMs: 8000, retries: 1, cache: "no-store" },
+    { timeoutMs: 5000, retries: 0, ...(options?.cacheable ? PUBLIC_VIDEO_CACHE : { cache: "no-store" }) },
   );
   if (!Array.isArray(requests)) {
     throw new Error("Kids video approval request query returned an invalid row set.");
@@ -220,7 +236,7 @@ async function loadApprovedKidsVideoRequests(
   return approved;
 }
 
-export async function getKidsGeneratedVideos(limit = 60): Promise<Video[]> {
+export async function getKidsGeneratedVideos(limit = 60, options?: { cacheable?: boolean }): Promise<Video[]> {
   const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
   if (!isSupabaseConfigured()) {
     throw new Error("Supabase is not configured; Kids generated videos are unavailable.");
@@ -228,7 +244,7 @@ export async function getKidsGeneratedVideos(limit = 60): Promise<Video[]> {
 
   const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
     "/rest/v1/videos?select=id,title,slug,description,youtube_id,thumbnail_url,duration,views,published,category_id,metadata,created_at&published=eq.true&metadata->>audience=eq.kids&metadata->>generator=eq.zikr_internal_video_factory&metadata->>kidsVideoQaStatus=eq.passed&metadata->automatedVideoQa->>status=eq.passed&metadata->>approvalStatus=eq.approved&metadata->>approvalReviewerId=not.is.null&metadata->>approvalReviewedAt=not.is.null&metadata->>approvalSnapshotHash=not.is.null&metadata->qualityReview->>mode=eq.automated&order=created_at.desc&limit=" + safeLimit,
-    { cache: "no-store" },
+    options?.cacheable ? PUBLIC_VIDEO_CACHE : { cache: "no-store" },
   );
   if (!Array.isArray(rows)) {
     throw new Error("Kids generated video query returned an invalid row set.");
@@ -236,7 +252,7 @@ export async function getKidsGeneratedVideos(limit = 60): Promise<Video[]> {
 
   const requestIds = rows.map((row) => asRecord(row.metadata).videoGenerationRequestId)
     .filter((value): value is string => isValidVideoRequestId(value));
-  const approvedRequests = await loadApprovedKidsVideoRequests(requestIds);
+  const approvedRequests = await loadApprovedKidsVideoRequests(requestIds, options);
 
   return rows
     .filter((row) => {
@@ -274,7 +290,7 @@ export async function getKidsGeneratedVideoBySlug(slug: string): Promise<Video |
   const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
     "/rest/v1/videos?select=id,title,slug,description,youtube_id,thumbnail_url,duration,views,published,category_id,metadata,created_at&slug=eq." +
       safeSlug + "&published=eq.true&metadata->>audience=eq.kids&metadata->>generator=eq.zikr_internal_video_factory&metadata->>kidsVideoQaStatus=eq.passed&metadata->automatedVideoQa->>status=eq.passed&metadata->>approvalStatus=eq.approved&metadata->>approvalReviewerId=not.is.null&metadata->>approvalReviewedAt=not.is.null&metadata->>approvalSnapshotHash=not.is.null&metadata->qualityReview->>mode=eq.automated&limit=1",
-    { timeoutMs: 8000, retries: 1, cache: "no-store" },
+    { timeoutMs: 5000, retries: 0, cache: "no-store" },
   );
   if (!Array.isArray(rows)) {
     throw new Error("Kids generated video detail query returned an invalid row set.");
@@ -294,7 +310,7 @@ export async function getKidsGeneratedVideoBySlug(slug: string): Promise<Video |
     metadata.videoGenerationRequestId,
     metadata.socialPublication,
     <T>(path: string) =>
-      supabaseServerAdminRequest<T>(path, { timeoutMs: 8000, retries: 1, cache: "no-store" }),
+      supabaseServerAdminRequest<T>(path, { timeoutMs: 5000, retries: 0, cache: "no-store" }),
   );
   if (socialPublicationResolution.status === "unavailable") {
     console.warn("[content] Kids video social publication state is unavailable:", socialPublicationResolution.reason);
@@ -315,8 +331,8 @@ export async function getKidsGeneratedVideoBySlug(slug: string): Promise<Video |
   };
 }
 
-export async function getInternalGeneratedVideos(limit = 24): Promise<Video[]> {
-  const rows = await getVideos(undefined, Math.max(1, Math.min(100, Math.trunc(limit))));
+export async function getInternalGeneratedVideos(limit = 24, options?: { cacheable?: boolean }): Promise<Video[]> {
+  const rows = await getVideos(undefined, Math.max(1, Math.min(100, Math.trunc(limit))), options);
   return rows.filter((video) => {
     const metadata = video.metadata ?? {};
     return metadata.generator === "zikr_internal_video_factory" &&

@@ -1,7 +1,9 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
-import Link from "next/link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { OMNIS_AGENTS, isOmnisAgentsEnabled } from "@/features/admin/omnis/agents";
@@ -32,36 +34,38 @@ export default async function OmnisAgentsPage({ searchParams }: { searchParams: 
           الوكلاء {isOmnisAgentsEnabled() ? "مفعّلون" : "متوقفون (OMNIS_AGENTS_ENABLED)"}. الوكيل يقرأ بنطاقه ويقترح فقط؛ لا يطبّق شيئًا. المراجعة بشرية بصلاحية الوكيل، والتطبيق الفعلي يتم يدويًا خارج هذه الصفحة ثم يُعلَّم "طُبّق". لا يوجد بعد مشغّل يستدعي نموذجًا لتوليد الاقتراحات تلقائيًا: الاقتراحات تُسجَّل عبر هذا النموذج أو واجهة الخادم.
         </p>
       </header>
-      {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-100/90">{ok}</p> : null}
-      {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">{error ?? loadError}</p> : null}
+      {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-brand-cream/60">{ok}</p> : null}
+      {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error ?? loadError}</p> : null}
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <AdminCardGrid columns={3}>
         {OMNIS_AGENTS.map((a) => (
-          <div key={a.key} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4 text-xs text-brand-cream/60">
-            <h2 className="text-sm font-bold text-brand-gold">{a.label}</h2>
-            <p>صلاحية المراجعة: <span className="font-mono" dir="ltr">{a.permission}</span></p>
-            <p>الأدوات: <span dir="ltr">{a.tools.join(", ")}</span></p>
-            <p>الجداول: <span dir="ltr">{a.readTables.join(", ") || "none"}</span></p>
-            <p>الميزانية اليومية: {a.dailyTokenBudget.toLocaleString("en")} توكن · {a.maxProposalsPerDay} اقتراح</p>
-          </div>
+          <AdminCard key={a.key} title={a.label}>
+            <div className="space-y-1 text-xs text-brand-cream/60">
+              <p>صلاحية المراجعة: <span className="font-mono" dir="ltr">{a.permission}</span></p>
+              <p>الأدوات: <span dir="ltr">{a.tools.join(", ")}</span></p>
+              <p>الجداول: <span dir="ltr">{a.readTables.join(", ") || "none"}</span></p>
+              <p>الميزانية اليومية: {a.dailyTokenBudget.toLocaleString("en")} توكن · {a.maxProposalsPerDay} اقتراح</p>
+            </div>
+          </AdminCard>
         ))}
-      </section>
+      </AdminCardGrid>
 
-      <form action={fileProposalAction} className="space-y-2 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-        <h2 className="font-bold text-brand-gold">تسجيل اقتراح لوكيل</h2>
+      <AdminCard title="تسجيل اقتراح لوكيل">
+      <form action={fileProposalAction} className="space-y-2">
         <select name="agent" className={input}>{OMNIS_AGENTS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}</select>
         <input name="title" placeholder="العنوان" required maxLength={200} className={input} />
         <input name="target" placeholder="الهدف (ملف أو جدول أو إعداد)" required maxLength={200} className={input} />
         <textarea name="diff" placeholder="التغيير المقترح (diff)" rows={6} required dir="ltr" className={`${input} font-mono`} />
         <button type="submit" className={btn}>تسجيل</button>
       </form>
+      </AdminCard>
 
       <section className="space-y-2">
         <h2 className="font-bold text-brand-gold">الاقتراحات</h2>
-        <ul className="space-y-3 text-sm">
+        <div className="space-y-3 text-sm">
           {proposals.map((p) => (
-            <li key={p.id} className="space-y-2 rounded-xl border border-brand-gold/10 bg-black/15 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{p.title}</span><span className="text-xs text-brand-cream/50">{p.agent_key} · {p.status} · {new Date(p.created_at).toLocaleString("ar-EG")}</span></div>
+            <AdminCard key={p.id} className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{p.title}</span><span className="text-xs text-brand-cream/50">{p.agent_key} · {p.status} · {formatAdminDateTime(p.created_at, { locale: "ar-EG" })}</span></div>
               <p className="font-mono text-xs text-brand-cream/50" dir="ltr">{p.target}</p>
               <pre className="max-h-48 overflow-auto rounded-lg bg-black/40 p-3 text-xs" dir="ltr">{p.diff}</pre>
               <form action={reviewProposalAction} className="flex flex-wrap gap-2">
@@ -69,10 +73,10 @@ export default async function OmnisAgentsPage({ searchParams }: { searchParams: 
                 {p.status === "pending" ? (<><button name="to" value="approved" className={btn}>اعتماد</button><button name="to" value="rejected" className="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-red-200">رفض</button></>) : null}
                 {p.status === "approved" ? <button name="to" value="applied" className={btn}>تم تطبيقه يدويًا</button> : null}
               </form>
-            </li>
+            </AdminCard>
           ))}
-          {!proposals.length && !loadError ? <li className="text-xs text-brand-cream/40">لا اقتراحات.</li> : null}
-        </ul>
+          {!proposals.length && !loadError ? <p className="text-xs text-brand-cream/40">لا اقتراحات.</p> : null}
+        </div>
       </section>
     </Container>
   );

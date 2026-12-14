@@ -31,14 +31,14 @@ const PUBLIC_ROUTES = [
   "/companions",
   "/scholars",
   "/battles",
-  "/conquests",
-  "/articles",
+  "/battles/conquests",
+  "/library/knowledge",
   "/videos",
   "/audio",
   "/radio",
   "/reciters",
-  "/poetry",
-  "/memorization",
+  "/tawasheeh/poetry",
+  "/wird/memorization",
   "/kids",
   "/prayer-times",
   "/qibla",
@@ -69,6 +69,7 @@ const KIDS_GAME_SLUGS = [
   "mosque-cleanup",
   "letter-lab",
   "zikr-coloring",
+  "alexandria-taxi",
 ];
 
 const CORE_CHECKS = [
@@ -80,7 +81,7 @@ const CORE_CHECKS = [
   { path: "/kids/videos", label: "kids video library", expectedMain: /قصص فيديو مخصصة للأطفال|Stories made for young viewers/i },
   { path: "/data-deletion", label: "Facebook data deletion instructions", expectedMain: /حذف بيانات المستخدم.*إرسال طلب حذف البيانات/i },
   { path: "/dua/zikr-dua-expansion-14", label: "short published dua detail", minMainText: 35 },
-  { path: "/articles/how-to-read-hadith-carefully", label: "short published article detail", minMainText: 35 },
+  { path: "/library/how-to-read-hadith-carefully", label: "short published article detail", minMainText: 35 },
   {
     path: "/en/dua/zikr-dua-expansion-14",
     label: "English-locale published dua remains readable",
@@ -90,7 +91,7 @@ const CORE_CHECKS = [
     expectedContent: /The English translation is not available yet|Original Arabic supplication for educational use/i,
   },
   {
-    path: "/en/articles/how-to-read-hadith-carefully",
+    path: "/en/library/how-to-read-hadith-carefully",
     label: "English-locale article renders a real translation or the Arabic fallback",
     minMainText: 35,
     // This slug has a complete English translation, so the notice is not shown;

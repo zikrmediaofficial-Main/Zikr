@@ -12,6 +12,11 @@
 // Rows without a YouTube id are never touched: deleting them would leave a
 // player with nothing to play.
 import { writeFileSync } from "node:fs";
+import {
+  DEFAULT_MASTER_RETENTION_DAYS,
+  decideMasterRetention,
+  summarizeMasterRetention,
+} from "../lib/video-master-retention.mjs";
 
 const dry = (process.env.DRY_RUN ?? "true") !== "false";
 const cloud = process.env.CLOUDINARY_CLOUD_NAME;
@@ -52,7 +57,7 @@ async function listAssets() {
 }
 
 const rows = await (async () => {
-  const response = await fetch(`${supaUrl}/rest/v1/videos?select=id,slug,youtube_id,published,thumbnail_url,metadata`, {
+  const response = await fetch(`${supaUrl}/rest/v1/videos?select=id,slug,youtube_id,published,created_at,thumbnail_url,metadata`, {
     headers: supaHeaders,
     signal: AbortSignal.timeout(30000),
   });
@@ -61,32 +66,78 @@ const rows = await (async () => {
 })();
 
 const assets = await listAssets();
+const retentionDays = Number(process.env.RETENTION_DAYS ?? DEFAULT_MASTER_RETENTION_DAYS);
+const now = new Date();
 const plan = [];
-const skipped = { noYoutubeId: [], noAsset: [] };
+const decisions = [];
+
+/**
+ * The rebuild fields, read from the catalog row the way the film spec reads them.
+ * A field the row does not carry is a skip, not a guess: destroying a master whose
+ * recipe is incomplete loses the film for good.
+ */
+function rebuildRecordFrom(metadata) {
+  return {
+    sourceId: metadata.sourceId ?? metadata.curatedSourceId,
+    category: metadata.category,
+    voice: metadata.reciterNameAr ?? metadata.reciterNameEn ?? metadata.voiceProfile,
+    template: metadata.templateAssetKey ?? metadata.templateVersionId,
+    palette: metadata.palette,
+    durationSeconds: metadata.durationSeconds ?? metadata.duration,
+    text: metadata.textAr ?? metadata.narration,
+    timingSource: metadata.timingSource,
+  };
+}
 
 for (const row of rows) {
   const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
   const pointer = [metadata.videoUrl, metadata.generatedVideoUrl].find((value) => typeof value === "string" && value.trim());
   const publicId = pointer ? cloudinaryId(pointer) : null;
-  if (!publicId) continue;
-  const asset = assets.get(publicId);
-  if (!asset) { skipped.noAsset.push(row.slug); continue; }
-  if (!row.youtube_id) { skipped.noYoutubeId.push({ slug: row.slug, publicId, bytes: asset.bytes }); continue; }
-  plan.push({ row, metadata, pointer, publicId, asset });
+  const asset = publicId ? assets.get(publicId) : undefined;
+  const createdAt = typeof row.created_at === "string"
+    ? row.created_at
+    : typeof metadata.createdAt === "string" ? metadata.createdAt : null;
+  // The spec is written on the row when the film is made; older rows have none.
+  const spec = metadata.videoSpec && typeof metadata.videoSpec === "object" ? metadata.videoSpec : metadata;
+  // A Quran film's audio is Quran Foundation recitation, so its master is a
+  // recording file on our storage and the one-week licence window applies to it
+  // whether or not it is confirmed elsewhere.
+  const licenceBound = (spec.category ?? metadata.sourceType ?? row.category) === "quran";
+  const decision = decideMasterRetention({
+    record: rebuildRecordFrom(spec),
+    youtubeId: row.youtube_id,
+    hasMaster: Boolean(asset),
+    createdAt,
+    now,
+    retentionDays,
+    licenceBound,
+  });
+  decisions.push({ slug: row.slug, ...decision });
+  if (decision.action === "purge") plan.push({ row, metadata, pointer, publicId, asset });
 }
 
+const summary = summarizeMasterRetention(decisions);
 const totalBytes = plan.reduce((sum, entry) => sum + entry.asset.bytes, 0);
-console.log(`rows with a Cloudinary master: ${plan.length + skipped.noYoutubeId.length}`);
-console.log(`purgeable (YouTube id present): ${plan.length}, ${(totalBytes / 1048576).toFixed(1)} MiB`);
-console.log(`kept without a YouTube id: ${skipped.noYoutubeId.length}`);
-for (const entry of skipped.noYoutubeId) console.log(`  keep ${entry.slug} ${(entry.bytes / 1048576).toFixed(1)} MiB ${entry.publicId}`);
-if (skipped.noAsset.length) console.log(`rows whose master is already gone: ${skipped.noAsset.length}`);
+console.log(`retention window: ${retentionDays} days`);
+console.log(`films examined: ${decisions.length}`);
+console.log(`purge now: ${summary.purge}, ${(totalBytes / 1048576).toFixed(1)} MiB`);
+console.log(`  of those, licence window: ${summary.licencePurge}; unrebuildable: ${summary.unrebuildable}`);
+for (const [reason, count] of Object.entries(summary.skipped).sort((a, b) => b[1] - a[1])) {
+  console.log(`  skipped ${reason}: ${count}`);
+}
+for (const [field, count] of Object.entries(summary.incompleteFields).sort((a, b) => b[1] - a[1])) {
+  console.log(`  incomplete record missing ${field}: ${count}`);
+}
+for (const decision of decisions.filter((entry) => entry.reason === "record-incomplete").slice(0, 10)) {
+  console.log(`  keep ${decision.slug}: record cannot rebuild it (${decision.missing.join(", ")})`);
+}
 
 if (dry) {
   for (const entry of plan.slice(0, 5)) {
     console.log(`  would purge ${entry.row.slug} ${(entry.asset.bytes / 1048576).toFixed(1)} MiB -> thumbnail i.ytimg.com/vi/${entry.row.youtube_id}`);
   }
   console.log("DRY_RUN: nothing changed.");
+  writeFileSync("/tmp/video-master-retention.json", JSON.stringify({ retentionDays, decisions, summary }, null, 2));
   process.exit(0);
 }
 

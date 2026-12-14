@@ -1,6 +1,8 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { areMediaAssetRightsVerified, classifyMediaAssetKind } from "@/features/media/services/media-asset-classification";
@@ -32,6 +34,12 @@ function isKidsAsset(asset: AssetRow) {
 
 const number = (value: number) => value.toLocaleString("ar-EG-u-nu-latn");
 
+const sizeLabel = (bytes: number | null) =>
+  bytes === null ? "غير معروف" : `${number(Math.round(bytes / 1024))} KB`;
+
+const roleLabel = (asset: AssetRow) =>
+  String(asset.metadata?.asset_role ?? asset.metadata?.game_slug ?? asset.metadata?.game_id ?? "غير محدد");
+
 export default async function KidsAssetsPage() {
   await requireAdminPermission("kids.manage");
 
@@ -53,16 +61,47 @@ export default async function KidsAssetsPage() {
   const taggedVisual = kidsAssets.filter((asset) => classifyMediaAssetKind(asset) === "visual").length;
   const unclassified = kidsAssets.length - taggedAudio - taggedVisual;
 
+  const columns: readonly AdminColumn<AssetRow>[] = [
+    {
+      key: "title",
+      header: "الأصل",
+      className: "min-w-[10rem]",
+      render: (asset) => <p className="font-semibold text-brand-cream/90">{asset.title || asset.name || asset.id}</p>,
+    },
+    {
+      key: "type",
+      header: "النوع",
+      break: "keep",
+      className: "text-brand-cream/65",
+      render: (asset) => asset.asset_type || asset.media_type || asset.mime_type || "unknown",
+    },
+    { key: "size", header: "الحجم", className: "min-w-[4.5rem] text-brand-cream/65", render: (asset) => <span dir="ltr">{sizeLabel(asset.size_bytes)}</span> },
+    {
+      key: "rights",
+      header: "الحقوق",
+      className: "min-w-[6rem]",
+      render: (asset) =>
+        areMediaAssetRightsVerified(asset) ? <span className="text-emerald-300">موثقة</span> : <span className="text-amber-300">تحتاج مراجعة</span>,
+    },
+    {
+      key: "role",
+      header: "الدور",
+      break: "keep",
+      className: "text-brand-cream/55",
+      render: (asset) => roleLabel(asset),
+    },
+  ];
+
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/kids/games" className="text-xs text-brand-gold/60 hover:text-brand-gold">← سجل الألعاب</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">KIDS / ASSET GOVERNANCE</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">KIDS / ASSET GOVERNANCE</p>
         <h1 className="text-3xl font-bold text-brand-gold">أصول الألعاب والأطفال</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">هذه الشاشة لا تعتبر كل الوسائط العامة أصولًا للأطفال. يظهر الأصل عند تصنيفه صراحةً بنوع kids أو ببيانات metadata.scope أو metadata.section أو metadata.game_slug أو metadata.game_id. تعرض القائمة أحدث 300 أصل فقط؛ استخدم مكتبة الوسائط للبحث عن الأصول الأقدم.</p>
       </header>
 
-      {!loaded && <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100">تعذر قراءة مكتبة الوسائط. حالة الأصول غير متاحة وليست صفرًا.</div>}
+      {!loaded && <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/60">تعذر قراءة مكتبة الوسائط. حالة الأصول غير متاحة وليست صفرًا.</div>}
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Card><p className="text-xs text-brand-cream/40">أصول مرتبطة بالأطفال</p><p className="mt-2 text-3xl font-bold text-brand-gold">{loaded ? number(kidsAssets.length) : "غير متاح"}</p></Card>
@@ -73,7 +112,7 @@ export default async function KidsAssetsPage() {
       </section>
 
       {loaded && kidsAssets.length === 0 && (
-        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-5 text-sm leading-7 text-amber-100">
+        <div role="status" className="rounded-2xl border border-amber-400/25 bg-amber-400/5 p-5 text-sm leading-7 text-brand-cream/60">
           لا توجد أصول موسومة حاليًا على أنها تخص الأطفال أو لعبة بعينها. هذا لا يعني أن مكتبة الوسائط العامة فارغة؛ يعني فقط أن تصنيفها كأصل للأطفال غير موثق في asset_type أو metadata. لا تنقل ملفات عامة إلى الألعاب قبل التحقق من الملكية والحقوق.
         </div>
       )}
@@ -83,25 +122,25 @@ export default async function KidsAssetsPage() {
         <Link href="/admin/kids" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">محتوى الأطفال</Link>
       </section>
 
-      {loaded && kidsAssets.length > 0 && (
-        <section className="overflow-hidden rounded-2xl border border-brand-gold/10 bg-black/15">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[750px] text-sm">
-              <thead className="bg-black/20 text-brand-gold/75"><tr>{["الأصل", "النوع", "الحجم", "الحقوق", "الدور"].map((label) => <th key={label} className="px-4 py-3 text-right">{label}</th>)}</tr></thead>
-              <tbody>
-                {kidsAssets.map((asset) => (
-                  <tr key={asset.id} className="border-t border-brand-gold/8">
-                    <td className="px-4 py-3 text-brand-cream/85">{asset.title || asset.name || asset.id}</td>
-                    <td className="px-4 py-3 text-brand-cream/60" dir="ltr">{asset.asset_type || asset.media_type || asset.mime_type || "unknown"}</td>
-                    <td className="px-4 py-3 text-brand-cream/60">{asset.size_bytes === null ? "غير معروف" : `${number(Math.round(asset.size_bytes / 1024))} KB`}</td>
-                    <td className="px-4 py-3">{areMediaAssetRightsVerified(asset) ? <span className="text-emerald-300">موثقة</span> : <span className="text-amber-300">تحتاج مراجعة</span>}</td>
-                    <td className="px-4 py-3 text-brand-cream/50">{String(asset.metadata?.asset_role ?? asset.metadata?.game_slug ?? asset.metadata?.game_id ?? "غير محدد")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+      {loaded && (
+        <AdminCard
+          padded={false}
+          title="أحدث 300 أصل مصنّف"
+          description="يظهر هنا ما صُنّف صراحةً كأصل للأطفال؛ الوسائط العامة تبقى في مكتبة الوسائط."
+        >
+          <AdminTable
+            rows={kidsAssets}
+            unavailable={!loaded}
+            getRowKey={(asset) => asset.id}
+            emptyTitle="لا توجد أصول مصنّفة للأطفال."
+            emptyDescription="يظهر الأصل بعد تصنيفه في asset_type أو metadata."
+            columns={columns}
+          />
+          <p className="border-t border-brand-gold/8 px-4 py-3 text-xs text-ink-faint">
+            القائمة تعرض أحدث 300 أصل من مكتبة الوسائط، والأعداد في البطاقات أعلاه تخص هذه العينة. الحقوق
+            تُقرأ من السجل ولا تُعدّل من هذه الشاشة.
+          </p>
+        </AdminCard>
       )}
     </Container>
   );

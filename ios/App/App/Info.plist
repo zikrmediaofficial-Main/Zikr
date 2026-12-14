@@ -9,9 +9,9 @@
   <key>CFBundleName</key>
   <string>ZIKR</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.1.21</string>
+  <string>1.1.23</string>
   <key>CFBundleVersion</key>
-  <string>75</string>
+  <string>77</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
@@ -58,7 +58,7 @@
   </array>
   <key>WKAppBoundDomains</key>
   <array>
-    <string>zikrmediaofficial.vercel.app</string>
+    <string>zikrmediaofficial.dpdns.org</string>
     <string>localhost</string>
     <string>zqtssvlvmkzeeyqghqfk.supabase.co</string>
     <string>www.youtube.com</string>

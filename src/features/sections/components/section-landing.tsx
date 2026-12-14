@@ -1,10 +1,29 @@
 import { createElement } from "react";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { ChevronLeft } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { resolveIcon } from "@/components/ui/icon-registry";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { getSectionDisplayOrder, getSectionVisibility } from "@/features/site-content/services/site-content";
+import Image from "next/image";
+
+/**
+ * Which sections get a pose in the identity band, and which pose.
+ *
+ * Keyed by groupId on purpose: a group with no entry renders no figure, so the
+ * remaining section pages stay exactly as they are. These are the grid poses, not
+ * the full-body exports: the two families carry different head scales, and at 200px
+ * the grid pose is the one drawn for that size.
+ */
+const SECTION_POSES: Record<string, string> = {
+  read: "reading",
+  remember: "remembering",
+  worship: "worship",
+  // Both poses already existed and nothing pointed at them: listening was drawn for
+  // the audio library, kids for the kids page, and the section landings showed neither.
+  listen: "listening",
+  kids: "kids",
+};
 
 /**
  * One section, on the same system as every other section.
@@ -65,9 +84,10 @@ export async function SectionLanding({
         </Container>
       </nav>
 
-      <header className="border-b border-brand-gold/20 bg-[#0E4B45] text-[#f7f1e3]">
+      <header className="overflow-hidden border-b border-brand-gold/20 bg-[#0E4B45] text-[#f7f1e3]">
         <Container>
-          <div className="py-8 sm:py-10">
+          <div className="flex items-end justify-between gap-4 py-8 sm:py-10">
+            <div className="min-w-0">
             <div className="flex items-center gap-3">
               <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-brand-gold/40 bg-black/15 text-brand-gold">
                 {createElement(resolveIcon(group.icon), { className: "h-5 w-5", "aria-hidden": true })}
@@ -83,6 +103,29 @@ export async function SectionLanding({
             <p className="mt-2 text-[11px] font-semibold tracking-[0.16em] text-brand-gold/70">
               {items.length} {isEnglish ? "paths" : "مسارات"}
             </p>
+            </div>
+            {SECTION_POSES[groupId] ? (
+              <div className="relative flex shrink-0 items-end pb-1 sm:pe-6">
+                {/* The emerald thobe measures a 0.03 luminance gap against this band, so
+                    he would vanish on it. The plate is cream paper, its radius half his
+                    rendered width plus 6px, centred on him, and its bottom is clipped by
+                    the band's lower edge so it reads as ground he stands on. On a phone the plate is
+                    a flat ellipse, not a circle: at a 140px figure a full circle reads as a
+                    pale shape behind him rather than the ground under his feet. */}
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-1/2 h-[74px] w-[110px] -translate-x-[47%] translate-y-[42%] rounded-[50%] bg-[#FBF7EF] sm:h-[212px] sm:w-[212px] sm:rounded-full"
+                />
+                <Image
+                  src={`/video/shows/layl/${SECTION_POSES[groupId]}-1024.png`}
+                  alt={isEnglish ? `Layl in the ${name} section` : `ليل في قسم ${name}`}
+                  width={1024}
+                  height={1024}
+                  sizes="200px"
+                  className="relative h-auto w-[140px] sm:w-[200px]"
+                />
+              </div>
+            ) : null}
           </div>
         </Container>
       </header>

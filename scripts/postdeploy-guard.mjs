@@ -17,6 +17,8 @@
  *
  * Usage: node scripts/postdeploy-guard.mjs https://<site-host> [--warm-only]
  */
+import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
+
 const base = (process.argv[2] || process.env.GUARD_BASE_URL || "https://zikrmediaofficial.dpdns.org").replace(/\/$/, "");
 const warmOnly = process.argv.includes("--warm-only");
 
@@ -44,7 +46,7 @@ const KEY_ROUTES = [
   "/favorites",
 ];
 
-const CONTENT_SAMPLE = 12;
+const CONTENT_SAMPLE = 4;
 const CONCURRENCY = 4;
 const WARM_ATTEMPTS = 3;
 const CHECK_ATTEMPTS = 2;

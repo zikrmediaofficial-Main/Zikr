@@ -36,11 +36,11 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_STYLES: Record<string, string> = {
-  queued: "border-amber-400/25 bg-amber-400/10 text-amber-200",
+  queued: "border-amber-400/25 bg-amber-400/10 text-brand-cream/60",
   processing: "border-sky-400/25 bg-sky-400/10 text-sky-200",
-  published: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
+  published: "border-emerald-400/25 bg-emerald-400/10 text-brand-cream/60",
   partial: "border-orange-400/25 bg-orange-400/10 text-orange-200",
-  failed: "border-red-400/25 bg-red-400/10 text-red-200",
+  failed: "border-red-400/25 bg-red-400/10 text-brand-cream/60",
 };
 
 function facebookPostUrl(metadata: Record<string, unknown> | null): string | null {
@@ -139,7 +139,7 @@ export default function WrittenStudioClient({ canManageKids }: { canManageKids: 
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-7 px-4 py-8 text-right" dir="rtl">
-      <header className="space-y-3 rounded-3xl border border-brand-gold/15 bg-gradient-to-br from-brand-gold/10 via-black/20 to-black/5 p-6 md:p-8">
+      <header className="space-y-3 rounded-3xl border border-brand-gold/20 bg-paper-raised p-6 md:p-8">
         <p className="text-xs font-semibold tracking-[0.18em] text-brand-cream/45">SOCIAL / WRITTEN CONTENT</p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -159,17 +159,17 @@ export default function WrittenStudioClient({ canManageKids }: { canManageKids: 
         <article className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
           <p className="text-xs text-brand-cream/45">منشورات معروضة</p>
           <p className="mt-2 text-3xl font-bold text-brand-gold">{loading ? "—" : items.length}</p>
-          <p className="mt-1 text-xs text-brand-cream/35">حتى 100 من أحدث المنشورات المتاحة حسب صلاحياتك</p>
+          <p className="mt-1 text-xs text-ink-faint">حتى 100 من أحدث المنشورات المتاحة حسب صلاحياتك</p>
         </article>
         <article className="rounded-2xl border border-emerald-400/15 bg-emerald-400/5 p-4">
           <p className="text-xs text-brand-cream/45">تم نشرها</p>
           <p className="mt-2 text-3xl font-bold text-emerald-200">{loading ? "—" : publishedCount}</p>
-          <p className="mt-1 text-xs text-brand-cream/35">حالة الطابور: published</p>
+          <p className="mt-1 text-xs text-ink-faint">حالة الطابور: published</p>
         </article>
         <article className="rounded-2xl border border-amber-400/15 bg-amber-400/5 p-4">
           <p className="text-xs text-brand-cream/45">قيد الانتظار أو تحتاج متابعة</p>
           <p className="mt-2 text-3xl font-bold text-amber-200">{loading ? "—" : queuedCount + failedCount}</p>
-          <p className="mt-1 text-xs text-brand-cream/35">انتظار ومعالجة وفشل أو نشر جزئي</p>
+          <p className="mt-1 text-xs text-ink-faint">انتظار ومعالجة وفشل أو نشر جزئي</p>
         </article>
       </section>
 
@@ -221,12 +221,12 @@ export default function WrittenStudioClient({ canManageKids }: { canManageKids: 
       </section>
 
       {error ? (
-        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-brand-cream/60">
           {error}
         </div>
       ) : null}
       {notice ? (
-        <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-sm leading-6 text-emerald-100">
+        <div role="status" className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 text-sm leading-6 text-brand-cream/60">
           {notice}
         </div>
       ) : null}
@@ -276,7 +276,7 @@ export default function WrittenStudioClient({ canManageKids }: { canManageKids: 
                   ) : null}
 
                   {item.error_message ? (
-                    <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-sm leading-6 text-red-200">
+                    <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-sm leading-6 text-brand-cream/60">
                       {item.error_message}
                     </p>
                   ) : null}

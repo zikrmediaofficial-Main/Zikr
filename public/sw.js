@@ -291,6 +291,14 @@ self.addEventListener("install", event => {
       );
     })
   );
+  // Take over as soon as this worker installs, and claim the open tabs in activate below.
+  //
+  // This was removed on 2026-12-12 because activating mid-session fired controllerchange on
+  // every open tab and the page reloaded for a deploy nobody asked for. The reload is what was
+  // wrong, and it is gone: service-worker-register.tsx no longer reloads on controllerchange,
+  // it only logs that the new version is in control. What was left without skipWaiting is worse:
+  // a waiting worker never activates until every tab closes, and a device stuck in a reload loop
+  // never closes one, so the fix for that loop could not reach the device it was written for.
   self.skipWaiting();
 });
 
@@ -625,9 +633,14 @@ self.addEventListener("message", event => {
 
   if (event.data && event.data.type === "SHOW_PRAYER_NOTIFICATION") {
     const { prayerName } = event.data;
+    // "الصلاة خير من النوم" belongs to the Fajr call alone; the other four
+    // prayers were being announced with the Fajr wording.
     event.waitUntil(
       self.registration.showNotification(`حان وقت صلاة ${prayerName}`, {
-        body: "الصلاة خير من النوم — حافظ على صلاتك",
+        body:
+          prayerName === "الفجر"
+            ? "الصلاة خير من النوم — حافظ على صلاتك"
+            : "حافظ على صلاتك في وقتها",
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
         tag: `prayer-${prayerName}`,

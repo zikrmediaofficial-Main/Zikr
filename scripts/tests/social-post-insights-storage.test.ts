@@ -61,7 +61,10 @@ assert.doesNotMatch(migration, /UPDATE public\.social_publish_queue|DELETE FROM 
 assert.match(integration, /safeYoutubeErrorMessage/);
 assert.doesNotMatch(integration, /YouTube API failed \(\$\{response\.status\}\):/);
 assert.match(stories, /export const dynamic = 'force-dynamic'/);
-assert.match(videos, /export const dynamic = ["\']force-dynamic["\']/);
+// /videos now serves a revalidated render: the YouTube feed refresh runs after the
+// response (after()), so the page no longer has to be dynamic per visitor.
+assert.match(videos, /export const revalidate = 300/);
+assert.doesNotMatch(videos, /export const dynamic = ["']force-dynamic["']/);
 
 const cursorState = new Map<string, unknown>();
 const cursorCalls: Array<{ path: string; init?: RequestInit }> = [];

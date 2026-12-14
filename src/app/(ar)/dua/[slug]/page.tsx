@@ -1,6 +1,6 @@
 import { DUA_CANONICAL_SLUG, getDuaGuide } from "@/features/dua/data/dua-guides";
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { cache } from 'react';
 import { Container } from '@/components/ui/container';
 import { getDuaBySlug } from '@/features/dua/services/dua';
@@ -103,11 +103,12 @@ export default async function DuaDetailPage({
       title={title ?? ""}
       facts={facts}
     >
-      <div dir={isEnglish ? "ltr" : "rtl"} className="space-y-8">
+      <div dir={locale === "en" ? "ltr" : "rtl"} className="space-y-8">
         {locale === "en" && dua.contentLocale === "ar" && (
           <aside
             className="rounded-2xl border border-brand-gold/30 bg-brand-gold/10 p-4 text-sm leading-7 text-brand-emeraldDeep/80"
             role="status"
+            dir="ltr"
           >
             The English translation is not available yet. The original Arabic supplication is shown below.
           </aside>
@@ -184,18 +185,18 @@ export default async function DuaDetailPage({
 
         <DetailCard className="space-y-4 border-brand-gold/40 bg-brand-gold/10">
           <h2 className="text-xl font-bold text-[#8a6828]">{isEnglish ? "Virtue of supplication" : "فضل الدعاء"}</h2>
+          {/* A hadith is Arabic by nature, so the English page shows it in Arabic under the
+              English heading rather than a note about where our translation lives. */}
+          <p
+            className="text-center text-lg leading-loose text-brand-emeraldDeep"
+            style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
+            dir="rtl"
+          >
+            قال رسول الله ﷺ: «الدعاء هو العبادة».
+          </p>
           {isEnglish ? (
-            <p className="text-center text-sm leading-relaxed text-brand-emeraldDeep/70">
-              The English translation of this supporting quotation is not stored in the current canonical content source.
-            </p>
-          ) : (
-            <p
-              className="text-center text-lg leading-loose text-brand-emeraldDeep"
-              style={{ fontFamily: "var(--font-amiri), var(--font-noto-arabic)" }}
-            >
-              قال رسول الله ﷺ: «الدعاء هو العبادة».
-            </p>
-          )}
+            <p className="text-center text-xs text-brand-emeraldDeep/60">Narrated in the Sunnah; the Arabic text is shown as narrated.</p>
+          ) : null}
           <p className="text-center">
             <Link
               href="/dua"

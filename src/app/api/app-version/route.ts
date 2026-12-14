@@ -2,19 +2,19 @@ import { NextResponse } from "next/server";
 import {
   findApkAsset,
   findAabAsset,
-  getSelectedAndroidRelease,
 } from "@/features/releases/services/github-android-release";
+import { getSelectedAndroidReleaseWithFallback } from "@/features/releases/services/android-release-cache";
 
 const RELEASE_DOWNLOAD_ENDPOINT = "/api/download/android";
 const RELEASE_DOWNLOAD_BASE =
-  "https://github.com/zikrmediaofficiall/Zikr/releases/download";
+  "https://github.com/zikrmediaofficial-Main/Zikr/releases/download";
 
 export const revalidate = 0;
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const release = await getSelectedAndroidRelease();
+    const release = await getSelectedAndroidReleaseWithFallback();
     if (!release) {
       return NextResponse.json(
         { error: "لا يوجد إصدار Android متاح حاليًا." },

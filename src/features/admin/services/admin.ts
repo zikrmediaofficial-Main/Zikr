@@ -5,7 +5,8 @@ import {
   hasAdminPermission,
   type AdminPermission,
   type AdminRole,
-  resolveAdminRole,
+  resolveAdminRoleState,
+  type AdminRoleUnresolvedReason,
 } from '@/features/admin/services/permissions';
 
 export type AdminProfile = {
@@ -15,61 +16,122 @@ export type AdminProfile = {
   role: AdminRole;
 };
 
-export async function getCurrentProfile(): Promise<AdminProfile | null> {
+/**
+ * نتيجة التحقق من وصول المشرف.
+ *
+ * anonymous  = لا جلسة، فالمكان الطبيعي هو تسجيل الدخول.
+ * ok         = قرأنا الدور فعلًا.
+ * unavailable = تعذّرت قراءة الدور أو الملف الشخصي. هذه ليست رفضًا ولا منحًا:
+ *               لا نعرف، ولهذا تُعرض للمستخدم صفحة خطأ صريحة بزر إعادة محاولة،
+ *               ولا يُحوَّل إلى /profile كأن الصلاحية سُحبت منه.
+ */
+export type AdminAccess =
+  | { status: 'ok'; profile: AdminProfile }
+  | { status: 'anonymous' }
+  | { status: 'unavailable'; reason: AdminRoleUnresolvedReason };
+
+export async function getAdminAccess(): Promise<AdminAccess> {
+  let supabase: Awaited<ReturnType<typeof createClient>>;
+  let user: { id: string; email?: string } | null = null;
+
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return null;
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('id, display_name, role')
-      .eq('id', user.id)
-      .single();
-
-    if (!profile) return { id: user.id, email: user.email, display_name: null, role: 'user' };
-
-    const { data: assignment, error: assignmentError } = await supabase
-      .from('admin_role_assignments')
-      .select('role')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    if (assignmentError) {
-      console.error('[admin] Failed to resolve delegated role; denying admin access.', assignmentError);
-    }
-    const role: AdminRole = resolveAdminRole(
-      profile.role,
-      assignment?.role,
-      Boolean(assignmentError),
-    );
-
-    return { ...profile, email: user.email, role };
-  } catch {
-    return null;
+    supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    user = data?.user ?? null;
+  } catch (error) {
+    console.error('[admin] auth lookup failed; access cannot be resolved:', error);
+    return { status: 'unavailable', reason: 'auth_lookup_failed' };
   }
+
+  if (!user) return { status: 'anonymous' };
+
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles')
+    .select('id, display_name, role')
+    .eq('id', user.id)
+    .single();
+
+  if (profileError) {
+    // A signed-in account we cannot read is not a visitor; it is an unknown.
+    console.error('[admin] profile lookup failed; access cannot be resolved:', profileError);
+    return { status: 'unavailable', reason: 'profile_query_failed' };
+  }
+  if (!profile) {
+    console.error('[admin] signed-in account has no profiles row; access cannot be resolved:', user.id);
+    return { status: 'unavailable', reason: 'profile_lookup_failed' };
+  }
+
+  const { data: assignment, error: assignmentError } = await supabase
+    .from('admin_role_assignments')
+    .select('role')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (assignmentError) {
+    console.error('[admin] delegated role lookup failed; access cannot be resolved:', assignmentError);
+    return { status: 'unavailable', reason: 'assignment_lookup_failed' };
+  }
+
+  const resolution = resolveAdminRoleState(profile.role, assignment?.role, false);
+  if (resolution.status === 'unresolved') {
+    console.error('[admin] delegated role could not be resolved:', resolution.reason);
+    return { status: 'unavailable', reason: resolution.reason };
+  }
+
+  return {
+    status: 'ok',
+    profile: { ...profile, email: user.email, role: resolution.role },
+  };
+}
+
+/**
+ * للقراءة والعرض فقط (مركز القيادة، لوحة الأمان، لوحة التحكم).
+ * البوابات تستخدم getAdminAccess حتى لا يتحول فشل القراءة إلى قرار صلاحية.
+ */
+export async function getCurrentProfile(): Promise<AdminProfile | null> {
+  const access = await getAdminAccess();
+  return access.status === 'ok' ? access.profile : null;
+}
+
+async function requestedAdminPath(): Promise<string> {
+  const requestHeaders = await headers();
+  const requestedPath = requestHeaders.get('x-zikr-pathname');
+  return requestedPath === '/admin' || requestedPath?.startsWith('/admin/') ? requestedPath : '/admin';
 }
 
 async function requireAuthenticatedAdminProfile(): Promise<AdminProfile> {
-  const profile = await getCurrentProfile();
-  if (!profile) {
-    const requestHeaders = await headers();
-    const requestedPath = requestHeaders.get('x-zikr-pathname');
-    const nextPath =
-      requestedPath === '/admin' || requestedPath?.startsWith('/admin/')
-        ? requestedPath
-        : '/admin';
+  const access = await getAdminAccess();
+
+  if (access.status === 'unavailable') {
+    // Never a lower privilege and never a silent redirect: say what happened and
+    // offer the same page again. The reason travels for support, not for the user.
+    const nextPath = await requestedAdminPath();
+    redirect(`/access-unavailable?next=${encodeURIComponent(nextPath)}&reason=${access.reason}`);
+  }
+  if (access.status === 'anonymous') {
+    const nextPath = await requestedAdminPath();
     redirect(`/auth/login?next=${encodeURIComponent(nextPath)}`);
   }
-  return profile;
+  return access.profile;
+}
+
+/**
+ * A real denial sends the admin to an admin page that names the permission.
+ *
+ * It used to send them to /profile?error=admin_permission_required, which put a signed-in admin
+ * on the member profile with a raw token and no way to tell a denial from a downgrade. Three
+ * measurement passes read that redirect as the panel silently losing a role.
+ */
+async function redirectToDenied(permission: string): Promise<never> {
+  const nextPath = await requestedAdminPath();
+  redirect(`/access-unavailable?next=${encodeURIComponent(nextPath)}&reason=denied&permission=${encodeURIComponent(permission)}`);
 }
 
 export async function requireAdminPermission(permission: AdminPermission) {
   const profile = await requireAuthenticatedAdminProfile();
   if (!hasAdminPermission(profile.role, permission)) {
-    redirect('/profile?error=admin_permission_required');
+    // A real denial, and it says so: the account is readable and the role is known.
+    await redirectToDenied(permission);
   }
   return profile;
 }
@@ -77,7 +139,7 @@ export async function requireAdminPermission(permission: AdminPermission) {
 export async function requireAnyAdminPermission(permissions: readonly AdminPermission[]) {
   const profile = await requireAuthenticatedAdminProfile();
   if (!permissions.some((permission) => hasAdminPermission(profile.role, permission))) {
-    redirect('/profile?error=admin_permission_required');
+    await redirectToDenied(permissions.join(" or "));
   }
   return profile;
 }
@@ -93,14 +155,18 @@ export async function requireAdmin() {
 
 export async function requireAdminPermissionApi(permission: AdminPermission): Promise<
   | { ok: true; profile: AdminProfile }
-  | { ok: false; status: 401 | 403; error: string }
+  | { ok: false; status: 401 | 403 | 503; error: string }
 > {
-  const profile = await getCurrentProfile();
-  if (!profile) return { ok: false, status: 401, error: 'Unauthorized' };
-  if (!hasAdminPermission(profile.role, permission)) {
+  const access = await getAdminAccess();
+  if (access.status === 'unavailable') {
+    console.error('[admin] API access could not be resolved:', access.reason);
+    return { ok: false, status: 503, error: 'admin_access_unavailable' };
+  }
+  if (access.status === 'anonymous') return { ok: false, status: 401, error: 'Unauthorized' };
+  if (!hasAdminPermission(access.profile.role, permission)) {
     return { ok: false, status: 403, error: 'Forbidden' };
   }
-  return { ok: true, profile };
+  return { ok: true, profile: access.profile };
 }
 
 /**

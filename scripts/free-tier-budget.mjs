@@ -68,6 +68,12 @@ export function validateRegistry(registry) {
     if (!allowedWindows.has(service.window)) {
       throw new Error(`free-tier-budget: "${service.id}" has an unsupported window "${service.window}".`);
     }
+    if (service.warnAbove !== undefined && (typeof service.warnAbove !== "number" || !Number.isFinite(service.warnAbove) || service.warnAbove < 0)) {
+      throw new Error(`free-tier-budget: "${service.id}" has a non-numeric warnAbove.`);
+    }
+    if (service.warnOnly !== undefined && typeof service.warnOnly !== "boolean") {
+      throw new Error(`free-tier-budget: "${service.id}" has a non-boolean warnOnly.`);
+    }
     if (service.selfCap !== undefined) {
       if (typeof service.selfCap !== "number" || !Number.isFinite(service.selfCap) || service.selfCap < 0) {
         throw new Error(`free-tier-budget: "${service.id}" has a non-numeric selfCap.`);
@@ -94,7 +100,7 @@ export function effectiveLimit(service) {
   return typeof service.selfCap === "number" ? service.selfCap : service.limit;
 }
 
-export function computeStatus({ limit, used, alertThresholdPercent = 80 }) {
+export function computeStatus({ limit, used, alertThresholdPercent = 80, warnAbove = null, warnOnly = false }) {
   if (limit === null || limit === undefined || !Number.isFinite(limit)) {
     return { state: "unknown", percent: null, remaining: null };
   }
@@ -112,7 +118,14 @@ export function computeStatus({ limit, used, alertThresholdPercent = 80 }) {
   const percent = (used / limit) * 100;
   const remaining = Math.max(limit - used, 0);
 
-  if (percent >= 100) return { state: "critical", percent, remaining };
+  // A count that must be zero (a broken invocation, an overspend) warns on the
+  // first unit instead of waiting for a percentage of a tolerance nobody wants.
+  if (typeof warnAbove === "number" && used > warnAbove) {
+    const breached = used > limit;
+    return { state: breached && !warnOnly ? "critical" : "warn", percent, remaining };
+  }
+
+  if (percent >= 100) return { state: warnOnly ? "warn" : "critical", percent, remaining };
   if (percent >= alertThresholdPercent) return { state: "warn", percent, remaining };
   return { state: "ok", percent, remaining };
 }
@@ -125,7 +138,13 @@ export function buildReport(registry, usage = null) {
     const entry = recorded[service.id];
     const used = typeof entry === "number" ? entry : entry?.used;
     const limit = effectiveLimit(service);
-    const status = computeStatus({ limit, used, alertThresholdPercent: threshold });
+    const status = computeStatus({
+      limit,
+      used,
+      alertThresholdPercent: threshold,
+      warnAbove: typeof service.warnAbove === "number" ? service.warnAbove : null,
+      warnOnly: service.warnOnly === true,
+    });
     return {
       id: service.id,
       name: service.name,

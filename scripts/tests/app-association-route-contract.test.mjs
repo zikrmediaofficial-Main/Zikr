@@ -62,7 +62,7 @@ assert.ok(assetLinks.includes("CURRENT_RELEASE_FINGERPRINT"));
 assert.ok(isForceStaticRoute(aasa), "iOS association route must be force-static");
 assert.ok(isForceStaticRoute(assetLinks), "Android association route must be force-static");
 
-const publicAppLinkPrefixes = ["/quran", "/hadith", "/articles", "/dua", "/stories", "/kids"];
+const publicAppLinkPrefixes = ["/quran", "/hadith", "/library", "/dua", "/stories", "/kids"];
 for (const prefix of publicAppLinkPrefixes) {
   assert.ok(aasa.includes(`{ '/': '${prefix}' }`), `iOS Universal Links must include the public route root ${prefix}`);
   assert.ok(aasa.includes(`{ '/': '${prefix}/*' }`), `iOS Universal Links must include nested public routes under ${prefix}`);
@@ -92,7 +92,11 @@ assert.deepEqual(
 assert.match(debugEntitlements, /<key>aps-environment<\/key>\s*<string>development<\/string>/);
 assert.match(releaseEntitlements, /<key>aps-environment<\/key>\s*<string>production<\/string>/);
 for (const source of [debugEntitlements, releaseEntitlements]) {
-  assert.ok(source.includes("applinks:zikrmediaofficial.vercel.app"), "both build configurations must retain the Universal Links entitlement");
+  // Inverted, not dropped: the site moved to the Cloudflare custom domain and the app loads it,
+  // so the entitlement must name that host. Keeping the old assertion would have certified a
+  // Universal Links registration for a domain that no longer resolves.
+  assert.ok(source.includes("applinks:zikrmediaofficial.dpdns.org"), "both build configurations must retain the Universal Links entitlement for the live host");
+  assert.ok(!source.includes("applinks:zikrmediaofficial.vercel.app"), "the retired vercel.app host must not remain in the entitlement");
 }
 
 

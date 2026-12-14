@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { countLabel } from "@/lib/i18n/arabic-count";
 import { SITE_CATALOG, getCatalogItemKey } from '@/lib/navigation/catalog';
 
 // ─── Full site sections list ──────────────────────────────────────────────────
@@ -115,7 +116,7 @@ export default function AdminSectionsPage() {
 
         {/* Header */}
         <section className="space-y-1">
-          <nav className="text-xs text-brand-cream/35 flex items-center gap-2 mb-3">
+          <nav className="text-xs text-ink-faint flex items-center gap-2 mb-3">
             <Link href="/admin" className="hover:text-brand-gold transition-colors">لوحة التحكم</Link>
             <span>/</span>
             <span className="text-brand-cream/60">ترتيب الأقسام</span>
@@ -127,13 +128,13 @@ export default function AdminSectionsPage() {
         </section>
 
         {error && (
-          <div className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
+          <div className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60" role="alert">
             {error}
           </div>
         )}
 
         {loading && (
-          <div className="rounded-xl border border-brand-gold/15 bg-black/20 px-4 py-3 text-sm text-brand-cream/60" role="status">
+          <div className="rounded-xl border border-brand-gold/15 bg-paper-raised px-4 py-3 text-sm text-ink-soft" role="status">
             جاري تحميل إعدادات الأقسام المحفوظة...
           </div>
         )}
@@ -142,14 +143,14 @@ export default function AdminSectionsPage() {
         <div className="flex items-center gap-4 flex-wrap">
           <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            <span className="text-sm text-emerald-300 font-semibold">{enabledCount} قسم مفعّل</span>
+            <span className="text-sm text-emerald-300 font-semibold">{countLabel(enabledCount, { one: "قسم واحد مفعّل", two: "قسمان مفعّلان", few: "أقسام مفعّلة", many: "قسمًا مفعّلًا" })}</span>
           </div>
           <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-red-500/25 bg-red-500/8">
             <span className="w-2 h-2 rounded-full bg-red-400" />
-            <span className="text-sm text-red-300 font-semibold">{disabledCount} قسم مخفي</span>
+            <span className="text-sm text-red-300 font-semibold">{countLabel(disabledCount, { one: "قسم واحد مخفي", two: "قسمان مخفيان", few: "أقسام مخفية", many: "قسمًا مخفيًا" })}</span>
           </div>
           <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-brand-gold/20 bg-brand-gold/5">
-            <span className="text-sm text-brand-gold/70">{ALL_SECTIONS.length} قسم إجمالي</span>
+            <span className="text-sm text-brand-gold">الإجمالي: {countLabel(ALL_SECTIONS.length, { one: "قسم واحد", two: "قسمان", few: "أقسام", many: "قسمًا" })}</span>
           </div>
         </div>
 
@@ -165,7 +166,7 @@ export default function AdminSectionsPage() {
               dir="rtl"
               className="pl-4 pr-9 py-2 rounded-xl border border-brand-gold/20 bg-black/30 text-sm text-brand-cream placeholder:text-brand-cream/25 focus:outline-none focus:border-brand-gold/45 w-52"
             />
-            <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-brand-gold/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-brand-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="11" cy="11" r="8" /><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35" />
             </svg>
           </div>
@@ -197,19 +198,19 @@ export default function AdminSectionsPage() {
                 key={section.key}
                 className={`relative rounded-2xl border p-4 transition-all duration-200 ${
                   isOn
-                    ? 'border-brand-gold/20 bg-black/20 hover:border-brand-gold/35'
-                    : 'border-brand-gold/8 bg-black/10 opacity-60'
+                    ? 'border-brand-gold/20 bg-paper-raised hover:border-brand-gold/35'
+                    : 'border-brand-gold/8 bg-paper-sunk opacity-60'
                 }`}
               >
                 {/* Group badge */}
-                <span className="absolute top-3 left-3 text-[9px] font-bold tracking-widest text-brand-gold/35 uppercase px-2 py-0.5 rounded-full border border-brand-gold/12">
+                <span className="absolute top-3 left-3 text-[9px] font-bold tracking-widest text-ink-faint uppercase px-2 py-0.5 rounded-full border border-brand-gold/12">
                   {section.group}
                 </span>
 
                 <div className="flex items-start justify-between gap-2 mb-2 mt-4">
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm text-brand-cream/80 truncate">{section.label}</p>
-                    <p className="text-xs text-brand-cream/40 mt-0.5 truncate">{section.desc}</p>
+                    <p className="font-semibold text-sm text-ink truncate">{section.label}</p>
+                    <p className="text-xs text-ink-soft mt-0.5 truncate">{section.desc}</p>
                   </div>
 
                   {/* Toggle */}
@@ -222,14 +223,14 @@ export default function AdminSectionsPage() {
                   >
                     <span
                       className={`absolute top-0.5 w-4 h-4 rounded-full transition-all duration-300 ${
-                        isOn ? 'bg-brand-emeraldDeep right-0.5' : 'bg-brand-cream/25 left-0.5'
+                        isOn ? 'bg-brand-emeraldDeep right-0.5' : 'bg-paper-sunk border border-brand-gold/30 left-0.5'
                       }`}
                     />
                   </button>
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-brand-gold/8 pt-3">
-                  <span className="text-[10px] tabular-nums text-brand-cream/35">
+                  <span className="text-[10px] tabular-nums text-ink-faint">
                     ترتيب الظهور: {order.indexOf(section.key) + 1}
                   </span>
                   <div className="flex items-center gap-1">
@@ -238,14 +239,14 @@ export default function AdminSectionsPage() {
                       onClick={() => moveSection(section.key, -1)}
                       disabled={order.indexOf(section.key) === 0 || saving}
                       aria-label={`تقديم ${section.label}`}
-                      className="rounded-lg border border-brand-gold/15 px-2.5 py-1 text-[11px] text-brand-cream/65 transition hover:border-brand-gold/35 hover:text-brand-gold disabled:opacity-30"
+                      className="rounded-lg border border-brand-gold/15 px-2.5 py-1 text-[11px] text-ink-soft transition hover:border-brand-gold/35 hover:text-brand-gold disabled:opacity-30"
                     >↑ تقديم</button>
                     <button
                       type="button"
                       onClick={() => moveSection(section.key, 1)}
                       disabled={order.indexOf(section.key) === order.length - 1 || saving}
                       aria-label={`تأخير ${section.label}`}
-                      className="rounded-lg border border-brand-gold/15 px-2.5 py-1 text-[11px] text-brand-cream/65 transition hover:border-brand-gold/35 hover:text-brand-gold disabled:opacity-30"
+                      className="rounded-lg border border-brand-gold/15 px-2.5 py-1 text-[11px] text-ink-soft transition hover:border-brand-gold/35 hover:text-brand-gold disabled:opacity-30"
                     >↓ تأخير</button>
                   </div>
                 </div>
@@ -255,7 +256,7 @@ export default function AdminSectionsPage() {
                   href={section.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[10px] text-brand-gold/35 hover:text-brand-gold/65 transition-colors mt-1"
+                  className="inline-flex items-center gap-1 text-[10px] text-ink-faint hover:text-brand-gold transition-colors mt-1"
                 >
                   <span>{section.href}</span>
                   <svg viewBox="0 0 16 16" fill="currentColor" className="w-2.5 h-2.5">
@@ -269,8 +270,8 @@ export default function AdminSectionsPage() {
         </div>
 
         {filtered.length === 0 && (
-          <div className="rounded-2xl border border-brand-gold/12 bg-black/20 p-10 text-center">
-            <p className="text-brand-cream/40 text-sm">لا توجد أقسام تطابق البحث</p>
+          <div className="rounded-2xl border border-brand-gold/12 bg-paper-raised p-10 text-center">
+            <p className="text-ink-soft text-sm">لا توجد أقسام تطابق البحث</p>
           </div>
         )}
 
@@ -283,7 +284,7 @@ export default function AdminSectionsPage() {
                 setEnabled(Object.fromEntries(ALL_SECTIONS.map((s) => [s.key, true])));
                 setSaved(false);
               }}
-              className="px-4 py-2 rounded-xl border border-brand-gold/15 text-sm text-brand-cream/50 hover:border-brand-gold/30 hover:text-brand-cream/70 transition-colors"
+              className="px-4 py-2 rounded-xl border border-brand-gold/15 text-sm text-ink-soft hover:border-brand-gold/30 hover:text-ink transition-colors"
             >
               تفعيل الكل
             </button>
@@ -294,7 +295,7 @@ export default function AdminSectionsPage() {
                 setEnabled(Object.fromEntries(ALL_SECTIONS.map((s) => [s.key, essentials.includes(s.key)])));
                 setSaved(false);
               }}
-              className="px-4 py-2 rounded-xl border border-brand-gold/15 text-sm text-brand-cream/50 hover:border-brand-gold/30 hover:text-brand-cream/70 transition-colors"
+              className="px-4 py-2 rounded-xl border border-brand-gold/15 text-sm text-ink-soft hover:border-brand-gold/30 hover:text-ink transition-colors"
             >
               الأساسيات فقط
             </button>

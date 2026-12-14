@@ -58,8 +58,8 @@ assert.deepEqual(
 const gameIds = Object.keys(GAME_REGISTRY) as GameId[];
 assert.equal(
   gameIds.length,
-  13,
-  "canonical Kids registry must contain exactly 13 games"
+  14,
+  "canonical Kids registry must contain exactly 14 games"
 );
 
 const legacyMemoryActivity = kidsContent.find(
@@ -119,10 +119,18 @@ for (const gameId of gameIds) {
     "static metadata difficulty must match the registry: " + gameId
   );
 }
-const canonicalMetadataMigration = readFileSync(
-  "supabase/migrations/20261017110000_sync_kids_game_metadata_versions.sql",
-  "utf8"
-);
+// A game added after the canonical migration gets its own migration rather than
+// a rewrite of applied history, so coverage is checked across both files.
+const canonicalMetadataMigration = [
+  readFileSync(
+    "supabase/migrations/20261017110000_sync_kids_game_metadata_versions.sql",
+    "utf8"
+  ),
+  readFileSync(
+    "supabase/migrations/20261210120000_sync_alexandria_taxi_metadata.sql",
+    "utf8"
+  ),
+].join("\n");
 for (const gameId of gameIds) {
   const definition = GAME_REGISTRY[gameId];
   assert.ok(
@@ -149,6 +157,10 @@ assert.equal(
   4,
   "all four learning games must read the selected language"
 );
+// Localized copy now lives in the bilingual catalogue; a label counts as present
+// when the component still carries it or the catalogue does, so nothing can be
+// dropped by moving it.
+const messagesSource = readFileSync("src/lib/i18n/messages.ts", "utf8");
 for (const label of [
   "ZIKR Memory",
   "Wudu Challenge",
@@ -158,7 +170,7 @@ for (const label of [
   "Before sleeping",
 ]) {
   assert.ok(
-    learningGamesSource.includes(label),
+    learningGamesSource.includes(label) || messagesSource.includes(label),
     "learning games localization/content contract is missing: " + label
   );
 }
@@ -262,8 +274,9 @@ assert.ok(
   ),
   "Memory progress text must describe matched pairs rather than overall level count"
 );
+// The HUD label now comes from the catalogue, still chosen by the selected language.
 assert.ok(
-  learningGamesSource.includes('label: isEnglish ? "Score"'),
+  /label: t\(isEnglish \? "en" : "ar", "features\.kids[^"]*score"\)/.test(learningGamesSource),
   "learning-game HUD labels must follow the selected language"
 );
 
@@ -346,12 +359,14 @@ assert.equal(
   3,
   "all three games must read the selected language"
 );
-assert.ok(
-  coloringSource.includes('title={isEnglish ? "Good Deeds Adventure"') &&
-    coloringSource.includes('title={isEnglish ? "Organize the Place"') &&
-    coloringSource.includes('title={isEnglish ? "ZIKR Coloring Studio"'),
-  "all three values games need localized titles"
-);
+// The three titles moved to the catalogue, still selected by the chosen language.
+for (const key of ["good-deeds-adventure", "organize-the-place", "zikr-coloring-studio"]) {
+  assert.ok(
+    coloringSource.includes(`title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.${key}")}`) &&
+      messagesSource.includes(`kids-values-coloring.${key}"`),
+    "all three values games need localized titles: " + key
+  );
+}
 for (const difficulty of ["easy", "normal", "hard"] as const) {
   const sceneIndexes = Array.from({ length: KIDS_LEVEL_COUNT }, (_, level) =>
     getZikrColoringSheetIndex(difficulty, level, coloringSheetIds.length)
@@ -562,3 +577,5 @@ assert.equal(
 console.log(
   "✅ Phase 21 test suite passed: registry, difficulty matrix, deterministic levels, runtime rules, XP bounds and production gate wiring."
 );
+
+assert.equal(normalizeKidsGameSearch("مَرۡيَـمَ"), "مريم");

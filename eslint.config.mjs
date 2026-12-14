@@ -12,6 +12,10 @@ const ignores = [
   "public/sw.js",
   "supabase/migrations/**",
   "supabase/migrations_archive/**",
+  // Build output, wherever it is produced. The capture harness writes its bundles here locally and the
+  // Quality Gate builds the boundary-test bundle here in CI; neither is source, and linting a bundled
+  // react-dom copy reports rules-of-hooks errors in minified vendor code.
+  ".preview/**",
 ];
 
 const config = [

@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import {
   findAabAsset,
-  getSelectedAndroidRelease,
   getSignedGitHubAssetUrl,
 } from "@/features/releases/services/github-android-release";
+import { getSelectedAndroidReleaseWithFallback } from "@/features/releases/services/android-release-cache";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET() {
   try {
-    const release = await getSelectedAndroidRelease();
+    const release = await getSelectedAndroidReleaseWithFallback();
     const tag = release?.tag_name?.trim();
     const aab = findAabAsset(release);
 

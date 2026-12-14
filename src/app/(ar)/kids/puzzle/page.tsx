@@ -4,7 +4,8 @@ import { useState, useCallback } from 'react';
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { useLanguage } from "@/components/layout/language-provider";
 
 type Puzzle = {
   id: string;
@@ -68,6 +69,8 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export default function PuzzlePage() {
+  const { isEnglish } = useLanguage();
+  const t = (ar: string, en: string) => (isEnglish ? en : ar);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [pieces, setPieces] = useState<string[]>(() => shuffle(PUZZLES[0].pieces));
   const [selected, setSelected] = useState<string[]>([]);
@@ -117,18 +120,18 @@ export default function PuzzlePage() {
     <Container className="py-12 space-y-8 max-w-2xl">
       <div className="flex items-center gap-4">
         <Link href="/kids" className="text-brand-gold/60 hover:text-brand-gold text-sm transition-colors">
-          قسم الأطفال
+          {t("قسم الأطفال", "ZIKR Kids")}
         </Link>
         <span className="text-brand-gold/30">/</span>
-        <span className="text-brand-cream/60 text-sm">لعبة الترتيب</span>
+        <span className="text-brand-cream/60 text-sm">{t("لعبة الترتيب", "An ordering game")}</span>
       </div>
 
       <div className="text-center space-y-2">
-        <h1 className="text-3xl font-bold text-brand-gold">لعبة الترتيب الإسلامية</h1>
-        <p className="text-brand-cream/60">رتّب العناصر بالترتيب الصحيح</p>
+        <h1 className="text-3xl font-bold text-brand-gold">{t("لعبة الترتيب الإسلامية", "The Islamic ordering game")}</h1>
+        <p className="text-brand-cream/60">{t("رتّب العناصر بالترتيب الصحيح", "Put the pieces in the right order")}</p>
         <div className="flex items-center justify-center gap-4">
           <span className="text-brand-gold font-bold text-lg">{score} / {PUZZLES.length}</span>
-          <span className="text-brand-cream/40 text-sm">نقاط</span>
+          <span className="text-brand-cream/40 text-sm">{t("نقاط", "points")}</span>
         </div>
       </div>
 
@@ -157,7 +160,7 @@ export default function PuzzlePage() {
 
         {/* Answer slots */}
         <div className="space-y-2">
-          <p className="text-xs text-brand-cream/40 uppercase tracking-wider">ترتيبك</p>
+          <p className="text-xs text-brand-cream/40 uppercase tracking-wider">{t("ترتيبك", "Your order")}</p>
           <div className="space-y-2 min-h-[120px]">
             {puzzle.answer.map((_, slotIndex) => {
               const filled = selected[slotIndex];
@@ -192,13 +195,13 @@ export default function PuzzlePage() {
                   {filled ? (
                     <span className="flex-1 text-brand-cream font-medium">{filled}</span>
                   ) : (
-                    <span className="flex-1 text-brand-cream/20 text-sm">اضغط على قطعة أو اسحبها هنا</span>
+                    <span className="flex-1 text-brand-cream/20 text-sm">{t("اضغط على قطعة أو اسحبها هنا", "Tap a piece, or drag it here")}</span>
                   )}
                   {filled && result === 'idle' && (
                     <button
                       onClick={() => removePiece(slotIndex)}
                       className="text-brand-cream/30 hover:text-brand-cream/60 text-xs transition-colors"
-                      aria-label="إزالة"
+                      aria-label={t("إزالة", "Remove")}
                     >
                       x
                     </button>
@@ -211,7 +214,7 @@ export default function PuzzlePage() {
 
         {/* Available pieces */}
         <div className="space-y-2">
-          <p className="text-xs text-brand-cream/40 uppercase tracking-wider">القطع المتاحة</p>
+          <p className="text-xs text-brand-cream/40 uppercase tracking-wider">{t("القطع المتاحة", "Available pieces")}</p>
           <div className="flex flex-wrap gap-2">
             {pieces
               .filter((p) => !selected.includes(p))
@@ -238,11 +241,11 @@ export default function PuzzlePage() {
               : 'bg-red-900/20 border border-red-500/30'
           }`}>
             <p className={`text-xl font-bold ${result === 'correct' ? 'text-emerald-400' : 'text-red-400'}`}>
-              {result === 'correct' ? 'ممتاز! أجبت بشكل صحيح' : 'حاول مرة أخرى'}
+              {result === 'correct' ? t('ممتاز! أجبت بشكل صحيح', 'Well done, that is the right order') : t('حاول مرة أخرى', 'Try again')}
             </p>
             {result === 'wrong' && (
               <div className="text-sm text-brand-cream/60 space-y-1">
-                <p>الترتيب الصحيح:</p>
+                <p>{t("الترتيب الصحيح:", "The right order:")}</p>
                 <p className="text-brand-cream">{puzzle.answer.join(' — ')}</p>
               </div>
             )}
@@ -252,7 +255,7 @@ export default function PuzzlePage() {
         {/* Hint */}
         {showHint && result === 'idle' && (
           <div className="rounded-xl bg-amber-900/20 border border-amber-500/30 px-4 py-3 text-sm text-amber-300">
-            تلميح: {puzzle.hint}
+            {t("تلميح: ", "Hint: ")}{puzzle.hint}
           </div>
         )}
 
@@ -260,12 +263,12 @@ export default function PuzzlePage() {
         <div className="flex gap-2 flex-wrap">
           {result === 'idle' && (
             <Button variant="ghost" onClick={() => setShowHint((v) => !v)} className="text-sm">
-              {showHint ? 'إخفاء التلميح' : 'تلميح'}
+              {showHint ? t('إخفاء التلميح', 'Hide the hint') : t('تلميح', 'Hint')}
             </Button>
           )}
           {result !== 'idle' && (
             <Button variant="secondary" onClick={retry}>
-              إعادة المحاولة
+              {t("إعادة المحاولة", "Try again")}
             </Button>
           )}
           {result === 'correct' && !isCompleted && (

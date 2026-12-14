@@ -1,3 +1,8 @@
+import {
+  parseVideoCompositionOverrides,
+  type VideoCompositionOverrides,
+} from "./video-composition";
+
 export const VIDEO_TEMPLATE_ASSETS = [
   "calm",
   "dawn",
@@ -54,7 +59,7 @@ export const VIDEO_TEMPLATE_ASSETS = [
 
 export type VideoTemplateAsset = (typeof VIDEO_TEMPLATE_ASSETS)[number];
 export type VideoTemplateAudience = "general" | "kids";
-export type VideoTemplateFontPreset = "auto" | "naskh" | "sans";
+export type VideoTemplateFontPreset = "auto" | "naskh" | "sans" | "uthmani";
 export type VideoTemplatePalette = "template" | "gold" | "emerald" | "monochrome";
 export type VideoTemplateSafeArea = "standard" | "wide";
 export type VideoTemplateCaptionStyle = "classic" | "minimal" | "boxed";
@@ -71,6 +76,11 @@ export type VideoTemplateConfig = {
   captionStyle: VideoTemplateCaptionStyle;
   sourceCardStyle: VideoTemplateSourceCardStyle;
   audioPolicy: VideoTemplateAudioPolicy;
+  /**
+   * ضبط الشكل: the look numbers this template draws with, as a base for every
+   * category plus per-category overrides. Absent means the renderer preset.
+   */
+  composition?: VideoCompositionOverrides;
 };
 
 const GENERAL_ASSETS = new Set<VideoTemplateAsset>([
@@ -152,12 +162,20 @@ export function parseVideoTemplateConfig(value: unknown): VideoTemplateConfig | 
   const sourceCardStyle = candidate.sourceCardStyle ?? DEFAULT_TEMPLATE_OPTIONS.sourceCardStyle;
   const audioPolicy = candidate.audioPolicy ?? DEFAULT_TEMPLATE_OPTIONS.audioPolicy;
 
-  if (fontPreset !== "auto" && fontPreset !== "naskh" && fontPreset !== "sans") return null;
+  if (fontPreset !== "auto" && fontPreset !== "naskh" && fontPreset !== "sans" && fontPreset !== "uthmani") return null;
   if (palette !== "template" && palette !== "gold" && palette !== "emerald" && palette !== "monochrome") return null;
   if (safeArea !== "standard" && safeArea !== "wide") return null;
   if (captionStyle !== "classic" && captionStyle !== "minimal" && captionStyle !== "boxed") return null;
   if (sourceCardStyle !== "standard" && sourceCardStyle !== "compact") return null;
   if (audioPolicy !== "allow-tts" && audioPolicy !== "verified-audio-only") return null;
+
+  // A composition block that is present but unreadable fails the whole template:
+  // silently rendering with a half-applied look is worse than rejecting the version.
+  const composition =
+    candidate.composition === undefined
+      ? undefined
+      : parseVideoCompositionOverrides(candidate.composition) ?? null;
+  if (candidate.composition !== undefined && !composition) return null;
 
   return {
     assetKey: candidate.assetKey as VideoTemplateAsset,
@@ -169,6 +187,7 @@ export function parseVideoTemplateConfig(value: unknown): VideoTemplateConfig | 
     captionStyle,
     sourceCardStyle,
     audioPolicy,
+    ...(composition ? { composition } : {}),
   };
 }
 

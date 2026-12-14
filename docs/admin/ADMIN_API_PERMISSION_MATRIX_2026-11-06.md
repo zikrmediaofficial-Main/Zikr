@@ -5,6 +5,8 @@
 | الطريقة | المسار | الصلاحية الخادمية |
 |---|---|---|
 | GET | `/api/admin/analytics` | `analytics.read` |
+| GET | `/api/admin/analytics/ga4/connect` | `analytics.read` |
+| GET | `/api/admin/analytics/ga4/callback` | `analytics.read` |
 | POST | `/api/admin/cloudinary/image` | `media.manage` |
 | GET | `/api/admin/cloudinary/image` | رفض صريح 405 دون صلاحية أو أثر جانبي |
 | GET | `/api/admin/content` | `content.manage` |
@@ -13,6 +15,7 @@
 | PATCH | `/api/admin/media` | `media.manage` |
 | GET | `/api/admin/overview` | `dashboard.view` |
 | POST | `/api/admin/page-view` | `admin.access` — records the current admin route after removing query strings and fragments; it is write-only telemetry, not analytics data access |
+| POST | `/api/admin/secrets/export` | `settings.manage` — ينزّل نسخة نصية من كل المفاتيح؛ يشترط تأكيد الهوية بكلمة المرور أو تسجيل دخول خلال خمس دقائق قبل كل تصدير، ولا يُخزَّن الملف على الخادم |
 | GET | `/api/admin/sections` | `sections.manage` |
 | POST | `/api/admin/sections` | `sections.manage` |
 | GET | `/api/admin/site-audio` | `audio.manage` |
@@ -37,8 +40,17 @@
 | PATCH | `/api/admin/video-generation` | `video.manage`; `kids.manage` for Kids approval only; `security.manage` for the owner-only manual override — external publish retry returns HTTP 410 |
 | GET | `/api/admin/video-generation/prophet-candidates` | `video.manage` |
 | GET | `/api/admin/video-generation/sources` | `video.manage`; `kids.manage` for Kids sources |
+| GET | `/api/admin/social/tiktok/connect` | `social.publish` MFA step-up — publishing-capable OAuth |
 | GET | `/api/admin/social/youtube/connect` | `social.manage` + `social.publish` MFA step-up — publishing-capable OAuth |
 | GET | `/api/admin/social/youtube/callback` | `social.manage`, `social.publish` (MFA step-up) — validates upload/read scopes and stores the publishing refresh token |
+| GET | `/api/admin/video/audio-defaults` | `video.manage` |
+| POST | `/api/admin/video/audio-defaults` | `video.manage` |
+| GET | `/api/admin/video/automation-defaults` | `video.manage` |
+| POST | `/api/admin/video/automation-defaults` | `video.manage` |
+| GET | `/api/admin/video/look-defaults` | `video.manage` |
+| POST | `/api/admin/video/look-defaults` | `video.manage` |
+| GET | `/api/admin/video/publish-defaults` | `video.manage` |
+| POST | `/api/admin/video/publish-defaults` | `video.manage` |
 | GET | `/api/admin/video/templates` | `video.manage`; `kids.manage` for Kids templates/previews |
 | POST | `/api/admin/video/templates` | `video.manage`, `kids.manage` (Kids templates only) |
 | POST | `/api/admin/videos/[id]/retry` | `video.manage`; `kids.manage` for Kids audience only |

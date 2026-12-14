@@ -97,6 +97,36 @@ export function isHookFramePosterEnabled(env: Record<string, string | undefined>
 }
 
 /**
+ * Crop a poster for a 16:9 card.
+ *
+ * The generated frames are 1080x1920 portrait, so a 16:9 box that simply centres
+ * one shows the middle 31% of it and cuts the hook line and the corner mark off
+ * the top. Measured on the live shelf at 287x160, asking Cloudinary for a 16:9
+ * fill from the top keeps the headline line and the mark on all four posters,
+ * where the centred crop leaves fragments of them. Costs one transformation
+ * component in the URL: no re-render, no upload.
+ */
+export const POSTER_CARD_CROP = "c_fill,ar_16:9,g_north";
+
+/**
+ * Move a stored Cloudinary first-frame poster to the hook frame.
+ *
+ * Every generated video fades in from black, so the frame Cloudinary serves for
+ * so_0 is a black rectangle: measured on the four videos the home shelf shows
+ * today, so_0 has a mean luminance of 0.0 to 0.1 against 27.8 to 52.6 at 1.6s.
+ * The stored thumbnail_url already points at so_0, so the shelf can be fixed
+ * without re-rendering or re-uploading anything: same asset, a different second.
+ */
+export function hookFramePoster(posterUrl: string | null | undefined): string | null {
+  if (typeof posterUrl !== "string" || !posterUrl.trim()) return null;
+  if (!posterUrl.includes("/video/upload/so_0/")) return posterUrl;
+  return posterUrl.replace(
+    "/video/upload/so_0/",
+    "/video/upload/so_" + HOOK_FRAME_POSTER_SECONDS + "," + POSTER_CARD_CROP + "/",
+  );
+}
+
+/**
  * Poster for a rendered video. Default is the first frame (so_0), which sits
  * inside the fade-in and is usually dark. With VIDEO_THUMBNAIL_HOOK_FRAME_ENABLED
  * it uses the frame at 1.6s, after the fade-in and while the opening hook line is

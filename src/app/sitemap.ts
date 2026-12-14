@@ -79,9 +79,7 @@ function withEnglishAlternates(routes: MetadataRoute.Sitemap): MetadataRoute.Sit
 }
 
 export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
   const staticRoutes: MetadataRoute.Sitemap = siteConfigRoutes().map(appRoute => route(appRoute.path === "/" ? "" : appRoute.path, {
-    lastModified: now,
     changeFrequency: appRoute.sitemap.changeFrequency,
     priority: appRoute.sitemap.priority,
   }));
@@ -108,39 +106,48 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     // left out of the sitemap for now so a first crawl does not read the site as a mass
     // of near-duplicate detail URLs; they stay reachable from the surah pages and their
     // own canonical metadata.
-    const HADITH_DETAIL_LIMIT = 5000;
+    // The REST layer caps every response at 1,000 rows, so this window is 1,000
+    // regardless of the number asked for; the constant records what actually
+    // arrives. Ordering by id is what makes the window stable: it is the primary
+    // key, so the same thousand rows come back on every fetch and the query stays
+    // on the index. Ordering by hadith_number instead is both slow (a sort over
+    // 36,370 published rows) and unstable, because that number repeats across
+    // books and the ties break differently on each request.
+    const HADITH_DETAIL_LIMIT = 1000;
     const hadithDetailRows = await supabaseServerAnonRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
-      `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&limit=${HADITH_DETAIL_LIMIT}`,
+      `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&order=id.asc&limit=${HADITH_DETAIL_LIMIT}`,
     ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
 
     const dynamicRoutes: MetadataRoute.Sitemap = [
-      ...surahs.map((surah: Surah) => route(surahHref(surah.number), { lastModified: now, changeFrequency: "monthly", priority: 0.8 })),
-      ...scholars.map((scholar: Scholar) => route(`/scholars/${scholar.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...hadithBooks.map((book: HadithBook) => route(`/hadith/${book.slug ?? book.id}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
+      ...surahs.map((surah: Surah) => route(surahHref(surah.number), { changeFrequency: "monthly", priority: 0.8 })),
+      ...scholars.map((scholar: Scholar) => route(`/scholars/${scholar.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...hadithBooks.map((book: HadithBook) => route(`/hadith/${book.slug ?? book.id}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...hadithDetailRows
         .filter((row) => row.hadith_books?.slug && row.hadith_number)
-        .map((row) => route(`/hadith/${row.hadith_books!.slug}/${row.hadith_number}`, { lastModified: now, changeFrequency: "yearly", priority: 0.6 })),
-      ...stories.filter((story: Story) => (story.content?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS).map((story: Story) => route(`/stories/${story.slug}`, { lastModified: now, changeFrequency: "weekly", priority: 0.7 })),
+        .map((row) => route(`/hadith/${row.hadith_books!.slug}/${row.hadith_number}`, { changeFrequency: "yearly", priority: 0.6 })),
+      ...stories.filter((story: Story) => (story.content?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS).map((story: Story) => route(`/stories/${story.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...articles
         .filter(article => (article.content?.trim().length ?? 0) >= MIN_INDEXABLE_EDITORIAL_CHARS)
-        .map(article => route(`/articles/${article.slug}`, { lastModified: now, changeFrequency: "weekly", priority: 0.7 })),
-      ...prophets.map((prophet: Prophet) => route(`/prophets/${prophet.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...duas.filter((dua: Dua) => (dua.textAr?.trim().length ?? 0) >= 80 && !DUA_CANONICAL_SLUG[dua.slug]).map((dua: Dua) => route(`/dua/${dua.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...battles.map((battle: SlugRow) => route(`/battles/${battle.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...companions.map((companion: SlugRow) => route(`/companions/${companion.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...conquests.map((conquest: SlugRow) => route(`/conquests/${conquest.slug}`, { lastModified: now, changeFrequency: "monthly", priority: 0.7 })),
-      ...(competitions.length > 0 ? [route("/competitions", { lastModified: now, changeFrequency: "weekly", priority: 0.6 })] : []),
+        .map(article => route(`/library/${article.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
+      ...prophets.map((prophet: Prophet) => route(`/prophets/${prophet.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...duas.filter((dua: Dua) => (dua.textAr?.trim().length ?? 0) >= 80 && !DUA_CANONICAL_SLUG[dua.slug]).map((dua: Dua) => route(`/dua/${dua.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...battles.map((battle: SlugRow) => route(`/battles/${battle.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...companions.map((companion: SlugRow) => route(`/companions/${companion.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...conquests.map((conquest: SlugRow) => route(`/battles/${conquest.slug}`, { changeFrequency: "monthly", priority: 0.7 })),
+      ...(competitions.length > 0 ? [route("/competitions", { changeFrequency: "weekly", priority: 0.6 })] : []),
       ...publicContent
-        .filter((item) => (item.body_ar?.trim().length ?? 0) >= 600)
-        .map((item) => route(`/content/${item.slug}`, {
-          lastModified: item.published_at ? new Date(item.published_at) : now,
+        // Scheduled content is not published yet, and a lastmod in the future is
+        // invalid: a crawler that sees one discards lastmod for the whole document.
+        .filter((item) => (item.body_ar?.trim().length ?? 0) >= 600 && (!item.published_at || new Date(item.published_at) <= new Date()))
+        .map((item) => route(`/library/knowledge/${item.slug}`, {
+          ...(item.published_at ? { lastModified: new Date(item.published_at) } : {}),
           changeFrequency: "monthly",
           priority: 0.6,
         })),
       ...kidsContentItems
         .filter((item) => item.type === "story" && item.metadata?.age_appropriate === true &&
           (item.content_ar?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS)
-        .map((item) => route(`/kids/${item.slug}`, { lastModified: now, changeFrequency: "weekly", priority: 0.65 })),
+        .map((item) => route(`/kids/${item.slug}`, { changeFrequency: "weekly", priority: 0.65 })),
     ];
 
     const safeEntries = filterIndexableSitemapRoutes(

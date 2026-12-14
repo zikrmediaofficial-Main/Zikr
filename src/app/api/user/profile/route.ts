@@ -6,6 +6,8 @@ import { requireSupabaseAuth } from '@/lib/supabase/guard';
 import { NextRequest, NextResponse } from 'next/server';
 import { readBoundedJsonBody } from '@/lib/request/bounded-json-body';
 
+export const dynamic = "force-dynamic";
+
 function getUserMetadataValue(
   metadata: Record<string, unknown>,
   ...keys: string[]

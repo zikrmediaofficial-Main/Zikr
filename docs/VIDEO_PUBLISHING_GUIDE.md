@@ -117,7 +117,7 @@ Keep these values in Vercel Project → Settings → Environment Variables (Prod
 - Core: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 - Facebook OAuth: `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_GRAPH_API_VERSION=v26.0`. Set `FACEBOOK_PAGE_ID` when the connected Meta account manages more than one Page; it selects the intended Page.
 - YouTube: `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL_ID`.
-- Public app URLs: `NEXT_PUBLIC_SITE_URL=https://zikrmediaofficial.vercel.app`, `AUTH_CALLBACK_URL=https://zikrmediaofficial.vercel.app/auth/callback`, and the canonical `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- Public app URLs: `NEXT_PUBLIC_SITE_URL=https://zikrmediaofficial.dpdns.org`, `AUTH_CALLBACK_URL=https://zikrmediaofficial.dpdns.org/auth/callback`, and the canonical `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 
 Never prefix an app secret, service-role key, OAuth refresh token, or Page access token with `NEXT_PUBLIC_`.
 
@@ -150,7 +150,7 @@ Do **not** paste Meta App Secret, Google OAuth Client Secret, YouTube refresh to
 
 The Facebook callback must be registered in Meta Developers as:
 
-`https://zikrmediaofficial.vercel.app/api/admin/social/facebook/callback`
+`https://zikrmediaofficial.dpdns.org/api/admin/social/facebook/callback`
 
 After deploying, sign in with a ZIKR administrator, open `/admin/social`, and connect the intended Facebook Page and YouTube channel once. Grant the requested publishing/read scopes. If the Meta account manages multiple Pages, set `FACEBOOK_PAGE_ID` in Vercel before connecting so the callback cannot select the wrong Page. Do not manually copy access tokens into the database.
 
@@ -167,13 +167,15 @@ The live Supabase project has the private `video_likes` table and the `video_lik
 
 The production Google OAuth web client currently backs both the ZIKR Google sign-in configuration and the YouTube publishing connection. Its **Authorized redirect URIs** must contain both exact values:
 
-- YouTube publishing callback: `https://zikrmediaofficial.vercel.app/api/admin/social/youtube/callback`
+- YouTube publishing callback: `https://zikrmediaofficial.dpdns.org/api/admin/social/youtube/callback`
 - Supabase Google provider callback: `https://zqtssvlvmkzeeyqghqfk.supabase.co/auth/v1/callback`
 
 Do not substitute the application's post-login `/auth/callback` route for the Supabase provider callback. Google validates the redirect URI against the specific OAuth client ID used in the request; protocol, hostname, path, and trailing slash must match exactly. The YouTube worker uses the same `YOUTUBE_CLIENT_ID` during authorization and token exchange.
 
 Facebook Page publishing requests the least-privilege permissions required by the implemented workflow: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, and `read_insights`. The Page comment-moderation permission `pages_manage_engagement` is intentionally not requested or required for video posting. Add it only if a future, explicitly implemented comment-management feature needs it and Meta has enabled the permission for this app.
 
-## Daily volume: 4 videos a day (2026-12-01)
+## Daily volume: 50 generated a day, 4 published (2026-12-13)
 
 The owner raised the pilot cap from 2 to 4 videos a day (Telegram 44995136). The worker target (`DAILY_VIDEO_TARGET=4`, `MAX_VIDEO_DAILY_TARGET=4`) and the publish slots changed together: 11:22, 14:22, 17:52 and 20:52 Cairo time, one post per slot. Template videos publish to YouTube Shorts only: the Meta app is still in Development mode (owner, Dec 1 2026), so the worker keeps Facebook off for template renders. Layl episodes now publish automatically after QA like other videos. The editorial mix stays the stable 14-video cycle (Quran 4, Dua 4, Hadith 2, Kids 2, Adhkar 1, verified story 1). Providers stay free-only. Automated QA remains the publishing gate.
+
+**2026-12-13 update.** Generation and publishing are decoupled. The worker target is 50 a day (`DAILY_VIDEO_TARGET=50`, `MAX_VIDEO_DAILY_TARGET=50`, dated override up to 100); the publish schedule still runs four slots a day. Films made ahead of a slot wait as inventory on purpose: the backlog is what lets the feed exist. Fifty is a first number, not a target. After three nights measure films produced, storage per film and the projection to the full 114 surahs before raising it, because the render ceiling (~500 a night measured on one core) is far above the disk budget.

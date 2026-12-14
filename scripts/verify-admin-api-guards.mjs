@@ -80,6 +80,8 @@ function checkGuardedBlock({ block, label, allow405 = false }) {
 
 const CANONICAL_API_GUARDS = {
   "src/app/api/admin/analytics/route.ts GET": ["analytics.read"],
+  "src/app/api/admin/analytics/ga4/connect/route.ts GET": ["analytics.read"],
+  "src/app/api/admin/analytics/ga4/callback/route.ts GET": ["analytics.read"],
   "src/app/api/admin/cloudinary/image/route.ts POST": ["media.manage"],
   "src/app/api/admin/cloudinary/image/route.ts GET": [],
   "src/app/api/admin/content/route.ts GET": ["content.manage"],
@@ -88,6 +90,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/media/route.ts PATCH": ["media.manage"],
   "src/app/api/admin/overview/route.ts GET": ["dashboard.view"],
   "src/app/api/admin/page-view/route.ts POST": ["admin.access"],
+  "src/app/api/admin/secrets/export/route.ts POST": ["settings.manage"],
   "src/app/api/admin/sections/route.ts GET": ["sections.manage"],
   "src/app/api/admin/sections/route.ts POST": ["sections.manage"],
   "src/app/api/admin/site-audio/route.ts GET": ["audio.manage"],
@@ -102,6 +105,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/social/route.ts GET": ["social.manage"],
   "src/app/api/admin/social/route.ts POST": ["social.manage", "social.publish"],
   // Kids queue rows require the same administrator to also hold kids.manage; unknown legacy rows fail closed.
+  "src/app/api/admin/social/tiktok/connect/route.ts GET": ["social.publish"],
   "src/app/api/admin/social/written/route.ts GET": ["social.manage", "kids.manage"],
   // kids.manage is conditional: explicit Kids and auto source selection are checked before dispatch.
   "src/app/api/admin/social/written/route.ts POST": ["social.manage", "social.publish", "kids.manage"],
@@ -116,6 +120,16 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/video-generation/route.ts DELETE": ["video.delete"],
   "src/app/api/admin/video-generation/route.ts PATCH": ["video.manage", "kids.manage", "security.manage"],
   "src/app/api/admin/video-generation/sources/route.ts GET": ["video.manage", "kids.manage"],
+  // The four video default rows (look, audio, publish, automation) are operator settings
+  // for the automatic pipeline; reading and saving them is video.manage and nothing else.
+  "src/app/api/admin/video/audio-defaults/route.ts GET": ["video.manage"],
+  "src/app/api/admin/video/audio-defaults/route.ts POST": ["video.manage"],
+  "src/app/api/admin/video/automation-defaults/route.ts GET": ["video.manage"],
+  "src/app/api/admin/video/automation-defaults/route.ts POST": ["video.manage"],
+  "src/app/api/admin/video/look-defaults/route.ts GET": ["video.manage"],
+  "src/app/api/admin/video/look-defaults/route.ts POST": ["video.manage"],
+  "src/app/api/admin/video/publish-defaults/route.ts GET": ["video.manage"],
+  "src/app/api/admin/video/publish-defaults/route.ts POST": ["video.manage"],
   "src/app/api/admin/video/templates/route.ts GET": ["video.manage", "kids.manage"],
   "src/app/api/admin/video/templates/route.ts POST": ["video.manage", "kids.manage"],
   // Both guards must be present: video.manage is the unconditional step-up
@@ -169,6 +183,7 @@ const activeSocialHandlers = [
   "GET /api/admin/social/facebook/connect",
   "GET /api/admin/social",
   "POST /api/admin/social",
+  "GET /api/admin/social/tiktok/connect",
   "GET /api/admin/social/written",
   "POST /api/admin/social/written",
   "GET /api/admin/social/youtube/connect",
@@ -289,6 +304,14 @@ if (
   failures.push("Facebook auth-blocked queue release must require confirmation, a healthy connected Page, and the explicit social.publish step-up gate");
 }
 
+// A machine-only health probe answers a shared secret header instead of an admin session:
+// the deploy runner holds no cookie, and an anonymous health route would be an inventory of
+// the system for anyone who found it. Each entry must prove the token check, must answer 404
+// without it, and must not put data in the body.
+const MACHINE_ONLY_HEALTH_ROUTES = new Map([
+  ["src/app/api/admin/data-health/route.ts GET", { header: "x-zikr-health-token", env: "ADMIN_HEALTH_TOKEN" }],
+]);
+
 const routeFiles = walk(apiRoot)
   .filter((file) => file.endsWith("route.ts"))
   .sort();
@@ -343,6 +366,19 @@ for (const file of routeFiles) {
       }
     }
     const handlerKey = route + " " + match[1];
+    const machineOnly = MACHINE_ONLY_HEALTH_ROUTES.get(handlerKey);
+    if (machineOnly) {
+      if (!block.includes(machineOnly.header) || !block.includes(machineOnly.env)) {
+        failures.push(handlerKey + ": a machine-only probe must check the shared secret header " + machineOnly.header + " against " + machineOnly.env + ".");
+      }
+      if (!/status:\s*404/.test(block)) {
+        failures.push(handlerKey + ": a machine-only probe must answer 404 to a caller without the token.");
+      }
+      if (/\b(?:rows|count|ms|detail)\s*:/.test(block)) {
+        failures.push(handlerKey + ": a machine-only probe must return a boolean and a code, not data.");
+      }
+      continue;
+    }
     const expectedPermissions = CANONICAL_API_GUARDS[handlerKey];
     if (!expectedPermissions) {
       failures.push(handlerKey + ": missing canonical permission matrix entry.");
@@ -430,7 +466,9 @@ for (const entry of actionFiles) {
   }
 }
 
-const expectedHandlerCount = Object.keys(CANONICAL_API_GUARDS).length;
+// Machine-only probes are inventoried too: they carry no admin permission, but they must
+// still be known here, or a route could be added without this audit seeing it.
+const expectedHandlerCount = Object.keys(CANONICAL_API_GUARDS).length + MACHINE_ONLY_HEALTH_ROUTES.size;
 if (handlerCount !== expectedHandlerCount) {
   failures.push("canonical API permission matrix expects " + expectedHandlerCount + " handlers, discovered " + handlerCount + ".");
 }

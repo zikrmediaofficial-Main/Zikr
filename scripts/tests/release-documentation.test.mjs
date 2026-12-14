@@ -8,6 +8,12 @@ const status = readFileSync("RELEASE_STATUS.md", "utf8");
 const gradle = readFileSync("android/app/build.gradle", "utf8");
 const releaseTag = readFileSync(".release-tag", "utf8").trim();
 
+// The repository these docs and release links must name. Pointing the links at a
+// different host is how README and RELEASE_STATUS came to advertise v1.1.17 on the
+// retired organization for two releases after the project moved here.
+const REPOSITORY_URL = "https://github.com/zikrmediaofficial-Main/Zikr";
+const REPOSITORY_NAME = "zikrmediaofficial-Main/Zikr";
+
 const candidateNotesPath = "docs/releases/" + version + ".md";
 assert.ok(
   existsSync(candidateNotesPath),
@@ -57,15 +63,21 @@ assert.ok(statusVersionMatch, "RELEASE_STATUS must declare the latest published 
 assert.ok(statusVersionCodeMatch, "RELEASE_STATUS must declare the latest published Android versionCode");
 assert.ok(statusTagMatch, "RELEASE_STATUS must declare the latest published Android tag URL");
 assert.equal(publishedVersion, statusVersionMatch[1], "README and RELEASE_STATUS published versions must match");
+assert.match(publishedVersion, /^\d+\.\d+\.\d+$/, "the published release version must be a semantic version");
+const canonicalReleaseUrl = REPOSITORY_URL + "/releases/tag/v" + publishedVersion;
 assert.equal(
   publishedReleaseUrl,
-  "https://github.com/zikrmediaofficiall/Zikr/releases/tag/v" + publishedVersion,
-  "README must link to the canonical published release",
+  canonicalReleaseUrl,
+  "README must link the published release on the repository this project ships from",
+);
+assert.ok(
+  readme.includes("Repository: `" + REPOSITORY_NAME + "`"),
+  "README must name the repository its release links point at",
 );
 assert.equal(
   statusTagMatch[1],
-  "https://github.com/zikrmediaofficiall/Zikr/releases/tag/v" + publishedVersion,
-  "RELEASE_STATUS tag must match the published release version",
+  canonicalReleaseUrl,
+  "RELEASE_STATUS tag must be the published release on the repository this project ships from",
 );
 assert.ok(
   readme.includes("Android versionCode: `" + statusVersionCodeMatch[1] + "`"),

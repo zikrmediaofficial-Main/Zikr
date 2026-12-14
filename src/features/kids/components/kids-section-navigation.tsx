@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/layout/language-provider";
 import { KIDS_SECTION_LINKS } from "@/features/kids/data/navigation";

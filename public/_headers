@@ -1,0 +1,13 @@
+# Response headers for the static asset layer.
+#
+# These files ship with the default "public, max-age=0, must-revalidate", which
+# makes every request revalidate and never lets the edge hold a copy. The
+# offline content payloads are the largest thing the site serves (ayahs.json is
+# 12 MB, hadith.json is 13 MB) and they are read repeatedly by the offline
+# feature, so they get an hour of freshness plus stale-while-revalidate instead
+# of a revalidation on every request. Nothing here is immutable on purpose: the
+# path carries the schema version, not the content version, so a long max-age
+# would pin old content on a client for as long as it lived.
+
+/offline-content/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

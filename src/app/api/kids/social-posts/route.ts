@@ -7,6 +7,7 @@ import {
   type CurrentKidsStory,
   type KidsWrittenQueueRow,
 } from "@/features/social/services/written-content";
+import { isProductionDeployment } from "@/lib/deployment-environment";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function GET() {
   // Keep those environments quiet, but surface a production misconfiguration instead of
   // presenting a broken Kids feed as a legitimate empty result.
   if (!getServerEnv().SUPABASE_SERVICE_ROLE_KEY) {
-    if (process.env.VERCEL_ENV === "production") {
+    if (isProductionDeployment()) {
       return NextResponse.json(
         { error: "Kids written-post feed is not configured." },
         { status: 503, headers: { "Cache-Control": "private, no-store" } },
@@ -31,7 +32,7 @@ export async function GET() {
   try {
     const rows = requireSupabaseRows<KidsWrittenQueueRow>(
       await supabaseServerAdminRequest<unknown>(
-        "/rest/v1/social_publish_queue?content_type=eq.written_post&status=in.%28published%2Cpartial%29&published_at=not.is.null&metadata->>audience=eq.kids&select=id,content_type,content_id,title,body,target_platforms,status,published_at,metadata&order=published_at.desc&limit=60",
+        "/rest/v1/social_publish_queue?content_type=eq.written_post&status=in.%28published%2Cpartial%29&published_at=not.is.null&metadata->>audience=eq.kids&select=id,content_type,content_id,title,body,target_platforms,status,published_at,metadata&order=published_at.desc&limit=60", { timeoutMs: 5_000, retries: 0 },
       ),
       "Kids written-post queue query",
     );
@@ -51,7 +52,7 @@ export async function GET() {
     // cannot continue appearing in the public Kids feed.
     const sources = requireSupabaseRows<CurrentKidsStory>(
       await supabaseServerAdminRequest<unknown>(
-        "/rest/v1/kids_content?id=in.(" + candidateIds.join(",") + ")&type=eq.story&published=eq.true&is_active=eq.true&metadata->>age_appropriate=eq.true&select=id,slug,title_ar,age_group,type,published,is_active,metadata",
+        "/rest/v1/kids_content?id=in.(" + candidateIds.join(",") + ")&type=eq.story&published=eq.true&is_active=eq.true&metadata->>age_appropriate=eq.true&select=id,slug,title_ar,title_en,content_en,age_group,type,published,is_active,metadata", { timeoutMs: 5_000, retries: 0 },
       ),
       "Kids story visibility query",
     );

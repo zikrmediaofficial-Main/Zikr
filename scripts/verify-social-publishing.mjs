@@ -84,7 +84,7 @@ if (!writtenPage.includes('requireAdminPermission("social.manage")') ||
     !writtenPage.includes("WrittenStudioClient")) {
   failures.push("written Facebook posts studio must render directly and require social.manage");
 }
-if (!navigation.includes('key: "media-audio"') || !navigation.includes('href: "/admin/social"')) {
+if (!navigation.includes('key: "publishing"') || !navigation.includes('href: "/admin/social"')) {
   failures.push("permission-gated social publishing center must be present in admin navigation");
 }
 if (!runner.includes("processSocialPublishQueue") ||
@@ -362,13 +362,18 @@ if (!socialPublishingService.includes("shouldRetryPublishedVideoCleanup(item.met
     !cleanupPolicy.includes("metadata.videoCleanupPending === true")) {
   failures.push("published-video cleanup must skip rows already deferred and retry only missing or explicitly pending cleanup metadata");
 }
+// A generator finishing is a reason to publish: there is a new item. The Quality Gate used to
+// be in this list as a fallback for scheduled ticks dropped during a merge train, and measured on
+// 2026-12-13 it started 389 publisher runs and cost 249 minutes in three days, one run per merge
+// for a queue that holds one row at a time. Dropped ticks are the scheduler watchdog's job. So the
+// guard keeps the generators required, forbids the gate, and says why, instead of being deleted.
 if (!socialWorkflow.includes("workflow_run:") ||
     !socialWorkflow.includes('"ZIKR Autonomous AI Video Worker"') ||
     !socialWorkflow.includes('"ZIKR Internal Site Content Generator"') ||
-    !socialWorkflow.includes('"ZIKR Quality Gate"') ||
+    socialWorkflow.includes('"ZIKR Quality Gate"') ||
     !socialWorkflow.includes("github.event.workflow_run.conclusion == 'success'") ||
     !socialWorkflow.includes("workflow_dispatch:")) {
-  failures.push("social publisher must run after successful video or written-content generation and support explicit manual dispatch");
+  failures.push("social publisher must run after successful video or written-content generation, must not run once per finished Quality Gate (389 runs and 249 minutes in three days; a gate finishing is not a reason to publish), and must support explicit manual dispatch");
 }
 if (!socialWorkflow.includes("\n  schedule:") ||
     !socialWorkflow.includes('cron: "7,22,37,52 * * * *"') ||
@@ -415,14 +420,24 @@ for (const requiredCredentialFilter of [
     failures.push("social workflow readiness must require non-empty stored provider tokens and the YouTube channel ID without selecting token values: " + requiredCredentialFilter);
   }
 }
-for (const deleteCapableScope of [
+// The owner asked for control over what has been published, so youtube.force-ssl
+// is now part of the consent: it is the narrowest scope that allows videos.delete.
+// The two broader channel scopes stay refused, in the credential validator, in
+// the workflow readiness check and in the callback.
+for (const overbroadScope of [
   "https://www.googleapis.com/auth/youtube",
-  "https://www.googleapis.com/auth/youtube.force-ssl",
   "https://www.googleapis.com/auth/youtubepartner",
 ]) {
-  if (!youtubeCredentials.includes(deleteCapableScope) || !socialWorkflow.includes(deleteCapableScope)) {
-    failures.push("YouTube credential validation and workflow readiness must reject every delete-capable OAuth scope");
+  if (!youtubeCredentials.includes(overbroadScope) || !socialWorkflow.includes(overbroadScope)) {
+    failures.push("YouTube credential validation and workflow readiness must reject the over-broad channel OAuth scopes");
   }
+}
+if (!youtubeConnect.includes("https://www.googleapis.com/auth/youtube.force-ssl")) {
+  failures.push("YouTube consent must request youtube.force-ssl, otherwise the panel's delete control can never work");
+}
+if (!youtubeCredentials.includes('YOUTUBE_DELETE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"') ||
+    !youtubeCredentials.includes("hasYouTubeDeleteScope")) {
+  failures.push("the YouTube credential reader must name youtube.force-ssl as the delete scope it accepts");
 }
 if (!youtubeCredentials.includes("getYouTubeUploadRefreshToken") ||
     !youtubeCredentials.includes("https://www.googleapis.com/auth/youtube.upload") ||
@@ -523,17 +538,20 @@ if (!videoAutomation.includes("https://www.googleapis.com/upload/youtube/v3/vide
 }
 if (!(adminClient.includes("إعادة تفويض YouTube للرفع والتحليلات") ||
       adminClient.includes("ربط YouTube لقراءة القناة والإحصاءات")) ||
-    !adminClient.includes("لا نطلب صلاحية الحذف") ||
+    !adminClient.includes("صلاحية الحذف (youtube.force-ssl) مطلوبة صراحةً") ||
     adminClient.includes("scheduleMinutes")) {
-  failures.push("social center must describe YouTube authorization and the event-driven automated-QA publisher accurately");
+  failures.push("social center must describe YouTube authorization, including the delete scope it now asks for, and the event-driven automated-QA publisher accurately");
 }
-if (!adminClient.includes('const REMOTE_DELETE_PLATFORMS = new Set<string>(["facebook", "facebook_reels"])') ||
-    !adminClient.includes("REMOTE_DELETE_PLATFORMS.has(platform)") ||
-    !adminClient.includes('deletePublished(selectedPublished, [...REMOTE_DELETE_PLATFORMS])') ||
-    !adminClient.includes("لم يتم إرسال طلب حذف إلى YouTube") ||
-    !environmentVariablesDoc.includes("YouTube remote deletion is not supported by the current integration") ||
-    !socialOperationsDoc.includes("YouTube remote deletion: **disabled in the current integration**")) {
-  failures.push("YouTube remote deletion must remain disabled in the UI while the least-privilege OAuth policy excludes delete scopes");
+// YouTube deletion is offered only when the stored grant proves the delete scope,
+// and never as a bulk delete of published posts: one post, one confirmation.
+if (!adminClient.includes("youtubeDeleteReady") ||
+    !adminClient.includes("remoteDeletePlatforms") ||
+    adminClient.includes("deletePublished(selectedPublished")) {
+  failures.push("the UI must gate YouTube deletion on the stored grant (youtubeDeleteReady) and must not bulk-delete published posts");
+}
+if (!environmentVariablesDoc.includes("youtube.force-ssl") ||
+    !socialOperationsDoc.includes("youtube.force-ssl")) {
+  failures.push("the environment and operations docs must state that YouTube deletion requires the youtube.force-ssl consent");
 }
 if (adminClient.includes("اعتمد الفيديو أولًا") ||
     !adminClient.includes("فحوص الجودة الآلية غير مكتملة") ||

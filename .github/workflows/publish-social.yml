@@ -14,12 +14,13 @@ on:
     - cron: "7,22,37,52 * * * *"
     - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
   workflow_run:
-    # The Quality Gate is the fallback trigger: GitHub drops scheduled events
-    # while a burst of CI runs is in flight (2026-12-02: the 02:52 and 03:07
-    # ticks never fired during the merge train, and two due queue rows sat
-    # untouched). CI finishing is exactly when the scheduler goes quiet, so the
-    # publisher drains one bounded item per completed gate run instead.
-    workflows: ["ZIKR Autonomous AI Video Worker", "ZIKR Internal Site Content Generator", "ZIKR Quality Gate", "ZIKR Finalization Controlled Release"]
+    # The Quality Gate used to be in this list, as a fallback for scheduled events dropped
+    # during a merge train. Measured on 2026-12-13 it started 389 publisher runs and cost 249
+    # minutes in three days, and it made the publisher run once per merge for a queue that
+    # holds one row at a time. A generator finishing is a real reason to publish: there is a
+    # new item. A gate finishing is not. Dropped ticks are the scheduler watchdog's job, and it
+    # now covers them inside fifteen minutes.
+    workflows: ["ZIKR Autonomous AI Video Worker", "ZIKR Internal Site Content Generator", "ZIKR Finalization Controlled Release"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -56,7 +57,7 @@ jobs:
     env:
       SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
-      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.vercel.app
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       BACKGROUND_JOB_TARGET: "social"
       SOCIAL_PUBLISH_ENABLED: "true"
       SOCIAL_SYNC_INSIGHTS: "false"
@@ -174,14 +175,15 @@ jobs:
                 "https://www.googleapis.com/auth/youtube.readonly",
                 "https://www.googleapis.com/auth/yt-analytics.readonly"
               ];
-              const deleteCapable = [
+              // youtube.force-ssl is the delete scope the owner approved; the
+              // two broader channel scopes stay refused.
+              const overbroad = [
                 "https://www.googleapis.com/auth/youtube",
-                "https://www.googleapis.com/auth/youtube.force-ssl",
                 "https://www.googleapis.com/auth/youtubepartner"
               ];
               process.stdout.write(String(
                 channelReady && required.every(scope => scopes.includes(scope)) &&
-                !scopes.some(scope => deleteCapable.includes(scope))
+                !scopes.some(scope => overbroad.includes(scope))
               ));
             ' "$youtube_json")"; then
               echo "::warning::YouTube credential response could not be evaluated; disabling only YouTube publishing for this run." >&2

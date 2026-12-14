@@ -2,7 +2,7 @@
 
 Native Android OAuth starts at the canonical HTTPS application callback:
 
-`https://zikrmediaofficial.vercel.app/auth/callback?native=1`
+`https://zikrmediaofficial.dpdns.org/auth/callback?native=1`
 
 Supabase/Google completes the OAuth flow through the provider callback, and the application callback route forwards the authorization code and `sb_flow_id` to the registered application deep link:
 
@@ -14,4 +14,4 @@ This two-step bridge is intentional: Google/Supabase start from a canonical HTTP
 
 The production web callback remains:
 
-`https://zikrmediaofficial.vercel.app/auth/callback`
+`https://zikrmediaofficial.dpdns.org/auth/callback`

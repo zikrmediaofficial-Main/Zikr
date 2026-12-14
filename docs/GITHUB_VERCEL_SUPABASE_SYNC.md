@@ -1,21 +1,21 @@
 # GitHub + Vercel + Supabase Sync Guide
 
-This document describes the current integration between the canonical GitHub repository, the linked Vercel project, and Supabase.
+This document describes the integration between the canonical GitHub repository and Supabase. Its Vercel half is historical: the Vercel project was deleted on 2026-12-09 and production now runs on Cloudflare Workers (`zikr` for the public site, `zikr-admin` for `/admin*` and `/api/admin*`) at `https://zikrmediaofficial.dpdns.org`. Read the Vercel steps below as background, not as instructions to follow; the origin values have been updated to the live host because a reader who copies a dead host gets a redirect that never arrives.
 
 ## Architecture
 
 ```
 GitHub: zikrcontact-del/Zikr
         |
-        +--> Vercel project: zikr
+        +--> Cloudflare Workers: zikr (public) and zikr-admin (/admin*, /api/admin*)
         |      |
-        |      +--> Next.js build: pnpm install --frozen-lockfile
-        |      +--> Production build: pnpm build
-        |      +--> Canonical public origin: https://zikrmediaofficial.vercel.app
+        |      +--> OpenNext build: pnpm install --frozen-lockfile, then pnpm build
+        |      +--> Deploy: .github/workflows/deploy-cloudflare.yml
+        |      +--> Canonical public origin: https://zikrmediaofficial.dpdns.org
         |
         +--> GitHub Actions
         |      +--> PR/main quality gate
-        |      +--> controlled Vercel release + smoke verification
+        |      +--> controlled Cloudflare release + smoke verification
         |      +--> manual video dispatch
         |
         +--> CircleCI
@@ -31,7 +31,7 @@ GitHub: zikrcontact-del/Zikr
                +--> pg_cron prayer scheduling
 
 Mobile:
-  Capacitor Android/iOS -> https://zikrmediaofficial.vercel.app
+  Capacitor Android/iOS -> https://zikrmediaofficial.dpdns.org
 ```
 
 ## 1. GitHub and Vercel
@@ -59,8 +59,8 @@ Required application variables:
 | `NEXT_PUBLIC_SUPABASE_URL` | Public Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public Supabase key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase service-role credential |
-| `NEXT_PUBLIC_SITE_URL` | Locked canonical origin: `https://zikrmediaofficial.vercel.app` |
-| `AUTH_CALLBACK_URL` | Locked application callback: `https://zikrmediaofficial.vercel.app/auth/callback` |
+| `NEXT_PUBLIC_SITE_URL` | Locked canonical origin: `https://zikrmediaofficial.dpdns.org` |
+| `AUTH_CALLBACK_URL` | Locked application callback: `https://zikrmediaofficial.dpdns.org/auth/callback` |
 
 ## 3. Supabase
 
@@ -70,7 +70,7 @@ The canonical database schema lives only under:
 
 The current application callback is:
 
-`https://zikrmediaofficial.vercel.app/auth/callback`
+`https://zikrmediaofficial.dpdns.org/auth/callback`
 
 ## 4. Database migrations
 

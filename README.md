@@ -35,6 +35,28 @@ cp .env.example .env.local
 pnpm dev
 ```
 
+Run the generated database inventory before type-checking. `src/features/admin/omnis/db-inventory.generated.json`
+is derived and gitignored, and the type step imports it, so a fresh clone that skips this step
+type-checks against a missing module and reports five errors in
+`src/app/(ar)/admin/omnis/database/page.tsx` that are not real. The quality gate runs this first,
+which is why CI is green while a clean local tree is not.
+
+```bash
+node scripts/generate-db-inventory.mjs
+```
+
+### Open the dev server at localhost, not 127.0.0.1
+
+Next blocks its own dev resources across origins, so a page loaded from
+`http://127.0.0.1:3000` serves its server HTML but never hydrates: the nav
+renders, client components stay empty, and a page that waits on data sits on its
+loading text indefinitely with nothing in the console. On 13 December 2026 this
+cost two separate lanes an evening of measuring a page that was working.
+
+If a page looks dead in development, check the hostname before the code. To
+allow another host deliberately, add it to `allowedDevOrigins` in
+`next.config.ts` and restart the server.
+
 Useful verification commands:
 
 ```bash
@@ -86,16 +108,16 @@ The project uses Supabase RLS, server-side service-role boundaries, protected OA
 
 ## Release process
 
-Current published Android release: [`v1.1.17`](https://github.com/zikrmediaofficiall/Zikr/releases/tag/v1.1.17).
+Current published Android release: [`v1.1.23`](https://github.com/zikrmediaofficial-Main/Zikr/releases/tag/v1.1.23).
 
-- Application version: `1.1.17`
-- Android versionCode: `71`
+- Application version: `1.1.23`
+- Android versionCode: `77`
 - Application ID: `com.zikr.app`
 - Compile / target SDK: `36`
-- Canonical tag: `v1.1.17`
-- Tag target commit: [`5b7eaed3a796afcab11aefdf978351f32a1b3dc1`](https://github.com/zikrmediaofficiall/Zikr/commit/5b7eaed3a796afcab11aefdf978351f32a1b3dc1)
-- Download: [Signed APK](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/app-release.apk) · [Signed AAB](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/app-release.aab) · [Checksums](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/SHA256SUMS) · [Release metadata](https://github.com/zikrmediaofficiall/Zikr/releases/download/v1.1.17/release-metadata.json)
-- Release evidence and provenance: [`docs/releases/1.1.17.md`](./docs/releases/1.1.17.md)
+- Canonical tag: `v1.1.23`
+- Tag target commit: [`c51bf6758ded700b54e7e1f21e1cab17f857cd0b`](https://github.com/zikrmediaofficial-Main/Zikr/commit/c51bf6758ded700b54e7e1f21e1cab17f857cd0b)
+- Download: [Signed APK](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.23/zikr-1.1.23.apk) · [Signed AAB](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.23/zikr-1.1.23.aab) · [Checksums](https://github.com/zikrmediaofficial-Main/Zikr/releases/download/v1.1.23/sha256sums)
+- Release evidence and provenance: [`docs/releases/1.1.23.md`](./docs/releases/1.1.23.md)
 
 Before preparing the next Android release:
 
@@ -106,12 +128,12 @@ pnpm mobile:check
 
 Production web deployment is controlled through `.github/workflows/release-finalization.yml`. Android release uses one semantic tag (`vX.Y.Z`), CircleCI for the signed build, and GitHub Actions for release-asset verification/publication.
 
-The immutable `v1.1.17` release was published on 2026-11-21. GitHub verifies its annotated tag signature (`verified=true`, `reason=valid`); the APK/AAB assets and release metadata are published with SHA-256 digests. See `RELEASE_STATUS.md` for the exact asset sizes and digests.
+`v1.1.23` was published on 2026-12-12 from this repository. The APK and AAB are signed with the identity pinned in `android/expected-signer-sha256.txt`, which the build workflow checks before it uploads anything. The `v1.1.22` Git tag itself is a lightweight, unsigned tag, and this file says so rather than implying otherwise. See `RELEASE_STATUS.md` for the exact asset sizes and digests.
 
 ## Support
 
 - Website: https://zikrmediaofficial.dpdns.org
-- Repository: `zikrmediaofficiall/Zikr`
+- Repository: `zikrmediaofficial-Main/Zikr`
 - Issues: use GitHub Issues for reproducible bugs and feature requests
 
 ## License

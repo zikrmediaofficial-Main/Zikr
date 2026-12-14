@@ -32,7 +32,12 @@ assert.match(migration3, /grant execute on function public\.search_public_conten
 
 assert.ok(search.includes("/rest/v1/rpc/search_public_content"));
 assert.ok(search.includes("searchIndexedContent"));
-assert.ok(search.includes("if (indexedResults !== null) {"));
+// The indexed branch is guarded on the RPC outcome rather than on the mapped rows: the flag
+// that says whether the hadith cap bit rides on those rows, so the outcome carries both. This
+// anchored on the older literal and failed the pull-request gate when the shape changed, which
+// is the test doing its job: the anchor is the shape, and the shape moved on purpose.
+assert.ok(search.includes("if (indexed !== null) {"));
+assert.ok(search.includes("const indexedResults = indexed.results;"));
 assert.ok(search.includes("getBundledLongformArticles"));
 assert.ok(search.includes('getPublicContentLibrary(1000, "ar")'));
 assert.ok(search.includes('type: "content"'));

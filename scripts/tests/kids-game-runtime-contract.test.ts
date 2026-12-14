@@ -40,6 +40,18 @@ assert.ok(shell.includes('document.addEventListener("visibilitychange"'), "retur
 assert.ok(shell.includes("sync();"), "queued results must be checked when the game shell mounts");
 assert.ok(shell.includes("retryFailedGameResults"), "the game shell must let users retry failed results");
 assert.ok(!shell.includes("controller"), "the game shell must not retain stale controller references");
-assert.ok(shell.includes("Could not store this result offline"), "storage-unavailable and full-queue states must not be mislabeled as the same cause");
+// The two states now carry two catalogue keys with different copy; the guarantee is
+// that they stay distinct, so assert both keys are used and their copy differs.
+const messagesSource = readFileSync("src/lib/i18n/messages.ts", "utf8");
+assert.ok(
+  shell.includes("game-shell.could-not-store-this-result-offline-reconn") &&
+    shell.includes("game-shell.could-not-store-this-result-offline-sign-i"),
+  "storage-unavailable and full-queue states must not be mislabeled as the same cause"
+);
+assert.ok(
+  messagesSource.includes("Reconnect before continuing") &&
+    messagesSource.includes("Sign in and sync before continuing"),
+  "the two failure states must keep distinct copy in the catalogue"
+);
 
 console.log("Kids runtime contract passed: offline dead-letter recovery and state-driven pause controls.");

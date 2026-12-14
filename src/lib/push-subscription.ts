@@ -19,6 +19,11 @@ const DEVICE_ID_KEY = "zikr_push_device_id";
 
 type PrayerPushContext = {
   enabledPrayers: Record<string, boolean>;
+  /**
+   * Minutes before each prayer to remind, when the caller wants a lead time other than "at the
+   * prayer". The tracker's opt-in asks for 15; everything else keeps the existing 0.
+   */
+  reminderOffsets?: Record<string, number>;
 };
 
 function getDeviceId(): string {
@@ -59,7 +64,7 @@ async function getPublicKey(): Promise<string | null> {
     : null;
 }
 
-async function getPrayerContext(enabledPrayers: Record<string, boolean>) {
+async function getPrayerContext(context: PrayerPushContext) {
   const location =
     loadLocalPrayerLocation() ?? (await getSavedPrayerLocation());
   if (!location) {
@@ -75,10 +80,15 @@ async function getPrayerContext(enabledPrayers: Record<string, boolean>) {
       timezone: location.timezone,
     },
     prayerReminders: Object.fromEntries(
-      ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"].map(prayer => [
-        prayer,
-        enabledPrayers[prayer] ? 0 : null,
-      ])
+      ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"].map(prayer => {
+        if (!context.enabledPrayers[prayer]) return [prayer, null];
+        const requested = Number(context.reminderOffsets?.[prayer] ?? 0);
+        const offset =
+          Number.isInteger(requested) && requested >= -60 && requested <= 60
+            ? requested
+            : 0;
+        return [prayer, offset];
+      })
     ),
   };
 }
@@ -102,7 +112,7 @@ export async function registerPrayerPushSubscription(
 
   // Validate the saved location before creating a browser subscription. A
   // missing location must not leave an unregistered PushSubscription behind.
-  const prayerContext = await getPrayerContext(context.enabledPrayers);
+  const prayerContext = await getPrayerContext(context);
   const existing = await registration.pushManager.getSubscription();
   const subscription =
     existing ??

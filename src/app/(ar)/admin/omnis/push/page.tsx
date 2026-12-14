@@ -1,8 +1,10 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
-import Link from "next/link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { audienceSizes, listCampaigns, type PushCampaign } from "@/features/notifications/services/push-campaign-store";
 import { createCampaignAction, transitionCampaignAction } from "./actions";
@@ -33,20 +35,21 @@ export default async function OmnisPushPage({ searchParams }: { searchParams: Pr
           {sizes ? ` المشتركون النشطون حاليًا: ${sizes.total} (${Object.entries(sizes.byPlatform).map(([k, v]) => `${k}: ${v}`).join("، ") || "لا توزيع"}).` : ""}
         </p>
       </header>
-      {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-100/90">{ok}</p> : null}
-      {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">{error ?? loadError}</p> : null}
-      <form action={createCampaignAction} className="space-y-2 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-        <h2 className="font-bold text-brand-gold">حملة جديدة (مسودة)</h2>
-        <input name="title" placeholder="العنوان (حتى 80)" required maxLength={80} className={input} />
-        <textarea name="body" placeholder="النص (حتى 240)" required maxLength={240} rows={3} className={input} />
-        <input name="link" dir="ltr" placeholder="/quran (اختياري، مسار داخلي)" className={input} />
-        <select name="audience" className={input}><option value="all">الجميع</option><option value="android">Android</option><option value="web">الويب</option></select>
-        <button type="submit" className={btn}>حفظ كمسودة</button>
-      </form>
+      {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-brand-cream/60">{ok}</p> : null}
+      {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error ?? loadError}</p> : null}
+      <AdminCard title="حملة جديدة (مسودة)">
+        <form action={createCampaignAction} className="space-y-2">
+          <input name="title" placeholder="العنوان (حتى 80)" required maxLength={80} className={input} />
+          <textarea name="body" placeholder="النص (حتى 240)" required maxLength={240} rows={3} className={input} />
+          <input name="link" dir="ltr" placeholder="/quran (اختياري، مسار داخلي)" className={input} />
+          <select name="audience" className={input}><option value="all">الجميع</option><option value="android">Android</option><option value="web">الويب</option></select>
+          <button type="submit" className={btn}>حفظ كمسودة</button>
+        </form>
+      </AdminCard>
       <ul className="space-y-3 text-sm">
         {campaigns.map((c) => (
           <li key={c.id} className="space-y-2 rounded-xl border border-brand-gold/10 bg-black/15 p-4">
-            <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{c.title}</span><span className="text-xs text-brand-cream/50">{c.audience} · {c.status} · {new Date(c.created_at).toLocaleString("ar-EG")}</span></div>
+            <div className="flex flex-wrap justify-between gap-2"><span className="font-semibold">{c.title}</span><span className="text-xs text-brand-cream/50">{c.audience} · {c.status} · {formatAdminDateTime(c.created_at, { locale: "ar-EG" })}</span></div>
             <p className="text-brand-cream/70">{c.body}</p>
             <form action={transitionCampaignAction} className="flex flex-wrap gap-2">
               <input type="hidden" name="id" value={c.id} />

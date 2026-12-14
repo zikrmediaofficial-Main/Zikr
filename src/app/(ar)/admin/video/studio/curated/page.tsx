@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { CURATED_ADHKAR_SOURCES, CURATED_GENERAL_MESSAGES, CURATED_KIDS_STORY_SOURCES, CURATED_STORY_SOURCES, type CuratedVideoSource } from "@/features/videos/data/curated-content";
@@ -54,7 +54,7 @@ export default async function CuratedVideoLibraryPage() {
   return (
     <Container className="space-y-12 py-10 text-right" dir="rtl">
       <header className="space-y-3">
-        <p className="text-xs uppercase tracking-[0.25em] text-brand-cream/35">ZIKR VIDEO CONTENT LIBRARY</p>
+        <p className="text-xs uppercase tracking-[0.25em] text-ink-faint">ZIKR VIDEO CONTENT LIBRARY</p>
         <h1 className="text-3xl font-bold text-brand-gold md:text-4xl">مكتبة المحتوى الموثق لاستوديو الفيديو</h1>
         <p className="max-w-4xl leading-8 text-brand-cream/65">
           مكتبة منظمة للإنتاج: نصوص دينية مقفلة على مصادرها، وسلاسل قصص أطفال خيالية ذات حلقات وأهداف تعليمية وفئات عمرية واضحة، ورسائل عامة محررة. القصص الجديدة لا تُنسب إلى القرآن أو السنة أو الوقائع التاريخية.

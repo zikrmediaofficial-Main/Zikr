@@ -8,6 +8,7 @@ const SUPPORTED_SOCIAL_TARGET_PLATFORMS = new Set<SocialPlatform>([
   "facebook",
   "facebook_reels",
   "youtube",
+  "tiktok",
 ]);
 
 export type StoredSocialTargetPlatformsValidation =

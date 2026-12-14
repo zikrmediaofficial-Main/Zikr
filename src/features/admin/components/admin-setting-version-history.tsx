@@ -1,4 +1,5 @@
 import { restoreAdminSettingVersionAction } from "@/app/(ar)/admin/system-actions";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { getAdminSettingDefinition } from "@/features/admin/config/settings-registry";
 import type { AdminSettingVersionHistory } from "@/features/admin/services/setting-versions";
 
@@ -46,8 +47,8 @@ export function AdminSettingVersionHistoryPanel({
                   <p className="mt-1 text-sm text-brand-gold">
                     {valueLabel(version.value)} · {operationLabel(version.operation)}
                   </p>
-                  <p className="mt-1 text-xs text-brand-cream/35">
-                    {new Date(version.created_at).toLocaleString("ar-EG-u-nu-latn")}
+                  <p className="mt-1 text-xs text-ink-faint">
+                    {formatAdminDateTime(version.created_at, { locale: "ar-EG-u-nu-latn" })}
                   </p>
                 </div>
                 <form action={restoreAdminSettingVersionAction}>

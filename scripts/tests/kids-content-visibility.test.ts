@@ -103,11 +103,21 @@ assert.match(
   /revalidatePath\("\/api\/kids\/content"\)/,
   "publishing Kids content must invalidate the cached public list API as well as the page route",
 );
+// The detail page's decision tree moved into src/lib/kids/content-detail-loader.ts so a
+// test can drive it with a fetch that never answers (kids-content-detail-never-hangs.test.ts
+// covers the behaviour: a 5xx reaches the snapshot, a 404 does not). These two assertions
+// hold the wiring between the page and that loader.
 const kidsDetailOfflineFallbackSource = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+const kidsDetailLoaderSource = readFileSync("src/lib/kids/content-detail-loader.ts", "utf8");
 assert.match(
   kidsDetailOfflineFallbackSource,
-  /shouldUseOfflineKidsContentForStatus\(response\.status\)[\s\S]*?getOfflineKidsContentBySlug/,
-  "Kids detail pages must use the offline snapshot after transient HTTP failures",
+  /lookupOffline: \(\) => getOfflineKidsContentBySlug[\s\S]*?offlineAllowedForStatus: shouldUseOfflineKidsContentForStatus/,
+  "Kids detail pages must hand the validated offline snapshot to the loader",
+);
+assert.match(
+  kidsDetailLoaderSource,
+  /offlineAllowedForStatus\(response\.status\)[\s\S]*?fromOffline/,
+  "the detail loader must use the offline snapshot after transient HTTP failures",
 );
 
 const typesMigration = readFileSync(
@@ -771,7 +781,16 @@ assert.equal(
 );
 
 const kidsSocialPostsApi = readFileSync("src/app/api/kids/social-posts/route.ts", "utf8");
-assert.match(kidsSocialPostsApi, /process\.env\.VERCEL_ENV === "production"/, "a missing service-role key must be visible in production");
+// The route asked `process.env.VERCEL_ENV === "production"`, and VERCEL_ENV is never set on
+// Cloudflare Workers, so in production the route took the preview branch and answered an empty
+// feed: a misconfiguration presented as legitimate emptiness. The rule this asserts is that the
+// route tells production apart from preview, not which expression it uses to do it, so it accepts
+// either the old comparison or the shared environment helper.
+assert.match(
+  kidsSocialPostsApi,
+  /(?:process\.env\.VERCEL_ENV === "production"|isProductionDeployment\(\))/,
+  "a missing service-role key must be visible in production",
+);
 assert.match(kidsSocialPostsApi, /status: 503/, "a missing production service-role key must not silently produce an empty Kids posts feed");
 assert.match(kidsSocialPostsApi, /return NextResponse\.json\(\[\]/, "preview and development may retain their intentional empty-feed fallback");
 assert.equal(
@@ -829,7 +848,12 @@ assert.ok(adminManager.includes('supabaseServerAdminCount("kids_content")'), "th
 assert.ok(adminManager.includes("totalCount !== null ? totalCount"), "the Kids admin total must distinguish an unavailable count from zero");
 assert.ok(adminManager.includes("آخر 300 سجل"), "the Kids admin list must disclose its bounded sample size");
 assert.ok(adminManager.includes('{ok ? totalCount === null ? `عرض ${rows.length} سجل؛ الإجمالي غير متاح` : `عرض ${rows.length} من ${totalCount} سجل` : "غير متاح"}'), "the Kids list must distinguish displayed sample size from total rows");
-assert.ok(adminManager.includes("{ok && rows.length === 0 && <p"), "the empty state must appear only after a successful empty database read");
+// The empty state moved into AdminTable, which chooses between "unavailable" and "empty" from the
+// `unavailable` prop. The property is the same one: an empty read and a failed read must not look alike.
+assert.ok(adminManager.includes("unavailable={!ok}"), "the Kids table must be told when the read failed");
+assert.ok(adminManager.includes('emptyTitle="لا توجد سجلات في قاعدة البيانات حتى الآن."'), "the Kids table must carry its own empty title");
+const adminTableSource = readFileSync("src/features/admin/components/ui/admin-table.tsx", "utf8");
+assert.ok(adminTableSource.includes('unavailable ? "البيانات غير متاحة حاليًا." : emptyTitle'), "AdminTable must prefer the unavailable message over the empty one");
 assert.ok(adminManager.includes('label="بيانات الاختبار (مطلوبة عند اختيار نوع اختبار)"'), "the quiz field must explain that quiz records require structured questions");
 const mediaAssetLimits = readFileSync("src/features/media/services/media-asset-limits.ts", "utf8");
 assert.ok(imageField.includes("MAX_MEDIA_IMAGE_BYTES") && mediaAssetLimits.includes("3 * 1024 * 1024"), "the Kids server-action upload must use the shared 3 MB limit below the 4 MB action body limit");
@@ -858,7 +882,12 @@ assert.doesNotMatch(adminManager, /"q":|"answers":/, "the admin quiz example mus
 assert.doesNotMatch(kidsDetailPage, /getKidsItemBySlug/, "the client must not resurrect a static fallback after the visibility-aware API returns 404");
 assert.match(kidsDetailPage, /getKidsQuizQuestions/, "the detail page must use the tested localized quiz validator");
 assert.match(kidsDetailPage, /if \(!contentSlug\)/, "the detail loader must use its normalized slug consistently");
-assert.match(kidsDetailPage, /encodeURIComponent\(contentSlug\)/, "the detail request must use the normalized slug");
+assert.match(kidsDetailPage, /slug: contentSlug/, "the detail page must pass its normalized slug to the loader");
+assert.match(
+  readFileSync("src/lib/kids/content-detail-loader.ts", "utf8"),
+  /encodeURIComponent\(slug\)/,
+  "the detail request must encode the normalized slug it was given",
+);
 assert.match(kidsDetailPage, /\}, \[contentSlug, isEnglish\]\);/, "the detail loader dependencies must include every captured slug and locale value");
 assert.match(kidsDetailPage, /setContent\(null\)/, "a hidden or unavailable database slug must remain unavailable in the detail page");
 assert.match(kidsQuizValidation, /Number\.isInteger\(correctAnswer\)[\s\S]*?correctAnswer >= options\.length/, "the shared Kids quiz validator must reject out-of-range answers");
@@ -928,7 +957,10 @@ assert.ok(kidsGamesAdminPage.includes('supabaseServerAdminCount("kids_games", { 
 assert.ok(kidsGamesAdminPage.includes("آخر 100 سجل"), "the game comparison table must disclose its bounded sample size");
 assert.ok(kidsGamesAdminPage.includes('gamesResult.status === "fulfilled" && missingRuntime.length > 0'), "runtime mismatch warnings must not be inferred from a failed games query");
 assert.ok(kidsGamesAdminPage.includes('gamesResult.status === "fulfilled" && missingDatabase.length > 0'), "missing database game warnings must only appear after a successful read");
-assert.ok(kidsLevelsAdminPage.includes('gamesResult.status === "fulfilled" ? gameNames.get(level.game_id) ?? "لعبة غير معروفة" : "غير متاح"'), "level rows must distinguish unavailable game metadata from a real missing game");
+// The ternary became a named flag when the table moved to the shared component; the distinction it
+// protects is the same one: an unreadable games list must not read as a missing game.
+assert.ok(kidsLevelsAdminPage.includes("gamesReadable ?") && kidsLevelsAdminPage.includes("لعبة غير معروفة") && kidsLevelsAdminPage.includes("غير متاح"), "level rows must distinguish unavailable game metadata from a real missing game");
+assert.ok(kidsLevelsAdminPage.includes("gamesReadable"), "the levels table must decide from the games read result");
 
 assert.match(adminManager, /name="published" type="checkbox" defaultChecked=\{false\}/, "Kids content must default to draft until an editor explicitly publishes it");
 const service = readFileSync("src/features/kids/services/kids-content.ts", "utf8");
@@ -1032,14 +1064,15 @@ assert.doesNotMatch(kidsHomeOfflineSource, /\.catch\(loadOfflineContent\)/,
   "malformed or invalid successful responses must not trigger offline fallback");
 assert.match(kidsDetailOfflineSource, /getOfflineKidsContentBySlug\(contentSlug, isEnglish \? "en" : "ar"\)/,
   "the Kids detail page must resolve its slug from the validated offline snapshot after a network failure");
-assert.match(kidsDetailOfflineSource, /shouldUseOfflineKidsContentForNetworkError\(error\)/,
+assert.match(kidsDetailOfflineSource, /offlineAllowedForNetworkError: shouldUseOfflineKidsContentForNetworkError/,
   "the Kids detail page must gate offline fallback on a fetch/body transport error");
-const detailFetchStart = kidsDetailOfflineSource.indexOf("const fetchContent");
-const detailFetchEnd = kidsDetailOfflineSource.indexOf("      } finally {", detailFetchStart);
-const detailFetchBlock = kidsDetailOfflineSource.slice(detailFetchStart, detailFetchEnd);
-const detailOuterCatchStart = detailFetchBlock.lastIndexOf("} catch (error) {");
-const detailOuterCatch = detailFetchBlock.slice(detailOuterCatchStart);
-assert.doesNotMatch(detailOuterCatch, /getOfflineKidsContentBySlug/,
+// The decision tree moved into the loader so it can be driven with a request that never
+// settles. The transport gate and the fail-closed rule are asserted on the loader, and
+// their behaviour is exercised in kids-content-detail-never-hangs.test.ts.
+const kidsDetailLoaderSourceForFallback = readFileSync("src/lib/kids/content-detail-loader.ts", "utf8");
+assert.match(kidsDetailLoaderSourceForFallback, /offlineAllowedForNetworkError\(error\)[\s\S]*?fromOffline/,
+  "the detail loader must gate offline fallback on a fetch/body transport error");
+assert.doesNotMatch(kidsDetailOfflineSource, /catch \(error\)[\s\S]*?getOfflineKidsContentBySlug/,
   "unexpected detail-processing errors must fail closed rather than restoring an offline copy");
 
 

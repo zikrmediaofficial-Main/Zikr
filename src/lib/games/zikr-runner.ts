@@ -42,9 +42,11 @@ export const RUNNER_LEVELS: RunnerLevel[] = Array.from({ length: KIDS_LEVEL_COUN
     titleAr: meta.titleAr,
     subtitleAr: meta.subtitleAr,
     theme: THEMES[index % THEMES.length],
-    speedMultiplier: 0.94 + (index % 6) * 0.025,
-    hazardMultiplier: 0.82 + (index % 7) * 0.07,
-    starOffset: (index % 5) * 44,
+    // Monotonic on purpose. This used to be 0.94 + (index % 6) * 0.025, which put
+    // level 7 back at level 1's speed, so thirty levels were five laps of six.
+    speedMultiplier: 0.94 + Math.min(0.26, index * 0.009),
+    hazardMultiplier: 0.82 + Math.min(0.42, index * 0.014),
+    starOffset: Math.min(180, index * 6),
   };
 });
 

@@ -13,7 +13,8 @@ const facebookPosts = read("src/features/social/services/facebook-public-posts.t
 const mediaRoute = read("src/app/api/admin/media/route.ts");
 const mediaClient = read("src/app/(ar)/admin/media/media-client.tsx");
 
-const videoSourcesPage = read("src/app/(ar)/admin/video/sources/page.tsx");
+// Sources is a panel on the studio page now; the inventory contract moved with it.
+const videoSourcesPage = read("src/features/admin/video-studio/panels/sources-panel.tsx");
 const videoSourcesLogo = read("src/features/admin/video-sources/components/source-logo.tsx");
 const youtubeSocialClient = read("src/app/(ar)/admin/social/social-client.tsx");
 const videoRequestApi = read("src/app/api/admin/videos/route.ts");
@@ -38,7 +39,8 @@ assert.ok(queues.includes('"generated", "approved", "published", "completed"'), 
 assert.ok(queues.includes('"published", "partial", "failed"'), "Social queue must expose successful publications");
 assert.ok(knowledge.includes("readAdminRows<KnowledgeBook>"), "Knowledge books must use the protected admin read path");
 assert.ok(knowledge.includes("chapter,grade_ar"), "Knowledge hadith query must match the migrated schema");
-assert.ok(videos.includes("getFacebookPublishedPosts(6)"), "Video hub must read confirmed Facebook posts");
+// The hub now passes a cache policy alongside the limit; the confirmed-posts read is the point.
+assert.match(videos, /getFacebookPublishedPosts\(6[,)]/, "Video hub must read confirmed Facebook posts");
 assert.ok(!videos.includes("facebook.com/plugins/page.php"), "Video hub must not depend on the broken Facebook Page Plugin iframe");
 assert.ok(facebookPosts.includes('delivery?.ok === true'), "Only successful Facebook delivery ledger rows may be shown");
 assert.ok(facebookPosts.includes("remoteId"), "Published Facebook cards must link to a confirmed remote post ID");
@@ -57,7 +59,10 @@ assert.ok(library.includes("hasAdminPermission(adminProfile.role, 'knowledge.man
 assert.ok(library.includes("hasAdminPermission(adminProfile.role, 'content.publish')"), "Library page must derive publish capability from the admin role");
 assert.ok(library.includes("hasAdminPermission(adminProfile.role, 'content.delete')"), "Library page must derive delete capability from the admin role");
 assert.ok(library.includes("{canSetReviewStatus && <form"), "Review-status form must render only for roles that may run it");
-assert.ok(library.includes("{canPublish && !item.published && <form"), "Publish form must render only for roles that may run it");
+// The publish control is a button that opens a confirm carrying the source, not a form in the cell, so the
+// shape changed while the guard did not: it still renders only for a role that may publish.
+assert.ok(library.includes("{canPublish && !item.published && <LibraryPublishConfirm"), "Publish control must render only for roles that may run it");
+assert.ok(library.includes("action={mutate}"), "Publish confirm must submit the page's own server action");
 assert.ok(library.includes("{canPublish && item.published && <form"), "Unpublish form must render only for roles that may run it");
 assert.ok(library.includes("{canDelete && <form"), "Delete form must render only for roles that may run it");
 assert.ok(library.includes("تظهر لك فقط الإجراءات التي تسمح بها صلاحيات دورك"), "Library page must explain that hidden actions are role-gated");

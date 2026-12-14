@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
 import { getKidsGeneratedVideos } from "@/features/videos/services/videos";
@@ -66,7 +66,7 @@ export default async function KidsVideosPage() {
                         sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
                         className="object-cover"
                       />
-                      <span className="absolute bottom-3 start-3 rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-brand-gold">
+                      <span className="on-dark media-badge-scrim absolute bottom-3 start-3 rounded-full px-3 py-1 text-xs font-bold text-brand-gold">
                         {isEnglish ? "Kids" : "للأطفال"}
                       </span>
                     </div>

@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { notFound } from "next/navigation";
 
 import { Container } from "@/components/ui/container";
 import { pageMetadata } from "@/lib/site";
 import {
   SEERAH_SOURCE,
-  getSeerahEraTitle,
   getSeerahNeighbours,
   getSeerahStage,
   getSeerahStages,
   getSeerahStagesByEra,
+  seerahEraText,
+  seerahNumber,
+  seerahStageText,
   SEERAH_ERAS,
 } from "@/features/seerah/services/seerah";
+import { getSeerahNarrative } from "@/features/seerah/services/seerah-narratives";
+import { getRequestLocale } from "@/lib/i18n/server";
 
 export const dynamic = "force-static";
 
@@ -23,9 +27,22 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const stage = getSeerahStage(slug);
+  const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
+  const stageText = stage ? seerahStageText(stage, locale) : null;
+  const title = stageText?.title ?? null;
+  const summary = stageText?.summary ?? null;
   return pageMetadata({
-    title: stage ? `${stage.title} · السيرة النبوية | ذِكرٌ` : "السيرة النبوية | ذِكرٌ",
-    description: stage?.summary.slice(0, 160) ?? "مرحلة من السيرة النبوية بمصدرها.",
+    title: title
+      ? isEnglish
+        ? `${title} · The Prophetic Biography`
+        : `${title} · السيرة النبوية | ذِكرٌ`
+      : isEnglish
+        ? "The Prophetic Biography"
+        : "السيرة النبوية | ذِكرٌ",
+    description:
+      summary?.slice(0, 160) ??
+      (isEnglish ? "A stage of the Prophetic biography with its source." : "مرحلة من السيرة النبوية بمصدرها."),
     path: `/seerah/${slug}`,
     noindex: !stage,
   });
@@ -40,30 +57,45 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
   if (!stage) notFound();
 
   const { previous, next } = getSeerahNeighbours(slug);
+  const narrative = await getSeerahNarrative(slug);
+  const locale = await getRequestLocale();
+  const isEnglish = locale === "en";
+  const text = seerahStageText(stage, locale);
+  const era = SEERAH_ERAS.find((row) => row.id === stage.era);
+  const eraText = era ? seerahEraText(era, locale) : null;
+  const total = getSeerahStages().length;
 
   return (
-    <main dir="rtl" className="min-h-screen">
+    <main dir={isEnglish ? "ltr" : "rtl"} className="min-h-screen">
       <section className="on-dark bg-gradient-to-b from-[#0A2A1E] to-[#071A13] py-14">
         <Container className="space-y-3">
           <p className="text-sm text-brand-gold/60">
             <Link href="/seerah" className="hover:text-brand-gold">
-              السيرة النبوية
+              {isEnglish ? "The Prophetic Biography" : "السيرة النبوية"}
             </Link>{" "}
-            · {getSeerahEraTitle(stage.era)} · المرحلة {ar(stage.order)} من {ar(getSeerahStages().length)}
+            · {eraText?.title ?? ""} ·{" "}
+            {isEnglish
+              ? `Stage ${seerahNumber(stage.order, locale)} of ${seerahNumber(total, locale)}`
+              : `المرحلة ${seerahNumber(stage.order, locale)} من ${seerahNumber(total, locale)}`}
           </p>
-          <h1 className="text-4xl font-bold text-brand-gold">{stage.title}</h1>
-          <p className="text-brand-cream/60">{stage.period}</p>
+          <h1 className="text-4xl font-bold text-brand-gold">{text.title}</h1>
+          <p className="text-brand-cream/60">{text.period}</p>
         </Container>
       </section>
 
       <Container className="py-10">
         <div className="grid gap-8 lg:grid-cols-[15rem_1fr]">
           <aside className="order-2 lg:order-1 lg:sticky lg:top-24 lg:self-start">
-            <nav className="rounded-2xl border border-brand-cream/10 bg-white p-4" aria-label="فهرس السيرة">
-              <p className="mb-3 text-sm font-bold text-brand-gold">فهرس السيرة</p>
+            <nav
+              className="rounded-2xl border border-brand-cream/10 bg-white p-4"
+              aria-label={isEnglish ? "Seerah index" : "فهرس السيرة"}
+            >
+              <p className="mb-3 text-sm font-bold text-brand-gold">
+                {isEnglish ? "Seerah index" : "فهرس السيرة"}
+              </p>
               {SEERAH_ERAS.map((era) => (
                 <div key={era.id} className="mb-4 last:mb-0">
-                  <p className="mb-2 text-xs text-brand-cream/50">{era.title}</p>
+                  <p className="mb-2 text-xs text-brand-cream/50">{eraText?.title ?? ""}</p>
                   <ol className="space-y-1">
                     {getSeerahStagesByEra(era.id).map((item) => (
                       <li key={item.slug}>
@@ -76,8 +108,10 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
                               : "flex gap-2 rounded-lg px-2 py-1.5 text-sm text-brand-cream/70 transition hover:bg-brand-cream/5 hover:text-brand-gold"
                           }
                         >
-                          <span className="w-6 shrink-0 text-brand-cream/40">{ar(item.order)}</span>
-                          <span>{item.title}</span>
+                          <span className="w-6 shrink-0 text-brand-cream/40">
+                            {seerahNumber(item.order, locale)}
+                          </span>
+                          <span>{seerahStageText(item, locale).title}</span>
                         </Link>
                       </li>
                     ))}
@@ -89,8 +123,115 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
 
           <div className="order-1 space-y-8 lg:order-2">
         <section className="rounded-2xl border border-brand-gold/25 bg-white p-6">
-          <p className="text-lg leading-9 text-brand-cream/80">{stage.summary}</p>
+          <p className="text-lg leading-9 text-brand-cream/80">
+            {text.summary}
+          </p>
         </section>
+
+        {isEnglish && narrative?.notice_en && (
+          <section className="rounded-2xl border border-brand-gold/25 bg-brand-gold/5 p-5">
+            <p className="text-sm leading-7 text-brand-cream/70">{narrative.notice_en}</p>
+          </section>
+        )}
+
+        {narrative?.sections.map((section) => {
+          // A stage with no English yet is a real state while the corpus is being written, so
+          // narrow on the value itself rather than on a boolean derived from it: the page then
+          // shows the Arabic and says why, instead of asserting the English is there.
+          const bodyEn = section.body_en;
+          const translated = Boolean(bodyEn);
+          return (
+            <section key={section.key} className="space-y-3">
+              <h2 className="text-xl font-bold text-brand-gold">
+                {isEnglish ? section.title_en ?? section.title : section.title}
+              </h2>
+              {isEnglish && !translated && (
+                <p className="text-xs font-bold uppercase tracking-wide text-brand-gold/60">
+                  Not translated yet: the Arabic text of this section is shown below.
+                </p>
+              )}
+              <div
+                className="rounded-2xl border border-brand-cream/10 bg-white p-6 text-[15px] leading-8 text-brand-cream/80"
+                dir={isEnglish && translated ? "ltr" : "rtl"}
+              >
+                {isEnglish && bodyEn
+                  ? bodyEn
+                      .split(/\n{2,}/)
+                      .map((paragraph, index) => {
+                        // One rule for every quotation in the corpus: a paragraph that opens with
+                        // the Arabic quotation mark is a quoted source, not our narration, and is
+                        // marked by shape as well as by language.
+                        const quoted = paragraph.trimStart().startsWith("«");
+                        return (
+                          <p
+                            key={index}
+                            dir={quoted ? "rtl" : "ltr"}
+                            className={
+                              quoted
+                                ? "my-3 border-e-2 border-brand-gold/50 bg-brand-gold/5 py-2 pe-4 text-right"
+                                : "my-3"
+                            }
+                          >
+                            {paragraph.trim()}
+                          </p>
+                        );
+                      })
+                  : <span className="whitespace-pre-line">{section.body}</span>}
+              </div>
+            </section>
+          );
+        })}
+
+        {(narrative?.contested.length ?? 0) ? (
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold text-brand-gold">مواضع الخلاف بين المصادر</h2>
+            <p className="text-sm text-brand-cream/60">
+              هذه المواضع لا تُحسم في السرد، بل تُعرض بأقوالها حتى يرى القارئ أن في المسألة خلافًا.
+            </p>
+            <ul className="space-y-3">
+              {(narrative?.contested ?? []).map((item) => (
+                <li key={item.claim} className="rounded-2xl border border-brand-gold/25 bg-white p-5">
+                  <p className="font-bold text-brand-gold">{item.claim}</p>
+                  <p className="mt-2 text-sm leading-7 text-brand-cream/70">{item.positions}</p>
+                  {item.resolution ? (
+                    <p className="mt-2 text-sm leading-7 text-brand-cream/50">الموقف التحريري: {item.resolution}</p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {(narrative?.weakReports.length ?? 0) ? (
+          <section className="space-y-3">
+            <h2 className="text-xl font-bold text-brand-gold">أخبار منقولة بصيغتها</h2>
+            <ul className="space-y-3">
+              {(narrative?.weakReports ?? []).map((item) => (
+                <li key={item.report} className="rounded-2xl border border-brand-cream/10 bg-white p-5">
+                  <p className="font-bold text-brand-cream/80">{item.report}</p>
+                  <p className="mt-2 text-sm leading-7 text-brand-cream/60">{item.grading}</p>
+                  <p className="mt-1 text-xs text-brand-cream/40">المصدر: {item.source}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {(narrative?.notRecorded.length ?? 0) ? (
+          <details className="rounded-2xl border border-brand-cream/10 bg-white p-5">
+            <summary className="cursor-pointer text-sm font-bold text-brand-gold">
+              ما لم يُكتب في هذه المرحلة، ولماذا
+            </summary>
+            <ul className="mt-3 space-y-2 text-sm leading-7 text-brand-cream/60">
+              {(narrative?.notRecorded ?? []).map((item) => (
+                <li key={item} className="flex gap-2">
+                  <span className="text-brand-gold">·</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
 
         {stage.ayahs?.length ? (
           <section className="space-y-3">
@@ -133,8 +274,8 @@ export default async function SeerahStagePage({ params }: { params: Promise<{ sl
         <section className="rounded-2xl border border-brand-cream/10 bg-white p-5 text-sm leading-7 text-brand-cream/60">
           <p className="font-bold text-brand-gold">المصدر</p>
           <p className="mt-1">
-            {SEERAH_SOURCE.work} لـ{SEERAH_SOURCE.author}. {SEERAH_SOURCE.license}. الملخّص اللي فوق تحريري
-            ومكتوب بإيد، ونقل النص الكامل مرحلة مرحلة لسه شغل جاي.
+            {SEERAH_SOURCE.work} لـ{SEERAH_SOURCE.author}. {SEERAH_SOURCE.license}. السرد المفصّل فوق مبنيّ على
+            هذه الأعمال، وكل فقرة فيه تحمل إحالتها، ومصادر كل مرحلة مذكورة في آخرها.
           </p>
           {stage.locator ? (
             <p className="mt-2 text-brand-cream/50">موضعه في الكتاب: {stage.locator}</p>

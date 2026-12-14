@@ -248,12 +248,11 @@ const hub = read("src/app/(ar)/admin/video/page.tsx");
 for (const [href, route] of [
   ["/admin/video/requests", "src/app/(ar)/admin/video/requests/page.tsx"],
   ["/admin/video/studio", "src/app/(ar)/admin/video/studio/page.tsx"],
-  ["/admin/video/sources", "src/app/(ar)/admin/video/sources/page.tsx"],
-  ["/admin/video/scripts", "src/app/(ar)/admin/video/scripts/page.tsx"],
-  ["/admin/video/voices", "src/app/(ar)/admin/video/voices/page.tsx"],
-  ["/admin/video/visuals", "src/app/(ar)/admin/video/visuals/page.tsx"],
+  ["/admin/video/studio/curated", "src/app/(ar)/admin/video/studio/curated/page.tsx"],
+  ["/admin/video/clips", "src/app/(ar)/admin/video/clips/page.tsx"],
   ["/admin/video/templates", "src/app/(ar)/admin/video/templates/page.tsx"],
   ["/admin/video/qa", "src/app/(ar)/admin/video/qa/page.tsx"],
+  ["/admin/video/performance", "src/app/(ar)/admin/video/performance/page.tsx"],
 ]) {
   if (!hub.includes(href)) failures.push(`Canonical Video Hub destination is missing: ${href}`);
   read(route);
@@ -314,6 +313,21 @@ for (const adminPage of [
 const client = read("src/features/admin/video-studio/components/admin-video-studio-client.tsx");
 if (client.includes("SUPABASE_SERVICE_ROLE_KEY") || client.includes("createAdminClient")) failures.push("AI video client must not contain service-role access");
 const studioClientRoute = read("src/app/(ar)/admin/video/studio/page.tsx");
+for (const [panelId, modulePath] of [
+  ["sources", "@/features/admin/video-studio/panels/sources-panel"],
+  ["scripts", "@/features/admin/video-studio/panels/scripts-panel"],
+  ["voices", "@/features/admin/video-studio/panels/voices-panel"],
+  ["visuals", "@/features/admin/video-studio/panels/visuals-panel"],
+  ["assets", "@/features/admin/video-studio/panels/assets-panel"],
+]) {
+  if (!studioClientRoute.includes(modulePath)) {
+    failures.push(`Video Studio must mount the ${panelId} panel from feature ownership: ${modulePath}`);
+  }
+  if (!studioClientRoute.includes(`id: "${panelId}"`)) {
+    failures.push(`Video Studio panel tab is missing its id: ${panelId}`);
+  }
+}
+if (!studioClientRoute.includes('id: "create"')) failures.push("Video Studio must keep the creation panel as the first tab");
 if (!studioClientRoute.includes('@/features/admin/video-studio/components/admin-video-studio-client')) failures.push("Video Studio must import its client from feature ownership");
 if (!canonicalQueue.includes('@/features/admin/video-requests/components/admin-video-requests-client')) failures.push("Video Requests page must import its client from feature ownership");
 if (existsSync("src/app/(ar)/admin/ai-video/ai-video-client.tsx")) failures.push("Legacy AI video client must be moved out of app route folders");
@@ -327,7 +341,8 @@ if (!templateApi.includes('requireAdminApi("video.manage")')) failures.push("tem
 for (const action of ["create-version", "approve-version", "activate-version", "preview-version"]) {
   if (!templateApi.includes(action)) failures.push(`template registry API action is missing: ${action}`);
 }
-if (!templateApi.includes("created_by === auth.profile.id")) failures.push("template review must require a reviewer different from the author");
+if (!templateApi.includes("created_by === auth.profile.id")) failures.push("template approval must compare the approver with the author");
+if (!templateApi.includes("selfApproved")) failures.push("a template version its author approved must be recorded as a self-approval in the response and the audit row");
 if (!templateApi.includes("skipSocialPublish: true") || !templateApi.includes("templatePreview: true")) failures.push("template previews must be marked internal and excluded from social publishing");
 if (!templateStudio.includes("TemplateStudioClient") || !templateStudio.includes("معاينات الرندر الأخيرة")) failures.push("Admin must render the versioned Template Studio and preview history");
 for (const token of ["parseVideoTemplateConfig", "isVideoTemplateAssetAllowedForAudience", "videoTemplateAssetPath"]) {
@@ -369,14 +384,15 @@ const generationWorkflow = read(".github/workflows/generate-ai-video.yml");
 const providerTypes = read("src/features/videos/providers/types.ts");
 if (
   !generationWorkflow.includes('VIDEO_FREE_ONLY: "true"') ||
-  !generationWorkflow.includes('HF_WAN_VIDEO_ENABLED: "true"') ||
-  !generationWorkflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "true"') ||
+  !generationWorkflow.includes('VIDEO_AI_ENABLED: "false"') ||
+  !generationWorkflow.includes('HF_WAN_VIDEO_ENABLED: "false"') ||
+  !generationWorkflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "false"') ||
   !generationWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"') ||
   !generationWorkflow.includes('CLIP_LIBRARY_ENABLED: "true"') ||
   !generationWorkflow.includes('GEMINI_AUDIO_SMOKE_TEST: "false"') ||
   !providerTypes.includes("return !config.freeOnly && config.aiEnabled && Boolean(env.GEMINI_API_KEY?.trim())")
 ) {
-  failures.push("scheduled video generation must explicitly enable free Hugging Face providers while keeping paid Gemini planning disabled in free-only mode");
+  failures.push("scheduled video generation must explicitly disable the Hugging Face providers while keeping paid Gemini planning disabled in free-only mode");
 }
 const leaseWrappedSocialEnqueue = /await\s+withLeaseHeartbeat\s*\(\s*\(signal\)\s*=>\s*queueSocialItems\s*\(\s*request\s*,\s*rendered\.videoUrl\s*,\s*signal\s*\)\s*,?\s*\)/.test(worker);
 if (!/async\s+function\s+queueSocialItems\s*\(/.test(worker) ||
@@ -420,9 +436,9 @@ if (!socialPublishing.includes("hasVideoApprovalForQueueItem(item)") ||
 }
 if (!worker.includes("!isTemplatePreview &&") || !worker.includes("!boundTemplate &&")) failures.push("pinned template renders must not be handed to external video providers");
 for (const [path, destinations] of [
-  ["src/app/(ar)/admin/audio/tts/page.tsx", ["/admin/video/voices", "/admin/video/scripts"]],
-  ["src/app/(ar)/admin/audio/quran/page.tsx", ["/admin/video/voices"]],
-  ["src/app/(ar)/admin/automation/page.tsx", ["/admin/video/voices", "/admin/video/scripts", "/admin/video/qa"]],
+  ["src/app/(ar)/admin/audio/tts/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts"]],
+  ["src/app/(ar)/admin/audio/quran/page.tsx", ["/admin/video/studio?panel=voices"]],
+  ["src/app/(ar)/admin/automation/page.tsx", ["/admin/video/studio?panel=voices", "/admin/video/studio?panel=scripts", "/admin/video/qa"]],
 ]) {
   const source = read(path);
   if (source.includes("/admin/video-factory/")) failures.push(`${path} still links into the legacy video-factory tree`);
@@ -438,10 +454,7 @@ for (const route of [
   "/admin/video/requests",
   "/admin/video/studio",
   "/admin/video/studio/curated",
-  "/admin/video/sources",
-  "/admin/video/scripts",
-  "/admin/video/voices",
-  "/admin/video/visuals",
+  "/admin/video/clips",
   "/admin/video/templates",
   "/admin/video/qa",
   "/data-deletion",
@@ -505,11 +518,14 @@ if (!backgroundRunner.includes("processScheduledContent(20)") ||
   failures.push("Scheduled internal content publication must run before external social publishing");
 }
 
-if (!worker.includes("VIDEO_PLAN_SYSTEM_INSTRUCTION") ||
-    !worker.includes("systemInstruction: { parts: [{ text: systemInstruction }] }") ||
-    !worker.includes('contents: [{ role: "user", parts: [{ text: userPayload }] }]') ||
-    !worker.includes("sourceText,")) {
-  failures.push("video planning must isolate fixed editorial policy from untrusted source data in the Gemini system-instruction channel");
+// Planning is deterministic now: the scene and motion come from the request's own
+// stable hash. A model endpoint or an API key reappearing in the worker means a
+// paid dependency came back into the chain, which is the one thing the owner ruled out.
+if (!worker.includes("export async function generateAiVideoPlan") ||
+    !worker.includes("resolveDeterministicVideoScene({ id: request.id, category: request.category, audience })") ||
+    worker.includes("generativelanguage.googleapis.com") ||
+    worker.includes("GEMINI_API_KEY")) {
+  failures.push("video planning must stay deterministic: the worker must plan from the request's own hash and carry no model endpoint or API key");
 }
 
 const atomicVideoApprovalStart = approvalRoute.indexOf("if (action === 'approve_publish')");

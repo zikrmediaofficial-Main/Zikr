@@ -29,11 +29,18 @@ const iosShortVersion = iosInfoPlist.match(/<key>CFBundleShortVersionString<\/ke
 const iosBundleVersion = iosInfoPlist.match(/<key>CFBundleVersion<\/key>\s*<string>([^<]+)<\/string>/)?.[1];
 
 const androidVariables = read("android/variables.gradle");
-const footerVersion = footerSource.match(/const APP_VERSION = "([^"]+)";/)?.[1];
+const footerVersionLiteral = footerSource.match(/const APP_VERSION = "([^"]+)";/)?.[1];
+const footerReadsPackageJson = /import packageJson from "[^"]*package\.json";/.test(footerSource)
+  && /const APP_VERSION = packageJson\.version;/.test(footerSource);
 
 if (!/^\d+\.\d+\.\d+$/.test(version)) fail("package.json version must be a semantic release version");
 if (releaseTag !== `v${version}`) fail(`release tag must be v${version}`);
-if (footerVersion !== version) fail(`src/components/layout/footer.tsx APP_VERSION must be ${version}`);
+if (footerVersionLiteral !== undefined) {
+  fail(`src/components/layout/footer.tsx must not hardcode APP_VERSION ("${footerVersionLiteral}"); the badge reads package.json so four copies cannot disagree`);
+}
+if (!footerReadsPackageJson) {
+  fail("src/components/layout/footer.tsx must import package.json and set APP_VERSION = packageJson.version");
+}
 
 if (releaseNotes) {
   const releaseHeadings = [...releaseNotes.matchAll(/^# ZIKR Android v(\d+\.\d+\.\d+)\s*$/gm)].map((match) => match[1]);
@@ -70,7 +77,20 @@ const capacitor = (() => {
   }
 })();
 if (capacitor.appId !== "com.zikr.app") fail("capacitor.config.json appId must be com.zikr.app");
-if (capacitor.server?.url !== "https://zikrmediaofficial.vercel.app") fail("capacitor.config.json server.url must match the canonical production origin");
+// The canonical origin lives in src/lib/site.ts and nowhere else. Pinning a literal copy here
+// is how the native shell was left loading the retired vercel.app host after the Cloudflare
+// move: the app opened a domain that no longer resolves while the site itself was fine.
+const canonicalOrigin = (() => {
+  const source = read("src/lib/site.ts");
+  const match = source.match(/CUSTOM_DOMAIN_URL\s*=\s*"([^"]+)"/);
+  return match ? match[1] : null;
+})();
+if (!canonicalOrigin) fail("src/lib/site.ts must declare CUSTOM_DOMAIN_URL");
+// The native app no longer loads the site: it ships its own screens and data
+// pack, so a server.url is now the failure rather than the requirement.
+else if (capacitor.server?.url) {
+  fail("capacitor.config.json must not set server.url; the app ships its own bundle in mobile-shell");
+}
 
 if (failures.length) {
   console.error("RELEASE_METADATA_VALIDATION_FAILED");

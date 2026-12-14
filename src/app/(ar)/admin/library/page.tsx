@@ -1,10 +1,22 @@
 import { redirect } from 'next/navigation';
+import { countLabel } from "@/lib/i18n/arabic-count";
+import { LibraryPublishConfirm } from "@/features/admin/components/library-publish-confirm";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 import { revalidatePath, updateTag } from 'next/cache';
 import { createAdminClient, supabaseServerAdminRequest } from '@/lib/supabase/server';
 import { requireAdminPermission } from '@/features/admin/services/admin';
 import { hasAdminPermission } from '@/features/admin/services/permissions';
 import { requireAdminStepUp } from '@/features/admin/services/security';
 import { recordAdminAuditEvent } from '@/features/admin/services/audit';
+import { AdminTable, type AdminColumn } from '@/features/admin/components/ui/admin-table';
+
+const reviewStatusLabels: Record<string, string> = {
+  draft: "مسودة",
+  editorial_review: "مراجعة تحريرية",
+  scholarly_review: "مراجعة علمية",
+  approved: "معتمد",
+  rejected: "مرفوض",
+};
 
 type LibraryAction = 'create' | 'status' | 'publish' | 'unpublish' | 'delete';
 
@@ -242,6 +254,50 @@ export default async function AdminLibraryPage({
     const suffix = query.toString();
     return suffix ? `?${suffix}` : '?';
   };
+  const columns: readonly AdminColumn<(typeof rows)[number]>[] = [
+    {
+      key: "title",
+      header: "المادة",
+      className: "min-w-[10rem]",
+      render: (item) => <p className="font-semibold text-brand-cream/90">{item.title_ar}</p>,
+    },
+    { key: "type", header: "النوع", className: "min-w-[5rem] text-brand-cream/60", render: (item) => <span dir="ltr">{item.content_type}</span> },
+    { key: "category", header: "التصنيف", className: "min-w-[6rem] text-brand-cream/60", render: (item) => <span dir="ltr">{item.category}</span> },
+    {
+      key: "review",
+      header: "المراجعة",
+      className: "min-w-[7rem] text-brand-cream/60",
+      render: (item) => reviewStatusLabels[item.review_status] ?? item.review_status,
+    },
+    {
+      key: "source",
+      header: "المصدر",
+      className: "min-w-[5rem]",
+      render: (item) => (item.source_id ? <span className="text-emerald-300">مرتبط</span> : <span className="text-amber-300">غير مرتبط</span>),
+    },
+    {
+      key: "published",
+      header: "النشر",
+      className: "min-w-[5rem]",
+      render: (item) => (item.published ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مسودة</span>),
+    },
+    {
+      key: "actions",
+      header: "إجراء",
+      // The destructive control sits at the end of the row, where the pointer is already heading for
+      // the edge; a little trailing padding keeps delete off the cell boundary.
+      className: "min-w-[15rem] pe-4",
+      render: (item) => (
+        <div className="flex flex-wrap gap-2">
+          {canSetReviewStatus && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="status"/><input type="hidden" name="id" value={item.id}/><select name="review_status" defaultValue={item.review_status} className="rounded-lg border border-brand-gold/15 bg-black/30 p-1.5 text-xs"><option value="draft">مسودة</option><option value="editorial_review">مراجعة تحريرية</option><option value="scholarly_review">مراجعة علمية</option><option value="approved">معتمد</option><option value="rejected">مرفوض</option></select><button className="rounded-lg border border-brand-gold/20 px-2 py-1 text-xs">حفظ</button></form>}
+          {canPublish && !item.published && <LibraryPublishConfirm itemId={item.id} title={item.title_ar ?? item.title_en ?? "بدون عنوان"} sources={(sources ?? []).filter((s) => s.verified).map((s) => ({ id: s.id, label: s.name_ar ?? s.name_en ?? "بدون اسم" }))} action={mutate} disabled={!sourcesAvailable} disabledReason="تعذر قراءة المصادر، فلا يمكن اختيار مصدر للنشر." />}
+          {canPublish && item.published && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="unpublish"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-amber-500/20 px-2 py-1 text-xs text-amber-300">إلغاء النشر</button></form>}
+          {canDelete && <form action={mutate} className="flex items-center gap-1"><input type="hidden" name="_action" value="delete"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-red-500/20 px-2 py-1 text-xs text-red-300">حذف</button></form>}
+        </div>
+      ),
+    },
+  ];
+
   const published = libraryCountsAvailable ? libraryPublishedResult.count ?? 0 : 0;
   const review = libraryCountsAvailable ? libraryReviewResult.count ?? 0 : 0;
   const unavailableReads = [
@@ -254,30 +310,33 @@ export default async function AdminLibraryPage({
   return (
     <main className="mx-auto max-w-[1600px] space-y-8 p-4 md:p-8 text-right" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.2em] text-brand-cream/35 uppercase">تشغيل المحتوى والمكتبة</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint uppercase">تشغيل المحتوى والمكتبة</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">المكتبة الإسلامية ومركز المحتوى</h1>
         <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/55">إدارة المحتوى والمصادر والمراجعة والنشر من مكان واحد. المواد التأسيسية لا تُنشر تلقائيًا.</p>
       </header>
 
       {(params.error || params.success) && (
-        <div role={params.error ? 'alert' : 'status'} className={`rounded-2xl border px-4 py-3 text-sm ${params.error ? 'border-red-500/25 bg-red-500/10 text-red-100' : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-100'}`}>
+        <div role={params.error ? 'alert' : 'status'} className={`rounded-2xl border px-4 py-3 text-sm ${params.error ? 'border-red-500/25 bg-red-500/10 text-brand-cream/60' : 'border-emerald-500/25 bg-emerald-500/10 text-brand-cream/60'}`}>
           {params.error ?? params.success}
         </div>
       )}
       {unavailableReads.length > 0 && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm leading-6 text-brand-cream/60">
           تعذر تحميل بعض مصادر المكتبة: {unavailableReads.join('، ')}. لن يتم عرض فشل القراءة على أنه صفر أو قائمة فارغة.
         </div>
       )}
 
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {/* Five counters, not four with two of them sharing a tile: «وسائط / ألعاب» over «3 / 4» reads as a
+          fraction and cannot be decoded without knowing which number is which. */}
+      <AdminCardGrid columns={4}>
         {[
           ['إجمالي المواد', libraryCountsAvailable ? libraryTotalResult.count ?? 0 : 'غير متاح'],
           ['منشور', libraryCountsAvailable ? published : 'غير متاح'],
           ['قيد المراجعة', libraryCountsAvailable ? review : 'غير متاح'],
-          ['وسائط / ألعاب', `${mediaAvailable ? mediaCount ?? 0 : 'غير متاح'} / ${gamesAvailable ? gamesCount ?? 0 : 'غير متاح'}`],
-        ].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-brand-gold/15 bg-black/20 p-5"><div className="text-2xl font-bold text-brand-gold">{value}</div><div className="mt-1 text-sm text-brand-cream/55">{label}</div></div>)}
-      </section>
+          ['الوسائط', mediaAvailable ? mediaCount ?? 0 : 'غير متاح'],
+          ['الألعاب', gamesAvailable ? gamesCount ?? 0 : 'غير متاح'],
+        ].map(([label, value]) => <AdminCard key={String(label)}><div className="text-2xl font-bold text-brand-gold">{value}</div><div className="mt-1 text-sm text-brand-cream/55">{label}</div></AdminCard>)}
+      </AdminCardGrid>
 
       <section className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <form action={mutate} className="rounded-2xl border border-brand-gold/15 bg-black/20 p-5 space-y-4">
@@ -294,7 +353,7 @@ export default async function AdminLibraryPage({
 
         <section className="rounded-2xl border border-brand-gold/15 bg-black/20 p-5 space-y-4">
           <h2 className="text-lg font-bold text-brand-gold">مصادر النشر المعتمدة</h2>
-          {sourcesAvailable ? sources.map((s) => <div key={s.id} className="flex items-center justify-between rounded-xl border border-brand-gold/10 bg-black/20 p-3"><div><div className="font-semibold text-brand-cream">{s.name_ar ?? s.name_en ?? "بدون اسم"}</div><div className="text-xs text-brand-cream/40">Authority {s.authority_level}</div></div><span className={`text-xs rounded-full border px-2 py-1 ${s.verified ? 'text-emerald-300 border-emerald-500/20' : 'text-amber-300 border-amber-500/20'}`}>{s.verified ? 'موثّق' : 'غير موثّق'}</span></div>) : <p role="status" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-100">قائمة المصادر غير متاحة حاليًا بسبب فشل القراءة.</p>}
+          {sourcesAvailable ? sources.map((s) => <div key={s.id} className="flex items-center justify-between rounded-xl border border-brand-gold/10 bg-black/20 p-3"><div><div className="font-semibold text-brand-cream">{s.name_ar ?? s.name_en ?? "بدون اسم"}</div><div className="text-xs text-brand-cream/40">Authority {s.authority_level}</div></div><span className={`text-xs rounded-full border px-2 py-1 ${s.verified ? 'text-emerald-300 border-emerald-500/20' : 'text-amber-300 border-amber-500/20'}`}>{s.verified ? 'موثّق' : 'غير موثّق'}</span></div>) : <p role="status" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-brand-cream/60">قائمة المصادر غير متاحة حاليًا بسبب فشل القراءة.</p>}
           {sourcesAvailable && sources.length === 0 && <p className="text-sm text-amber-200">لا توجد مصادر مسجلة حتى الآن.</p>}
           <p className="text-xs leading-6 text-brand-cream/40">لا يمكن نشر مادة إلا بعد اعتمادها وربطها بمصدر موثّق.</p>
         </section>
@@ -304,37 +363,28 @@ export default async function AdminLibraryPage({
         <p className="text-xs leading-6 text-brand-cream/40">تظهر لك فقط الإجراءات التي تسمح بها صلاحيات دورك؛ الإجراءات المخفية محمية أيضًا على الخادم.</p>
       )}
 
-      {itemsAvailable ? (
-      <section className="rounded-2xl border border-brand-gold/15 overflow-x-auto">
-        <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا ({itemsAvailable ? rows.length : 'غير متاح'} صفًا معروضًا)؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
-        <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا؛ العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
+      <AdminCard padded={false}>
+        <p className="border-b border-brand-gold/10 px-4 py-2 text-xs text-brand-cream/40">يعرض الجدول أحدث 100 مادة تحديثًا ({itemsAvailable ? countLabel(rows.length, { one: "صف واحد معروض", two: "صفان معروضان", few: "صفوف معروضة", many: "صفًا معروضًا" }) : 'غير متاح'})؛ العدّادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
         <div className="flex flex-wrap items-center gap-3 border-b border-brand-gold/10 px-4 py-3">
           <form method="get" className="flex flex-wrap items-center gap-2">
             <input type="search" name="q" defaultValue={searchQuery} placeholder="بحث في العنوان أو التصنيف" className="rounded-lg border border-brand-gold/15 bg-black/30 p-2 text-sm text-brand-cream" />
             <button className="rounded-lg border border-brand-gold/20 px-3 py-2 text-sm">بحث</button>
           </form>
-          <p className="text-xs text-brand-cream/40">{filteredCount === null ? 'عدد النتائج غير متاح' : `${filteredCount} نتيجة${searchQuery ? ' لهذا البحث' : ''} · صفحة ${currentPage}${totalPages ? ` من ${totalPages}` : ''}`} · العدادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
+          <p className="text-xs text-brand-cream/40">{filteredCount === null ? 'عدد النتائج غير متاح' : `${countLabel(filteredCount, { one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة" })}${searchQuery ? ' لهذا البحث' : ''} · صفحة ${currentPage}${totalPages ? ` من ${totalPages}` : ''}`} · العدّادات أعلاه أعداد دقيقة لكامل المكتبة.</p>
           <div className="mr-auto flex items-center gap-2 text-sm">
             {currentPage > 1 && <a className="rounded-lg border border-brand-gold/20 px-3 py-1" href={buildPageHref(currentPage - 1)}>السابق</a>}
             {totalPages === null || currentPage < totalPages ? <a className="rounded-lg border border-brand-gold/20 px-3 py-1" href={buildPageHref(currentPage + 1)}>التالي</a> : null}
           </div>
         </div>
-        <table className="w-full min-w-[1050px] text-sm">
-          <thead className="bg-black/30 text-brand-gold"><tr><th className="p-3 text-right">المادة</th><th className="p-3">النوع</th><th className="p-3">التصنيف</th><th className="p-3">المراجعة</th><th className="p-3">المصدر</th><th className="p-3">النشر</th><th className="p-3">إجراء</th></tr></thead>
-          <tbody>{rows.map((item) => <tr key={item.id} className="border-t border-brand-gold/10"><td className="p-3 text-brand-cream">{item.title_ar}</td><td className="p-3 text-brand-cream/60">{item.content_type}</td><td className="p-3 text-brand-cream/60">{item.category}</td><td className="p-3 text-brand-cream/60">{item.review_status}</td><td className="p-3 text-xs">{item.source_id ? <span className="text-emerald-300">مرتبط</span> : <span className="text-amber-300">غير مرتبط</span>}</td><td className="p-3">{item.published ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مسودة</span>}</td><td className="p-3"><div className="flex flex-wrap gap-2 justify-center">
-            {canSetReviewStatus && <form action={mutate}><input type="hidden" name="_action" value="status"/><input type="hidden" name="id" value={item.id}/><select name="review_status" defaultValue={item.review_status} className="rounded-lg bg-black/30 border border-brand-gold/15 p-2"><option value="draft">Draft</option><option value="editorial_review">Editorial review</option><option value="scholarly_review">Scholarly review</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select><button className="mr-1 rounded-lg border border-brand-gold/20 px-2 py-1">حفظ</button></form>}
-            {canPublish && !item.published && <form action={mutate}><input type="hidden" name="_action" value="publish"/><input type="hidden" name="id" value={item.id}/><select required name="source_id" defaultValue={item.source_id ?? ''} className="rounded-lg bg-black/30 border border-brand-gold/15 p-2"><option value="">المصدر</option>{(sources ?? []).filter((s) => s.verified).map((s) => <option key={s.id} value={s.id}>{s.name_ar ?? s.name_en ?? "بدون اسم"}</option>)}</select><button disabled={!sourcesAvailable} className="mr-1 rounded-lg border border-emerald-500/20 text-emerald-300 px-2 py-1 disabled:cursor-not-allowed disabled:opacity-40">نشر</button></form>}
-            {canPublish && item.published && <form action={mutate}><input type="hidden" name="_action" value="unpublish"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-amber-500/20 text-amber-300 px-2 py-1">إلغاء النشر</button></form>}
-            {canDelete && <form action={mutate}><input type="hidden" name="_action" value="delete"/><input type="hidden" name="id" value={item.id}/><button className="rounded-lg border border-red-500/20 text-red-300 px-2 py-1">حذف</button></form>}
-          </div></td></tr>)}</tbody>
-        </table>
-        {rows.length === 0 && <p role="status" className="p-6 text-center text-sm text-brand-cream/50">لا توجد مواد مسجلة في المكتبة حتى الآن.</p>}
-      </section>
-      ) : (
-        <section role="status" className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center text-sm leading-7 text-red-100">
-          قائمة المواد غير متاحة بسبب فشل القراءة. لم يتم عرضها كأن المكتبة فارغة.
-        </section>
-      )}
+        <AdminTable
+          rows={rows}
+          unavailable={!itemsAvailable}
+          getRowKey={(item) => item.id}
+          emptyTitle="لا توجد مواد مسجلة في المكتبة حتى الآن."
+          emptyDescription="تظهر المادة هنا بعد حفظها في content_library."
+          columns={columns}
+        />
+      </AdminCard>
     </main>
   );
 }

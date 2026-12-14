@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import type { PageBlock } from "../pages/page-blocks";
 
 /** Renders validated blocks only. There is no raw HTML path. */

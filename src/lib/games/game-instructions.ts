@@ -14,13 +14,13 @@ const GUIDES: Record<GameId, GuideRecord> = {
   "letter-lab": {
     title: ["مختبر الحروف", "Arabic Letter Lab"],
     intro: [
-      "تعرّف على الحرف الظاهر واختر البطاقة المطابقة.",
-      "Recognize the letter shown and choose the matching card.",
+      "احفظ الحرف في لمحة ثم اعثر عليه بين البطاقات.",
+      "Remember the letter from a brief glimpse, then find it among the cards.",
     ],
     steps: [
-      ["انظر إلى الحرف الكبير.", "Look at the large target letter."],
-      ["انطق الحرف بصوتك.", "Say the letter aloud."],
-      ["اختر البطاقة المطابقة.", "Choose the matching card."],
+      ["انظر إلى الحرف قبل أن يختفي.", "Watch the letter before it hides."],
+      ["احفظ شكله في ذاكرتك.", "Keep its shape in your memory."],
+      ["اعثر عليه بين البطاقات.", "Find it among the cards."],
     ],
     touch: [
       "المس البطاقة التي تحمل الحرف نفسه.",
@@ -225,6 +225,39 @@ const GUIDES: Record<GameId, GuideRecord> = {
     success: [
       "انتبه للأسئلة والعوائق معًا.",
       "Stay alert to both road obstacles and learning checkpoints.",
+    ],
+  },
+  "alexandria-taxi": {
+    title: ["سُق ووصّل بسرعة", "Drive and deliver fast"],
+    intro: [
+      "خُد الراكب ووصّله للمكان اللي طلبه قبل ما الوقت يعدّي: الأسرع أجرة أكبر.",
+      "Pick up the passenger and reach the place they name: the faster you arrive, the more the fare pays.",
+    ],
+    steps: [
+      [
+        "غيّر المسار بالأسهم أو بالسحب على الشاشة.",
+        "Change lanes with the arrows or by swiping.",
+      ],
+      [
+        "قف جانب الراكب المنتظر على الرصيف ليركب.",
+        "Pull up beside the passenger waiting on the kerb.",
+      ],
+      [
+        "وصّله للمكان اللي قاله: المكتبة، محطة الرمل، ستانلي.",
+        "Reach the landmark they named: the library, Raml Station, Stanley.",
+      ],
+    ],
+    touch: [
+      "اسحب يمين أو شمال على الشاشة، أو استخدم السهمين.",
+      "Swipe left or right on the stage, or use the two arrows.",
+    ],
+    keyboard: [
+      "الأسهم يمين ويسار، أو A و D.",
+      "The left and right arrows, or A and D.",
+    ],
+    success: [
+      "كل توصيلة من غير خبطة تزود التركيبة، والتركيبة تضاعف الأجرة.",
+      "Every clean delivery builds the combo, and the combo multiplies the fare.",
     ],
   },
   "zikr-jump": {

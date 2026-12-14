@@ -1,4 +1,5 @@
 import "server-only";
+import { stripArabicMarks } from '@/lib/search/arabic-marks';
 
 import { supabaseServerAnonRequest } from '@/lib/supabase/server';
 import { questionTokens, dropContradictedAlternatives, carriesSubjectOfQuestion, questionAnswerableByLibrary, passageOpensOnSubject } from './relevance';
@@ -230,8 +231,7 @@ function arabicTermQuery(term: string): string {
 }
 
 function normalizeForMatch(value: unknown): string {
-  return String(value ?? '')
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  return stripArabicMarks(String(value ?? ''))
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه');
@@ -395,7 +395,7 @@ const LIBRARY_TABLES: Record<string, {
   /** Overrides the kind's default authority. Tafsir is commentary, not revelation. */
   authority?: SpiritualSource['authority'];
 }> = {
-  articles: { kind: 'article', label: 'مقال من مكتبة ZIKR', titleKeys: ['title'], contentKeys: ['content', 'summary'], url: row => row.slug ? `/articles/${String(row.slug)}` : undefined },
+  articles: { kind: 'article', label: 'مقال من مكتبة ZIKR', titleKeys: ['title'], contentKeys: ['content', 'summary'], url: row => row.slug ? `/library/${String(row.slug)}` : undefined },
   duas: { kind: 'dua', label: 'دعاء من مكتبة ZIKR', titleKeys: ['title_ar'], contentKeys: ['text_ar', 'source_ar', 'benefits_ar'], url: row => row.slug ? `/dua/${String(row.slug)}` : undefined },
   // A tafsir is a scholar's commentary on the verse, not the verse: it is labelled «site» so a
   // reader never reads commentary as revelation. The kind stays 'quran' because the row is a

@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic';
 
-import Link from 'next/link';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -100,13 +100,13 @@ export default async function AdminBattlesPage() {
       </Card>
 
       {!loaded && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-brand-cream/60">
           تعذر قراءة سجلات الغزوات من قاعدة البيانات. لم يتم اعتبار فشل القراءة قائمة فارغة.
         </div>
       )}
       {hasBattles ? (
         <section className="space-y-4">
-          <p className="text-xs text-brand-cream/35 mr-1">{battles.length} غزوة في قاعدة البيانات</p>
+          <p className="text-xs text-ink-faint mr-1">{battles.length} غزوة في قاعدة البيانات</p>
           {battles.map((battle) => {
             const currentVideoId = typeof battle.metadata?.youtube_video_id === 'string' ? battle.metadata.youtube_video_id : '';
             return (
@@ -116,7 +116,7 @@ export default async function AdminBattlesPage() {
                     <h3 className="font-bold text-brand-gold text-lg">{battle.name_ar}</h3>
                     <div className="flex items-center gap-3 text-xs">
                       <span className="text-brand-cream/40">/{battle.slug}</span>
-                      {battle.year_hijri && <span className="text-brand-cream/30">{battle.year_hijri} هـ</span>}
+                      {battle.year_hijri && <span className="text-ink-faint">{battle.year_hijri} هـ</span>}
                       <Link href={`/battles/${battle.slug}`} target="_blank" className="text-brand-gold/50 hover:text-brand-gold transition-colors">
                         عرض الصفحة ↗
                       </Link>

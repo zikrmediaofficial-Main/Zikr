@@ -1,9 +1,11 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { reviewKidsStoryAgeSuitabilityAction, saveKidsContentAction } from "@/app/(ar)/admin/kids/actions";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { CloudinaryImageUploadField } from "@/features/admin/components/cloudinary-image-upload-field";
 import { GAME_REGISTRY } from "@/lib/games/registry";
 import { isKidsContentType, type KidsContentType } from "@/features/kids/services/kids-content-validation";
@@ -135,6 +137,59 @@ async function getKidsContent(): Promise<{
 
 export async function AdminKidsContentManager({ canPublish, canManageMedia }: Props) {
   const { rows, reviewRows, reviewOk, ok, totalCount } = await getKidsContent();
+  const columns: readonly AdminColumn<KidsRow>[] = [
+    {
+      key: "title",
+      header: "العنوان",
+      className: "min-w-[12rem]",
+      render: (item) => (
+        <>
+          <p className="font-semibold text-brand-cream/90">{item.title_ar}</p>
+          <p className="mt-1 text-[11px] text-ink-faint" dir="ltr">
+            /{item.slug}
+          </p>
+        </>
+      ),
+    },
+    {
+      key: "type",
+      header: "النوع",
+      className: "min-w-[6rem]",
+      render: (item) => (
+        <span className="rounded-full bg-brand-gold/10 px-2 py-0.5 text-xs text-brand-gold">
+          {isKidsContentType(item.type) ? typeLabels[item.type] : item.type}
+        </span>
+      ),
+    },
+    { key: "age", header: "العمر", className: "min-w-[5rem] text-brand-cream/65", render: (item) => ageGroupLabels[item.age_group ?? ""] ?? item.age_group ?? "—" },
+    {
+      key: "generation",
+      header: "اعتماد التوليد الآلي",
+      className: "min-w-[8rem]",
+      render: (item) =>
+        item.type !== "story" ? (
+          <span className="text-brand-cream/45">—</span>
+        ) : item.metadata?.age_appropriate === true ? (
+          <span className="text-emerald-300">معتمد للتوليد</span>
+        ) : (
+          <span className="text-amber-300">غير معتمد للتوليد</span>
+        ),
+    },
+    {
+      key: "state",
+      header: "الحالة",
+      className: "min-w-[6rem]",
+      render: (item) => (item.published && item.is_active ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مخفي/مسودة</span>),
+    },
+    {
+      key: "updated_at",
+      header: "آخر تحديث",
+      break: "keep",
+      className: "text-ink-faint",
+      render: (item) => (item.updated_at ? formatAdminDateTime(item.updated_at, { locale: "ar-EG-u-nu-latn" }) : "—"),
+    },
+  ];
+
   const publishedCount = rows.filter((item) => item.published && item.is_active).length;
   const draftCount = rows.length - publishedCount;
   const storiesNeedingReview = reviewRows.filter((item) => item.metadata?.age_appropriate !== true);
@@ -153,7 +208,7 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
       </div>
 
       {!ok && (
-        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-red-100">
+        <div role="alert" className="rounded-2xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/85">
           تعذر تحميل محتوى الأطفال من Supabase. الأرقام أدناه غير متاحة وليست أصفارًا.
         </div>
       )}
@@ -225,26 +280,14 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
           </div>
           <span className="text-xs text-brand-cream/40">{ok ? totalCount === null ? `عرض ${rows.length} سجل؛ الإجمالي غير متاح` : `عرض ${rows.length} من ${totalCount} سجل` : "غير متاح"}</span>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-sm">
-            <thead><tr className="border-b border-brand-gold/20 text-brand-cream/60">
-              <th className="pb-2 text-right">العنوان</th><th className="pb-2 text-right">النوع</th><th className="pb-2 text-right">العمر</th><th className="pb-2 text-right">اعتماد التوليد الآلي</th><th className="pb-2 text-right">الحالة</th><th className="pb-2 text-right">آخر تحديث</th>
-            </tr></thead>
-            <tbody className="divide-y divide-brand-gold/10">
-              {rows.map(item => (
-                <tr key={item.id} className="hover:bg-black/10">
-                  <td className="py-2 text-brand-cream"><div>{item.title_ar}</div><div className="text-xs text-brand-cream/30" dir="ltr">/{item.slug}</div></td>
-                  <td className="py-2"><span className="px-2 py-0.5 rounded-full bg-brand-gold/10 text-brand-gold text-xs">{isKidsContentType(item.type) ? typeLabels[item.type] : item.type}</span></td>
-                  <td className="py-2 text-brand-cream/60">{ageGroupLabels[item.age_group ?? ""] ?? item.age_group ?? "—"}</td>
-                  <td className="py-2">{item.type !== "story" ? "—" : item.metadata?.age_appropriate === true ? <span className="text-emerald-300">معتمد للتوليد</span> : <span className="text-amber-300">غير معتمد للتوليد</span>}</td>
-                  <td className="py-2">{item.published && item.is_active ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مخفي/مسودة</span>}</td>
-                  <td className="py-2 text-xs text-brand-cream/40">{item.updated_at ? new Date(item.updated_at).toLocaleString("ar-EG-u-nu-latn") : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {ok && rows.length === 0 && <p className="py-6 text-center text-sm text-brand-cream/40">لا توجد سجلات في قاعدة البيانات حتى الآن.</p>}
+        <AdminTable
+          rows={rows}
+          unavailable={!ok}
+          getRowKey={(item) => item.id}
+          emptyTitle="لا توجد سجلات في قاعدة البيانات حتى الآن."
+          emptyDescription="يظهر المحتوى هنا بعد حفظه في kids_content."
+          columns={columns}
+        />
       </Card>
 
       <Card className="space-y-4">
@@ -253,7 +296,7 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
           <p className="text-sm arabic-muted mt-1">اقرأ النص العربي كاملًا، وراجع النص الإنجليزي إن وُجد، ثم حدد القرار. الموافقة تحفظ حالة النشر الحالية ولا تنشر المسودات تلقائيًا؛ أما الرفض فيسحب اعتماد العمر ويحوّل القصة إلى غير منشورة.</p>
         </div>
         {!reviewOk ? (
-          <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100">
+          <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/85">
             تعذر تحميل نصوص القصص للمراجعة؛ لا تعتبر القائمة فارغة ولا تعتمد أي قصة قبل إعادة التحميل.
           </div>
         ) : !canPublish ? (
@@ -266,9 +309,9 @@ export async function AdminKidsContentManager({ canPublish, canManageMedia }: Pr
               <details key={item.id} className="rounded-xl border border-brand-gold/20 bg-black/15">
                 <summary className="cursor-pointer list-inside p-3 text-sm text-brand-cream">
                   <span className="font-semibold">{item.title_ar}</span>
-                  <span className="mx-2 text-brand-cream/35">·</span>
+                  <span className="mx-2 text-ink-faint">·</span>
                   <span className="text-brand-cream/60">{ageGroupLabels[item.age_group ?? ""] ?? item.age_group ?? "فئة غير محددة"}</span>
-                  <span className="block pt-1 text-xs text-brand-cream/35" dir="ltr">/{item.slug}</span>
+                  <span className="block pt-1 text-xs text-ink-faint" dir="ltr">/{item.slug}</span>
                 </summary>
                 <div className="space-y-4 border-t border-brand-gold/10 p-4">
                   <div dir="rtl" className="rounded-lg bg-black/20 p-3">

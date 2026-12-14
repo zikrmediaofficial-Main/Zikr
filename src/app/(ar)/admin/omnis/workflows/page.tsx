@@ -1,7 +1,8 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
-import Link from "next/link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { definitionToFields } from "@/features/automation/workflow-designer";
@@ -39,8 +40,8 @@ export default async function WorkflowDesignerPage({ searchParams }: { searchPar
           التشغيل التجريبي هو الافتراضي. الإجراءات التي تغيّر الحالة ({APPROVAL_REQUIRED_ACTIONS.join("، ")}) تحتاج موافقة مشرف آخر. المنفَّذ حاليًا: notify_admin وrevalidate_path؛ بقية الإجراءات تُسجَّل في الرسائل الفاشلة ولا تُنفَّذ. التشغيل بالجدولة غير موصول بعد: التشغيل يدوي فقط.
         </p>
       </header>
-      {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-100/90">{ok}</p> : null}
-      {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-100/85">{error ?? loadError}</p> : null}
+      {ok ? <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-brand-cream/60">{ok}</p> : null}
+      {error || loadError ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error ?? loadError}</p> : null}
 
       <section className="grid gap-6 lg:grid-cols-[18rem_1fr]">
         <aside className="space-y-2">
@@ -104,7 +105,7 @@ export default async function WorkflowDesignerPage({ searchParams }: { searchPar
             <ul className="space-y-2 text-sm">
               {runs.map((run) => (
                 <li key={run.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-gold/10 bg-black/15 p-3">
-                  <span><span className="font-mono" dir="ltr">{run.workflow_key}</span> · {run.mode === "dry_run" ? "تجريبي" : "فعلي"} · {run.status} · {run.attempts} محاولة · {new Date(run.created_at).toLocaleString("ar-EG")}</span>
+                  <span><span className="font-mono" dir="ltr">{run.workflow_key}</span> · {run.mode === "dry_run" ? "تجريبي" : "فعلي"} · {run.status} · {run.attempts} محاولة · {formatAdminDateTime(run.created_at, { locale: "ar-EG" })}</span>
                   {run.status === "needs_approval" ? (
                     <form action={approveRunAction}><input type="hidden" name="runId" value={run.id} /><button type="submit" className={button}>اعتماد وتنفيذ</button></form>
                   ) : null}

@@ -94,7 +94,29 @@ if (!mobileWebDir || !existsSync(`${mobileWebDir}/index.html`)) {
 }
 if (capacitor.appId !== "com.zikr.app") failures.push("Capacitor appId must be com.zikr.app");
 if (capacitor.appName !== "ZIKR | ذِكرٌ") failures.push("Capacitor appName must be ZIKR | ذِكرٌ");
-if (capacitor.server?.url !== "https://zikrmediaofficial.vercel.app") failures.push("Capacitor server.url must point at the production SSR origin");
+// Same rule as verify-release-metadata: the canonical origin is declared once, in
+// src/lib/site.ts. A literal copy here went stale the moment the site moved to the
+// Cloudflare custom domain, and the native shell kept loading the retired host.
+const canonicalOrigin = (() => {
+  try {
+    const match = readFileSync("src/lib/site.ts", "utf8").match(/CUSTOM_DOMAIN_URL\s*=\s*"([^"]+)"/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+})();
+const canonicalHost = canonicalOrigin ? canonicalOrigin.replace(/^https?:\/\//, "").replace(/\/$/, "") : "";
+if (!canonicalOrigin) failures.push("src/lib/site.ts must declare CUSTOM_DOMAIN_URL");
+// The app is its own product: it carries its own screens and data pack and must
+// not load the website inside a WebView. A server.url here would turn the APK
+// back into the site in a shell, which the owner ruled out.
+else if (capacitor.server?.url) {
+  failures.push("capacitor.config.json must not set server.url; the app ships its own bundle in mobile-shell");
+} else {
+  for (const file of ["mobile-shell/index.html", "mobile-shell/app.js", "mobile-shell/styles.css", "scripts/build-app-pack.mjs"]) {
+    if (!existsSync(file)) failures.push(`the app bundle is missing ${file}`);
+  }
+}
 
 for (const dependency of ["@capacitor/core", "@capacitor/android", "@capacitor/ios", "@capacitor/app"]) {
   if (!capacitorDeps.dependencies?.[dependency] && !capacitorDeps.devDependencies?.[dependency]) failures.push(`Mobile dependency manifest missing ${dependency}`);
@@ -130,17 +152,20 @@ for (const token of [
   "android.permission.CAMERA",
   "android.permission.RECORD_AUDIO",
   'android:autoVerify="true"',
-  'android:host="zikrmediaofficial.vercel.app"',
+  `android:host="${canonicalHost}"`,
   'android:pathPrefix="/kids"',
   'android:scheme="com.zikr.app"',
   'android:supportsRtl="true"',
 ]) {
   if (!androidManifest.includes(token)) failures.push(`Android manifest missing ${token}`);
 }
-if (/android:scheme="https"[\s\S]*?android:host="zikrmediaofficial\.vercel.app"[\s\S]*?android:pathPrefix="\/auth\/callback"/.test(androidManifest)) {
+const httpsCallbackHost = new RegExp(
+  `android:scheme="https"[\\s\\S]*?android:host="${canonicalHost.replace(/\./g, "\\.")}"[\\s\\S]*?android:pathPrefix="/auth/callback"`,
+);
+if (httpsCallbackHost.test(androidManifest)) {
   failures.push("Android must leave the HTTPS OAuth callback in the browser for the server-side code exchange.");
 }
-for (const routePrefix of ["/quran", "/hadith", "/articles", "/dua", "/stories", "/kids"]) {
+for (const routePrefix of ["/quran", "/hadith", "/library", "/dua", "/stories", "/kids"]) {
   if (!androidManifest.includes('android:pathPrefix="' + routePrefix + '"')) {
     failures.push("Android App Links missing public route prefix " + routePrefix);
   }
@@ -212,7 +237,7 @@ for (const token of ["<key>NSPhotoLibraryUsageDescription</key>", "<key>NSPhotoL
 }
 
 const entitlements = read("ios/App/App/App.entitlements");
-if (!entitlements.includes("applinks:zikrmediaofficial.vercel.app")) failures.push("iOS entitlements missing production associated domain");
+if (!entitlements.includes(`applinks:${canonicalHost}`)) failures.push(`iOS entitlements missing production associated domain ${canonicalHost}`);
 
 const pbxproj = read("ios/App/App.xcodeproj/project.pbxproj");
 const iosPodfile = read("ios/App/Podfile");

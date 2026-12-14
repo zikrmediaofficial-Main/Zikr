@@ -1,56 +1,79 @@
+// The step-up gate: what it is allowed to do, and what it must never do again.
+//
+// Until 2026-12-11 four call sites passed `forceMfa: true`, so a code was demanded
+// regardless of the `require_mfa_for_destructive` setting. The owner asked for that gone
+// («الغيه خالص»): the setting is off, no authenticator is enrolled, and those four actions
+// sent him to a page that announced «تم تفعيل MFA للعمليات المدمرة» and then hung on
+// «جاري تجهيز التحقق…». The policy is now the only switch, and the copy on that page is
+// read from the policy instead of remembered.
+//
+// What must stay: the authorization check. A step-up was never what decided whether a
+// caller may act; the permission check is, and it runs first.
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { shouldRequireAdminStepUp } from "../../src/features/admin/services/security-policy";
+import { resolveDestructiveMfaRequirement } from "../../src/features/admin/services/security-policy";
 import { getEditableAdminSettingDefinition } from "../../src/features/admin/config/settings-registry";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const security = read("src/features/admin/services/security.ts");
 const actions = read("src/app/(ar)/admin/system-actions.ts");
+const omnis = read("src/app/(ar)/admin/omnis/actions.ts");
+const stepUpPage = read("src/app/(ar)/admin/security/step-up/page.tsx");
 
-assert.equal(shouldRequireAdminStepUp(false), false, "ordinary destructive actions may follow an explicit disabled policy");
-assert.equal(shouldRequireAdminStepUp(true), true, "an enabled policy must require AAL2");
-assert.equal(shouldRequireAdminStepUp(false, true), true, "the policy toggle itself must always require AAL2");
+// 1. The policy fails closed and is the only input.
+assert.equal(resolveDestructiveMfaRequirement(undefined), true, "an unreadable policy must require step-up");
+assert.equal(resolveDestructiveMfaRequirement("nonsense"), true, "a malformed policy must require step-up");
+assert.equal(resolveDestructiveMfaRequirement(true), true, "an enabled policy must require step-up");
+assert.equal(resolveDestructiveMfaRequirement(false), false, "only an explicit false may disable step-up");
 
+// 2. Nothing may force a step-up past the policy.
+assert.equal((security.match(/forceMfa/g) ?? []).length, 0, "the guards must not carry a force flag");
+for (const [name, source] of [["system-actions", actions], ["omnis actions", omnis]]) {
+  const callSites = source.match(/requireAdminStepUp\([^)]*\)/g) ?? [];
+  assert.ok(callSites.length > 0, `${name} must still gate its actions through requireAdminStepUp`);
+  for (const call of callSites) {
+    assert.ok(!/,\s*true\s*\)/.test(call), `${name} must not force a step-up past the policy: ${call}`);
+  }
+}
+
+// 3. The authorization check is untouched and still comes first.
 assert.match(
   security,
-  /requireAdminStepUp\(permission: AdminPermission, nextPath = ["']\/admin["'], forceMfa = false\)/,
-  "the server-action guard must support an unconditional step-up override",
+  /const profile = await requireAdminPermission\(permission\);\n  if \(!abacAllowed/,
+  "the page guard must check the role and ABAC before anything else",
 );
 assert.match(
   security,
-  /requireAdminStepUpApi\([\s\S]*?forceMfa = false/,
-  "the API guard must support the same unconditional step-up override",
+  /if \(!\(await destructiveMfaRequired\(\)\)\) return profile;/,
+  "the page guard must return the checked profile when the policy is off",
 );
-assert.equal(
-  (security.match(/shouldRequireAdminStepUp\(await destructiveMfaRequired\(\), forceMfa\)/g) ?? []).length,
-  2,
-  "both page and API guards must honor the force flag",
+assert.match(
+  security,
+  /const auth = await requireAdminPermissionApi\(permission\);\n  if \(!auth\.ok\) return auth;/,
+  "the API guard must reject a caller without the permission before the policy is read",
 );
 
+// 4. Settings writes still resolve the registry's step-up policy, and the permission check
+// is what protects them while the policy is off.
 assert.equal(
   getEditableAdminSettingDefinition("require_mfa_for_destructive")?.stepUpPolicy,
   "always",
-  "changing the destructive-MFA policy must always require AAL2",
+  "changing the destructive-MFA policy must stay registered as a step-up definition",
 );
-assert.equal(
-  getEditableAdminSettingDefinition("maintenance_mode")?.stepUpPolicy,
-  "policy",
-  "maintenance mode must follow the configured AAL2 policy",
-);
-assert.equal(
-  getEditableAdminSettingDefinition("admin_alerts_enabled")?.stepUpPolicy,
-  "policy",
-  "admin alerts must follow the configured AAL2 policy",
-);
+assert.equal(getEditableAdminSettingDefinition("maintenance_mode")?.stepUpPolicy, "policy", "maintenance mode must follow the policy");
+assert.equal(getEditableAdminSettingDefinition("admin_alerts_enabled")?.stepUpPolicy, "policy", "admin alerts must follow the policy");
 assert.match(
   actions,
-  /definition\.stepUpPolicy === "always"[\s\S]*?requireAdminStepUp\(definition\.permission, "\/admin\/settings", true\)/,
-  "the generic settings action must enforce always-step-up definitions",
+  /definition\.stepUpPolicy === "none"[\s\S]*?await requireAdminPermission\(definition\.permission\)/,
+  "a definition that opts out of step-up must still pass the permission check",
 );
-assert.match(
-  actions,
-  /definition\.stepUpPolicy === "policy"[\s\S]*?requireAdminStepUp\(definition\.permission, "\/admin\/settings"\)/,
-  "the generic settings action must enforce policy-controlled step-up definitions",
+assert.match(actions, /await requireAdminStepUp\(definition\.permission, "\/admin\/settings"\);/, "the generic settings action must gate on the policy");
+assert.match(actions, /await requireAdminStepUp\(definition\.permission, "\/admin\/automation"\);/, "video setting writes must gate on the policy");
+assert.ok(
+  actions.indexOf('const profile = definition.stepUpPolicy === "none"') <
+    actions.indexOf('await supabaseServerAdminRequest("/rest/v1/admin_settings?on_conflict=key"'),
+  "authorization must precede the privileged settings mutation",
 );
 assert.match(
   actions,
@@ -59,23 +82,13 @@ assert.match(
 );
 assert.match(
   actions,
-  /createAdminNotificationAction[\s\S]*?requireAdminStepUp\("notifications\.manage", "\/admin\/notifications"\)/,
-  "global admin notification broadcasts must follow the configured step-up policy",
-);
-assert.ok(
-  actions.indexOf("const profile = definition.stepUpPolicy === \"always\"") <
-    actions.indexOf('await supabaseServerAdminRequest("/rest/v1/admin_settings?on_conflict=key"'),
-  "step-up authorization must precede the privileged settings mutation",
-);
-assert.match(
-  actions,
   /if \(key === "video_automation_enabled"\)[\s\S]*?isVideoPurgeLockResponseActive\(purgeRows\)/,
   "the video-generation lock must remain enforced while writes use the registry",
 );
-assert.match(
-  actions,
-  /await requireAdminStepUp\(definition\.permission, "\/admin\/automation", true\)/,
-  "video setting writes must retain mandatory step-up",
-);
 
-console.log("Admin MFA policy-toggle step-up regression passed.");
+// 5. The step-up page describes the policy it reads, never a remembered one.
+assert.match(stepUpPage, /const mfaRequired = await destructiveMfaRequired\(\);/, "the step-up page must read the policy");
+assert.ok(!stepUpPage.includes("تم تفعيل MFA"), "the page must not announce a policy it has not read");
+assert.match(stepUpPage, /mfaRequired \? "تحقق إضافي مطلوب" : "التحقق الإضافي غير مفعّل"/, "the heading must follow the policy");
+
+console.log("Admin step-up gate: policy-only, authorization intact, copy reads the policy.");

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { Card } from "@/components/ui/card";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -152,7 +153,7 @@ export default async function AdminUsersPage() {
           </span>
         </div>
         {!users.ok ? (
-          <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+          <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60">
             تعذر تحميل قائمة المستخدمين. لا يعني ذلك أنه لا يوجد مستخدمون؛ أعد المحاولة أو راجع صحة النظام.
           </p>
         ) : (
@@ -207,7 +208,7 @@ export default async function AdminUsersPage() {
                   className="text-xs text-brand-cream/50"
                   dateTime={action.created_at}
                 >
-                  {new Date(action.created_at).toLocaleString("ar-EG-u-nu-latn")}
+                  {formatAdminDateTime(action.created_at, { locale: "ar-EG-u-nu-latn" })}
                 </time>
               </div>
             ))}

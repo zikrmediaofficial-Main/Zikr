@@ -27,6 +27,9 @@ async function recordAdminAuditEventSafely(event: AdminAuditEvent): Promise<bool
   );
 }
 
+// Step-up here follows the configured policy and nothing else. The "always" policy used to
+// force a code the owner could not produce while the setting said the policy was off, and
+// the permission check below it is what actually decides whether the caller may act.
 export async function saveAdminSettingAction(formData: FormData) {
   const key = formValue(formData, "key");
   if (!key) throw new Error("مفتاح الإعداد مطلوب.");
@@ -35,11 +38,9 @@ export async function saveAdminSettingAction(formData: FormData) {
     throw new Error("إعداد الإدارة غير معروف أو غير مسموح به في هذا النموذج.");
   }
 
-  const profile = definition.stepUpPolicy === "always"
-    ? await requireAdminStepUp(definition.permission, "/admin/settings", true)
-    : definition.stepUpPolicy === "policy"
-      ? await requireAdminStepUp(definition.permission, "/admin/settings")
-      : await requireAdminPermission(definition.permission);
+  const profile = definition.stepUpPolicy === "none"
+    ? await requireAdminPermission(definition.permission)
+    : await requireAdminStepUp(definition.permission, "/admin/settings");
   const rawValue = formData.getAll("value").map((value) => String(value).trim()).at(-1) ?? "";
   const validation = validateAdminSettingValue(key, rawValue);
   if (!validation.ok) throw new Error(validation.error);
@@ -64,7 +65,7 @@ export async function saveVideoAutomationSettingAction(formData: FormData) {
   if (!definition || definition.category !== "video") {
     throw new Error("إعداد أتمتة الفيديو غير معروف أو غير قابل للتحرير.");
   }
-  const profile = await requireAdminStepUp(definition.permission, "/admin/automation", true);
+  const profile = await requireAdminStepUp(definition.permission, "/admin/automation");
 
   if (key === "video_automation_enabled") {
     const purgeRows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
@@ -103,11 +104,9 @@ export async function restoreAdminSettingVersionAction(formData: FormData) {
   if (!definition) throw new Error("لا يمكن استعادة هذا النوع من الإعدادات من سجل النسخ.");
 
   const settingsPath = definition.category === "video" ? "/admin/automation" : "/admin/settings";
-  const profile = definition.stepUpPolicy === "always" || definition.category === "video"
-    ? await requireAdminStepUp(definition.permission, settingsPath, true)
-    : definition.stepUpPolicy === "policy"
-      ? await requireAdminStepUp(definition.permission, settingsPath)
-      : await requireAdminPermission(definition.permission);
+  const profile = definition.category === "video" || definition.stepUpPolicy !== "none"
+    ? await requireAdminStepUp(definition.permission, settingsPath)
+    : await requireAdminPermission(definition.permission);
 
   const restored = await restoreAdminSettingVersion({ versionId, actorUserId: profile.id });
   await recordAdminAuditEventSafely({
@@ -124,14 +123,24 @@ export async function restoreAdminSettingVersionAction(formData: FormData) {
 
 export async function requestVideoAutomationRunAction() {
   const profile = await requireAdminStepUp("system.manage", "/admin/automation");
+  // حجم الدفعة يحدد عملًا حقيقيًا: تشغيل بثلاثة بدل العدد المضبوط يستهلك حصة
+  // التوليد على عدد لم يختره أحد. لذلك فشل القراءة يوقف الطلب ويقول سببه،
+  // ولا يُستبدل بقيمة افتراضية. الافتراضي 3 يبقى فقط عندما تنجح القراءة
+  // ولا يوجد صف مضبوط أصلًا.
   const batchRows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
     "/rest/v1/admin_settings?key=eq.video_automation_batch_size&select=value&limit=1",
-  ).catch(() => []);
+  ).catch((error) => {
+    console.error("[admin/automation] batch size read failed; refusing to start the run:", error);
+    throw new Error("تعذّرت قراءة حجم دفعة التشغيل من الإعدادات، فلم يُطلب أي تشغيل. أعد المحاولة بعد قليل.");
+  });
   const rawBatch = Number(batchRows?.[0]?.value ?? 3);
   const batchSize = Number.isInteger(rawBatch) ? Math.min(10, Math.max(1, rawBatch)) : 3;
   const enabledRows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
     "/rest/v1/admin_settings?key=eq.video_automation_enabled&select=value&limit=1",
-  );
+  ).catch((error) => {
+    console.error("[admin/automation] automation switch read failed; refusing to start the run:", error);
+    throw new Error("تعذّرت قراءة مفتاح التشغيل التلقائي، فلم يُطلب أي تشغيل. أعد المحاولة بعد قليل.");
+  });
   const configuredEnabled = enabledRows?.[0]?.value;
   if (!isVideoAutomationEnabled(configuredEnabled)) {
     throw new Error("أتمتة الفيديو متوقفة. فعّل «التشغيل التلقائي» أولاً ثم أعد طلب التشغيل.");
@@ -277,7 +286,7 @@ const DEFAULT_CUSTOM_SPACE_BY_VARIANT = {
 } as const;
 
 export async function saveCustomVideoSpacesAction(formData: FormData) {
-  const profile = await requireAdminStepUp("system.manage", "/admin/video/visuals");
+  const profile = await requireAdminStepUp("system.manage", "/admin/video/studio?panel=visuals");
   const entries: Array<{ space: string; variant: "wan2_2_fast" | "wan2_2_fast_extended" | "ltx_fast"; enabled: true }> = [];
   const seen = new Set<string>();
   let invalid: "space" | "variant" | "duplicate" | null = null;
@@ -296,7 +305,7 @@ export async function saveCustomVideoSpacesAction(formData: FormData) {
     entries.push({ space, variant, enabled: true });
   }
   // Show a readable message on the page instead of crashing the admin module.
-  if (invalid) redirect("/admin/video/visuals?spaceError=" + invalid);
+  if (invalid) redirect("/admin/video/studio?panel=visuals&spaceError=" + invalid);
 
   await supabaseServerAdminRequest("/rest/v1/admin_settings?on_conflict=key", {
     method: "POST",
@@ -320,5 +329,5 @@ export async function saveCustomVideoSpacesAction(formData: FormData) {
     },
   });
 
-  revalidatePath("/admin/video/visuals");
+  revalidatePath("/admin/video/studio");
 }

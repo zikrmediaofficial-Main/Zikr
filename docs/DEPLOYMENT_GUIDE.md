@@ -24,9 +24,15 @@ keystore and is not checked here.
 
 ## Which repository is canonical
 
-`https://github.com/mohamedalaa7785-afk/Zikr` is the canonical repository. Its `main`
-is the history that deploys production: the release workflow, the deploy gate and the
-live commit all come from there.
+`https://github.com/zikrmediaofficial-Main/Zikr` is the canonical repository, and it is
+public. Its `main` is the history that deploys production: the release workflow, the
+deploy gate and the live commit all come from there. Deploys run from `main` only, and
+`main` is protected: a change reaches it through a pull request that passes the ZIKR
+Quality Gate and the four CI mirror checks.
+
+The previous namespace `mohamedalaa7785-afk` was suspended on 2026-12-10. Its repository,
+releases, run links and user page all return 404 for every visitor, including us, so any
+link naming it is history and cannot resolve.
 
 A retired mirror, `https://github.com/zikrmediaofficiall/Zikr`, still exists with a
 different and much older history. Its `main` is not the deployed history and must never
@@ -37,7 +43,7 @@ manages its own remotes. Do not read or diff against `origin/main` in that check
 Fetch the canonical repository explicitly and compare against that ref:
 
 ```sh
-git fetch https://github.com/mohamedalaa7785-afk/Zikr.git main:refs/remotes/zk/main
+git fetch https://github.com/zikrmediaofficial-Main/Zikr.git main:refs/remotes/zk/main
 git diff --stat refs/remotes/zk/main
 git rebase refs/remotes/zk/main
 ```
@@ -59,7 +65,7 @@ To ensure the project works correctly on production (Vercel) and with Supabase, 
 4. In Supabase Auth URL Configuration, keep exactly these three entries and no Vercel aliases:
    - `com.zikr.app://auth/callback`
    - `http://localhost:3000/**`
-   - `https://zikrmediaofficial.vercel.app/auth/callback`
+   - `https://zikrmediaofficial.dpdns.org/auth/callback`
 
 ### Database
 Supabase SQL migrations are the single official database migration path for this project. All deployable SQL lives in `supabase/migrations`. The application does not use Drizzle or a direct PostgreSQL URL at runtime.
@@ -81,8 +87,8 @@ Add the following variables to your Vercel project settings:
 | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase Anon Key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Your Supabase Service Role Key (Keep Secret) |
-| `NEXT_PUBLIC_SITE_URL` | Locked production URL: `https://zikrmediaofficial.vercel.app` |
-| `AUTH_CALLBACK_URL` | Locked application callback: `https://zikrmediaofficial.vercel.app/auth/callback` |
+| `NEXT_PUBLIC_SITE_URL` | Locked production URL: `https://zikrmediaofficial.dpdns.org` |
+| `AUTH_CALLBACK_URL` | Locked application callback: `https://zikrmediaofficial.dpdns.org/auth/callback` |
 | `GEMINI_API_KEY` | Optional: For AI features |
 | `YOUTUBE_API_KEY` | Optional: For fetching YouTube data |
 | `YOUTUBE_CHANNEL_ID` | Optional: YouTube channel ID for the video feed |

@@ -1,4 +1,7 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { countLabel } from "@/lib/i18n/arabic-count";
+import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
+import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { supabaseServerAdminCount } from "@/lib/supabase/server";
@@ -58,7 +61,7 @@ export default async function AdminRemindersPage({ searchParams }: { searchParam
       </header>
 
       {error ? (
-        <p role="alert" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+        <p role="alert" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-brand-cream/60">
           {error}
         </p>
       ) : null}
@@ -86,50 +89,49 @@ export default async function AdminRemindersPage({ searchParams }: { searchParam
             ))}
           </ul>
         )}
-        <p className="mt-3 text-[11px] text-brand-cream/40">الأعداد حسب النوع من عينة آخر {rows.length} صف.</p>
+        <p className="mt-3 text-[11px] text-brand-cream/40">
+          {rows.length === 0
+            ? "الأعداد حسب النوع: العينة فارغة."
+            : `الأعداد حسب النوع من عينة آخر ${countLabel(rows.length, { one: "صف واحد", two: "صفين", few: "صفوف", many: "صفًا" })}.`}
+        </p>
       </section>
 
-      <section className="rounded-3xl border border-brand-gold/10 bg-black/15 p-5">
+      <section className="rounded-3xl border border-brand-gold/20 bg-paper-raised p-5">
         <h2 className="text-lg font-bold text-brand-gold">أحدث التذكيرات</h2>
-        {!read.ok ? (
-          <p className="mt-2 text-sm text-red-200">تعذر قراءة التذكيرات الآن.</p>
-        ) : rows.length === 0 ? (
-          <p className="mt-2 text-sm text-brand-cream/50">لا توجد صفوف لعرضها.</p>
-        ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-right text-sm">
-              <thead className="text-xs text-brand-cream/50">
-                <tr>
-                  <th className="px-3 py-2">النوع</th>
-                  <th className="px-3 py-2">الحالة</th>
-                  <th className="px-3 py-2">أُنشئ</th>
-                  <th className="px-3 py-2">إجراء</th>
-                </tr>
-              </thead>
-              <tbody className="text-brand-cream/80">
-                {rows.map((row) => (
-                  <tr key={row.id} className="border-t border-brand-gold/10">
-                    <td className="px-3 py-2">{TYPE_LABELS[row.type ?? ""] ?? row.type ?? "غير محدد"}</td>
-                    <td className="px-3 py-2">{row.enabled ? "مفعّل" : "معطّل"}</td>
-                    <td className="px-3 py-2 text-xs text-brand-cream/50">{row.created_at ? new Date(row.created_at).toLocaleDateString("ar-EG") : "—"}</td>
-                    <td className="px-3 py-2">
-                      <form action={toggleReminderAction}>
-                        <input type="hidden" name="id" value={row.id} />
-                        <input type="hidden" name="enabled" value={row.enabled ? "false" : "true"} />
-                        <button
-                          type="submit"
-                          className="rounded-full border border-brand-gold/30 px-3 py-1 text-xs text-brand-gold hover:bg-brand-gold/10"
-                        >
-                          {row.enabled ? "إيقاف" : "تفعيل"}
-                        </button>
-                      </form>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <div className="mt-4">
+          <AdminTable
+            caption="أحدث التذكيرات"
+            rows={read.ok ? rows : []}
+            getRowKey={(row) => row.id}
+            unavailable={!read.ok}
+            emptyTitle="لا توجد صفوف لعرضها."
+            emptyDescription={read.ok ? undefined : "تعذّرت قراءة التذكيرات، وهذا لا يعني أنها فارغة."}
+            columns={[
+              { key: "type", header: "النوع", render: (row) => <span className="text-ink">{TYPE_LABELS[row.type ?? ""] ?? row.type ?? "غير محدد"}</span> },
+              { key: "state", header: "الحالة", render: (row) => <span className="text-ink-soft">{row.enabled ? "مفعّل" : "معطّل"}</span> },
+              {
+                key: "created",
+                header: "أُنشئ",
+                render: (row) => (
+                  <span className="text-xs text-ink-soft">{formatAdminDate(row.created_at)}</span>
+                ),
+              },
+              {
+                key: "action",
+                header: "إجراء",
+                render: (row) => (
+                  <form action={toggleReminderAction}>
+                    <input type="hidden" name="id" value={row.id} />
+                    <input type="hidden" name="enabled" value={row.enabled ? "false" : "true"} />
+                    <button type="submit" className="rounded-full border border-brand-gold/30 px-3 py-1 text-xs text-brand-gold hover:bg-brand-gold/10">
+                      {row.enabled ? "إيقاف" : "تفعيل"}
+                    </button>
+                  </form>
+                ),
+              },
+            ]}
+          />
+        </div>
       </section>
 
       <p className="mt-6 text-xs text-brand-cream/40">

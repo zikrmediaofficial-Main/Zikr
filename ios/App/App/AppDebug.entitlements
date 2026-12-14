@@ -6,8 +6,8 @@
   <string>development</string>
   <key>com.apple.developer.associated-domains</key>
   <array>
-    <string>applinks:zikrmediaofficial.vercel.app</string>
-    <string>webcredentials:zikrmediaofficial.vercel.app</string>
+    <string>applinks:zikrmediaofficial.dpdns.org</string>
+    <string>webcredentials:zikrmediaofficial.dpdns.org</string>
   </array>
 </dict>
 </plist>

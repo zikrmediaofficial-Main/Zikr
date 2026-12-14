@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { pageMetadata } from "@/lib/site";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
@@ -27,7 +27,7 @@ const TOPIC_ROUTES: Record<ContentTopicSlug, TopicRoute[]> = {
   ],
   hadith: [
     { href: "/hadith", ar: "الحديث الشريف", en: "Hadith" },
-    { href: "/articles", ar: "المقالات", en: "Articles" },
+    { href: "/library", ar: "المقالات", en: "Articles" },
   ],
   seerah: [
     { href: "/prophets", ar: "الأنبياء", en: "Prophets" },
@@ -35,12 +35,12 @@ const TOPIC_ROUTES: Record<ContentTopicSlug, TopicRoute[]> = {
     { href: "/battles", ar: "الغزوات", en: "Battles" },
   ],
   aqeedah: [
-    { href: "/articles", ar: "المقالات", en: "Articles" },
+    { href: "/library", ar: "المقالات", en: "Articles" },
     { href: "/scholars", ar: "العلماء", en: "Scholars" },
   ],
   fiqh: [
     { href: "/zakat", ar: "الزكاة", en: "Zakat" },
-    { href: "/articles", ar: "المقالات", en: "Articles" },
+    { href: "/library", ar: "المقالات", en: "Articles" },
   ],
   dua: [
     { href: "/dua", ar: "الأدعية", en: "Duas" },
@@ -48,25 +48,25 @@ const TOPIC_ROUTES: Record<ContentTopicSlug, TopicRoute[]> = {
     { href: "/tasbeeh", ar: "التسبيح", en: "Tasbeeh" },
   ],
   tazkiyah: [
-    { href: "/articles", ar: "المقالات", en: "Articles" },
+    { href: "/library", ar: "المقالات", en: "Articles" },
     { href: "/wird", ar: "الورد اليومي", en: "Daily Wird" },
     { href: "/spiritual-ai", ar: "الرفيق الروحاني", en: "Spiritual AI" },
   ],
   family: [
-    { href: "/articles", ar: "المقالات", en: "Articles" },
+    { href: "/library", ar: "المقالات", en: "Articles" },
     { href: "/kids", ar: "عالم الأطفال", en: "Kids World" },
   ],
   knowledge: [
     { href: "/scholars", ar: "العلماء", en: "Scholars" },
-    { href: "/memorization", ar: "الحفظ والتسميع", en: "Memorization" },
-    { href: "/articles", ar: "المقالات", en: "Articles" },
+    { href: "/wird/memorization", ar: "الحفظ والتسميع", en: "Memorization" },
+    { href: "/library", ar: "المقالات", en: "Articles" },
   ],
   hardship: [
     { href: "/dua", ar: "الأدعية", en: "Duas" },
-    { href: "/articles", ar: "المقالات", en: "Articles" },
+    { href: "/library", ar: "المقالات", en: "Articles" },
   ],
   history: [
-    { href: "/conquests", ar: "الفتوحات", en: "Conquests" },
+    { href: "/battles/conquests", ar: "الفتوحات", en: "Conquests" },
     { href: "/battles", ar: "الغزوات", en: "Battles" },
     { href: "/companions", ar: "الصحابة", en: "Companions" },
   ],
@@ -116,7 +116,7 @@ export default async function TopicsPage() {
               {(TOPIC_ROUTES[topic.slug] ?? []).map((route) => (
                 <li key={route.href}>
                   <Link
-                    href={isEnglish ? `/en${route.href}` : route.href}
+                    href={route.href}
                     className="inline-flex rounded-full border border-brand-gold/30 px-3 py-1.5 text-sm text-brand-cream/80 hover:border-brand-gold/60 hover:text-brand-gold"
                   >
                     {isEnglish ? route.en : route.ar}

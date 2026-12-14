@@ -1,22 +1,25 @@
 import "server-only";
-import { getServerEnv } from "@/lib/env";
+import { getSecretValue } from "@/lib/secrets/secret-resolver";
 import { isGitHubWorkflowDispatchAllowed } from "./workflow-dispatch-policy";
 
 const GITHUB_API = "https://api.github.com";
-const DEFAULT_REPOSITORY = "zikrmediaofficiall/Zikr";
+const DEFAULT_REPOSITORY = "zikrmediaofficial-Main/Zikr";
 
 type WorkflowInputs = Record<string, string>;
 
-function githubToken() {
-  const env = getServerEnv();
-  return (
-    env.GITHUB_DISPATCH_TOKEN?.trim() ||
-    process.env.GITHUB_PAT?.trim() ||
-    process.env.GITHUB_DISPATCH_TOKEN?.trim() ||
-    process.env.GH_DISPATCH_TOKEN?.trim() ||
-    process.env.GITHUB_TOKEN?.trim() ||
-    ""
-  );
+/**
+ * The token, in the order the project has always tried these names.
+ *
+ * Each name goes through the vault resolver, which returns a stored value first
+ * and the environment second, so a token rotated on the admin screen takes
+ * effect without a redeploy while an un-migrated deployment keeps working.
+ */
+async function githubToken(): Promise<string> {
+  for (const name of ["GITHUB_DISPATCH_TOKEN", "GITHUB_PAT", "GH_DISPATCH_TOKEN", "GITHUB_TOKEN"]) {
+    const value = await getSecretValue(name);
+    if (value) return value.trim();
+  }
+  return "";
 }
 
 export async function dispatchGitHubWorkflow(
@@ -32,13 +35,14 @@ export async function dispatchGitHubWorkflow(
     VERCEL_URL: process.env.VERCEL_URL,
     VERCEL_ENV: process.env.VERCEL_ENV,
     VERCEL_GIT_COMMIT_REF: process.env.VERCEL_GIT_COMMIT_REF,
+    NODE_ENV: process.env.NODE_ENV,
   })) {
     throw new Error(
-      "GitHub workflow dispatch is disabled outside the Vercel production deployment of main.",
+      "GitHub workflow dispatch is disabled outside the production deployment of main.",
     );
   }
 
-  const token = githubToken();
+  const token = await githubToken();
   if (!token) {
     throw new Error("GitHub workflow dispatch token is not configured.");
   }
@@ -51,6 +55,11 @@ export async function dispatchGitHubWorkflow(
     {
       method: "POST",
       headers: {
+        // GitHub rejects a REST call without a User-Agent: "Request forbidden by administrative
+        // rules. Please make sure your request has a User-Agent header." Node's fetch does not
+        // always send one, so the dispatch sets it explicitly rather than inheriting whatever the
+        // runtime happens to do.
+        "User-Agent": "zikr-admin-panel",
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${token}`,
         "X-GitHub-Api-Version": "2022-11-28",

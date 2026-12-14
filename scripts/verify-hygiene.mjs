@@ -76,6 +76,7 @@ const staleRuntimeTokens = [
   '/api/internal/video-generation/daily',
   '/api/internal/youtube-sync',
   'mohamedalaa7785-cpu/Zikr',
+  'mohamedalaa7785-afk',
   'zikr-zikrmediaofficial.vercel.app',
   'qjcrvgbgmumwhzxdbgad',
   'eydxvcamhjhajxjrsgym.supabase.co',

@@ -1,4 +1,5 @@
 import { requireAdminPermission } from "@/features/admin/services/admin";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { type SiteSettingValue } from "@/features/site-content/services/site-content";
@@ -179,17 +180,17 @@ export default async function AndroidReleaseAdminPage() {
       </section>
 
       {!settingAvailable && (
-        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-brand-cream/60">
           تعذر قراءة إعداد إصدار Android المحفوظ. تم تعطيل الحفظ حتى لا يتم استبدال إعداد موجود بقيمة افتراضية غير مؤكدة.
         </div>
       )}
       {!releasesResult.ok && (
-        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-red-100">
+        <div role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm leading-6 text-brand-cream/60">
           تعذر الاتصال بواجهة GitHub لقراءة الإصدارات. لم يتم اعتبار خطأ الاتصال قائمة إصدارات فارغة.
         </div>
       )}
       {settingAvailable && selectedMode === "pinned" && releasesResult.ok && selectedTag && !releases.some((release) => release.tag_name === selectedTag) ? (
-        <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-6 text-amber-100">
+        <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-6 text-brand-cream/60">
           الإصدار المثبّت حاليًا ({selectedTag}) غير موجود ضمن الإصدارات المستقرة التي تحتوي على APK. اختر إصدارًا متاحًا أو حوّل الوضع إلى تلقائي.
         </div>
       ) : null}
@@ -200,7 +201,7 @@ export default async function AndroidReleaseAdminPage() {
           <p className="text-xs leading-6 text-brand-cream/45">قراءة فقط من أحدث تشغيلات GitHub Actions على main وفحص ملف Digital Asset Links للإنتاج. عدم وجود تشغيل حديث أو تعذر القراءة لا يعني النجاح.</p>
         </div>
         {!healthResult || !healthResult.github.workflowsAvailable ? (
-          <p role="status" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-amber-100/80">تعذر قراءة سجل GitHub Actions؛ حالات التوقيع والبناء والنشر غير معروفة حاليًا.</p>
+          <p role="status" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-brand-cream/60">تعذر قراءة سجل GitHub Actions؛ حالات التوقيع والبناء والنشر غير معروفة حاليًا.</p>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {androidWorkflows.map((workflow) => {
@@ -219,7 +220,7 @@ export default async function AndroidReleaseAdminPage() {
                   <h3 className="text-sm font-semibold text-brand-cream/80">{workflow.label}</h3>
                   <span className={`rounded-full border px-2 py-1 text-[10px] ${tone}`}>{state.label}</span>
                 </div>
-                {run?.createdAt ? <p className="text-[10px] text-brand-cream/35">{new Date(run.createdAt).toLocaleString("ar-EG-u-nu-latn")}</p> : null}
+                {run?.createdAt ? <p className="text-[10px] text-ink-faint">{formatAdminDateTime(run.createdAt, { locale: "ar-EG-u-nu-latn" })}</p> : null}
                 {run?.url ? <a href={run.url} target="_blank" rel="noreferrer" className="text-xs text-brand-gold underline">فتح سجل التشغيل</a> : null}
               </article>
             );
@@ -230,7 +231,7 @@ export default async function AndroidReleaseAdminPage() {
               <span className={`rounded-full border px-2 py-1 text-[10px] ${assetLinksStatus.tone === "success" ? "border-emerald-400/20 text-emerald-200" : assetLinksStatus.tone === "failure" ? "border-red-400/20 text-red-200" : "border-amber-400/20 text-amber-200"}`}>{assetLinksStatus.label}</span>
             </div>
             <p className="text-[11px] leading-5 text-brand-cream/45">{assetLinksStatus.detail}</p>
-            <p className="text-[10px] text-brand-cream/30">{new Date(assetLinksStatus.checkedAt).toLocaleString("ar-EG-u-nu-latn")}</p>
+            <p className="text-[10px] text-ink-faint">{formatAdminDateTime(assetLinksStatus.checkedAt, { locale: "ar-EG-u-nu-latn" })}</p>
             <a href={new URL("/.well-known/assetlinks.json", siteConfig.url).toString()} target="_blank" rel="noreferrer" className="text-xs text-brand-gold underline">فتح ملف Digital Asset Links</a>
           </article>
           <article className="space-y-2 rounded-xl border border-brand-gold/10 bg-black/15 p-4">
@@ -242,7 +243,7 @@ export default async function AndroidReleaseAdminPage() {
           </article>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-gold/10 pt-3">
-          <p className="text-[11px] leading-5 text-brand-cream/35">نتائج التوقيع لا تكشف المفاتيح أو كلمات المرور. فحص Workflow يبين آخر تشغيل مسجل فقط ولا يثبت توفر Secrets عند غياب تشغيل حديث.</p>
+          <p className="text-[11px] leading-5 text-ink-faint">نتائج التوقيع لا تكشف المفاتيح أو كلمات المرور. فحص Workflow يبين آخر تشغيل مسجل فقط ولا يثبت توفر Secrets عند غياب تشغيل حديث.</p>
           <a href="/admin/notifications" className="text-xs text-brand-gold underline">إدارة الإشعارات</a>
         </div>
       </Card>

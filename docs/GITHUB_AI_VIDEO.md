@@ -95,3 +95,15 @@ pnpm build
 ```
 
 A video may only be called successful when a real MP4 exists and `ffprobe` confirms a valid duration, resolution, H.264 video stream, required AAC audio stream, Arabic metadata, and non-silent audio. The current renderer contract is 2026-11-21-visual-catalog-v12. The local Template Studio now offers 50 audience-separated SVG visual scenes (36 general and 14 Kids); the worker records the selected visual theme independently from the seven legacy scene classes used by the renderer QA contract. Its FFmpeg assembly defaults to CRF 18, 30 fps, full-frame composition, gentle sharpening, dynamic background motion, AAC 192k audio, compressor, and -16 LUFS loudness normalization; override VIDEO_OUTPUT_CRF and VIDEO_AUDIO_BITRATE only when a platform-specific delivery profile requires it.
+
+## Which workflow values are live, which are settings, and which are gates
+
+Audited 2026-12-12. Three kinds of value live in `generate-ai-video.yml`, and they must not be treated alike.
+
+**Overwritten by settings rows before the worker starts.** `scripts/run-background-jobs.ts` reads `admin_settings` first and writes these back into the environment, so the workflow values are only fallbacks: `VIDEO_AI_ENABLED`, `AUTO_VIDEO_PUBLISH_ENABLED`, `DAILY_VIDEO_TARGET`, `VIDEO_AI_ATTEMPTS_PER_RUN`, `AUTO_VIDEO_SECONDS`, and the batch size. Editing them in the workflow has no effect while a row exists.
+
+**Settings rows the operator owns.** `video_look_defaults` (per-category composition), `video_audio_defaults` (voice per category, and the Quran reciter policy), `video_publish_defaults` (upload privacy, with `YOUTUBE_UPLOAD_PRIVACY` as the fallback). Each is validated by the same parser or policy the render uses, so a saved row cannot make a render throw.
+
+**Values that must stay in the workflow because a gate depends on them.** `VIDEO_OUTPUT_CRF` (clamped 16-23 in the worker) and `VIDEO_AUDIO_BITRATE` change the bytes the storage-ceiling gate measures. `VIDEO_PROVIDER_ORDER`, `VIDEO_FREE_ONLY`, `FREE_VIDEO_PROVIDER_ENABLED`, `CLIP_LIBRARY_ENABLED`, the `HF_*` toggles and the provider timeout are the inputs to the free-tier budget and provider-health gates. `VIDEO_WORKER_BATCH_SIZE` and `BACKGROUND_JOB_TARGET` size the runner. None of these should move to a page without moving its gate at the same time.
+
+**Known dead value.** `VIDEO_TEMPLATE_VERSION` is set in the workflow and read by nothing: the worker pins the renderer version in code as `CURRENT_VIDEO_RENDERER_VERSION`. Changing the workflow line has no effect and reports no error.

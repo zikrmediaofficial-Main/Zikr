@@ -141,8 +141,8 @@ const automationSettingActionEnd = adminSystemActions.indexOf("export async func
 const automationSettingAction = adminSystemActions.slice(automationSettingActionStart, automationSettingActionEnd);
 assert.ok(automationSettingActionStart >= 0 && automationSettingActionEnd > automationSettingActionStart, "the guarded automation settings action must remain present");
 assert.ok(
-  automationSettingAction.includes('requireAdminStepUp(definition.permission, "/admin/automation", true)'),
-  "video automation settings must retain an unconditional server-side MFA step-up through the typed registry.",
+  automationSettingAction.includes('requireAdminStepUp(definition.permission, "/admin/automation")'),
+  "video automation settings must retain the server-side step-up gate through the typed registry, governed by the configured policy.",
 );
 for (const key of [
   "video_automation_enabled",

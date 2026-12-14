@@ -4,7 +4,7 @@ import { getServerEnv } from "@/lib/env";
 import { isOmnisImportGraph, type OmnisImportGraph } from "@/features/admin/omnis/import-graph";
 import { classifyOmnisResource, type OmnisResource, type OmnisResourceCategory } from "@/features/admin/omnis/resource-index";
 
-const REPOSITORY = "zikrmediaofficiall/Zikr";
+const REPOSITORY = "zikrmediaofficial-Main/Zikr";
 const BRANCH = "main";
 const MAX_RESOURCES = 500;
 
@@ -33,6 +33,9 @@ async function githubFetch(url: string, token: string | undefined): Promise<Resp
     cache: "no-store",
     signal: AbortSignal.timeout(7000),
     headers: {
+      // GitHub rejects a REST call with no User-Agent with 403 "Request forbidden by
+      // administrative rules", and Node's fetch does not always send one.
+      "User-Agent": "zikr-admin-panel",
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
       ...(token ? { Authorization: "Bearer " + token } : {}),

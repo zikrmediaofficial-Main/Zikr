@@ -54,11 +54,11 @@ if (!actions.includes("requireAdminStepUp") || !actions.includes("transition_adm
   failures.push("state changes must require step-up authorization and the row-locked RPC");
 }
 if (!actions.includes("recordAdminAuditEvent")) failures.push("state changes must write an admin audit event");
-if (!moduleDependencies.includes('moduleId: "global-command", dependencyIds: ["supabase-database", "github-status", "github-workflows", "video-generation-queue", "vercel-deployment"]')) {
-  failures.push("Global command center must include database, GitHub, video queue and Vercel dependencies");
-}
-if (!moduleStatusService.includes('dependencyId: "vercel-deployment"') || !moduleStatusService.includes('/vercel/i.test(item.context)')) {
-  failures.push("Global command center must derive Vercel state from Vercel-labelled GitHub commit status contexts");
+// Vercel is gone from the app (#347 removed the last of it), so the command centre's dependency
+// list no longer carries a vercel-deployment probe. The rule this asserts is that the four live
+// dependencies are still declared, not that a retired one is.
+if (!moduleDependencies.includes('moduleId: "global-command", dependencyIds: ["supabase-database", "github-status", "github-workflows", "video-generation-queue"]')) {
+  failures.push("Global command center must include database, GitHub and video queue dependencies");
 }
 if (!moduleStatusService.includes('health.queues.videoRetryWait > 0') || !moduleStatusService.includes('health.queues.videoPending') || !moduleStatusService.includes('health.queues.videoProcessing') || !moduleStatusService.includes('health.queues.videoFailed')) {
   failures.push("Global command center must report all exact video queue states and surface retry/failure attention");
@@ -90,7 +90,9 @@ if (
 ) {
   failures.push("OMNIS video pause/resume must use the canonical versioned owner adapter, purge-lock guard and explicit MFA confirmation");
 }
-if (!actions.includes("resolveOmnisSafeCommand") || !actions.includes("admin.omnis.safe_command.inspect") || !actions.includes('requireAdminPermission("system.manage")')) {
+// The permission check may arrive through either guard: requireAdminStepUp checks
+// system.manage itself and only adds the policy-controlled step-up on top of it.
+if (!actions.includes("resolveOmnisSafeCommand") || !actions.includes("admin.omnis.safe_command.inspect") || !/(requireAdminPermission|requireAdminStepUp)\("system\.manage"/.test(actions)) {
   failures.push("OMNIS operational refresh command must check permission and append an audit event");
 }
 if (

@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 
 type WorkerRun = { status?: string; runId?: string; runUrl?: string; at?: string; event?: string };
@@ -34,11 +35,11 @@ export async function VideoWorkerHealthBanner() {
   if (!failed && !stale) return null;
 
   return (
-    <div role="alert" dir="rtl" className="mb-6 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm leading-7 text-red-100">
+    <div role="alert" dir="rtl" className="mb-6 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-sm leading-7 text-brand-cream/85">
       <p className="font-bold">تنبيه: عامل توليد الفيديو متعطل</p>
       <p className="mt-1 text-red-100/80">
         {failed
-          ? `آخر تشغيل في GitHub Actions انتهى بحالة «${last?.status === "cancelled" ? "ملغى" : "فشل"}»${last?.at ? ` بتاريخ ${new Date(last.at).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" })}` : ""}.`
+          ? `آخر تشغيل في GitHub Actions انتهى بحالة «${last?.status === "cancelled" ? "ملغى" : "فشل"}»${last?.at ? ` بتاريخ ${formatAdminDateTime(last.at, { locale: "ar-EG", ...({ timeZone: "Africa/Cairo" }) })}` : ""}.`
           : null}{" "}
         {stale && lastFinished
           ? `آخر معالجة فعلية للطابور كانت قبل ${Math.floor(hoursSince ?? 0)} ساعة (الحد المتوقع ${STALE_AFTER_HOURS} ساعة).`

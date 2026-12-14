@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hasAdminPermission, resolveAdminRole } from "../../src/features/admin/services/permissions";
+import { hasAdminPermission, resolveAdminRole, resolveAdminRoleState } from "../../src/features/admin/services/permissions";
 import { resolveDestructiveMfaRequirement } from "../../src/features/admin/services/security-policy";
 import { getEditableAdminSettingDefinition } from "../../src/features/admin/config/settings-registry";
 
@@ -8,11 +8,48 @@ assert.equal(resolveAdminRole("admin", null), "admin", "a full admin without a d
 assert.equal(resolveAdminRole("admin", "content_manager"), "content_manager", "a valid delegated assignment must be respected");
 assert.equal(resolveAdminRole("admin", "editor"), "editor");
 assert.equal(resolveAdminRole("admin", "moderator"), "moderator");
-assert.equal(resolveAdminRole("admin", null, true), "user", "an assignment lookup failure must never promote a delegated admin");
+// A failed lookup is "unknown", not "user". The old resolver returned the visitor
+// role, and the guard then redirected to /profile as if access had been decided:
+// a super admin was demoted to a visitor by a transient database error.
+assert.deepEqual(
+  resolveAdminRoleState("admin", null, true),
+  { status: "unresolved", reason: "assignment_lookup_failed" },
+  "an assignment lookup failure must be reported as unresolved, not as the visitor role",
+);
+assert.notEqual(resolveAdminRoleState("admin", "content_manager", true).status, "resolved", "a failed lookup must never resolve to a privilege");
+assert.deepEqual(
+  resolveAdminRoleState("user", "content_manager", true),
+  { status: "resolved", role: "user" },
+  "a non-admin profile flag is a real denial even when the assignment read fails",
+);
 assert.equal(resolveAdminRole("admin", "not-a-role"), "user", "an invalid assignment must fail closed");
 assert.equal(resolveAdminRole("admin", "__proto__"), "user", "inherited object keys are not valid roles");
 assert.equal(resolveAdminRole("user", "content_manager"), "user", "delegated assignments cannot override a non-admin profile flag");
 assert.equal(resolveAdminRole("user", null), "user");
+const adminGuardSource = readFileSync("src/features/admin/services/admin.ts", "utf8");
+assert.ok(
+  adminGuardSource.includes("/access-unavailable?next="),
+  "a role that could not be read must render an explicit unavailable state with a retry, never a lower privilege",
+);
+assert.ok(
+  adminGuardSource.includes("status: 503"),
+  "the API guard must answer 503 when the role could not be read, not 403 as if it were a denial",
+);
+assert.match(
+  adminGuardSource,
+  /access\.status === 'unavailable'[\s\S]{0,400}redirect\(`\/access-unavailable/,
+  "the page guard must branch on the unresolved state before any permission check",
+);
+const profilePage = readFileSync("src/app/(ar)/profile/page.tsx", "utf8");
+assert.ok(
+  profilePage.includes("PROFILE_ERRORS[params.error]"),
+  "error codes must be rendered as sentences; the raw token admin_permission_required is not a message",
+);
+const unavailablePage = readFileSync("src/app/(ar)/access-unavailable/page.tsx", "utf8");
+for (const token of ["إعادة المحاولة", "لم يتغيّر شيء في حسابك", "robots: { index: false, follow: false }"]) {
+  assert.ok(unavailablePage.includes(token), `the unavailable page must explain the state and offer a retry: ${token}`);
+}
+
 assert.equal(hasAdminPermission("support", "users.read"), true);
 assert.equal(hasAdminPermission("support", "audit.read"), false, "support must not inherit audit access from users.read");
 assert.equal(hasAdminPermission("support", "users.roles"), false, "read-only support must not receive role-management controls");
@@ -32,9 +69,11 @@ assert.match(contentPage, /hasAdminPermission\(admin\.role, 'content\.publish'\)
 assert.match(contentPage, /hasAdminPermission\(admin\.role, 'content\.delete'\)/);
 assert.match(contentPage, /canPublish=\{canPublish\}/);
 assert.match(contentPage, /canDelete=\{canDelete\}/);
-assert.match(contentConsole, /canPublish \? <form action=\{safeTogglePublishAction\}/);
+// The console renders these across lines now that the table is the shared one; the assertion is about
+// the gate being on the action, not about how the JSX is wrapped.
+assert.match(contentConsole, /canPublish \? \(\s*<form action=\{safeTogglePublishAction\}/);
 assert.match(contentConsole, /canPublish && scheduledAvailable/);
-assert.match(contentConsole, /canDelete \? <form action=\{safeDeleteContentAction\}/);
+assert.match(contentConsole, /canDelete \? \(\s*<form action=\{safeDeleteContentAction\}/);
 
 assert.equal(hasAdminPermission("moderator", "kids.manage"), true);
 assert.equal(hasAdminPermission("moderator", "media.manage"), false);
@@ -47,12 +86,9 @@ const kidsOverviewPage = readFileSync("src/app/(ar)/admin/kids/page.tsx", "utf8"
 assert.match(kidsOverviewPage, /hasAdminPermission\(admin\.role, "content\.publish"\)/);
 assert.match(kidsOverviewPage, /hasAdminPermission\(admin\.role, "media\.manage"\)/);
 assert.match(kidsOverviewPage, /canPublish=\{canPublish\} canManageMedia=\{canManageMedia\}/);
-const kidsContentPage = readFileSync("src/app/(ar)/admin/kids/content/page.tsx", "utf8");
+// /admin/kids/content redirected into /admin/kids: one screen, one URL, one page to read.
 const kidsContentManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
 const kidsContentActions = readFileSync("src/app/(ar)/admin/kids/actions.ts", "utf8");
-assert.match(kidsContentPage, /hasAdminPermission\(admin\.role, "content\.publish"\)/);
-assert.match(kidsContentPage, /hasAdminPermission\(admin\.role, "media\.manage"\)/);
-assert.match(kidsContentPage, /canPublish=\{canPublish\} canManageMedia=\{canManageMedia\}/);
 assert.match(kidsContentManager, /canManageMedia \? <CloudinaryImageUploadField/);
 assert.match(kidsContentManager, /canPublish \? <label/);
 assert.match(kidsContentActions, /if \(published \|\| ageAppropriate\) await requireAdminStepUp\("content\.publish"/);
@@ -70,12 +106,19 @@ const adminSystemActions = readFileSync("src/app/(ar)/admin/system-actions.ts", 
 assert.equal(
   getEditableAdminSettingDefinition("require_mfa_for_destructive")?.stepUpPolicy,
   "always",
-  "changing the destructive-action MFA policy must always force AAL2, even when the current policy is disabled",
+  "changing the destructive-action MFA policy must stay registered as a step-up definition",
 );
+// The registry still selects the step-up path; what is gone is the forced override that
+// ignored the policy itself (owner's instruction, 2026-12-11).
 assert.match(
   adminSystemActions,
-  /definition\.stepUpPolicy === "always"[\s\S]*?requireAdminStepUp\(definition\.permission, "\/admin\/settings", true\)/,
-  "the shared settings action must derive unconditional step-up from registry metadata",
+  /definition\.stepUpPolicy === "none"[\s\S]*?requireAdminStepUp\(definition\.permission, "\/admin\/settings"\)/,
+  "the shared settings action must derive step-up from registry metadata and the configured policy",
+);
+assert.doesNotMatch(
+  adminSystemActions,
+  /requireAdminStepUp\([^)]*,\s*true\)/,
+  "no settings action may force a step-up past the configured policy",
 );
 
 const securityPage = readFileSync("src/app/(ar)/admin/security/page.tsx", "utf8");
@@ -129,16 +172,35 @@ assert.match(
 const adminService = readFileSync("src/features/admin/services/admin.ts", "utf8");
 const profileService = readFileSync("src/features/profile/services/profile.ts", "utf8");
 assert.match(adminService, /error: assignmentError/, "the assignment query error must be captured");
+// The guard branches on the error before it resolves anything: a failed read is an
+// unresolved state, and the resolver is only asked once the read has succeeded.
 assert.match(
   adminService,
-  /resolveAdminRole\(\s*profile\.role,\s*assignment\?\.role,\s*Boolean\(assignmentError\),\s*\)/,
-  "the role resolver must receive the lookup failure state",
+  /if \(assignmentError\) \{[\s\S]{0,200}status: 'unavailable', reason: 'assignment_lookup_failed'/,
+  "a failed assignment read must return the unavailable state instead of a role",
 );
 assert.match(
-  profileService,
-  /resolveAdminRole\(\s*profileRes\.data\?\.\[0\]\?\.role,\s*assignmentRes\.data\?\.role,\s*Boolean\(assignmentRes\.error\),?\s*\)/,
-  "profile UI data must use the same fail-closed role resolver",
+  adminService,
+  /resolveAdminRoleState\(\s*profile\.role,\s*assignment\?\.role,\s*false,?\s*\)/,
+  "the resolver must be asked only after the lookup succeeded",
 );
+// Two correct spellings, one accepted: the inline `Boolean(assignmentRes.error)` and a named
+// `roleUnresolved` extracted for readability. Pinning one of them turns a readability edit into a
+// red gate, which is the same mistake as measuring the distance between two strings. What the rule
+// requires is that the third argument carries the lookup failure, so the variable form has to be
+// shown to come from the error rather than merely be named for it.
+const profileResolverCall =
+  /resolveAdminRole\(\s*profileRes\.data\?\.\[0\]\?\.role,\s*assignmentRes\.data\?\.role,\s*(Boolean\(assignmentRes\.error\)|roleUnresolved)\s*,?\s*\)/.exec(
+    profileService,
+  );
+assert.ok(profileResolverCall, "profile UI data must use the same fail-closed role resolver");
+if (profileResolverCall[1] === "roleUnresolved") {
+  assert.match(
+    profileService,
+    /const roleUnresolved = Boolean\(assignmentRes\.error\);/,
+    "a named roleUnresolved must be derived from the assignment lookup error, not merely named for it",
+  );
+}
 assert.match(
   profileService,
   /assignedRole\s*=\s*effectiveRole !== "admin" && effectiveRole !== "user"/,

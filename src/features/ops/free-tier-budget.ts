@@ -23,13 +23,20 @@ export type FreeTierService = {
   provider: string;
   plan: string;
   metric: string;
+  /** The same metric in Arabic, for the admin screen; the CLI report keeps `metric`. */
+  metricAr?: string;
   unit: string;
   limit: number;
   window: FreeTierWindow;
   selfCap?: number;
+  warnAbove?: number;
+  warnOnly?: boolean;
   resetNote?: string;
   usageSource?: string;
+  /** The English remedy, used by the CLI report, which is a terminal artefact. */
   fallback?: string;
+  /** The same remedy in Arabic, for the admin screen, which is a page a person reads. */
+  fallbackAr?: string;
   source: string;
   notes?: string;
   status?: string;
@@ -65,6 +72,8 @@ export function computeFreeTierState(
   used: number | null,
   limit: number,
   alertThresholdPercent = 80,
+  warnAbove: number | null = null,
+  warnOnly = false,
 ): { state: FreeTierState; percent: number | null; remaining: number | null } {
   if (used === null || !Number.isFinite(used) || used < 0) {
     return { state: "unknown", percent: null, remaining: null };
@@ -76,7 +85,13 @@ export function computeFreeTierState(
   }
   const percent = (used / limit) * 100;
   const remaining = Math.max(limit - used, 0);
-  if (percent >= 100) return { state: "critical", percent, remaining };
+  // A count that must be zero (a broken invocation) warns on the first unit
+  // instead of waiting for a percentage of a tolerance nobody wants.
+  if (warnAbove !== null && used > warnAbove) {
+    const breached = used > limit;
+    return { state: breached && !warnOnly ? "critical" : "warn", percent, remaining };
+  }
+  if (percent >= 100) return { state: warnOnly ? "warn" : "critical", percent, remaining };
   if (percent >= alertThresholdPercent) return { state: "warn", percent, remaining };
   return { state: "ok", percent, remaining };
 }
@@ -124,7 +139,13 @@ export function buildFreeTierRows(usage: Record<string, number>): FreeTierRow[] 
   return freeTierRegistry.services.map((service) => {
     const used = Object.prototype.hasOwnProperty.call(usage, service.id) ? usage[service.id] : null;
     const limit = effectiveLimit(service);
-    const { state, percent, remaining } = computeFreeTierState(used, limit, threshold);
+    const { state, percent, remaining } = computeFreeTierState(
+      used,
+      limit,
+      threshold,
+      typeof service.warnAbove === "number" ? service.warnAbove : null,
+      service.warnOnly === true,
+    );
     return { service, used, limit, percent, remaining, state };
   });
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
-import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from '@/components/ui/container';
 import { getVideoBySlug } from '@/features/videos/services/videos';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
@@ -21,12 +22,12 @@ export async function generateMetadata({ params }: VideoDetailPageProps): Promis
   const { slug } = await params;
   const video = await loadVideo(slug);
   if (!video) {
-    return pageMetadata({
-      title: 'الفيديو غير موجود',
-      description: 'الفيديو المطلوب غير موجود.',
-      path: `/videos/${slug}`,
-      noindex: true,
-    });
+    // A video that is not public must answer 404, not 200 with a "not found" card: a 200
+    // tells a crawler and every link checker that the URL is a real page. This throw lives
+    // in generateMetadata because metadata resolves before the response starts streaming;
+    // the page component below still renders the inline state instead of throwing, because
+    // a notFound() thrown after streaming begins cannot change the status code.
+    notFound();
   }
 
   return pageMetadata({

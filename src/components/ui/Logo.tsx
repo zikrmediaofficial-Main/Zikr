@@ -7,9 +7,13 @@ import { cn } from '@/lib/utils';
 type LogoVariant = 'default' | 'gold';
 type LogoTheme = 'light' | 'dark' | 'auto';
 
+// The Shamsa lockup (chosen 2026-12-09): eight-point star with the aperture of light and a
+// geometric Kufi wordmark, gold on deep teal. Rendered from the kit's SVG masters at 640 px
+// wide, so the header keeps its 160 px box and nothing shifts. The reversed file is the same
+// mark in pale gold for dark surfaces.
 const DEFAULT_LOGOS: Record<LogoVariant, string> = {
-  default: '/branding/logo-gold.webp',
-  gold: '/branding/logo-gold.webp',
+  default: '/branding/zikr-logo-lockup.png',
+  gold: '/branding/zikr-logo-lockup-reversed.png',
 };
 
 interface LogoProps {

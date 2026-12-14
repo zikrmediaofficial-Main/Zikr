@@ -12,7 +12,10 @@ assert.match(rootError, /href="\/"/);
 assert.match(globalError, /export default function GlobalError/);
 assert.match(globalError, /<html lang="ar" dir="rtl">/);
 assert.match(globalError, /<body/);
-assert.match(globalError, /onClick={reset}/);
+// The retry is a named handler now, because it has two paths: a failed chunk reloads once, anything else
+// resets. The contract is that a plain render error still reaches reset().
+assert.match(globalError, /onClick={retry}/);
+assert.match(globalError, /reset\(\)/);
 assert.match(globalError, /process\.env\.NODE_ENV !== 'production'/);
 assert.doesNotMatch(globalError, /dangerouslySetInnerHTML/);
 

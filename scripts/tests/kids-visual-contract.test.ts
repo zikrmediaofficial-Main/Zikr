@@ -71,8 +71,8 @@ const worldVisualsSource = readFileSync(
 
 assert.equal(
   gameIds.length,
-  13,
-  "the canonical Kids catalog must continue to expose 13 games"
+  14,
+  "the canonical Kids catalog must continue to expose 14 games"
 );
 assert.match(
   artSource,
@@ -497,8 +497,8 @@ assert.match(
 );
 assert.match(
   quizRuntime,
-  /disabled=\{paused \|\| selected !== null \|\| hidden\}/,
-  "ZIKR Quiz options must appear disabled while paused"
+  /disabled=\{paused \|\| resolved \|\| hidden\}/,
+  "ZIKR Quiz options must appear disabled while paused and once the question is resolved"
 );
 assert.match(
   goodDeedsRuntime,
@@ -517,5 +517,5 @@ assert.match(
 );
 
 console.log(
-  "✅ Kids visual contract passed: localized art, unique SVG ids, accessible controls, 13 art scenes and 13 runtime dispatches."
+  "✅ Kids visual contract passed: localized art, unique SVG ids, accessible controls, 14 art scenes and 14 runtime dispatches."
 );
