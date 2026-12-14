@@ -23,6 +23,10 @@ A stall is either of:
 
 An empty queue is never a stall.
 
+### A held row is not a stall
+
+A row that was deliberately held sits at `scheduled_at` 2099-01-01 and carries `metadata.heldAt`, `metadata.heldFromScheduledAt` and `metadata.holdReason`. It is not due, so it is not late, and this guard should not name it. If a report does name one, the hold is showing through rather than a new stall: read `metadata.holdReason` before touching the row, and never restore the schedule just to make the guard quiet.
+
 ## What a stall does
 
 - Opens one GitHub issue titled `STALL: publishing stopped (<row id>)`, with the
