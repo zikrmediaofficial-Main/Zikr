@@ -423,7 +423,20 @@ async function getHadithByNumberImpl(
   return getUmmahHadithByNumber(book, number, locale);
 }
 
-export async function searchHadith(query: string, locale: Locale = "ar"): Promise<Hadith[]> {
+/**
+ * Which corpus answered a hadith search.
+ *
+ * `snapshot` means the live table did not answer and the bundled offline snapshot did. The
+ * reader has to be told: the snapshot holds a fraction of the published rows, so an answer
+ * from it is partial, and a partial answer presented as a full one is worse than a busy
+ * message. The search surface carries this through to the response and renders it.
+ */
+export type HadithSearchSource = "database" | "snapshot";
+
+export async function searchHadithWithSource(
+  query: string,
+  locale: Locale = "ar",
+): Promise<{ rows: Hadith[]; source: HadithSearchSource }> {
   const q = query.trim();
   if (!q) return [];
 
@@ -435,11 +448,11 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
   if (!shouldFallbackToExternalHadith(dbHadiths)) {
     // A successful empty DB result is authoritative: do not query the external
     // catalogue or stale offline snapshot, which could re-expose hidden content.
-    return dbHadiths.map(mapDbHadith);
+    return { rows: dbHadiths.map(mapDbHadith), source: "database" };
   }
 
   const offlineMatches = await searchOfflineHadith(q);
-  if (offlineMatches.length > 0) return offlineMatches;
+  if (offlineMatches.length > 0) return { rows: offlineMatches, source: "snapshot" };
 
   const books = await getHadithBooks(locale);
   const seedBooks = books.slice(0, 3);
@@ -447,14 +460,31 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
   const collections = await Promise.all(
     seedBooks.map(book => getHadithBook(book.id, 1, 50, locale)),
   );
-  return collections
-    .flatMap(collection => collection?.data ?? [])
-    .filter((item) => {
-      const haystack = locale === "en" ? item.english : item.arab;
-      return Boolean(
-        haystack && normalizeArabicSearchText(haystack).includes(normalizedQuery),
-      ) || item.id?.toLowerCase().includes(q.toLowerCase());
-    });
+  return {
+    rows: collections
+      .flatMap(collection => collection?.data ?? [])
+      .filter((item) => {
+        const haystack = locale === "en" ? item.english : item.arab;
+        return Boolean(
+          haystack && normalizeArabicSearchText(haystack).includes(normalizedQuery),
+        ) || item.id?.toLowerCase().includes(q.toLowerCase());
+      }),
+    source: "snapshot",
+  };
+}
+
+/** How many hadiths the bundled snapshot actually holds, for telling a reader how partial an answer is. */
+export async function offlineHadithSnapshotRowCount(): Promise<number | null> {
+  try {
+    const snapshot = await loadOfflineHadithSnapshot();
+    return snapshot.hadiths.length;
+  } catch {
+    return null;
+  }
+}
+
+export async function searchHadith(query: string, locale: Locale = "ar"): Promise<Hadith[]> {
+  return (await searchHadithWithSource(query, locale)).rows;
 }
 
 // generateMetadata and the page body ask for the same book and hadith, so without
