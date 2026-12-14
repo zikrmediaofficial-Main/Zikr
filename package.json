@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/build-content-bundles.mjs && node scripts/build-tiyar-feed.mjs --check && node scripts/verify-server-fs-imports.mjs && tsx scripts/generate-omnis-import-graph.ts && node scripts/generate-db-inventory.mjs && node scripts/verify-offline-content.mjs && node scripts/verify-lesson-quiz.mjs && node scripts/ensure-ffmpeg.mjs && node scripts/verify-ios-associated-domain.mjs",
+    "prebuild": "node scripts/build-content-bundles.mjs && node scripts/build-tiyar-feed.mjs --check && node scripts/verify-server-fs-imports.mjs && tsx scripts/generate-omnis-import-graph.ts && node scripts/generate-db-inventory.mjs && node scripts/verify-offline-content.mjs && node scripts/verify-lesson-quiz.mjs && node scripts/ensure-ffmpeg.mjs && node scripts/verify-ios-associated-domain.mjs && node scripts/verify-section-type-labels.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "check": "tsc --noEmit",
