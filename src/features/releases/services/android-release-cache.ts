@@ -6,11 +6,24 @@ import {
 } from "./github-android-release";
 
 /**
- * Cache key for the resolved Android release. It is an internal URL: the edge
- * cache is keyed by it and no route answers it, so it never reaches a browser.
+ * Cache key for the resolved Android release.
+ *
+ * It has to be a URL on a host this Worker serves. It was not, and the edge
+ * cache paid for it: the key was `zikr.mediaofficial.dpdns.org`, a name with no
+ * DNS record anywhere, and every cache operation against it went out as an edge
+ * request instead of a local lookup. Measured on 2026-12-14, from the zone's own
+ * analytics: 633 requests to that path in two days, every one of them on that
+ * unserved host, from Cloudflare's own address, 292 answered 200, 181 answered
+ * 204 and 163 timed out at 504, spread evenly through the day rather than in any
+ * incident window. The Worker entry's detail-page cache (`worker.ts`) keys on
+ * in-zone URLs, and no comparable traffic appears for those keys in the same
+ * analytics, which is what a local cache read looks like from the outside.
+ *
+ * So the key is on the canonical host now. The path stays under `/__internal/`:
+ * no route answers it, so the key can never collide with a real page.
  */
-const RELEASE_CACHE_URL =
-  "https://zikr.mediaofficial.dpdns.org/__internal/android-release-selection";
+export const RELEASE_CACHE_URL =
+  "https://zikrmediaofficial.dpdns.org/__internal/android-release-selection";
 
 /** How long a cached selection is trusted without asking upstream again. */
 export const FRESH_TTL_SECONDS = 300;
