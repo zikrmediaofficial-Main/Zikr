@@ -1,0 +1,113 @@
+import { wordsToSeconds } from "./programme-beats";
+
+/**
+ * A story spans a surah, and the span is the story: يوسف 12:4-100 is ninety-seven verses, far past what
+ * one slot holds. So a story is a series - episodes in order, each a contiguous run of verses, each
+ * captioned with the part it covers and numbered so a viewer can follow.
+ *
+ * Two rules the plan below exists to keep:
+ *
+ * - An episode never skips a verse. A hole in the middle of a story is invisible to whoever watches it,
+ *   so a gap in what the corpus returned is a refusal, not a shorter episode.
+ * - The episode ends where the slot ends, not where the text looks like a good place to stop. A verse
+ *   longer than the whole slot is its own episode rather than a cut.
+ *
+ * The cursor is state, not text: it lives with the series and advances only when an episode publishes.
+ * A branch that restarts at the first verse makes the same episode forever, which is the duplicate
+ * defect wearing a different hat.
+ */
+
+export type StorySpan = { surah: number; fromAyah: number; toAyah: number };
+
+export type StoryVerse = { ayah: number; text: string };
+
+export type EpisodeSlice = {
+  surah: number;
+  fromAyah: number;
+  toAyah: number;
+  ayahCount: number;
+  /** The verses to narrate, in mushaf order. */
+  text: string;
+  estimatedSeconds: number;
+  /** "سورة يوسف — الآيات ٤-١٢ من ١٠٠" when a surah name is supplied, the numbers alone otherwise. */
+  caption: string;
+  /** Where the next episode starts, or null when this one reaches the end of the span. */
+  nextAyah: number | null;
+};
+
+export type EpisodePlan =
+  | { ok: true; episode: EpisodeSlice }
+  | { ok: false; reasonAr: string };
+
+export function planStoryEpisode(input: {
+  span: StorySpan;
+  /** The verse the next episode starts at, from the series' stored cursor. */
+  cursorAyah: number;
+  /** What the corpus returned for the span, in any order; the plan sorts and checks it. */
+  verses: readonly StoryVerse[];
+  targetSeconds: number;
+  surahName?: string | null;
+}): EpisodePlan {
+  const { span, verses, targetSeconds } = input;
+  const from = Math.min(span.fromAyah, span.toAyah);
+  const to = Math.max(span.fromAyah, span.toAyah);
+
+  if (input.cursorAyah > to) {
+    return { ok: false, reasonAr: `النطاق ${span.surah}:${from}-${to} انتهى، فلا حلقة تبدأ من الآية ${input.cursorAyah}.` };
+  }
+  const start = Math.max(from, input.cursorAyah);
+
+  const ordered = [...verses]
+    .filter((verse) => Number.isInteger(verse.ayah) && verse.text.trim().length > 0)
+    .filter((verse) => verse.ayah >= start && verse.ayah <= to)
+    .sort((a, b) => a.ayah - b.ayah);
+
+  if (!ordered.length || ordered[0].ayah !== start) {
+    return { ok: false, reasonAr: `لا توجد آية عند ${span.surah}:${start}، فلا تبدأ حلقة من فراغ.` };
+  }
+
+  // Contiguity first: the run must be every verse from the cursor onwards with nothing missing. A gap is
+  // refused even when the verses either side of it would fit the slot, because the episode would claim a
+  // range it does not carry.
+  for (let index = 1; index < ordered.length; index += 1) {
+    if (ordered[index].ayah !== ordered[index - 1].ayah + 1) {
+      return {
+        ok: false,
+        reasonAr: `الآيات المرتجعة تنقطع عند ${span.surah}:${ordered[index - 1].ayah + 1}، والحلقة لا تقرأ نطاقًا فيه ثقب.`,
+      };
+    }
+  }
+
+  const chosen: StoryVerse[] = [];
+  let words = 0;
+  for (const verse of ordered) {
+    const nextWords = words + verse.text.trim().split(/\s+/).length;
+    const nextSeconds = wordsToSeconds(nextWords);
+    // The first verse always goes in, even alone and even over budget: cutting a verse in half would make
+    // the caption a claim about a range the episode does not narrate.
+    if (chosen.length > 0 && nextSeconds > targetSeconds) break;
+    chosen.push(verse);
+    words = nextWords;
+  }
+
+  const last = chosen[chosen.length - 1];
+  const captionRange =
+    chosen.length === 1 ? `${last.ayah}` : `${chosen[0].ayah}-${last.ayah}`;
+  const caption = input.surahName
+    ? `سورة ${input.surahName} — الآيات ${captionRange} من ${to}`
+    : `سورة ${span.surah} — الآيات ${captionRange} من ${to}`;
+
+  return {
+    ok: true,
+    episode: {
+      surah: span.surah,
+      fromAyah: chosen[0].ayah,
+      toAyah: last.ayah,
+      ayahCount: chosen.length,
+      text: chosen.map((verse) => verse.text.trim()).join(" "),
+      estimatedSeconds: wordsToSeconds(words),
+      caption,
+      nextAyah: last.ayah >= to ? null : last.ayah + 1,
+    },
+  };
+}

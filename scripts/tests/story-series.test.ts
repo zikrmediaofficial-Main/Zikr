@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { planStoryEpisode } from "../../src/features/videos/services/story-series";
+
+// A story is a series because the span is the story. These tests hold the two rules that make a series
+// honest: an episode never skips a verse, and the episode ends where the slot ends.
+
+const words = (n: number) => Array.from({ length: n }, (_, index) => `كلمة${index + 1}`).join(" ");
+// 90 words a minute, so a 30-second slot holds about 45 words.
+const verses = [
+  { ayah: 4, text: words(10) },
+  { ayah: 5, text: words(10) },
+  { ayah: 6, text: words(10) },
+  { ayah: 7, text: words(10) },
+  { ayah: 8, text: words(10) },
+];
+
+const span = { surah: 12, fromAyah: 4, toAyah: 8 };
+
+const first = planStoryEpisode({ span, cursorAyah: 4, verses, targetSeconds: 30, surahName: "يوسف" });
+assert.equal(first.ok, true);
+if (!first.ok) throw new Error(first.reasonAr);
+assert.equal(first.episode.fromAyah, 4, "an episode starts at the cursor");
+assert.ok(first.episode.toAyah < 8, "an episode stops inside the span rather than narrating all of it");
+assert.ok(first.episode.estimatedSeconds <= 30, `the slice fits the slot (${first.episode.estimatedSeconds}s)`);
+assert.equal(first.episode.nextAyah, first.episode.toAyah + 1, "the next episode starts at the following verse");
+assert.match(first.episode.caption, /سورة يوسف/, "the caption names the surah");
+assert.match(first.episode.caption, /من 8/, "the caption says how far the story goes, so a part reads as a part");
+
+// The next episode continues from the cursor, and the two together cover the span with no verse lost.
+const second = planStoryEpisode({ span, cursorAyah: first.episode.nextAyah as number, verses, targetSeconds: 30 });
+assert.equal(second.ok, true);
+if (!second.ok) throw new Error(second.reasonAr);
+assert.equal(second.episode.fromAyah, first.episode.toAyah + 1, "episodes are contiguous, never overlapping");
+assert.equal(second.episode.nextAyah, null, "the last episode says the span is finished");
+
+// A gap in what the corpus returned is refused, not narrated as a shorter episode: a hole in the middle of
+// a story is invisible to whoever watches it.
+const gapped = planStoryEpisode({
+  span,
+  cursorAyah: 4,
+  verses: [verses[0], verses[1], verses[3], verses[4]],
+  targetSeconds: 30,
+});
+assert.equal(gapped.ok, false);
+assert.match(gapped.ok ? "" : gapped.reasonAr, /ثقب/);
+
+// A verse longer than the whole slot is its own episode rather than a cut, and the caption still names the
+// range the episode carries.
+const long = planStoryEpisode({
+  span: { surah: 12, fromAyah: 4, toAyah: 5 },
+  cursorAyah: 4,
+  verses: [{ ayah: 4, text: words(200) }, { ayah: 5, text: words(10) }],
+  targetSeconds: 18,
+});
+assert.equal(long.ok, true);
+if (!long.ok) throw new Error(long.reasonAr);
+assert.equal(long.episode.ayahCount, 1, "one over-long verse is the whole episode");
+assert.ok(long.episode.estimatedSeconds > 18, "it is over the slot and that is recorded, not hidden");
+assert.match(long.episode.caption, /الآيات 4 من 5/);
+
+// A cursor past the end is refused by name rather than restarting the series from verse one.
+const done = planStoryEpisode({ span, cursorAyah: 9, verses, targetSeconds: 30 });
+assert.equal(done.ok, false);
+assert.match(done.ok ? "" : done.reasonAr, /انتهى/);
+
+// A cursor below the span is clamped to the span's first verse: the series never starts before its story.
+const clamped = planStoryEpisode({ span, cursorAyah: 3, verses, targetSeconds: 30 });
+assert.equal(clamped.ok, true);
+assert.equal(clamped.ok ? clamped.episode.fromAyah : 0, 4, "a cursor before the span starts at the span");
+
+// A cursor whose verse the corpus does not have is refused: an episode cannot start from nothing.
+const missing = planStoryEpisode({
+  span,
+  cursorAyah: 6,
+  verses: [verses[0], verses[1], verses[3], verses[4]],
+  targetSeconds: 30,
+});
+assert.equal(missing.ok, false);
+assert.match(missing.ok ? "" : missing.reasonAr, /لا توجد آية/);
+
+console.log("story series: contiguous episodes, a cursor that advances, gaps and overshoots refused.");
