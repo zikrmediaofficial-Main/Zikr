@@ -76,13 +76,17 @@ for (const required of requiredSources) {
 // live inside public routes; deleting them made the admin build fail type
 // checking with TS7031, after the payload fix had already been made. A route a
 // surviving file imports must stay, and the run must name the file that kept it.
+// The example was src/app/(ar)/wird until 2026-12-14, when the wird progress actions moved to
+// /api/wird/progress and the hook stopped importing that route. The rule under test did not
+// change; the file that exercises it did. This one is imported by surviving feature code today,
+// so it is the one that must be kept and named.
 assert.match(
   dryRun,
-  /\+ src\/app\/\(ar\)\/wird \(imported by src\/features\/quran\/hooks\/use-quran-wird\.ts\)/,
+  /\+ src\/app\/\(ar\)\/favorites \(imported by src\/features\/quran\/components\/bookmark-button\.tsx\)/,
   "the prune must keep a public route that surviving feature code imports, and say which file kept it",
 );
 assert.ok(
-  !dryRun.includes("- src/app/(ar)/wird\n"),
+  !dryRun.includes("- src/app/(ar)/favorites\n"),
   "the prune must never remove a route that surviving code imports: the admin build would fail type checking",
 );
 
