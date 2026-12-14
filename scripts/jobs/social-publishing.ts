@@ -21,6 +21,7 @@ import {
 } from "../../src/features/social/services/video-publishing-schedule";
 import {
   claimPendingSocialPublishItems,
+  markVideoApprovalHolds,
   processSocialPublishItem,
   retryPendingPublishedVideoCleanup,
   reconcilePublishedKidsVideoCatalog,
@@ -326,6 +327,16 @@ export async function processSocialPublishQueue(limit = 10) {
     }
   } catch (error) {
     console.error("[social-worker] Video social handoff recovery is unavailable; continuing existing queue processing:", error);
+  }
+  // Say why a video row is being skipped for approval before anything is claimed, so a slot that does not
+  // publish leaves a reason in the queue history instead of looking like a row that never ran.
+  try {
+    const approvalHolds = await markVideoApprovalHolds(Math.max(1, Math.min(5, limit)));
+    if (approvalHolds.held > 0) {
+      console.log("[social-worker] Video rows held for approval:", JSON.stringify(approvalHolds));
+    }
+  } catch (error) {
+    console.error("[social-worker] Approval-hold pass failed; queue processing continues:", error);
   }
   // Re-slot old due video rows before claiming them. This prevents historical
   // null/past-due rows from bypassing the new per-platform Cairo cadence.

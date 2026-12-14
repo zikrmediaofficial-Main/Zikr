@@ -515,6 +515,32 @@ export function invalidateApprovalForReplacedMaster(input: {
  * and the reason the admin gave is recorded beside them - a replacement nobody can explain later is
  * indistinguishable from a mistake.
  */
+/**
+ * What is written on a queue row when the publisher declines it for approval.
+ *
+ * The row is not touched today: the scan checks approval before it selects a video row, so a row waiting for
+ * approval is simply never picked, and nothing on it says why. It then looks exactly like a row that never
+ * ran - the same invisibility as a publish that is withdrawn without leaving a trace in the queue.
+ *
+ * The status stays as it is on purpose. The hold is a note, not a gate: the scan re-checks approval every
+ * tick, so the row comes back the moment the approval exists, with nothing to clear by hand.
+ */
+export function buildVideoApprovalHoldMetadata(input: {
+  metadata: unknown;
+  reason: string;
+  at: string;
+}): Record<string, unknown> | null {
+  const base = record(input.metadata) ?? {};
+  const reason = input.reason.trim();
+  if (!reason || !Number.isFinite(Date.parse(input.at))) return null;
+  return {
+    ...base,
+    approvalBlocked: true,
+    approvalBlockedAt: input.at,
+    approvalBlockedReason: reason,
+  };
+}
+
 export function buildMasterReplacementPatch(input: {
   content: unknown;
   previousVideoUrl: string | null | undefined;
