@@ -54,6 +54,7 @@ import { validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/fe
 import {
   buildContentPublishQueueRecoveryFilter,
   buildProcessingVideoRequestLeaseFilter,
+  initialLeaseVideoUrl,
   buildUnpublishedVideoCatalogUpdateFilter,
   buildStaleVideoRequestRecoveryFilter,
   buildVideoRequestClaimFilter,
@@ -1493,9 +1494,12 @@ function isContentHashConflict(error: unknown): boolean {
 }
 
 class VideoRequestLeaseLostError extends Error {
-  constructor(requestId: string) {
+  /** The filter whose patch matched no row, kept so the log can report what happened instead of a guess. */
+  readonly leaseFilter: string | null;
+  constructor(requestId: string, leaseFilter: string | null = null) {
     super(`Video request ${requestId} no longer owns the processing lease.`);
     this.name = "VideoRequestLeaseLostError";
+    this.leaseFilter = leaseFilter;
   }
 }
 
@@ -5115,12 +5119,12 @@ export function isTransientClaimError(error: unknown): boolean {
 async function claimVideoRequestRow(
   claimFilter: string,
   nextUpdatedAt: string,
-): Promise<Array<{ id: string; updated_at: string | null }> | undefined> {
+): Promise<Array<{ id: string; updated_at: string | null; video_url?: string | null }> | undefined> {
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= CLAIM_ATTEMPTS; attempt += 1) {
     try {
       return await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
-        `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at`,
+        `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at,video_url`,
         {
           method: "PATCH",
           headers: { Prefer: "return=representation" },
@@ -5179,7 +5183,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     console.info("[template-video] Social queue handoff recovery:", JSON.stringify(socialQueueRecovery));
   }
   const stale = await supabaseServerAdminRequest<Array<{ id: string; generation_attempts?: number | null; updated_at?: string | null }>>(
-    `/rest/v1/video_generation_requests?status=eq.processing&updated_at=lt.${encodeURIComponent(staleBefore)}&video_url=is.null&select=id,generation_attempts,updated_at&limit=50`,
+    `/rest/v1/video_generation_requests?status=eq.processing&updated_at=lt.${encodeURIComponent(staleBefore)}&select=id,generation_attempts,updated_at,video_url&limit=50`,
   );
   for (const request of stale ?? []) {
     const recoveryFilter = buildStaleVideoRequestRecoveryFilter(request.id, request.updated_at, staleBefore);
@@ -5259,8 +5263,11 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     if (!claimed?.[0]) continue;
     const claimUpdatedAt = claimed[0].updated_at?.trim();
     if (!claimUpdatedAt) throw new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);
+    // The row's own master at claim time, which may be an older file on a re-render. The lease pins whatever
+    // the row holds now; assuming it is empty is what discarded a completed render.
+    const claimVideoUrl = initialLeaseVideoUrl(claimed[0]);
     if (await isVideoGenerationPaused()) {
-      const releaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, claimUpdatedAt);
+      const releaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, claimUpdatedAt, claimVideoUrl);
       if (!releaseFilter) throw new Error(`Could not build the release lease for video request ${request.id}.`);
       const restored = await supabaseServerAdminRequest<Array<{ id: string }>>(
         `/rest/v1/video_generation_requests?${releaseFilter}`,
@@ -5288,10 +5295,15 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     const attemptStartedAt = Date.now();
     const stageTimer = createStageTimer();
     let leaseUpdatedAt = claimUpdatedAt;
-    let leaseVideoUrl: string | null = null;
+    let leaseVideoUrl: string | null = claimVideoUrl;
     const patchProcessingRequestWithLease = createSerializedLeaseMutation(async (patch: Record<string, unknown>) => {
       const leaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, leaseUpdatedAt, leaseVideoUrl);
-      if (!leaseFilter) throw new VideoRequestLeaseLostError(request.id);
+      if (!leaseFilter) {
+        throw new VideoRequestLeaseLostError(
+          request.id,
+          `id=eq.${request.id}&status=eq.processing&video_url=${leaseVideoUrl === null ? "is.null" : `eq.${leaseVideoUrl}`}&updated_at=eq.${leaseUpdatedAt}`,
+        );
+      }
       const rows = await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
         `/rest/v1/video_generation_requests?${leaseFilter}&select=id,updated_at`,
         {
@@ -5301,7 +5313,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
         },
       );
       const row = rows?.[0];
-      if (!row?.id) throw new VideoRequestLeaseLostError(request.id);
+      if (!row?.id) throw new VideoRequestLeaseLostError(request.id, leaseFilter);
       const nextLeaseAt = row.updated_at?.trim();
       if (!nextLeaseAt) {
         throw new Error(`Lease update for video request ${request.id} did not return an updated_at value.`);
@@ -5667,7 +5679,11 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     } catch (error) {
       if (error instanceof VideoRequestLeaseLostError) {
         skipped += 1;
-        console.warn(`[template-video] Abandoned stale worker for ${request.id}; another worker owns the current queue lease.`);
+        console.warn(
+          `[template-video] Abandoned worker for ${request.id}: the lease patch matched no row. ` +
+          `Filter used: ${error.leaseFilter ?? "not recorded"}. The row changed after this worker claimed it, ` +
+          `or the lease's own precondition no longer holds; neither is established here.`,
+        );
         continue;
       }
       const message = error instanceof Error ? error.message : String(error);

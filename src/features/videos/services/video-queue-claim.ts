@@ -39,6 +39,15 @@ export function buildVideoRequestClaimFilter(
   return filters.join("&");
 }
 
+/**
+ * Recover a processing row whose worker is gone.
+ *
+ * This used to also require `video_url=is.null`, which made the one class of stuck row that actually
+ * happens - a row left mid-render with an older master still on it - the one class nothing recovered. The
+ * row version and the status already pin it, so those are the only conditions left. Removing the URL
+ * condition does not widen what can be recovered: a row only gets here when its lease timestamp is older
+ * than the stale window.
+ */
 export function buildStaleVideoRequestRecoveryFilter(
   id: string,
   updatedAt: string | null | undefined,
@@ -54,9 +63,21 @@ export function buildStaleVideoRequestRecoveryFilter(
   return [
     `id=eq.${encodeURIComponent(normalizedId)}`,
     "status=eq.processing",
-    "video_url=is.null",
     `updated_at=eq.${encodeURIComponent(normalizedUpdatedAt)}`,
   ].join("&");
+}
+
+/**
+ * The URL a worker's lease starts from: the row's own master at claim time, or null when the row has none.
+ *
+ * This is the precondition that used to be unstated. The lease filter pins the row's video_url, and it pinned
+ * `is.null`, so a re-render of a row that already held a master had every write after the claim match no row:
+ * the render was thrown away and the log blamed another worker. Whatever the row holds when it is claimed is
+ * what the lease carries.
+ */
+export function initialLeaseVideoUrl(row: { video_url?: string | null } | null | undefined): string | null {
+  const url = typeof row?.video_url === "string" ? row.video_url.trim() : "";
+  return url || null;
 }
 
 function isGeneratedCloudinaryVideoUrl(value: string): boolean {
@@ -70,6 +91,13 @@ function isGeneratedCloudinaryVideoUrl(value: string): boolean {
   }
 }
 
+/**
+ * Fence a write to the exact row this worker claimed.
+ *
+ * `videoUrl` is the row's current master as the claim returned it, and null only when the row has none. Pass
+ * the claimed value, never the assumption that a processing row is empty: a row that already holds a master
+ * fails an `is.null` filter on every write, so the render completes and is then discarded.
+ */
 export function buildProcessingVideoRequestLeaseFilter(
   id: string,
   updatedAt: string | null | undefined,

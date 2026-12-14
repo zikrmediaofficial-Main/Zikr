@@ -11,6 +11,7 @@ import {
   buildVideoRequestClaimFilter,
   buildVideoSocialQueueRecoveryClaimFilter,
   buildVideoSocialQueueRecoveryLeaseFilter,
+  initialLeaseVideoUrl,
 } from "../../src/features/videos/services/video-queue-claim";
 import {
   createSerializedLeaseMutation,
@@ -154,9 +155,16 @@ test("claim refuses missing or invalid row versions and unexpected statuses", ()
 
 test("stale recovery is fenced by the exact timestamp that was selected as stale", () => {
   const staleBefore = "2026-11-11T22:30:00.000Z";
-  assert.equal(
-    buildStaleVideoRequestRecoveryFilter("stale/1", "2026-11-11T22:29:00.000Z", staleBefore),
-    "id=eq.stale%2F1&status=eq.processing&video_url=is.null&updated_at=eq.2026-11-11T22%3A29%3A00.000Z",
+  const staleFilter = buildStaleVideoRequestRecoveryFilter("stale/1", "2026-11-11T22:29:00.000Z", staleBefore) ?? "";
+  assert.match(staleFilter, /id=eq\.stale%2F1/, "the filter names the row that was read");
+  assert.match(staleFilter, /status=eq\.processing/, "only a processing row is recovered");
+  assert.match(staleFilter, /updated_at=eq\.2026-11-11T22%3A29%3A00\.000Z/, "and only at the version that was read");
+  // The property, not the shape: recovery must not depend on the row being empty. Requiring an empty row
+  // made the one stuck shape that actually happens - a row left mid-render holding an older master - the
+  // one shape nothing recovered.
+  assert.ok(
+    !staleFilter.includes("video_url"),
+    "recovery must not require video_url to be null; a stuck row that still holds a master is recoverable",
   );
   assert.equal(
     buildStaleVideoRequestRecoveryFilter("fresh", "2026-11-11T22:31:00.000Z", staleBefore),
@@ -187,6 +195,20 @@ test("processing video lease follows its exact persisted Cloudinary URL", () => 
     null,
     "a non-Cloudinary URL must not become a processing lease",
   );
+});
+
+test("a claim starts its lease from the master the row already holds", () => {
+  // The precondition that used to be unstated: a re-render claims a row that still has a master, and every
+  // later write is fenced on that master. Starting the lease at null made each of those writes match nothing.
+  assert.equal(initialLeaseVideoUrl({ video_url: generatedVideoUrl }), generatedVideoUrl);
+  assert.equal(initialLeaseVideoUrl({ video_url: "  " + generatedVideoUrl + "  " }), generatedVideoUrl, "trimmed");
+  assert.equal(initialLeaseVideoUrl({ video_url: null }), null, "a row with no master leases on is.null");
+  assert.equal(initialLeaseVideoUrl({}), null);
+  assert.equal(initialLeaseVideoUrl(null), null);
+
+  const reRenderLease = buildProcessingVideoRequestLeaseFilter("request-7", updatedAt, initialLeaseVideoUrl({ video_url: generatedVideoUrl }));
+  assert.ok(reRenderLease?.includes("video_url=eq." + encodeURIComponent(generatedVideoUrl)), "the lease pins the row's own master");
+  assert.ok(!reRenderLease?.includes("is.null"), "and never assumes the row is empty");
 });
 
 test("pending social queue handoffs can be claimed immediately by exact row version", () => {
