@@ -10,11 +10,10 @@
  * Two modes, because the check is only honest if it is calibrated on a frame where the marks
  * are where they belong and shown to fail on the frame this renderer draws:
  *
- *   production (default) writes the frames the shipped renderer produces. `naskh-detached.png`
- *     and `amiri-3017-production.png` must both fail the check; `amiri-attached.png` passes,
- *     which is the whole reason a single verse was not enough.
- *   fixed writes `amiri-3017-attached.png` from a renderer that applies the mark offsets. That
- *     is the frame the 30:17 reference layout is read from.
+ *   fixed writes the two frames the references are read from: the same text drawn by a renderer
+ *     that applies the mark offsets (`shaping=complex`, which is what production now asks for).
+ *   production (default) writes the frames the shipped renderer produced: `naskh-detached.png`,
+ *     `amiri-1081-production.png` and `amiri-3017-production.png`, all three of which must fail.
  *
  * Both modes draw the probe's own style block, size and position through ffmpeg's subtitles
  * filter with `fontsdir=public/fonts`, so the only thing that varies between the two is the
@@ -35,10 +34,13 @@ const mode = process.argv[2] === "fixed" ? "fixed" : "production";
 const ffmpeg = process.env.FFMPEG_BIN || "ffmpeg";
 
 const JOBS = mode === "fixed"
-  ? [{ family: "Amiri", text: MARK_TEXT, file: "amiri-3017-attached.png" }]
-  : [
+  ? [
       { family: "Amiri", text: PROBE_ARABIC_TEXT, file: "amiri-attached.png" },
+      { family: "Amiri", text: MARK_TEXT, file: "amiri-3017-attached.png" },
+    ]
+  : [
       { family: "Noto Naskh Arabic", text: PROBE_ARABIC_TEXT, file: "naskh-detached.png" },
+      { family: "Amiri", text: PROBE_ARABIC_TEXT, file: "amiri-1081-production.png" },
       { family: "Amiri", text: MARK_TEXT, file: "amiri-3017-production.png" },
     ];
 

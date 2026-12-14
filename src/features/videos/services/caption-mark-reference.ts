@@ -3,22 +3,25 @@ import type { MarkLayout } from "./caption-mark-attachment";
 /**
  * Where the marks sit on the Quran caption face, verified by eye on the frames they came from.
  *
- * These are the references the render path measures probe frames against. There are two of them
- * because one was not enough: the first verse, 108:1, renders acceptably in Amiri on a libass that
- * drops mark offsets, and on 2026-12-14 it was the only verse anyone measured. A real verse went
- * out with every diacritic detached while this check was green. 30:17 is the verse that shows it.
+ * These are the references the render path measures probe frames against. There are two verses
+ * because one was not enough. On 2026-12-14 a Quran verse published with every diacritic detached
+ * while this check was green, because the only verse it measured was calibrated on the shipped
+ * renderer's own output: a reference read off the defect describes the defect.
  *
- * Each entry names the fixture its coordinates were read from:
+ * Every entry is read from a frame drawn with `shaping=complex`, which is the mode that applies the
+ * mark offsets and the mode the render path now asks for:
  *
- * - `amiri-attached.png`, the probe's own verse (108:1) through the composition's style block at
- *   the Quran preset's size, with ffmpeg's subtitles filter and `fontsdir=public/fonts`.
- * - `amiri-3017-attached.png`, 30:17 through the same style, rendered by a libass that applies the
- *   mark offsets. `amiri-3017-production.png` is the same text through the same style on the
- *   shipped renderer, and it is the frame that must be refused.
+ * - `amiri-attached.png`, the probe's own verse (108:1) through the composition's style block at the
+ *   Quran preset's size, with ffmpeg's subtitles filter and `fontsdir=public/fonts`.
+ * - `amiri-3017-attached.png`, 30:17 through the same style.
  *
- * `scripts/make-caption-mark-fixtures.mjs` regenerates all four frames. Read the fixture before
- * trusting the numbers, and regenerate the attached frames on the renderer that will draw them:
- * a reference read off the shipped renderer describes the defect, not the fix.
+ * The frames that must be refused are kept beside them: `amiri-1081-production.png` and
+ * `amiri-3017-production.png`, the same two texts through the same style with the shaping the
+ * shipped renderer used, and `naskh-detached.png`, the verse that shipped in Noto Naskh Arabic.
+ * `amiri-1081-production.png` is the one that passed the old calibration and failed this one.
+ *
+ * `scripts/make-caption-mark-fixtures.mjs` regenerates all five. Read the frame before trusting the
+ * numbers, and regenerate the attached frames with the shaping the render path uses.
  *
  * Coordinates are pixels in the 1080x1920 probe frame; `markLayout` normalises them by the letter
  * band's height before comparing, so the same reference survives a resize.
@@ -31,47 +34,51 @@ export type CaptionMarkReference = {
   layout: MarkLayout;
 };
 
-/** 108:1, the probe's own verse. It passes on the shipped renderer, which is why it was not enough. */
+/** 108:1, the probe's own verse. */
 const VERSE_108_1: CaptionMarkReference = {
   text: "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ",
   source: "amiri-attached.png",
   layout: {
-    letters: { x0: 485, x1: 577, y0: 981, y1: 1005 },
+    letters: { x0: 492, x1: 578, y0: 981, y1: 999 },
     marks: [
-      { x: 475.5, y: 1003.5 },
-      { x: 479, y: 978 },
-      { x: 481.5, y: 997 },
-      { x: 483, y: 989 },
-      { x: 488, y: 977.5 },
-      { x: 499, y: 978 },
-      { x: 511.5, y: 977.5 },
-      { x: 513.5, y: 991.5 },
-      { x: 528, y: 989.5 },
+      { x: 472, y: 978 },
+      { x: 473, y: 999 },
+      { x: 478, y: 978 },
+      { x: 478.5, y: 987 },
+      { x: 485.5, y: 1003 },
+      { x: 486, y: 977.5 },
+      { x: 491.5, y: 997 },
+      { x: 496, y: 978 },
+      { x: 509.5, y: 977.5 },
+      { x: 510.5, y: 989.5 },
+      { x: 515.5, y: 991 },
       { x: 529, y: 978 },
-      { x: 530.5, y: 998 },
-      { x: 535, y: 988.5 },
-      { x: 546.5, y: 989.5 },
-      { x: 551, y: 977.5 },
-      { x: 552, y: 1002.5 },
-      { x: 557.5, y: 988 },
-      { x: 561, y: 978 },
-      { x: 572, y: 976.5 },
-      { x: 572, y: 979 },
-      { x: 581.5, y: 991.5 },
+      { x: 529.5, y: 989.5 },
+      { x: 532.5, y: 990.5 },
+      { x: 546, y: 978 },
+      { x: 547.5, y: 989.5 },
+      { x: 552.5, y: 977.5 },
+      { x: 554, y: 1002.5 },
+      { x: 561.5, y: 978 },
+      { x: 573.5, y: 977.5 },
+      { x: 582, y: 974.5 },
       { x: 583, y: 979 },
-      { x: 596, y: 991.5 },
-      { x: 598.5, y: 989.5 },
-      { x: 601.5, y: 978.5 },
-      { x: 603.5, y: 991 },
-      { x: 604.5, y: 1003 },
-      { x: 606.5, y: 1009 },
+      { x: 583, y: 990 },
+      { x: 594, y: 985.5 },
+      { x: 598.5, y: 994 },
+      { x: 600.5, y: 987.5 },
+      { x: 601, y: 979 },
+      { x: 601.5, y: 974 },
+      { x: 606.5, y: 991.5 },
+      { x: 608, y: 1003 },
+      { x: 608, y: 1008.5 },
     ],
   },
 };
 
 /**
- * 30:17, «فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ», read off a renderer that applies the mark offsets.
- * On the shipped renderer this text draws 16 of its 27 marks away from these positions.
+ * 30:17, «فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ». On the renderer that shipped, this text draws 16 of
+ * its 27 marks away from these positions; 108:1 draws 18 of 31 away from its own.
  */
 const VERSE_30_17: CaptionMarkReference = {
   text: "فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ",

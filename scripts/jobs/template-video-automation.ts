@@ -1303,6 +1303,18 @@ function isContentHashConflict(error: unknown): boolean {
     message.includes("duplicate key value violates unique constraint") && message.includes("content_hash");
 }
 
+/**
+ * Ask libass for complex shaping, which is the only mode that applies the mark offsets.
+ *
+ * Simple shaping draws every Arabic diacritic at the height the font designs it for unpositioned
+ * fallback instead of on its base letter: the detached-row defect, in every Arabic category and in
+ * every face. It is not a library version problem. A libass built from master with HarfBuzz 15.2.0
+ * and proven to load produces byte-identical output to the stock one until this option is passed,
+ * and the same ffmpeg draws the verse correctly with it. The mode is chosen per renderer through
+ * ass_set_shaper, and the builds this repository has used do not ask for complex on their own.
+ */
+const CAPTION_SHAPING = ":shaping=complex";
+
 class VideoRequestLeaseLostError extends Error {
   constructor(requestId: string, detail?: string) {
     super(
@@ -3181,7 +3193,7 @@ const assPath = temp + "/captions.ass";
           await execFileAsync(
             "ffmpeg",
             ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=" + probeWidth + "x" + probeHeight + ":d=0.1",
-             "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir, "-frames:v", "1",
+             "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir + CAPTION_SHAPING, "-frames:v", "1",
              "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
             { maxBuffer: 8 * 1024 * 1024, signal },
           );
@@ -3219,7 +3231,7 @@ const assPath = temp + "/captions.ass";
                   await execFileAsync(
                     "ffmpeg",
                     ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=" + probeWidth + "x" + probeHeight + ":d=0.1",
-                     "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir, "-frames:v", "1",
+                     "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir + CAPTION_SHAPING, "-frames:v", "1",
                      "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
                     { maxBuffer: 8 * 1024 * 1024, signal },
                   );
@@ -3274,7 +3286,7 @@ const assPath = temp + "/captions.ass";
       "unsharp=5:5:0.25:5:5:0.0",
       "vignette=PI/5",
       ...motionFilters,
-      "subtitles=" + assPath + ":fontsdir=" + captionFontDirFor(composition.fontFamily),
+      "subtitles=" + assPath + ":fontsdir=" + captionFontDirFor(composition.fontFamily) + CAPTION_SHAPING,
       "format=yuv420p",
     ].join(",");
     // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage

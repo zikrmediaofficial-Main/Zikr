@@ -13,18 +13,19 @@ import {
   captionMarkReferencesFor,
 } from "../../src/features/videos/services/caption-mark-reference";
 
-// Four frames, one path, one style block, one libass run each, changing only the family, the verse
-// and the renderer. The check has to separate the frames where the marks are on their letters from
-// the frames where they are not, and it has to do it on a verse that reproduces the defect:
+// Five frames, one path, one style block, one string, one frame each. Two are drawn with complex
+// shaping, which applies the mark offsets; three with the shaping the shipped renderer used, which
+// does not. The check has to separate them, and it has to do it on more than one verse:
 //
-//   amiri-attached.png         108:1, Amiri, shipped renderer        -> marks look right
-//   naskh-detached.png         108:1, Noto Naskh, shipped renderer   -> marks float above
-//   amiri-3017-production.png  30:17, Amiri, shipped renderer        -> marks float above
-//   amiri-3017-attached.png    30:17, Amiri, renderer with mark offsets applied -> marks on letters
+//   amiri-attached.png         108:1, Amiri, complex shaping   -> marks on their letters
+//   amiri-3017-attached.png    30:17, Amiri, complex shaping   -> marks on their letters
+//   amiri-1081-production.png  108:1, Amiri, shipped shaping   -> marks in a row above the words
+//   amiri-3017-production.png  30:17, Amiri, shipped shaping   -> marks in a row above the words
+//   naskh-detached.png         108:1, Noto Naskh, shipped       -> marks in a row above the words
 //
-// The third line is the lesson. The first two frames were the whole calibration until a real verse
-// shipped with detached marks while this check was green, because 108:1 is the one verse that comes
-// out acceptable in Amiri on the shipped renderer.
+// The third line is the lesson. It is the frame that passed the first calibration, because that
+// reference was read off a shipped-shaping frame: a check calibrated on the defect calls the defect
+// correct. With the reference read from complex shaping, the same frame fails.
 
 const fixtureDir = path.join(process.cwd(), "scripts", "tests", "fixtures", "caption-marks");
 
@@ -35,62 +36,56 @@ function frame(name: string) {
   return { width: png.width, height: png.height, gray };
 }
 
-const verse1081Amiri = frame("amiri-attached.png");
-const verse1081Naskh = frame("naskh-detached.png");
-const verse3017Production = frame("amiri-3017-production.png");
-const verse3017Attached = frame("amiri-3017-attached.png");
-
 const byText = (text: string) => {
   const found = QURAN_CAPTION_MARK_REFERENCES.find((r) => r.text === text);
   assert.ok(found, "a reference exists for " + text);
-  return found!;
+  return found!.layout;
 };
-const reference1081 = byText("إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ").layout;
-const reference3017 = byText("فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ").layout;
+const reference1081 = byText("إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ");
+const reference3017 = byText("فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ");
 
-// Each reference is the attached frame's own layout, so the two cannot drift apart: a regenerated
-// fixture that moved the marks would fail here rather than quietly redefining "attached".
-for (const [name, image, reference] of [
-  ["amiri-attached.png", verse1081Amiri, reference1081],
-  ["amiri-3017-attached.png", verse3017Attached, reference3017],
-] as const) {
+const ATTACHED: Array<[string, ReturnType<typeof frame>, typeof reference1081]> = [
+  ["amiri-attached.png", frame("amiri-attached.png"), reference1081],
+  ["amiri-3017-attached.png", frame("amiri-3017-attached.png"), reference3017],
+];
+const DETACHED: Array<[string, ReturnType<typeof frame>, typeof reference1081]> = [
+  ["amiri-1081-production.png", frame("amiri-1081-production.png"), reference1081],
+  ["amiri-3017-production.png", frame("amiri-3017-production.png"), reference3017],
+  ["naskh-detached.png", frame("naskh-detached.png"), reference1081],
+];
+
+// Each reference is its attached frame's own layout, so the two cannot drift apart: a regenerated
+// fixture that moved the marks fails here rather than quietly redefining what "attached" means.
+for (const [name, image, reference] of ATTACHED) {
   const layout = markLayout(image);
   assert.ok(layout, name + " draws something");
   assert.ok(layout!.marks.length >= 20, "a verse with its diacritics has many marks: " + layout!.marks.length);
   const report = compareMarkLayout(image, reference);
   assert.equal(report!.attached, true, "the committed reference still describes " + name);
   assert.equal(report!.moved, 0, "every mark in " + name + " matches its reference");
+  assert.doesNotThrow(() => assertCaptionMarksAttached(image, reference, "Amiri"));
 }
 
-// 30:17 on the shipped renderer is refused, and by a wide margin rather than on one edge case.
-const production = compareMarkLayout(verse3017Production, reference3017);
-assert.ok(production, "the shipped 30:17 frame draws something, so the check has a verdict on it");
-assert.equal(production!.attached, false, "30:17 on the shipped renderer is refused");
-assert.ok(
-  production!.moved > reference3017.marks.length / 2,
-  "most of its marks are off their letter: " + production!.moved + " of " + reference3017.marks.length,
-);
-assert.ok(production!.worst > MARK_TOLERANCE * 2, "the worst mark is far outside tolerance: " + production!.worst.toFixed(2));
-assert.throws(
-  () => assertCaptionMarksAttached(verse3017Production, reference3017, "Amiri"),
-  /detached-mark defect/,
-  "the render path refuses a verse whose marks are detached, in the face it ships with",
-);
-
-// The Noto Naskh frame from 2026-12-14 is refused on the probe verse too.
-const naskh = compareMarkLayout(verse1081Naskh, reference1081);
-assert.ok(naskh, "the detached frame draws something, so the check has a verdict on it");
-assert.equal(naskh!.attached, false, "the Noto Naskh frame is refused");
-assert.ok(naskh!.moved > reference1081.marks.length / 2, "most marks are off their letter: " + naskh!.moved);
-assert.ok(naskh!.worst > MARK_TOLERANCE * 4, "the worst mark is far outside tolerance: " + naskh!.worst.toFixed(2));
-
-// And the reason this file has four frames instead of two: the same renderer, the same face, one
-// verse passes and the other does not. If this ever stops being true, the second verse can go.
-assert.equal(
-  compareMarkLayout(verse1081Amiri, reference1081)!.attached,
-  true,
-  "108:1 in Amiri passes on the shipped renderer, which is why one verse was not a check",
-);
+// Every shipped-shaping frame is refused, on both verses and in both faces, and by a wide margin
+// rather than on one edge case.
+for (const [name, image, reference] of DETACHED) {
+  const report = compareMarkLayout(image, reference);
+  assert.ok(report, name + " draws something, so the check has a verdict on it");
+  assert.equal(report!.attached, false, name + " is refused");
+  assert.ok(
+    report!.moved > reference.marks.length / 2,
+    "most of its marks are off their letter in " + name + ": " + report!.moved + " of " + reference.marks.length,
+  );
+  assert.ok(
+    report!.worst > MARK_TOLERANCE * 2,
+    "the worst mark in " + name + " is far outside tolerance: " + report!.worst.toFixed(2),
+  );
+  assert.throws(
+    () => assertCaptionMarksAttached(image, reference, "Amiri"),
+    /detached-mark defect/,
+    "the render path refuses " + name,
+  );
+}
 
 // A frame with no ink is not a pass: it proves nothing about the marks.
 const blank = { width: 200, height: 120, gray: new Uint8Array(200 * 120).fill(10) };
@@ -103,7 +98,7 @@ const inflated = {
   letters: reference3017.letters,
   marks: [...reference3017.marks, ...reference3017.marks.map((m) => ({ x: m.x + 3, y: m.y }))],
 };
-assert.equal(compareMarkLayout(verse3017Attached, inflated)!.attached, false, "a frame with half the expected marks is refused");
+assert.equal(compareMarkLayout(frame("amiri-3017-attached.png"), inflated)!.attached, false, "a frame with half the expected marks is refused");
 
 // Only the face that was looked at has references. Anything else is a gap, not a pass.
 assert.deepEqual(captionMarkReferencesFor("Amiri"), QURAN_CAPTION_MARK_REFERENCES);
@@ -111,8 +106,8 @@ assert.equal(captionMarkReferencesFor("Noto Naskh Arabic"), null);
 assert.equal(captionMarkReferencesFor("Comic Sans"), null);
 assert.equal(QURAN_CAPTION_MARK_REFERENCES.length, 2, "both verses are asserted on every render");
 
-console.log(
-  "caption-mark-attachment: ok — 30:17 refuses " + production!.moved + " of " + reference3017.marks.length +
-    " marks on the shipped renderer, 108:1 refuses " + naskh!.moved + " of " + reference1081.marks.length +
-    " in Naskh, and both attached frames pass with 0",
-);
+const counts = DETACHED.map(([name, image, reference]) => {
+  const report = compareMarkLayout(image, reference)!;
+  return name + " " + report.moved + "/" + reference.marks.length;
+});
+console.log("caption-mark-attachment: ok — refused " + counts.join(", ") + "; both attached frames pass with 0 moved");
