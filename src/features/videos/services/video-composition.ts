@@ -42,7 +42,7 @@ export type VideoCompositionProfile = CompositionPreset & {
   bodyFontSize: number;
   cameraPath: VideoCameraPath;
   zoomIncrement: number;
-  fontFamily: "Noto Naskh Arabic" | "Noto Sans Arabic";
+  fontFamily: "Amiri" | "Noto Naskh Arabic" | "Noto Sans Arabic";
   captionStyle: "classic" | "minimal" | "boxed";
   sourceCardStyle: "standard" | "compact";
 };
@@ -507,9 +507,13 @@ export function resolveVideoComposition(input: {
   // default is Naskh, the broken file is gone, and the family is no longer chosen by a
   // comment: scripts/tests/caption-font-renders.test.mjs renders one frame per family
   // and fails if the ink is boxes. An explicit sans request still wins, and kids keep sans.
+  // Quran captions are set in Amiri. On 2026-12-14 the Noto Naskh face this used to name was measured
+  // drawing the harakat on their own advances under libass - letters shaped and bare, marks in a row a
+  // line above them - and one render reached YouTube that way. Amiri attaches the marks, which is the
+  // property that matters on a verse; the look is secondary to it.
   const fontFamily =
     fontPreset === "uthmani" || (fontPreset === "auto" && preset.key === "quran" && input.audience !== "kids")
-      ? "Noto Naskh Arabic"
+      ? "Amiri"
       : fontPreset === "sans" || (fontPreset === "auto" && input.audience === "kids")
         ? "Noto Sans Arabic"
         : "Noto Naskh Arabic";

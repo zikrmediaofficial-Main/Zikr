@@ -65,7 +65,9 @@ const customComposition = resolveVideoComposition({
     sourceCardStyle: "compact",
   },
 });
-assert.equal(standardComposition.fontFamily, "Noto Naskh Arabic");
+// Quran captions moved to Amiri on 2026-12-14: Noto Naskh was measured laying the harakat out on their own
+// advances under libass, and one render reached YouTube that way. Amiri attaches them.
+assert.equal(standardComposition.fontFamily, "Amiri");
 assert.equal(customComposition.fontFamily, "Noto Sans Arabic");
 assert.notEqual(customComposition.accentHex, standardComposition.accentHex);
 assert.ok(customComposition.panelLeft > standardComposition.panelLeft);

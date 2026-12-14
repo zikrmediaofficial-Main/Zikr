@@ -271,6 +271,13 @@ jobs:
           fi
 
 
+      # Before anything renders: does the Quran caption face still attach its harakat? The 2026-12-14 render
+      # went to YouTube with the marks laid out on their own advances and the automated QA could not see it.
+      # This renders a fixed verse through the same ASS and the same vendored fonts and compares it with the
+      # frame that was verified by eye, so a font or pipeline change stops the run instead of shipping.
+      - name: Quran caption marks attach
+        run: node scripts/verify-caption-marks.mjs
+
       - name: Run autonomous queue
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
