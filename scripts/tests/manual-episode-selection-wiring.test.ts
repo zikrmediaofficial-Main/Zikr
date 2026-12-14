@@ -93,6 +93,13 @@ try {
   ]);
   assert.deepEqual([...ids], ["good"], "only the row whose approval names these bytes is selected");
 
+  // 4b. A handmade film queued without a content id: the factory lookup has nothing to look up, and
+  // its early exit must not take the manual rule with it. Before this, such a row was never selected.
+  mediaBytes = FILM;
+  const noContentId = { ...row("no-content-id", { manualEpisodeApproval: approval(sha(FILM)) }), content_id: null };
+  ids = await getApprovedVideoQueueItemIds([noContentId]);
+  assert.deepEqual([...ids], ["no-content-id"], "a handmade film with no content id is still selected on its approval");
+
   // 5. The media host is down: refused, not waved through.
   mediaBytes = "throw";
   const unreadable = await verifyManualEpisodeApproval({ manualEpisodeApproval: approval(sha(FILM)) }, FILM_URL);

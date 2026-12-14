@@ -399,7 +399,17 @@ export async function getApprovedVideoQueueItemIds(
       .map((item) => item.content_id)
       .filter((id): id is string => typeof id === "string" && id.length > 0),
   )];
-  if (contentIds.length === 0) return new Set();
+  // A handmade film queued without a generation request id has no content id to look up, and it
+  // must not be dropped by the factory lookup's early exit: its approval is the provenance, so the
+  // manual rule below still gets to answer for it.
+  const manualOnly = async (approved: Set<string>) => {
+    const manualIds = await approveManualEpisodeQueueItems(
+      videoItems.filter((item) => !approved.has(item.id)),
+    );
+    for (const id of manualIds) approved.add(id);
+    return approved;
+  };
+  if (contentIds.length === 0) return manualOnly(new Set());
 
   try {
     const filter = contentIds.map((id) => encodeURIComponent(id)).join(",");
@@ -424,11 +434,7 @@ export async function getApprovedVideoQueueItemIds(
         approvedIds.add(item.id);
       }
     }
-    const manualIds = await approveManualEpisodeQueueItems(
-      videoItems.filter((item) => !approvedIds.has(item.id)),
-    );
-    for (const id of manualIds) approvedIds.add(id);
-    return approvedIds;
+    return manualOnly(approvedIds);
   } catch (error) {
     console.error("[social-publishing] Batch video approval lookup failed; holding video items:", error);
     return new Set();
