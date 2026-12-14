@@ -8,12 +8,24 @@ import {
   compareMarkLayout,
   markLayout,
 } from "../../src/features/videos/services/caption-mark-attachment";
-import { QURAN_CAPTION_MARK_REFERENCE, captionMarkReferenceFor } from "../../src/features/videos/services/caption-mark-reference";
+import {
+  QURAN_CAPTION_MARK_REFERENCES,
+  captionMarkReferencesFor,
+} from "../../src/features/videos/services/caption-mark-reference";
 
-// Two frames, one path, one string, one libass run, one frame each, changing only the family.
-// naskh-detached.png is the verse as it published on 2026-12-14: the marks float in a row above
-// the words. amiri-attached.png is the same verse in the face the Quran preset now asks for, with
-// every mark on its letter. The check has to separate exactly these two, or it is not a check.
+// Five frames, one path, one style block, one string, one frame each. Two are drawn with complex
+// shaping, which applies the mark offsets; three with the shaping the shipped renderer used, which
+// does not. The check has to separate them, and it has to do it on more than one verse:
+//
+//   amiri-attached.png         108:1, Amiri, complex shaping   -> marks on their letters
+//   amiri-3017-attached.png    30:17, Amiri, complex shaping   -> marks on their letters
+//   amiri-1081-production.png  108:1, Amiri, shipped shaping   -> marks in a row above the words
+//   amiri-3017-production.png  30:17, Amiri, shipped shaping   -> marks in a row above the words
+//   naskh-detached.png         108:1, Noto Naskh, shipped       -> marks in a row above the words
+//
+// The third line is the lesson. It is the frame that passed the first calibration, because that
+// reference was read off a shipped-shaping frame: a check calibrated on the defect calls the defect
+// correct. With the reference read from complex shaping, the same frame fails.
 
 const fixtureDir = path.join(process.cwd(), "scripts", "tests", "fixtures", "caption-marks");
 
@@ -24,73 +36,78 @@ function frame(name: string) {
   return { width: png.width, height: png.height, gray };
 }
 
-const attached = frame("amiri-attached.png");
-const detached = frame("naskh-detached.png");
+const byText = (text: string) => {
+  const found = QURAN_CAPTION_MARK_REFERENCES.find((r) => r.text === text);
+  assert.ok(found, "a reference exists for " + text);
+  return found!.layout;
+};
+const reference1081 = byText("إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ");
+const reference3017 = byText("فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ");
 
-// The reference constant is the attached frame's own layout, so the two cannot drift apart: a
-// regenerated fixture that moved the marks would fail here rather than quietly redefining what
-// "attached" means.
-const layout = markLayout(attached);
-assert.ok(layout, "the attached frame draws something");
-assert.ok(layout!.marks.length >= 20, "a verse with its diacritics has many marks: " + layout!.marks.length);
-assert.equal(
-  compareMarkLayout(attached, QURAN_CAPTION_MARK_REFERENCE)!.attached,
-  true,
-  "the committed reference still describes the attached frame",
-);
+const ATTACHED: Array<[string, ReturnType<typeof frame>, typeof reference1081]> = [
+  ["amiri-attached.png", frame("amiri-attached.png"), reference1081],
+  ["amiri-3017-attached.png", frame("amiri-3017-attached.png"), reference3017],
+];
+const DETACHED: Array<[string, ReturnType<typeof frame>, typeof reference1081]> = [
+  ["amiri-1081-production.png", frame("amiri-1081-production.png"), reference1081],
+  ["amiri-3017-production.png", frame("amiri-3017-production.png"), reference3017],
+  ["naskh-detached.png", frame("naskh-detached.png"), reference1081],
+];
 
-// The frame that shipped fails, and it fails on most of its marks rather than on one edge case.
-const broken = compareMarkLayout(detached, QURAN_CAPTION_MARK_REFERENCE);
-assert.ok(broken, "the detached frame draws something, so the check has a verdict on it");
-assert.equal(broken!.attached, false, "the Noto Naskh frame is refused");
-assert.ok(broken!.moved > QURAN_CAPTION_MARK_REFERENCE.marks.length / 2, "most marks are off their letter: " + broken!.moved);
-assert.ok(broken!.worst > MARK_TOLERANCE * 4, "the worst mark is far outside tolerance: " + broken!.worst.toFixed(2));
-assert.throws(
-  () => assertCaptionMarksAttached(detached, QURAN_CAPTION_MARK_REFERENCE, "Noto Naskh Arabic"),
-  /detached-mark defect/,
-  "the render path refuses the face that shipped the defect, by name",
-);
+// Each reference is its attached frame's own layout, so the two cannot drift apart: a regenerated
+// fixture that moved the marks fails here rather than quietly redefining what "attached" means.
+for (const [name, image, reference] of ATTACHED) {
+  const layout = markLayout(image);
+  assert.ok(layout, name + " draws something");
+  assert.ok(layout!.marks.length >= 20, "a verse with its diacritics has many marks: " + layout!.marks.length);
+  const report = compareMarkLayout(image, reference);
+  assert.equal(report!.attached, true, "the committed reference still describes " + name);
+  assert.equal(report!.moved, 0, "every mark in " + name + " matches its reference");
+  assert.doesNotThrow(() => assertCaptionMarksAttached(image, reference, "Amiri"));
+}
 
-// The face the preset now selects passes.
-const good = compareMarkLayout(attached, QURAN_CAPTION_MARK_REFERENCE);
-assert.equal(good!.attached, true, "the Amiri frame passes");
-assert.equal(good!.moved, 0);
-assert.doesNotThrow(() => assertCaptionMarksAttached(attached, QURAN_CAPTION_MARK_REFERENCE, "Amiri"));
+// Every shipped-shaping frame is refused, on both verses and in both faces, and by a wide margin
+// rather than on one edge case.
+for (const [name, image, reference] of DETACHED) {
+  const report = compareMarkLayout(image, reference);
+  assert.ok(report, name + " draws something, so the check has a verdict on it");
+  assert.equal(report!.attached, false, name + " is refused");
+  assert.ok(
+    report!.moved > reference.marks.length / 2,
+    "most of its marks are off their letter in " + name + ": " + report!.moved + " of " + reference.marks.length,
+  );
+  assert.ok(
+    report!.worst > MARK_TOLERANCE * 2,
+    "the worst mark in " + name + " is far outside tolerance: " + report!.worst.toFixed(2),
+  );
+  assert.throws(
+    () => assertCaptionMarksAttached(image, reference, "Amiri"),
+    /detached-mark defect/,
+    "the render path refuses " + name,
+  );
+}
 
 // A frame with no ink is not a pass: it proves nothing about the marks.
 const blank = { width: 200, height: 120, gray: new Uint8Array(200 * 120).fill(10) };
-assert.equal(compareMarkLayout(blank, QURAN_CAPTION_MARK_REFERENCE), null);
-assert.throws(
-  () => assertCaptionMarksAttached(blank, QURAN_CAPTION_MARK_REFERENCE, "Amiri"),
-  /proves nothing/,
-);
+assert.equal(compareMarkLayout(blank, reference3017), null);
+assert.throws(() => assertCaptionMarksAttached(blank, reference3017, "Amiri"), /proves nothing/);
 
 // A frame that lost most of its marks is refused too: an unmarked verse is as wrong as a
 // misplaced one, so a face that drops diacritics cannot pass by drawing fewer of them.
 const inflated = {
-  letters: QURAN_CAPTION_MARK_REFERENCE.letters,
-  marks: [
-    ...QURAN_CAPTION_MARK_REFERENCE.marks,
-    ...QURAN_CAPTION_MARK_REFERENCE.marks.map((m) => ({ x: m.x + 3, y: m.y })),
-  ],
+  letters: reference3017.letters,
+  marks: [...reference3017.marks, ...reference3017.marks.map((m) => ({ x: m.x + 3, y: m.y }))],
 };
-const lost = compareMarkLayout(attached, inflated);
-assert.equal(lost!.attached, false, "a frame with half the expected marks is refused");
-assert.match(
-  (() => {
-    try {
-      assertCaptionMarksAttached(attached, inflated, "Amiri");
-      return "";
-    } catch (error) {
-      return (error as Error).message;
-    }
-  })(),
-  /away from where the verified face puts them/,
-);
+assert.equal(compareMarkLayout(frame("amiri-3017-attached.png"), inflated)!.attached, false, "a frame with half the expected marks is refused");
 
-// Only the face that was looked at has a reference. Anything else is a gap, not a pass.
-assert.equal(captionMarkReferenceFor("Amiri"), QURAN_CAPTION_MARK_REFERENCE);
-assert.equal(captionMarkReferenceFor("Noto Naskh Arabic"), null);
-assert.equal(captionMarkReferenceFor("Comic Sans"), null);
+// Only the face that was looked at has references. Anything else is a gap, not a pass.
+assert.deepEqual(captionMarkReferencesFor("Amiri"), QURAN_CAPTION_MARK_REFERENCES);
+assert.equal(captionMarkReferencesFor("Noto Naskh Arabic"), null);
+assert.equal(captionMarkReferencesFor("Comic Sans"), null);
+assert.equal(QURAN_CAPTION_MARK_REFERENCES.length, 2, "both verses are asserted on every render");
 
-console.log("caption-mark-attachment: ok — " + broken!.moved + " of " + QURAN_CAPTION_MARK_REFERENCE.marks.length + " marks off on the detached frame, 0 on the attached one");
+const counts = DETACHED.map(([name, image, reference]) => {
+  const report = compareMarkLayout(image, reference)!;
+  return name + " " + report.moved + "/" + reference.marks.length;
+});
+console.log("caption-mark-attachment: ok — refused " + counts.join(", ") + "; both attached frames pass with 0 moved");

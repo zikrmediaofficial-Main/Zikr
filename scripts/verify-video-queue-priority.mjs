@@ -110,6 +110,11 @@ const hasLeaseFencedTransitions =
   /await\s+patchProcessingRequestWithLease\s*\(\s*\{\s*status:\s*["']completed["']\s*,/.test(postClaimWorker) &&
   /await\s+patchProcessingRequestWithLease\s*\(\s*\{\s*status:\s*terminalStatus\s*,/.test(postClaimWorker);
 assert(hasLeaseFencedTransitions, "hash claim, completion and failure updates are fenced by the processing lease");
+assert(
+  /let\s+leaseVideoUrl\s*:\s*string\s*\|\s*null\s*=\s*resolveClaimedLeaseVideoUrl\(claimed\[0\]\.video_url\)/.test(postClaimWorker) &&
+    queue.includes("&select=id,updated_at,video_url"),
+  "the processing lease fence starts from the video_url the claimed row already holds, so a re-render of a used row is not abandoned at its first write",
+);
 
 const catalogRegistrationStart = queue.indexOf("async function registerGeneratedVideoOnSite");
 const catalogRegistrationEnd = queue.indexOf("type MissingMediaSocialQueueRow", catalogRegistrationStart);
@@ -141,7 +146,7 @@ assert(
 assert(
   postClaimWorker.includes("withVideoRequestLeaseHeartbeat") &&
     postClaimWorker.includes("getVideoRequestLeaseHeartbeatIntervalMs(engineConfig().staleAfterMinutes)") &&
-    postClaimWorker.includes("renew: () => patchProcessingRequestWithLease({})"),
+    /renew:\s*\(\)\s*=>\s*\{[^}]*lastHeartbeatRenewalAt\s*=\s*Date\.now\(\);[^}]*return\s+patchProcessingRequestWithLease\(\{\}\);/s.test(postClaimWorker),
   "long-running provider renders renew the exact processing lease before stale recovery can requeue them",
 );
 assert(

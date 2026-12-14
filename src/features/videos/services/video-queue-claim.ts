@@ -59,7 +59,7 @@ export function buildStaleVideoRequestRecoveryFilter(
   ].join("&");
 }
 
-function isGeneratedCloudinaryVideoUrl(value: string): boolean {
+export function isGeneratedCloudinaryVideoUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
     return parsed.protocol === "https:" &&
@@ -105,6 +105,24 @@ export type VideoSocialQueueRecoveryCandidate = {
  * prior handoff worker died while holding the processing marker. The exact
  * row version and media URL make the claim compare-and-set safe.
  */
+/**
+ * The video_url a claimed processing row already holds, as the value the lease
+ * fence must pin.
+ *
+ * A claim only sets status=processing; it leaves video_url alone, so a re-render
+ * of a used row keeps the URL its previous attempt wrote. The fence compares
+ * video_url exactly, so starting the lease from null made every post-render write
+ * on such a row demand a NULL the row never had: the write matched nothing, the
+ * worker threw a lease-lost error, and a finished render was abandoned as a
+ * "stale worker". Only a generated Cloudinary URL can be expressed in the fence;
+ * anything else comes back null for the caller to report.
+ */
+export function resolveClaimedLeaseVideoUrl(value: string | null | undefined): string | null {
+  const normalized = typeof value === "string" ? value.trim() : "";
+  if (!normalized) return null;
+  return isGeneratedCloudinaryVideoUrl(normalized) ? normalized : null;
+}
+
 export function buildVideoSocialQueueRecoveryClaimFilter(
   candidate: VideoSocialQueueRecoveryCandidate,
   staleBefore: string,

@@ -11,6 +11,7 @@ import {
   buildVideoRequestClaimFilter,
   buildVideoSocialQueueRecoveryClaimFilter,
   buildVideoSocialQueueRecoveryLeaseFilter,
+  resolveClaimedLeaseVideoUrl,
 } from "../../src/features/videos/services/video-queue-claim";
 import {
   createSerializedLeaseMutation,
@@ -174,6 +175,51 @@ test("pause-lock release is fenced by the exact processing lease", () => {
 });
 
 const generatedVideoUrl = "https://res.cloudinary.com/example/video/upload/v1/auto-request-4.mp4";
+
+test("a claimed row's own video_url becomes the lease fence, so a re-render is not abandoned", () => {
+  // Regression: the claim sets status=processing but leaves video_url alone, so a
+  // re-render of a used row still carries its previous master. Seeding the lease
+  // from null made the fence demand video_url=is.null, every post-render write
+  // missed, and the worker abandoned a finished render as a "stale worker".
+  const previousMaster = "https://res.cloudinary.com/dcuveyab9/video/upload/v1797160756/auto-request-9-2c8423ada73f27ae.mp4";
+  assert.equal(resolveClaimedLeaseVideoUrl(previousMaster), previousMaster);
+  assert.equal(resolveClaimedLeaseVideoUrl("  " + previousMaster + "  "), previousMaster);
+  assert.equal(resolveClaimedLeaseVideoUrl(null), null);
+  assert.equal(resolveClaimedLeaseVideoUrl(undefined), null);
+  assert.equal(resolveClaimedLeaseVideoUrl(""), null);
+  // A URL the fence cannot express is reported by the caller and fenced as null.
+  assert.equal(resolveClaimedLeaseVideoUrl("https://example.com/video/upload/v1/x.mp4"), null);
+  assert.equal(resolveClaimedLeaseVideoUrl("not a url"), null);
+
+  const fence = buildProcessingVideoRequestLeaseFilter("request-9", updatedAt, resolveClaimedLeaseVideoUrl(previousMaster));
+  assert.ok(fence && fence.includes("video_url=eq." + encodeURIComponent(previousMaster)));
+  assert.ok(
+    fence && !fence.includes("video_url=is.null"),
+    "the fence must pin the URL the row holds, not demand a NULL it never had",
+  );
+});
+
+test("the worker seeds its lease fence from the claimed row and reports a lost compare-and-set", () => {
+  assert.match(
+    videoWorkerSource,
+    /let\s+leaseVideoUrl\s*:\s*string\s*\|\s*null\s*=\s*resolveClaimedLeaseVideoUrl\(claimed\[0\]\.video_url\)/,
+    "the post-claim lease starts from the video_url the claim left on the row",
+  );
+  assert.ok(
+    videoWorkerSource.includes("&select=id,updated_at,video_url"),
+    "the claim reads back the video_url it left in place",
+  );
+  assert.ok(
+    videoWorkerSource.includes("describeVideoRequestLeaseMismatch(") &&
+      videoWorkerSource.includes("expected updated_at=") &&
+      videoWorkerSource.includes("row now status="),
+    "a lost compare-and-set reports what it compared against what the row now holds",
+  );
+  assert.ok(
+    !videoWorkerSource.includes("another worker owns the current queue lease"),
+    "the abandon path must not name a cause it never checked",
+  );
+});
 
 test("processing video lease follows its exact persisted Cloudinary URL", () => {
   assert.equal(
@@ -415,13 +461,21 @@ test("the video worker wraps rendering in the lease heartbeat before claiming th
     "await patchProcessingRequestWithLease({ content_hash: rendered.contentHash });",
   );
   assert.ok(renderPosition >= 0 && hashClaimPosition > renderPosition);
-  assert.match(videoWorkerSource, /renew: \(\) => patchProcessingRequestWithLease\(\{\}\)/);
+  assert.match(
+    videoWorkerSource,
+    /renew: \(\) => \{\s*lastHeartbeatRenewalAt = Date\.now\(\);\s*return patchProcessingRequestWithLease\(\{\}\);\s*\}/,
+    "the heartbeat renews the exact processing lease and records when it did",
+  );
   assert.match(videoWorkerSource, /onRenewalError: \(error\) => console\.warn/);
 });
 
 test("normal post-render catalog and social queue work renews the processing lease", () => {
   assert.ok(videoWorkerSource.includes("const withLeaseHeartbeat = <T>(operation: (signal: AbortSignal) => Promise<T>)"));
-  assert.ok(videoWorkerSource.includes("renew: () => patchProcessingRequestWithLease({})"));
+  assert.match(
+    videoWorkerSource,
+    /renew: \(\) => \{\s*lastHeartbeatRenewalAt = Date\.now\(\);\s*return patchProcessingRequestWithLease\(\{\}\);\s*\}/,
+    "the heartbeat renews the exact processing lease and records when it did",
+  );
 
   const siteRegistrationCall = "await withLeaseHeartbeat((signal) => registerGeneratedVideoOnSite(";
   assert.equal(
