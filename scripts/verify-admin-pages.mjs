@@ -91,8 +91,17 @@ for (const page of pages) {
 redirectOnly.add("/admin/security/step-up");
 
 const routablePages = [];
+// A page with a dynamic segment is a detail route: /admin/video/requests/[id] is reached from a row, not
+// from the sidebar, so demanding a navigation entry for it asks the navigation to hold a placeholder. The
+// rule's point is that every destination in the nav has a page and every page that is a destination is in
+// the nav; a detail route is neither, and it still has to pass the permission and markup checks above.
+const detailRoutes = new Set();
 for (const page of pages) {
   const href = "/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, "");
+  if (href.includes("[")) {
+    detailRoutes.add(href);
+    continue;
+  }
   if (redirectOnly.has(href)) continue;
   routablePages.push(href);
   if (!hrefs.includes(href)) {
@@ -104,6 +113,11 @@ for (const href of hrefs) {
 }
 if (routablePages.length !== hrefs.length) {
   failures.push(`expected ${hrefs.length} admin pages that render themselves, found ${routablePages.length}`);
+}
+for (const href of detailRoutes) {
+  if (!/requireAdmin(Permission|AnyAdminPermission|Api)?\(/.test(readFileSync("src/app/(ar)" + href.replace(/^\/admin/, "/admin") + "/page.tsx", "utf8"))) {
+    failures.push(`${href}: a detail route must still require an admin permission`);
+  }
 }
 
 
