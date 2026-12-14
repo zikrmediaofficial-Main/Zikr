@@ -31,10 +31,10 @@ export async function generateMetadata({ searchParams }: LoginPageProps): Promis
   const next = typeof params.next === "string" ? params.next : null;
   const english = lang === "en" || (lang === null && isEnglishPath(next));
   if (!english) {
-    return { title: "الحساب", description: "تسجيل الدخول وإنشاء حساب في منصة ZIKR." };
+    return { title: "تسجيل الدخول | ZIKR", description: "تسجيل الدخول وإنشاء حساب في منصة ZIKR." };
   }
   return {
-    title: "Sign in",
+    title: "Sign in | ZIKR",
     description: "Sign in to or create an account on ZIKR.",
   };
 }
