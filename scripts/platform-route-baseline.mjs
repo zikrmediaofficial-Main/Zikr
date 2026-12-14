@@ -30,7 +30,10 @@ export const EXPECTED_PLATFORM_PAGES = 242;
 // automation or auto-publish switch), /api/admin/video/slots (edit a publish slot) and
 // /api/admin/video/requests/[id]/master (replace a request's file and withdraw its review). All three
 // require video.manage with step-up and a written reason.
-export const EXPECTED_PLATFORM_APIS = 101;
+// The two added on 2026-12-14 are /api/auth/signout and /api/wird/progress: both were Server
+// Actions, and a Server Action on a prerendered page is a POST the asset layer answers 405,
+// so signing out and saving wird progress were dead on every asset-served route.
+export const EXPECTED_PLATFORM_APIS = 103;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or
