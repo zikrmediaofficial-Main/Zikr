@@ -55,6 +55,7 @@
 | POST | `/api/admin/video/templates` | `video.manage`, `kids.manage` (Kids templates only) |
 | POST | `/api/admin/videos/[id]/retry` | `video.manage`; `kids.manage` for Kids audience only |
 | POST | `/api/admin/video/requests/[id]/master` | `video.manage` (step-up); replaces the file a request points at and withdraws its review |
+| POST | `/api/admin/video/switches` | `video.manage` (step-up); flips the automation or auto-publish switch, reason required |
 | GET | `/api/admin/videos/[id]` | `video.manage`; `kids.manage` for Kids audience |
 | PATCH | `/api/admin/videos/[id]` | `video.manage`; `kids.manage` for Kids audience only |
 | DELETE | `/api/admin/videos/[id]` | `video.delete`؛ و`kids.manage` إضافية لطلبات الأطفال؛ و`security.manage` للحذف الإجباري من المالك |

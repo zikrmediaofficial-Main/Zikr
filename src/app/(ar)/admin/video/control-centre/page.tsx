@@ -9,6 +9,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { loadControlCentre, switchLabelAr, type Section } from "@/features/admin/video-control/control-centre";
+import { WriteControls } from "@/features/admin/video-control/write-controls";
 
 export const dynamic = "force-dynamic";
 
@@ -148,6 +149,14 @@ export default async function AdminVideoControlCentrePage() {
         )}
         <p className="text-[11px] leading-6 text-brand-cream/45">{snapshot.schedulerNoteAr}</p>
       </section>
+
+      {snapshot.switches.state === "ok" ? (
+        <WriteControls
+          switches={snapshot.switches.value
+            .filter((item) => item.key === "video_automation_enabled" || item.key === "video_automation_auto_publish")
+            .map((item) => ({ key: item.key, labelAr: item.labelAr, value: item.value === true ? true : item.value === false ? false : null }))}
+        />
+      ) : null}
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-brand-cream/85">أرقام، كل واحد من طاولته</h2>
