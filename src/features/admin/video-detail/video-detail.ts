@@ -1,4 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/server";
+import { describeApprovalState, type ApprovalState } from "@/features/admin/video-detail/approval-state";
+
+export type { ApprovalState } from "@/features/admin/video-detail/approval-state";
 import { describeFailureAr, readFailure, type FailureRead } from "@/features/videos/services/failure-record";
 import { resolveCuratedVideoSource } from "@/features/videos/data/curated-content";
 import { getSurahName } from "@/features/quran/utils/surah-names";
@@ -33,6 +36,7 @@ export type VideoDetail = {
   failure: FailureRead;
   failureTextAr: string;
   sourceReview: SourceReviewState;
+  approval: ApprovalState;
   curated: {
     id: string;
     title: string;
@@ -74,6 +78,32 @@ export async function readSourceReviewState(
       state: "unknown",
       reasonAr: `تعذر قراءة حالة مراجعة المصدر: ${error instanceof Error ? error.message : String(error)}`,
     };
+  }
+}
+
+/**
+ * One read of the request that owns the file. A failure comes back as a failure, so the caller can say
+ * "could not read the review" instead of showing a row as unreviewed when nobody managed to look.
+ */
+async function readGenerationRequestApproval(
+  supabase: ReturnType<typeof createAdminClient>,
+  requestId: string,
+): Promise<
+  | { ok: true; request: { status: string | null; video_url: string | null; content: unknown } | null }
+  | { ok: false; error: string }
+> {
+  try {
+    const { data, error } = await supabase
+      .from("video_generation_requests")
+      .select("id,status,video_url,content")
+      .eq("id", requestId)
+      .maybeSingle();
+    if (error) return { ok: false, error: error.message };
+    if (!data) return { ok: true, request: null };
+    const row = data as { status: string | null; video_url: string | null; content: unknown };
+    return { ok: true, request: { status: row.status, video_url: row.video_url, content: row.content } };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -126,6 +156,19 @@ export async function loadVideoDetail(id: string): Promise<VideoDetailResult> {
     return { data: result.data, error: result.error ? { message: result.error.message } : null };
   });
 
+  // The review lives on the generation request, not on the catalog row: that is the row an admin retry
+  // resets, and the row the publish gate reads. One read, and a failed read is its own state.
+  const generationRequestId = typeof metadata?.videoGenerationRequestId === "string"
+    ? metadata.videoGenerationRequestId.trim()
+    : "";
+  const approvalRead = generationRequestId
+    ? await readGenerationRequestApproval(supabase, generationRequestId)
+    : { ok: true as const, request: null };
+  const approval: ApprovalState = describeApprovalState({
+    readError: approvalRead.ok ? null : approvalRead.error,
+    request: approvalRead.ok ? approvalRead.request : null,
+  });
+
   const curatedId = typeof metadata?.curatedSourceId === "string" ? metadata.curatedSourceId : null;
   const entry = curatedId ? resolveCuratedVideoSource(curatedId) : null;
 
@@ -141,6 +184,7 @@ export async function loadVideoDetail(id: string): Promise<VideoDetailResult> {
       failure,
       failureTextAr: describeFailureAr(failure),
       sourceReview,
+      approval,
       curated: entry
         ? { id: entry.id, title: entry.title, category: String(entry.category), refLabel: describeRef(entry.sourceRef) }
         : null,

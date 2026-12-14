@@ -1,12 +1,14 @@
-// resource-gate: cost requests=3 bytes=24000
+// resource-gate: cost requests=4 bytes=30000
 //
-// Three reads at most per view: the video row by id, the same row by generation-request id when the first
-// misses (the requests list only knows the second), and the database's own source-review rule for the row. The metadata block is printed as it is, which is where the bytes go; the
-// declaration is the estimate for a row with a full record, not a promise about the largest one.
+// Four reads at most per view: the video row by id, the same row by generation-request id when the first
+// misses (the requests list only knows the second), the database's own source-review rule for the row, and
+// the generation request that owns the file, which is where the review lives. The metadata block is printed
+// as it is, which is where the bytes go; the declaration is the estimate for a row with a full record, not a
+// promise about the largest one.
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
-import { loadVideoDetail, type SourceReviewState } from "@/features/admin/video-detail/video-detail";
+import { loadVideoDetail, type ApprovalState, type SourceReviewState } from "@/features/admin/video-detail/video-detail";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +25,14 @@ const REVIEW_STYLE: Record<SourceReviewState["state"], { label: string; classNam
   clear: { label: "المصدر مُراجع", className: "border-emerald-400/25 bg-emerald-400/5 text-emerald-200" },
   blocked: { label: "النشر محجوب: مراجعة المصدر ناقصة", className: "border-red-400/25 bg-red-400/5 text-red-200" },
   unknown: { label: "حالة المراجعة غير معروفة", className: "border-amber-400/25 bg-amber-400/5 text-amber-200" },
+};
+
+const APPROVAL_STYLE: Record<ApprovalState["state"], { label: string; className: string }> = {
+  reviewed: { label: "مُراجع وسليم", className: "border-emerald-400/25 bg-emerald-400/5 text-emerald-200" },
+  waiting: { label: "بانتظار مراجعة", className: "border-amber-400/25 bg-amber-400/5 text-amber-200" },
+  refused: { label: "مرفوض", className: "border-red-400/25 bg-red-400/5 text-red-200" },
+  not_recorded: { label: "لا سجل مراجعة", className: "border-amber-400/25 bg-amber-400/5 text-amber-200" },
+  unknown: { label: "تعذر قراءة المراجعة", className: "border-amber-400/25 bg-amber-400/5 text-amber-200" },
 };
 
 function Field({ label, value }: { label: string; value: string }) {
@@ -55,6 +65,7 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
 
   const { detail } = result;
   const review = REVIEW_STYLE[detail.sourceReview.state];
+  const approval = APPROVAL_STYLE[detail.approval.state];
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
@@ -68,6 +79,34 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
           {detail.id}
         </p>
       </header>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold text-brand-cream/85">حالة مراجعة الملف</h2>
+        <div className={`rounded-2xl border p-5 ${approval.className}`}>
+          <p className="text-sm font-bold">{approval.label}</p>
+          {detail.approval.state === "reviewed" ? (
+            <p className="mt-2 text-sm leading-7">
+              الملف الحالي مُراجع بكل الفحوص الخمسة
+              {detail.approval.reviewedAt ? (
+                <>
+                  {" — بتاريخ "}
+                  <bdi dir="ltr">{detail.approval.reviewedAt}</bdi>
+                </>
+              ) : null}
+              {detail.approval.reviewerKind === "human" ? " — بمراجعة بشرية" : " — بمراجعة آلية"}.
+            </p>
+          ) : detail.approval.state === "refused" ? (
+            <>
+              <p className="mt-2 text-sm leading-7">{detail.approval.reasonAr}</p>
+              {detail.approval.missingChecksAr.length > 0 ? (
+                <p className="mt-2 text-sm leading-7">الفحوص الناقصة: {detail.approval.missingChecksAr.join("، ")}.</p>
+              ) : null}
+            </>
+          ) : (
+            <p className="mt-2 text-sm leading-7">{detail.approval.reasonAr}</p>
+          )}
+        </div>
+      </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-brand-cream/85">لماذا لم يُنشر، أو لماذا يُنشر</h2>
@@ -104,7 +143,10 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
               </details>
             </>
           ) : (
-            <p className="mt-2 text-sm leading-7">لا شيء في بيانات هذا الصف يمنع النشر.</p>
+            <p className="mt-2 text-sm leading-7">
+              قاعدة مراجعة المصدر في قاعدة البيانات لا تحجب هذا الصف. هذه بطاقة واحدة فقط؛ مراجعة الملف
+              نفسه في بطاقة «حالة مراجعة الملف» أعلاه، وقد تكون بانتظار مراجعة أو مرفوضة.
+            </p>
           )}
         </div>
         <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
