@@ -252,4 +252,18 @@ const workdir = mkdtempSync(join(tmpdir(), "last-good-"));
   assert.match(result.stdout, /::warning::No last-good-deployment record/);
 }
 
+/** Case 8: a record that predates the run is refused, because it would enshrine a split. */
+{
+  const state = freshState();
+  const api = await stubApi(state);
+  const ok = join(workdir, "record-after-ok.json");
+  const before = await run(["record", "--out", ok, "--after", "2026-12-14T16:00:00Z"], api.base);
+  assert.equal(before.code, 0, before.stderr);
+  const late = join(workdir, "record-after-late.json");
+  const after = await run(["record", "--out", late, "--after", "2026-12-14T17:00:00Z"], api.base);
+  await api.close();
+  assert.notEqual(after.code, 0, "a deployment older than the run must not be recorded as last good");
+  assert.match(after.stderr, /::error::zikr is serving a deployment created 2026-12-14T16:36:10Z, before this run started/);
+}
+
 console.log("last-good-deployment: recorded target, explicit version deploy, and a no-op rollback fails");

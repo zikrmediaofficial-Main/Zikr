@@ -76,6 +76,12 @@ assert.match(
   "the artifact must be uploaded only by a run that passed its gates",
 );
 
+assert.match(
+  workflow.slice(recordIndex - 40, recordIndex + 700),
+  /--after "\$\{\{ steps\.runstart\.outputs\.at \}\}"/,
+  "the record must be anchored to this run's start, so a deployment that predates it cannot become the last good one",
+);
+
 // A rollback that did not change the live version has to fail the step, not report success.
 assert.match(
   step,

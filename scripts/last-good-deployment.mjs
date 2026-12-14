@@ -142,7 +142,7 @@ function readRecord(path) {
   }
 }
 
-async function record(outPath) {
+async function record(outPath, after) {
   const record = {
     commit: process.env.GITHUB_SHA || null,
     recordedAt: new Date().toISOString(),
@@ -150,6 +150,24 @@ async function record(outPath) {
   };
   for (const script of SCRIPTS) {
     record.workers[script] = await liveDeployment(script);
+  }
+  // The record must describe the deployment this run made, not whatever happened to be live
+  // when the step ran. A green run has just deployed both Workers, so both deployments are
+  // seconds old; one older than the run means an upload reported success without landing and
+  // the pair is already two builds apart. Recording that would make the next rollback restore
+  // a mismatch, which is the fault this whole file exists to stop.
+  if (after) {
+    const floor = Date.parse(after);
+    if (Number.isNaN(floor)) throw new Error(`--after is not a timestamp: ${after}`);
+    for (const script of SCRIPTS) {
+      const { createdAt } = record.workers[script];
+      const created = createdAt ? Date.parse(createdAt) : NaN;
+      if (!(created >= floor)) {
+        throw new Error(
+          `${script} is serving a deployment created ${createdAt ?? "<unknown>"}, before this run started (${after}). The two Workers are not both on this run's build, so it cannot be recorded as the last good deployment.`,
+        );
+      }
+    }
   }
   writeFileSync(outPath, `${JSON.stringify(record, null, 2)}\n`);
   return record;
@@ -216,7 +234,7 @@ async function main() {
   if (command === "record") {
     const out = option("out");
     if (!out) throw new Error("record needs --out");
-    const written = await record(out);
+    const written = await record(out, option("after"));
     console.log(JSON.stringify(written));
     return 0;
   }

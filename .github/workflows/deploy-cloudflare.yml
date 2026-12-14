@@ -111,6 +111,11 @@ jobs:
     # No job-level env: a secret at this level reaches every step in the job, including the
     # ones that never make a request. ZIKR_CI_SMOKE_TOKEN is set on the steps that do.
     steps:
+      # The moment this job started, so the record step can refuse a deployment that predates it.
+      - name: Run started
+        id: runstart
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
         with:
           # The contrast net below needs the previous commit to know which pages this
@@ -1219,7 +1224,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          node scripts/last-good-deployment.mjs record --out /tmp/last-good-deployment.json
+          node scripts/last-good-deployment.mjs record --out /tmp/last-good-deployment.json \
+            --after "${{ steps.runstart.outputs.at }}"
           {
             echo ""
             echo "**Last good deployment** — both Workers, recorded from the deployments API after every gate passed:"
