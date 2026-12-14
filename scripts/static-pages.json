@@ -16,7 +16,8 @@
     "/quran",
     "/mushaf",
     "/en/mushaf",
-    "/hadith"
+    "/hadith",
+    "/en/hadith"
   ],
   "prefixes": [
     "/mushaf/",
