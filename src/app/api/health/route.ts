@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { hadithFallbackHealth } from '@/features/hadith/services/hadith-fallback-health';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,9 @@ export async function GET() {
       environment:
         process.env.VERCEL_ENV ??
         (runtime === 'cloudflare-workers' ? 'cloudflare-workers' : (process.env.NODE_ENV ?? 'unknown')),
+      // A snapshot fallback is a database fault absorbed by a copy. It is reported here so a
+      // failing read is visible instead of being hidden behind a plausible page.
+      hadithFallback: hadithFallbackHealth(),
       generatedAt: new Date().toISOString(),
     },
     {
