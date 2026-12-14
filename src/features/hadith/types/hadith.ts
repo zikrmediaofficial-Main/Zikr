@@ -95,6 +95,12 @@ export interface HadithResponse<T> {
   pagination?: PaginationMeta;
   /** Set when the collection is only partly available in the open source. */
   coverageNote?: string;
+  /**
+   * Set when this page was served from the bundled snapshot after the database read failed.
+   * The snapshot holds a fraction of each book, so `total` and `pagination` describe the copy,
+   * not the collection, and must not be printed as if they described the collection.
+   */
+  fromSnapshot?: boolean;
   data: T;
 }
 

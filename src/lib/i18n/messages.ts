@@ -263,6 +263,7 @@ export const messages = {
   "prophets.page.characters": { ar: "حرفًا", en: "characters" },
   "prophets.page.read-content": { ar: "اقرأ المحتوى", en: "Read content" },
   "hadith.page.hadith": { ar: "حديث", en: "hadith" },
+  "hadith.page.snapshot-note": { ar: "نسخة محفوظة: قد لا تعرض كل أحاديث الكتاب", en: "Saved copy: may not include every hadith in this book" },
   "hadith.page.weak": { ar: "ضعيف", en: "Weak" },
   "hadith.page.disputed-degree": { ar: "اختلاف في الدرجة", en: "Disputed degree" },
   "hadith.page.pagination": { ar: "تصفح الصفحات", en: "Pagination" },

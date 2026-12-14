@@ -172,6 +172,10 @@ async function getOfflineHadithBookPage(
       slug,
       total: result.rows.length,
       pagination: makePagination(safePage, safeLimit, result.rows.length),
+      // The bundled snapshot holds a fraction of each book (180 of Abu Dawud's 5,272), so its
+      // row count is a property of the copy, not of the book. Marked so the header does not
+      // print it as the total.
+      fromSnapshot: true,
       data,
     };
   } catch (error) {
