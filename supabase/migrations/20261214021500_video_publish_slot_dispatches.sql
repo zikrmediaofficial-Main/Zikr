@@ -17,3 +17,9 @@ create table if not exists public.video_publish_slot_dispatches (
 create index if not exists video_publish_slot_dispatches_recent_idx
   on public.video_publish_slot_dispatches (slot_date desc, dispatched_at desc);
 alter table public.video_publish_slot_dispatches enable row level security;
+
+-- Reconciliation is recorded, not assumed: before a retry the scheduler asks whether rows already exist
+-- for this slot and date, and "checked, nothing there" is the fact that makes the next reader trust it.
+alter table public.video_publish_slot_dispatches
+  add column if not exists reconciled_at timestamptz,
+  add column if not exists note text check (note is null or char_length(note) <= 300);

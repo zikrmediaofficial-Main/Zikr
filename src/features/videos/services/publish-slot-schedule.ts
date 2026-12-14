@@ -88,3 +88,25 @@ export function dueDispatches(input: {
 
   return due;
 }
+
+/**
+ * Whether a due slot should actually be dispatched, once the world has been asked about it.
+ *
+ * A dispatch that returns an error is not the same as one that did not happen: the call may have
+ * succeeded and the bookkeeping been lost. Retrying on that assumption starts a second generator for one
+ * slot, and with a pool of six reminder texts a second run does not just cost quota, it eats a third of
+ * the material. So before any retry the caller asks the outcome question - do rows already exist for
+ * this slot on this date - and only dispatches when the answer is no.
+ */
+export function reconcileDispatch(input: {
+  /** A dispatch row already exists for this slot and slot-date. */
+  hasDispatchRow: boolean;
+  /** Rows already created for this slot on this slot-date, whatever started them. */
+  existingRows: number;
+}): { dispatch: boolean; reason: string } {
+  if (input.hasDispatchRow) return { dispatch: false, reason: "dispatch row already recorded" };
+  if (input.existingRows > 0) {
+    return { dispatch: false, reason: `reconciled: ${input.existingRows} row(s) already exist for this slot and date` };
+  }
+  return { dispatch: true, reason: "no dispatch row and no rows for this slot and date" };
+}

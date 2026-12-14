@@ -13,7 +13,7 @@
  * shared decision function, so the scheduler and the screen cannot disagree about the arithmetic.
  */
 import { derivePublishLead, type PublishLead } from "../../src/features/videos/services/publish-lead";
-import { dueDispatches, slotDispatchKey, type PublishSlotPlan } from "../../src/features/videos/services/publish-slot-schedule";
+import { dueDispatches, reconcileDispatch, slotDispatchKey, type PublishSlotPlan } from "../../src/features/videos/services/publish-slot-schedule";
 
 const SUPABASE_URL = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_KEY ?? "";
@@ -21,6 +21,10 @@ const GH_TOKEN = process.env.GH_DISPATCH_TOKEN ?? process.env.GITHUB_TOKEN ?? ""
 const REPOSITORY = process.env.GITHUB_REPOSITORY ?? "";
 const TICK_MINUTES = Number(process.env.SCHEDULER_TICK_MINUTES ?? "10");
 const DRY_RUN = process.env.DRY_RUN === "true" || process.argv.includes("--dry-run");
+// Shadow mode is the default until a cutover: it lists what it would dispatch and writes nothing - no
+// dispatch, no row. That is how the scheduler's coverage is compared against the crons for free, before
+// anything it does can cost a video or a piece of a six-text pool.
+const SHADOW = process.env.SCHEDULER_MODE !== "live" && !process.argv.includes("--live");
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error("[publish-slot-scheduler] SUPABASE_URL and a service key are required.");
@@ -119,8 +123,27 @@ async function main() {
   );
 
   for (const item of due) {
-    if (DRY_RUN) {
-      console.log(`[publish-slot-scheduler] dry run: would dispatch for slot ${item.slotId} on ${item.slotDate}`);
+    // Reconcile before anything: a previous dispatch may have succeeded with its bookkeeping lost, and a
+    // second generator for one slot eats material as well as quota.
+    const rowsForSlot = await rest<Array<{ id: string }>>(
+      `video_generation_requests?select=id&publish_slot_id=eq.${item.slotId}&created_at=gte.${item.slotDate}T00:00:00Z&limit=5`,
+    );
+    const decision = reconcileDispatch({ hasDispatchRow: false, existingRows: rowsForSlot.length });
+    if (!decision.dispatch) {
+      console.log(`[publish-slot-scheduler] slot ${item.slotId} ${item.slotDate}: ${decision.reason}`);
+      if (!SHADOW && !DRY_RUN) {
+        await rest("video_publish_slot_dispatches", {
+          method: "POST",
+          headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+          body: JSON.stringify({ slot_id: item.slotId, slot_date: item.slotDate, lead_minutes: lead.minutes, reconciled_at: new Date().toISOString(), note: decision.reason }),
+        });
+      }
+      continue;
+    }
+    if (SHADOW || DRY_RUN) {
+      console.log(
+        `[publish-slot-scheduler] ${SHADOW ? "shadow" : "dry run"}: would dispatch for slot ${item.slotId} on ${item.slotDate} (start ${String(Math.floor(item.startMinuteOfDay / 60)).padStart(2, "0")}:${String(item.startMinuteOfDay % 60).padStart(2, "0")}, lead ${lead.minutes}m, ${decision.reason})`,
+      );
       continue;
     }
     const dispatch = await fetch(`https://api.github.com/repos/${REPOSITORY}/actions/workflows/generate-ai-video.yml/dispatches`, {

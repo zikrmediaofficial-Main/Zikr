@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { dueDispatches, slotDispatchKey, type PublishSlotPlan } from "../../src/features/videos/services/publish-slot-schedule";
+import { dueDispatches, reconcileDispatch, slotDispatchKey, type PublishSlotPlan } from "../../src/features/videos/services/publish-slot-schedule";
 
 // What the scheduler does on one tick. These cases pin the window edges, the weekday filter, the
 // once-per-date rule, and the wrap past midnight that the evening-before run depends on.
@@ -66,3 +66,13 @@ assert.equal(
 assert.equal(dueDispatches({ ...base, leadMinutes: 0, windowMinutes: 10, localNow: at(7 * 60 + 2) }).length, 1);
 
 console.log("publish slot schedule: window, weekday, dedupe and wrap-around passed.");
+
+// Reconciliation, added after the retry rule was corrected: a failed dispatch call is not proof that no
+// run started, so the outcome is checked before anything is retried.
+assert.deepEqual(reconcileDispatch({ hasDispatchRow: true, existingRows: 0 }), {
+  dispatch: false,
+  reason: "dispatch row already recorded",
+});
+assert.equal(reconcileDispatch({ hasDispatchRow: false, existingRows: 2 }).dispatch, false, "rows exist, so a run already happened");
+assert.match(reconcileDispatch({ hasDispatchRow: false, existingRows: 2 }).reason, /reconciled/);
+assert.equal(reconcileDispatch({ hasDispatchRow: false, existingRows: 0 }).dispatch, true, "nothing there, so the dispatch is safe");
