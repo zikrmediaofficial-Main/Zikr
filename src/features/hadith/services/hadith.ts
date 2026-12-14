@@ -1,5 +1,5 @@
-import { recordHadithSnapshotFallback } from "./hadith-fallback-health";
 import "server-only";
+import { recordHadithSnapshotFallback } from "./hadith-fallback-health";
 
 import { cache } from "react";
 
