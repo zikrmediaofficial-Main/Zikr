@@ -55,7 +55,7 @@ import {
   buildContentPublishQueueRecoveryFilter,
   buildProcessingVideoRequestLeaseFilter,
   initialLeaseVideoUrl,
-  masterWriteNeedsContent,
+  assertMasterWriteCarriesContent,
   buildUnpublishedVideoCatalogUpdateFilter,
   buildStaleVideoRequestRecoveryFilter,
   buildVideoRequestClaimFilter,
@@ -5301,17 +5301,12 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
       // A write that replaces the master must carry the content that describes it. Two fields drifting
       // apart is how a row ends up naming a file while its review describes another, and the publish gate
       // then refuses a file nobody reviewed while the record looks reviewed.
-      if (masterWriteNeedsContent({
+      assertMasterWriteCarriesContent({
+        requestId: request.id,
         nextVideoUrl: typeof patch.video_url === "string" ? patch.video_url : null,
         currentVideoUrl: leaseVideoUrl,
         patchHasContent: Object.prototype.hasOwnProperty.call(patch, "content"),
-      })) {
-        throw new Error(
-          `Refusing to write a new master for ${request.id} without the content built for it: ` +
-          `video_url would become ${String(patch.video_url)} while the stored review still describes ` +
-          `${leaseVideoUrl ?? "nothing"}. Send the content in the same patch.`,
-        );
-      }
+      });
       const leaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, leaseUpdatedAt, leaseVideoUrl);
       if (!leaseFilter) {
         throw new VideoRequestLeaseLostError(

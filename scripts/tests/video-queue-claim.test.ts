@@ -13,6 +13,7 @@ import {
   buildVideoSocialQueueRecoveryLeaseFilter,
   initialLeaseVideoUrl,
   masterWriteNeedsContent,
+  assertMasterWriteCarriesContent,
 } from "../../src/features/videos/services/video-queue-claim";
 import {
   createSerializedLeaseMutation,
@@ -241,6 +242,44 @@ test("a write that replaces the master must carry the content that describes it"
     true,
     "a first master written without content is the same defect",
   );
+});
+
+test("a write that moves the master without the verdict for it throws", () => {
+  const oldUrl = "https://res.cloudinary.com/example/video/upload/v1/auto-request-4.mp4";
+  const newUrl = "https://res.cloudinary.com/example/video/upload/v2/auto-request-4-b.mp4";
+  // Tonight's shape, at the point it would have been caught: the row is being pointed at a new file and the
+  // patch carries nothing about that file. Before f4778180 this write went through and left the row naming
+  // one file while its stored review described another.
+  assert.throws(
+    () => assertMasterWriteCarriesContent({
+      requestId: "request-4",
+      nextVideoUrl: newUrl,
+      currentVideoUrl: oldUrl,
+      patchHasContent: false,
+    }),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      return message.includes("Refusing to write a new master for request-4") &&
+        message.includes(newUrl) &&
+        message.includes(oldUrl);
+    },
+    "a new master with the old content is refused, and the message names both files",
+  );
+
+  // The same write with the content built for the new file is the completion path, and it passes.
+  assert.doesNotThrow(() => assertMasterWriteCarriesContent({
+    requestId: "request-4",
+    nextVideoUrl: newUrl,
+    currentVideoUrl: oldUrl,
+    patchHasContent: true,
+  }));
+  // Writing the same master again, or clearing it, is not a replacement.
+  assert.doesNotThrow(() => assertMasterWriteCarriesContent({
+    requestId: "request-4", nextVideoUrl: oldUrl, currentVideoUrl: oldUrl, patchHasContent: false,
+  }));
+  assert.doesNotThrow(() => assertMasterWriteCarriesContent({
+    requestId: "request-4", nextVideoUrl: null, currentVideoUrl: oldUrl, patchHasContent: false,
+  }));
 });
 
 test("the duplicate-cancel write sends its content", () => {

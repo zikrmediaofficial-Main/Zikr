@@ -96,6 +96,29 @@ export function masterWriteNeedsContent(input: {
   return next !== current;
 }
 
+/**
+ * The guard itself, so the refusal can be exercised without a database: a write that replaces the master and
+ * does not carry the content built for it throws, and the message names both URLs so the reader can see what
+ * would have drifted apart.
+ */
+export function assertMasterWriteCarriesContent(input: {
+  requestId: string;
+  nextVideoUrl: string | null | undefined;
+  currentVideoUrl: string | null | undefined;
+  patchHasContent: boolean;
+}): void {
+  if (!masterWriteNeedsContent(input)) return;
+  const next = String(input.nextVideoUrl);
+  const current = typeof input.currentVideoUrl === "string" && input.currentVideoUrl.trim()
+    ? input.currentVideoUrl.trim()
+    : "nothing";
+  throw new Error(
+    `Refusing to write a new master for ${input.requestId} without the content built for it: ` +
+      `video_url would become ${next} while the stored review still describes ${current}. ` +
+      `Send the content in the same patch.`,
+  );
+}
+
 export function initialLeaseVideoUrl(row: { video_url?: string | null } | null | undefined): string | null {
   const url = typeof row?.video_url === "string" ? row.video_url.trim() : "";
   return url || null;
