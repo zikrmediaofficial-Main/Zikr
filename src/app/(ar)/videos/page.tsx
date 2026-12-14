@@ -4,6 +4,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
+import { hookFramePoster } from "@/features/videos/services/video-media-url";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -273,9 +274,15 @@ export default async function VideosPage() {
               <Link href={"/videos/" + video.slug} key={video.id} className="block h-full">
                 <Card className="h-full overflow-hidden transition hover:border-brand-gold/40">
                   <div className="relative aspect-video bg-black/40">
+                    {/* The stored poster points at Cloudinary's so_0, which is the frame
+                        inside the fade-in: measured on the live cards, so_0 is a black
+                        rectangle (mean luminance 0.0-0.1) while the frame at 1.6s is
+                        27.8-52.6. Same asset, a different second, no re-render. The home
+                        shelf already did this; the listing did not, so every card here was
+                        a black box. */}
                     {video.thumbnailUrl ? (
                       <Image
-                        src={video.thumbnailUrl}
+                        src={hookFramePoster(video.thumbnailUrl) ?? video.thumbnailUrl}
                         alt={video.title}
                         fill
                         unoptimized
