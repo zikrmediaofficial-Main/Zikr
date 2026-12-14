@@ -86,6 +86,24 @@ jobs:
           SWEEP_JSON_OUT: /tmp/contrast-live.json
           SWEEP_EMIT_ALL: "1"
         run: node scripts/contrast-sweep.mjs
+
+      # A reference written from a sweep that read nothing is worse than no reference: the deploy
+      # gate downloads it, finds every page's element count has moved, reports a baseline gap for
+      # the whole site and calls itself green. On 2026-12-14 the artifact in place was that, which
+      # is why the deploy's net had nothing to compare against. Refuse to publish one.
+      - name: Refuse to publish a baseline that measured nothing
+        run: |
+          set -euo pipefail
+          node -e '
+            const report = require("/tmp/contrast-live.json");
+            const pages = (report.pages ?? []).length;
+            const judged = (report.pages ?? []).filter((page) => !page.unmeasured).length;
+            console.log(`baseline sweep: ${judged} of ${pages} page(s) measured`);
+            if (pages === 0 || judged === 0) {
+              console.error("::error::The sweep measured no page, so there is no reference to publish.");
+              process.exit(1);
+            }
+          '
       - name: Write the baseline
         run: node scripts/write-contrast-baseline.mjs --sweep /tmp/contrast-live.json --out /tmp/contrast-baseline.json
 
