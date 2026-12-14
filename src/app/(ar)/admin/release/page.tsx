@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
 import { formatAdminDate, formatAdminDateTime } from "@/features/admin/lib/format-date";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminHealth } from "@/features/admin/services/platform";
@@ -352,18 +353,17 @@ export default async function AdminReleasePage({
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+        <AdminCard>
           <p className="text-xs text-ink-faint">الفرع الحالي</p>
           <p className="mt-2 font-mono text-sm text-brand-cream/70">{branch}</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5 md:col-span-2">
+        </AdminCard>
+        <AdminCard className="md:col-span-2">
           <p className="text-xs text-ink-faint">Commit الواجهة الحالية</p>
           <p className="mt-2 break-all font-mono text-sm text-brand-cream/70">{commit}</p>
-        </div>
+        </AdminCard>
       </section>
 
-      <section className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-        <h2 className="text-lg font-semibold text-brand-gold">التحققات المطلوبة</h2>
+      <AdminCard title="التحققات المطلوبة">
         <div className="mt-4 space-y-2">
           {checks.map(([name, value]) => (
             <div
@@ -376,9 +376,9 @@ export default async function AdminReleasePage({
             </div>
           ))}
         </div>
-      </section>
+      </AdminCard>
 
-      <section className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+      <AdminCard>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-brand-gold">أحدث Release مستقر</h2>
@@ -429,7 +429,7 @@ export default async function AdminReleasePage({
             <p className="mt-2 text-sm text-emerald-300">Supabase control plane</p>
           </div>
         </div>
-      </section>
+      </AdminCard>
 
       <section className="grid gap-4 md:grid-cols-2">
         <div
@@ -446,12 +446,12 @@ export default async function AdminReleasePage({
               : "تعذر تأكيد سلامة الاتصال في آخر فحص."}
           </p>
         </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+        <AdminCard>
           <h2 className="font-semibold text-brand-gold">الطوابير</h2>
           <p className="mt-2 text-sm text-brand-cream/55">
             فشل توليد الفيديو: {health.queuesAvailable.video ? health.queues.videoFailed : "غير متاح"}
           </p>
-        </div>
+        </AdminCard>
       </section>
     </Container>
   );
