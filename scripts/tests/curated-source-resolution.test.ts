@@ -8,6 +8,10 @@ const readers: ResolveReaders = {
   hadith: async (id) =>
     id === "h-1" ? { text: "سبحان الله وبحمده، سبحان الله العظيم.", ref: "riyadussalihin:1451", grade: "صحيح" } : null,
   quran: async (surah, ayah) => (surah === 30 && ayah === 17 ? { text: "فسبحان الله حين تمسون وحين تصبحون" } : null),
+  quranRange: async (surah, fromAyah, toAyah) => {
+    if (surah !== 12 || fromAyah !== 4 || toAyah !== 6) return null;
+    return { text: "إذ قال يوسف لأبيه — إنا رأيت — أحد عشر كوكبا", ayahCount: toAyah - fromAyah + 1 };
+  },
   dua: async (id) => (id === "d-1" ? { text: "اللهم إني أسألك العفو والعافية", sourceUrl: "https://zikr/x", sourceLabel: "دعاء موثق" } : null),
 };
 
@@ -57,3 +61,35 @@ const withRow = await resolveCuratedNarration({ id: "curated-adhkar-subhanallah"
 assert.equal(withRow.ok ? withRow.narration.sourceRowId : "", "h-1");
 const ayahRow = await resolveCuratedNarration({ id: "curated-ayah", sourceRef: { kind: "quran", surah: 30, ayah: 17 } }, readers);
 assert.equal(ayahRow.ok ? ayahRow.narration.sourceRowId : "", "30:17", "an ayah identifies itself by surah and number");
+
+// A story spans more than one verse, so its reference is a span. The narration is the verses in mushaf
+// order, the label names the span, and the link opens the surah at the first verse of it.
+const span = await resolveCuratedNarration(
+  { id: "curated-story-yusuf", sourceRef: { kind: "quran-range", surah: 12, fromAyah: 4, toAyah: 6 } },
+  readers,
+);
+assert.equal(span.ok, true);
+assert.match(span.ok ? span.narration.text : "", /^إذ قال يوسف/, "the span is narrated from its first verse");
+assert.equal(span.ok ? span.narration.sourceLabel : "", "القرآن الكريم — سورة 12، الآيات 4–6");
+assert.equal(span.ok ? span.narration.sourceUrl : "", "https://quran.com/12?startingVerse=4");
+assert.equal(span.ok ? span.narration.sourceRowId : "", "12:4-6");
+
+// A span that comes back short is refused, not narrated: a hole in the middle of a story is invisible to
+// whoever watches the video, which is worse than a quiet slot.
+const shortReaders: ResolveReaders = { ...readers, quranRange: async (surah, fromAyah, toAyah) => ({ text: "آية واحدة", ayahCount: 1 }) };
+const short = await resolveCuratedNarration(
+  { id: "curated-story-musa", sourceRef: { kind: "quran-range", surah: 28, fromAyah: 3, toAyah: 9 } },
+  shortReaders,
+);
+assert.equal(short.ok, false);
+assert.match(short.ok ? "" : short.reasonAr, /نطاق ناقص/);
+
+// A span the corpus does not have at all is refused by name, like any other missing reference.
+const missingSpan = await resolveCuratedNarration(
+  { id: "curated-story-nuh", sourceRef: { kind: "quran-range", surah: 11, fromAyah: 900, toAyah: 910 } },
+  readers,
+);
+assert.equal(missingSpan.ok, false);
+assert.match(missingSpan.ok ? "" : missingSpan.reasonAr, /غير موجود/);
+
+console.log("curated source resolution: verse spans narrate the range and refuse a short read.");

@@ -16,6 +16,15 @@
 export type CuratedSourceRef =
   | { kind: "hadith"; id: string }
   | { kind: "quran"; surah: number; ayah: number }
+  /**
+   * A story spans more than one verse, so its reference is a span. Pointing a story at a single ayah
+   * produces a video that claims to tell the story of Musa and reads one line of it - the caption would
+   * be true and the video would not be.
+   *
+   * The span has to be the range the entry actually covers, read against the surah. A span that starts
+   * or ends in the wrong place is worse than one ayah, because it looks complete.
+   */
+  | { kind: "quran-range"; surah: number; fromAyah: number; toAyah: number }
   | { kind: "dua"; id: string };
 
 export type ResolvedNarration = {
@@ -34,6 +43,8 @@ export type ResolvedNarration = {
 export type ResolveReaders = {
   hadith: (id: string) => Promise<{ text: string; ref: string | null; grade: string | null } | null>;
   quran: (surah: number, ayah: number) => Promise<{ text: string } | null>;
+  /** The verses of a span, in mushaf order, already joined the way they are narrated. */
+  quranRange: (surah: number, fromAyah: number, toAyah: number) => Promise<{ text: string; ayahCount: number } | null>;
   dua: (id: string) => Promise<{ text: string; sourceUrl: string | null; sourceLabel: string | null } | null>;
 };
 
@@ -86,6 +97,33 @@ export async function resolveCuratedNarration(
         sourceLabel: `القرآن الكريم — سورة ${ref.surah}، الآية ${ref.ayah}`,
         grade: null,
         sourceRowId: `${ref.surah}:${ref.ayah}`,
+      },
+    };
+  }
+
+  if (ref.kind === "quran-range") {
+    const from = Math.min(ref.fromAyah, ref.toAyah);
+    const to = Math.max(ref.fromAyah, ref.toAyah);
+    const row = await readers.quranRange(ref.surah, from, to);
+    if (!row || !row.text.trim()) {
+      return { ok: false, reasonAr: `الصف «${entry.id}» يشير إلى نطاق آيات غير موجود (${ref.surah}:${from}-${to}).` };
+    }
+    // A short read is a refusal, not a narration: a span that loses verses mid-way narrates a story with
+    // a hole in it, and the hole is invisible to whoever watches the video.
+    if (row.ayahCount !== to - from + 1) {
+      return {
+        ok: false,
+        reasonAr: `الصف «${entry.id}» يغطي ${ref.surah}:${from}-${to} أي ${to - from + 1} آية، لكن المكتبة أعادت ${row.ayahCount}. لا يُقرأ نطاق ناقص.`,
+      };
+    }
+    return {
+      ok: true,
+      narration: {
+        text: row.text,
+        sourceUrl: `https://quran.com/${ref.surah}?startingVerse=${from}`,
+        sourceLabel: `القرآن الكريم — سورة ${ref.surah}، الآيات ${from}–${to}`,
+        grade: null,
+        sourceRowId: `${ref.surah}:${from}-${to}`,
       },
     };
   }

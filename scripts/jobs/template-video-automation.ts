@@ -269,6 +269,18 @@ const curatedReaders: ResolveReaders = {
     const row = rows?.[0];
     return row && typeof row.text_ar === "string" ? { text: row.text_ar } : null;
   },
+  quranRange: async (surah, fromAyah, toAyah) => {
+    const rows = await supabaseServerAdminRequest<Array<{ ayah_number: number | null; text_ar: string | null }>>(
+      `/rest/v1/quran_ayahs?surah_id=eq.${surah}&ayah_number=gte.${fromAyah}&ayah_number=lte.${toAyah}&select=ayah_number,text_ar&order=ayah_number.asc`,
+      { method: "GET" },
+    );
+    if (!Array.isArray(rows)) return null;
+    const texts = rows
+      .filter((row) => typeof row.text_ar === "string" && row.text_ar.trim().length > 0)
+      .map((row) => (row.text_ar as string).trim());
+    if (!texts.length) return null;
+    return { text: texts.join(" "), ayahCount: texts.length };
+  },
   dua: async (id) => {
     const rows = await supabaseServerAdminRequest<Array<{ text_ar: string | null; source_ar: string | null; slug: string | null }>>(
       `/rest/v1/duas?id=eq.${encodeURIComponent(id)}&select=text_ar,source_ar,slug&limit=1`,
@@ -2118,7 +2130,19 @@ export async function seedAutomatedVideoRequests(
       key = `story:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
       const sources = await listVideoSources("story");
-      const sourcePool = sources.length ? sources : listCuratedVideoSources("story");
+      // A curated story entry's `text` is a production brief, and narrating it is the defect that put
+      // eleven briefs on the adhkar branch. So a curated entry is only usable once it points at the span
+      // of the surah it tells; anything else is refused by name and recorded as a skip for this branch.
+      const curatedStories = sources.length ? null : await narratableCuratedSources("story");
+      if (curatedStories?.refused.length) {
+        await recordBranchSkip({
+          branch: "story",
+          automationKey: key,
+          reasonAr: `${curatedStories.refused.length} مدخل قصة لا يشير إلى نطاق آيات في المصحف، فلا يوجد نص يُقرأ بدل الموجز.`,
+          refusedIds: curatedStories.refused.map((item) => item.id),
+        });
+      }
+      const sourcePool = sources.length ? sources : (curatedStories?.usable ?? []);
       const pool = filterGeneralStorySources([...sourcePool]);
       if (!pool.length) throw new Error("No verified story sources are available.");
       const row = pool[(day * 16 + slot) % pool.length];
