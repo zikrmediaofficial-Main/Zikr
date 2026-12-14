@@ -34,7 +34,7 @@ const SAMPLES: Array<{ name: string; category: string; audience?: string; text: 
   { name: "latin", category: "quran", text: "ZIKR 108:1 - Al-Kawthar" },
 ];
 
-function assFor(family: string, size: number, captionStyle: string, text: string): string {
+function assFor(family: string, size: number, bold: number, captionStyle: string, text: string): string {
   const borderStyle = captionStyle === "boxed" ? 3 : 1;
   const outline = captionStyle === "minimal" ? 1 : 3;
   const shadow = captionStyle === "minimal" ? 1 : 2;
@@ -50,7 +50,7 @@ function assFor(family: string, size: number, captionStyle: string, text: string
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
     "Style: Verse," + family + "," + size + ",&H00FFFFFF,&H00000000,&H00101513," + back +
-      ",0,0,0,0,100,100,0,0," + borderStyle + "," + outline + "," + shadow + ",5,100,100,190,1",
+      "," + bold + ",0,0,0,100,100,0,0," + borderStyle + "," + outline + "," + shadow + ",5,100,100,190,1",
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -72,7 +72,7 @@ for (const sample of SAMPLES) {
   });
   const assPath = path.join(outDir, sample.name + ".ass");
   const pngPath = path.join(outDir, sample.name + ".png");
-  writeFileSync(assPath, assFor(composition.fontFamily, composition.bodyFontSize, composition.captionStyle, sample.text), "utf8");
+  writeFileSync(assPath, assFor(composition.fontFamily, composition.bodyFontSize, composition.captionBold, composition.captionStyle, sample.text), "utf8");
   execFileSync("ffmpeg", [
     "-v", "error", "-y",
     "-f", "lavfi", "-i", "color=c=0x101010:s=" + WIDTH + "x" + HEIGHT + ":d=0.1",

@@ -65,9 +65,12 @@ const customComposition = resolveVideoComposition({
     sourceCardStyle: "compact",
   },
 });
-// The Quran path draws in Amiri since 2026-12-14: Noto Naskh Arabic designs its marks high
-// enough that this renderer leaves them detached from the letters, which is what published.
-assert.equal(standardComposition.fontFamily, "Amiri");
+// The Quran path draws in Noto Naskh Bold: the face and weight every published video already has.
+// The detached marks of 2026-12-14 were a shaping-mode defect, not this face - the same face drawn
+// through `ass=` with shaping=complex seats every mark on its letter (see caption-marks fixtures).
+assert.equal(standardComposition.fontFamily, "Noto Naskh Arabic");
+assert.equal(standardComposition.captionBold, 1, "the Quran caption carries the published weight");
+assert.equal(customComposition.captionBold, 0, "a sans request does not inherit the Quran weight");
 assert.equal(customComposition.fontFamily, "Noto Sans Arabic");
 assert.notEqual(customComposition.accentHex, standardComposition.accentHex);
 assert.ok(customComposition.panelLeft > standardComposition.panelLeft);

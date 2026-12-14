@@ -8,20 +8,24 @@ import type { MarkLayout } from "./caption-mark-attachment";
  * while this check was green, because the only verse it measured was calibrated on the shipped
  * renderer's own output: a reference read off the defect describes the defect.
  *
- * Every entry is read from a frame drawn with `shaping=complex`, which is the mode that applies the
- * mark offsets and the mode the render path now asks for:
+ * The face is Noto Naskh Bold at the Quran preset's size, which is the face and weight every
+ * published video on the channel already has. The defect was never the face: it was the shaping
+ * mode. Drawn through `ass=` with `shaping=complex` this face seats every mark on its letter;
+ * drawn through ffmpeg's `subtitles` filter, which forces SIMPLE shaping, the same face lays the
+ * marks out in a row. Every entry here is read from a frame drawn the first way:
  *
- * - `amiri-attached.png`, the probe's own verse (108:1) through the composition's style block at the
- *   Quran preset's size, with ffmpeg's subtitles filter and `fontsdir=public/fonts`.
- * - `amiri-3017-attached.png`, 30:17 through the same style.
+ * - `naskh-bold-attached.png`, the probe's own verse (108:1).
+ * - `naskh-bold-3017-attached.png`, 30:17.
  *
- * The frames that must be refused are kept beside them: `amiri-1081-production.png` and
- * `amiri-3017-production.png`, the same two texts through the same style with the shaping the
- * shipped renderer used, and `naskh-detached.png`, the verse that shipped in Noto Naskh Arabic.
- * `amiri-1081-production.png` is the one that passed the old calibration and failed this one.
+ * Both are drawn by `scripts/make-caption-mark-fixtures.mjs fixed` with the composition's own
+ * style block: Noto Naskh Arabic, size 64, Bold 1, at the preset's position. The frames that must
+ * be refused are kept beside them: `naskh-bold-1081-simple.png` and `naskh-bold-3017-simple.png`
+ * (the same face and weight through SIMPLE shaping) and `naskh-detached.png` (plain Naskh, the
+ * frame that shipped the defect). The Amiri frames stay in the directory as the record of the
+ * detour: `amiri-attached.png` and `amiri-3017-attached.png` were the previous references.
  *
- * `scripts/make-caption-mark-fixtures.mjs` regenerates all five. Read the frame before trusting the
- * numbers, and regenerate the attached frames with the shaping the render path uses.
+ * Read the frame before trusting the numbers. A reference read from a frame whose marks are in a
+ * row describes the defect, and a reference read from a different face describes that face.
  *
  * Coordinates are pixels in the 1080x1920 probe frame; `markLayout` normalises them by the letter
  * band's height before comparing, so the same reference survives a resize.
@@ -37,41 +41,32 @@ export type CaptionMarkReference = {
 /** 108:1, the probe's own verse. */
 const VERSE_108_1: CaptionMarkReference = {
   text: "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ",
-  source: "amiri-attached.png",
+  source: "naskh-bold-attached.png",
   layout: {
-    letters: { x0: 492, x1: 578, y0: 981, y1: 999 },
+    letters: { x0: 414, x1: 655, y0: 972, y1: 1003 },
     marks: [
-      { x: 472, y: 978 },
-      { x: 473, y: 999 },
-      { x: 478, y: 978 },
-      { x: 478.5, y: 987 },
-      { x: 485.5, y: 1003 },
-      { x: 486, y: 977.5 },
-      { x: 491.5, y: 997 },
-      { x: 496, y: 978 },
-      { x: 509.5, y: 977.5 },
-      { x: 510.5, y: 989.5 },
-      { x: 515.5, y: 991 },
-      { x: 529, y: 978 },
-      { x: 529.5, y: 989.5 },
-      { x: 532.5, y: 990.5 },
-      { x: 546, y: 978 },
-      { x: 547.5, y: 989.5 },
-      { x: 552.5, y: 977.5 },
-      { x: 554, y: 1002.5 },
-      { x: 561.5, y: 978 },
-      { x: 573.5, y: 977.5 },
-      { x: 582, y: 974.5 },
-      { x: 583, y: 979 },
-      { x: 583, y: 990 },
-      { x: 594, y: 985.5 },
-      { x: 598.5, y: 994 },
-      { x: 600.5, y: 987.5 },
-      { x: 601, y: 979 },
-      { x: 601.5, y: 974 },
-      { x: 606.5, y: 991.5 },
-      { x: 608, y: 1003 },
-      { x: 608, y: 1008.5 },
+      { x: 421.5, y: 972 },
+      { x: 434, y: 968.5 },
+      { x: 434.5, y: 976 },
+      { x: 449.5, y: 972.5 },
+      { x: 461.5, y: 971 },
+      { x: 478.5, y: 966.5 },
+      { x: 511.5, y: 977 },
+      { x: 512.5, y: 984.5 },
+      { x: 541.5, y: 974 },
+      { x: 542, y: 980 },
+      { x: 552, y: 1002 },
+      { x: 554.5, y: 976.5 },
+      { x: 557.5, y: 1001.5 },
+      { x: 575.5, y: 971 },
+      { x: 595.5, y: 971 },
+      { x: 611.5, y: 960 },
+      { x: 612, y: 966.5 },
+      { x: 641.5, y: 965 },
+      { x: 641.5, y: 968.5 },
+      { x: 642, y: 976 },
+      { x: 652.5, y: 1007 },
+      { x: 653, y: 1002.5 },
     ],
   },
 };
@@ -82,37 +77,33 @@ const VERSE_108_1: CaptionMarkReference = {
  */
 const VERSE_30_17: CaptionMarkReference = {
   text: "فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ",
-  source: "amiri-3017-attached.png",
+  source: "naskh-bold-3017-attached.png",
   layout: {
-    letters: { x0: 472, x1: 627, y0: 984, y1: 1004 },
+    letters: { x0: 368, x1: 700, y0: 972, y1: 1006 },
     marks: [
-      { x: 460, y: 977.5 },
-      { x: 460.5, y: 986.5 },
-      { x: 460.5, y: 997.5 },
-      { x: 464.5, y: 991.5 },
-      { x: 470.5, y: 1003 },
-      { x: 480.5, y: 976 },
-      { x: 493, y: 977.5 },
-      { x: 494, y: 985 },
-      { x: 494, y: 990 },
-      { x: 508, y: 997 },
-      { x: 511, y: 978 },
-      { x: 512.5, y: 990 },
-      { x: 520, y: 1003 },
-      { x: 530, y: 1008.5 },
-      { x: 548, y: 1004.5 },
-      { x: 554, y: 979 },
-      { x: 554, y: 983.5 },
-      { x: 563.5, y: 991.5 },
-      { x: 578, y: 978 },
-      { x: 578.5, y: 986.5 },
-      { x: 579.5, y: 995 },
-      { x: 594, y: 978 },
-      { x: 605.5, y: 977.5 },
-      { x: 606.5, y: 1003.5 },
-      { x: 614.5, y: 976 },
-      { x: 624, y: 977.5 },
-      { x: 624.5, y: 986.5 },
+      { x: 375.5, y: 978 },
+      { x: 375.5, y: 984.5 },
+      { x: 419.5, y: 973.5 },
+      { x: 441, y: 974 },
+      { x: 450.5, y: 977 },
+      { x: 452.5, y: 969.5 },
+      { x: 455.5, y: 976.5 },
+      { x: 476.5, y: 978 },
+      { x: 477, y: 984.5 },
+      { x: 493.5, y: 1002 },
+      { x: 498.5, y: 1001.5 },
+      { x: 514, y: 1002.5 },
+      { x: 544.5, y: 1003 },
+      { x: 556, y: 966 },
+      { x: 556.5, y: 970 },
+      { x: 600.5, y: 978 },
+      { x: 601, y: 984.5 },
+      { x: 634.5, y: 972 },
+      { x: 654.5, y: 974.5 },
+      { x: 655, y: 1002 },
+      { x: 672.5, y: 973.5 },
+      { x: 693.5, y: 967.5 },
+      { x: 694, y: 974 },
     ],
   },
 };
@@ -131,5 +122,5 @@ export const QURAN_CAPTION_MARK_REFERENCES: CaptionMarkReference[] = [VERSE_108_
  * both verses in it, looking at the frames, and adding the layouts here.
  */
 export function captionMarkReferencesFor(family: string): CaptionMarkReference[] | null {
-  return family === "Amiri" ? QURAN_CAPTION_MARK_REFERENCES : null;
+  return family === "Noto Naskh Arabic" ? QURAN_CAPTION_MARK_REFERENCES : null;
 }
