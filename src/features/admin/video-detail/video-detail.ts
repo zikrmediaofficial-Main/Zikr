@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { describeFailureAr, readFailure, type FailureRead } from "@/features/videos/services/failure-record";
 import { resolveCuratedVideoSource } from "@/features/videos/data/curated-content";
+import { getSurahName } from "@/features/quran/utils/surah-names";
 
 /**
  * Everything one video's page needs, gathered in one place so the page itself holds no rules.
@@ -76,11 +77,17 @@ export async function readSourceReviewState(
   }
 }
 
+/** "سورة يوسف (12)" reads as a surah; "12" reads as a code. The name comes from the site's own surah map. */
+function surahLabel(surah: number): string {
+  const name = getSurahName(surah);
+  return name ? `سورة ${name} (${surah})` : `سورة ${surah}`;
+}
+
 function describeRef(sourceRef: NonNullable<ReturnType<typeof resolveCuratedVideoSource>>["sourceRef"]): string {
   if (!sourceRef) return "لا مرجع";
   if (sourceRef.kind === "hadith") return `حديث المكتبة ${sourceRef.id}`;
-  if (sourceRef.kind === "quran") return `القرآن — سورة ${sourceRef.surah}، الآية ${sourceRef.ayah}`;
-  if (sourceRef.kind === "quran-range") return `القرآن — سورة ${sourceRef.surah}، الآيات ${sourceRef.fromAyah}-${sourceRef.toAyah}`;
+  if (sourceRef.kind === "quran") return `${surahLabel(sourceRef.surah)} — الآية ${sourceRef.ayah}`;
+  if (sourceRef.kind === "quran-range") return `${surahLabel(sourceRef.surah)} — الآيات ${sourceRef.fromAyah}-${sourceRef.toAyah}`;
   return `دعاء ${sourceRef.id}`;
 }
 

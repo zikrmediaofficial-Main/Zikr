@@ -79,9 +79,14 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
                 بيانات هذا الصف تقول إن مصدره لم يُراجع بعد، فقاعدة النشر في قاعدة البيانات ترفض ترقيته.
                 تُرفع المراجعة بتعيين source_verification_status إلى verified مع اسم من راجع وتاريخه.
               </p>
-              <p className="mt-3 break-words rounded-xl bg-black/25 p-3 text-[11px] leading-6 text-brand-cream/60" dir="ltr">
-                {detail.sourceReview.reasonAr}
-              </p>
+              <details className="mt-3">
+                <summary className="cursor-pointer text-[11px] text-brand-gold/60 hover:text-brand-gold">
+                  قاعدة الفحص كما هي في قاعدة البيانات
+                </summary>
+                <p className="mt-2 break-words rounded-xl bg-black/25 p-3 text-[11px] leading-6 text-brand-cream/60" dir="ltr">
+                  {detail.sourceReview.reasonAr}
+                </p>
+              </details>
             </>
           ) : detail.sourceReview.state === "unknown" ? (
             <>
@@ -89,9 +94,14 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
                 تعذر سؤال قاعدة البيانات عن حالة المراجعة، فهذه الحالة غير معروفة وليست نظيفة. أعد المحاولة،
                 ولا تعتبر الصف جاهزًا للنشر حتى تُقرأ حالته.
               </p>
-              <p className="mt-3 break-words rounded-xl bg-black/25 p-3 text-[11px] leading-6 text-brand-cream/60" dir="ltr">
-                {detail.sourceReview.reasonAr}
-              </p>
+              <details className="mt-3">
+                <summary className="cursor-pointer text-[11px] text-brand-gold/60 hover:text-brand-gold">
+                  الخطأ كما ورد من قاعدة البيانات
+                </summary>
+                <p className="mt-2 break-words rounded-xl bg-black/25 p-3 text-[11px] leading-6 text-brand-cream/60" dir="ltr">
+                  {detail.sourceReview.reasonAr}
+                </p>
+              </details>
             </>
           ) : (
             <p className="mt-2 text-sm leading-7">لا شيء في بيانات هذا الصف يمنع النشر.</p>
@@ -145,10 +155,15 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
       ) : null}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-brand-cream/85">بيانات الصف كما هي</h2>
-        <pre className="overflow-x-auto rounded-2xl border border-brand-gold/10 bg-black/25 p-5 text-[11px] leading-6 text-brand-cream/70" dir="ltr">
-          {JSON.stringify(detail.metadata ?? {}, null, 2)}
-        </pre>
+        <h2 className="text-lg font-bold text-brand-cream/85">للمراجعة الفنية</h2>
+        <details className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
+          <summary className="cursor-pointer text-xs text-brand-gold/60 hover:text-brand-gold">
+            بيانات الصف كما هي في قاعدة البيانات
+          </summary>
+          <pre className="mt-3 overflow-x-auto rounded-xl bg-black/25 p-5 text-[11px] leading-6 text-brand-cream/70" dir="ltr">
+            {JSON.stringify(detail.metadata ?? {}, null, 2)}
+          </pre>
+        </details>
       </section>
     </Container>
   );
