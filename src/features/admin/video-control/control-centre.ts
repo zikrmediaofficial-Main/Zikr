@@ -1,5 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/server";
-import { derivePublishLead, generationStartForSlot, type PublishLead } from "@/features/videos/services/publish-lead";
+import {
+  deriveLeadFromSettingRows,
+  generationStartForSlot,
+  LEAD_MEASUREMENT_WINDOW,
+  type PublishLead,
+} from "@/features/videos/services/publish-lead";
 import { slotState, type SlotRow, type SlotSkip, type SlotState } from "@/features/videos/services/slot-state";
 
 /**
@@ -122,6 +127,11 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       "video_automation_auto_publish",
       "video_automation_daily_target",
       "video_automation_lead_margin_minutes",
+      // The lead's other two terms and its stored fallback. The scheduler reads the same keys, so the
+      // screen and the tick cannot derive different leads from the same database.
+      "video_automation_batch_size",
+      "video_automation_repair_delay_minutes",
+      "video_automation_render_p90_seconds",
     ]),
     supabase
       .from("admin_setting_versions")
@@ -171,28 +181,19 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
   }
 
   // ---- derived lead ---------------------------------------------------------------------------
-  const marginRow = ((settingsRead.data ?? []) as Array<{ key: string; value: unknown }>).find(
-    (row) => row.key === "video_automation_lead_margin_minutes",
-  );
-  const marginMinutes = Number(marginRow?.value);
   // The p90 comes from the queue's own render_duration_ms, because a lead built on a remembered number is a
   // guess wearing a unit. With no measurements yet the lead says so instead of implying it measured.
-  const measured = queueRead.error
+  // The derivation itself is shared with the scheduler: the screen prints the start time the tick acts on.
+  const queueRows = queueRead.error
     ? []
-    : ((queueRead.data ?? []) as Array<{ render_duration_ms?: number | string | null }>)
-        .map((row) => Number(row.render_duration_ms))
-        .filter((value) => Number.isFinite(value) && value > 0)
-        .sort((a, b) => a - b);
-  const p90Ms = measured.length ? measured[Math.min(measured.length - 1, Math.floor(measured.length * 0.9))] : 0;
-  const lead = derivePublishLead({
-    rendersPerSlot: 1,
-    renderP90Seconds: p90Ms / 1000,
-    repairDelayMinutes: 0,
-    marginMinutes: Number.isFinite(marginMinutes) ? marginMinutes : 10,
+    : ((queueRead.data ?? []) as Array<{ render_duration_ms?: number | string | null }>);
+  const lead = deriveLeadFromSettingRows({
+    settings: (settingsRead.data ?? []) as Array<{ key: string; value: unknown }>,
+    renderDurationsMs: queueRows.map((row) => row.render_duration_ms),
   });
-  const leadSourceAr = measured.length
-    ? `p90 من ${measured.length} قياسًا في الطابور`
-    : "لا قياسات في الطابور بعد، فالمستخدم هو الحد الأدنى ٦٠ ثانية";
+  const leadSourceAr = lead.measuredP90Seconds
+    ? `p90 من ${Math.min(queueRows.length, LEAD_MEASUREMENT_WINDOW)} قياسًا في الطابور`
+    : "لا قياسات في الطابور بعد، فالمستخدم التقدير المخزَّن ثم الحد الأدنى ٦٠ ثانية";
 
   // ---- slots ----------------------------------------------------------------------------------
   let slots: Section<SlotView[]>;
@@ -264,11 +265,13 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       equationsAr: Object.fromEntries(
         lead.terms.map((term) => [
           term.key,
+          // The equation printed beside each term is built from the same inputs the term was, so the
+          // arithmetic on the screen is the arithmetic the tick used.
           termEquationAr(term, {
-            rendersPerSlot: 1,
-            renderP90Seconds: p90Ms / 1000,
-            repairDelayMinutes: 0,
-            marginMinutes: Number.isFinite(marginMinutes) ? marginMinutes : 10,
+            rendersPerSlot: lead.settings.batchSize,
+            renderP90Seconds: lead.usedP90Seconds,
+            repairDelayMinutes: lead.settings.repairDelayMinutes,
+            marginMinutes: lead.settings.marginMinutes,
           }),
         ]),
       ),

@@ -12,7 +12,7 @@
  * Runs through tsx, which the workflow pins to the version the repo already uses. The one import is the
  * shared decision function, so the scheduler and the screen cannot disagree about the arithmetic.
  */
-import { derivePublishLead, type PublishLead } from "../../src/features/videos/services/publish-lead";
+import { deriveLeadFromSettingRows } from "../../src/features/videos/services/publish-lead";
 import { dueDispatches, reconcileDispatch, slotDispatchKey, type PublishSlotPlan } from "../../src/features/videos/services/publish-slot-schedule";
 
 const SUPABASE_URL = (process.env.SUPABASE_URL ?? "").replace(/\/$/, "");
@@ -40,13 +40,6 @@ async function rest<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!response.ok) throw new Error(`${path} failed with HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
   return (await response.json()) as T;
-}
-
-/** p90 of the render durations the pipeline actually recorded, so the lead follows the machine. */
-function p90(values: number[]): number {
-  if (!values.length) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.9) - 1)];
 }
 
 function localNow(): { date: string; weekday: number; minuteOfDay: number } {
@@ -96,13 +89,13 @@ async function main() {
   const renders = await rest<Array<{ render_duration_ms: number | null }>>(
     "video_generation_requests?status=eq.completed&render_duration_ms=not.is.null&select=render_duration_ms&order=created_at.desc&limit=200",
   );
-  const measuredP90 = p90(renders.map((row) => Number(row.render_duration_ms ?? 0)).filter((value) => value > 0)) / 1000;
-  const lead: PublishLead = derivePublishLead({
-    rendersPerSlot: Math.max(1, setting("video_automation_batch_size", 3)),
-    renderP90Seconds: measuredP90 || setting("video_automation_render_p90_seconds", 78),
-    repairDelayMinutes: setting("video_automation_repair_delay_minutes", 11),
-    marginMinutes: setting("video_automation_lead_margin_minutes", 10),
+  // The same derivation the control centre prints, from the same rows, so the screen cannot announce a
+  // start time this tick did not use.
+  const lead = deriveLeadFromSettingRows({
+    settings,
+    renderDurationsMs: renders.map((row) => row.render_duration_ms),
   });
+  const measuredP90 = lead.measuredP90Seconds;
 
   const now = localNow();
   const todays = await rest<Array<{ slot_id: string; slot_date: string }>>(

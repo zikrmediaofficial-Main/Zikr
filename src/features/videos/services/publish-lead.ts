@@ -84,3 +84,77 @@ export function generationStartForSlot(slotMinuteOfDay: number, leadMinutes: num
   const start = slotMinuteOfDay - Math.max(0, Math.round(leadMinutes));
   return ((start % day) + day) % day;
 }
+
+/**
+ * The lead, derived from the settings rows and the queue, in one place.
+ *
+ * Both callers used to assemble these inputs themselves, and they assembled different ones: the screen
+ * passed one render per slot and no repair term, the scheduler passed the batch size and the repair
+ * delay. Same function, different arithmetic, so the screen told the owner generation would start at
+ * 11:48 for a slot the scheduler had already started at 11:27. The inputs are now read here once, from
+ * the rows both callers already have, and the measurement window is one constant rather than a number
+ * each caller picked.
+ */
+
+/** How many recent renders the p90 is measured over. The screen reads more rows for its counts. */
+export const LEAD_MEASUREMENT_WINDOW = 200;
+
+export type LeadSettings = {
+  /** Videos one slot needs, from video_automation_batch_size. */
+  batchSize: number;
+  /** Wait before the automatic retry, from video_automation_repair_delay_minutes. */
+  repairDelayMinutes: number;
+  /** Room for the publish decision, from video_automation_lead_margin_minutes. */
+  marginMinutes: number;
+};
+
+const DEFAULTS = { batchSize: 3, repairDelayMinutes: 11, marginMinutes: 10, renderP90Seconds: 78 } as const;
+
+/** One admin_settings row, as both the REST read and the Supabase select return it. */
+export type SettingRow = { key: string; value: unknown };
+
+function numberSetting(rows: SettingRow[], key: string, fallback: number): number {
+  const raw = rows.find((row) => row.key === key)?.value;
+  const value = typeof raw === "number" ? raw : Number(raw);
+  return Number.isFinite(value) ? value : fallback;
+}
+
+/** p90 of the measured render durations in seconds, by one index rule. 0 means nothing was measured. */
+export function measuredRenderP90Seconds(durationsMs: Array<number | string | null | undefined>): number {
+  const measured = durationsMs
+    .map((value) => Number(value))
+    .filter((value) => Number.isFinite(value) && value > 0)
+    .sort((a, b) => a - b);
+  if (!measured.length) return 0;
+  return measured[Math.min(measured.length - 1, Math.ceil(measured.length * 0.9) - 1)] / 1000;
+}
+
+export function leadSettingsFromRows(rows: SettingRow[]): LeadSettings {
+  return {
+    batchSize: Math.max(1, Math.floor(numberSetting(rows, "video_automation_batch_size", DEFAULTS.batchSize))),
+    repairDelayMinutes: numberSetting(rows, "video_automation_repair_delay_minutes", DEFAULTS.repairDelayMinutes),
+    marginMinutes: numberSetting(rows, "video_automation_lead_margin_minutes", DEFAULTS.marginMinutes),
+  };
+}
+
+export function deriveLeadFromSettingRows(input: {
+  settings: SettingRow[];
+  /** render_duration_ms values, newest first; the first LEAD_MEASUREMENT_WINDOW are used. */
+  renderDurationsMs: Array<number | string | null | undefined>;
+}): PublishLead & { measuredP90Seconds: number; usedP90Seconds: number; settings: LeadSettings } {
+  const settings = leadSettingsFromRows(input.settings);
+  const measuredP90Seconds = measuredRenderP90Seconds(input.renderDurationsMs.slice(0, LEAD_MEASUREMENT_WINDOW));
+  // A quiet queue falls back to the stored estimate, and only then to the constant: a lead built on a
+  // remembered number is still better than one built on nothing, as long as it says which it used.
+  const storedP90Seconds = numberSetting(input.settings, "video_automation_render_p90_seconds", DEFAULTS.renderP90Seconds);
+  // The seconds the terms were actually built from, after the floor: the screen prints this beside the
+  // term, so the equation and the minute figure can never disagree.
+  const usedP90Seconds = Math.max(MIN_RENDER_P90_SECONDS, measuredP90Seconds || storedP90Seconds);
+  const lead = derivePublishLead({
+    rendersPerSlot: settings.batchSize,
+    renderP90Seconds: measuredP90Seconds || storedP90Seconds,
+    repairDelayMinutes: settings.repairDelayMinutes,
+    marginMinutes: settings.marginMinutes,
+  });
+  return { ...lead, measuredP90Seconds, usedP90Seconds, settings };
+}
