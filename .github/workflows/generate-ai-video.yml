@@ -388,7 +388,7 @@ jobs:
           ls -l "$RUNNER_TEMP/caption-frames"
 
       - name: Upload the frames
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: caption-category-frames
           path: ${{ runner.temp }}/caption-frames/*.png
