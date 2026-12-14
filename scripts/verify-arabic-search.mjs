@@ -23,7 +23,13 @@ const contents = Object.fromEntries(
 const failures = [];
 const normalizedFields = ["hadith", "articles", "duas", "stories", "prophets", "companions", "scholars"];
 if (!contents.normalizer.includes("normalizeArabicSearchText")) failures.push("shared Arabic normalizer missing");
-if (!contents.quran.includes("normalizeArabicSearchText(value).includes(cleanQuery)")) failures.push("local Quran search is not normalized");
+if (!contents.quran.includes("normalizeArabicSearchText(value).includes(cleanQuery)")) failures.push("local Quran search is not normalized")
+// A dagger-alef word is stored in one fold and not the other, so a Quran search that reads one
+// column tells a reader «الصلاة» is not in the Quran. Measured on 2026-12-14: 0 rows in
+// searchable_normalized, 55 in searchable_normalized_mapped. The reader-visible assertion that
+// would have caught it is this one.
+if (!contents.quran.includes('"searchable_normalized", "searchable_normalized_mapped"')) failures.push("Quran search reads one vector fold, so dagger-alef words return nothing")
+if (!contents.quran.includes("mergeAyahPages")) failures.push("Quran search does not merge the two fold pages");
 for (const key of normalizedFields) {
   if (!contents[key].includes("searchable_normalized=plfts(simple).")) failures.push(`${key} service does not query the normalized FTS index`);
   if (!contents[key].includes('import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";')) failures.push(`${key} service does not import the shared Arabic normalizer`);
