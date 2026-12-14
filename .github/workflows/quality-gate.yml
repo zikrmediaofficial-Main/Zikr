@@ -358,10 +358,13 @@ jobs:
       - name: The check reads the real tree both ways
         shell: bash
         # The fixture proves the logic against a fake tree. This proves it against the tree in
-        # front of it: a route taken off the list must still pass, because the build has more
-        # prerendered pages than the list names, and a route the build does not prerender must
-        # fail and name itself. /settings is dynamic by design and is recorded as such in the
-        # excluded block, so it is the safe route to add back for the second half.
+        # front of it: a route taken off the list still passes, and a route the build cannot
+        # have prerendered fails and is named.
+        #
+        # The first version of this step added /settings, expecting a dynamic route to fail.
+        # It passed: /settings does prerender a shell in this build, so the excluded block's
+        # "dynamic by design" is not the same as "no HTML". A probe route therefore has to be
+        # one that cannot exist, not one that is merely expected to be dynamic.
         run: |
           set -euo pipefail
           node -e '
@@ -369,14 +372,19 @@ jobs:
             const config = JSON.parse(fs.readFileSync("scripts/static-pages.json", "utf8"));
             const dropped = { ...config, pages: config.pages.filter((route) => route !== "/about") };
             fs.writeFileSync("/tmp/pages-dropped.json", JSON.stringify(dropped));
-            const withDynamic = { ...config, pages: [...config.pages, "/settings"] };
-            fs.writeFileSync("/tmp/pages-dynamic.json", JSON.stringify(withDynamic));
+            const withImpossible = { ...config, pages: [...config.pages, "/a-route-that-cannot-exist"] };
+            fs.writeFileSync("/tmp/pages-impossible.json", JSON.stringify(withImpossible));
           '
           echo "--- a route dropped from the list still passes ---"
           STATIC_PAGES_FILE=/tmp/pages-dropped.json node scripts/verify-static-pages.mjs
-          echo "--- a dynamic route added to the list must fail ---"
-          if STATIC_PAGES_FILE=/tmp/pages-dynamic.json node scripts/verify-static-pages.mjs; then
-            echo "::error::the check passed a list that names /settings, which the build does not prerender"
+          echo "--- a route the build does not have must fail, and be named ---"
+          if STATIC_PAGES_FILE=/tmp/pages-impossible.json node scripts/verify-static-pages.mjs > /tmp/impossible.out 2>&1; then
+            echo "::error::the check passed a list naming /a-route-that-cannot-exist"
+            exit 1
+          fi
+          if ! grep -q "a-route-that-cannot-exist" /tmp/impossible.out; then
+            echo "::error::the check failed but did not name the missing route; it failed for some other reason"
+            cat /tmp/impossible.out
             exit 1
           fi
           echo "--- both directions held on the real tree ---"
