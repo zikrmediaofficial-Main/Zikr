@@ -177,6 +177,42 @@ function context(cwd, file, line, forward = 18, back = 6) {
 }
 
 /**
+ * What a rule may read: the code on a line, with string and template literals blanked out.
+ *
+ * On 2026-12-14 this gate failed its own patch. The line that reports how many added lines use
+ * the `.from()/.select()` builder is itself a string containing that text, so the unbounded-read
+ * rule read the gate's own explanation of itself as an unbounded read. A rule that matches prose
+ * is matching the wrong thing; the fix belongs in what the rules read, not in an exemption for
+ * this file, which would be the first entry on a list that only grows.
+ */
+export function codeOnly(text) {
+  let out = "";
+  let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+        out += ch;
+      }
+      continue;
+    }
+    if (ch === "\"" || ch === "'" || ch === "`") {
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (ch === "/" && text[i + 1] === "/") break;
+    out += ch;
+  }
+  return out;
+}
+
+/**
  * The three code rules, over added lines only. Existing surfaces are fixed as they are touched,
  * not all at once: a gate that fails on code the author never edited is a gate people disable.
  */
@@ -190,13 +226,17 @@ export function codeFindings(cwd, added) {
     // that comment. Commented-out code is not executed, so nothing is lost by skipping these
     // lines; the exemption marker is read from the surrounding block, not from this line.
     if (COMMENT_LINE.test(l.text)) continue;
+    const text = codeOnly(l.text);
     const ctx = context(cwd, l.file, l.line);
-    const self = [...ctx.back, ...ctx.forward].join("\n");
-    if (EXEMPT.test(self)) continue;
+    // The exemption marker is a comment, so it is read from the raw text; the rules read the
+    // same text with its strings and comments blanked out.
+    const raw = [...ctx.back, ...ctx.forward].join("\n");
+    if (EXEMPT.test(raw)) continue;
+    const self = codeOnly(raw);
 
     // Rule 5a: an unbounded read. PostgREST answers a select with no bound with up to 1000
     // rows, and every call site that forgets one is a full page per request.
-    if (/\.select\s*\(/.test(l.text) && /\.from\s*\(/.test(self)) {
+    if (/\.select\s*\(/.test(text) && /\.from\s*\(/.test(self)) {
       const chain = ctx.forward.slice(0, 14).join("\n");
       if (!BOUND.test(chain)) {
         findings.push({
@@ -209,7 +249,7 @@ export function codeFindings(cwd, added) {
     }
 
     // Rule 5b: polling under the floor. A poll interval multiplies by every open client.
-    const interval = /setInterval\s*\([^,]*,\s*([0-9_]+)\s*\)/.exec(l.text);
+    const interval = /setInterval\s*\([^,]*,\s*([0-9_]+)\s*\)/.exec(text);
     if (interval) {
       const ms = Number(interval[1].replace(/_/g, ""));
       if (Number.isFinite(ms) && ms > 0 && ms < floorMs) {
@@ -224,7 +264,7 @@ export function codeFindings(cwd, added) {
 
     // Rule 5c: a write inside a loop. One statement per row is the shape that turns a batch of
     // 200 into 200 round trips and 200 rows of write volume.
-    if (WRITE_CALL.test(l.text) && DB_WRITE.test(l.text)) {
+    if (WRITE_CALL.test(text) && DB_WRITE.test(text)) {
       const back = ctx.back.join("\n");
       if (/(^|\n)\s*(for\s*\(|for\s+await\s*\(|while\s*\(|\.forEach\s*\()/.test(back)) {
         findings.push({
@@ -239,7 +279,7 @@ export function codeFindings(cwd, added) {
     // Rule: a prefetch beyond what is on screen. Next prefetches what is in the viewport on its
     // own; an explicit prefetch pulls routes the reader may never reach, and each one is an
     // invocation on a Worker that is billed per request.
-    if (PREFETCH.test(l.text)) {
+    if (PREFETCH.test(text)) {
       findings.push({
         rule: "client/prefetch-beyond-viewport",
         file: l.file,
@@ -251,8 +291,8 @@ export function codeFindings(cwd, added) {
 
     // Rule: a timer with no visibility gate. A tab nobody is looking at should not be polling;
     // the admin panel's own polls were 4.1% of a 128,000-invocation day while nobody was there.
-    if (/setInterval\s*\(/.test(l.text)) {
-      const near = [...ctx.back, ...ctx.forward].join("\n");
+    if (/setInterval\s*\(/.test(text)) {
+      const near = self;
       if (!VISIBILITY.test(near)) {
         findings.push({
           rule: "client/poll-not-visibility-gated",
@@ -688,8 +728,10 @@ const DB_CALL = /\.from\s*\(|supabaseServerAdminRequest\s*\(|supabaseServerAnonR
 const BUILDER = /\.from\s*\(|\.select\s*\(/;
 
 function reportScope(added) {
-  const dbLines = added.filter((l) => DB_CALL.test(l.text));
-  const builderLines = added.filter((l) => BUILDER.test(l.text));
+  // Counted through the same reader the rules use, so the coverage line reports what was
+  // actually scanned rather than what merely looks like a call.
+  const dbLines = added.filter((l) => DB_CALL.test(codeOnly(l.text)));
+  const builderLines = added.filter((l) => BUILDER.test(codeOnly(l.text)));
   console.log(
     `resource-gate: read ${added.length} added line(s); ${dbLines.length} mention a database call, ${builderLines.length} use the .from()/.select() builder these rules parse`,
   );

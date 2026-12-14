@@ -46,6 +46,31 @@ const unbounded = findingsFor(
 assert.equal(unbounded.length, 1, "an unbounded select must be caught");
 assert.equal(unbounded[0].rule, "database/unbounded-read");
 
+// 1b. A rule reads code, not prose. The coverage line this gate prints names the builder inside a
+// string, and on 2026-12-14 that line failed this gate: the rule read the gate's own explanation
+// as the thing it describes. The fixture is that exact line, so a change that stops stripping
+// strings fails here rather than on the next patch to this file.
+const prose = findingsFor(
+  "prose.ts",
+  [
+    'console.log("read " + n + " added line(s); " + k + " use the .from()/.select() builder these rules parse");',
+  ].join("\n"),
+  1,
+);
+assert.deepEqual(prose, [], "a string that names the builder is not a builder");
+
+// 1c. Stripping strings must not swallow the call it is next to.
+const stillCaught = findingsFor(
+  "mixed.ts",
+  [
+    'const { data } = await supabase.from("videos").select("*");',
+    'console.log("bounded by the caller");',
+  ].join("\n"),
+  1,
+);
+assert.equal(stillCaught.length, 1, "a real select on the same line is still a finding");
+assert.equal(stillCaught[0].rule, "database/unbounded-read");
+
 // 2. The same read, bounded three different ways, is not a finding.
 for (const bound of ['.limit(50)', '.range(0, 49)', '.single()', '.in("key", ["a", "b"])']) {
   const body = ['const { data } = await supabase', '  .from("videos")', '  .select("*")', `  ${bound};`].join("\n");
