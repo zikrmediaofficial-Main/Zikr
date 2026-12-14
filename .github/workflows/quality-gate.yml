@@ -347,6 +347,14 @@ jobs:
           pnpm config set fetch-timeout 120000
           pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
 
+      - name: No new gold text on an undeclared dark surface
+        shell: bash
+        # A census that only prints is a report. This compares against a checked-in baseline of
+        # the elements found on the first run (241 of them, none measured one by one yet) and
+        # fails when a new element puts gold text on a dark surface without declaring .on-dark.
+        # The baseline can only shrink: when an element is fixed the check prints it for removal.
+        run: node scripts/contrast-gold-on-dark-census.mjs --check
+
       - name: The check fails when it should
         shell: bash
         # A check that has only ever passed is not a check. The fixture builds a fake route tree
