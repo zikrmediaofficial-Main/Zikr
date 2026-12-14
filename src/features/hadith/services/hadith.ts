@@ -1,3 +1,4 @@
+import { recordHadithSnapshotFallback } from "./hadith-fallback-health";
 import "server-only";
 
 import { cache } from "react";
@@ -167,6 +168,8 @@ async function getOfflineHadithBookPage(
     const from = (safePage - 1) * safeLimit;
     const data = result.rows.slice(from, from + safeLimit).map(row => mapDbHadith(row));
     if (!data.length) return null;
+    // Counted where it happens: a fallback that fires silently will fire forever.
+    recordHadithSnapshotFallback(slug, "database read failed; served the bundled snapshot");
     return {
       name: resolveHadithBookName(result.book.name_ar, result.book.name_en, locale),
       slug,
