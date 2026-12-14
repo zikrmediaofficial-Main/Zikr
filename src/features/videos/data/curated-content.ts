@@ -136,12 +136,19 @@ export const CURATED_GENERAL_MESSAGES: CuratedVideoSource[] = [
  *  attributed to a hadith; the Friday video program and the curated source registry both read
  *  this one definition so the resolved source text always matches the rendered narration. */
 export const EDITORIAL_FRIDAY_DUAS = [
-  { id: "editorial-friday-dua-mercy", slug: "friday-dua-mercy", titleAr: "دعاء الجمعة بالرحمة والمغفرة", textAr: "اللهم في يوم الجمعة ارحمنا واغفر لنا، واهدنا لما تحب وترضى، واجعل هذا اليوم سكينةً وخيرًا وبركةً لنا ولأهلنا.", occasionAr: "دعاء عام بصياغة تحريرية مناسبة ليوم الجمعة، غير منسوب إلى حديث.", sourceAr: "دعاء عام غير منسوب إلى حديث — صياغة تحريرية من ذِكر" },
-  { id: "editorial-friday-dua-acceptance", slug: "friday-dua-acceptance", titleAr: "دعاء الجمعة بالقبول والتوفيق", textAr: "اللهم في يوم الجمعة تقبل دعاءنا، وأصلح قلوبنا، وبارك في أعمالنا، وارزقنا نفعًا وخيرًا، واغفر لنا ولوالدينا.", occasionAr: "دعاء عام بصياغة تحريرية مناسبة ليوم الجمعة، غير منسوب إلى حديث.", sourceAr: "دعاء عام غير منسوب إلى حديث — صياغة تحريرية من ذِكر" },
+  { id: "editorial-friday-dua-mercy", sourceRef: { kind: "dua", id: "52f49160-9b6c-4484-9206-3b387f77f967" }, slug: "friday-dua-mercy", titleAr: "دعاء الجمعة بالرحمة والمغفرة", textAr: "اللهم في يوم الجمعة ارحمنا واغفر لنا، واهدنا لما تحب وترضى، واجعل هذا اليوم سكينةً وخيرًا وبركةً لنا ولأهلنا.", occasionAr: "دعاء عام بصياغة تحريرية مناسبة ليوم الجمعة، غير منسوب إلى حديث.", sourceAr: "دعاء عام غير منسوب إلى حديث — صياغة تحريرية من ذِكر" },
+  { id: "editorial-friday-dua-acceptance", sourceRef: { kind: "dua", id: "6efa6bd8-ca1e-4f83-92db-ec5d08bfad1d" }, slug: "friday-dua-acceptance", titleAr: "دعاء الجمعة بالقبول والتوفيق", textAr: "اللهم في يوم الجمعة تقبل دعاءنا، وأصلح قلوبنا، وبارك في أعمالنا، وارزقنا نفعًا وخيرًا، واغفر لنا ولوالدينا.", occasionAr: "دعاء عام بصياغة تحريرية مناسبة ليوم الجمعة، غير منسوب إلى حديث.", sourceAr: "دعاء عام غير منسوب إلى حديث — صياغة تحريرية من ذِكر" },
 ] as const;
 
+/**
+ * The two Friday duas used to narrate their own editorial prose, which by its own source field is not
+ * attributed to anything. Each now points at a row in the duas library, and the row names the narration it
+ * comes from: آل عمران 8 for the one asking mercy ("وهب لنا من لدنك رحمة"), and إبراهيم 40 for the one
+ * asking acceptance ("ربنا وتقبل دعاء"). A dua with no source is the same defect as a dhikr with no source.
+ */
 export const CURATED_DUA_SOURCES: CuratedVideoSource[] = EDITORIAL_FRIDAY_DUAS.map((item) => ({
   id: item.id,
+  sourceRef: item.sourceRef,
   category: "dua",
   title: item.titleAr,
   text: item.textAr,

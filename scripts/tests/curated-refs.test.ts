@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { CURATED_ADHKAR_SOURCES } from "../../src/features/videos/data/curated-content";
+import { CURATED_ADHKAR_SOURCES, CURATED_DUA_SOURCES, CURATED_GENERAL_MESSAGES, CURATED_STORY_SOURCES } from "../../src/features/videos/data/curated-content";
 
 // Which curated adhkar entries have been matched to a corpus row, and which are deliberately still
 // unmatched. The unmatched list is the important half: each one was checked against the corpus and
@@ -48,3 +48,52 @@ for (const id of Object.keys(refused)) {
 for (const entry of CURATED_ADHKAR_SOURCES) assert.ok(entry.text.trim().length > 0, `${entry.id} must keep its brief`);
 
 console.log("curated refs: eight verified, three refused on purpose, briefs kept.");
+
+// The story group points at spans, not ayahs: a story spans a surah, and a single verse would make a video
+// whose caption is true and whose claim is not. Each span was read against the surah at both ends.
+const storyById = new Map(CURATED_STORY_SOURCES.map((entry) => [entry.id, entry]));
+const spans: Record<string, [number, number, number]> = {
+  "curated-story-yusuf": [12, 4, 100],
+  "curated-story-musa": [28, 3, 46],
+  "curated-story-nuh": [11, 25, 48],
+  "curated-story-ayyub": [21, 83, 84],
+  "curated-story-maryam": [3, 35, 47],
+  "curated-story-people-cave": [18, 9, 26],
+  "curated-story-dhul-qarnayn": [18, 83, 98],
+};
+for (const [id, [surah, fromAyah, toAyah]] of Object.entries(spans)) {
+  const entry = storyById.get(id);
+  assert.ok(entry, `${id} must still exist`);
+  assert.deepEqual(entry?.sourceRef, { kind: "quran-range", surah, fromAyah, toAyah }, `${id} must point at its span`);
+}
+
+// Refused because no single span is the story: إبراهيم and بدر each draw on several surahs, and the three
+// companion stories are hadith stories whose rows are not matched yet.
+const refusedStories: Record<string, string> = {
+  "curated-story-ibrahim": "البقرة والأنعام ومريم وإبراهيم at once; one span would be a slice of the story",
+  "curated-story-badr": "الأنفال وآل عمران plus hadith; no single span is the story",
+  "curated-story-abu-bakr": "hadith story: البخاري 1241 not matched and read yet",
+  "curated-story-umar": "hadith story: البخاري 3683 not matched and read yet",
+  "curated-story-khalid": "hadith story: البخاري 3757 not matched and read yet",
+};
+for (const [id, reason] of Object.entries(refusedStories)) {
+  const entry = storyById.get(id);
+  assert.ok(entry, `${id} must still exist`);
+  assert.equal(entry?.sourceRef, undefined, `${id} is refused on purpose: ${reason}`);
+}
+
+// The twelve general messages narrate a verse or a hadith now, and the advice moves to the caption.
+const messageById = new Map(CURATED_GENERAL_MESSAGES.map((entry) => [entry.id, entry]));
+assert.equal(CURATED_GENERAL_MESSAGES.length, 12, "the message group is twelve entries");
+for (const entry of CURATED_GENERAL_MESSAGES) {
+  assert.ok(entry.sourceRef, `${entry.id} must point at the verse or hadith it narrates, not at its advice`);
+}
+
+// The Friday duas point at a duas row whose own source field names the narration: a dua with no source is
+// the same defect as a dhikr with no source.
+assert.equal(CURATED_DUA_SOURCES.length, 2);
+for (const entry of CURATED_DUA_SOURCES) {
+  assert.equal(entry.sourceRef?.kind, "dua", `${entry.id} must point at a duas row`);
+}
+
+console.log("curated refs: adhkar, story spans, messages and Friday duas all pinned, refusals still refused.");
