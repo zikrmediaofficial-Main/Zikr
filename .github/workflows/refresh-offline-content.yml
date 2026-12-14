@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/refresh-offline-content.yml"
       - "scripts/export-offline-content.mjs"
+      - "scripts/lib/android-pack-freshness.mjs"
+      - "scripts/verify-production-migration-coverage.py"
+      - "scripts/supabase-management-sql.py"
       - "scripts/lib/offline-kids-route-safety.mjs"
       - "scripts/lib/offline-previous-snapshot.mjs"
       - "scripts/lib/offline-export-parent-scope.mjs"
@@ -62,6 +65,8 @@ jobs:
       - name: Validate protected Supabase access
         shell: bash
         env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
         run: |
           set -euo pipefail
@@ -86,6 +91,8 @@ jobs:
 
       - name: Refresh all validated public offline datasets
         env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL || secrets.POSTGRES_URL_NON_POOLING }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
         run: pnpm offline:export
 

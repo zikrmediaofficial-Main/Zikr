@@ -10,6 +10,8 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 
+import { assertFreshAndroidPack } from './lib/android-pack-freshness.mjs';
+
 const SRC = "public/offline-content/v1";
 const OUT = "mobile-shell/data";
 
@@ -22,10 +24,19 @@ const write = (rel, data) => {
   return statSync(path).size;
 };
 
+const manifest = read("manifest.json");
+if (process.argv.includes('--require-fresh')) {
+  try {
+    const migration = assertFreshAndroidPack(manifest);
+    console.log(`Android data pack ${manifest.version} covers ${migration}.`);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+}
+
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-
-const manifest = read("manifest.json");
 const surahs = read("surahs.json");
 const ayahs = read("ayahs.json");
 const tafsir = read("tafsir.json");
@@ -199,10 +210,13 @@ bytes.articles = write(
   })),
 );
 
-const total = Object.values(bytes).reduce((sum, v) => (typeof v === "number" ? sum + v : sum), 0);
+const total = Object.values(bytes).reduce((sum, v) => sum + (typeof v === "number" ? v : Object.values(v).reduce((a, b) => a + b, 0)), 0);
 write("meta.json", {
   version: manifest.version,
   generatedAt: manifest.generatedAt,
+  migrations: manifest.migrations,
+  prophets: manifest.datasets.prophets.count,
+  battles: manifest.datasets.battles.count,
   surahs: surahs.length,
   ayahs: ayahs.length,
   hadith: hadith.length,

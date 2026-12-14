@@ -590,6 +590,9 @@ jobs:
             pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
           no_output_timeout: 20m
       - run:
+          name: Verify and build the Android data pack
+          command: node scripts/build-app-pack.mjs --require-fresh
+      - run:
           name: Build web assets and sync Capacitor
           shell: /bin/bash
           command: |
@@ -690,6 +693,9 @@ jobs:
             AAB="android/app/build/outputs/bundle/release/app-release.aab"
             test -s "$APK"
             test -s "$AAB"
+            unzip -p "$APK" assets/public/data/meta.json | cmp - mobile-shell/data/meta.json
+            echo "Pack version: $(jq -r .version mobile-shell/data/meta.json)"
+            echo "APK bytes: $(stat -c '%s' "$APK")"
             MAX_GITHUB_RELEASE_ASSET_BYTES=2147483648
             for artifact in "$APK" "$AAB"; do
               size_bytes="$(stat -c '%s' "$artifact")"
@@ -757,6 +763,9 @@ jobs:
               "targetSdk": 36,
               "sourceCommit": "${CIRCLE_SHA1}",
               "apkSha256": "${APK_SHA}",
+              "apkBytes": $(stat -c '%s' "$APK"),
+              "offlinePackVersion": $(jq .version mobile-shell/data/meta.json),
+              "offlinePackDatasetBytes": $(jq .totalBytes mobile-shell/data/meta.json),
               "aabSha256": "${AAB_SHA}",
               "apkUrl": "https://github.com/${REPOSITORY}/releases/download/${RELEASE_TAG}/app-release.apk",
               "aabUrl": "https://github.com/${REPOSITORY}/releases/download/${RELEASE_TAG}/app-release.aab",
