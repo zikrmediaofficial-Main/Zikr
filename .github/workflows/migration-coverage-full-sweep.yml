@@ -38,7 +38,7 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          python3 scripts/verify-production-migration-coverage.py
+          python3 scripts/verify-production-migration-coverage.py 2>&1 | tee "${RUNNER_TEMP}/coverage.txt"
 
       - name: Open or update the standing issue when the sweep finds a gap
         if: steps.coverage.outcome != 'success'
@@ -48,7 +48,11 @@ jobs:
         run: |
           set -euo pipefail
           title="Production migration history does not record every repository migration"
-          body="$(printf 'The weekly full sweep failed on `%s`.\n\n%s\n' "${GITHUB_SHA}" "${RUN_URL}")"
+          # The issue is the evidence, not a pointer to it: a run log expires and an issue does not.
+          # Everything the check printed goes in the body, so "nothing missing" and "never ran"
+          # cannot be confused by whoever reads this next.
+          findings="$(sed -e 's/^::error *//' -e 's/^::error title=[^:]*:://' "${RUNNER_TEMP}/coverage.txt" | tail -c 4000)"
+          body="$(printf 'The full sweep failed on `%s` (%s).\n\nThe check itself printed:\n\n```\n%s\n```\n\n%s\n' "${GITHUB_SHA}" "${RUN_URL}" "${findings}" "Every version above is absent from supabase_migrations.schema_migrations in project zqtssvlvmkkeeyqghqfk. Record the ones whose effect is present in supabase/REMOTE_MIGRATION_LEDGER.md with their proof; apply the ones whose effect is absent. Do not stamp either without reading the effect back.")"
           existing="$(gh issue list --state open --search "${title} in:title" --json number --jq '.[0].number // empty')"
           if [[ -n "${existing}" ]]; then
             gh issue comment "${existing}" --body "${body}"
