@@ -1,28 +1,51 @@
-name: Build libass with mark positioning
+name: Build libass and HarfBuzz for caption rendering
 description: >-
-  Build libass at a pinned commit, put it ahead of the system copy for the rest of the job, and
-  prove that the library which loads at render time is the one this job built.
+  Build a HarfBuzz and a libass at pinned versions, put them ahead of the system copies for the
+  rest of the job, and prove that the libraries which load at render time are the ones this job
+  built.
 
-  Ubuntu's ffmpeg links libass dynamically, so this swaps the subtitle renderer and nothing else.
-  The reason: libass up to 0.17.5 does not apply the mark offsets HarfBuzz returns, so every Arabic
-  diacritic is drawn where the font puts it for unpositioned fallback rather than on its base
-  letter. On 2026-12-14 that shipped detached marks on a Quran verse, and it affects every Arabic
-  category, not one.
+  The defect: Arabic diacritics render detached from their letters, in every category and in every
+  face. The offsets that seat a mark on its base letter are produced during shaping and applied
+  during rendering, so both halves of that pair are pinned here. Ubuntu's ffmpeg links libass
+  dynamically and libass links HarfBuzz dynamically, so this swaps the shaper and the subtitle
+  renderer and nothing else.
+
+  On 2026-12-14 the first attempt at this built libass alone, proved it loaded, and the marks were
+  still detached: the fix needs the newer shaper too. That is why the proof checks both libraries
+  and why the frames are rendered and looked at rather than trusted.
 
 inputs:
-  commit:
-    description: libass commit to build. Pin it; the renderer decides how every Arabic caption looks.
+  libass:
+    description: libass commit to build. Pin it; this decides how every Arabic caption looks.
+    required: true
+  harfbuzz:
+    description: HarfBuzz tag to build.
     required: true
 runs:
   using: composite
   steps:
-    - name: Install libass build dependencies
+    - name: Install build dependencies
       shell: bash
       run: |
         set -euo pipefail
         sudo apt-get install -y --no-install-recommends \
           build-essential pkg-config meson ninja-build \
-          libfreetype-dev libharfbuzz-dev libfribidi-dev libfontconfig1-dev
+          libfreetype-dev libfribidi-dev libfontconfig1-dev
+
+    - name: Build HarfBuzz
+      shell: bash
+      run: |
+        set -euo pipefail
+        src="$RUNNER_TEMP/harfbuzz-src"
+        rm -rf "$src"
+        git clone --quiet --depth 1 --branch "${{ inputs.harfbuzz }}" https://github.com/harfbuzz/harfbuzz.git "$src"
+        meson setup "$src/build" "$src" --prefix=/opt/harfbuzz --libdir=lib --buildtype=release \
+          -Dglib=disabled -Dgobject=disabled -Dicu=disabled -Dgraphite2=disabled \
+          -Dcairo=disabled -Dchafa=disabled -Dintrospection=disabled -Ddocs=disabled \
+          -Dtests=disabled -Dutilities=disabled -Dfreetype=enabled
+        ninja -C "$src/build"
+        sudo ninja -C "$src/build" install
+        echo "built HarfBuzz ${{ inputs.harfbuzz }} into /opt/harfbuzz"
 
     - name: Build and install libass
       shell: bash
@@ -31,22 +54,25 @@ runs:
         src="$RUNNER_TEMP/libass-src"
         rm -rf "$src"
         git clone --quiet https://github.com/libass/libass.git "$src"
-        git -C "$src" checkout --quiet "${{ inputs.commit }}"
+        git -C "$src" checkout --quiet "${{ inputs.libass }}"
+        # Link against the HarfBuzz built above, not the system one.
+        export PKG_CONFIG_PATH=/opt/harfbuzz/lib/pkgconfig
+        pkg-config --modversion harfbuzz
         meson setup "$src/build" "$src" --prefix=/opt/libass --libdir=lib --buildtype=release \
           -Ddefault_library=shared -Dfontconfig=enabled
         ninja -C "$src/build"
         sudo ninja -C "$src/build" install
-        echo "LD_LIBRARY_PATH=/opt/libass/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
-        echo "built libass ${{ inputs.commit }} into /opt/libass"
+        echo "LD_LIBRARY_PATH=/opt/libass/lib:/opt/harfbuzz/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+        echo "built libass ${{ inputs.libass }} into /opt/libass"
 
-    - name: Prove which libass renders
+    - name: Prove which libraries render
       shell: bash
       run: |
         set -euo pipefail
         echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
-        ls -l /opt/libass/lib/libass.so*
+        ls -l /opt/libass/lib/libass.so* /opt/harfbuzz/lib/libharfbuzz.so*
 
-        # 1. ffmpeg must link libass dynamically, or nothing below can change what it draws.
+        # 1. ffmpeg must load the libass this job built, or nothing below changes what it draws.
         resolved=$(ldd "$(command -v ffmpeg)" | awk '/libass\.so/ {print $3}' | head -n 1)
         echo "ffmpeg resolves libass from: ${resolved:-<not linked>}"
         case "${resolved:-}" in
@@ -54,7 +80,15 @@ runs:
           *) echo "::error::ffmpeg is not loading the libass this job built (${resolved:-none}); the subtitle renderer would be the system copy"; exit 1 ;;
         esac
 
-        # 2. The library's own banner, from a real subtitles filter render, is the version that
+        # 2. That libass must load the HarfBuzz this job built. libass alone was not enough.
+        shaper=$(ldd /opt/libass/lib/libass.so.9 | awk '/libharfbuzz\.so/ {print $3}' | head -n 1)
+        echo "libass resolves HarfBuzz from: ${shaper:-<not linked>}"
+        case "${shaper:-}" in
+          /opt/harfbuzz/*) ;;
+          *) echo "::error::libass is linked against the system HarfBuzz (${shaper:-none}); the shaper would be the one that drops mark offsets"; exit 1 ;;
+        esac
+
+        # 3. The library's own banner, from a real subtitles filter render, is the version that
         #    draws. A build that succeeds while the system library loads is the silent failure this
         #    step exists to catch.
         printf '%s\n' \
@@ -71,6 +105,6 @@ runs:
           -frames:v 1 "$RUNNER_TEMP/libass-probe.png" 2>&1 | grep -m1 "libass source:" || true)
         echo "loaded: ${banner:-<no libass banner>}"
         case "$banner" in
-          *${{ inputs.commit }}*) ;;
-          *) echo "::error::the libass that rendered is not the commit this job built (${{ inputs.commit }}); refusing to treat the renderer as fixed"; exit 1 ;;
+          *${{ inputs.libass }}*) ;;
+          *) echo "::error::the libass that rendered is not the commit this job built (${{ inputs.libass }}); refusing to treat the renderer as fixed"; exit 1 ;;
         esac

@@ -202,10 +202,11 @@ jobs:
       # diacritic is drawn away from its base letter. Build a libass that does, put it ahead of
       # the system copy for the rest of this job, and prove that the library which loads at render
       # time is the one that was built. The step fails rather than leaving the system copy in place.
-      - name: Build libass with mark positioning
+      - name: Build libass and HarfBuzz with mark positioning
         uses: ./.github/actions/build-libass
         with:
-          commit: 21b5a54fceff49c126c201d4b51c6445287a5072
+          libass: 21b5a54fceff49c126c201d4b51c6445287a5072
+          harfbuzz: 15.1.0
 
       - name: Verify production video contracts
         run: |
@@ -357,10 +358,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core
           ffmpeg -version | head -n 1
 
-      - name: Build libass with mark positioning
+      - name: Build libass and HarfBuzz with mark positioning
         uses: ./.github/actions/build-libass
         with:
-          commit: 21b5a54fceff49c126c201d4b51c6445287a5072
+          libass: 21b5a54fceff49c126c201d4b51c6445287a5072
+          harfbuzz: 15.1.0
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prod=false
