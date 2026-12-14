@@ -14,9 +14,15 @@
  * adhkar entries, picking the shortest match chose a narration graded **ضعيف** for «أصبحنا وأصبح الملك لله».
  * A weak hadith narrated as a daily dhikr with a clean-looking source is worse than no video.
  *
- * So a match needs all three: the phrase is present in the row's text, the row's grade is sound, and the
- * row is short enough to be the dhikr rather than a chapter that quotes it. Anything else returns null,
- * and null means the entry stays refused and goes on the list for a human.
+ * So a match needs three things: the phrase is present, the row's grade is sound, and the phrase sits in
+ * the matn rather than in the chain of narrators or a passing mention. Anything else returns null, and
+ * null means the entry stays refused and goes on the list for a human.
+ *
+ * The third condition was first written as a length cap, and that was wrong: a hadith's text includes its
+ * isnad, so length separates short narrations from long ones, not the dhikr from a chapter. Measured, it
+ * refused Bukhari 843 - the canonical post-prayer tasbih - at 672 characters, and both «بسم الله الذي لا
+ * يضر» rows at 461 and 504. What actually distinguishes them is position: the phrase has to come after the
+ * point where the narration attributes the words to the Prophet.
  */
 
 const DIACRITICS = /[\u064B-\u0652\u0670\u0640]/g;
@@ -42,8 +48,27 @@ export function isSoundGrade(grade: string | null | undefined): boolean {
 
 export type CuratedCandidate = { id: string; textAr: string; gradeAr?: string | null };
 
-/** A dhikr is a sentence or two. A row four times this long is a chapter quoting it, not the dhikr. */
-const MAX_DHIKR_LENGTH = 400;
+/** Where a narration stops reporting its chain and starts reporting what was said. */
+const ATTRIBUTION_MARKERS = ["صلى الله عليه وسلم", "عن النبي", "عن رسول الله"] as const;
+
+/**
+ * The part of a hadith that reports the words, with the chain of narrators cut off in front of it.
+ *
+ * Everything before the last attribution marker is the isnad: "حدثنا فلان عن فلان عن أبي هريرة". The matn
+ * begins where the narration turns to the Prophet. If no marker is found the whole text is returned, so a
+ * hadith written without a chain is judged on all of it rather than silently refused.
+ */
+export function matnOf(text: string): string {
+  const bare = normalizeArabic(text);
+  let cut = -1;
+  for (const marker of ATTRIBUTION_MARKERS) {
+    const at = bare.lastIndexOf(normalizeArabic(marker));
+    if (at > cut) cut = at;
+  }
+  if (cut === -1) return bare;
+  const marker = ATTRIBUTION_MARKERS.map(normalizeArabic).find((candidate) => bare.slice(cut).startsWith(candidate)) ?? "";
+  return bare.slice(cut + marker.length).trim();
+}
 
 export type CuratedMatch =
   | { ok: true; id: string; why: string }
@@ -67,19 +92,20 @@ export function chooseCuratedMatch(phrase: string, candidates: readonly CuratedC
     };
   }
 
-  const short = sound.filter((candidate) => normalizeArabic(candidate.textAr).length <= MAX_DHIKR_LENGTH);
-  if (!short.length) {
+  // The phrase has to be in the words that were said, not in the chain that reports them.
+  const inMatn = sound.filter((candidate) => matnOf(candidate.textAr).includes(wanted));
+  if (!inMatn.length) {
     return {
       ok: false,
-      reasonAr: `أقرب الأحاديث التي تحتوي «${phrase}» فصل طويل يقتبس الذكر، وليس الذكر نفسه.`,
+      reasonAr: `الأحاديث التي تحتوي «${phrase}» تذكرها في السند أو عرضًا، لا في المتن.`,
       rejected: sound.length,
     };
   }
 
-  const best = short.reduce((a, b) => (normalizeArabic(a.textAr).length <= normalizeArabic(b.textAr).length ? a : b));
+  const best = inMatn.reduce((a, b) => (normalizeArabic(a.textAr).length <= normalizeArabic(b.textAr).length ? a : b));
   return {
     ok: true,
     id: best.id,
-    why: `أقصر حديث صحيح يحتوي العبارة (${normalizeArabic(best.textAr).length} حرفًا من أصل ${containing.length} مطابقة).`,
+    why: `حديث صحيح يذكر العبارة في المتن (${inMatn.length} مطابقة من أصل ${containing.length}).`,
   };
 }

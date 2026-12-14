@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chooseCuratedMatch, isSoundGrade, normalizeArabic } from "../../src/features/videos/services/curated-match";
+import { chooseCuratedMatch, isSoundGrade, matnOf, normalizeArabic } from "../../src/features/videos/services/curated-match";
 
 // The rule that decides which corpus row a curated dhikr points at. Every case below is a real row shape
 // from production, including the one that made the rule necessary: the shortest match for «أصبحنا وأصبح
@@ -31,10 +31,24 @@ const weak = chooseCuratedMatch("أصبحنا وأصبح الملك لله", [
 assert.equal(weak.ok, false);
 assert.match(weak.ok ? "" : weak.reasonAr, /غير سليمة/);
 
-// A sound but very long row is refused: it is a chapter, not the dhikr.
-const longOnly = chooseCuratedMatch(phrase, [{ id: "chapter", textAr: "x ".repeat(300) + phrase, gradeAr: "صحيح" }]);
-assert.equal(longOnly.ok, false);
-assert.match(longOnly.ok ? "" : longOnly.reasonAr, /فصل طويل/);
+// Length is no longer the test. The canonical post-prayer tasbih is 672 characters because its chain is
+// long, and it must be accepted; what is refused is a row that only mentions the phrase in its chain.
+const longMatn = chooseCuratedMatch(phrase, [
+  {
+    id: "bukhari-843-like",
+    textAr: "حدثنا محمد بن أبي بكر، قال حدثنا معتمر، عن عبيد الله، عن سمى، عن أبي صالح، عن أبي هريرة رضي الله عنه عن النبي صلى الله عليه وسلم قال " + phrase + " في يوم مائة مرة حطت خطاياه".padEnd(500, " "),
+    gradeAr: "صحيح — ضمن صحيح البخاري",
+  },
+]);
+assert.equal(longMatn.ok, true, "a long chain is not a reason to refuse the hadith");
+assert.match(matnOf("حدثنا فلان عن فلان عن أبي هريرة عن النبي صلى الله عليه وسلم «" + phrase + "»"), /سبحان الله وبحمده/);
+assert.ok(!matnOf("حدثنا فلان عن فلان عن أبي هريرة عن النبي صلى الله عليه وسلم «" + phrase + "»").includes("حدثنا"), "the chain is cut off");
+
+const chainOnly = chooseCuratedMatch(phrase, [
+  { id: "chain-mention", textAr: "حدثنا أحمد بن " + phrase + " عن أبيه عن النبي صلى الله عليه وسلم قال اتقوا النار", gradeAr: "صحيح" },
+]);
+assert.equal(chainOnly.ok, false, "a mention inside the chain is not the matn");
+assert.match(chainOnly.ok ? "" : chainOnly.reasonAr, /السند أو عرضًا/);
 
 // No candidate at all is its own answer, not a silent null.
 const none = chooseCuratedMatch("عبارة غير موجودة", [{ id: "a", textAr: "نص آخر", gradeAr: "صحيح" }]);
