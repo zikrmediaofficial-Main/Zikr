@@ -41,7 +41,9 @@ function switchValue(value: boolean | number | null): string {
   if (value === true) return "مفعّل";
   if (value === false) return "متوقف";
   if (typeof value === "number") return String(value);
-  return "غير مقروء";
+  // A row that is not there is not the same as a row that could not be read: the section reports unreadable
+  // when the read fails, so a null value here means the setting has never been written.
+  return "غير مضبوط";
 }
 
 export default async function AdminVideoControlCentrePage() {
@@ -98,10 +100,17 @@ export default async function AdminVideoControlCentrePage() {
             <p className="text-sm text-brand-cream/80">
               {snapshot.lead.value.minutes} دقيقة قبل وقت النشر، محسوبة من ثلاثة حدود لا من رقم محفوظ:
             </p>
-            <ul className="mt-3 space-y-1 text-xs text-brand-cream/60">
+            <ul className="mt-3 space-y-2 text-xs text-brand-cream/60">
               {snapshot.lead.value.terms.map((term) => (
-                <li key={term.key} dir="rtl">
-                  {term.labelAr}: {Math.round(term.minutes * 10) / 10} د — {term.source}
+                // The equation is isolated as left-to-right: inside an RTL paragraph "3.5 × 60 = 210" lays
+                // out as "210 = 60 × 3.5" and reads as nonsense, which is the kind of plausible-and-wrong a
+                // screen full of numbers has to avoid.
+                <li key={term.key} className="flex flex-wrap items-baseline gap-x-2">
+                  <span>{term.labelAr}:</span>
+                  <bdi dir="ltr" className="text-brand-cream/80">{snapshot.lead.state === "ok" ? snapshot.lead.value.equationsAr[term.key] : ""}</bdi>
+                  <span className="text-[11px] text-ink-faint">
+                    {term.key === "renders" && snapshot.lead.state === "ok" ? snapshot.lead.value.measuredAr : term.source}
+                  </span>
                 </li>
               ))}
             </ul>

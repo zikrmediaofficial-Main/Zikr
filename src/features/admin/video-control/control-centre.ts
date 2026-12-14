@@ -38,10 +38,22 @@ export type SwitchView = {
   sourceAr: string;
 };
 
+/** Each term as an equation with its units, so "3.5 × 60" cannot be read as one render of 210 seconds. */
+function termEquationAr(term: { key: "renders" | "repair" | "margin"; minutes: number }, terms: { rendersPerSlot: number; renderP90Seconds: number; repairDelayMinutes: number; marginMinutes: number }): string {
+  const p90 = Math.max(60, Math.round(terms.renderP90Seconds || 0));
+  if (term.key === "renders") {
+    return `${terms.rendersPerSlot} فيديو × ${p90} ثانية = ${Math.round(term.minutes * 10) / 10} دقيقة`;
+  }
+  if (term.key === "repair") {
+    return `انتظار ${Math.round(terms.repairDelayMinutes)} دقيقة + إعادة توليد ${p90} ثانية = ${Math.round(term.minutes * 10) / 10} دقيقة`;
+  }
+  return `${Math.round(terms.marginMinutes)} دقيقة هامش ثابت`;
+}
+
 export type ControlCentre = {
   switches: Section<SwitchView[]>;
   slots: Section<SlotView[]>;
-  lead: Section<PublishLead & { nextSlotAr: string; measuredAr: string }>;
+  lead: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string> }>;
   counts: Section<Array<{ labelAr: string; value: number; sourceAr: string }>>;
   schedulerNoteAr: string;
 };
@@ -223,11 +235,22 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
     slots.state === "ok"
       ? [...slots.value].filter((slot) => slot.enabled).sort((a, b) => a.minuteOfDay - b.minuteOfDay)[0]
       : undefined;
-  const leadSection: Section<PublishLead & { nextSlotAr: string; measuredAr: string }> = {
+  const leadSection: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string> }> = {
     state: "ok",
     value: {
       ...lead,
       measuredAr: leadSourceAr,
+      equationsAr: Object.fromEntries(
+        lead.terms.map((term) => [
+          term.key,
+          termEquationAr(term, {
+            rendersPerSlot: 1,
+            renderP90Seconds: p90Ms / 1000,
+            repairDelayMinutes: 0,
+            marginMinutes: Number.isFinite(marginMinutes) ? marginMinutes : 10,
+          }),
+        ]),
+      ),
       nextSlotAr: nextSlot
         ? `أقرب وقت: ${nextSlot.timeLabel} — يبدأ التوليد ${nextSlot.generationStartLabel}`
         : "لا يوجد وقت نشر مفعّل، فلا موعد يشتق منه",
