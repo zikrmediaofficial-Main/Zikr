@@ -132,7 +132,10 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       "video_automation_batch_size",
       "video_automation_repair_delay_minutes",
       "video_automation_render_p90_seconds",
-    ]),
+    ])
+      // Seven keys, and the bound says so: a settings read that could return the table is how a page view
+      // starts costing more every time someone adds a setting.
+      .limit(12),
     supabase
       .from("admin_setting_versions")
       .select("setting_key,created_at,reason")
