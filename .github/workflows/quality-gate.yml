@@ -266,14 +266,20 @@ jobs:
       - name: "Resource gate: unbounded reads, poll floor, write loops"
         shell: bash
         env:
-          RESOURCE_GATE_BASE: origin/${{ github.base_ref || 'main' }}
+          # On a push to main the checkout has already moved origin/main to the pushed commit, so
+          # that base reads an empty diff and reports it as "no finding". github.event.before is the
+          # commit the push replaced, which is what this gate means to read.
+          RESOURCE_GATE_BASE: ${{ github.event_name == 'push' && github.event.before || format('origin/{0}', github.base_ref || 'main') }}
         run: node scripts/resource-gate.mjs code
         timeout-minutes: 3
 
       - name: "Resource gate: dependency weight from the npm registry"
         shell: bash
         env:
-          RESOURCE_GATE_BASE: origin/${{ github.base_ref || 'main' }}
+          # On a push to main the checkout has already moved origin/main to the pushed commit, so
+          # that base reads an empty diff and reports it as "no finding". github.event.before is the
+          # commit the push replaced, which is what this gate means to read.
+          RESOURCE_GATE_BASE: ${{ github.event_name == 'push' && github.event.before || format('origin/{0}', github.base_ref || 'main') }}
         run: node scripts/resource-gate.mjs deps
         timeout-minutes: 3
 
