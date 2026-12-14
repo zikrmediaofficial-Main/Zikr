@@ -468,6 +468,12 @@ type HadithRow = {
   hadith_number: string | null;
   text_ar: string;
   grade_ar: string | null;
+  /**
+   * A human label ("صحيح مسلم — hadith-api (عن sunnah.com)") in every one of the 36,370 published rows,
+   * never a path. It is safe to show and unsafe to build a URL from: https://sunnah.com/<ref> resolves to
+   * nothing, and on a site whose promise is that the hadith are sourced, a citation that does not resolve
+   * is worse than no citation. Build links from book_id and hadith_number instead.
+   */
   ref: string | null;
 };
 
