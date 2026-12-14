@@ -238,6 +238,11 @@ jobs:
           # the service key the admin REST helper throws during the build and the page
           # freezes an empty block, which is how /videos shipped with zero cards.
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # /tiyar and /en/tiyar render only when this is set at build time. The repository
+          # variable existed and no workflow line read it, so every build since the feed merged
+          # ran the page with the flag off and it answered 200 with an empty document carrying
+          # NEXT_HTTP_ERROR_FALLBACK;404 on both locales.
+          NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
         run: |
           rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
           printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
