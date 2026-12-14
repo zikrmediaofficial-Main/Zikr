@@ -18,8 +18,11 @@ for (const [family, file] of Object.entries(CAPTION_FONT_FILES)) {
   );
 }
 
-assert.equal(captionFontFileFor("Amiri"), "Amiri-Regular.ttf");
 assert.equal(captionFontFileFor("Noto Naskh Arabic"), "NotoNaskhArabic-Regular.ttf");
+// The Quran face, vendored 2026-12-14 with its OFL licence beside it: Amiri seats its marks on
+// the letters where Noto Naskh leaves them in a row above (see caption-mark-attachment).
+assert.equal(captionFontFileFor("Amiri"), "Amiri-Regular.ttf");
+assert.ok(statSync(path.join(fontDir, "Amiri-OFL.txt")).size > 1000, "the Amiri licence ships beside the file");
 assert.equal(captionFontFileFor("Noto Sans Arabic"), "NotoSansArabic-Regular.ttf");
 // Scheherazade New is no longer offered: on 2026-12-13 the vendored file was proved to draw
 // notdef boxes for the whole of 2:255 through libass while Noto Naskh drew it correctly. The

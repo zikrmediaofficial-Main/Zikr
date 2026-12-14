@@ -19,6 +19,11 @@ on:
         required: false
         default: ""
         type: string
+      backfill:
+        description: "Record these already-applied files in schema_migrations without running them (space separated). Marked as backfilled."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -88,7 +93,22 @@ jobs:
           for file in $files; do
             echo "applying $file"
             test -f "$file" || { echo "migration file missing: $file"; exit 1; }
-            jq -Rs '{query: ("begin;\n" + . + "\ncommit;")}' "$file" > /tmp/body.json
+            # The record commits with the change or not at all. On 2026-12-14 this table had
+            # 546 rows and not one for any 20261216 migration - including files this workflow
+            # had applied and proved - because the SQL was applied without ever writing here.
+            # A table named schema_migrations that does not record what ran is worse than no
+            # table: the next tool to read it re-runs everything it thinks is outstanding.
+            #
+            # The row goes in first, so a file that carries its own begin/commit still commits
+            # the record with the work it did; a file that fails rolls both back.
+            version=$(basename "$file" | sed -E 's/^([0-9]+)_.*/\1/')
+            name=$(basename "$file" .sql | sed -E 's/^[0-9]+_//' | sed "s/'/''/g")
+            { printf 'begin;\n'
+              printf "insert into supabase_migrations.schema_migrations (version, name) values ('%s', '%s') on conflict (version) do nothing;\n" "$version" "$name"
+              cat "$file"
+              printf '\ncommit;\n'
+            } > /tmp/body.sql
+            jq -Rs '{query: .}' /tmp/body.sql > /tmp/body.json
             code=$(curl -s --max-time 600 -o /tmp/result.json -w '%{http_code}' \
               -X POST \
               -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
@@ -103,6 +123,33 @@ jobs:
             fi
           done
           echo "migrations applied inside one transaction each"
+
+      # A row reconstructed after the fact has to be distinguishable from one written when the
+      # file ran, or the table trades one false record for another. Backfilled rows carry the
+      # date in the name and are inserted only, never applied.
+      - name: Backfill rows for migrations already applied
+        if: ${{ inputs.backfill != '' }}
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          ask() {
+            jq -Rs '{query: .}' <<<"$1" > /tmp/q.json
+            curl -s --max-time 120 -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/q.json
+            echo
+          }
+          for file in ${{ inputs.backfill }}; do
+            test -f "$file" || { echo "backfill file missing: $file"; exit 1; }
+            version=$(basename "$file" | sed -E 's/^([0-9]+)_.*/\1/')
+            name=$(basename "$file" .sql | sed -E 's/^[0-9]+_//' | sed "s/'/''/g")
+            echo "backfilling $version ($file)"
+            ask "insert into supabase_migrations.schema_migrations (version, name) values ('$version', '$name [backfilled $(date -u +%Y-%m-%d)]') on conflict (version) do nothing returning version, name"
+          done
 
       - name: Assert the corpus landed
         shell: bash

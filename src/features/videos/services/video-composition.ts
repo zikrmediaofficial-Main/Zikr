@@ -42,7 +42,7 @@ export type VideoCompositionProfile = CompositionPreset & {
   bodyFontSize: number;
   cameraPath: VideoCameraPath;
   zoomIncrement: number;
-  fontFamily: "Amiri" | "Noto Naskh Arabic" | "Noto Sans Arabic";
+  fontFamily: "Noto Naskh Arabic" | "Noto Sans Arabic" | "Amiri";
   captionStyle: "classic" | "minimal" | "boxed";
   sourceCardStyle: "standard" | "compact";
 };
@@ -500,17 +500,19 @@ export function resolveVideoComposition(input: {
           : 0.00012 + stableIndex(`${input.seed}:zoom`, 5) * 0.000022;
   const fontPreset = template.fontPreset ?? "auto";
   // Quran captions carry Uthmani orthography: alef wasla, small high marks, waqf
-  // signs. This used to default to Scheherazade New on the belief that Noto Naskh
-  // lacked those marks. On 2026-12-13 the vendored Scheherazade file was proved to
-  // draw notdef boxes for the whole of 2:255 through libass, while the vendored Noto
-  // Naskh drew the same verse with its alef wasla and small high marks intact. So the
-  // default is Naskh, the broken file is gone, and the family is no longer chosen by a
-  // comment: scripts/tests/caption-font-renders.test.mjs renders one frame per family
-  // and fails if the ink is boxes. An explicit sans request still wins, and kids keep sans.
-  // Quran captions are set in Amiri. On 2026-12-14 the Noto Naskh face this used to name was measured
-  // drawing the harakat on their own advances under libass - letters shaped and bare, marks in a row a
-  // line above them - and one render reached YouTube that way. Amiri attaches the marks, which is the
-  // property that matters on a verse; the look is secondary to it.
+  // signs. The family has been chosen twice by a defect. Scheherazade New drew notdef
+  // boxes through libass for the whole of 2:255, so on 2026-12-13 the Quran path was
+  // switched to Noto Naskh Arabic; on 2026-12-14 a verse published with every diacritic
+  // detached from its letter, and the cause was Naskh's own mark design meeting this
+  // renderer. HarfBuzz hands libass the offsets that seat each mark on its base, and this
+  // libass does not apply them: the mark stays at the height the font draws it for
+  // unpositioned fallback. Noto Naskh draws its marks high, so the loss is a detached row
+  // across the whole line. Amiri draws them at the letter, so the same loss costs a small
+  // horizontal shift and the marks stay on their letters. So the Quran path asks for
+  // Amiri, and the face is not chosen by a comment: the render probe measures the marks'
+  // positions against a verified frame before the encode starts
+  // (caption-mark-attachment.ts), and the poster probe still refuses notdef boxes.
+  // An explicit sans request still wins, and kids keep sans.
   const fontFamily =
     fontPreset === "uthmani" || (fontPreset === "auto" && preset.key === "quran" && input.audience !== "kids")
       ? "Amiri"

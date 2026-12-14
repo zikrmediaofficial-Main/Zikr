@@ -109,9 +109,9 @@ assert.deepEqual(
 );
 
 // The retry route keeps the status string the admin list and the delete route filter on.
-const retryRoute = readFileSync("src/features/videos/services/video-automation.ts", "utf8");
+const retryPath = readFileSync("src/features/videos/services/video-automation.ts", "utf8");
 assert.match(
-  retryRoute,
+  retryPath,
   /invalidateApprovalForReplacedMaster\(\{[\s\S]{0,400}approvalStatus: 'awaiting_human_review'/,
   "the retry path records the invalidation and still lands on awaiting_human_review",
 );

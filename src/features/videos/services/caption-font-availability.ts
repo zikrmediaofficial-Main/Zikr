@@ -13,12 +13,11 @@ import path from "node:path";
  * that asks for one the directory does not have fails instead of falling back.
  */
 export const CAPTION_FONT_FILES = {
-  // Amiri is the Quran caption face. It was chosen on 2026-12-14 after Noto Naskh Arabic was measured
-  // laying combining marks out on their own advances under libass: the letters shaped, the harakat in a
-  // detached row above them. Amiri attaches them, and it is a face drawn for Arabic scripture.
-  "Amiri": "Amiri-Regular.ttf",
   "Noto Naskh Arabic": "NotoNaskhArabic-Regular.ttf",
   "Noto Sans Arabic": "NotoSansArabic-Regular.ttf",
+  // The Quran face. Amiri designs its diacritics at the height of the letters they belong to,
+  // which is what keeps them on their letters through this renderer; see caption-mark-attachment.
+  Amiri: "Amiri-Regular.ttf",
 } as const;
 
 export type CaptionFontFamily = keyof typeof CAPTION_FONT_FILES;
