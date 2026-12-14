@@ -59,6 +59,7 @@ import {
   buildVideoRequestClaimFilter,
   buildVideoSocialQueueRecoveryClaimFilter,
   buildVideoSocialQueueRecoveryLeaseFilter,
+  resolveClaimedLeaseVideoUrl,
 } from "../../src/features/videos/services/video-queue-claim";
 import { chooseCoverageFirstAyah, countFilmsBySurah, rankSurahsByCoverage } from "../../src/features/videos/services/quran-coverage";
 import { mergePublishedCatalogRefresh } from "../../src/features/videos/services/video-publish-approval";
@@ -1303,8 +1304,12 @@ function isContentHashConflict(error: unknown): boolean {
 }
 
 class VideoRequestLeaseLostError extends Error {
-  constructor(requestId: string) {
-    super(`Video request ${requestId} no longer owns the processing lease.`);
+  constructor(requestId: string, detail?: string) {
+    super(
+      detail
+        ? `Video request ${requestId} lost the compare-and-set. ${detail}`
+        : `Video request ${requestId} no longer owns the processing lease.`,
+    );
     this.name = "VideoRequestLeaseLostError";
   }
 }
@@ -4846,12 +4851,12 @@ export function isTransientClaimError(error: unknown): boolean {
 async function claimVideoRequestRow(
   claimFilter: string,
   nextUpdatedAt: string,
-): Promise<Array<{ id: string; updated_at: string | null }> | undefined> {
+): Promise<Array<{ id: string; updated_at: string | null; video_url: string | null }> | undefined> {
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= CLAIM_ATTEMPTS; attempt += 1) {
     try {
-      return await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
-        `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at`,
+      return await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null; video_url: string | null }>>(
+        `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at,video_url`,
         {
           method: "PATCH",
           headers: { Prefer: "return=representation" },
@@ -4880,6 +4885,38 @@ async function claimVideoRequestRow(
   // summary, and the throw stops the batch so it cannot keep claiming rows it may not be able to hold.
   console.log(`::error::[template-video] Queue claim failed after ${CLAIM_ATTEMPTS} attempt(s): ${lastError instanceof Error ? lastError.message.slice(0, 400) : String(lastError)}`);
   throw new Error(`Video queue claim failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+}
+
+/**
+ * Read the row back after a lost compare-and-set and describe the difference, so
+ * the log names what it actually compared instead of guessing who owns the lease.
+ */
+async function describeVideoRequestLeaseMismatch(
+  requestId: string,
+  expected: {
+    updatedAt: string;
+    videoUrl: string | null;
+    patchKeys: string[];
+    writeStartedAt: number;
+    lastRenewalAt: number | null;
+  },
+): Promise<string> {
+  let observed = "row unreadable";
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ status: string | null; updated_at: string | null; video_url: string | null }>>(
+      `/rest/v1/video_generation_requests?id=eq.${encodeURIComponent(requestId)}&select=status,updated_at,video_url&limit=1`,
+    );
+    const row = rows?.[0];
+    observed = row
+      ? `row now status=${row.status ?? "null"}, updated_at=${row.updated_at ?? "null"}, video_url=${row.video_url ?? "null"}`
+      : "row is missing";
+  } catch (error) {
+    observed = `row unreadable: ${error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200)}`;
+  }
+  const renewal = expected.lastRenewalAt === null
+    ? "no heartbeat renewal preceded this write"
+    : `last heartbeat renewal ${Math.max(0, expected.writeStartedAt - expected.lastRenewalAt)} ms before this write`;
+  return `expected updated_at=${expected.updatedAt}, video_url=${expected.videoUrl ?? "null"}, patch=[${expected.patchKeys.join(",") || "empty"}]; ${observed}; ${renewal}`;
 }
 
 export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?: number) {
@@ -5019,10 +5056,22 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     const attemptStartedAt = Date.now();
     const stageTimer = createStageTimer();
     let leaseUpdatedAt = claimUpdatedAt;
-    let leaseVideoUrl: string | null = null;
+    // Start the fence from the URL the claim left on the row. A re-render keeps the
+    // video_url its previous attempt wrote, so starting from null made the fence
+    // demand a NULL the row never had and every post-render write missed.
+    let leaseVideoUrl: string | null = resolveClaimedLeaseVideoUrl(claimed[0].video_url);
+    if (claimed[0].video_url && !leaseVideoUrl) {
+      console.warn(
+        `[template-video] Claimed request ${request.id} holds a video_url the lease fence cannot pin (${claimed[0].video_url.slice(0, 120)}); its post-render writes will report a lost compare-and-set rather than overwrite it.`,
+      );
+    }
+    let lastHeartbeatRenewalAt: number | null = null;
     const patchProcessingRequestWithLease = createSerializedLeaseMutation(async (patch: Record<string, unknown>) => {
       const leaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, leaseUpdatedAt, leaseVideoUrl);
       if (!leaseFilter) throw new VideoRequestLeaseLostError(request.id);
+      const expectedUpdatedAt = leaseUpdatedAt;
+      const expectedVideoUrl = leaseVideoUrl;
+      const writeStartedAt = Date.now();
       const rows = await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
         `/rest/v1/video_generation_requests?${leaseFilter}&select=id,updated_at`,
         {
@@ -5032,7 +5081,18 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
         },
       );
       const row = rows?.[0];
-      if (!row?.id) throw new VideoRequestLeaseLostError(request.id);
+      if (!row?.id) {
+        throw new VideoRequestLeaseLostError(
+          request.id,
+          await describeVideoRequestLeaseMismatch(request.id, {
+            updatedAt: expectedUpdatedAt,
+            videoUrl: expectedVideoUrl,
+            patchKeys: Object.keys(patch),
+            writeStartedAt,
+            lastRenewalAt: lastHeartbeatRenewalAt,
+          }),
+        );
+      }
       const nextLeaseAt = row.updated_at?.trim();
       if (!nextLeaseAt) {
         throw new Error(`Lease update for video request ${request.id} did not return an updated_at value.`);
@@ -5050,7 +5110,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
         withVideoRequestLeaseHeartbeat(
           {
             intervalMs: getVideoRequestLeaseHeartbeatIntervalMs(engineConfig().staleAfterMinutes),
-            renew: () => patchProcessingRequestWithLease({}),
+            renew: () => {
+              lastHeartbeatRenewalAt = Date.now();
+              return patchProcessingRequestWithLease({});
+            },
             onRenewalError: (error) => console.warn(
               `[template-video] Processing lease heartbeat failed for ${request.id}; ownership is uncertain and active work is aborting:`,
               error,
@@ -5398,7 +5461,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     } catch (error) {
       if (error instanceof VideoRequestLeaseLostError) {
         skipped += 1;
-        console.warn(`[template-video] Abandoned stale worker for ${request.id}; another worker owns the current queue lease.`);
+        console.warn(`[template-video] Abandoned stale worker for ${request.id}; ${error.message}`);
         continue;
       }
       const message = error instanceof Error ? error.message : String(error);
