@@ -102,6 +102,12 @@ jobs:
     if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # The rollback reads the last-good-deployment artifact, which needs actions: read, and the
+    # record step below uploads one. Everything else in this job talks to Cloudflare with its
+    # own token, so nothing here needs write access to the repository.
+    permissions:
+      contents: read
+      actions: read
     # No job-level env: a secret at this level reaches every step in the job, including the
     # ones that never make a request. ZIKR_CI_SMOKE_TOKEN is set on the steps that do.
     steps:
@@ -150,6 +156,11 @@ jobs:
           # the service key the admin REST helper throws during the build and the page
           # freezes an empty block, which is how /videos shipped with zero cards.
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # Inlined into the bundle by next.config.ts, so /api/health answers with the commit
+          # this build was made from rather than with a secret written after the deploy. On
+          # 2026-12-14 the secret route left /api/health reporting 54ed6db3 for as long as a
+          # newer build served, which made it useless as a check on what is live.
+          ZIKR_COMMIT_SHA: ${{ github.sha }}
         run: pnpm cf:build
 
       # The build now holds the service-role key, so prove it is in nothing the browser
@@ -237,6 +248,8 @@ jobs:
           # ran the page with the flag off and it answered 200 with an empty document carrying
           # NEXT_HTTP_ERROR_FALLBACK;404 on both locales.
           NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
+          # Same inlining as the admin build above: the commit travels with the code.
+          ZIKR_COMMIT_SHA: ${{ github.sha }}
         run: |
           rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
           printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
@@ -761,30 +774,19 @@ jobs:
       # deploy step exited zero without uploading anything (the OpenNext wrapper turned
       # --message into a positional entry point, and tee hid the exit code), so the site
       # served a build from the previous evening while the run reported a successful
-      # deploy. The commit is stamped onto the Worker and then read back from the
-      # Worker's own health route; a mismatch fails the job.
+      # deploy. The commit is read back from the Worker's own health route; a mismatch
+      # fails the job.
+      #
+      # It used to be stamped onto the Worker as a secret first, and that stamp is what broke
+      # the rollback: writing a secret creates a version, so "the previous version" became the
+      # same build without the stamp, and a rollback to it left the failed code live while
+      # reporting success. The commit is now inlined by next.config.ts at build time, so this
+      # step only reads - nothing here changes the Worker it is checking.
       - name: Assert the public worker serves this commit
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "Cloudflare secrets are not set; nothing was deployed to assert."
-            exit 0
-          fi
-          jq -n --arg v "$GITHUB_SHA" '{name:"ZIKR_COMMIT_SHA",text:$v,type:"secret_text"}' > /tmp/commit-secret.json
-          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data @/tmp/commit-secret.json > /tmp/commit-secret-response.json
-          rm -f /tmp/commit-secret.json
-          if ! jq -e '.success == true' /tmp/commit-secret-response.json > /dev/null; then
-            echo "::error::The worker did not accept the commit stamp."
-            jq -r '.errors[]?.message' /tmp/commit-secret-response.json
-            exit 1
-          fi
           # A quota page is not evidence about which commit is deployed. When the account is
           # over its daily Worker allowance, Cloudflare answers with error 1027: HTTP 429 and an
           # HTML page, before the Worker runs. On 2026-12-12 that failed three deploys (#264,
@@ -1087,17 +1089,40 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Both Workers or neither. The admin Worker serves /admin from a build whose client
           # chunks live in the public Worker's asset set, so rolling back one and leaving the
           # other leaves the panel asking for chunk hashes nobody serves: on 2026-12-11 that
           # turned a failed deploy into a panel that could not open (ChunkLoadError, then the
-          # global error boundary). They deploy together, so they roll back together, and this
-          # step fails loudly if the second one does not go.
-          echo "Post-deploy guard or contrast net failed; rolling both Workers back to the previous version."
-          npx wrangler rollback --name zikr --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"
-          if ! npx wrangler rollback --name zikr-admin --yes --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"; then
-            echo "::error::The public Worker rolled back but the admin Worker did not, so /admin serves a build whose assets the public Worker no longer has. Redeploy both from the last good commit before anything else."
+          # global error boundary). They deploy together, so they roll back together.
+          #
+          # And they roll back to a named target. `wrangler rollback` picks "the previous
+          # version", which is regularly the same build: on 2026-12-14 the run uploaded
+          # ba8ed916 at 16:28:03, the commit stamp wrote a secret at 16:29:08 and created
+          # 34b5c68c from the same code, and the rollback at 16:36:10 restored ba8ed916 - a
+          # version that same run had created thirteen minutes earlier. The step went green and
+          # the failed build stayed live. scripts/last-good-deployment.mjs deploys the version
+          # recorded by the last run that passed its gates, reads the deployments back, and
+          # fails when the live version is not the one it asked for.
+          set -euo pipefail
+          echo "Post-deploy guard or contrast net failed; rolling both Workers back to the last deployment that passed its gates."
+          mkdir -p /tmp/last-good
+          row=$(gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?name=last-good-deployment&per_page=1" \
+            --jq '.artifacts[0] | "\(.id) \(.created_at)"' 2>/dev/null || true)
+          id=${row%% *}
+          if [ -n "$id" ] && [ "$id" != "$row" ] \
+            && gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/last-good/record.zip 2>/dev/null \
+            && unzip -o -q /tmp/last-good/record.zip -d /tmp/last-good 2>/dev/null \
+            && [ -s /tmp/last-good/last-good-deployment.json ]; then
+            echo "Rolling back to the deployment recorded by artifact $id."
+          else
+            echo "::warning::No last-good-deployment artifact could be read, so the target is the newest deployment of each Worker that is not the version it is serving."
+          fi
+          if ! node scripts/last-good-deployment.mjs rollback \
+            --record /tmp/last-good/last-good-deployment.json \
+            --message "auto-rollback: post-deploy check failed on ${GITHUB_SHA:0:8}"; then
+            echo "::error::The rollback did not land on a different build, so the failed deploy may still be live. Redeploy both Workers from the last good commit before anything else."
             exit 1
           fi
           sleep 15
@@ -1180,6 +1205,37 @@ jobs:
           if ! node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format table --fail-on critical; then
             echo "::warning::A free-tier metric is critical on this release; the blocking guard is in release-finalization.yml."
           fi
+
+      # What a rollback needs, written down while everything is green.
+      #
+      # The artifact records the deployment both Workers are serving at the end of a run that
+      # passed every gate: deployment id, version id and commit. A later run that fails reads the
+      # newest one and deploys those version ids, which is the only way to be sure a rollback
+      # lands on a different build than the one that just failed.
+      - name: Record the last good deployment
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node scripts/last-good-deployment.mjs record --out /tmp/last-good-deployment.json
+          {
+            echo ""
+            echo "**Last good deployment** — both Workers, recorded from the deployments API after every gate passed:"
+            echo ""
+            echo '```json'
+            cat /tmp/last-good-deployment.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the last good deployment
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: last-good-deployment
+          path: /tmp/last-good-deployment.json
+          retention-days: 90
 
       - name: Upload build output
         if: success()
