@@ -86,6 +86,8 @@ import { assertCaptionFontAvailable } from "../../src/features/videos/services/c
 import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
 import { PNG } from "pngjs";
 import { assertCaptionRendersArabic, assertEndCardHasText, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
+import { assertCaptionMarksAttached } from "../../src/features/videos/services/caption-mark-attachment";
+import { captionMarkReferenceFor } from "../../src/features/videos/services/caption-mark-reference";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -3182,6 +3184,25 @@ const assPath = temp + "/captions.ass";
         },
       });
       assertCaptionRendersArabic(probe, probeFontDir);
+      // Boxes are not the only way Arabic can reach the frame wrong. On 2026-12-14 a Quran
+      // verse published with every diacritic detached from its letter, and every check above
+      // was green: the glyphs were real, the family was vendored, the file was on disk. This
+      // reads where the marks sit against a frame that was looked at, and refuses the render
+      // when they are not on their letters. A family nobody has verified is refused too,
+      // rather than drawn unmeasured.
+      const markReference = captionMarkReferenceFor(composition.fontFamily);
+      if (markReference) {
+        assertCaptionMarksAttached({ width, height, gray: probe.gray }, markReference, composition.fontFamily);
+      } else if (request.category === "quran" && composition.fontFamily !== "Noto Sans Arabic") {
+        // Every other category keeps the face it has always drawn with. The Quran path is the
+        // one that must have been looked at: a face nobody verified is refused rather than
+        // drawn unmeasured.
+        throw new Error(
+          "caption marks: no verified mark layout for \"" + composition.fontFamily + "\" on the Quran " +
+            "path. Render the probe verse in it, look at the frame, and add the layout to " +
+            "caption-mark-reference.ts before it draws a verse.",
+        );
+      }
     }
 
     const fadeOutStart = Math.max(0, duration - 0.8);

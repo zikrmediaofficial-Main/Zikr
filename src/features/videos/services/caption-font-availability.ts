@@ -15,6 +15,9 @@ import path from "node:path";
 export const CAPTION_FONT_FILES = {
   "Noto Naskh Arabic": "NotoNaskhArabic-Regular.ttf",
   "Noto Sans Arabic": "NotoSansArabic-Regular.ttf",
+  // The Quran face. Amiri designs its diacritics at the height of the letters they belong to,
+  // which is what keeps them on their letters through this renderer; see caption-mark-attachment.
+  Amiri: "Amiri-Regular.ttf",
 } as const;
 
 export type CaptionFontFamily = keyof typeof CAPTION_FONT_FILES;
