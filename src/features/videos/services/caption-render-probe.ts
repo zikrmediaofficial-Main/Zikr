@@ -53,6 +53,44 @@ export function buildProbeAss(assSource: string, text: string = PROBE_ARABIC_TEX
   return { ass: head + events, style };
 }
 
+/**
+ * A canonical ASS for the mark probe: one verse, the face under test, nothing else.
+ *
+ * The mark check compares a rendered verse against a reference frame, so the frame it renders has to
+ * be the frame the reference was read from: the same style block, the same size, the same position.
+ * Using the request's own composition instead made the comparison depend on that request's caption
+ * style - a boxed caption merges its background with the letter bodies and moves the band the marks
+ * are measured against - and the first real render after the shaping fix failed a correct frame for
+ * exactly that reason. What varies here is the face, which is what the check is about.
+ */
+export function buildCanonicalMarkProbeAss(options: {
+  family: string;
+  size: number;
+  text: string;
+  width: number;
+  height: number;
+}): string {
+  const { family, size, text, width, height } = options;
+  return [
+    "[Script Info]",
+    "ScriptType: v4.00+",
+    "PlayResX: " + width,
+    "PlayResY: " + height,
+    "WrapStyle: 2",
+    "ScaledBorderAndShadow: yes",
+    "",
+    "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    "Style: Verse," + family + "," + size + ",&H00FFFFFF,&H00000000,&H00101513,&H9A07110E,0,0,0,0,100,100,0,0,1,3,2,5,100,100,190,1",
+    "",
+    "[Events]",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    "Dialogue: 1,0:00:00.00,0:00:10.00,Verse,,0,0,0,,{\\fad(0,0)\\an5\\pos(" +
+      Math.round(width / 2) + "," + Math.round(height * 0.515) + ")}" + text,
+    "",
+  ].join("\n");
+}
+
 export type ProbeRun = (args: {
   assPath: string;
   fontDir: string;
