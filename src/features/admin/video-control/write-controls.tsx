@@ -134,7 +134,10 @@ export function WriteControls({ switches }: { switches: SwitchItem[] }) {
                   disabled={state.kind === "busy"}
                   className="mt-3 rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-bold text-brand-gold disabled:opacity-50"
                 >
-                  {item.value === true ? "اقفله" : "افتحه"}
+                  {/* The label is derived from the state it acts on and names that switch: a button that
+                      reads the same on an open and a closed switch is the control not reflecting what it
+                      controls, which is the defect this whole night has been about. */}
+                  {item.value === true ? "اقفل " + item.labelAr : "افتح " + item.labelAr}
                 </button>
                 {state.kind !== "idle" ? <p className={"mt-2 text-xs leading-6 " + tone(state)}>{state.text}</p> : null}
               </div>
