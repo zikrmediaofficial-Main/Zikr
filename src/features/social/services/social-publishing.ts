@@ -390,7 +390,7 @@ export async function approveManualEpisodeQueueItems(
   return approved;
 }
 
-async function getApprovedVideoQueueItemIds(
+export async function getApprovedVideoQueueItemIds(
   items: readonly SocialPublishQueueItem[],
 ): Promise<Set<string>> {
   const videoItems = items.filter((item) => isVideoContentType(item.content_type) && item.metadata?.sourceMediaMissing !== true);
