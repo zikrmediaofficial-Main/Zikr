@@ -73,8 +73,26 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
         <h2 className="text-lg font-bold text-brand-cream/85">لماذا لم يُنشر، أو لماذا يُنشر</h2>
         <div className={`rounded-2xl border p-5 ${review.className}`}>
           <p className="text-sm font-bold">{review.label}</p>
-          {detail.sourceReview.state !== "clear" ? (
-            <p className="mt-2 text-sm leading-7">{detail.sourceReview.reasonAr}</p>
+          {detail.sourceReview.state === "blocked" ? (
+            <>
+              <p className="mt-2 text-sm leading-7">
+                بيانات هذا الصف تقول إن مصدره لم يُراجع بعد، فقاعدة النشر في قاعدة البيانات ترفض ترقيته.
+                تُرفع المراجعة بتعيين source_verification_status إلى verified مع اسم من راجع وتاريخه.
+              </p>
+              <p className="mt-3 break-words rounded-xl bg-black/25 p-3 text-[11px] leading-6 text-brand-cream/60" dir="ltr">
+                {detail.sourceReview.reasonAr}
+              </p>
+            </>
+          ) : detail.sourceReview.state === "unknown" ? (
+            <>
+              <p className="mt-2 text-sm leading-7">
+                تعذر سؤال قاعدة البيانات عن حالة المراجعة، فهذه الحالة غير معروفة وليست نظيفة. أعد المحاولة،
+                ولا تعتبر الصف جاهزًا للنشر حتى تُقرأ حالته.
+              </p>
+              <p className="mt-3 break-words rounded-xl bg-black/25 p-3 text-[11px] leading-6 text-brand-cream/60" dir="ltr">
+                {detail.sourceReview.reasonAr}
+              </p>
+            </>
           ) : (
             <p className="mt-2 text-sm leading-7">لا شيء في بيانات هذا الصف يمنع النشر.</p>
           )}
@@ -88,11 +106,9 @@ export default async function AdminVideoDetailPage({ params }: { params: Promise
                 : "لا يوجد سبب مسجّل"}
           </p>
           <p className="mt-2 text-sm leading-7 text-brand-cream/80">{detail.failureTextAr}</p>
-          {detail.failure.state === "record" ? (
-            <p className="mt-2 text-xs text-ink-faint">
-              الموضع: {detail.failure.record.origin === "source_content" ? "النص المصدر" : detail.failure.record.origin === "machinery" ? "الآلة" : "غير معروف"}
-              {detail.failure.record.atSeconds != null ? ` · عند ${detail.failure.record.atSeconds} ثانية` : ""}
-              {detail.failure.record.attempt != null ? ` · المحاولة ${detail.failure.record.attempt}` : ""}
+          {detail.failure.state === "record" && detail.failure.record.workerRunId ? (
+            <p className="mt-2 text-[11px] text-ink-faint" dir="ltr">
+              run {detail.failure.record.workerRunId}
             </p>
           ) : null}
         </div>
