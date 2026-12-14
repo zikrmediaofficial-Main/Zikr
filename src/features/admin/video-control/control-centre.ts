@@ -113,7 +113,10 @@ function switchFromSetting(
 export async function loadControlCentre(now = new Date()): Promise<ControlCentre> {
   const supabase = createAdminClient();
 
-  const [settingsRead, versionsRead, slotsRead, skipsRead, queueRead, publishedRead] = await Promise.all([
+  // Four reads, which is the ceiling a page view is allowed. The slots carry their own queue rows and their
+  // own skips through the foreign keys, so the per-slot detail costs nothing extra; the queue is read once
+  // for the counts and the p90.
+  const [settingsRead, versionsRead, slotsRead, queueRead] = await Promise.all([
     supabase.from("admin_settings").select("key,value").in("key", [
       "video_automation_enabled",
       "video_automation_auto_publish",
@@ -127,15 +130,17 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       .limit(50),
     supabase
       .from("video_publish_slots")
-      .select("id,minute_of_day,days_of_week,platforms,enabled")
-      .order("minute_of_day", { ascending: true }),
+      .select("id,minute_of_day,days_of_week,platforms,enabled,video_generation_requests(status,video_url),video_branch_skips(branch,reason_ar,created_at)")
+      .order("minute_of_day", { ascending: true })
+      // A schedule is a handful of times, not a table that grows: the bound is the shape of the thing.
+      .limit(48),
     supabase
-      .from("video_branch_skips")
-      .select("branch,reason_ar,created_at,publish_slot_id")
+      .from("video_generation_requests")
+      .select("status,video_url,publish_slot_id,render_duration_ms")
+      // The counts and the p90 are read from the recent queue rather than the whole history: a page that
+      // scanned every request ever made would get slower every day and say the same thing.
       .order("created_at", { ascending: false })
-      .limit(20),
-    supabase.from("video_generation_requests").select("status,video_url,publish_slot_id,render_duration_ms"),
-    supabase.from("videos").select("id,published,created_at").eq("published", true).order("created_at", { ascending: false }).limit(50),
+      .limit(2000),
   ]);
 
   // ---- switches -------------------------------------------------------------------------------
@@ -210,22 +215,23 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
     if (!slotRows.length) {
       slots = { state: "empty", noteAr: "لا يوجد وقت نشر محفوظ بعد. أضف وقتًا ليبدأ الجدول بالعمل." };
     } else {
-      const queueRows = queueRead.error
-        ? []
-        : ((queueRead.data ?? []) as Array<{ status: string | null; video_url?: string | null; publish_slot_id?: string | null }>);
-      const skips = (skipsRead.error
-        ? []
-        : ((skipsRead.data ?? []) as Array<{ branch: string; reason_ar: string; created_at: string; publish_slot_id?: string | null }>));
       slots = {
         state: "ok",
-        value: slotRows.map((slot) => {
-          const rows: SlotRow[] = queueRows
-            .filter((row) => row.publish_slot_id === slot.id)
-            .map((row) => ({ status: row.status, videoUrl: row.video_url ?? null }));
-          // A skip belongs to the slot it was recorded against. Showing one slot's skip on every slot was
-          // wrong in a way that read as fact: three different times looked like they had skipped for the
-          // same reason.
-          const skipRow = skips.find((row) => row.publish_slot_id === slot.id);
+        value: ((slotsRead.data ?? []) as Array<{
+          id: string;
+          minute_of_day: number;
+          days_of_week: number[];
+          platforms: string[];
+          enabled: boolean;
+          video_generation_requests?: Array<{ status: string | null; video_url: string | null }>;
+          video_branch_skips?: Array<{ branch: string; reason_ar: string; created_at: string }>;
+        }>).map((slot) => {
+          const rows: SlotRow[] = (slot.video_generation_requests ?? []).map((row) => ({
+            status: row.status,
+            videoUrl: row.video_url ?? null,
+          }));
+          // A skip belongs to the slot it was recorded against, and the embed returns only that slot's.
+          const skipRow = [...(slot.video_branch_skips ?? [])].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
           const skip: SlotSkip | null = skipRow
             ? { branch: skipRow.branch, reasonAr: skipRow.reason_ar, createdAt: skipRow.created_at }
             : null;
@@ -280,11 +286,11 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
     counts.push({ labelAr: "في الطابور", value: byStatus("pending") + byStatus("processing") + byStatus("retry_wait"), sourceAr: "video_generation_requests" });
     counts.push({ labelAr: "فشل", value: byStatus("failed"), sourceAr: "video_generation_requests" });
   }
-  if (!publishedRead.error) {
-    counts.push({ labelAr: "منشور (آخر ٥٠)", value: (publishedRead.data ?? []).length, sourceAr: "videos where published" });
-  }
-  if (!skipsRead.error) {
-    counts.push({ labelAr: "تخطيات مسجّلة (آخر ٢٠)", value: (skipsRead.data ?? []).length, sourceAr: "video_branch_skips" });
+  // The skips count comes from the slots' own embed rather than a fifth read; a slot's skip is what the card
+  // shows anyway, and counting them here keeps the number tied to the same rows the screen is describing.
+  const skipCount = slots.state === "ok" ? slots.value.filter((slot) => slot.skip).length : 0;
+  if (slots.state === "ok") {
+    counts.push({ labelAr: "أوقات لها تخطٍّ مسجّل", value: skipCount, sourceAr: "video_branch_skips (ضمن أوقات النشر)" });
   }
 
   return {

@@ -1,8 +1,9 @@
-// resource-gate: cost requests=6 bytes=32000
+// resource-gate: cost requests=4 bytes=32000
 //
-// Six reads at most per view, one per panel, and each panel reports its own failure rather than taking the
-// page down with it: the switches, their history, the slots, the skips, the queue statuses and the published
-// rows. A page that answers "I could not read the slots" is more useful than one that answers nothing.
+// Four reads at most per view: the switches, their history, the slots (which carry their own queue rows and
+// skips through the foreign keys) and the recent queue for the counts and the p90. Each panel reports its own
+// failure rather than taking the page down with it - a page that answers "I could not read the slots" is more
+// useful than one that answers nothing.
 
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
