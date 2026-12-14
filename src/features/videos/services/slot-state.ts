@@ -34,7 +34,9 @@ export type SlotState = {
 
 const GENERATING_STATUSES = new Set(["pending", "processing", "retry_wait", "queued"]);
 
-export function slotState(rows: readonly SlotRow[]): SlotState {
+export type SlotSkip = { reasonAr: string; branch: string; createdAt?: string };
+
+export function slotState(rows: readonly SlotRow[], skip?: SlotSkip | null): SlotState {
   const ready = rows.filter((row) => row.status === "completed" && typeof row.videoUrl === "string" && row.videoUrl.trim().length > 0).length;
   const generating = rows.filter((row) => GENERATING_STATUSES.has(String(row.status ?? ""))).length;
   const failedRows = rows.filter((row) => row.status === "failed");
@@ -76,5 +78,16 @@ export function slotState(rows: readonly SlotRow[]): SlotState {
       failed: failedRows.length,
     };
   }
-  return { state: "MISSING", labelAr: "ناقص", reasonAr: "لا يوجد أي صف معدّ لهذا الموعد.", ready, generating, failed: 0 };
+  // No rows at all. Two very different causes look identical on a screen that only counts: the branch had
+  // nothing usable to generate from, or nothing ever started it. The skip record is the difference.
+  return {
+    state: "MISSING",
+    labelAr: "ناقص",
+    reasonAr: skip
+      ? `${skip.reasonAr} (الفرع: ${skip.branch})`
+      : "لا يوجد أي صف معدّ لهذا الموعد، ولا سجل يقول إن الفرع تخطّاه: تحقق من المجدول.",
+    ready,
+    generating,
+    failed: 0,
+  };
 }

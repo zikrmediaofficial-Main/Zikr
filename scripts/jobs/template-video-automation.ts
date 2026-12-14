@@ -97,6 +97,8 @@ import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVi
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
 import { pickUnusedReminder } from "../../src/features/videos/services/reminder-pool";
 import { checkNarrationText } from "../../src/features/videos/services/narration-source";
+import { resolveCuratedNarration, type ResolveReaders } from "../../src/features/videos/services/curated-source-resolution";
+import type { VideoSourceCategory } from "../../src/features/videos/services/video-sources";
 import {
   createQaSnapshot,
   isVideoMediaFactsValid,
@@ -243,6 +245,99 @@ async function usedReminderTexts(): Promise<Set<string>> {
   } catch (error) {
     console.warn("[template-video] Could not read used reminder texts; falling back to the rotation offset:", error instanceof Error ? error.message : error);
     return new Set();
+  }
+}
+
+/**
+ * The corpus readers the curated resolver needs. Each reads one row by reference, so a curated entry can
+ * be narrated from the corpus instead of from a copy of the text that drifts.
+ */
+const curatedReaders: ResolveReaders = {
+  hadith: async (id) => {
+    const rows = await supabaseServerAdminRequest<Array<{ text_ar: string | null; ref: string | null; grade_ar: string | null }>>(
+      `/rest/v1/hadiths?id=eq.${encodeURIComponent(id)}&select=text_ar,ref,grade_ar&limit=1`,
+      { method: "GET" },
+    );
+    const row = rows?.[0];
+    return row && typeof row.text_ar === "string" ? { text: row.text_ar, ref: row.ref, grade: row.grade_ar } : null;
+  },
+  quran: async (surah, ayah) => {
+    const rows = await supabaseServerAdminRequest<Array<{ text_ar: string | null }>>(
+      `/rest/v1/quran_ayahs?surah_id=eq.${surah}&ayah_number=eq.${ayah}&select=text_ar&limit=1`,
+      { method: "GET" },
+    );
+    const row = rows?.[0];
+    return row && typeof row.text_ar === "string" ? { text: row.text_ar } : null;
+  },
+  dua: async (id) => {
+    const rows = await supabaseServerAdminRequest<Array<{ text_ar: string | null; source_ar: string | null; slug: string | null }>>(
+      `/rest/v1/duas?id=eq.${encodeURIComponent(id)}&select=text_ar,source_ar,slug&limit=1`,
+      { method: "GET" },
+    );
+    const row = rows?.[0];
+    if (!row || typeof row.text_ar !== "string") return null;
+    return {
+      text: row.text_ar,
+      sourceUrl: row.slug ? `${siteUrl()}/dua/${row.slug}` : null,
+      sourceLabel: row.source_ar,
+    };
+  },
+};
+
+/**
+ * Turn curated entries into narratable sources by resolving each one against the corpus.
+ *
+ * An entry that cannot resolve is dropped and named in the log. That is deliberate: narrating a brief is
+ * worse than a quiet slot, and a silent drop is worse than both because nobody can fix what nobody sees.
+ */
+async function narratableCuratedSources(category: VideoSourceCategory | "other") {
+  const entries = listCuratedVideoSources(category);
+  const usable: Array<{ id: string; title: string; text: string; sourceUrl: string; sourceLabel: string; grade?: string | null; sourceId?: string; additionalSources?: Array<{ label: string; url: string }> }> = [];
+  const refused: Array<{ id: string; reasonAr: string }> = [];
+  for (const entry of entries) {
+    const resolved = await resolveCuratedNarration({ id: entry.id, sourceRef: entry.sourceRef, sourceUrl: entry.sourceUrl }, curatedReaders);
+    if (!resolved.ok) {
+      refused.push({ id: entry.id, reasonAr: resolved.reasonAr });
+      continue;
+    }
+    usable.push({
+      id: entry.id,
+      title: entry.title,
+      text: resolved.narration.text,
+      sourceUrl: resolved.narration.sourceUrl,
+      sourceLabel: resolved.narration.sourceLabel,
+      grade: resolved.narration.grade ?? undefined,
+      additionalSources: entry.additionalSources,
+    });
+  }
+  if (refused.length) {
+    console.warn(
+      `[template-video] ${refused.length} curated ${category} entr(ies) have no usable corpus reference and were refused: ` +
+        refused.map((item) => `${item.id} (${item.reasonAr})`).join(" | "),
+    );
+  }
+  return { usable, refused };
+}
+
+/**
+ * Write why a branch skipped a slot. Quiet on any screen the owner reads, loud in the record: a branch
+ * that skips for a week should be a query, not a mystery discovered by noticing nothing was made.
+ */
+async function recordBranchSkip(input: { branch: string; automationKey: string; reasonAr: string; refusedIds: string[] }): Promise<void> {
+  try {
+    await supabaseServerAdminRequest("/rest/v1/video_branch_skips", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        branch: input.branch,
+        automation_key: input.automationKey,
+        reason_ar: input.reasonAr,
+        refused_ids: input.refusedIds,
+        ...(PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? { publish_slot_id: PUBLISH_SLOT_ID } : {}),
+      }),
+    });
+  } catch (error) {
+    console.warn("[template-video] Could not record the skipped branch:", error instanceof Error ? error.message : error);
   }
 }
 
@@ -1964,8 +2059,22 @@ export async function seedAutomatedVideoRequests(
       key = seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
       const sources = await listVideoSources("adhkar");
-      const pool = sources.length ? sources : listCuratedVideoSources("adhkar");
-      if (!pool.length) throw new Error("No verified adhkar sources are available.");
+      const curated = sources.length ? null : await narratableCuratedSources("adhkar");
+      const pool = sources.length ? sources : curated!.usable;
+      if (!pool.length) {
+        // A quiet branch, not a dead worker: with references in place an empty pool is a content gap that
+        // the run reports, and throwing here would stop every other branch with it.
+        await recordBranchSkip({
+          branch: "adhkar",
+          automationKey: key,
+          reasonAr: curated && curated.refused.length
+            ? "لا يوجد محتوى صالح لهذه الفتحة: كل مصادر الأذكار المتاحة بلا مرجع في المكتبة."
+            : "لا يوجد محتوى صالح لهذه الفتحة: مكتبة المصادر فارغة لهذا الفرع.",
+          refusedIds: curated ? curated.refused.map((item) => item.id) : [],
+        });
+        console.warn(`[template-video] No narratable adhkar sources for ${key}; skipping this slot rather than narrating a note.`);
+        continue;
+      }
       const row = pool[(day * 16 + slot) % pool.length];
       payload = {
         title: row.title,

@@ -42,3 +42,19 @@ const counting = slotState([
 assert.deepEqual([counting.ready, counting.generating, counting.failed], [0, 2, 1]);
 
 console.log("slot state: ready, generating, missing and the dead-link case passed.");
+
+// A slot with no rows can be empty for two reasons, and the screen must not show them the same way.
+const skipped = slotState([], { reasonAr: "لا يوجد محتوى صالح لهذه الفتحة: كل مصادر الأذكار بلا مرجع.", branch: "adhkar" });
+assert.equal(skipped.state, "MISSING");
+assert.match(skipped.reasonAr, /محتوى صالح/, "a content gap is named as a content gap");
+assert.match(skipped.reasonAr, /adhkar/, "and it says which branch");
+
+const unscheduled = slotState([]);
+assert.match(unscheduled.reasonAr, /تحقق من المجدول/, "an empty slot with no skip record points at the scheduler instead");
+
+// A skip record never overrides rows that exist: the rows are the stronger evidence.
+const withRows = slotState([{ status: "completed", videoUrl: "https://res.cloudinary.com/x/v.mp4" }], {
+  reasonAr: "لا يوجد محتوى صالح",
+  branch: "adhkar",
+});
+assert.equal(withRows.state, "READY");
