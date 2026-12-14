@@ -64,6 +64,8 @@ export type ProbeResult = {
   report: PosterGlyphReport;
   latinInk: number;
   style: string;
+  /** The frame itself, one byte per pixel: the mark check reads its glyph positions. */
+  gray: Uint8Array;
 };
 
 /**
@@ -89,7 +91,7 @@ export async function probeCaptionRendering(options: {
   const report = scorePosterGlyphs({ width: options.width, height: options.height, gray: gray.subarray(0, expected) });
   let latinInk = 0;
   for (let i = 0; i < expected; i += 1) if (gray[i] > 200) latinInk += 1;
-  return { report, latinInk, style };
+  return { report, latinInk, style, gray: gray.subarray(0, expected) };
 }
 
 export function assertCaptionRendersArabic(result: ProbeResult, fontDir: string): void {
