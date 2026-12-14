@@ -157,3 +157,21 @@ Two traps when checking production:
 So the question "is this migration applied" is answered by the effect - the function, the
 trigger, the column - never by the table alone, and never by the fact that the pull request
 merged.
+
+**The count and the gap, as of 2026-12-14.** The repository holds **576** migration files. The
+table holds **552** rows, **6** of them marked `[backfilled 2026-12-14]`. So **26 files have no
+row**, and every row dated before 2026-12-14 was written by a migration tool, not by this
+workflow - the workflow only started recording today. The 26 are:
+
+- **13 corpus files** (the twelve per-prophet `2026121600000X_*_narrative_corpus` files and
+  `20261216000017_prophets_corpus_full`). Their only observable effect is a prophet that has
+  `metadata ? 'narrative'`, and sixteen prophets have it either way, so which file wrote what
+  cannot be told. Unproven, deliberately not recorded.
+- **`20261216120000_arabic_search_hamza_fold`**, the full version. Its point is the table
+  rewrite that recomputes stored vectors, and that rewrite never ran - the vectors are still
+  stale. Recording it would say the rewrite had happened.
+- **12 files from 13-14 December** (battles corpus and search/settings changes) that have not
+  been examined by effect yet.
+
+The gap is a number rather than a feeling, and the next batch closes it the same way: prove by
+effect, or leave it out and say so.
