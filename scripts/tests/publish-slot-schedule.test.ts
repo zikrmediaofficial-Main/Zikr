@@ -48,7 +48,18 @@ const overnight = dueDispatches({
 });
 assert.equal(overnight.length, 1);
 assert.equal(overnight[0].startsPreviousDay, true);
-assert.equal(overnight[0].slotDate, "2026-12-14");
+assert.equal(overnight[0].slotDate, "2026-12-15", "the publish date is the day after an overnight start");
+assert.equal(
+  dueDispatches({
+    slots: [slot({ minuteOfDay: 30 })],
+    leadMinutes: 60,
+    windowMinutes: 10,
+    localNow: at(23 * 60 + 32, 1),
+    dispatched: new Set([slotDispatchKey("slot-1", "2026-12-15")]),
+  }).length,
+  0,
+  "an overnight slot already dispatched for its publish date is skipped",
+);
 
 // A lead of zero means the run starts at the slot time, which is the edge case the derived lead never
 // produces but the arithmetic must still handle.

@@ -42,6 +42,13 @@ export type DueDispatch = {
 
 export const slotDispatchKey = (slotId: string, slotDate: string) => `${slotId}@${slotDate}`;
 
+/** Date arithmetic on a yyyy-mm-dd string, without pulling a date library into the worker. */
+function addOneDay(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return next.toISOString().slice(0, 10);
+}
+
 export function dueDispatches(input: {
   slots: PublishSlotPlan[];
   leadMinutes: number;
@@ -68,17 +75,15 @@ export function dueDispatches(input: {
     const lateWindow = Math.max(tick, (((slot.minuteOfDay - start) % 1440) + 1440) % 1440);
     if (elapsed >= lateWindow) continue;
 
-    // The slot's own date is the date it publishes; a lead that crosses midnight belongs to the same
-    // slot date, so the dedupe key is the publish date, not the date generation happened to start.
-    const key = slotDispatchKey(slot.slotId, input.localNow.date);
+    // The slot's own date is the date it publishes. A lead that crosses midnight starts the day
+    // before, so the publish date is tomorrow and the dedupe key follows the publish date - otherwise
+    // an overnight slot would be keyed to the wrong day and could dispatch twice.
+    const startsPreviousDay = start > slot.minuteOfDay;
+    const slotDate = startsPreviousDay ? addOneDay(input.localNow.date) : input.localNow.date;
+    const key = slotDispatchKey(slot.slotId, slotDate);
     if (input.dispatched.has(key)) continue;
 
-    due.push({
-      slotId: slot.slotId,
-      slotDate: input.localNow.date,
-      startMinuteOfDay: start,
-      startsPreviousDay: start > slot.minuteOfDay,
-    });
+    due.push({ slotId: slot.slotId, slotDate, startMinuteOfDay: start, startsPreviousDay });
   }
 
   return due;
