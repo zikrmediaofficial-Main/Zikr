@@ -592,7 +592,7 @@ for (const entry of detailRoutes) {
   }
   if (entry.status !== 200) {
     problems.push(
-      `${entry.path}: answered ${entry.status || "no response"}${entry.error ? ` (${entry.error})` : ""} — every detail route must render, and a 404 here means this list needs a current path rather than that the deploy is fine`,
+      `${entry.path}: answered ${entry.status || "no response"}${entry.error ? ` (${entry.error})` : ""}${entry.body ? ` — the response said ${JSON.stringify(entry.body)}` : ""} — every detail route must render, and a 404 here means this list needs a current path rather than that the deploy is fine`,
     );
   }
 }
