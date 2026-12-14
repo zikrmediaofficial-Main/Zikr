@@ -378,6 +378,14 @@ jobs:
             | grep -E "Loading font file .*Naskh|libass source" | tee "$RUNNER_TEMP/shaping-probe.log"
           grep -q "Loading font file .*public/fonts/NotoNaskhArabic-Regular.ttf" "$RUNNER_TEMP/shaping-probe.log" \
             || { echo "::error::libass did not open the vendored Noto Naskh Arabic from public/fonts"; exit 1; }
+          # Print what libass actually opened, in the step output and not only as a pass. The mark
+          # probe compares against references read from one face; if libass silently falls back to
+          # another, the probe would be green against the wrong face and the render would still be
+          # wrong. A reader of this log should be able to see the file, not just the tick.
+          echo "--- libass opened:"
+          grep -o "Loading font file [^ ]*" "$RUNNER_TEMP/shaping-probe.log" | sed "s/^/    /" || true
+          echo "--- libass shaper:"
+          grep -o "libass source: .*" "$RUNNER_TEMP/shaping-probe.log" | sed "s/^/    /" || true
           echo "fontsdir resolves the vendored face, and shaping=complex was accepted"
 
       - name: Render one caption frame per category
