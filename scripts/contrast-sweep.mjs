@@ -49,6 +49,13 @@ const PAGES = (arg("pages", process.env.SWEEP_PAGES) ?? "/en,/en/kids,/en/sectio
   .split(",")
   .map((p) => p.trim())
   .filter(Boolean);
+
+// A page's error state is part of the page. On 2026-12-14 a deploy was rolled back because /kids
+// rendered its "activities are temporarily unavailable" alert in amber-200 on the cream surface at
+// 1.16:1 - a state the sweep had never asked for, so it was measured only by accident, when a read
+// failed mid-run. This pass asks for it: the page's content read is refused before navigation, and
+// whatever the page shows instead is measured on purpose, under its own name.
+const ERROR_STATE_FIXTURES = { "/kids": "**/api/kids/content" };
 const FLOOR = Number(arg("floor", process.env.SWEEP_FLOOR ?? "4.5"));
 // WCAG AA for large text: 3:1 at 18pt (24px), or 14pt (18.66px) bold.
 const LARGE_FLOOR = Number(arg("large-floor", process.env.SWEEP_LARGE_FLOOR ?? "3"));
@@ -250,8 +257,17 @@ const perPage = [];
 
 let lastFetch = null;
 
-for (const path of PAGES) {
-  const url = BASE + path;
+// One entry per measurement: the page list, plus a deliberate pass per declared error state.
+const SWEEP_TARGETS = [
+  ...PAGES.map((path) => ({ path, url: BASE + path, refuse: null })),
+  ...Object.entries(ERROR_STATE_FIXTURES)
+    .filter(([path]) => PAGES.includes(path))
+    .map(([path, pattern]) => ({ path: path + "#content-error", url: BASE + path, refuse: pattern })),
+];
+
+for (const target of SWEEP_TARGETS) {
+  const { path, url, refuse } = target;
+  if (refuse) await page.route(refuse, (route) => route.abort());
   lastFetch = null;
   // A page that navigates under the sweep destroys the execution context mid-evaluate and the
   // whole run dies with "Execution context was destroyed". That happened on the deployed net on
@@ -634,6 +650,19 @@ for (const path of PAGES) {
   }
   failures += agreed.length;
 
+  // The refusal belongs to one measurement, not to the rest of the sweep.
+  if (refuse) {
+    // A fixture that does not force the state measures the healthy page twice and proves nothing.
+    // This says out loud which of the two happened, in the deploy log, until the pass has been seen
+    // working once and can be made a hard assertion.
+    const alerts = await page.locator('[role="alert"]').count().catch(() => 0);
+    console.log(
+      `[contrast] ${path}: refused ${refuse}, page showed ${alerts} alert element(s)` +
+        (alerts === 0 ? " - the error state did not render, so this pass measured the healthy page" : ""),
+    );
+    await page.unroute(refuse);
+  }
+
   // A pause between pages so a sweep is not itself the burst that trips a rate limit. The
   // default is small: this is pacing, not throttling to a crawl.
   if (SWEEP_PAUSE_MS > 0) await page.waitForTimeout(SWEEP_PAUSE_MS);
@@ -656,7 +685,7 @@ if (JSON_OUT) {
   } catch {
     baselinePages = {};
   }
-  const verdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages });
+  const verdict = sweepVerdict({ askedPages: SWEEP_TARGETS.map((target) => target.path), unmeasured, baselinePages });
   finalVerdict = verdict;
   // The artifact carries the same three-state answer the console does, so a later reader does
   // not have to infer "could not measure" from a count.
@@ -667,7 +696,7 @@ if (JSON_OUT) {
   }
 }
 
-if (!finalVerdict) finalVerdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages: {} });
+if (!finalVerdict) finalVerdict = sweepVerdict({ askedPages: SWEEP_TARGETS.map((target) => target.path), unmeasured, baselinePages: {} });
 const problems = [];
 for (const reason of finalVerdict.reasons) problems.push(reason);
 if (nonHtmlPages.length > 0) {
@@ -691,4 +720,4 @@ if (problems.length > 0) {
   // that saves its numbers and fails still exits non-zero.
   process.exit(sweepExitCode({ failures, emptyPages, verdict: finalVerdict, kind }));
 }
-console.log(`[contrast] ok: ${measured} elements measured across ${PAGES.length} pages, none below ${FLOOR}:1`);
+console.log(`[contrast] ok: ${measured} elements measured across ${SWEEP_TARGETS.length} pages, none below ${FLOOR}:1`);
