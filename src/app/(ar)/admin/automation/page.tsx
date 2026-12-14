@@ -11,6 +11,7 @@ import { ADMIN_SETTING_REGISTRY, type EditableAdminSettingDefinition } from "@/f
 import { getAdminSettingVersionHistory } from "@/features/admin/services/setting-versions";
 import { VideoWorkerHealthBanner } from "@/features/admin/components/video-worker-health-banner";
 import { AdminSettingVersionHistoryPanel } from "@/features/admin/components/admin-setting-version-history";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
 
 export const metadata: Metadata = { title: "الأتمتة والمهام | الأدمن" };
 
@@ -132,7 +133,7 @@ export default async function AdminAutomationPage() {
         ))}
       </section>
 
-      <section className="space-y-5 rounded-2xl border border-brand-gold/10 bg-black/15 p-6">
+      <AdminCard className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-brand-gold">تحكم تشغيل الفيديو</h2>
@@ -215,10 +216,10 @@ export default async function AdminAutomationPage() {
           <p className="font-semibold text-brand-cream/70">حالة الطلب العاجل</p>
           <p className="mt-1">{urgentRunStatus}</p>
         </div>
-      </section>
+      </AdminCard>
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-6">
+        <AdminCard>
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-semibold text-brand-gold">النشر داخل ZIKR</h2>
             <span className="text-xs text-ink-faint">طابور النشر الداخلي</span>
@@ -231,10 +232,10 @@ export default async function AdminAutomationPage() {
               </div>
             ))}
           </div>
-        </div>
+        </AdminCard>
       </section>
 
-      <section className="rounded-2xl border border-brand-gold/10 bg-black/10 p-5 text-sm leading-7 text-brand-cream/50">
+      <AdminCard className="text-sm leading-7 text-brand-cream/50">
         {latestRes.rows[0] ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <div><span className="text-ink-faint">وقت الانتهاء</span><p className="mt-1 text-brand-cream/75">{latestRes.rows[0].finished_at ? formatAdminDateTime(latestRes.rows[0].finished_at) : "غير معروف"}</p></div>
@@ -247,7 +248,7 @@ export default async function AdminAutomationPage() {
         ) : (
           <p>{latestRes.ok ? "لا يوجد سجل تشغيل للعامل حتى الآن." : "غير متاح: تعذر قراءة سجل التشغيل."}</p>
         )}
-      </section>
+      </AdminCard>
     </Container>
   );
 }

@@ -1,5 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
-import { AdminCard } from "@/features/admin/components/ui/admin-card";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
 import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { AdminEmptyState } from "@/features/admin/components/ui/admin-empty-state";
 import { ADMIN_TYPE } from "@/features/admin/components/ui/admin-type";
@@ -58,15 +58,15 @@ export async function GrowthAnalyticsSection({ ok, formError }: { ok?: string; f
       </p>
       {error ? <p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm text-brand-cream/60">{error}</p> : null}
       <AdminCard title="المنصات">
-        <ul className="grid gap-3 sm:grid-cols-3">
+        <AdminCardGrid columns={3}>
           {totals.map((t) => (
-            <li key={t.platform} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4 text-sm">
+            <AdminCard key={t.platform} className="text-sm">
               <p className="font-semibold text-brand-cream" dir="ltr">{t.platform}</p>
               <p className="text-xs text-brand-cream/60">{fmt(t.posts)} منشور · {fmt(t.views)} مشاهدة · {fmt(t.likes)} إعجاب · {fmt(t.comments)} تعليق</p>
-            </li>
+            </AdminCard>
           ))}
-          {!totals.length ? <li className="sm:col-span-3"><AdminEmptyState title="لا توجد بيانات منشورات بعد." description="تظهر المنصات بعد أول لقطة إحصاءات." /></li> : null}
-        </ul>
+          {!totals.length ? <AdminEmptyState title="لا توجد بيانات منشورات بعد." description="تظهر المنصات بعد أول لقطة إحصاءات." /> : null}
+        </AdminCardGrid>
       </AdminCard>
       <AdminCard title="الاتجاه الأسبوعي">
         <ul className="space-y-1 text-sm">

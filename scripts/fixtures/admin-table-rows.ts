@@ -284,3 +284,83 @@ export const reminderRows = [
   { id: "reminder-2", type: "wird", enabled: true, created_at: "2026-12-09T21:40:00.000Z", updated_at: "2026-12-11T06:30:00.000Z" },
   { id: "reminder-3", type: "fasting", enabled: false, created_at: "2026-12-08T14:20:00.000Z", updated_at: "2026-12-10T15:05:00.000Z" },
 ];
+
+/**
+ * لقطات إحصاءات المنشورات: منصتان، ولقطتان لنفس المنشور حتى يظهر أن الأحدث فقط يُحتسب.
+ *
+ * The branches this exists to render: two platforms so the grid is not one tile, and a post captured
+ * twice so the "latest snapshot per post" rule has something to deduplicate. Without the duplicate the
+ * no-double-counting property is invisible in the render.
+ */
+export const socialInsightRows = [
+  { queue_id: "q-1", platform: "facebook", metrics: { views: 1240, likes: 96, comments: 14 }, captured_at: "2026-12-12T09:00:00.000Z" },
+  { queue_id: "q-1", platform: "facebook", metrics: { views: 1980, likes: 143, comments: 21 }, captured_at: "2026-12-13T09:00:00.000Z" },
+  { queue_id: "q-2", platform: "youtube", metrics: { views: 3410, likes: 220, comments: 38 }, captured_at: "2026-12-13T09:00:00.000Z" },
+  { queue_id: "q-3", platform: "youtube", metrics: { views: 860, likes: 51, comments: 9 }, captured_at: "2026-12-11T09:00:00.000Z" },
+];
+
+/** اشتراكات الإشعارات، لأن حجم الجمهور يُحسب منها. */
+export const pushSubscriptionRows = [
+  { platform: "android" },
+  { platform: "android" },
+  { platform: "ios" },
+];
+
+/**
+ * صفحات OMNIS المخصصة ونسخها: صفحة منشورة وأخرى مسودة، ونسخة محتوى للمعاينة.
+ *
+ * The branches this exists to render: a page with a published version and a page that is still a draft,
+ * so the list shows both labels, and one version with real blocks so the preview card renders content
+ * instead of an empty frame.
+ */
+export const omnisCustomPageRows = [
+  { id: "page-1", slug: "about-us", title: "من نحن", published_version: 3, updated_at: "2026-12-12T18:00:00.000Z" },
+  { id: "page-2", slug: "privacy", title: "سياسة الخصوصية", published_version: null, updated_at: "2026-12-11T10:30:00.000Z" },
+];
+
+export const omnisCustomPageVersionRows = [
+  {
+    version: 3,
+    blocks: [
+      { type: "heading", level: 2, text: "من نحن" },
+      { type: "paragraph", text: "ذِكر منصة إدارة ونشر للمحتوى الإسلامي، تعمل بفريق صغير وأدوات تحقق." },
+      { type: "callout", text: "هذه معاينة نسخة غير منشورة، وتُحفظ كنسخة جديدة عند كل حفظ." },
+      { type: "links", items: [{ label: "القرآن الكريم", href: "/quran" }] },
+      { type: "cta", label: "ابدأ الآن", href: "/quran" },
+    ],
+    created_at: "2026-12-12T17:40:00.000Z",
+  },
+];
+
+/**
+ * حملات الإشعارات: مسودة وواحدة معتمدة.
+ *
+ * The branches this exists to render: a draft shows the approve/reject pair, an approved campaign
+ * shows only cancel, and neither shows a sender because the screen has none.
+ */
+export const omnisPushCampaignRows = [
+  {
+    id: "campaign-1",
+    title: "تذكير بورد اليوم",
+    body: "اقرأ وردك اليومي من القرآن الكريم قبل أن ينتهي اليوم.",
+    link: "/quran",
+    audience: "all",
+    status: "draft",
+    created_by: "fixture@zikrlocal",
+    approved_by: null,
+    approved_at: null,
+    created_at: "2026-12-13T20:10:00.000Z",
+  },
+  {
+    id: "campaign-2",
+    title: "أذكار الصباح",
+    body: "أذكار الصباح متاحة الآن في التطبيق.",
+    link: "/adhkar",
+    audience: "android",
+    status: "approved",
+    created_by: "fixture@zikrlocal",
+    approved_by: "reviewer@zikrlocal",
+    approved_at: "2026-12-12T06:00:00.000Z",
+    created_at: "2026-12-11T21:00:00.000Z",
+  },
+];
