@@ -18,6 +18,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { resolveVideoComposition } from "../src/features/videos/services/video-composition";
 
+const CAPTION_SHAPING = ":shaping=complex";
+
 const WIDTH = 1080;
 const HEIGHT = 1920;
 const outDir = process.argv[2] || "/tmp/caption-frames";
@@ -74,10 +76,10 @@ for (const sample of SAMPLES) {
   execFileSync("ffmpeg", [
     "-v", "error", "-y",
     "-f", "lavfi", "-i", "color=c=0x101010:s=" + WIDTH + "x" + HEIGHT + ":d=0.1",
-    // shaping=complex is load-bearing: ffmpeg asks libass for simple shaping by default in the
-    // builds this repository has used, and simple shaping is what draws every diacritic detached
-    // from its letter. See the note in template-video-automation.ts.
-    "-vf", "subtitles=" + assPath + ":fontsdir=public/fonts:shaping=complex",
+    // ass= rather than subtitles=, and shaping=complex: ffmpeg 8.0.1 exposes the shaping option on
+    // the ass filter only, and its subtitles filter forces simple shaping, which is what draws every
+    // diacritic detached from its letter. Both filters share init(), so fontsdir works the same.
+    "-vf", "ass=filename=" + assPath + ":fontsdir=public/fonts" + CAPTION_SHAPING,
     "-frames:v", "1", pngPath,
   ]);
   rows.push([sample.name, sample.category, sample.audience ?? "general", composition.fontFamily, composition.bodyFontSize, pngPath].join("\t"));

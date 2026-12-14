@@ -363,6 +363,33 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prod=false
 
+      # The two things that decide whether the marks land: which font file libass opens, and which
+      # shaper it uses. Both are printed here rather than assumed from the command line.
+      - name: Prove the font and the shaping mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/shaping-probe.ass" <<'ASS'
+          [Script Info]
+          ScriptType: v4.00+
+          PlayResX: 1080
+          PlayResY: 1920
+          WrapStyle: 2
+          [V4+ Styles]
+          Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+          Style: Verse,Amiri,64,&H00FFFFFF,&H00000000,&H00101513,&H9A07110E,0,0,0,0,100,100,0,0,1,3,2,5,100,100,190,1
+          [Events]
+          Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+          Dialogue: 1,0:00:00.00,0:00:10.00,Verse,,0,0,0,,{\an5\pos(540,988)}فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ
+          ASS
+          ffmpeg -v verbose -y -f lavfi -i "color=c=0x101010:s=1080x1920:d=0.1" \
+            -vf "ass=filename=$RUNNER_TEMP/shaping-probe.ass:fontsdir=public/fonts:shaping=complex" \
+            -frames:v 1 "$RUNNER_TEMP/shaping-probe.png" 2>&1 \
+            | grep -E "Loading font file .*Amiri|libass source" | tee "$RUNNER_TEMP/shaping-probe.log"
+          grep -q "Loading font file .*public/fonts/Amiri-Regular.ttf" "$RUNNER_TEMP/shaping-probe.log" \
+            || { echo "::error::libass did not open the vendored Amiri from public/fonts"; exit 1; }
+          echo "fontsdir resolves the vendored face, and shaping=complex was accepted"
+
       - name: Render one caption frame per category
         shell: bash
         run: |

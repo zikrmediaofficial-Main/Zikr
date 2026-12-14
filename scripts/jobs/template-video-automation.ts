@@ -1304,14 +1304,17 @@ function isContentHashConflict(error: unknown): boolean {
 }
 
 /**
- * Ask libass for complex shaping, which is the only mode that applies the mark offsets.
+ * Burn the captions with the ass filter and ask libass for complex shaping.
  *
- * Simple shaping draws every Arabic diacritic at the height the font designs it for unpositioned
- * fallback instead of on its base letter: the detached-row defect, in every Arabic category and in
- * every face. It is not a library version problem. A libass built from master with HarfBuzz 15.2.0
- * and proven to load produces byte-identical output to the stock one until this option is passed,
- * and the same ffmpeg draws the verse correctly with it. The mode is chosen per renderer through
- * ass_set_shaper, and the builds this repository has used do not ask for complex on their own.
+ * Complex shaping runs HarfBuzz and applies the GPOS offsets that seat each mark on its base letter.
+ * Simple shaping does not: it leaves every diacritic at the height the font designs it for
+ * unpositioned fallback, which is the detached-row defect, in every Arabic category and in every
+ * face. It is not a library version problem. A libass built from master with HarfBuzz 15.2.0 and
+ * proven to load produces byte-identical output to the stock one, because the mode never changed.
+ *
+ * ffmpeg 8.0.1 exposes the shaping option on the ass filter only; its subtitles filter has no such
+ * option and therefore calls ass_set_shaper(SIMPLE) itself. Both filters share init(), so fontsdir
+ * resolves the vendored face exactly as before.
  */
 const CAPTION_SHAPING = ":shaping=complex";
 
@@ -3193,7 +3196,7 @@ const assPath = temp + "/captions.ass";
           await execFileAsync(
             "ffmpeg",
             ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=" + probeWidth + "x" + probeHeight + ":d=0.1",
-             "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir + CAPTION_SHAPING, "-frames:v", "1",
+             "-vf", "ass=filename=" + probePath + ":fontsdir=" + fontDir + CAPTION_SHAPING, "-frames:v", "1",
              "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
             { maxBuffer: 8 * 1024 * 1024, signal },
           );
@@ -3231,7 +3234,7 @@ const assPath = temp + "/captions.ass";
                   await execFileAsync(
                     "ffmpeg",
                     ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=" + probeWidth + "x" + probeHeight + ":d=0.1",
-                     "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir + CAPTION_SHAPING, "-frames:v", "1",
+                     "-vf", "ass=filename=" + probePath + ":fontsdir=" + fontDir + CAPTION_SHAPING, "-frames:v", "1",
                      "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
                     { maxBuffer: 8 * 1024 * 1024, signal },
                   );
@@ -3286,7 +3289,7 @@ const assPath = temp + "/captions.ass";
       "unsharp=5:5:0.25:5:5:0.0",
       "vignette=PI/5",
       ...motionFilters,
-      "subtitles=" + assPath + ":fontsdir=" + captionFontDirFor(composition.fontFamily) + CAPTION_SHAPING,
+      "ass=filename=" + assPath + ":fontsdir=" + captionFontDirFor(composition.fontFamily) + CAPTION_SHAPING,
       "format=yuv420p",
     ].join(",");
     // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage
