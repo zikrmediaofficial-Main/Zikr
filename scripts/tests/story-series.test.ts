@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { planStoryEpisode, type EpisodePlan } from "../../src/features/videos/services/story-series";
+import { planNextStoryEpisode, planStoryEpisode, type EpisodePlan } from "../../src/features/videos/services/story-series";
 
 // The refusal reason of a plan that must have been refused, without re-narrowing what the assertions above
 // already narrowed: the alternative is a cast that would hide a plan that was actually fine.
@@ -82,3 +82,26 @@ assert.equal(missing.ok, false);
 assert.match(reasonOf(missing), /لا توجد آية/);
 
 console.log("story series: contiguous episodes, a cursor that advances, gaps and overshoots refused.");
+
+// The cursor comes from the published episodes themselves: the next episode starts after the last one that
+// actually published, and its number is the count plus one. A store that moved without a publish would make
+// the same episode forever, which is why there is no store.
+const next = planNextStoryEpisode({ span, published: [{ fromAyah: 4, toAyah: 5 }], verses, targetSeconds: 30 });
+assert.equal(next.ok, true);
+assert.equal(next.cursorAyah, 6, "the cursor starts after the last published verse");
+assert.equal(next.episodeNumber, 2, "the episode number is the count of published episodes plus one");
+assert.equal(next.ok ? next.episode.fromAyah : 0, 6);
+
+// Nothing published yet: the series starts at the first verse of the span.
+const fresh = planNextStoryEpisode({ span, published: [], verses, targetSeconds: 30 });
+assert.equal(fresh.ok, true);
+assert.equal(fresh.cursorAyah, 4);
+assert.equal(fresh.episodeNumber, 1);
+
+// A published episode outside the span means the record and the entry disagree, and that is refused rather
+// than guessed at: guessing puts a hole in the series.
+const outside = planNextStoryEpisode({ span, published: [{ fromAyah: 2, toAyah: 3 }], verses, targetSeconds: 30 });
+assert.equal(outside.ok, false);
+assert.match(reasonOf(outside), /خارج النطاق/);
+
+console.log("story series: the cursor is derived from published episodes, and a record that disagrees is refused.");

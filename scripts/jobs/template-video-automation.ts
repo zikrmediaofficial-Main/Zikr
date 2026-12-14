@@ -4118,6 +4118,14 @@ async function registerGeneratedVideoOnSite(
     sourceUrl: typeof request.content.sourceUrl === "string" ? request.content.sourceUrl : null,
     sourceLabel: typeof request.content.sourceLabel === "string" ? request.content.sourceLabel : null,
     sourceType: typeof request.content.sourceType === "string" ? request.content.sourceType : request.category,
+    // Which curated entry made this video, and which verses of the story it covered. The series cursor is
+    // derived from these on the published rows rather than kept in a counter: a counter can move without a
+    // publish, and the way it drifts is by making the same episode forever. Recorded here so the record
+    // exists from the first episode onward instead of only for videos made after the change.
+    curatedSourceId: typeof request.content.curatedSourceId === "string" ? request.content.curatedSourceId : null,
+    seriesSpanFrom: Number.isInteger(Number(request.content.seriesSpanFrom)) ? Number(request.content.seriesSpanFrom) : null,
+    seriesSpanTo: Number.isInteger(Number(request.content.seriesSpanTo)) ? Number(request.content.seriesSpanTo) : null,
+    seriesEpisode: Number.isInteger(Number(request.content.seriesEpisode)) ? Number(request.content.seriesEpisode) : null,
     // The reciter the audio URL names, derived from the file that was fetched, never from the
     // request's reciterCode: that field can name a man who is not on the recording. Null means the
     // audio came from outside the reciter registry, which the caption reports as an unnamed

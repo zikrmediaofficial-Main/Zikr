@@ -111,3 +111,52 @@ export function planStoryEpisode(input: {
     },
   };
 }
+
+/**
+ * The cursor, derived from what actually published rather than kept in a second store.
+ *
+ * Main asked for a cursor that advances only when an episode publishes. The published episodes are that
+ * record: each one says which verses it covered, so the next episode starts after the last published one.
+ * A separate counter can drift from the videos it is supposed to describe, and the way it drifts is by
+ * moving without a publish - which is the duplicate defect, the same episode made forever.
+ */
+export type PublishedEpisode = { fromAyah: number; toAyah: number };
+
+export type NextEpisodePlan = EpisodePlan & { episodeNumber?: number; cursorAyah?: number };
+
+export function planNextStoryEpisode(input: {
+  span: StorySpan;
+  /** The published episodes of this story, in any order. */
+  published: readonly PublishedEpisode[];
+  verses: readonly StoryVerse[];
+  targetSeconds: number;
+  surahName?: string | null;
+}): NextEpisodePlan {
+  const from = Math.min(input.span.fromAyah, input.span.toAyah);
+  const to = Math.max(input.span.fromAyah, input.span.toAyah);
+
+  // An episode that claims verses outside the span is not a cursor to build on: it means the published
+  // record and the entry disagree, and guessing which is right would put a hole in the series.
+  for (const episode of input.published) {
+    if (episode.fromAyah < from || episode.toAyah > to || episode.toAyah < episode.fromAyah) {
+      return {
+        ok: false,
+        reasonAr: `حلقة منشورة تغطي ${episode.fromAyah}-${episode.toAyah} وهي خارج النطاق ${from}-${to}، فلا يُبنى عليها مؤشر.`,
+      };
+    }
+  }
+
+  const cursorAyah = input.published.length
+    ? Math.max(...input.published.map((episode) => episode.toAyah)) + 1
+    : from;
+
+  const plan = planStoryEpisode({
+    span: input.span,
+    cursorAyah,
+    verses: input.verses,
+    targetSeconds: input.targetSeconds,
+    surahName: input.surahName,
+  });
+  if (!plan.ok) return plan;
+  return { ok: true, episode: plan.episode, cursorAyah, episodeNumber: input.published.length + 1 };
+}
