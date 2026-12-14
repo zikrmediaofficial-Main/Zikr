@@ -970,6 +970,9 @@ jobs:
         if: success()
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # The sweep drives HeadlessChrome, and the zone's scripted-client rule blocks that shape
+          # on page paths. Without this the net is refused every page and reports success.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           set -euo pipefail
           pages=$(node scripts/touched-pages.mjs --base HEAD~1 || true)
@@ -1040,6 +1043,31 @@ jobs:
             SWEEP_UNMEASURED_OUT=/tmp/deployed-unmeasured.json \
             SWEEP_BASELINE="${{ steps.baseline.outputs.path }}" \
             SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
+
+      # A net that read no page is not a net that found nothing. On 2026-12-14 the sweep above was
+      # refused on 16 of 16 pages by the zone's scripted-client rule and the run reported success,
+      # so a deploy shipped with its contrast unjudged. The token above is the cause fixed; this is
+      # the check that says so if it happens again. It fails the run and does not roll back: an
+      # unreadable site is not a regression, and rolling back would take a good deploy off
+      # production to punish a measurement problem.
+      - name: Assert the contrast net measured the site
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ ! -f /tmp/deployed-contrast.json ]; then
+            echo "No deployed sweep artifact; the step above already failed for that reason."
+            exit 0
+          fi
+          node -e '
+            const report = require("/tmp/deployed-contrast.json");
+            const pages = (report.pages ?? []).length;
+            const judged = (report.pages ?? []).filter((page) => !page.unmeasured).length;
+            console.log(`contrast net: ${judged} of ${pages} page(s) judged`);
+            if (pages > 0 && judged === 0) {
+              console.error("::error::The contrast net judged no page at all: every page was refused or unread. A deploy cannot be called contrast-clean on a sweep that measured nothing.");
+              process.exit(1);
+            }
+          '
 
       # A deploy that cannot serve its own routes, or that regresses a page it touched, is
       # rolled back on the spot, without waiting for a human: the previous version is still in

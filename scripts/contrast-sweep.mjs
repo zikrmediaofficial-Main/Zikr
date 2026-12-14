@@ -68,6 +68,15 @@ const HEADERS = (() => {
     if (process.argv[i] === "--header" && process.argv[i + 1]) raw.push(process.argv[i + 1]);
   }
   if (process.env.SWEEP_HEADERS) raw.push(...process.env.SWEEP_HEADERS.split(","));
+  // Both workflows already put the skip token in the environment and neither of them sent it, so
+  // the comment above described a header the sweep never carried. On 2026-12-14 the deploy's
+  // contrast net drove HeadlessChrome into the zone's scripted-client rule, was refused on 16 of
+  // 16 pages, and reported success: a deploy shipped with its contrast unjudged. The load check
+  // reads the same variable and sends the same header; this is that behaviour, here.
+  const smokeToken = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
+  if (smokeToken && !raw.some((item) => item.toLowerCase().startsWith("x-zikr-ci-smoke"))) {
+    raw.push(`x-zikr-ci-smoke: ${smokeToken}`);
+  }
   for (const item of raw) {
     const at = item.indexOf(":");
     if (at > 0) out[item.slice(0, at).trim()] = item.slice(at + 1).trim();
