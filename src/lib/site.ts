@@ -215,6 +215,12 @@ export type AppRoute = {
 };
 
 export const appRoutes = [
+  // تيار was published at the owner's instruction on 2026-12-14. It carries the same
+  // build-time switch as the route and the catalogue: with NEXT_PUBLIC_TIYAR_FEED unset the
+  // page answers 404, and a sitemap entry pointing at a 404 is worse than no entry.
+  ...(process.env.NEXT_PUBLIC_TIYAR_FEED === "1"
+    ? [{ path: "/tiyar", label: "تيار الذكر", sitemap: { changeFrequency: "daily" as const, priority: 0.8 } }]
+    : []),
   { path: "/", label: "الرئيسية", sitemap: { changeFrequency: "weekly", priority: 1 } },
   { path: "/mushaf", label: "المصحف", sitemap: { changeFrequency: "monthly", priority: 0.95 }, nav: "primary", footer: "platform" },
   { path: "/quran", label: "القرآن", sitemap: { changeFrequency: "monthly", priority: 0.9 }, nav: "more", footer: "platform" },
