@@ -119,25 +119,41 @@ export function planStoryEpisode(input: {
  * record: each one says which verses it covered, so the next episode starts after the last published one.
  * A separate counter can drift from the videos it is supposed to describe, and the way it drifts is by
  * moving without a publish - which is the duplicate defect, the same episode made forever.
+ *
+ * "Nothing published yet" is its own state, not an empty list. A failed read and a series that has not
+ * started look the same if both arrive as [], and the code that reads a derived cursor tends to treat empty
+ * as zero - which would start a series at verse 0, or restart a series that is halfway through. So the
+ * caller has to say which one it means.
  */
-export type PublishedEpisode = { fromAyah: number; toAyah: number };
+export type PublishedEpisode = { fromAyah: number; toAyah: number; episode?: number | null };
 
-export type NextEpisodePlan = EpisodePlan & { episodeNumber?: number; cursorAyah?: number };
+export type PublishedState =
+  | { state: "none" }
+  | { state: "published"; episodes: readonly PublishedEpisode[] };
+
+export type CursorState =
+  | { state: "none" }
+  | { state: "some"; nextAyah: number };
+
+export type NextEpisodePlan =
+  | { ok: true; episode: EpisodeSlice; episodeNumber: number; cursor: CursorState }
+  | { ok: false; reasonAr: string };
 
 export function planNextStoryEpisode(input: {
   span: StorySpan;
-  /** The published episodes of this story, in any order. */
-  published: readonly PublishedEpisode[];
+  /** What the record says published. "none" means nothing has; it is not the same as an empty list. */
+  published: PublishedState;
   verses: readonly StoryVerse[];
   targetSeconds: number;
   surahName?: string | null;
 }): NextEpisodePlan {
   const from = Math.min(input.span.fromAyah, input.span.toAyah);
   const to = Math.max(input.span.fromAyah, input.span.toAyah);
+  const episodes = input.published.state === "published" ? input.published.episodes : [];
 
   // An episode that claims verses outside the span is not a cursor to build on: it means the published
   // record and the entry disagree, and guessing which is right would put a hole in the series.
-  for (const episode of input.published) {
+  for (const episode of episodes) {
     if (episode.fromAyah < from || episode.toAyah > to || episode.toAyah < episode.fromAyah) {
       return {
         ok: false,
@@ -146,9 +162,11 @@ export function planNextStoryEpisode(input: {
     }
   }
 
-  const cursorAyah = input.published.length
-    ? Math.max(...input.published.map((episode) => episode.toAyah)) + 1
-    : from;
+  const cursor: CursorState =
+    input.published.state === "none"
+      ? { state: "none" }
+      : { state: "some", nextAyah: Math.max(...episodes.map((episode) => episode.toAyah)) + 1 };
+  const cursorAyah = cursor.state === "none" ? from : cursor.nextAyah;
 
   const plan = planStoryEpisode({
     span: input.span,
@@ -158,5 +176,15 @@ export function planNextStoryEpisode(input: {
     surahName: input.surahName,
   });
   if (!plan.ok) return plan;
-  return { ok: true, episode: plan.episode, cursorAyah, episodeNumber: input.published.length + 1 };
+
+  // The number is written on the published row and read back, not only counted: a series that renumbers
+  // itself because a row was deleted or re-published is a series a viewer cannot follow, and the number on
+  // the caption is the one thing they navigate by. So the next number is one past the highest number
+  // already recorded, and the count only covers rows that predate the number.
+  const recorded = episodes
+    .map((episode) => episode.episode)
+    .filter((value): value is number => Number.isInteger(value) && (value as number) > 0);
+  const episodeNumber = Math.max(episodes.length, ...(recorded.length ? recorded : [0])) + 1;
+
+  return { ok: true, episode: plan.episode, episodeNumber, cursor };
 }

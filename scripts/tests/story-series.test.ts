@@ -86,21 +86,33 @@ console.log("story series: contiguous episodes, a cursor that advances, gaps and
 // The cursor comes from the published episodes themselves: the next episode starts after the last one that
 // actually published, and its number is the count plus one. A store that moved without a publish would make
 // the same episode forever, which is why there is no store.
-const next = planNextStoryEpisode({ span, published: [{ fromAyah: 4, toAyah: 5 }], verses, targetSeconds: 30 });
+const next = planNextStoryEpisode({ span, published: { state: "published", episodes: [{ fromAyah: 4, toAyah: 5, episode: 1 }] }, verses, targetSeconds: 30 });
 assert.equal(next.ok, true);
-assert.equal(next.cursorAyah, 6, "the cursor starts after the last published verse");
-assert.equal(next.episodeNumber, 2, "the episode number is the count of published episodes plus one");
+assert.deepEqual(next.cursor, { state: "some", nextAyah: 6 }, "the cursor starts after the last published verse");
+assert.equal(next.episodeNumber, 2, "the episode number is one past the highest number recorded");
 assert.equal(next.ok ? next.episode.fromAyah : 0, 6);
 
-// Nothing published yet: the series starts at the first verse of the span.
-const fresh = planNextStoryEpisode({ span, published: [], verses, targetSeconds: 30 });
+// Nothing published yet is its own state, and it starts at the first verse of the span rather than at zero.
+const fresh = planNextStoryEpisode({ span, published: { state: "none" }, verses, targetSeconds: 30 });
 assert.equal(fresh.ok, true);
-assert.equal(fresh.cursorAyah, 4);
+assert.deepEqual(fresh.cursor, { state: "none" }, "an unstarted series says so instead of reporting verse 0");
+assert.equal(fresh.ok ? fresh.episode.fromAyah : 0, 4);
 assert.equal(fresh.episodeNumber, 1);
+
+// The written number wins over the count: a deleted or re-published row must not make the series renumber
+// itself, because the number on the caption is what a viewer navigates by.
+const afterDelete = planNextStoryEpisode({
+  span,
+  published: { state: "published", episodes: [{ fromAyah: 4, toAyah: 4, episode: 3 }] },
+  verses,
+  targetSeconds: 30,
+});
+assert.equal(afterDelete.ok, true);
+assert.equal(afterDelete.episodeNumber, 4, "one row numbered 3 means the next is 4, not 2");
 
 // A published episode outside the span means the record and the entry disagree, and that is refused rather
 // than guessed at: guessing puts a hole in the series.
-const outside = planNextStoryEpisode({ span, published: [{ fromAyah: 2, toAyah: 3 }], verses, targetSeconds: 30 });
+const outside = planNextStoryEpisode({ span, published: { state: "published", episodes: [{ fromAyah: 2, toAyah: 3 }] }, verses, targetSeconds: 30 });
 assert.equal(outside.ok, false);
 assert.match(reasonOf(outside), /خارج النطاق/);
 

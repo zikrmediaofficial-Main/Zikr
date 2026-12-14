@@ -98,6 +98,7 @@ import { evaluateArabicNarrationText } from "../../src/features/videos/services/
 import { pickUnusedReminder } from "../../src/features/videos/services/reminder-pool";
 import { checkNarrationText } from "../../src/features/videos/services/narration-source";
 import { resolveCuratedNarration, type ResolveReaders } from "../../src/features/videos/services/curated-source-resolution";
+import { planNextStoryEpisode, type PublishedState, type StoryVerse } from "../../src/features/videos/services/story-series";
 import type { VideoSourceCategory } from "../../src/features/videos/services/video-sources";
 import {
   createQaSnapshot,
@@ -330,6 +331,45 @@ async function narratableCuratedSources(category: VideoSourceCategory | "other")
     );
   }
   return { usable, refused };
+}
+
+/**
+ * Which episodes of this story actually published, read from the published rows themselves.
+ *
+ * A failed read throws rather than returning "nothing published": an empty answer and an unreadable one
+ * look the same as a list, and the first episode must start at the span's first verse while a series
+ * halfway through must not restart. Rows that carry no span are a refusal for the same reason - the record
+ * says something published but not what it covered.
+ */
+async function publishedStoryEpisodes(curatedSourceId: string): Promise<PublishedState> {
+  const rows = await supabaseServerAdminRequest<Array<{ metadata: Record<string, unknown> | null }>>(
+    `/rest/v1/videos?select=metadata&published=eq.true&metadata->>curatedSourceId=eq.${encodeURIComponent(curatedSourceId)}&limit=500`,
+    { method: "GET" },
+  );
+  const episodes = (rows ?? [])
+    .map((row) => ({
+      fromAyah: Number(row.metadata?.seriesSpanFrom),
+      toAyah: Number(row.metadata?.seriesSpanTo),
+      episode: Number.isInteger(Number(row.metadata?.seriesEpisode)) ? Number(row.metadata?.seriesEpisode) : null,
+    }))
+    .filter((episode) => Number.isInteger(episode.fromAyah) && Number.isInteger(episode.toAyah));
+  if ((rows ?? []).length > 0 && episodes.length === 0) {
+    throw new Error(
+      `${rows.length} published video(s) for ${curatedSourceId} record no verse span, so the series cursor cannot be derived from them.`,
+    );
+  }
+  return { state: "published", episodes };
+}
+
+/** The verses of a span, in mushaf order, for planning one episode. */
+async function quranVersesFor(surah: number, fromAyah: number, toAyah: number): Promise<StoryVerse[]> {
+  const rows = await supabaseServerAdminRequest<Array<{ ayah_number: number | null; text_ar: string | null }>>(
+    `/rest/v1/quran_ayahs?surah_id=eq.${surah}&ayah_number=gte.${fromAyah}&ayah_number=lte.${toAyah}&select=ayah_number,text_ar&order=ayah_number.asc`,
+    { method: "GET" },
+  );
+  return (rows ?? [])
+    .filter((row) => Number.isInteger(row.ayah_number) && typeof row.text_ar === "string" && row.text_ar.trim().length > 0)
+    .map((row) => ({ ayah: Number(row.ayah_number), text: String(row.text_ar) }));
 }
 
 /**
@@ -2146,8 +2186,35 @@ export async function seedAutomatedVideoRequests(
       const pool = filterGeneralStorySources([...sourcePool]);
       if (!pool.length) throw new Error("No verified story sources are available.");
       const row = pool[(day * 16 + slot) % pool.length];
+      // A story that points at a span is told as a series: the episode is the contiguous run of verses that
+      // fits this slot, starting after whatever already published. An entry with no span keeps narrating
+      // what it has, and the refusal above already named it.
+      const storyEntry = resolveCuratedVideoSource(row.id);
+      const spanRef = storyEntry?.sourceRef?.kind === "quran-range" ? storyEntry.sourceRef : null;
+      let storyEpisode: { text: string; title: string; from: number; to: number; number: number } | null = null;
+      if (spanRef) {
+        const published = await publishedStoryEpisodes(row.id);
+        const verses = await quranVersesFor(spanRef.surah, spanRef.fromAyah, spanRef.toAyah);
+        const plan = planNextStoryEpisode({
+          span: { surah: spanRef.surah, fromAyah: spanRef.fromAyah, toAyah: spanRef.toAyah },
+          published,
+          verses,
+          targetSeconds: TARGET_VIDEO_SECONDS,
+        });
+        if (!plan.ok) {
+          await recordBranchSkip({ branch: "story", automationKey: key, reasonAr: plan.reasonAr, refusedIds: [row.id] });
+          continue;
+        }
+        storyEpisode = {
+          text: plan.episode.text,
+          title: `${row.title} — ${plan.episode.caption}`,
+          from: plan.episode.fromAyah,
+          to: plan.episode.toAyah,
+          number: plan.episodeNumber,
+        };
+      }
       payload = {
-        title: row.title,
+        title: storyEpisode?.title ?? row.title,
         description: "قصة موثقة في مكتبة ذِكر مع إحالة إلى مصدرها الأساسي.",
         category: "story",
         content: {
@@ -2155,13 +2222,16 @@ export async function seedAutomatedVideoRequests(
           type: "story",
           audience: "general",
           sourceType: "story",
+          ...(storyEpisode
+            ? { seriesSpanFrom: storyEpisode.from, seriesSpanTo: storyEpisode.to, seriesEpisode: storyEpisode.number }
+            : {}),
           ...(typeof row.id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.id)
             ? { sourceId: row.id }
             : { curatedSourceId: row.id }),
           sourceUrl: row.sourceUrl,
           sourceLabel: row.sourceLabel,
           additionalSources: row.additionalSources ?? [],
-          textAr: row.text,
+          textAr: storyEpisode?.text ?? row.text,
           publicPath: "/stories",
           automationKey: key,
           aiMode: "source_locked",
