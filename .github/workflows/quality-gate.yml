@@ -297,6 +297,64 @@ jobs:
           echo "Vercel automatic Git deployments are disabled."
           echo "Production deployment is available only through the manual release workflow."
 
+  # A list that names a route with no prerendered HTML is a static fact about the build, and it
+  # can be known before anyone merges. On 2026-12-14 it was not: #550 listed fifteen English
+  # footer paths, five of them dynamic, and publish-prerendered-html.mjs refused the list on the
+  # deploy - after the merge, taking down every deploy from that merge until a person noticed.
+  #
+  # This builds the app and checks the list against the build's own output, so a bad list fails
+  # the pull request instead. The deploy step keeps its check as the last line rather than being
+  # the first one to notice. It runs beside the suite rather than inside it, because it needs a
+  # production build and the pull-request suite does not do one.
+  static-pages:
+    name: "ZIKR / Static pages match the build"
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
+      NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
+      AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm config set fetch-retries 5
+          pnpm config set fetch-timeout 120000
+          pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+
+      - name: The check fails when it should
+        shell: bash
+        # A check that has only ever passed is not a check. The fixture builds a fake route tree
+        # where one listed route has HTML and one does not, and asserts the second one fails.
+        run: node scripts/tests/verify-static-pages.test.mjs
+
+      - name: Build the application
+        shell: bash
+        run: pnpm build
+
+      - name: Every listed static page has prerendered HTML
+        shell: bash
+        run: node scripts/verify-static-pages.mjs
+
   # The push lane on a branch that is not main exists for one reason: on 2026-12-12 the
   # pull_request event stopped firing, and a branch whose gate never ran could report nothing at
   # all. It runs lint and types only.
