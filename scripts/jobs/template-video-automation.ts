@@ -87,7 +87,7 @@ import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type Tex
 import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
 import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
 import { PNG } from "pngjs";
-import { assertCaptionRendersArabic, assertEndCardHasText, buildCanonicalMarkProbeAss, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
+import { assertCaptionRendersArabic, assertEndCardHasText, buildCanonicalMarkProbeAss, canonicalMarkProbePosition, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
 import { assertCaptionMarksAttached } from "../../src/features/videos/services/caption-mark-attachment";
 import { captionMarkReferencesFor } from "../../src/features/videos/services/caption-mark-reference";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
@@ -3516,6 +3516,7 @@ const assPath = temp + "/captions.ass";
                 width,
                 height,
                 text: reference.text,
+                override: canonicalMarkProbePosition(width, height),
                 writeProbe: (ass: string) => {
                   const probePath = path.join(temp, "caption-marks-probe.ass");
                   writeFileSync(probePath, ass, "utf8");
