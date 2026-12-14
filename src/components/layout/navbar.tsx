@@ -6,14 +6,14 @@ import { MobileNav } from "./mobile-nav";
 import { AuthNavActions } from "./auth-nav-actions";
 import { LanguageToggle } from "./language-toggle";
 import { LanguageAwareNav, type NavLink } from "./language-aware-nav";
-import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
+import { SITE_CATALOG, catalogGroupHref, getCatalogItemKey } from "@/lib/navigation/catalog";
 
 // The top bar shows the seven sections, in catalogue order, plus the directory.
 // It used to show five items taken from inside five different sections plus one
 // section, which read as a category row but was a sample of it.
 const links: (NavLink & { groupId?: string })[] = [
   ...SITE_CATALOG.map((group) => ({
-    href: `/sections/${group.id}`,
+    href: catalogGroupHref(group),
     label: group.ar,
     labelEn: group.en,
     icon: group.icon as string,
