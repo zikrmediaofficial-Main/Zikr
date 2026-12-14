@@ -54,13 +54,13 @@ import { validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/fe
 import {
   buildContentPublishQueueRecoveryFilter,
   buildProcessingVideoRequestLeaseFilter,
-  initialLeaseVideoUrl,
   assertMasterWriteCarriesContent,
   buildUnpublishedVideoCatalogUpdateFilter,
   buildStaleVideoRequestRecoveryFilter,
   buildVideoRequestClaimFilter,
   buildVideoSocialQueueRecoveryClaimFilter,
   buildVideoSocialQueueRecoveryLeaseFilter,
+  resolveClaimedLeaseVideoUrl,
 } from "../../src/features/videos/services/video-queue-claim";
 import { chooseCoverageFirstAyah, countFilmsBySurah, rankSurahsByCoverage } from "../../src/features/videos/services/quran-coverage";
 import { mergePublishedCatalogRefresh } from "../../src/features/videos/services/video-publish-approval";
@@ -87,9 +87,9 @@ import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type Tex
 import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
 import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
 import { PNG } from "pngjs";
-import { assertCaptionRendersArabic, assertEndCardHasText, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
+import { PROBE_ARABIC_TEXT, assertCaptionRendersArabic, assertEndCardHasText, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
 import { assertCaptionMarksAttached } from "../../src/features/videos/services/caption-mark-attachment";
-import { captionMarkReferenceFor } from "../../src/features/videos/services/caption-mark-reference";
+import { captionMarkReferencesFor } from "../../src/features/videos/services/caption-mark-reference";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
 import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/providers/clip-library";
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
@@ -1496,13 +1496,29 @@ function isContentHashConflict(error: unknown): boolean {
     message.includes("duplicate key value violates unique constraint") && message.includes("content_hash");
 }
 
+/**
+ * Burn the captions with the ass filter and ask libass for complex shaping.
+ *
+ * Complex shaping runs HarfBuzz and applies the GPOS offsets that seat each mark on its base letter.
+ * Simple shaping does not: it leaves every diacritic at the height the font designs it for
+ * unpositioned fallback, which is the detached-row defect, in every Arabic category and in every
+ * face. It is not a library version problem. A libass built from master with HarfBuzz 15.2.0 and
+ * proven to load produces byte-identical output to the stock one, because the mode never changed.
+ *
+ * ffmpeg 8.0.1 exposes the shaping option on the ass filter only; its subtitles filter has no such
+ * option and therefore calls ass_set_shaper(SIMPLE) itself. Both filters share init(), so fontsdir
+ * resolves the vendored face exactly as before.
+ */
+const CAPTION_SHAPING = ":shaping=complex";
+
 class VideoRequestLeaseLostError extends Error {
-  /** The filter whose patch matched no row, kept so the log can report what happened instead of a guess. */
-  readonly leaseFilter: string | null;
-  constructor(requestId: string, leaseFilter: string | null = null) {
-    super(`Video request ${requestId} no longer owns the processing lease.`);
+  constructor(requestId: string, detail?: string) {
+    super(
+      detail
+        ? `Video request ${requestId} lost the compare-and-set. ${detail}`
+        : `Video request ${requestId} no longer owns the processing lease.`,
+    );
     this.name = "VideoRequestLeaseLostError";
-    this.leaseFilter = leaseFilter;
   }
 }
 
@@ -3463,7 +3479,7 @@ const assPath = temp + "/captions.ass";
           await execFileAsync(
             "ffmpeg",
             ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=" + probeWidth + "x" + probeHeight + ":d=0.1",
-             "-vf", "subtitles=" + probePath + ":fontsdir=" + fontDir, "-frames:v", "1",
+             "-vf", "ass=filename=" + probePath + ":fontsdir=" + fontDir + CAPTION_SHAPING, "-frames:v", "1",
              "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
             { maxBuffer: 8 * 1024 * 1024, signal },
           );
@@ -3477,9 +3493,39 @@ const assPath = temp + "/captions.ass";
       // reads where the marks sit against a frame that was looked at, and refuses the render
       // when they are not on their letters. A family nobody has verified is refused too,
       // rather than drawn unmeasured.
-      const markReference = captionMarkReferenceFor(composition.fontFamily);
-      if (markReference) {
-        assertCaptionMarksAttached({ width, height, gray: probe.gray }, markReference, composition.fontFamily);
+      const markReferences = captionMarkReferencesFor(composition.fontFamily);
+      if (markReferences) {
+        // Every verified verse is measured, not just the first. One verse is what let the defect
+        // through: 108:1 comes out acceptable in Amiri on a renderer that drops mark offsets, so a
+        // single-verse check was green on a video whose diacritics were detached.
+        for (const reference of markReferences) {
+          const markProbe = reference.text === PROBE_ARABIC_TEXT
+            ? probe
+            : await probeCaptionRendering({
+                assSource: await readFile(assPath, "utf8"),
+                fontDir: probeFontDir,
+                width,
+                height,
+                text: reference.text,
+                writeProbe: (ass: string) => {
+                  const probePath = path.join(temp, "caption-marks-probe.ass");
+                  writeFileSync(probePath, ass, "utf8");
+                  return probePath;
+                },
+                run: async ({ assPath: probePath, fontDir, width: probeWidth, height: probeHeight }) => {
+                  const rawPath = path.join(temp, "caption-marks-probe.gray");
+                  await execFileAsync(
+                    "ffmpeg",
+                    ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x101010:s=" + probeWidth + "x" + probeHeight + ":d=0.1",
+                     "-vf", "ass=filename=" + probePath + ":fontsdir=" + fontDir + CAPTION_SHAPING, "-frames:v", "1",
+                     "-f", "rawvideo", "-pix_fmt", "gray", rawPath],
+                    { maxBuffer: 8 * 1024 * 1024, signal },
+                  );
+                  return new Uint8Array(await readFile(rawPath));
+                },
+              });
+          assertCaptionMarksAttached({ width, height, gray: markProbe.gray }, reference.layout, composition.fontFamily);
+        }
       } else if (request.category === "quran" && composition.fontFamily !== "Noto Sans Arabic") {
         // Every other category keeps the face it has always drawn with. The Quran path is the
         // one that must have been looked at: a face nobody verified is refused rather than
@@ -3526,7 +3572,7 @@ const assPath = temp + "/captions.ass";
       "unsharp=5:5:0.25:5:5:0.0",
       "vignette=PI/5",
       ...motionFilters,
-      "subtitles=" + assPath + ":fontsdir=" + captionFontDirFor(composition.fontFamily),
+      "ass=filename=" + assPath + ":fontsdir=" + captionFontDirFor(composition.fontFamily) + CAPTION_SHAPING,
       "format=yuv420p",
     ].join(",");
     // A fixed bitrate ceiling lets a two-minute episode outgrow the 50 MiB storage
@@ -5141,11 +5187,11 @@ export function isTransientClaimError(error: unknown): boolean {
 async function claimVideoRequestRow(
   claimFilter: string,
   nextUpdatedAt: string,
-): Promise<Array<{ id: string; updated_at: string | null; video_url?: string | null }> | undefined> {
+): Promise<Array<{ id: string; updated_at: string | null; video_url: string | null }> | undefined> {
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= CLAIM_ATTEMPTS; attempt += 1) {
     try {
-      return await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
+      return await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null; video_url: string | null }>>(
         `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at,video_url`,
         {
           method: "PATCH",
@@ -5175,6 +5221,38 @@ async function claimVideoRequestRow(
   // summary, and the throw stops the batch so it cannot keep claiming rows it may not be able to hold.
   console.log(`::error::[template-video] Queue claim failed after ${CLAIM_ATTEMPTS} attempt(s): ${lastError instanceof Error ? lastError.message.slice(0, 400) : String(lastError)}`);
   throw new Error(`Video queue claim failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+}
+
+/**
+ * Read the row back after a lost compare-and-set and describe the difference, so
+ * the log names what it actually compared instead of guessing who owns the lease.
+ */
+async function describeVideoRequestLeaseMismatch(
+  requestId: string,
+  expected: {
+    updatedAt: string;
+    videoUrl: string | null;
+    patchKeys: string[];
+    writeStartedAt: number;
+    lastRenewalAt: number | null;
+  },
+): Promise<string> {
+  let observed = "row unreadable";
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ status: string | null; updated_at: string | null; video_url: string | null }>>(
+      `/rest/v1/video_generation_requests?id=eq.${encodeURIComponent(requestId)}&select=status,updated_at,video_url&limit=1`,
+    );
+    const row = rows?.[0];
+    observed = row
+      ? `row now status=${row.status ?? "null"}, updated_at=${row.updated_at ?? "null"}, video_url=${row.video_url ?? "null"}`
+      : "row is missing";
+  } catch (error) {
+    observed = `row unreadable: ${error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200)}`;
+  }
+  const renewal = expected.lastRenewalAt === null
+    ? "no heartbeat renewal preceded this write"
+    : `last heartbeat renewal ${Math.max(0, expected.writeStartedAt - expected.lastRenewalAt)} ms before this write`;
+  return `expected updated_at=${expected.updatedAt}, video_url=${expected.videoUrl ?? "null"}, patch=[${expected.patchKeys.join(",") || "empty"}]; ${observed}; ${renewal}`;
 }
 
 export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?: number) {
@@ -5285,9 +5363,9 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     if (!claimed?.[0]) continue;
     const claimUpdatedAt = claimed[0].updated_at?.trim();
     if (!claimUpdatedAt) throw new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);
-    // The row's own master at claim time, which may be an older file on a re-render. The lease pins whatever
-    // the row holds now; assuming it is empty is what discarded a completed render.
-    const claimVideoUrl = initialLeaseVideoUrl(claimed[0]);
+    // The row's own master at claim time, resolved by the same function the lease itself starts from, so the
+    // pause-lock release and the post-claim writes cannot disagree about what the row holds.
+    const claimVideoUrl = resolveClaimedLeaseVideoUrl(claimed[0].video_url);
     if (await isVideoGenerationPaused()) {
       const releaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, claimUpdatedAt, claimVideoUrl);
       if (!releaseFilter) throw new Error(`Could not build the release lease for video request ${request.id}.`);
@@ -5317,7 +5395,16 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     const attemptStartedAt = Date.now();
     const stageTimer = createStageTimer();
     let leaseUpdatedAt = claimUpdatedAt;
-    let leaseVideoUrl: string | null = claimVideoUrl;
+    // Start the fence from the URL the claim left on the row. A re-render keeps the
+    // video_url its previous attempt wrote, so starting from null made the fence
+    // demand a NULL the row never had and every post-render write missed.
+    let leaseVideoUrl: string | null = resolveClaimedLeaseVideoUrl(claimed[0].video_url);
+    if (claimed[0].video_url && !leaseVideoUrl) {
+      console.warn(
+        `[template-video] Claimed request ${request.id} holds a video_url the lease fence cannot pin (${claimed[0].video_url.slice(0, 120)}); its post-render writes will report a lost compare-and-set rather than overwrite it.`,
+      );
+    }
+    let lastHeartbeatRenewalAt: number | null = null;
     const patchProcessingRequestWithLease = createSerializedLeaseMutation(async (patch: Record<string, unknown>) => {
       // A write that replaces the master must carry the content that describes it. Two fields drifting
       // apart is how a row ends up naming a file while its review describes another, and the publish gate
@@ -5329,12 +5416,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
         patchHasContent: Object.prototype.hasOwnProperty.call(patch, "content"),
       });
       const leaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, leaseUpdatedAt, leaseVideoUrl);
-      if (!leaseFilter) {
-        throw new VideoRequestLeaseLostError(
-          request.id,
-          `id=eq.${request.id}&status=eq.processing&video_url=${leaseVideoUrl === null ? "is.null" : `eq.${leaseVideoUrl}`}&updated_at=eq.${leaseUpdatedAt}`,
-        );
-      }
+      if (!leaseFilter) throw new VideoRequestLeaseLostError(request.id);
+      const expectedUpdatedAt = leaseUpdatedAt;
+      const expectedVideoUrl = leaseVideoUrl;
+      const writeStartedAt = Date.now();
       const rows = await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null }>>(
         `/rest/v1/video_generation_requests?${leaseFilter}&select=id,updated_at`,
         {
@@ -5344,7 +5429,18 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
         },
       );
       const row = rows?.[0];
-      if (!row?.id) throw new VideoRequestLeaseLostError(request.id, leaseFilter);
+      if (!row?.id) {
+        throw new VideoRequestLeaseLostError(
+          request.id,
+          await describeVideoRequestLeaseMismatch(request.id, {
+            updatedAt: expectedUpdatedAt,
+            videoUrl: expectedVideoUrl,
+            patchKeys: Object.keys(patch),
+            writeStartedAt,
+            lastRenewalAt: lastHeartbeatRenewalAt,
+          }),
+        );
+      }
       const nextLeaseAt = row.updated_at?.trim();
       if (!nextLeaseAt) {
         throw new Error(`Lease update for video request ${request.id} did not return an updated_at value.`);
@@ -5362,7 +5458,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
         withVideoRequestLeaseHeartbeat(
           {
             intervalMs: getVideoRequestLeaseHeartbeatIntervalMs(engineConfig().staleAfterMinutes),
-            renew: () => patchProcessingRequestWithLease({}),
+            renew: () => {
+              lastHeartbeatRenewalAt = Date.now();
+              return patchProcessingRequestWithLease({});
+            },
             onRenewalError: (error) => console.warn(
               `[template-video] Processing lease heartbeat failed for ${request.id}; ownership is uncertain and active work is aborting:`,
               error,
@@ -5713,11 +5812,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     } catch (error) {
       if (error instanceof VideoRequestLeaseLostError) {
         skipped += 1;
-        console.warn(
-          `[template-video] Abandoned worker for ${request.id}: the lease patch matched no row. ` +
-          `Filter used: ${error.leaseFilter ?? "not recorded"}. The row changed after this worker claimed it, ` +
-          `or the lease's own precondition no longer holds; neither is established here.`,
-        );
+        console.warn(`[template-video] Abandoned stale worker for ${request.id}; ${error.message}`);
         continue;
       }
       const message = error instanceof Error ? error.message : String(error);

@@ -97,8 +97,10 @@ assert(
   "pause-lock release cannot overwrite a request changed after the worker claim",
 );
 assert(
-  queue.includes("initialLeaseVideoUrl(claimed[0])") &&
-    /let\s+leaseVideoUrl\s*:\s*string\s*\|\s*null\s*=\s*claimVideoUrl\s*;/.test(queue),
+  // The lease starts from the master the claim returned, resolved by the same function the release uses.
+  // Starting it at null made every post-render write demand a NULL the row never had.
+  /let\s+leaseVideoUrl\s*:\s*string\s*\|\s*null\s*=\s*resolveClaimedLeaseVideoUrl\(claimed\[0\]\.video_url\)\s*;/.test(queue) &&
+    queue.includes("buildProcessingVideoRequestLeaseFilter(request.id, claimUpdatedAt, claimVideoUrl)"),
   "the processing lease starts from the master the claimed row already holds, not from an empty row",
 );
 assert(
@@ -117,6 +119,11 @@ const hasLeaseFencedTransitions =
   /await\s+patchProcessingRequestWithLease\s*\(\s*\{\s*status:\s*["']completed["']\s*,/.test(postClaimWorker) &&
   /await\s+patchProcessingRequestWithLease\s*\(\s*\{\s*status:\s*terminalStatus\s*,/.test(postClaimWorker);
 assert(hasLeaseFencedTransitions, "hash claim, completion and failure updates are fenced by the processing lease");
+assert(
+  /let\s+leaseVideoUrl\s*:\s*string\s*\|\s*null\s*=\s*resolveClaimedLeaseVideoUrl\(claimed\[0\]\.video_url\)/.test(postClaimWorker) &&
+    queue.includes("&select=id,updated_at,video_url"),
+  "the processing lease fence starts from the video_url the claimed row already holds, so a re-render of a used row is not abandoned at its first write",
+);
 
 const catalogRegistrationStart = queue.indexOf("async function registerGeneratedVideoOnSite");
 const catalogRegistrationEnd = queue.indexOf("type MissingMediaSocialQueueRow", catalogRegistrationStart);
@@ -148,7 +155,7 @@ assert(
 assert(
   postClaimWorker.includes("withVideoRequestLeaseHeartbeat") &&
     postClaimWorker.includes("getVideoRequestLeaseHeartbeatIntervalMs(engineConfig().staleAfterMinutes)") &&
-    postClaimWorker.includes("renew: () => patchProcessingRequestWithLease({})"),
+    /renew:\s*\(\)\s*=>\s*\{[^}]*lastHeartbeatRenewalAt\s*=\s*Date\.now\(\);[^}]*return\s+patchProcessingRequestWithLease\(\{\}\);/s.test(postClaimWorker),
   "long-running provider renders renew the exact processing lease before stale recovery can requeue them",
 );
 assert(

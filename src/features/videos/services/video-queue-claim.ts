@@ -39,15 +39,6 @@ export function buildVideoRequestClaimFilter(
   return filters.join("&");
 }
 
-/**
- * Recover a processing row whose worker is gone.
- *
- * This used to also require `video_url=is.null`, which made the one class of stuck row that actually
- * happens - a row left mid-render with an older master still on it - the one class nothing recovered. The
- * row version and the status already pin it, so those are the only conditions left. Removing the URL
- * condition does not widen what can be recovered: a row only gets here when its lease timestamp is older
- * than the stale window.
- */
 export function buildStaleVideoRequestRecoveryFilter(
   id: string,
   updatedAt: string | null | undefined,
@@ -60,6 +51,9 @@ export function buildStaleVideoRequestRecoveryFilter(
   if (!normalizedId || !normalizedUpdatedAt || updatedTimestamp === null || staleTimestamp === null) return null;
   if (updatedTimestamp >= staleTimestamp) return null;
 
+  // No video_url condition. Requiring an empty row made the one stuck shape that actually happens - a
+  // processing row left holding an older master - the one shape nothing recovered. The row version and the
+  // status already pin it, and a row only gets here when its lease is older than the stale window.
   return [
     `id=eq.${encodeURIComponent(normalizedId)}`,
     "status=eq.processing",
@@ -67,64 +61,7 @@ export function buildStaleVideoRequestRecoveryFilter(
   ].join("&");
 }
 
-/**
- * The URL a worker's lease starts from: the row's own master at claim time, or null when the row has none.
- *
- * This is the precondition that used to be unstated. The lease filter pins the row's video_url, and it pinned
- * `is.null`, so a re-render of a row that already held a master had every write after the claim match no row:
- * the render was thrown away and the log blamed another worker. Whatever the row holds when it is claimed is
- * what the lease carries.
- */
-/**
- * Does this write replace the master without saying anything about the file it replaces it with?
- *
- * The completion path rebuilds the review for the file it is writing, so its patches carry content and this
- * answers no. The duplicate-cancel write used to move video_url to the duplicate render and send no content
- * at all, leaving the row naming one file and holding a review of another. Publication is refused for that
- * row today because it is cancelled, which is exactly the kind of accident that stops being harmless later.
- */
-export function masterWriteNeedsContent(input: {
-  nextVideoUrl: string | null | undefined;
-  currentVideoUrl: string | null | undefined;
-  patchHasContent: boolean;
-}): boolean {
-  const next = typeof input.nextVideoUrl === "string" ? input.nextVideoUrl.trim() : "";
-  const current = typeof input.currentVideoUrl === "string" ? input.currentVideoUrl.trim() : "";
-  // Writing null clears the master; there is nothing for a review to describe.
-  if (!next) return false;
-  if (input.patchHasContent) return false;
-  return next !== current;
-}
-
-/**
- * The guard itself, so the refusal can be exercised without a database: a write that replaces the master and
- * does not carry the content built for it throws, and the message names both URLs so the reader can see what
- * would have drifted apart.
- */
-export function assertMasterWriteCarriesContent(input: {
-  requestId: string;
-  nextVideoUrl: string | null | undefined;
-  currentVideoUrl: string | null | undefined;
-  patchHasContent: boolean;
-}): void {
-  if (!masterWriteNeedsContent(input)) return;
-  const next = String(input.nextVideoUrl);
-  const current = typeof input.currentVideoUrl === "string" && input.currentVideoUrl.trim()
-    ? input.currentVideoUrl.trim()
-    : "nothing";
-  throw new Error(
-    `Refusing to write a new master for ${input.requestId} without the content built for it: ` +
-      `video_url would become ${next} while the stored review still describes ${current}. ` +
-      `Send the content in the same patch.`,
-  );
-}
-
-export function initialLeaseVideoUrl(row: { video_url?: string | null } | null | undefined): string | null {
-  const url = typeof row?.video_url === "string" ? row.video_url.trim() : "";
-  return url || null;
-}
-
-function isGeneratedCloudinaryVideoUrl(value: string): boolean {
+export function isGeneratedCloudinaryVideoUrl(value: string): boolean {
   try {
     const parsed = new URL(value);
     return parsed.protocol === "https:" &&
@@ -135,13 +72,6 @@ function isGeneratedCloudinaryVideoUrl(value: string): boolean {
   }
 }
 
-/**
- * Fence a write to the exact row this worker claimed.
- *
- * `videoUrl` is the row's current master as the claim returned it, and null only when the row has none. Pass
- * the claimed value, never the assumption that a processing row is empty: a row that already holds a master
- * fails an `is.null` filter on every write, so the render completes and is then discarded.
- */
 export function buildProcessingVideoRequestLeaseFilter(
   id: string,
   updatedAt: string | null | undefined,
@@ -177,6 +107,66 @@ export type VideoSocialQueueRecoveryCandidate = {
  * prior handoff worker died while holding the processing marker. The exact
  * row version and media URL make the claim compare-and-set safe.
  */
+/**
+ * The video_url a claimed processing row already holds, as the value the lease
+ * fence must pin.
+ *
+ * A claim only sets status=processing; it leaves video_url alone, so a re-render
+ * of a used row keeps the URL its previous attempt wrote. The fence compares
+ * video_url exactly, so starting the lease from null made every post-render write
+ * on such a row demand a NULL the row never had: the write matched nothing, the
+ * worker threw a lease-lost error, and a finished render was abandoned as a
+ * "stale worker". Only a generated Cloudinary URL can be expressed in the fence;
+ * anything else comes back null for the caller to report.
+ */
+export function resolveClaimedLeaseVideoUrl(value: string | null | undefined): string | null {
+  const normalized = typeof value === "string" ? value.trim() : "";
+  if (!normalized) return null;
+  return isGeneratedCloudinaryVideoUrl(normalized) ? normalized : null;
+}
+
+/**
+ * Does this write replace the master without saying anything about the file it replaces it with?
+ *
+ * The completion path rebuilds the review for the file it is writing, so its patches carry content and this
+ * answers no. The duplicate-cancel write used to move video_url to the duplicate render and send no content
+ * at all, leaving the row naming one file and holding a review of another.
+ */
+export function masterWriteNeedsContent(input: {
+  nextVideoUrl: string | null | undefined;
+  currentVideoUrl: string | null | undefined;
+  patchHasContent: boolean;
+}): boolean {
+  const next = typeof input.nextVideoUrl === "string" ? input.nextVideoUrl.trim() : "";
+  const current = typeof input.currentVideoUrl === "string" ? input.currentVideoUrl.trim() : "";
+  // Writing null clears the master; there is nothing for a review to describe.
+  if (!next) return false;
+  if (input.patchHasContent) return false;
+  return next !== current;
+}
+
+/**
+ * The guard itself, so the refusal can be exercised without a database: a write that replaces the master and
+ * does not carry the content built for it throws, and the message names both URLs.
+ */
+export function assertMasterWriteCarriesContent(input: {
+  requestId: string;
+  nextVideoUrl: string | null | undefined;
+  currentVideoUrl: string | null | undefined;
+  patchHasContent: boolean;
+}): void {
+  if (!masterWriteNeedsContent(input)) return;
+  const next = String(input.nextVideoUrl);
+  const current = typeof input.currentVideoUrl === "string" && input.currentVideoUrl.trim()
+    ? input.currentVideoUrl.trim()
+    : "nothing";
+  throw new Error(
+    `Refusing to write a new master for ${input.requestId} without the content built for it: ` +
+      `video_url would become ${next} while the stored review still describes ${current}. ` +
+      `Send the content in the same patch.`,
+  );
+}
+
 export function buildVideoSocialQueueRecoveryClaimFilter(
   candidate: VideoSocialQueueRecoveryCandidate,
   staleBefore: string,
