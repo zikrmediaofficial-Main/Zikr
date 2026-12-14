@@ -81,8 +81,10 @@ export function buildCanonicalMarkProbeAss(options: {
   text: string;
   width: number;
   height: number;
+  /** The Verse style's bold flag. The reference frames were drawn at the face's own weight. */
+  bold?: 0 | 1;
 }): string {
-  const { family, size, text, width, height } = options;
+  const { family, size, text, width, height, bold = 0 } = options;
   return [
     "[Script Info]",
     "ScriptType: v4.00+",
@@ -93,7 +95,7 @@ export function buildCanonicalMarkProbeAss(options: {
     "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    "Style: Verse," + family + "," + size + ",&H00FFFFFF,&H00000000,&H00101513,&H9A07110E,0,0,0,0,100,100,0,0,1,3,2,5,100,100,190,1",
+    "Style: Verse," + family + "," + size + ",&H00FFFFFF,&H00000000,&H00101513,&H9A07110E," + bold + ",0,0,0,100,100,0,0,1,3,2,5,100,100,190,1",
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
