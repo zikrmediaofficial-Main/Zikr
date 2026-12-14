@@ -95,6 +95,7 @@ import { resolveFreeVideoProviderDownloadUrl } from "../../src/features/videos/p
 import { assertCloudinaryVideoUrl } from "../../src/features/videos/services/video-media-url";
 import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVideoCaptionTrack, VIDEO_AUDIO_POLICY_VERSION } from "../../src/features/videos/services/video-audio-policy";
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
+import { assertQueueMasterMatches, queueMasterMismatch } from "../../src/features/videos/services/video-publish-approval";
 import {
   createQaSnapshot,
   isVideoMediaFactsValid,
@@ -354,6 +355,8 @@ type SocialQueueRow = {
   target_platforms: string[] | null;
   metadata: Record<string, unknown> | null;
   updated_at: string | null;
+  /** The master this row will publish. Compared with the request's, because they drifted once and it cost a slot. */
+  video_url?: string | null;
 };
 export 
 type GeneratedRequest = {
@@ -4147,7 +4150,7 @@ async function restoreMissingMediaSocialQueueItems(
 async function findSocialQueueByAutomationKey(key: string, signal?: AbortSignal): Promise<SocialQueueRow | null> {
   throwIfVideoLeaseAborted(signal);
   const rows = await supabaseServerAdminRequest<SocialQueueRow[]>(
-    `/rest/v1/social_publish_queue?automation_key=eq.${encodeURIComponent(key)}&select=id,status,target_platforms,metadata,updated_at&limit=1`,
+    `/rest/v1/social_publish_queue?automation_key=eq.${encodeURIComponent(key)}&select=id,status,target_platforms,metadata,updated_at,video_url&limit=1`,
     signal ? { signal } : undefined,
   );
   return rows?.[0] ?? null;
@@ -4418,6 +4421,42 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     // in separate idempotent rows so the active worker can finish its snapshot.
     if (newlyEnabledTargets.length > 0) await queueSupplementalTargets(newlyEnabledTargets);
     return "queued";
+  }
+
+  // The one sanctioned place the queue row is brought back into agreement with the master the request now
+  // holds. A re-render swaps the file and used to leave this row naming the old one, so the publish gate
+  // refused a file nobody had reviewed while the row looked reviewed.
+  const masterMismatch = queueMasterMismatch({ queueVideoUrl: existing.video_url, requestVideoUrl: mediaUrl });
+  if (masterMismatch) {
+    if (existing.status === "published" || existing.status === "partial") {
+      // A published row is a record of what went out. Changing its URL would rewrite history, so this is a
+      // defect rather than a reconciliation.
+      assertQueueMasterMatches({ queueVideoUrl: existing.video_url, requestVideoUrl: mediaUrl, where: `social queue ${existing.id}` });
+    }
+    const reconcileFilter = buildVideoSocialQueueUpdateFilter(existing.id, existing.status, existing.updated_at);
+    if (reconcileFilter) {
+      await adminRequest(`/rest/v1/social_publish_queue?${reconcileFilter}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({
+          video_url: mediaUrl,
+          status: "queued",
+          error_message: null,
+          updated_at: buildNextRowVersionUpdatedAt(existing.updated_at),
+          metadata: {
+            ...(existing.metadata ?? {}),
+            masterReconciledAt: new Date().toISOString(),
+            masterReconciledFrom: masterMismatch.queueVideoUrl,
+            masterReconciledTo: masterMismatch.requestVideoUrl,
+          },
+        }),
+      });
+      console.info(
+        `[template-video] Reconciled social queue row ${existing.id} to the current master: ` +
+          `${masterMismatch.queueVideoUrl} -> ${masterMismatch.requestVideoUrl}`,
+      );
+      return "queued";
+    }
   }
 
   if (desiredTargets.length !== existingTargets.length || newlyEnabledTargets.length > 0) {
