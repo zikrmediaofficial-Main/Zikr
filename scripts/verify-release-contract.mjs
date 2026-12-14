@@ -300,9 +300,9 @@ assert.ok(finalization.includes("pnpm production:smoke"), "web production releas
 assert.ok(finalization.includes("fetch-depth: 0"), "schema-baseline verification must have the parent commit available");
 assert.ok(finalization.includes('git worktree add --detach "${baseline}" "${GITHUB_SHA}^"'), "schema baseline must be checked against the commit before this release");
 assert.ok(!finalization.includes("supabase db push"), "the controlled release must not push migrations with a database credential it cannot authenticate");
-const baselineStep = finalization.indexOf("Resolve the commit production is serving, to scope the migration check");
-assert.ok(baselineStep >= 0, "the controlled release must resolve the commit production is serving before it scopes the migration check");
-assert.ok(baselineStep < finalization.indexOf("Verify production already carries every migration this release ships"), "the deployed baseline must be resolved before the migration-coverage gate runs");
+const deployedBaselineStep = finalization.indexOf("Resolve the commit production is serving, to scope the migration check");
+assert.ok(deployedBaselineStep >= 0, "the controlled release must resolve the commit production is serving before it scopes the migration check");
+assert.ok(deployedBaselineStep < finalization.indexOf("Verify production already carries every migration this release ships"), "the deployed baseline must be resolved before the migration-coverage gate runs");
 assert.ok(finalization.includes("RELEASE_BASELINE_SHA: ${{ env.RELEASE_BASELINE_SHA }}"), "the migration-coverage gate must receive the deployed baseline it scopes against");
 const coverageScript = read("scripts/verify-production-migration-coverage.py");
 assert.ok(coverageScript.includes("RELEASE_BASELINE_SHA"), "the coverage script must read the deployed baseline");
