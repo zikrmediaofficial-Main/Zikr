@@ -188,6 +188,19 @@ async function checkVideoCatalogPublication(item: SocialPublishQueueItem): Promi
     return { status: "blocked", reason: "Video queue item is missing its generation request ID or source URL." };
   }
 
+  // A handmade film has no generation request and no factory catalog row. Its provenance is the
+  // per-episode approval: the exact bytes by sha256, plus every field that approval requires.
+  // Only a verified approval skips the catalog gate; anything else falls through to it, or is
+  // refused outright so it cannot sit at "pending" looking healthy.
+  if (item.metadata?.manualEpisodeApproval !== undefined) {
+    const manual = await verifyManualEpisodeApproval(item.metadata ?? null, item.video_url);
+    if (manual.ok) return { status: "approved" };
+    return {
+      status: "blocked",
+      reason: "Manual episode approval was rejected: " + manual.reason + ". A handmade film publishes only on a verified approval.",
+    };
+  }
+
   try {
     const requestRows = await supabaseServerAdminRequest<Array<VideoPublishRequestSnapshot>>(
       "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(item.content_id) +
@@ -806,6 +819,16 @@ async function getYouTubeVideoDisclosure(item: SocialPublishQueueItem): Promise<
       "&select=content,provider&limit=1",
   );
   if (!Array.isArray(rows) || !rows[0]) {
+    // A handmade film has no generation request to read the audience from. Its approval names
+    // both answers YouTube asks for, and that approval is verified against the media bytes, so
+    // nothing here is inferred from an absent provider or a queue default.
+    const manual = await verifyManualEpisodeApproval(item.metadata ?? null, item.video_url);
+    if (manual.ok) {
+      return {
+        selfDeclaredMadeForKids: manual.approval.platformAudience === "kids",
+        containsSyntheticMedia: manual.approval.containsSyntheticMedia,
+      };
+    }
     throw new Error("YouTube video audience metadata is unavailable; publishing was held.");
   }
 

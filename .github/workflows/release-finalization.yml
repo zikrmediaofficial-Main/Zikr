@@ -373,9 +373,30 @@ jobs:
             exit 1
           fi
 
+      - name: Resolve the commit production is serving, to scope the migration check
+        shell: bash
+        env:
+          NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+        run: |
+          set -euo pipefail
+          # The gate below asks whether production records what this release ships. "What
+          # this release ships" is the migrations it adds or changes, measured from the
+          # commit the Worker is actually serving, not every migration in the repository.
+          # A gate that fails for migrations this release does not touch teaches the team
+          # to bypass gates. No usable answer means the whole-repository check runs.
+          served="$(curl -fsS --max-time 20 "${NEXT_PUBLIC_SITE_URL}/api/health" 2>/dev/null \
+            | python3 -c 'import json,sys; print((json.load(sys.stdin).get("commit") or "").strip())' 2>/dev/null || true)"
+          if [[ "${served}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "RELEASE_BASELINE_SHA=${served}" >> "$GITHUB_ENV"
+            echo "PASS: production is serving ${served}; the migration check is scoped to this release's migrations."
+          else
+            echo "::warning title=No usable deployed baseline::The Worker did not report a serving commit, so the migration check covers every migration in the repository."
+          fi
+
       - name: Verify production already carries every migration this release ships
         shell: bash
         env:
+          RELEASE_BASELINE_SHA: ${{ env.RELEASE_BASELINE_SHA }}
           # The Supabase GitHub integration applies migrations when they land on main;
           # this step is the gate that proves it did. It reads over the IPv4 session
           # pooler when SUPABASE_DB_URL is set, and only falls back to the Management
