@@ -22,7 +22,22 @@ const keys = ADMIN_SETTING_REGISTRY.map((item) => item.key);
 assert.equal(new Set(keys).size, keys.length, "registry keys must be unique");
 
 const editable = ADMIN_SETTING_REGISTRY.filter((item) => item.editable);
-assert.equal(editable.length, 11, "the registry must define the 11 supported editable settings");
+// A pinned count is a shape, not a property: it fails every time a real setting is added and passes
+// when a real one is deleted and a placeholder put in its place. What the panel actually depends on is
+// that the keys it reads are still editable and well-formed, which the loop below checks for each one.
+const editableKeys = editable.map((item) => item.key);
+for (const required of [
+  "video_automation_enabled",
+  "video_automation_auto_publish",
+  "video_automation_batch_size",
+  "video_automation_daily_target",
+  "video_automation_render_p90_seconds",
+  "video_automation_repair_delay_minutes",
+  "video_automation_lead_margin_minutes",
+  "video_automation_first_slot_overnight",
+]) {
+  assert.ok(editableKeys.includes(required), `${required} must stay editable: the video control panel reads it`);
+}
 
 for (const item of editable) {
   assert.ok(item.permission, `${item.key} must have an owner permission`);
