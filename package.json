@@ -9,6 +9,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "check": "tsc --noEmit",
+    "precheck": "node scripts/generate-db-inventory.mjs",
     "test": "node scripts/run-tests.mjs",
     "format": "prettier --write .",
     "db:migrate-supabase": "pnpm dlx supabase db push && tsx scripts/tests/en-redirect-locale.test.ts",
