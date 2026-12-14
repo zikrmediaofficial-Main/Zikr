@@ -409,7 +409,16 @@ export async function getApprovedVideoQueueItemIds(
     for (const id of manualIds) approved.add(id);
     return approved;
   };
-  if (contentIds.length === 0) return manualOnly(new Set());
+  if (contentIds.length === 0) {
+    // Held the same way as the factory path below: one bad read must hold the batch's video
+    // items, not take the publishing run down.
+    try {
+      return await manualOnly(new Set());
+    } catch (error) {
+      console.error("[social-publishing] Batch video approval lookup failed; holding video items:", error);
+      return new Set();
+    }
+  }
 
   try {
     const filter = contentIds.map((id) => encodeURIComponent(id)).join(",");

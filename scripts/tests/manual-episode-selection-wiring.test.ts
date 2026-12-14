@@ -100,6 +100,31 @@ try {
   ids = await getApprovedVideoQueueItemIds([noContentId]);
   assert.deepEqual([...ids], ["no-content-id"], "a handmade film with no content id is still selected on its approval");
 
+  // 4b. If the manual rule itself throws on the path with no content id, the batch is held, not
+  // propagated: publishing must not be stopped by one bad read. The metadata getter answers the
+  // first read (the video filter) and throws on the second (the manual rule).
+  {
+    const bad = row("throws", null);
+    let reads = 0;
+    Object.defineProperty(bad, "metadata", {
+      get() {
+        reads += 1;
+        if (reads > 1) throw new Error("metadata read failed");
+        return { manualEpisodeApproval: approval(sha(FILM)) };
+      },
+    });
+    bad.content_id = null;
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      const held = await getApprovedVideoQueueItemIds([bad]);
+      assert.equal(held.size, 0, "a throw on the no-content-id path holds the batch instead of propagating");
+      assert.ok(reads > 1, "the manual rule really did read the metadata that throws");
+    } finally {
+      console.error = originalError;
+    }
+  }
+
   // 5. The media host is down: refused, not waved through.
   mediaBytes = "throw";
   const unreadable = await verifyManualEpisodeApproval({ manualEpisodeApproval: approval(sha(FILM)) }, FILM_URL);
