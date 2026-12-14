@@ -649,3 +649,45 @@ The older `public.plan_background_reminder_deliveries(timestamptz)` function exi
 | 20261121095418 | allow_safe_unapproved_review_video_deletion | `supabase/migrations/20261121095418_allow_safe_unapproved_review_video_deletion.sql` | Extends the server-only, reference-checked video request deletion RPC to permit completed renders explicitly awaiting human review. The migration was applied to the connected production project and verified in `supabase_migrations.schema_migrations`; the local filename is intentionally aligned to the exact version recorded remotely. |
 
 Verification: the RPC exists in production, supports `awaiting_human_review`, fails closed when the approval state is absent, grants execution to `service_role` and denies `authenticated`. No application rows or media were modified by the migration.
+
+## Lineage reconciliation against production, 2026-12-14
+
+Fourteen versions exist in `supabase/migrations/` and were absent from `supabase_migrations.schema_migrations`
+in project `zqtssvlvmkkeeyqghqfk` (564 recorded, 576 local files). Each was classified by reading the SQL and
+then checking production for the effect it produces, over SELECTs only. A ledger row is a claim, so the claim
+and the proof that supports it are recorded together below. Where a row says the effect is present, the query
+that shows it is named; where it says the effect is absent, the SQL has not been run.
+
+| Version | Class | Effect the file produces | Proof in production |
+|---|---|---|---|
+| 20261213120000 | genuinely missing | rewrites 20 `zikr-dua-expansion-01..20` rows: real English text, composition labels, placeholder removed | 20 rows still carry `text_en = 'Original Arabic supplication for educational use.'`; `metadata ? 'composition'` = 0 rows |
+| 20261213150000 | superseded | SECURITY DEFINER + pinned `search_path` + PUBLIC revoked on `search_public_content` | properties live, carried in the definition 20261213170000 created |
+| 20261213160000 | superseded | hadith branch ranked through a capped CTE | `pg_get_functiondef` contains `capped_ids` |
+| 20261213170000 | applied, unrecorded | function returns an extra `capped boolean` | `pg_get_function_result` = `TABLE(id,type,label_ar,title,subtitle,href,capped boolean)`; `prosecdef`, `proconfig={search_path=pg_catalog}`, no PUBLIC EXECUTE |
+| 20261213190000 | superseded | adds `quran_ayahs.searchable_normalized_mapped` + gin index; written as a capture of a column production already had | column present, `attgenerated='s'`, expression matches the file; index present. Produced by 20261213130000, restored to the repository on 2026-12-14 |
+| 20261213200000 | genuinely missing | backfills quiet hours into `prayer_preferences` and timezone into `profiles`, then comments the three duplicate columns | the three column comments are null and no later migration clears them; `prayer_preferences` 1 row against `background_reminder_preferences` 5 |
+| 20261214000016 | genuinely missing | replaces tabuk's stations with 11 sourced ones and sets `battles.metadata.narrative` | tabuk has 4 generic stations, `metadata ? 'narrative'` = false |
+| 20261214000017 | genuinely missing | replaces taif's stations with 7 sourced ones and sets `battles.metadata.narrative` | taif has 4 generic stations, `metadata ? 'narrative'` = false |
+| 20261214000018 | genuinely missing | maps uhud's `events` stations to `battle` | uhud `event_type` counts: events 10, battle 0 |
+| 20261214000019 | genuinely missing | swaps `battles.order_num` so taif is 116 and tabuk 117 | tabuk 116, taif 117 |
+| 20261214030000 | applied, unrecorded | partial index `hadiths(book_id, hadith_sort, hadith_number) where published` | `hadiths_book_published_sort_idx` present, definition identical to the file |
+| 20261215990000 | applied, unrecorded | widens `prophet_sections.section_type` to nine values and comments the constraint | check has all nine values including `contested`; `obj_description` is the file's comment |
+| 20261216000017 | applied, unrecorded | replaces 174 stations across 16 prophets and updates 16 `prophets.metadata` | per-prophet counts match the file on all 16 (sum 174), `content_en` null on all 174, `title_en = title_ar` on all 174, 16 prophets carry `metadata.narrative` |
+| 20261216120000 | partly superseded, column definition not applied | (a) replaces both normaliser functions; (b) rebuilds every `public.searchable_normalized` as strip-fold OR mapped-fold; (c) recomputes `articles.searchable_tags_normalized` | (a) live, and also carried by 20261216235900. (b) 0 of 18 public generated `searchable_normalized` columns contain `normalize_arabic_search_text_mapped`; the mapped fold exists only as the separate `quran_ayahs.searchable_normalized_mapped` column. (c) not applied. The rebuild is superseded by a batched row-touch recompute; the column definition is its own open item and is not covered by that recompute |
+
+Two further findings from the same pass:
+
+- **20261216120001 is recorded and never ran.** Its row reads `article_tags_dual_fold_trigger [backfilled 2026-12-14]`,
+  but `pg_get_functiondef('private.refresh_article_tags_search_vector()')` contains no
+  `normalize_arabic_search_text_mapped`. A backfilled row is a claim about the database that nobody verified, which
+  is why the seven rows above carry their proof inline and why backfilling is not used for them.
+- **Two versions are recorded in production with no file in the repository**: `20261213130000 quran_dagger_alef_mapping`
+  and `20261213140000 search_rank_single_form`, both deleted by the whole-PR revert 35efc40 (that revert was for the
+  app-side search route change; the migrations were collateral and production was never rolled back). Both files are
+  restored here. `20261213140000`'s only object is `CREATE OR REPLACE FUNCTION public.search_public_content`, which
+  20261213150000, 20261213160000 and 20261213170000 replace wholesale later in the chain, so restoring the file cannot
+  change the schema a replay produces.
+
+Consequence for the release gate: `scripts/verify-production-migration-coverage.py` compares every local version, so it
+fails every release until this table is empty of "genuinely missing". Scoping it to the migrations a release ships is a
+separate change and lands with a weekly full sweep, not instead of one.

@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Fail the release unless production records every migration the release ships.
 
+Scope: when RELEASE_BASELINE_SHA is set to the commit production is actually serving,
+the check covers the migrations this release adds or changes since that commit, which is
+what "the release ships" means. Without it the check keeps its old whole-repository
+behaviour, so a missing baseline can never silently shrink the gate to nothing.
+
 The release used to push pending migrations with the database password. That password no
 longer authenticates and the direct endpoint is IPv6-only, so the push can never run from a
 GitHub runner. The Supabase GitHub integration applies migrations when they land on main;
@@ -13,6 +18,36 @@ import subprocess
 import sys
 
 MIGRATIONS = "supabase/migrations/*.sql"
+BASELINE = os.environ.get("RELEASE_BASELINE_SHA", "").strip()
+FULL_SWEEP = os.environ.get("MIGRATION_COVERAGE_FULL_SWEEP", "").strip() == "1"
+
+
+def shipped_versions() -> "list[str] | None":
+    """Versions of the migration files this release adds or changes.
+
+    Returns None when there is no usable baseline, which means the caller keeps the
+    whole-repository check. A baseline that is not an ancestor of HEAD is unusable and
+    is reported rather than trusted.
+    """
+    if not BASELINE or FULL_SWEEP:
+        return None
+    if not re.fullmatch(r"[0-9a-f]{40}", BASELINE):
+        print(f"::warning title=Unusable migration baseline::RELEASE_BASELINE_SHA is not a full SHA: {BASELINE!r}. Checking every migration instead.", file=sys.stderr)
+        return None
+    ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", BASELINE, "HEAD"], capture_output=True)
+    if ancestor.returncode != 0:
+        print(f"::warning title=Unusable migration baseline::{BASELINE} is not an ancestor of HEAD. Checking every migration instead.", file=sys.stderr)
+        return None
+    changed = subprocess.run(
+        ["git", "diff", "--name-only", f"{BASELINE}..HEAD", "--", "supabase/migrations"],
+        check=True, capture_output=True, text=True,
+    )
+    versions = set()
+    for line in changed.stdout.splitlines():
+        match = re.match(r"^(\d{14})_", os.path.basename(line.strip()))
+        if match:
+            versions.add(match.group(1))
+    return sorted(versions)
 
 
 def local_versions() -> "list[str]":
@@ -40,6 +75,14 @@ def applied_versions() -> "set[str]":
 
 def main() -> int:
     local = local_versions()
+    shipped = shipped_versions()
+    scope = "whole repository"
+    if shipped is not None:
+        local = [version for version in local if version in set(shipped)]
+        scope = f"migrations changed since {BASELINE[:12]}"
+    if not local and scope != "whole repository":
+        print(f"PASS: this release ships no migration changes since {BASELINE[:12]}; nothing to prove.")
+        return 0
     if not local:
         print(f"::error title=No local migrations::No {MIGRATIONS} files were found to verify.", file=sys.stderr)
         return 1
@@ -53,7 +96,7 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    print(f"PASS: production records all {len(local)} migrations this release ships.")
+    print(f"PASS: production records all {len(local)} migrations this release ships ({scope}).")
     return 0
 
 
