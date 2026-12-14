@@ -95,6 +95,7 @@ import { resolveFreeVideoProviderDownloadUrl } from "../../src/features/videos/p
 import { assertCloudinaryVideoUrl } from "../../src/features/videos/services/video-media-url";
 import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVideoCaptionTrack, VIDEO_AUDIO_POLICY_VERSION } from "../../src/features/videos/services/video-audio-policy";
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
+import { pickUnusedReminder } from "../../src/features/videos/services/reminder-pool";
 import {
   createQaSnapshot,
   isVideoMediaFactsValid,
@@ -223,6 +224,26 @@ let aiAttemptsUsed = 0;
  */
 const PUBLISH_SLOT_ID = (process.env.PUBLISH_SLOT_ID ?? "").trim();
 const PUBLISH_SLOT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Which reminder texts have already become a video.
+ *
+ * Read rather than remembered: the pool is small, the rows are the record, and a cache would drift the
+ * first time someone deleted or re-ran one. Returns an empty set on a read failure so a transient error
+ * costs a possible duplicate attempt (which the content hash still refuses) instead of stopping the run.
+ */
+async function usedReminderTexts(): Promise<Set<string>> {
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ text?: string | null }>>(
+      "/rest/v1/video_generation_requests?select=content->>textAr&content->>type=eq.general_reminder&limit=500",
+      { method: "GET" },
+    );
+    return new Set((rows ?? []).map((row) => row.text).filter((text): text is string => typeof text === "string" && text.length > 0));
+  } catch (error) {
+    console.warn("[template-video] Could not read used reminder texts; falling back to the rotation offset:", error instanceof Error ? error.message : error);
+    return new Set();
+  }
+}
 
 function publishSlotStamp(): { publish_slot_id?: string } {
   return PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? { publish_slot_id: PUBLISH_SLOT_ID } : {};
@@ -2070,7 +2091,18 @@ export async function seedAutomatedVideoRequests(
       ];
       key = `other:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const textAr = reminders[(day * 16 + slot) % reminders.length];
+      // The pool is six texts and one is made per slot per day, so it runs out. Taking the rotation
+      // offset blindly used to hand the unique content hash a text it had already seen, and the guard
+      // refused the row - which is a slot with no video rather than a slot with a different one.
+      const usedReminders = await usedReminderTexts();
+      const picked = pickUnusedReminder(reminders, day * 16 + slot, usedReminders);
+      if (!picked) {
+        console.warn(
+          `[template-video] Reminder pool exhausted (${reminders.length} texts all used); ${key} is left without a video rather than repeating one.`,
+        );
+        continue;
+      }
+      const textAr = picked.text;
       payload = {
         title: "رسالة اليوم — خطوة صغيرة ثابتة",
         description: "رسالة تحريرية أصلية من ذِكر، غير منسوبة إلى آية أو حديث.",
