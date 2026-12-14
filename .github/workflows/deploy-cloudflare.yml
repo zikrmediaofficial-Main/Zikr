@@ -87,21 +87,15 @@ jobs:
       # build, so its type step would fail on the missing module without this.
       - name: Generate db inventory
         run: node scripts/generate-db-inventory.mjs
-      - name: Route inventory
-        run: pnpm routes:check
-      - name: Navigation contract
-        run: pnpm navigation:check
-      - name: Lesson quiz contract
-        run: node scripts/verify-lesson-quiz.mjs
-      - name: Lint (errors fail, warnings do not)
-        run: pnpm lint
-      - name: Types
-        run: pnpm check
-      # The full suite, not a subset: this branch shipped for weeks with two failing tests while
-      # the deploy stayed green, because nothing here ran pnpm test. A red suite now stops the
-      # deploy instead of reaching main through the merge.
-      - name: Test suite
-        run: pnpm test
+      # The same command the Quality Gate runs on main, not a curated subset of it. On
+      # 2026-12-14 main's Quality Gate went red at placeholder-media:check and this job stayed
+      # green, so a commit that could not pass the gate was deployed anyway. A gate on the pull
+      # request that is not the gate in front of production is decoration: the PR runs
+      # verify:pr, which is narrower than the full suite, so anything only the full suite checks
+      # reaches main unchecked and then reaches production unchecked. One command, one answer.
+      - name: Verification suite
+        run: pnpm verify
+        timeout-minutes: 40
 
   deploy:
     needs: [freshness, gate]
