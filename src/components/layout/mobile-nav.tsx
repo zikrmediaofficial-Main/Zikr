@@ -7,7 +7,6 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { ICON_REGISTRY, resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";
-import { logoutAction } from "@/app/(ar)/auth/actions";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { isKidsPlayRoute } from "@/lib/navigation/kids-routes";
 import { useLanguage } from "./language-provider";
@@ -195,7 +194,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
   // Opening the menu must never wait for a Supabase session request. The drawer
   // reads the same AuthStateProvider value as the header, so a signed-in visitor
   // can never see "sign in" here while the header shows the account.
-  const { user, resolution } = useAuthState();
+  const { user, resolution, signOut } = useAuthState();
   // The same rule as the header: only a live wait is "unknown", and the bound ends it.
   const view = navAuthView({ user, resolution });
   const showAuthenticated = view === "account";
@@ -294,11 +293,16 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                     <Link href="/profile" onClick={() => setOpen(false)} className="min-h-10 flex-1 content-center text-sm font-semibold text-brand-gold">
                       {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.my-profile")}
                     </Link>
-                    <form action={logoutAction}>
-                      <button type="submit" className="rounded-lg px-3 py-2 text-xs text-brand-cream/70 hover:bg-white/5 hover:text-brand-gold">
-                        {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.sign-out")}
-                      </button>
-                    </form>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        void signOut().then(() => window.location.assign('/'));
+                      }}
+                      className="rounded-lg px-3 py-2 text-xs text-brand-cream/70 hover:bg-white/5 hover:text-brand-gold"
+                    >
+                      {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.sign-out")}
+                    </button>
                   </div>
                 ) : (
                   <Link href={loginHrefFor(pathname, isEnglish ? 'en' : 'ar')} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">

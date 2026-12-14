@@ -111,6 +111,11 @@ assert.match(wirdHook, /mergeWirdProgressStates\(localState, remoteToday, today\
 assert.match(wirdHook, /advanceWirdProgressByAyahs\(stateRef\.current, count, todayISO\(\)\)/, 'manual ayah logging must preserve overflow across khatma boundaries');
 assert.doesNotMatch(wirdHook, /Math\.min\(current\.position \+ count, TOTAL_AYAHS\)/, 'manual ayah logging must not silently discard verses beyond the current khatma');
 assert.match(wirdHook, /if \(readError \|\| invalidState\)/, 'failed or malformed account reads must not overwrite the local cache');
-assert.match(wirdHook, /saveWirdProgress\(next, expectedUserId\)\.catch/, 'remote writes must be bound to the expected user and never create unhandled rejections');
+// The write moved from a Server Action to POST /api/wird/progress on 2026-12-14, so the call
+// this names changed. What it holds in place did not: the write carries expectedUserId, and its
+// rejection is caught rather than left unhandled. The second line is the new half: it must go
+// through the route, because a Server Action on a prerendered page is a 405 at the edge.
+assert.match(wirdHook, /writeWirdProgress\(next, expectedUserId\)\.catch/, 'remote writes must be bound to the expected user and never create unhandled rejections');
+assert.match(wirdHook, /['\"]\/api\/wird\/progress['\"]/, 'the hook must write through the route the Worker always answers, not a Server Action on a prerendered page');
 
 console.log('Quran and Wird reading-progress integrity contracts passed.');

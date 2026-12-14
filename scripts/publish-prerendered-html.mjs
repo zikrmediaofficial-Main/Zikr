@@ -19,6 +19,7 @@
  */
 import { readFileSync, writeFileSync, readdirSync, statSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { createActionGuard } from "./lib/server-action-guard.mjs";
 
 const CONFIG = process.env.STATIC_PAGES_FILE ?? "scripts/static-pages.json";
 const ASSETS = process.env.STATIC_ASSETS_DIR ?? ".open-next/assets";
@@ -79,8 +80,20 @@ for (const prefix of prefixes) {
 }
 const unique = [...new Set(wanted)];
 
+// A page carrying a server action cannot be a file: the asset layer answers the page's own URL
+// for GET and rejects the POST, so every action on it dies at the edge. The guard reads the
+// source tree, so it answers before the build has run and it answers the same way for a route
+// nobody has published yet. See scripts/lib/server-action-guard.mjs.
+const guardMode = (() => {
+  const index = process.argv.indexOf("--guard");
+  const value = index >= 0 ? process.argv[index + 1] : "enforce";
+  return value === "report" ? "report" : "enforce";
+})();
+const guard = createActionGuard(process.cwd());
+
 let published = 0;
 const missing = [];
+const refusedAction = [];
 for (const route of unique) {
   const key = route === "/" ? "index" : route.replace(/^\//, "");
   const file = entries.get(key);
@@ -94,6 +107,14 @@ for (const route of unique) {
     missing.push(route);
     continue;
   }
+  const verdict = guard.check(route);
+  if (!verdict.publishable) {
+    refusedAction.push({ route, reason: verdict.reason, via: verdict.via });
+    console.log(
+      `[static-pages] refused ${route}: ${verdict.reason}${verdict.via ? " (" + verdict.via.join(" <- ") + ")" : ""}`,
+    );
+    if (guardMode === "enforce") continue;
+  }
   const target = join(ASSETS, key === "index" ? "index.html" : `${key}.html`);
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, html);
@@ -102,6 +123,12 @@ for (const route of unique) {
 }
 
 console.log(`[static-pages] published ${published} of ${unique.length}`);
+console.log(
+  `[static-pages] guard=${guardMode}: ${refusedAction.length} listed page(s) carry a server action and cannot be a file`,
+);
+for (const refused of refusedAction) {
+  console.log(`::warning::[static-pages] ${refused.route} carries a server action; served by the Worker`);
+}
 if (missing.length) {
   console.error(`[static-pages] no prerendered html for: ${missing.join(", ")}`);
   process.exit(1);

@@ -23,7 +23,10 @@ export const EXPECTED_PLATFORM_PAGES = 240;
 // automation-defaults, each GET and POST, all guarded by video.manage.
 // The newest is /api/admin/secrets/export, the plaintext export of the admin secret store,
 // which requires settings.manage and re-authentication before it answers.
-export const EXPECTED_PLATFORM_APIS = 98;
+// The two added on 2026-12-14 are /api/auth/signout and /api/wird/progress: both were Server
+// Actions, and a Server Action on a prerendered page is a POST the asset layer answers 405,
+// so signing out and saving wird progress were dead on every asset-served route.
+export const EXPECTED_PLATFORM_APIS = 100;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

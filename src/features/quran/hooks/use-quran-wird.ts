@@ -10,7 +10,6 @@ import {
   fromAbsoluteAyah,
   percentComplete,
 } from '@/features/quran/utils/quran-progress';
-import { getWirdProgress, saveWirdProgress } from '@/app/(ar)/wird/actions';
 import {
   DEFAULT_WIRD_PROGRESS_STATE,
   advanceWirdProgressByAyahs,
@@ -24,6 +23,47 @@ const STORAGE_KEY = 'zikr_quran_wird';
 const getStorageKey = (userId: string | null): string => STORAGE_KEY + ':' + (userId ?? 'anonymous');
 
 export type WirdState = WirdProgressState;
+
+/**
+ * Quran wird progress is read and saved through a route handler, not a Server Action.
+ *
+ * A Server Action posts to the page's own URL, and the pages that carry this hook - home,
+ * /wird, the mushaf reader - are prerendered files on the asset layer, which answers GET and
+ * rejects the POST with 405. The reader's daily wird silently never reached their account.
+ * An API route is not a file, so the Worker handles it wherever the hook runs.
+ */
+const WIRD_PROGRESS_ENDPOINT = '/api/wird/progress';
+
+type WirdProgressRead = {
+  loggedIn: boolean;
+  userId: string | null;
+  state: unknown;
+  readError: boolean;
+  invalidState: boolean;
+};
+
+async function readWirdProgress(): Promise<WirdProgressRead> {
+  const response = await fetch(WIRD_PROGRESS_ENDPOINT, {
+    credentials: 'same-origin',
+    headers: { accept: 'application/json' },
+  });
+  if (!response.ok) throw new Error('wird progress read failed: ' + response.status);
+  return (await response.json()) as WirdProgressRead;
+}
+
+async function writeWirdProgress(
+  state: WirdState,
+  expectedUserId: string,
+): Promise<{ success: boolean; error?: string }> {
+  const response = await fetch(WIRD_PROGRESS_ENDPOINT, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ state, expectedUserId }),
+  });
+  if (!response.ok) throw new Error('wird progress save failed: ' + response.status);
+  return (await response.json()) as { success: boolean; error?: string };
+}
 const DEFAULT_STATE = DEFAULT_WIRD_PROGRESS_STATE;
 
 function localISO(date = new Date()): string {
@@ -136,9 +176,17 @@ export function useQuranWird(): WirdReturn {
     setState(localState);
     const initialRevision = revisionRef.current;
 
+    // A signed-out visitor has no account row to read: the server answered loggedIn:false for
+    // them anyway, so asking would spend a Worker invocation on every visit to a page that is
+    // otherwise a static file. The local state above is the whole answer.
+    if (!userId) {
+      setLoaded(true);
+      return () => { cancelled = true; };
+    }
+
     // Each account gets a separate local cache. The old unscoped key is left
     // untouched and is not silently imported into whichever account signs in.
-    void getWirdProgress().then(({ loggedIn, userId: serverUserId, state: remoteState, readError, invalidState }) => {
+    void readWirdProgress().then(({ loggedIn, userId: serverUserId, state: remoteState, readError, invalidState }) => {
       if (cancelled) return;
       if (serverUserId && serverUserId !== userId) {
         userIdRef.current = serverUserId;
@@ -165,10 +213,10 @@ export function useQuranWird(): WirdReturn {
         save(merged, storageKey);
         setState(merged);
         if (loggedIn && serverUserId && JSON.stringify(merged) !== JSON.stringify(remoteToday)) {
-          void saveWirdProgress(merged, serverUserId).catch(() => undefined);
+          void writeWirdProgress(merged, serverUserId).catch(() => undefined);
         }
       } else if (loggedIn && serverUserId && hasWirdProgress(localState)) {
-        void saveWirdProgress(localState, serverUserId).catch(() => undefined);
+        void writeWirdProgress(localState, serverUserId).catch(() => undefined);
       }
       setLoaded(true);
     }).catch(() => {
@@ -180,7 +228,7 @@ export function useQuranWird(): WirdReturn {
 
   const syncRemote = useCallback((next: WirdState, expectedUserId: string | null) => {
     if (!expectedUserId) return;
-    void saveWirdProgress(next, expectedUserId).catch(() => undefined);
+    void writeWirdProgress(next, expectedUserId).catch(() => undefined);
   }, []);
 
   const persist = useCallback((next: WirdState) => {
