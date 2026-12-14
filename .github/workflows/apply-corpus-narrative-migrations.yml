@@ -39,6 +39,8 @@ jobs:
       PROJECT_REF: zqtssvlvmkzeeyqghqfk
       MIGRATIONS: |
         supabase/migrations/20261215990000_prophet_sections_section_type_widen.sql
+        supabase/migrations/20261214153000_search_public_content_reads_mapped_fold.sql
+        supabase/migrations/20261216140000_search_vector_repair_log.sql
         supabase/migrations/20261213120000_duas_transmitted_and_composed.sql
         supabase/migrations/20261213200000_settings_one_owner_quiet_hours_and_timezone.sql
         supabase/migrations/20261214000016_tabuk_narrative_corpus.sql
