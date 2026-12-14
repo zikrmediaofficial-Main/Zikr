@@ -20,6 +20,10 @@ const verified: Record<string, string> = {
   "curated-adhkar-post-prayer": "053cc371-891a-5834-929b-647e820fe07a",
   // «بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء ثلاث مرات» — صحيح
   "curated-adhkar-bismillah-protection": "3320b249-54b5-4da9-bd71-0d1c18f57ada",
+  // «من قال لا إله إلا الله وحده لا شريك له… في يوم مائة مرة» — صحيح
+  "curated-adhkar-tawhid-100": "5ac1cb55-b4f7-4eb3-ab60-22022faf1718",
+  // «إذا انصرف من صلاته استغفر ثلاثا وقال: اللهم أنت السلام…» — صحيح، مسلم
+  "curated-adhkar-dhikr-after-salah": "c6693c4f-9cf1-4462-803a-23543f1b415f",
 };
 
 for (const [id, hadithId] of Object.entries(verified)) {
@@ -30,9 +34,7 @@ for (const [id, hadithId] of Object.entries(verified)) {
 
 // Refused on purpose, with the reason recorded here so nobody re-litigates it by accident:
 const refused: Record<string, string> = {
-  "curated-adhkar-morning-evening": "the shortest match for «أصبحنا وأصبح الملك لله» is graded ضعيف",
-  "curated-adhkar-dhikr-after-salah": "the shortest match is مقطوع (a successor's saying, not the Prophet's)",
-  "curated-adhkar-tawhid-100": "the match is the day-of-Arafah hadith; citing it for a tawhid dhikr would misattribute the occasion",
+  "curated-adhkar-morning-evening": "the sound rows found (6908, 3390) narrate the evening half only; the entry claims morning and evening, so it needs a row covering both or splitting into two entries",
   "curated-adhkar-dhikr-without-exaggeration": "editorial entry, no dhikr to match",
   "curated-adhkar-counts": "editorial entry, no dhikr to match",
 };
@@ -45,4 +47,4 @@ for (const id of Object.keys(refused)) {
 // Every entry still carries its brief, so the reason it was written is not lost when the ref is added.
 for (const entry of CURATED_ADHKAR_SOURCES) assert.ok(entry.text.trim().length > 0, `${entry.id} must keep its brief`);
 
-console.log("curated refs: six verified, five refused on purpose, briefs kept.");
+console.log("curated refs: eight verified, three refused on purpose, briefs kept.");
