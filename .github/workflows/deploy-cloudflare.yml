@@ -1069,6 +1069,20 @@ jobs:
             }
           '
 
+      # The gate fails with "6 of 2337 measured elements are below 4.5:1" and the six live only
+      # in /tmp on the runner, so naming them took a second sweep against production instead of
+      # reading the run that failed. A gate that says there is a problem and withholds the means
+      # to act on it is half a gate. The whole sweep goes up, elements and ratios and the
+      # sections that carried them, whatever the outcome.
+      - name: Keep the contrast measurement
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: deployed-contrast
+          path: /tmp/deployed-contrast.json
+          if-no-files-found: ignore
+          retention-days: 14
+
       # A deploy that cannot serve its own routes, or that regresses a page it touched, is
       # rolled back on the spot, without waiting for a human: the previous version is still in
       # Cloudflare. This step has to come after both checks: a step cannot read the outcome of
