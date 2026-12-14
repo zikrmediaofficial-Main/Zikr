@@ -691,3 +691,30 @@ Two further findings from the same pass:
 Consequence for the release gate: `scripts/verify-production-migration-coverage.py` compares every local version, so it
 fails every release until this table is empty of "genuinely missing". Scoping it to the migrations a release ships is a
 separate change and lands with a weekly full sweep, not instead of one.
+
+## Two migrations applied to production before they were written down, 2026-12-14
+
+Both were found by reading `pg_get_functiondef` and `to_regclass` rather than the ledger, which is the
+only way either would have been noticed: production was ahead of the repository, so a rebuild from
+these files would have removed a fix that was live and working.
+
+| Version | What production already had | How it was found | Now recorded by |
+|---|---|---|---|
+| `search_public_content` header | `SET statement_timeout TO '20s'`, live since #587, replacing an 8s `statement_timeout` sitting under a 12s app guard | `pg_get_functiondef` length 10431 and md5 `21445908c984b228da0f941b11ce51f5`, against the repository's 10399 and `8f22049c...`; the body was identical, the header was not | `20261214153000_search_public_content_reads_mapped_fold.sql`, which takes the live definition as its base and whose guard fails if the timeout is missing |
+| `public.search_vector_repair_log` | the table itself, created by direct SQL for the batched hamza-fold recompute | `to_regclass('public.search_vector_repair_log')` present with no migration creating it | `20261216140000_search_vector_repair_log.sql`, taken unmodified from the branch that wrote it |
+
+`20261216150000_search_rpc_own_timeout.sql` (the file on the #587 branch) is superseded by
+`20261214153000` and must not merge separately: the same header, written twice, would leave two versions
+for one change and the second would silently do nothing.
+
+The same file also fixes the reader-visible half. `private.normalize_arabic_search_text` deletes the
+dagger alef, so a word the Uthmani text writes with one is stored without it and a reader typing the
+ordinary spelling gets nothing: measured through the live API, `q=الصلاة` returned 0 ayahs while the
+mapped column on the same table answers that query with 55 rows. Neither fold is right alone - strip
+answers «هذا» (182) where mapped answers 0, mapped answers «الصلاة» (55) where strip answers 0 - so the
+Quran branch matches either column and ranks by the greater of the two scores.
+
+Only `public.quran_ayahs` has a mapped column. Every other table is strip-only **by omission rather than
+by decision**, and that is known debt: `hadiths`, `duas`, `prophets` and `articles` each need a mapped
+column before the same class of word is searchable there. The end state that removes the double scan is
+20261216120000's both-folds-in-one-column rebuild, which is still not applied.
