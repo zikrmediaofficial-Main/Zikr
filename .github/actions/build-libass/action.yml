@@ -19,7 +19,7 @@ inputs:
     description: libass commit to build. Pin it; this decides how every Arabic caption looks.
     required: true
   harfbuzz:
-    description: HarfBuzz tag to build.
+    description: HarfBuzz tag or commit to build.
     required: true
 runs:
   using: composite
@@ -38,7 +38,8 @@ runs:
         set -euo pipefail
         src="$RUNNER_TEMP/harfbuzz-src"
         rm -rf "$src"
-        git clone --quiet --depth 1 --branch "${{ inputs.harfbuzz }}" https://github.com/harfbuzz/harfbuzz.git "$src"
+        git clone --quiet https://github.com/harfbuzz/harfbuzz.git "$src"
+        git -C "$src" checkout --quiet "${{ inputs.harfbuzz }}"
         meson setup "$src/build" "$src" --prefix=/opt/harfbuzz --libdir=lib --buildtype=release \
           -Dglib=disabled -Dgobject=disabled -Dicu=disabled -Dgraphite2=disabled \
           -Dcairo=disabled -Dchafa=disabled -Dintrospection=disabled -Ddocs=disabled \

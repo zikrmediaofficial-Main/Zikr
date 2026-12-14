@@ -206,7 +206,7 @@ jobs:
         uses: ./.github/actions/build-libass
         with:
           libass: 21b5a54fceff49c126c201d4b51c6445287a5072
-          harfbuzz: 15.1.0
+          harfbuzz: ae8e111455a430fc51e6abe1555435192ff5db7d
 
       - name: Verify production video contracts
         run: |
@@ -362,7 +362,7 @@ jobs:
         uses: ./.github/actions/build-libass
         with:
           libass: 21b5a54fceff49c126c201d4b51c6445287a5072
-          harfbuzz: 15.1.0
+          harfbuzz: ae8e111455a430fc51e6abe1555435192ff5db7d
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prod=false
