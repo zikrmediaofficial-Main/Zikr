@@ -41,7 +41,11 @@ export function captionStyleOf(assSource: string): string {
 }
 
 /** Take the real ASS header and styles, drop its dialogues, add a probe line. */
-export function buildProbeAss(assSource: string, text: string = PROBE_ARABIC_TEXT): { ass: string; style: string } {
+export function buildProbeAss(
+  assSource: string,
+  text: string = PROBE_ARABIC_TEXT,
+  override: string = "",
+): { ass: string; style: string } {
   const eventsAt = assSource.indexOf("[Events]");
   if (eventsAt < 0) throw new Error("caption probe: the generated ASS has no [Events] section");
   const head = assSource.slice(0, eventsAt);
@@ -49,7 +53,10 @@ export function buildProbeAss(assSource: string, text: string = PROBE_ARABIC_TEX
   const events =
     "[Events]\n" +
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" +
-    "Dialogue: 0,0:00:00.00,0:00:10.00," + style + ",,0,0,0,," + text + "\n";
+    // The override block carries the position. Dropping it put the probe line wherever the style's
+    // alignment and margins fell, which is a different frame from the one the reference was read
+    // from - and it is why the mark probe refused a correct render twice.
+    "Dialogue: 0,0:00:00.00,0:00:10.00," + style + ",,0,0,0,," + override + text + "\n";
   return { ass: head + events, style };
 }
 
@@ -63,6 +70,11 @@ export function buildProbeAss(assSource: string, text: string = PROBE_ARABIC_TEX
  * are measured against - and the first real render after the shaping fix failed a correct frame for
  * exactly that reason. What varies here is the face, which is what the check is about.
  */
+/** Where the canonical mark frame puts its line. The fixtures were drawn here; so is the probe. */
+export function canonicalMarkProbePosition(width: number, height: number): string {
+  return "{\\fad(0,0)\\an5\\pos(" + Math.round(width / 2) + "," + Math.round(height * 0.515) + ")}";
+}
+
 export function buildCanonicalMarkProbeAss(options: {
   family: string;
   size: number;
@@ -85,8 +97,7 @@ export function buildCanonicalMarkProbeAss(options: {
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-    "Dialogue: 1,0:00:00.00,0:00:10.00,Verse,,0,0,0,,{\\fad(0,0)\\an5\\pos(" +
-      Math.round(width / 2) + "," + Math.round(height * 0.515) + ")}" + text,
+    "Dialogue: 1,0:00:00.00,0:00:10.00,Verse,,0,0,0,," + canonicalMarkProbePosition(width, height) + text,
     "",
   ].join("\n");
 }
@@ -118,8 +129,10 @@ export async function probeCaptionRendering(options: {
   run: ProbeRun;
   writeProbe: (ass: string) => string;
   text?: string;
+  /** An ASS override block to keep in front of the probe line, such as the reference position. */
+  override?: string;
 }): Promise<ProbeResult> {
-  const { ass, style } = buildProbeAss(options.assSource, options.text ?? PROBE_ARABIC_TEXT);
+  const { ass, style } = buildProbeAss(options.assSource, options.text ?? PROBE_ARABIC_TEXT, options.override ?? "");
   const assPath = options.writeProbe(ass);
   const gray = await options.run({ assPath, fontDir: options.fontDir, width: options.width, height: options.height });
   const expected = options.width * options.height;
