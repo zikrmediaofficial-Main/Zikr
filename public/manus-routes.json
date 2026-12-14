@@ -196,6 +196,9 @@
       "path": "/admin/video/requests"
     },
     {
+      "path": "/admin/video/requests/:id"
+    },
+    {
       "path": "/admin/video/studio"
     },
     {
