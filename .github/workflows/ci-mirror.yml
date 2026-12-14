@@ -77,7 +77,7 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
       NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: 224706285284-fubdladk24v49v2lnq4p5jrk5ht1uqk8.apps.googleusercontent.com
-      AUTH_CALLBACK_URL: https://zikrmediaofficial.vercel.app/auth/callback
+      AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -107,6 +107,15 @@ jobs:
           pnpm config set fetch-retry-maxtimeout 120000
           pnpm config set network-concurrency 8
           pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+
+      # db-inventory.generated.json is derived, gitignored and generated rather than committed,
+      # and scripts/verify-local-imports.mjs resolves it through the @/ alias, so a job that does
+      # not generate it first fails on an import that is correct. The Quality Gate generates it in
+      # both of its jobs; this mirror did not, so it reported red on commits whose real gate was
+      # green - a mirror that fails where the gate passes is a second opinion, not a mirror.
+      - name: Generate db inventory
+        shell: bash
+        run: node scripts/generate-db-inventory.mjs
 
       - name: Run the canonical verification suite
         shell: bash
@@ -146,7 +155,7 @@ jobs:
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
-      AUTH_CALLBACK_URL: https://zikrmediaofficial.vercel.app/auth/callback
+      AUTH_CALLBACK_URL: https://zikrmediaofficial.dpdns.org/auth/callback
     steps:
       - name: Checkout
         uses: actions/checkout@v7

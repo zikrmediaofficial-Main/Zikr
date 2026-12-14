@@ -1,5 +1,6 @@
 'use client';
 
+import { ListeningLinks } from "@/components/layout/listening-links";
 import { useEffect, useState } from 'react';
 import { getQuranReciters } from '@/features/quran/services/quran-client';
 import type { Reciter } from '@/features/quran/types/quran';
@@ -9,6 +10,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useLanguage } from '@/components/layout/language-provider';
+import { stripArabicMarks } from '@/lib/search/arabic-marks';
 
 // The page's own copy, in both languages. Reciter names stay as they are: a name is a name.
 const copy = {
@@ -17,9 +19,9 @@ const copy = {
     intro:
       'استمع لأشهر القراء والمقرئين المعروفين بجودة قراءتهم للقرآن الكريم. هذه صفحة استماع تفاعلية وليست صفحة محتوى تحريري.',
     searchPlaceholder: 'ابحث عن قارئ...',
-    listen: '{text.listen}',
-    loading: '{text.loading}',
-    empty: '{text.empty}',
+    listen: 'استمع إلى التلاوات',
+    loading: 'جارٍ تحميل القراء…',
+    empty: 'لا توجد نتائج مطابقة.',
   },
   en: {
     heading: 'Reciters',
@@ -34,8 +36,7 @@ const copy = {
 
 
 function normalizeArabic(value: string): string {
-  return value
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  return stripArabicMarks(value)
     .replace(/[أإآ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه')
@@ -72,6 +73,7 @@ export default function RecitersPage() {
 
   return (
     <Container className="py-12 space-y-10">
+      <ListeningLinks current="/reciters" />
       <section className="text-center space-y-4">
         <h1 className="text-4xl font-bold text-brand-gold">{text.heading}</h1>
         <p className="max-w-2xl mx-auto text-lg leading-8 arabic-muted">

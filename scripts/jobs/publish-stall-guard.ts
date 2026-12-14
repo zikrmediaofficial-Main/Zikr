@@ -238,6 +238,10 @@ async function main() {
     "A publisher run has been requested. If the queue is still stalled at the next hourly check, publishing is down and needs a look.",
   ];
   const dryRun = (process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() === "true";
+  // Proves the alarm without touching production: the issue opens, nothing is sent and no
+  // publisher run is requested. The next green guard run closes the issue by itself, so the
+  // test leaves nothing behind.
+  const issueOnly = (process.env.STALL_ALERT_ISSUE_ONLY ?? "").trim().toLowerCase() === "true";
   const issueTitle = STALL_TITLE_PREFIX + " (" + (lateRows[0]?.id ?? "no overdue row") + ")";
   const issueBody = [
     "The publish stall guard found publishing stopped at " + report.checkedAt + ".",
@@ -254,18 +258,20 @@ async function main() {
     "One publisher run has been requested. This issue closes itself on the next green guard run.",
   ].join("\n");
 
-  const [webhookResult, emailResult, dispatchResult] = dryRun
+  const [webhookResult, emailResult, dispatchResult] = dryRun || issueOnly
     ? [
-        "webhook: " + (configured(process.env.ADMIN_QUEUE_ALERT_WEBHOOK_URL) ?? configured(process.env.ADMIN_ALERT_WEBHOOK_URL) ? "configured (dry run, not sent)" : "not configured"),
+        "webhook: " + (issueOnly ? "issue-only run, not sent" : configured(process.env.ADMIN_QUEUE_ALERT_WEBHOOK_URL) ?? configured(process.env.ADMIN_ALERT_WEBHOOK_URL) ? "configured (dry run, not sent)" : "not configured"),
         "email: " + (configured(process.env.RESEND_API_KEY) && (configured(process.env.ADMIN_QUEUE_ALERT_EMAIL_TO) ?? configured(process.env.ADMIN_ALERT_EMAIL_TO)) && (configured(process.env.ADMIN_QUEUE_ALERT_EMAIL_FROM) ?? configured(process.env.RESEND_FROM_EMAIL)) ? "configured (dry run, not sent)" : "not configured"),
-        "self-heal: " + ((configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_DISPATCH_TOKEN)) ? "token present (dry run, not dispatched)" : "no token configured"),
+        "self-heal: " + (issueOnly ? "issue-only run, not dispatched" : (configured(process.env.GH_TOKEN) ?? configured(process.env.GITHUB_DISPATCH_TOKEN)) ? "token present (dry run, not dispatched)" : "no token configured"),
       ]
     : await Promise.all([
         sendWebhook({ event: "publish_stall", reason, ...report }),
         sendEmail("[ZIKR] Publishing stalled: " + reason, lines.join("\n")),
         requestPublisherRun(),
       ]);
-  const issueResult = dryRun ? "issue: dry run, not opened" : await openOrUpdateStallIssue(issueTitle, issueBody);
+  const issueResult = dryRun && !issueOnly
+    ? "issue: dry run, not opened"
+    : await openOrUpdateStallIssue(issueTitle, issueBody);
   console.log("[publish-stall-guard] " + [webhookResult, emailResult, dispatchResult, issueResult].join(" | "));
   console.error("[publish-stall-guard] STALL: " + reason + ".");
   process.exitCode = 1;

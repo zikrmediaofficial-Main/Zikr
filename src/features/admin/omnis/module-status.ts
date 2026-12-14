@@ -3,6 +3,7 @@ export type OmnisOperationalState =
   | "degraded"
   | "unavailable"
   | "unknown"
+  | "unconfigured"
   | "maintenance";
 
 export type OmnisProbeFreshness = "fresh" | "stale" | "missing";
@@ -50,6 +51,7 @@ export type OmnisModuleStatus = {
   degradedDependencies: number;
   unavailableDependencies: number;
   unknownDependencies: number;
+  unconfiguredDependencies: number;
   dependencies: readonly OmnisModuleDependencyStatus[];
   summary: string;
 };
@@ -59,6 +61,9 @@ export const OMNIS_OPERATIONAL_STATE_LABELS: Record<OmnisOperationalState, strin
   degraded: "متأثر",
   unavailable: "غير متاح",
   unknown: "غير معروف",
+  // Not the same fact as unknown: unknown means a probe ran and could not read; unconfigured
+  // means the check has no source to run at all, and only a person can fix that.
+  unconfigured: "غير مُهيّأ",
   maintenance: "صيانة",
 };
 
@@ -67,6 +72,7 @@ export const OMNIS_OPERATIONAL_STATE_STYLES: Record<OmnisOperationalState, strin
   degraded: "border-amber-400/20 bg-amber-400/10 text-amber-200",
   unavailable: "border-red-400/20 bg-red-400/10 text-red-200",
   unknown: "border-slate-400/20 bg-slate-400/10 text-slate-200",
+  unconfigured: "border-fuchsia-400/20 bg-fuchsia-400/10 text-fuchsia-200",
   maintenance: "border-sky-400/20 bg-sky-400/10 text-sky-200",
 };
 
@@ -75,6 +81,7 @@ const KNOWN_STATES = new Set<OmnisOperationalState>([
   "degraded",
   "unavailable",
   "unknown",
+  "unconfigured",
   "maintenance",
 ]);
 
@@ -102,6 +109,7 @@ function aggregateState(states: readonly OmnisOperationalState[]): OmnisOperatio
   if (states.includes("unavailable")) return "unavailable";
   if (states.includes("degraded")) return "degraded";
   if (states.includes("maintenance")) return "maintenance";
+  if (states.includes("unconfigured")) return "unconfigured";
   if (states.includes("unknown")) return "unknown";
   return "healthy";
 }
@@ -151,6 +159,7 @@ export function buildOmnisModuleStatuses(input: {
     const degradedDependencies = dependencies.filter((item) => item.state === "degraded").length;
     const unavailableDependencies = dependencies.filter((item) => item.state === "unavailable").length;
     const unknownDependencies = dependencies.filter((item) => item.state === "unknown").length;
+    const unconfiguredDependencies = dependencies.filter((item) => item.state === "unconfigured").length;
     const knownTimes = dependencies
       .map((item) => item.checkedAt)
       .filter((value): value is string => value !== null)
@@ -164,11 +173,12 @@ export function buildOmnisModuleStatuses(input: {
       degradedDependencies,
       unavailableDependencies,
       unknownDependencies,
+      unconfiguredDependencies,
       dependencies,
       summary:
         dependencies.length === 0
           ? "لم تُعرّف اعتمادات تشغيلية لهذا المركز بعد."
-          : `تم فحص ${dependencies.filter((item) => item.freshness === "fresh").length} من ${dependencies.length} اعتمادًا؛ غير المعروف ${unknownDependencies}.`,
+          : `تم فحص ${dependencies.filter((item) => item.freshness === "fresh").length} من ${dependencies.length} اعتمادًا؛ غير المعروف ${unknownDependencies}؛ غير المُهيّأ ${unconfiguredDependencies}.`,
     };
   });
 }

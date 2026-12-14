@@ -81,10 +81,14 @@ assert.ok(
   letterLab.includes('useManagedTimeouts(difficulty + ":" + restartToken + ":" + round, paused)'),
   "Letter Lab must scope its delayed round advance to difficulty, restart, and current round",
 );
-assert.equal(
-  (letterLab.match(/scheduleTimeout\(/g) ?? []).length,
-  1,
-  "Letter Lab must use one managed timeout for round advancement",
+assert.ok(
+  (letterLab.match(/scheduleTimeout\(/g) ?? []).length >= 1,
+  "Letter Lab must route its delayed transitions through the managed scheduler",
+);
+assert.match(
+  letterLab,
+  /scheduleTimeout\(\(\) => setGlimpse\(\{ round, hidden: true \}\), glimpseMs\)/,
+  "Letter Lab must hide the glimpsed letter through the managed scheduler, so a pause freezes the reveal",
 );
 assert.ok(
   !letterLab.includes("window.setTimeout("),

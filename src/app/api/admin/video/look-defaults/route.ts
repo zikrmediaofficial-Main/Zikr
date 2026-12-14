@@ -36,7 +36,7 @@ const CATEGORY_KEYS: VideoCompositionKey[] = [
 
 async function readDefaults(): Promise<VideoCompositionOverrides | null> {
   const rows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
-    `/rest/v1/admin_settings?key=eq.${SETTING_KEY}&select=value&limit=1`
+    `/rest/v1/admin_settings?key=eq.${SETTING_KEY}&select=value&limit=1`, { timeoutMs: 5_000, retries: 0 }
   ).catch(() => []);
   return parseVideoCompositionOverrides(rows?.[0]?.value);
 }
@@ -86,7 +86,7 @@ export async function POST(request: Request) {
   };
 
   const updatedAt = new Date().toISOString();
-  await supabaseServerAdminRequest("/rest/v1/admin_settings?on_conflict=key", {
+  await supabaseServerAdminRequest("/rest/v1/admin_settings?on_conflict=key", { timeoutMs: 5_000, retries: 0,
     method: "POST",
     headers: { "Prefer": "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({

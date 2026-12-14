@@ -1,0 +1,56 @@
+{
+  "comment": "English for the ten companion_stories rows whose content_en was the placeholder 'Original educational companion biography module prepared for Zikr.' Each entry is written from that row's Arabic, keeps its two-part shape (the account, then the sourcing and lesson), and keeps the Arabic's caution about reports that differ. Keyed by row id, with expectedTitleAr so a swapped row fails loudly. Applied by scripts/i18n/apply-companion-stories-en.mjs, dry run by default.",
+  "version": 1,
+  "stories": {
+    "d6e91f6b-d443-57e3-9a5c-01a9ce04d848": {
+      "expectedTitleAr": "موقف الصديق في الهجرة",
+      "titleEn": "The Truthful Friend during the Hijrah",
+      "contentEn": "Abu Bakr accompanied the Prophet, peace be upon him, on the migration, and his steadiness in the cave became an example of true companionship and well-placed trust. That trust was not a reason to skip planning: the mount was prepared, the route chosen and experience consulted, and then the heart rested in God's protection. The lesson: good company joins affection, planning and calm.\n\nVerse 40 of Surat al-Tawbah is the Quranic source for the cave, and it mentions the Prophet's companionship with Abu Bakr, the calm and the support. Further details of the migration can be added from specific authentic reports, but no dialogue or scene is invented. Trust goes together with preparation and with taking the means, and companionship in hardship is a responsibility and a stance."
+    },
+    "91d406fa-ef60-500f-b264-fb94fbfb8d47": {
+      "expectedTitleAr": "إنفاق الصديق وبذل المال",
+      "titleEn": "Abu Bakr’s Generosity",
+      "contentEn": "Abu Bakr spent what he owned to free those held weak and to support the call, so his wealth became a means of mercy rather than of display. The lesson: money is worth what it achieves in right and good, while the rights of family must not be lost. Practical lesson: giving with understanding frees a person from the slavery of money.\n\nReports of Abu Bakr's spending and of his freeing of the oppressed appear in the books of virtues and sirah, but a report must be identified before names, numbers or amounts are given. The educational point is putting wealth behind the wronged and in service of the community while keeping the rights that are owed. When quoting, the editor checks the hadith and biographical works and does not carry over common phrases without their verification."
+    },
+    "ef715911-2d26-5a3d-b221-6186d2292f70": {
+      "expectedTitleAr": "عدل عمر ومراقبة المسؤولية",
+      "titleEn": "Umar and the Responsibility of Justice",
+      "contentEn": "Umar's life is tied to the meaning of holding oneself to account and of fearing that one person among the people might be wronged. The story carries an educational idea: a person in charge does not wait for praise, but asks about the weak and puts systems in place that prevent exploitation. Practical lesson: justice is institutions and daily conduct, not a slogan.\n\nUmar's administration can be documented by studying the registers, the provinces, the judiciary and the stipends, instead of relying on stories with no known source. Reports of his oversight of governors are mentioned in the history books with each report's grade distinguished. Justice is not only an individual story; it is a system that prevents transgression and allows those in power to be held to account."
+    },
+    "f56f1075-10ba-5192-a15e-686fb87f06f4": {
+      "expectedTitleAr": "إسلام عمر وقوة الحق",
+      "titleEn": "Umar’s Acceptance of Islam",
+      "contentEn": "Umar's acceptance of Islam was a shift in the social strength available to the call, but it was not a licence for force: Umar learned discipline, mercy and stopping at God's limits. Practical lesson: useful strength is strength held in check by what is right.\n\nThe reports of his acceptance appear with different wordings in the sirah books, so the material keeps the fact of the event and leaves detailed dialogue to what the source establishes. The story should not be used to justify violence, but to understand a person's change and his review of his own positions. Each report is attributed before it is used in a final text."
+    },
+    "e0cea034-5db7-55c2-9a3e-1b1991399491": {
+      "expectedTitleAr": "حياء عثمان وبذله",
+      "titleEn": "Uthman’s Modesty and Giving",
+      "contentEn": "Uthman was known for modesty and for spending, and one meaning of his life is that wealth can be a door to serving the community when the intention is sound and it does not turn into superiority. Practical lesson: modesty and giving raise the value of what one has been given.\n\nReports of his spending on equipping armies and on other good causes are checked in the chapters on virtues with their numbers, and financial figures are not presented until they are matched to a source. The lesson is that generosity is a responsibility and that modesty does not excuse anyone from duty. Report is kept separate from editorial comment so the reader does not confuse what was transmitted with what was concluded."
+    },
+    "f934755f-e44b-5ab6-a453-05f724e48e09": {
+      "expectedTitleAr": "جمع الناس على المصحف",
+      "titleEn": "Uthman and the Written Mushaf",
+      "contentEn": "Among Uthman's greatest works was bringing people together on one leader copy of the Quran to end disagreement in recitation: an administrative and scholarly act that preserved the text and united the community. This section presents the historical meaning without entering details that are not established. Practical lesson: preserving knowledge needs documentation, institutions and cooperation.\n\nThe hadith on copying the copies in Uthman's time shows the role of the committee, the review of the sheets and the sending of copies. Read it in full, and distinguish the collection in Abu Bakr's time from the copying in Uthman's. Do not add technical details or names that the source does not establish. Main reference: Sahih al-Bukhari, the Book of the Virtues of the Quran."
+    },
+    "8060bc32-c51a-5962-9572-5b5f0c1d43cd": {
+      "expectedTitleAr": "شجاعة علي وحكمته",
+      "titleEn": "Ali’s Courage and Wisdom",
+      "contentEn": "Courage, knowledge and closeness to the Prophet, peace be upon him, came together in Ali, and his life shows that courage is not recklessness but firmness with a knowledge of the outcome and a guard on people's rights. Practical lesson: moral courage needs knowledge and self-restraint.\n\nThe hadiths on Ali's virtues are read with their wording and context, and the events of his caliphate are presented from the early history sources with the disagreement between reports noted. The events of the Camel, Siffin and Nahrawan are not merged into one partisan narrative. The reader needs the political context, honour for the companions, and none of the language that stirs up enmity."
+    },
+    "015232cb-c05b-5633-9608-268608b70d92": {
+      "expectedTitleAr": "خالد بن الوليد وتعلم القيادة",
+      "titleEn": "Khalid ibn al-Walid and Leadership",
+      "contentEn": "Khalid's life offers a model of a commander who learned from moving out of opposition to Islam and into serving it, and who then joined quick decisions to an organised body of men. Leadership remains a responsibility, not personal glory. Practical lesson: sincere change is possible, and skill becomes a virtue when it serves what is right.\n\nThe hadith describing Khalid as a sword among the swords of God is an established basis for his virtue, but battle plans, numbers and military details need specific historical sources. The material presents leadership as responsibility and cooperation rather than personal glory, and notes that appointments and removals belong to the organisation of the state and do not cancel a commander's merit. Reference: Sahih al-Bukhari 3757."
+    },
+    "ea4624c2-e381-5cc9-8e49-9bffd72add05": {
+      "expectedTitleAr": "بلال والصبر على الأذى",
+      "titleEn": "Bilal and Steadfastness",
+      "contentEn": "Bilal faced torture because of his tawhid and held to the word of tawhid until his voice became a symbol of the call to prayer and of dignity. The story reminds us that resisting injustice does not mean doing injustice to others. Practical lesson: steadfastness protects dignity, and mercy keeps pain from turning into revenge.\n\nThe hadiths on Bilal's virtues are checked in their original sources and kept apart from sirah reports describing what he met in Mecca. His famous phrase is not attributed to him in every situation unless the report is established. The material presents his part in the call to prayer and in serving the community, and the meaning of human dignity that is not measured by colour or lineage."
+    },
+    "852d19b6-3dc7-5f14-998e-43019e61277d": {
+      "expectedTitleAr": "بلال وخدمة المجتمع",
+      "titleEn": "Bilal’s Service to the Community",
+      "contentEn": "Bilal's standing was not in his voice alone but in his trustworthiness, his service and his companionship with the Prophet, peace be upon him. This section presents the value of humble work that builds a community and brings hearts together. Practical lesson: sincere service leaves a mark that outlives fame."
+    }
+  }
+}

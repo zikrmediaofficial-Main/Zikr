@@ -1,0 +1,36 @@
+{
+  "comment": "Previous English for lut's sections, recorded by --apply.",
+  "recordedAt": "2026-12-13T07:12:56.351Z",
+  "sections": {
+    "e0cf07eb-6d12-5c65-9eaf-e9db7dbf6161": {
+      "title_ar": "منهج القراءة والتحقق من الروايات",
+      "title_en": "Lessons and reflections",
+      "content_en": "This section is an original editorial summary for educational use."
+    },
+    "ef55b488-9c37-50b1-8aef-dcacb0452035": {
+      "title_ar": "آيات مرتبطة",
+      "title_en": "Quran connections",
+      "content_en": "This section is an original editorial summary for educational use."
+    },
+    "9d9baeca-51da-565f-81fa-4ec45beb4732": {
+      "title_ar": "السياق والرسالة",
+      "title_en": "Context and mission",
+      "content_en": "Original editorial module based on Qur’anic narratives and verified Islamic references; details outside established evidence are not asserted."
+    },
+    "e0d1bbbe-b3d9-5d7f-bd72-988b8ab2494d": {
+      "title_ar": "المحطات والابتلاءات",
+      "title_en": "Key events and trials",
+      "content_en": "Original editorial module based on Qur’anic narratives and verified Islamic references; details outside established evidence are not asserted."
+    },
+    "43ed39de-e110-5782-92f8-060a9ab8abd4": {
+      "title_ar": "الدروس والضوابط",
+      "title_en": "Lessons and evidence boundaries",
+      "content_en": "Original editorial module based on Qur’anic narratives and verified Islamic references; details outside established evidence are not asserted."
+    },
+    "fac907c9-6f2a-4543-9abb-610b77a2ba62": {
+      "title_ar": "دليل مواضع القراءة في القرآن",
+      "title_en": "Quran Passage Guide",
+      "content_en": "Quran reading references: الأعراف 80–84؛ هود 77–83؛ الشعراء 160–175. Read the complete passages in context and consult reliable tafsir. This guide identifies reading locations and does not add unsupported historical details."
+    }
+  }
+}

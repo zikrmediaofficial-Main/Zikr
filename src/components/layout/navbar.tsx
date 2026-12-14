@@ -4,7 +4,6 @@ import { Download, Settings } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { MobileNav } from "./mobile-nav";
 import { AuthNavActions } from "./auth-nav-actions";
-import { AuthStateProvider } from "./auth-state-provider";
 import { LanguageToggle } from "./language-toggle";
 import { LanguageAwareNav, type NavLink } from "./language-aware-nav";
 import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
@@ -23,19 +22,12 @@ const links: (NavLink & { groupId?: string })[] = [
   { href: "/sections", label: "كل الأقسام", labelEn: "All sections", icon: "Grid3X3" },
 ];
 
-export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {}, inApp = false, locale = "ar", authUser }: { inApp?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; locale?: "ar" | "en"; authUser?: { id: string; email: string | null } | null }) {
+export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {}, inApp = false, locale = "ar" }: { inApp?: boolean; hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; locale?: "ar" | "en" }) {
   const isEnglish = locale === "en";
   const hidden = new Set(hiddenHrefs);
   const orderIndex = new Map(sectionOrder.map((key, index) => [key, index]));
   const visibleLinks = links.filter((link) => link.groupId ? SITE_CATALOG.find((group) => group.id === link.groupId)?.items.some((item) => !hidden.has(item.href)) : !hidden.has(link.href)).map((link) => ({ ...link, label: labelOverrides[link.href]?.ar ?? link.label, labelEn: labelOverrides[link.href]?.en ?? link.labelEn })).sort((a, b) => (orderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (orderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER));
-  // The shell is static (no cookie read), so the account state is not known at
-  // render time: undefined means "still unknown" and the auth controls show a
-  // skeleton until AuthNavActions resolves the session in the browser. Showing
-  // "sign in" for an unknown state would flash the wrong label at signed-in users.
-  const user = authUser;
-
   return (
-    <AuthStateProvider initialUser={user}>
     <header className="sticky top-0 z-40 border-b border-brand-gold/15">
       {/* The blur lives on an inner layer: a backdrop-filter on the header itself would make it the
           containing block for the fixed mobile drawer and bottom bar, pinning them to the header
@@ -59,6 +51,7 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
         >
           <Image
             src="/branding/zikr-logo-lockup-reversed.png"
+            unoptimized
             alt={isEnglish ? "ZIKR" : "ذِكرٌ"}
             width={150}
             height={40}
@@ -94,6 +87,5 @@ export function Navbar({ hiddenHrefs = [], sectionOrder = [], labelOverrides = {
         </div>
       </Container>
     </header>
-    </AuthStateProvider>
   );
 }

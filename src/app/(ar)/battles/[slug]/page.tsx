@@ -9,6 +9,7 @@ import {
   getBattleBySlug,
   getBattles,
   getCanonicalBattleSlug,
+  readBattleNarrative,
 } from "@/features/battles/services/battles";
 import { getConquestBySlug, getConquests } from "@/features/conquests/services/conquests";
 import { ConquestDetail } from "@/features/conquests/components/conquest-detail";
@@ -85,6 +86,7 @@ export default async function BattleDetailPage({
   if (!result) return <ConquestDetail slug={slug} />;
 
   const { battle, events } = result;
+  const narrative = readBattleNarrative(battle.metadata);
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
 
@@ -162,10 +164,103 @@ export default async function BattleDetailPage({
           </section>
         )}
 
+        {narrative && (
+          <section className="space-y-5">
+            {narrative.covers && (
+              <DetailCard>
+                <p className="text-sm leading-8 text-brand-emeraldDeep/70">
+                  {narrative.covers}
+                </p>
+              </DetailCard>
+            )}
+
+            {narrative.contested.length > 0 && (
+              <DetailCard className="space-y-3">
+                <h2 className="text-2xl font-bold text-brand-gold">
+                  مواضع الخلاف بين المصادر
+                </h2>
+                <ul className="space-y-3">
+                  {narrative.contested.map((item, index) => (
+                    <li key={index} className="leading-9 text-brand-emeraldDeep/85">
+                      <span className="font-bold">{item.claim}: </span>
+                      {item.positions}
+                      {item.resolution && (
+                        <span className="block text-sm text-brand-emeraldDeep/65">
+                          {item.resolution}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </DetailCard>
+            )}
+
+            {narrative.weakReports.length > 0 && (
+              <DetailCard className="space-y-3">
+                <h2 className="text-2xl font-bold text-brand-gold">
+                  أخبار منقولة بصيغتها
+                </h2>
+                <ul className="space-y-3">
+                  {narrative.weakReports.map((item, index) => (
+                    <li key={index} className="leading-9 text-brand-emeraldDeep/85">
+                      {item.report}
+                      <span className="block text-sm text-brand-emeraldDeep/65">
+                        {item.grading} — {item.source}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </DetailCard>
+            )}
+
+            {narrative.notRecorded.length > 0 && (
+              <DetailCard>
+                <details className="space-y-3">
+                  <summary className="cursor-pointer text-lg font-bold text-brand-gold">
+                    ما لم يُكتب في هذه الغزوة، ولماذا
+                  </summary>
+                  <ul className="mt-3 list-disc space-y-2 pr-6 text-sm leading-8 text-brand-emeraldDeep/70">
+                    {narrative.notRecorded.map((item, index) => (
+                      <li key={index}>{item}</li>
+                    ))}
+                  </ul>
+                </details>
+              </DetailCard>
+            )}
+
+            {narrative.sources.length > 0 && (
+              <DetailCard className="space-y-2">
+                <h2 className="text-2xl font-bold text-brand-gold">المصادر</h2>
+                <ul className="space-y-2 text-sm leading-8 text-brand-emeraldDeep/70">
+                  {narrative.sources.map((source, index) => (
+                    <li key={index}>
+                      {source.url ? (
+                        <a
+                          href={source.url}
+                          className="text-brand-gold hover:text-brand-gold/80"
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          {source.work}
+                        </a>
+                      ) : (
+                        source.work
+                      )}
+                      {" — "}
+                      {source.locator}
+                    </li>
+                  ))}
+                </ul>
+              </DetailCard>
+            )}
+          </section>
+        )}
+
         <section className="rounded-2xl border border-brand-gold/20 bg-brand-gold/5 p-6 text-center">
           <p className="text-sm leading-8 text-brand-emeraldDeep/65">
-            المادة التاريخية في هذا القسم تعليمية، وقد تختلف بعض التفاصيل بين
-            المصادر؛ يُنصح بالرجوع إلى كتب السيرة والتاريخ المحققة عند الدراسة.
+            {narrative
+              ? "الخلاف والأخبار الضعيفة وما لم يُكتب مذكورة أعلاه صريحةً، ولم يُملأ منها موضع بالسكوت."
+              : "المادة التاريخية في هذا القسم تعليمية، وقد تختلف بعض التفاصيل بين المصادر؛ يُنصح بالرجوع إلى كتب السيرة والتاريخ المحققة عند الدراسة."}
           </p>
           <Link
             href="/battles"

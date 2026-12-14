@@ -13,6 +13,7 @@ import { isKidsPlayRoute } from "@/lib/navigation/kids-routes";
 import { useLanguage } from "./language-provider";
 import { loginHrefFor } from "@/lib/auth/login-path";
 import { useAuthState } from "./auth-state-provider";
+import { navAuthView } from "./nav-auth-view";
 
 type MobileNavProps = { hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; inApp?: boolean };
 
@@ -57,6 +58,31 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const [menuQuery, setMenuQuery] = useState("");
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+
+  // The tab bar publishes its own height on the root, so anything that has to sit above it reads
+  // one number instead of searching the DOM for a sibling that may not have mounted yet. The
+  // install banner used to look for this element for two seconds after it appeared and then
+  // settle for zero, which is how it covered the bar on a cold load: the offer arrives before a
+  // slow chunk finishes hydrating, and the offset it settled on was no offset at all.
+  useEffect(() => {
+    const element = navRef.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const publish = () => {
+      root.style.setProperty("--zikr-mobile-nav-h", `${Math.round(element.getBoundingClientRect().height)}px`);
+    };
+    publish();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(publish) : null;
+    observer?.observe(element);
+    window.addEventListener("resize", publish);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", publish);
+      // The bar is route-dependent, so the number must not outlive it.
+      root.style.removeProperty("--zikr-mobile-nav-h");
+    };
+  }, []);
   const drawerRef = useRef<HTMLElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const hiddenHrefSet = useMemo(() => new Set(hiddenHrefs), [hiddenHrefs]);
@@ -169,9 +195,11 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
   // Opening the menu must never wait for a Supabase session request. The drawer
   // reads the same AuthStateProvider value as the header, so a signed-in visitor
   // can never see "sign in" here while the header shows the account.
-  const { user } = useAuthState();
-  const showAuthenticated = Boolean(user);
-  const authUnknown = user === undefined;
+  const { user, resolution } = useAuthState();
+  // The same rule as the header: only a live wait is "unknown", and the bound ends it.
+  const view = navAuthView({ user, resolution });
+  const showAuthenticated = view === "account";
+  const authUnknown = view === "skeleton";
   const isNavigationExcluded =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/auth") ||
@@ -273,7 +301,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
                     </form>
                   </div>
                 ) : (
-                  <Link href={loginHrefFor(pathname)} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
+                  <Link href={loginHrefFor(pathname, isEnglish ? 'en' : 'ar')} onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 text-sm font-bold text-brand-gold">
                     <ICON_REGISTRY.LogIn className="h-5 w-5" aria-hidden="true" />
                     {t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.sign-in")}
                   </Link>
@@ -391,6 +419,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
       </button>
 
       <nav
+        ref={navRef}
         data-mobile-nav
         aria-label={t(isEnglish ? "en" : "ar", ".components.layout.mobile-nav.primary-mobile-navigation")}
         dir={dir}

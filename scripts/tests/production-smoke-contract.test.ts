@@ -139,8 +139,8 @@ assert.ok(
 assert.ok(
   postdeploySmoke.includes("EXPECTED_REDIRECTS") &&
     postdeploySmoke.includes('"/quran/2": "/mushaf/2"') &&
-    postdeploySmoke.includes("lastStatus !== 308"),
-  "the signed-out sweep must assert the deliberate /quran/{surah} permanent redirect instead of failing on it",
+    postdeploySmoke.includes("lastStatus !== 307"),
+  "the signed-out sweep must assert the deliberate /quran/{surah} redirect instead of failing on it",
 );
 assert.ok(
   postdeploySmoke.includes("redirects to ${expectedRedirect}, which answered") &&
@@ -222,6 +222,29 @@ assert.ok(
   "a 1102 must be named as the Worker exceeding its CPU limit, not left to read as an application 5xx",
 );
 
+// And it failed two deploys in a row for its own burst: run 49167411186 on 74e3cd68 and run
+// 49169475197 on 26bac4c8 both failed "Post-deploy load check" while the zone answered 297
+// requests with 200 in the same twenty minutes and 18 of the 20 429s came from the runner
+// itself. It printed p95 == slowest at 25,119ms on both commits, which is the probe's own
+// ceiling and not a latency. A check that fails every deploy cannot report a real failure.
+assert.ok(
+  loadCheck.includes("RATE_LIMIT_MARKERS"),
+  "the load check must name our own rate limiter's answer as a throttle, not as the edge answering",
+);
+assert.ok(
+  loadCheck.includes('"throttled"'),
+  "a 429 from the zone limiter is its own class: neither the site failing nor a pass",
+);
+assert.match(
+  loadCheck,
+  /every page load timed out or was throttled/,
+  "when nothing was measured the check must fail on that sentence rather than on a number",
+);
+assert.match(
+  loadCheck,
+  /p95Ms: ok > 0 \? percentile/,
+  "a route with no successful load must not report a p95: a timeout is not a latency",
+);
 assert.ok(
   loadCheck.includes("no page load reached the app in"),
   "the load check must fail when a route answered no 2xx/3xx at all: a challenge page must never pass as load capacity",

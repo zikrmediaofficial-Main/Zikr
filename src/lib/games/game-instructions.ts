@@ -14,13 +14,13 @@ const GUIDES: Record<GameId, GuideRecord> = {
   "letter-lab": {
     title: ["مختبر الحروف", "Arabic Letter Lab"],
     intro: [
-      "تعرّف على الحرف الظاهر واختر البطاقة المطابقة.",
-      "Recognize the letter shown and choose the matching card.",
+      "احفظ الحرف في لمحة ثم اعثر عليه بين البطاقات.",
+      "Remember the letter from a brief glimpse, then find it among the cards.",
     ],
     steps: [
-      ["انظر إلى الحرف الكبير.", "Look at the large target letter."],
-      ["انطق الحرف بصوتك.", "Say the letter aloud."],
-      ["اختر البطاقة المطابقة.", "Choose the matching card."],
+      ["انظر إلى الحرف قبل أن يختفي.", "Watch the letter before it hides."],
+      ["احفظ شكله في ذاكرتك.", "Keep its shape in your memory."],
+      ["اعثر عليه بين البطاقات.", "Find it among the cards."],
     ],
     touch: [
       "المس البطاقة التي تحمل الحرف نفسه.",
@@ -228,36 +228,36 @@ const GUIDES: Record<GameId, GuideRecord> = {
     ],
   },
   "alexandria-taxi": {
-    title: ["سُق والتقط الركاب", "Drive and pick up passengers"],
+    title: ["سُق ووصّل بسرعة", "Drive and deliver fast"],
     intro: [
-      "تاكسي في كورنيش الإسكندرية: كل راكب يسأل سؤالًا قصيرًا عن أدب الطريق.",
-      "A taxi on the Alexandria Corniche: every passenger asks one short road-manners question.",
+      "خُد الراكب ووصّله للمكان اللي طلبه قبل ما الوقت يعدّي: الأسرع أجرة أكبر.",
+      "Pick up the passenger and reach the place they name: the faster you arrive, the more the fare pays.",
     ],
     steps: [
       [
-        "غيّر المسار عندما يظهر حاجز في طريقك.",
-        "Change lanes when a barrier appears in your lane.",
+        "غيّر المسار بالأسهم أو بالسحب على الشاشة.",
+        "Change lanes with the arrows or by swiping.",
       ],
       [
-        "قف عند الراكب المنتظر لتفتح سؤال الطريق.",
-        "Reach the waiting passenger to open the road question.",
+        "قف جانب الراكب المنتظر على الرصيف ليركب.",
+        "Pull up beside the passenger waiting on the kerb.",
       ],
       [
-        "أجب إجابة صحيحة لتحصل على الأجرة.",
-        "Answer correctly to collect the fare.",
+        "وصّله للمكان اللي قاله: المكتبة، محطة الرمل، ستانلي.",
+        "Reach the landmark they named: the library, Raml Station, Stanley.",
       ],
     ],
     touch: [
-      "استخدم زري اليمين واليسار.",
-      "Use the left and right buttons.",
+      "اسحب يمين أو شمال على الشاشة، أو استخدم السهمين.",
+      "Swipe left or right on the stage, or use the two arrows.",
     ],
     keyboard: [
-      "استخدم السهمين أو A وD لتغيير المسار.",
-      "Use Left/Right arrows or A/D to change lanes.",
+      "الأسهم يمين ويسار، أو A و D.",
+      "The left and right arrows, or A and D.",
     ],
     success: [
-      "وصل الركاب بسلام مع إجابات صحيحة.",
-      "Carry the passengers safely with correct answers.",
+      "كل توصيلة من غير خبطة تزود التركيبة، والتركيبة تضاعف الأجرة.",
+      "Every clean delivery builds the combo, and the combo multiplies the fare.",
     ],
   },
   "zikr-jump": {

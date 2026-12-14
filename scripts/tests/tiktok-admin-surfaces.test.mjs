@@ -105,9 +105,13 @@ check(
 );
 
 // 2. Per-platform state, readable without colour.
+// The queue row and the phone card moved into their own components when the queue was split, so the
+// strip is counted across the files that render those two surfaces rather than inside the screen file.
+const queueRowView = readFileSync("src/app/(ar)/admin/social/queue-row-view.ts", "utf8");
+const queueCards = readFileSync("src/app/(ar)/admin/social/queue-cards.tsx", "utf8");
 check(
-  socialClient.includes("PlatformStateStrip") &&
-    (socialClient.match(/<PlatformStateStrip\b/g) ?? []).length >= 2,
+  [socialClient, queueRowView, queueCards].join("\n").includes("PlatformStateStrip") &&
+    ((socialClient + queueRowView + queueCards).match(/<PlatformStateStrip\b/g) ?? []).length >= 2,
   `${SOCIAL_CLIENT}: the queue row and the phone card must both carry the per-platform state strip`,
 );
 for (const state of ["published", "failed", "pending", "not_attempted", "deferred"]) {
@@ -165,17 +169,24 @@ check(
 //    used to paint 0 in every tile and chip until /api/admin/social answered, so
 //    a slow load read as "nothing is waiting and nothing was published".
 check(
+  socialClient.includes("value: readiness.queuedEligible") &&
+    socialClient.includes("value: readiness.approvalPending") &&
+    socialClient.includes("displayValue={countOrPending(tile.value)}"),
+  `${SOCIAL_CLIENT}: the readiness tiles must feed their counts through the pending formatter`,
+);
+check(
   socialClient.includes("const countOrPending = (value: number) =>") &&
     socialClient.includes('loading ? "…" : value.toLocaleString("ar-EG-u-nu-latn")'),
   `${SOCIAL_CLIENT}: counts need one pending formatter so a cold load never prints a zero`,
 );
 for (const surface of [
-  "countOrPending(readiness.queuedEligible)",
-  "countOrPending(readiness.approvalPending)",
+  // the readiness tiles render through the shared StatCard now, so the count
+  // reaches the pending formatter as the tile's value
+  "countOrPending(tile.value)",
   "countOrPending(publishedVideos.length)",
-  "countOrPending(stats.published)",
-  "countOrPending(stats.queued)",
-  "countOrPending(stats.failed)",
+  // The queue tiles take one count each, derived from the items by status, so every status count goes
+  // through the same formatter rather than one call per status.
+  "count: countOrPending(items.filter(item => item.status === status).length)",
 ]) {
   check(socialClient.includes(surface), `${SOCIAL_CLIENT}: ${surface} must render the pending state, not a zero`);
 }
@@ -211,9 +222,15 @@ check(
   credentials.includes("missingLogin") && !credentials.includes("did not grant user.info.basic and video.publish"),
   `${CREDENTIALS}: saving a connection must not demand a publish scope the flow never asks for`,
 );
+// The card names the login scope the link actually asks for, never claims a
+// second granted scope, and names the publish scope the grant lacks: a linked
+// account without video.publish must not read as a publishing account.
 check(
-  socialClient.includes("user.info.basic") && socialClient.includes("صلاحية واحدة") && !socialClient.includes("الربط يمنح صلاحيتين"),
-  `${SOCIAL_CLIENT}: the TikTok card must describe the one scope the link actually asks for`,
+  socialClient.includes("user.info.basic") &&
+    !socialClient.includes("الربط يمنح صلاحيتين") &&
+    socialClient.includes("video.publish") &&
+    socialClient.includes("tiktokPublishReady"),
+  `${SOCIAL_CLIENT}: the TikTok card must name the login scope it asks for and the publish scope it lacks`,
 );
 
 

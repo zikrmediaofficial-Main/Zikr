@@ -31,6 +31,7 @@ const config: Config = {
           DEFAULT: 'var(--line, rgba(14,75,69,0.14))',
           strong: 'var(--line-strong, rgba(14,75,69,0.24))',
         },
+        warn: 'var(--warn, #8a4b12)',
       },
       fontFamily: {
         arabic: [

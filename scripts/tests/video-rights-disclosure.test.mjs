@@ -6,12 +6,9 @@ const read = (path) => readFileSync(path, "utf8");
 const page = read("src/app/(ar)/videos/[slug]/page.tsx");
 const disclosure = read("src/components/video/video-rights-disclosure.tsx");
 
-// The disclosure must render on every public video page, whatever props it carries. The
-// component takes a tone, so a bare `<VideoRightsDisclosure />` match stopped testing
-// anything the moment that prop was added.
-assert.match(page, /VideoRightsDisclosure/);
 // The disclosure must render on every public video page. Two rules, both kept: the page must
-// import it, and it must be rendered whatever props it is handed.
+// import it (so it cannot be dropped silently), and it must be rendered whatever props it is
+// handed - pinning the literal tag made a correct page fail the moment it passed a tone.
 assert.match(page, /import \{[^}]*\bVideoRightsDisclosure\b[^}]*\} from "@\/components\/video\/video-rights-disclosure"/);
 assert.match(page, /<VideoRightsDisclosure[\s/>]/);
 

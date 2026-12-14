@@ -17,6 +17,12 @@
  */
 (function () {
   var STAMP = 'zikr:route-fallback-reload-at';
+  // Storage is the cross-document memory, and it is not always there: blocked site data, a
+  // partitioned context, a private window with storage denied. When it is missing the stamp
+  // cannot be read back, so a guard that relies on it alone reloads on every load and turns one
+  // stuck fallback into thousands of requests. This flag caps a document at one reload whatever
+  // storage does, and the guard refuses to reload at all when it cannot record that it did.
+  var reloadedThisDocument = false;
   var RELOAD_GUARD_MS = 120000;
   var FIRST_CHECK_MS = 3000;
   var RECHECK_MS = 1500;
@@ -78,16 +84,18 @@
     return moved;
   }
 
-  function fallback() {
+  function fallback(resolved) {
     var marked = document.querySelector('[data-route-fallback]');
     if (marked) return marked;
     var main = document.querySelector('main');
     if (!main) return null;
     var text = (main.textContent || '').replace(/\s+/g, ' ').trim();
     if (LOADING_TEXT.test(text) && text.length < 400) return main;
-    // A boundary that still has no content behind it after we tried to resolve it:
-    // the stream never delivered, so the skeleton will never be replaced.
-    if (main.querySelector('template[id^="B:"]')) return main;
+    // A boundary that still has no content behind it after we tried to resolve it: the stream
+    // never delivered, so the skeleton will never be replaced. Only a boundary the guard could
+    // not resolve counts - a template it did resolve is gone, and one that survives for another
+    // reason must not be read as a stalled stream.
+    if (!resolved && main.querySelector('template[id^="B:"]')) return main;
     return null;
   }
 
@@ -102,8 +110,11 @@
   function markReload() {
     try {
       window.sessionStorage.setItem(STAMP, String(Date.now()));
+      return true;
     } catch (_error) {
-      /* storage unavailable: fall through to the retry state */
+      // Storage unavailable: there is no way to remember the reload, so there is no way to
+      // bound it. Fall through to the retry state instead of reloading without a memory.
+      return false;
     }
   }
 
@@ -154,8 +165,8 @@
 
   function check(attempt) {
     // Resolve only once we know React's own swap did not happen.
-    resolveSegments();
-    var node = fallback();
+    var resolved = resolveSegments();
+    var node = fallback(resolved);
     if (!node) return;
     if (document.visibilityState === 'hidden') return;
     if (document.readyState !== 'complete' && attempt < MAX_RECHECKS) {
@@ -164,11 +175,19 @@
       }, RECHECK_MS);
       return;
     }
-    if (navigator.onLine === false || Date.now() - lastReloadAt() < RELOAD_GUARD_MS) {
+    if (
+      reloadedThisDocument ||
+      navigator.onLine === false ||
+      Date.now() - lastReloadAt() < RELOAD_GUARD_MS
+    ) {
       showRetry(node);
       return;
     }
-    markReload();
+    if (!markReload()) {
+      showRetry(node);
+      return;
+    }
+    reloadedThisDocument = true;
     window.location.reload();
   }
 

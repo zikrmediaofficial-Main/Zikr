@@ -2,6 +2,7 @@ import 'server-only';
 
 import { supabaseServerAnonRequest } from '@/lib/supabase/server';
 import { getSurahName } from '@/features/quran/utils/surah-names';
+import { stripArabicMarks } from '@/lib/search/arabic-marks';
 import { surahNameToId } from '@/features/quran/utils/surah-mapping';
 
 /**
@@ -29,9 +30,7 @@ function foldDigits(value: string): string {
 
 /** Same folding the rest of the search uses: no diacritics, one alif, one yaa, one taa. */
 function normalizeName(value: string): string {
-  return foldDigits(String(value ?? ''))
-    .normalize('NFKC')
-    .replace(/[\u064b-\u0652\u0670\u0640]/g, '')
+  return stripArabicMarks(foldDigits(String(value ?? '')).normalize('NFKC'))
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه')

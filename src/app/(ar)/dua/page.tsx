@@ -69,17 +69,25 @@ export default async function DuaPage() {
           subtitle={isEnglish ? `${displayDuas.length} duas` : `${displayDuas.length} دعاء`}
         />
 
-        <div className="grid gap-5">
+        {/* Same shape as the search grid: a bare grid's implicit track resolves to max-content, so
+            one long dua title can size the column past the viewport. grid-cols-1 is
+            repeat(1, minmax(0,1fr)) and keeps it bounded. */}
+        <div className="grid grid-cols-1 gap-5">
           {displayDuas.map((dua) => (
             <Link
               key={`${dua.id}-${dua.slug}`}
               href={`/dua/${dua.slug}`}
+              className="min-w-0"
             >
               <Card className="p-6 space-y-4 hover:border-brand-gold/50 transition-colors cursor-pointer">
-                <div className="flex items-start justify-between gap-3">
-                  <h3 className="text-xl font-bold text-brand-gold">{isEnglish ? (dua.titleEn || "English translation unavailable.") : dua.titleAr}</h3>
+                <h3 className="min-w-0 text-xl font-bold text-brand-gold">{isEnglish ? (dua.titleEn || "English translation unavailable.") : dua.titleAr}</h3>
+                {/* The chip carries what the reader is about to read: a hadith reference, or the
+                    disclosure that this wording is ours rather than transmitted. It sits on its own
+                    full-width line before the text for that reason, and because beside the title it
+                    had about 140px and wrapped every long reference onto three lines at 320. */}
+                <div className="flex">
                   {!isEnglish && dua.sourceAr && (
-                    <Badge variant="outline" className="shrink-0 text-xs">
+                    <Badge variant="outline" className="text-xs">
                       {dua.sourceUrl ? (
                         <a href={dua.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
                           {dua.sourceAr}

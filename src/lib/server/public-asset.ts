@@ -42,12 +42,33 @@ async function readFromDisk(relPath: string): Promise<string> {
   return readFile(path.join(process.cwd(), "public", relPath), "utf8");
 }
 
-/** Text of a file under `public/`, cached per path for the life of the isolate. */
+/**
+ * Text of a file under `public/`, cached per path for the life of the isolate.
+ *
+ * Disk first, assets second, which is the order this comment always claimed and the code did not
+ * do. Asking `getCloudflareContext` for the ASSETS binding outside the Worker starts a local
+ * workerd instance that opens its own SQLite state, and the build has two of those in one job: on
+ * 2026-12-13 that collision surfaced as `SQLITE_BUSY` during "Collecting page data", and every
+ * content read after it aborted. The aborts then fell through to repo fallback data, and 384
+ * pages were prerendered from it while the deploy reported success.
+ *
+ * A build, a test and the Node renderer all have a filesystem, so the first read succeeds and
+ * nothing ever starts workerd. The Worker has no filesystem, so the read throws and the assets
+ * binding answers, which is the only place that path is needed.
+ */
 export async function readPublicText(relPath: string): Promise<string> {
   const cached = textCache.get(relPath);
   if (cached !== undefined) return cached;
-  const fromWorker = await readFromWorkerAssets(relPath);
-  const text = fromWorker !== null ? fromWorker : await readFromDisk(relPath);
+  let text: string | null = null;
+  try {
+    text = await readFromDisk(relPath);
+  } catch {
+    text = null;
+  }
+  if (text === null) text = await readFromWorkerAssets(relPath);
+  if (text === null) {
+    throw new Error(`public asset could not be read from disk or from the assets binding: ${relPath}`);
+  }
   textCache.set(relPath, text);
   return text;
 }

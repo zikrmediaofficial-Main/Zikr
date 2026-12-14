@@ -24,6 +24,12 @@ import { join } from "node:path";
 
 const TESTS_DIR = "scripts/tests";
 
+/**
+ * A sweep that runs these files with the plain per-extension command produces false failures, because
+ * they need the react-server condition or a different loader. If you are auditing the suite by hand
+ * rather than through this runner, use the command here for these names, or you will spend the round
+ * trip chasing an import guard instead of a defect. Five files cost one audit exactly that.
+ */
 /** Files that need a command other than the default for their extension. */
 const RUNNERS = {
   "android-release-cache.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
@@ -34,7 +40,10 @@ const RUNNERS = {
   // Also imports through a server-only guard; it ran under the react-server condition in the
   // old chain, and discovery has to keep that command or it throws on import.
   "section-visibility-legacy.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
+  // Imports verse-references, which carries a server-only guard; needs the server condition.
+  "arabic-marks.test.ts": ["node", "--conditions=react-server", "--import", "tsx"],
   "control-plane-contracts.test.mjs": ["node", "--test"],
+  "mushaf-audio-preload.test.mjs": ["node"],
   "offline-export-parent-scope.test.mjs": ["node", "--test"],
   "offline-export-route-pruning.test.mjs": ["node", "--test"],
 };

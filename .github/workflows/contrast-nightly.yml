@@ -1,11 +1,18 @@
 name: ZIKR Contrast Baseline
 
-# The reference the pull-request gate measures against. Measured once a night against the
-# live site, committed, and used by every pull request so a PR sweep measures one build
-# instead of two. A page that improves tightens the baseline on the next night.
+# Captures the whole-site contrast reference on demand. There is no schedule here on purpose.
+#
+# The reference used to come from a cron at 02:17 UTC. On 2026-12-13 that run never happened, and
+# nothing said so: the workflow stayed active, the artifact stayed two days old, and every deploy
+# that day was judged against numbers from 11 December. A scheduled workflow that silently misses
+# days is worse than no schedule, because it looks like a backstop and stops anyone checking for
+# one.
+#
+# The capture now runs in deploy-cloudflare.yml, after a deploy that shipped, whenever the newest
+# reference is older than twenty hours. Across roughly 19 successful deploys a day there is no gap
+# for a nightly to fill. This workflow stays for the one thing a deploy cannot do: measure the site
+# now, deliberately, without shipping anything.
 on:
-  schedule:
-    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,10 +27,6 @@ jobs:
   baseline:
     name: Measure the live site
     runs-on: ubuntu-latest
-    env:
-      # The canonical hostname challenges scripted clients, so every request the
-      # check makes to it carries the header the zone's custom ruleset skips on.
-      ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
     # Measured on 2026-12-11: the sweep costs about 33 seconds a page at 8000px, and the
     # full set is 78 pages, so forty minutes was not enough for the job that must succeed
     # unattended every night.
@@ -51,13 +54,13 @@ jobs:
       - name: Page list
         run: |
           set -euo pipefail
-          node -e '
-            const { readFileSync } = require("node:fs");
-            const baseline = JSON.parse(readFileSync("scripts/contrast-baseline.json", "utf8"));
-            const pages = Object.keys(baseline.pages);
-            if (pages.length === 0) { throw new Error("the baseline names no pages"); }
-            process.stdout.write("SWEEP_PAGES=" + pages.join(",") + "\n");
-          ' >> "$GITHUB_ENV"
+          pages=$(node scripts/contrast-pages.mjs)
+          if [ -z "$pages" ]; then
+            echo "::error::The route inventory produced no pages."
+            exit 1
+          fi
+          echo "SWEEP_PAGES=$pages" >> "$GITHUB_ENV"
+
       # A single fetch from this runner, before the sweep, so the answer to "what does a runner
       # get from this host" is one step and one second rather than an eighteen-minute sweep.
       - name: What this runner gets from the host
@@ -74,26 +77,35 @@ jobs:
       - name: Sweep the live site
         continue-on-error: true
         env:
+          # The canonical hostname challenges scripted clients, so every request the sweep
+          # makes to it carries the header the zone's custom ruleset skips on. Scoped to this
+          # step rather than the job: a workflow- or job-level env hands the secret to every
+          # step, including the ones that never make a request.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
           SWEEP_JSON_OUT: /tmp/contrast-live.json
+          SWEEP_EMIT_ALL: "1"
         run: node scripts/contrast-sweep.mjs
-      - name: Write the baseline
+
+      # A reference written from a sweep that read nothing is worse than no reference: the deploy
+      # gate downloads it, finds every page's element count has moved, reports a baseline gap for
+      # the whole site and calls itself green. On 2026-12-14 the artifact in place was that, which
+      # is why the deploy's net had nothing to compare against. Refuse to publish one.
+      - name: Refuse to publish a baseline that measured nothing
         run: |
           set -euo pipefail
           node -e '
-            const { readFileSync, writeFileSync } = require("node:fs");
-            const sweep = JSON.parse(readFileSync("/tmp/contrast-live.json", "utf8"));
-            const pages = {}, elements = {}, axe = {};
-            for (const page of sweep.pages) {
-              pages[page.path] = page.below;
-              elements[page.path] = page.elements;
-              if (typeof page.axeBelow === "number") axe[page.path] = page.axeBelow;
+            const report = require("/tmp/contrast-live.json");
+            const pages = (report.pages ?? []).length;
+            const judged = (report.pages ?? []).filter((page) => !page.unmeasured).length;
+            console.log(`baseline sweep: ${judged} of ${pages} page(s) measured`);
+            if (pages === 0 || judged === 0) {
+              console.error("::error::The sweep measured no page, so there is no reference to publish.");
+              process.exit(1);
             }
-            writeFileSync(
-              "/tmp/contrast-baseline.json",
-              JSON.stringify({ measuredAt: new Date().toISOString(), source: "live", floor: sweep.floor, pages, elements, axe }, null, 2) + "\n",
-            );
           '
+      - name: Write the baseline
+        run: node scripts/write-contrast-baseline.mjs --sweep /tmp/contrast-live.json --out /tmp/contrast-baseline.json
 
       # Published as an artifact rather than committed: main is protected against direct
       # pushes, and a bot that cannot push is a bot whose numbers never arrive. The

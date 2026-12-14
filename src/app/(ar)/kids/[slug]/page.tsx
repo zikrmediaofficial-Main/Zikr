@@ -11,7 +11,10 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { KidsShare } from "@/features/kids/components/kids-share";
 import { KidsWorldGameShell } from "@/features/kids/components/games/game-shell";
-import { GAME_REGISTRY, parseGameContentMetadata } from "@/lib/games/registry";
+import { KidsLoadingLine } from "@/features/kids/components/kids-loading-line";
+import { loadKidsContentDetail, kidsContentDetailPath } from "@/lib/kids/content-detail-loader";
+import { fetchWithDeadline, KIDS_CONTENT_DEADLINE_MS } from "@/lib/kids/fetch-with-deadline";
+import { GAME_REGISTRY, isRegisteredGameId, parseGameContentMetadata, type GameId } from "@/lib/games/registry";
 import { useLanguage } from "@/components/layout/language-provider";
 import {
   normalizeKidsContentRow,
@@ -22,6 +25,30 @@ import {
   shouldUseOfflineKidsContentForNetworkError,
   shouldUseOfflineKidsContentForStatus,
 } from "@/features/kids/services/kids-offline-content";
+
+/**
+ * A registered game's page is built from the registry, not from the database.
+ *
+ * The catalogue at /kids/games already renders from GAME_REGISTRY, so the
+ * registry is the authority for what a game is. Going to the content API for it
+ * meant a page view could not paint until a Worker request reached Supabase,
+ * and when that request was slow the Worker ran out of budget and Cloudflare
+ * answered 1102 instead of the game. Nothing here needs a network: the title,
+ * the description, the age group and the difficulty are all in the bundle.
+ */
+function registryGameContent(gameId: GameId, isEnglish: boolean): KidsContent {
+  const game = GAME_REGISTRY[gameId];
+  return {
+    id: gameId,
+    title_ar: game.titleAr,
+    title_en: game.titleEn,
+    content_ar: isEnglish ? game.descriptionEn : game.descriptionAr,
+    content_en: game.descriptionEn,
+    type: "game",
+    age_group: game.supportedAgeGroups[0],
+    metadata: { gameId, version: game.version, difficulty: game.defaultDifficulty },
+  };
+}
 
 interface KidsContent {
   id: string;
@@ -114,74 +141,66 @@ export default function KidsDetailPage() {
     const controller = new AbortController();
     let active = true;
 
-    const fetchContent = async () => {
-      try {
-        setLoading(true);
-        setContent(null);
-        setQuizAnswers({});
-        setQuizSubmitted(false);
-
-        let response: Response;
+    // A game paints from the bundle immediately, then asks the database whether it
+    // is still published. The two orders are not equivalent: waiting for the answer
+    // before painting is what let a slow database become a 1102 with a page that
+    // never rendered. A game that turns out to be unpublished is withdrawn after
+    // the fact, which is a rare, cheap flash. An admin control that silently did
+    // nothing would be the worse failure.
+    if (isRegisteredGameId(contentSlug)) {
+      setContent(registryGameContent(contentSlug, isEnglish));
+      setLoading(false);
+      const visibility = new AbortController();
+      void (async () => {
         try {
-          response = await fetch(
-            `/api/kids/content/${encodeURIComponent(contentSlug)}`,
-            {
-              signal: controller.signal,
-              headers: { Accept: "application/json" },
-              cache: "no-store",
-            },
+          const response = await fetchWithDeadline(
+            kidsContentDetailPath(contentSlug),
+            { headers: { Accept: "application/json" }, cache: "no-store" },
+            { timeoutMs: KIDS_CONTENT_DEADLINE_MS, signal: visibility.signal },
           );
-        } catch (error) {
-          if (error instanceof DOMException && error.name === "AbortError") return;
-          if (shouldUseOfflineKidsContentForNetworkError(error)) {
-            const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
-            if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
-            return;
-          }
-          throw error;
+          // Only a definite "not found" withdraws the page. A timeout, a 5xx or a
+          // network failure leaves the registry render standing.
+          if (active && response.status === 404) setContent(null);
+        } catch {
+          // Keep what is on screen.
         }
+      })();
+      return () => {
+        active = false;
+        visibility.abort();
+      };
+    }
 
-        if (response.ok) {
-          let payload: unknown;
-          try {
-            payload = await response.json();
-          } catch (error) {
-            if (shouldUseOfflineKidsContentForNetworkError(error)) {
-              const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
-              if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
-              return;
-            }
-            throw error;
-          }
+    setLoading(true);
+    setContent(null);
+    setQuizAnswers({});
+    setQuizSubmitted(false);
 
-          const normalized = toDetailContent(payload);
-          if (normalized && active) {
-            setContent(normalized);
-            return;
-          }
-          if (active) setContent(null);
-          return;
+    // The decision tree lives in the loader so it can be called with a fetch that
+    // never settles. Every branch here is a state the visitor sees; the loader
+    // cannot wait on a request that never ends.
+    void loadKidsContentDetail({
+      slug: contentSlug,
+      normalize: toDetailContent,
+      lookupOffline: () => getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar"),
+      offlineAllowedForNetworkError: shouldUseOfflineKidsContentForNetworkError,
+      offlineAllowedForStatus: shouldUseOfflineKidsContentForStatus,
+      signal: controller.signal,
+    })
+      .then(outcome => {
+        if (!active || outcome.status === "cancelled") return;
+        if (outcome.status === "unavailable") {
+          console.error(`[kids] Content detail unavailable (${outcome.reason}) for ${contentSlug}`);
         }
-
-        if (shouldUseOfflineKidsContentForStatus(response.status)) {
-          const offlineItem = await getOfflineKidsContentBySlug(contentSlug, isEnglish ? "en" : "ar");
-          if (active) setContent(offlineItem ? toDetailContent(offlineItem) : null);
-          return;
-        }
-
-        // A 404/authorization response is authoritative: do not resurrect
-        // unpublished or removed content from an older offline snapshot.
-        if (active) setContent(null);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
+        setContent(outcome.status === "ok" ? outcome.content : null);
+      })
+      .catch(error => {
         console.error("[kids] Failed to load content detail:", error);
         if (active) setContent(null);
-      } finally {
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    };
-
-    void fetchContent();
+      });
 
     return () => {
       active = false;
@@ -206,7 +225,7 @@ export default function KidsDetailPage() {
   if (loading) {
     return (
       <Container className="py-12">
-        <p role="status" aria-live="polite" className="text-center text-brand-cream/70">{t(isEnglish ? "en" : "ar", "kids.page.loading-activity")}</p>
+        <KidsLoadingLine>{t(isEnglish ? "en" : "ar", "kids.page.loading-activity")}</KidsLoadingLine>
       </Container>
     );
   }

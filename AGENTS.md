@@ -35,6 +35,9 @@ That drift is the same mistake three of this week's failures shared. A test that
 - a **count**: "245 pages exist" failed the moment a route was added, though nothing was broken. Assert what a route must have, not how many routes there are.
 - a **literal list**: the enumerated test chain, and a page's exact markup (`<VideoRightsDisclosure />` when the page passes a tone). Assert that the thing is rendered, not the characters it was rendered with.
 - an **import**: a test that imported a component to reach a pure function pulled a server-only module into the test and threw before any assertion ran. Import the pure module; if a component is what you need, assert it from source text or render it, do not import it into Node.
+- a **distance**: a guard that measures how far apart two strings sit. `scripts/tests/contrast-tokens.test.ts` allowed 220 characters between a selector and its colour, so a comment above the declaration growing past that window failed the test with the alpha unchanged at 0.9 on both sides (#260). Read the rule's own block, not the space around it.
+- an **exact expression**: a guard that matches the literal a change exists to alter. `scripts/tests/videos-route-cache-without-sync.test.ts` pinned `const SYNC_LOCK_MS = 10 * 60 * 1000`, so the PR whose whole purpose was to change that interval failed the test that describes it (#88). Assert the rule — a lock of at least thirty minutes — not the number of the day.
+- a **single spelling**: two correct implementations, one accepted. `scripts/tests/admin-role-resolution.test.ts` matched `Boolean(assignmentRes.error)` inline and refused a named `roleUnresolved`, so extracting the variable for readability would have been reported as broken role resolution (#287). Accept both, and if the name is used, check where the name comes from.
 
 So: a test should fail when a rule is broken and keep passing when unrelated things are added. If a guard needs a number or a list to pass, that number or list is the thing that will next break, and it belongs in the code as a rule instead.
 
@@ -45,3 +48,137 @@ Most test files run with `tsx scripts/tests/<file>.test.ts`, and the `.mjs` ones
 A test that imports a server-only module fails on import, not on an assertion, with "This module cannot be imported from a Client Component module". Run it the way the repository runs those: `node --conditions=react-server --import tsx scripts/tests/<file>.test.ts`. `youtube-oauth-actor` and `youtube-oauth-credentials` both need this, and the error message does not say so.
 
 
+
+## The pull request queue: four rules, decided on 2026-12-13
+
+On 13 December this repository held 93 open pull requests, 24 of them drafts, and main had taken 130 first-parent commits on 12 December against 14 pull request merges. The queue was not a review backlog. It was the record of work that had already reached main by another road. These four rules close that road.
+
+### Main moves only by merging an open pull request
+
+Nothing is applied to main directly and described in a pull request afterwards. Between 9 and 33 commits reached main for every one that arrived through a merge: 9 December, 4 commits and 0 merges; 11 December, 66 and 2; 12 December, 130 and 14. Several pull request bodies from tonight say the mechanism out loud, for example #310: "Applied to main at f256b0a ... applied here with `git apply` and committed on `ia-cross-links`."
+
+A branch that lands by `git apply` leaves its pull request behind, and the next agent reads a queue of 93 pieces of work when most of it is already in the tree. If a change is worth a pull request, the pull request is how it reaches main. If it is not worth a pull request, it is not worth merging.
+
+### The conflict magnets leave the merge path
+
+`src/features/admin/omnis/db-inventory.generated.json` is generated in CI rather than committed. Dependency bumps arrive as one weekly pull request rather than four. A `package.json` edit belongs in the pull request that needs it and nowhere else. Until the CI generation lands, a change to the inventory file is regenerated as the last commit of the pull request that changes the inventory, never edited by hand.
+
+On 13 December, 28 of the 93 open pull requests conflicted with main, and 17 of those conflicts sat in two files nobody writes by hand: `package.json` (11 pull requests) and `db-inventory.generated.json` (6). This is the 316-entry test chain again, one file over: "Every new test edited that one line, so every merge to main conflicted with every open pull request, which cost a rebase and two workflow runs per merge." The chain was removed for that reason, and the inventory file inherited the job.
+
+A generated file belongs in CI rather than in the repository, and the generator has to be safe to run in every build that runs its hook, including a build that deletes the directory it writes into. On 13 December main was undeployable for two and a half hours because the inventory generator wrote into `src/features/admin` after the pruned public build had deleted that directory, and the Quality Gate stayed green the whole time because it runs the generator in a different order from the build. A green gate over a tree that cannot build is the most expensive kind of green there is.
+
+### A route change touches the route inventory in the same commit
+
+`public/manus-routes.json` and `EXPECTED_PLATFORM_PAGES` / `EXPECTED_PLATFORM_APIS` in `scripts/platform-route-baseline.mjs` are an inventory every page and API route change has to update, and nothing tells you until `pnpm routes:check` fails in the gate. It is the same class as the two files above: a generated inventory in the merge path of every route change.
+
+It is also the file that goes stale fastest, because two branches that each add a route disagree about a single integer. When a branch is red only here, the fix is a rebase onto current main and then the number the checker discovers, not a hand-merged constant: on 13 December #211 carried 245 pages against main's 240 and #281 carried 95 API routes against a tree with 97, and in both cases the correct value existed only on the rebased tree.
+
+### A gate finishes or fails fast
+
+A run with no conclusion 30 minutes after it starts is red, and it is re-dispatched. It is never left to sit, and a branch is never merged on the argument that its gate is probably fine.
+
+On 12 December the `pull_request` event stopped firing altogether: two pushes to `settings-hub` at 00:24 and 00:25 UTC produced no run, while a hand dispatch on the same commit did. That is why `quality-gate.yml` also runs on every push now. On 13 December six pull requests were still waiting on runs that had started the previous day (#310's run 1425, #308's run 1421, #296's run 1426). A verdict that never arrives is worse than a verdict of no: it looks like patience and behaves like a wall.
+
+A run on an older commit does not deploy. A superseded run skips with a notice rather than failing red, because a red run on a healthy push trains people to ignore red. The deploy queue is kept shallow by that skip, not by cancelling a running deploy: the public and admin Workers upload as a pair, and a cancellation between them leaves /admin asking for chunks nobody serves.
+
+A guard that reports a conclusion it cannot see is worse than no guard, because it produces confidence rather than silence. On 13 December this repository produced five of them in one night:
+
+- the deploy verification read Cloudflare's daily-allowance page (error 1027) as a failed deploy, so three deploys that had in fact uploaded were marked failed;
+- a merge check read a cached mergeable field and called a conflicting branch clean;
+- a contrast sweep disagreed with itself between two runs on the same commit;
+- a test that compared a generated file against a fresh generation would have passed vacuously the moment the file stopped existing;
+- `src/lib/github/workflow-dispatch-policy.ts` decides whether a workflow may be dispatched by first asking whether the runtime is Vercel-shaped, and returns true when it is not. Production is a Cloudflare Worker, where neither VERCEL nor VERCEL_URL is set, so the early return fires and the rule never reaches its own requirement that VERCEL_GIT_COMMIT_REF be main. That half of the policy has never been applied on any runtime since it was written, and the code reads as careful.
+
+Before trusting a green, ask what the check would have to see in order to fail.
+
+### `mergeable_state` is a word, not a verdict
+
+GitHub's `mergeable_state` is computed from every check on the commit and from the
+review state, not from the required checks alone. `unstable` means at least one
+non-required check is not green. It does not mean a required check failed, and it
+does not mean the branch conflicts. `dirty` means it conflicts; `behind` means
+main moved.
+
+On 13 December #491 sat with `ZIKR / Quality Gate` and `CI mirror: config-guard`
+both green and was held because the field said `unstable`. The two pull requests
+behind it merged first, and by the time anyone looked, three branches conflicted
+in `public/content-bundles/article-files.json` - a generated file, so the cost was
+three rebases and a regeneration each. The hold caused the conflict it was
+avoiding.
+
+The rule: both required checks success, and the only non-green check is the
+contrast sweep's no-baseline delta, which this repository has decided is not a
+real failure - that is a merge. Any other non-green check is read and named
+before merging. Never merge on the field alone and never hold on the field alone;
+read the check runs, which say which check and why.
+
+### After a rebase, fetch before you push
+
+`git push --force-with-lease` refusing with `stale info` means the remote is not
+where your remote-tracking ref says it is, which is exactly what the lease exists
+to catch. A stale tracking ref is the thing it protects you from, not a reason to
+override it. Fetch, read the actual remote sha, then decide with that number in
+front of you. On 13 December the reflex was to retry with plain `--force` on three
+of this repository's own branches; nothing was lost, and on a branch another lane
+has touched the same reflex deletes work silently.
+
+### No drafts
+
+Work is either ready to review or it is not opened. A pull request is opened when its branch is ready for the gate; a branch that is not ready stays a branch.
+
+All 24 drafts open on 13 December had their work already committed and no commit after creation. The flag cost the queue 24 slots and told a reader nothing about the work: #214 through #251 were one census batch of finished fixes, each waiting for someone to press a button.
+
+## A hydration failure in this sandbox is not a defect (2026-12-13)
+
+Every page served by `next dev` inside the agent sandbox renders its server HTML and then never
+hydrates: no React props land on any DOM node, clicks do nothing, and the HMR websocket fails its
+handshake with `ERR_INVALID_HTTP_RESPONSE`. It is every page, not one route - `/quran` and
+`/ramadan` behave identically - and the client chunks themselves answer 200. The same build
+hydrates in production.
+
+So this is the sandbox's HTTP layer, not this repository's dev configuration. An interaction test
+run against a local dev server here proves nothing about the client: run it against a deployed
+build instead.
+
+## A merged migration is not an applied migration, decided on 2026-12-14
+
+`deploy-cloudflare.yml` has no migration step. A migration file that reaches `main` sits in the
+repository and does nothing until someone dispatches `apply-corpus-narrative-migrations.yml`
+with `only:` naming the file. On 2026-12-14 the videos source-review gate had been merged and
+had never been applied: `public.video_source_review_block_reason(jsonb)` did not exist, the
+trigger was not on `public.videos`, and nine rows on the site had slipped past the rule the
+merge was supposed to enforce. The control everyone believed in was not running. Check
+production, not the branch.
+
+Two traps when checking production:
+
+- **The schema is part of the name.** `normalize_arabic_search_text` lives in **`private`**, not
+  `public`. A `where nspname = 'public'` filter reports it missing while it is there and
+  working, which is what happened to a lane reading it that way on 2026-12-14.
+- **`supabase_migrations.schema_migrations` did not record what this workflow applied.** Until
+  2026-12-14 it held 546 rows and none for any `20261216` migration, including files that had
+  been applied and proved. The workflow now writes the version row inside the same transaction
+  as the file, and rows reconstructed afterwards are marked `[backfilled YYYY-MM-DD]` in `name`.
+  Rows without that mark were written when the file ran.
+
+So the question "is this migration applied" is answered by the effect - the function, the
+trigger, the column - never by the table alone, and never by the fact that the pull request
+merged.
+
+**The count and the gap, as of 2026-12-14.** The repository holds **576** migration files. The
+table holds **552** rows, **6** of them marked `[backfilled 2026-12-14]`. So **26 files have no
+row**, and every row dated before 2026-12-14 was written by a migration tool, not by this
+workflow - the workflow only started recording today. The 26 are:
+
+- **13 corpus files** (the twelve per-prophet `2026121600000X_*_narrative_corpus` files and
+  `20261216000017_prophets_corpus_full`). Their only observable effect is a prophet that has
+  `metadata ? 'narrative'`, and sixteen prophets have it either way, so which file wrote what
+  cannot be told. Unproven, deliberately not recorded.
+- **`20261216120000_arabic_search_hamza_fold`**, the full version. Its point is the table
+  rewrite that recomputes stored vectors, and that rewrite never ran - the vectors are still
+  stale. Recording it would say the rewrite had happened.
+- **12 files from 13-14 December** (battles corpus and search/settings changes) that have not
+  been examined by effect yet.
+
+The gap is a number rather than a feeling, and the next batch closes it the same way: prove by
+effect, or leave it out and say so.

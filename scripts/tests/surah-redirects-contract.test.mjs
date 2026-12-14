@@ -25,8 +25,8 @@ assert.equal(index.surahs.length, 114, "the mushaf index carries 114 surahs");
 const expected = [];
 for (const surah of index.surahs) {
   for (const prefix of ["", "/en"]) {
-    expected.push(`${prefix}/quran/${surah.id} ${prefix}/mushaf/${surah.page} 308`);
-    expected.push(`${prefix}/quran/${surah.slug} ${prefix}/mushaf/${surah.page} 308`);
+    expected.push(`${prefix}/quran/${surah.id} ${prefix}/mushaf/${surah.page} 307`);
+    expected.push(`${prefix}/quran/${surah.slug} ${prefix}/mushaf/${surah.page} 307`);
   }
 }
 

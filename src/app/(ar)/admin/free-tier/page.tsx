@@ -4,6 +4,9 @@ import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminSettings } from "@/features/admin/services/platform";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
+import { BreakableValue } from "@/features/admin/components/ui/breakable-value";
 import {
   buildFreeTierRows,
   freeTierRegistry,
@@ -72,10 +75,92 @@ export default async function AdminFreeTierPage() {
   const attention = rows.filter((row) => row.state === "warn" || row.state === "critical");
   const rules = freeTierRegistry.rules ?? {};
 
+  const columns: readonly AdminColumn<FreeTierRow>[] = [
+    {
+      key: "service",
+      header: "الخدمة",
+      className: "min-w-[11rem]",
+      render: (row) => (
+        <>
+          <p className="font-bold text-brand-cream/80">{row.service.labelAr ?? row.service.name}</p>
+          <p className="mt-1 text-xs text-ink-faint" dir="ltr">
+            <BreakableValue value={row.service.metricAr ?? row.service.metric} boundaries="_." />
+          </p>
+        </>
+      ),
+    },
+    {
+      key: "plan",
+      header: "الخطة",
+      className: "min-w-[7rem] text-xs text-brand-cream/55",
+      render: (row) => (
+        <span dir="ltr">
+          {row.service.provider} · {row.service.plan}
+        </span>
+      ),
+    },
+    {
+      // Consumed, limit, window and percentage are one fact: how much of this budget is used. As
+      // three columns they squeezed the fallback text to seven lines and every row to 165px, and the
+      // table still did not fit its card. As one cell they read in a single glance and the row is
+      // half the height.
+      key: "usage",
+      header: "الاستهلاك",
+      className: "min-w-[11rem] text-brand-cream/70",
+      render: (row) => (
+        <>
+          <p className="whitespace-nowrap tabular-nums">
+            {formatNumber(row.used)} <span className="text-xs text-ink-faint">من {formatNumber(row.limit)} {row.service.unit}</span>
+          </p>
+          <p className="mt-1 text-xs tabular-nums text-brand-cream/55">
+            {formatPercent(row.percent)}
+            <span className="text-ink-faint">
+              {" · "}
+              {WINDOW_LABELS[row.service.window] ?? row.service.window}
+              {row.service.selfCap !== undefined ? " · سقفنا الداخلي" : ""}
+            </span>
+          </p>
+          <UsageBar row={row} />
+        </>
+      ),
+    },
+    {
+      key: "state",
+      header: "الحالة",
+      className: "min-w-[6rem]",
+      render: (row) => (
+        <span className={`inline-block rounded-full border px-2 py-1 text-xs ${STATE_STYLES[row.state]}`}>
+          {STATE_LABELS[row.state]}
+        </span>
+      ),
+    },
+    {
+      key: "fallback",
+      header: "البديل المجاني",
+      className: "min-w-[18rem] text-xs leading-6 text-brand-cream/55",
+      // The remedy is guidance written for the person reading this screen, so the Arabic sentence
+      // wins and the English original stays as the fallback for a service nobody has translated yet.
+      render: (row) => (
+        <>
+          {row.service.fallbackAr ?? row.service.fallback ?? "—"}
+          <a
+            href={row.service.source}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="mt-1 block text-brand-gold/60 underline-offset-4 hover:underline"
+            dir="ltr"
+          >
+            المصدر
+          </a>
+        </>
+      ),
+    },
+  ];
+
   return (
     <Container className="py-10 space-y-6" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.18em] text-brand-cream/30">حدود الخطط المجانية</p>
+        <p className="text-xs tracking-[0.18em] text-ink-faint">حدود الخطط المجانية</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">ميزانية الخطط المجانية</h1>
         <p className="mt-2 text-sm leading-7 text-brand-cream/50">
           كل خدمة مجانية يعتمد عليها المشروع، بحدها الحقيقي من صفحة المزود، وما استُهلك منها، والبديل المجاني لو وصلت للحد.
@@ -97,100 +182,47 @@ export default async function AdminFreeTierPage() {
             {attention.map((row) => (
               <li key={row.service.id}>
                 <span className="font-bold">{row.service.labelAr ?? row.service.name}</span> — {formatNumber(row.used)} من{" "}
-                {formatNumber(row.limit)} {row.service.unit} ({formatPercent(row.percent)}). البديل: {row.service.fallback || "غير محدد"}
+                {formatNumber(row.limit)} {row.service.unit} ({formatPercent(row.percent)}). البديل: {row.service.fallbackAr ?? row.service.fallback ?? "غير محدد"}
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">الخدمات المرصودة</p>
+      <AdminCardGrid columns={4}>
+        <AdminCard>
+          <p className="text-xs text-ink-faint">الخدمات المرصودة</p>
           <p className="mt-1 text-2xl font-bold text-brand-gold">{rows.length}</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">داخل الحد</p>
+        </AdminCard>
+        <AdminCard>
+          <p className="text-xs text-ink-faint">داخل الحد</p>
           <p className="mt-1 text-2xl font-bold text-emerald-200/80">{totals.ok}</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">قريب من الحد أو متجاوز</p>
+        </AdminCard>
+        <AdminCard>
+          <p className="text-xs text-ink-faint">قريب من الحد أو متجاوز</p>
           <p className="mt-1 text-2xl font-bold text-amber-200/85">{totals.warn + totals.critical}</p>
-        </div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4">
-          <p className="text-xs text-brand-cream/35">غير مسجل</p>
+        </AdminCard>
+        <AdminCard>
+          <p className="text-xs text-ink-faint">غير مسجل</p>
           <p className="mt-1 text-2xl font-bold text-brand-cream/60">{totals.unknown}</p>
-        </div>
-      </section>
+        </AdminCard>
+      </AdminCardGrid>
 
-      <p className="text-xs leading-6 text-brand-cream/35">
+      <p className="text-xs leading-6 text-ink-faint">
         آخر تسجيل للاستهلاك: {recordedAt ?? "لا يوجد تسجيل بعد"} · الحدود مأخوذة من صفحات المزودين في{" "}
         {freeTierRegistry.verifiedAt} · وقت المشروع {freeTierRegistry.timezone}
       </p>
 
-      <section className="overflow-x-auto rounded-2xl border border-brand-gold/10">
-        <table className="w-full min-w-[860px] text-right text-sm">
-          <thead className="bg-black/20 text-xs text-brand-cream/40">
-            <tr>
-              <th className="px-4 py-3 font-normal">الخدمة</th>
-              <th className="px-4 py-3 font-normal">الخطة</th>
-              <th className="px-4 py-3 font-normal">المستهلك</th>
-              <th className="px-4 py-3 font-normal">الحد</th>
-              <th className="px-4 py-3 font-normal">النسبة</th>
-              <th className="px-4 py-3 font-normal">الحالة</th>
-              <th className="px-4 py-3 font-normal">البديل المجاني</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.service.id} className="border-t border-brand-gold/5 align-top">
-                <td className="px-4 py-3">
-                  <p className="font-bold text-brand-cream/80">{row.service.labelAr ?? row.service.name}</p>
-                  <p className="mt-1 text-xs text-brand-cream/35" dir="ltr">
-                    {row.service.metric}
-                  </p>
-                </td>
-                <td className="px-4 py-3 text-xs text-brand-cream/50" dir="ltr">
-                  {row.service.provider} · {row.service.plan}
-                </td>
-                <td className="px-4 py-3 text-brand-cream/70">
-                  {formatNumber(row.used)} <span className="text-xs text-brand-cream/35">{row.service.unit}</span>
-                </td>
-                <td className="px-4 py-3 text-brand-cream/70">
-                  {formatNumber(row.limit)} <span className="text-xs text-brand-cream/35">{row.service.unit}</span>
-                  <p className="mt-1 text-xs text-brand-cream/30">
-                    {WINDOW_LABELS[row.service.window] ?? row.service.window}
-                    {row.service.selfCap !== undefined ? " · سقفنا الداخلي" : ""}
-                  </p>
-                </td>
-                <td className="px-4 py-3 text-brand-cream/70">
-                  {formatPercent(row.percent)}
-                  <UsageBar row={row} />
-                </td>
-                <td className="px-4 py-3">
-                  <span className={`inline-block rounded-full border px-2 py-1 text-xs ${STATE_STYLES[row.state]}`}>
-                    {STATE_LABELS[row.state]}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-xs leading-6 text-brand-cream/45">
-                  {row.service.fallback || "—"}
-                  <a
-                    href={row.service.source}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="mt-1 block text-brand-gold/60 underline-offset-4 hover:underline"
-                    dir="ltr"
-                  >
-                    المصدر
-                  </a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <section className="rounded-2xl border border-brand-gold/10 bg-black/10 p-4 text-sm leading-7 text-brand-cream/55">
+      <AdminCard padded={false}>
+        <AdminTable
+          rows={rows}
+          getRowKey={(row) => row.service.id}
+          emptyTitle="لا توجد خدمات مسجلة في الحدود المجانية."
+          emptyDescription="تُقرأ الخدمات من سجل الحدود في المستودع."
+          columns={columns}
+        />
+      </AdminCard>
+      <AdminCard className="text-sm leading-7 text-brand-cream/55">
         <h2 className="text-base font-bold text-brand-gold">قواعد الاستهلاك</h2>
         <p className="mt-2">
           الفيديو: {String((rules.video ?? {}).dailyVideoLimit ?? "—")} فيديو يوميًا، و
@@ -202,11 +234,11 @@ export default async function AdminFreeTierPage() {
         <p className="mt-1">
           النشر: {String((rules.publishing ?? {}).youtubeUploadsPerDay ?? "—")} رفع يوميًا على يوتيوب مع الاحتفاظ بحصة للفحص.
         </p>
-        <p className="mt-1 text-xs text-brand-cream/35">
+        <p className="mt-1 text-xs text-ink-faint">
           لتحديث الأرقام: يُكتب استهلاك كل خدمة في إعداد <span dir="ltr">free_tier_usage</span> بصيغة JSON، وتُقرأ هنا.
           ويمكن تشغيل التقرير من الطرفية: <span dir="ltr">node scripts/free-tier-budget.mjs --usage usage.json</span>
         </p>
-      </section>
+      </AdminCard>
     </Container>
   );
 }

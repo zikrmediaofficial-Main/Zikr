@@ -18,8 +18,10 @@ assert.match(radio, /streamUrl: "https:\/\/qurango\.net\/radio\/mishary_alafasi"
 assert.doesNotMatch(radio, /streamUrl: "https:\/\/backup\.qurango\.net\/radio\/mishary_alafasi"/);
 assert.match(radio, /fallbackStreamUrl\?: string;/);
 assert.match(page, /station\.fallbackStreamUrl/);
-assert.match(page, /نقلناك تلقائيًا/);
-assert.match(page, /id: 'reciter', label: 'إذاعات القرّاء'/);
+// The auto-advance message is bilingual now: the page asks the catalogue for it.
+assert.match(page, /"radio\.error\.moved-to-next"/);
+assert.match(page, /"radio\.error\.trying-fallback"/);
+assert.match(page, /id: 'reciter', labelKey: "radio\.filter\.reciter"/);
 assert.doesNotMatch(page, /id: 'tawasheeh'/);
 
 for (const key of ["zikr_radio_current_station_v1", "zikr_radio_volume_v1", "zikr_radio_recent_v1"]) {

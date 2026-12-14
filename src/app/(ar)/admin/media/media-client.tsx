@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
+import { AdminCard, AdminCardGrid } from "@/features/admin/components/ui/admin-card";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 import { isAllowedMediaImageType, MAX_MEDIA_IMAGE_BYTES, MEDIA_IMAGE_ACCEPT } from "@/features/media/services/media-asset-limits";
@@ -61,6 +63,68 @@ export default function AdminMediaPage() {
 
   const pendingRights = useMemo(() => assets.filter((a) => !(a.rights_verified && a.verified_rights)).length, [assets]);
   const published = useMemo(() => assets.filter((a) => a.published).length, [assets]);
+
+  const columns: readonly AdminColumn<Asset>[] = [
+    {
+      key: "asset",
+      header: "الأصل",
+      className: "min-w-[10rem]",
+      render: (asset) => (
+        <>
+          <p className="font-semibold text-brand-cream/85">{asset.title ?? asset.name}</p>
+          <p className="mt-1 text-[11px] text-ink-faint" dir="ltr">
+            {asset.mime_type ?? asset.media_type}
+          </p>
+        </>
+      ),
+    },
+    { key: "folder", header: "المجلد", className: "min-w-[7rem] text-brand-cream/55", render: (asset) => asset.asset_type ?? "media" },
+    {
+      key: "url",
+      header: "الرابط",
+      className: "min-w-[8rem] text-brand-cream/45",
+      render: (asset) => <span dir="ltr">{asset.url}</span>,
+    },
+    {
+      key: "license",
+      header: "الترخيص",
+      className: "min-w-[6rem] text-brand-cream/45",
+      render: (asset) => [asset.license, asset.attribution].filter(Boolean).join(" · ") || "—",
+    },
+    {
+      key: "rights",
+      header: "الحقوق",
+      className: "min-w-[6rem]",
+      render: (asset) =>
+        asset.rights_verified && asset.verified_rights ? (
+          <span className="text-emerald-300">موثقة</span>
+        ) : (
+          <span className="text-amber-300">تحتاج توثيق</span>
+        ),
+    },
+    {
+      key: "published",
+      header: "الحالة",
+      className: "min-w-[4.5rem]",
+      render: (asset) => (asset.published ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مخفي</span>),
+    },
+    {
+      key: "actions",
+      header: "الإجراء",
+      className: "min-w-[8rem]",
+      render: (asset) => {
+        const rightsOk = asset.rights_verified && asset.verified_rights;
+        return (
+          <div className="flex flex-wrap gap-2">
+            {!rightsOk && <Button variant="outline" disabled={busy} onClick={() => void mutate(asset.id, "verify_rights")}>توثيق الحقوق</Button>}
+            {rightsOk && !asset.published && <Button variant="outline" disabled={busy} onClick={() => void mutate(asset.id, "publish")}>نشر</Button>}
+            {asset.published && <Button variant="outline" disabled={busy} onClick={() => void mutate(asset.id, "unpublish")}>إلغاء النشر</Button>}
+          </div>
+        );
+      },
+    },
+  ];
+
 
   function selectFile(nextFile: File | null, input: HTMLInputElement) {
     setError("");
@@ -138,7 +202,7 @@ export default function AdminMediaPage() {
   return (
     <Container className="py-10 space-y-6" dir="rtl">
       <header>
-        <p className="text-xs tracking-[0.2em] text-brand-cream/30">MEDIA LIBRARY</p>
+        <p className="text-xs tracking-[0.2em] text-ink-faint">MEDIA LIBRARY</p>
         <h1 className="mt-2 text-3xl font-bold text-brand-gold">الذاكرة والمكتبة الداخلية</h1>
         <p className="mt-2 text-sm leading-7 text-brand-cream/50">ذاكرة ملفات الموقع والفيديوهات المولّدة، وأصول الوسائط وحقوق استخدامها. احتفظ بمخرجات التوليد داخل ZIKR وأدر الملفات من مكان واحد.</p>
       </header>
@@ -149,14 +213,13 @@ export default function AdminMediaPage() {
 
       <PurgeGeneratedVideosControl onCompleted={load} />
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5"><p className="text-xs text-brand-cream/35">إجمالي الأصول</p><p className="mt-2 text-3xl font-bold text-brand-cream">{totalCount ?? "غير متاح"}</p></div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5"><p className="text-xs text-brand-cream/35">حقوق تحتاج مراجعة ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-amber-200">{pendingRights}</p></div>
-        <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5"><p className="text-xs text-brand-cream/35">منشور ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-emerald-200">{published}</p></div>
-      </section>
+      <AdminCardGrid columns={3}>
+        <AdminCard><p className="text-xs text-ink-faint">إجمالي الأصول</p><p className="mt-2 text-3xl font-bold text-brand-cream">{totalCount ?? "غير متاح"}</p></AdminCard>
+        <AdminCard><p className="text-xs text-ink-faint">حقوق تحتاج مراجعة ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-amber-200">{pendingRights}</p></AdminCard>
+        <AdminCard><p className="text-xs text-ink-faint">منشور ضمن أحدث 300 أصل</p><p className="mt-2 text-3xl font-bold text-emerald-200">{published}</p></AdminCard>
+      </AdminCardGrid>
 
-      <section className="rounded-2xl border border-brand-gold/15 bg-black/20 p-5 space-y-4">
-        <h2 className="text-lg font-bold text-brand-gold">رفع أصل جديد</h2>
+      <AdminCard title="رفع أصل جديد" className="space-y-4">
         <div className="grid gap-3 md:grid-cols-2">
           <input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="عنوان الأصل" className="rounded-xl border border-brand-gold/15 bg-black/30 p-3 text-brand-cream" />
           <input value={altText} maxLength={500} onChange={(e) => setAltText(e.target.value)} placeholder="النص البديل بالعربية" className="rounded-xl border border-brand-gold/15 bg-black/30 p-3 text-brand-cream" />
@@ -166,34 +229,23 @@ export default function AdminMediaPage() {
           <input id="media-file" type="file" accept={MEDIA_IMAGE_ACCEPT} onChange={(e) => selectFile(e.target.files?.[0] ?? null, e.currentTarget)} className="rounded-xl border border-brand-gold/15 bg-black/30 p-2 text-xs text-brand-cream" />
         </div>
         <Button variant="primary" disabled={busy || !file} onClick={() => void upload()}>{busy ? "جاري التنفيذ..." : "رفع وتسجيل الأصل"}</Button>
-      </section>
+      </AdminCard>
 
-      <p className="text-xs text-brand-cream/35">يعرض الجدول أحدث 300 أصل؛ إجمالي العدد أعلاه محسوب من قاعدة البيانات. مؤشرا الحقوق وحالة النشر محسوبان على هذه الـ300 فقط.</p>
+      <p className="text-xs text-ink-faint">يعرض الجدول أحدث 300 أصل؛ إجمالي العدد أعلاه محسوب من قاعدة البيانات. مؤشرا الحقوق وحالة النشر محسوبان على هذه الـ300 فقط.</p>
 
-      <section className="rounded-2xl border border-brand-gold/10 bg-black/15 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1150px] text-sm">
-            <thead className="bg-black/20"><tr>{["الأصل","المجلد","الرابط","الترخيص","الحقوق","الحالة","الإجراء"].map((h) => <th key={h} className="px-4 py-3 text-right text-brand-gold/70">{h}</th>)}</tr></thead>
-            <tbody>{assets.map((a) => {
-              const rightsOk = a.rights_verified && a.verified_rights;
-              return <tr key={a.id} className="border-t border-brand-gold/8">
-                <td className="px-4 py-3"><div className="font-medium text-brand-cream/80">{a.title ?? a.name}</div><div className="text-[11px] text-brand-cream/25">{a.mime_type ?? a.media_type}</div></td>
-                <td className="px-4 py-3 text-brand-cream/45">{a.asset_type ?? "media"}</td>
-                <td className="px-4 py-3 max-w-[280px] truncate text-brand-cream/40">{a.url}</td>
-                <td className="px-4 py-3 text-brand-cream/45">{[a.license, a.attribution].filter(Boolean).join(" · ") || "—"}</td>
-                <td className="px-4 py-3">{rightsOk ? <span className="text-emerald-300">موثقة</span> : <span className="text-amber-300">تحتاج توثيق</span>}</td>
-                <td className="px-4 py-3">{a.published ? <span className="text-emerald-300">منشور</span> : <span className="text-amber-300">مخفي</span>}</td>
-                <td className="px-4 py-3"><div className="flex flex-wrap gap-2">
-                  {!rightsOk && <Button variant="outline" disabled={busy} onClick={() => void mutate(a.id, "verify_rights")}>توثيق الحقوق</Button>}
-                  {rightsOk && !a.published && <Button variant="outline" disabled={busy} onClick={() => void mutate(a.id, "publish")}>نشر</Button>}
-                  {a.published && <Button variant="outline" disabled={busy} onClick={() => void mutate(a.id, "unpublish")}>إلغاء النشر</Button>}
-                </div></td>
-              </tr>;
-            })}</tbody>
-          </table>
-        </div>
-        {!loading && assets.length === 0 && <p className="p-8 text-center text-sm text-brand-cream/40">لا توجد أصول حتى الآن. استخدم نموذج الرفع بالأعلى.</p>}
-      </section>
+      <AdminCard padded={false}>
+        <AdminTable
+          rows={assets}
+          unavailable={Boolean(error)}
+          getRowKey={(asset) => asset.id}
+          emptyTitle="لا توجد أصول حتى الآن."
+          emptyDescription="استخدم نموذج الرفع بالأعلى لتسجيل أول أصل."
+          columns={columns}
+        />
+        <p className="border-t border-brand-gold/8 px-4 py-3 text-xs text-ink-faint">
+          مؤشرا الحقوق والنشر محسوبان على أحدث 300 أصل فقط، لا على المكتبة كاملة.
+        </p>
+      </AdminCard>
     </Container>
   );
 }

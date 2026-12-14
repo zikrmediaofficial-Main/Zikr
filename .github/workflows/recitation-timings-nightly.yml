@@ -1,0 +1,61 @@
+name: ZIKR Recitation Timing Verifier
+
+# The app serves verse sync only for recitations whose timings are verified against the
+# mushaf text and against the real length of the audio file. That verification is a
+# measurement, and a measurement decays: a recitation's timing set can be re-cut, a file can
+# be replaced. This job re-runs it nightly and commits the allowlist when it changes, so the
+# artifact the app reads cannot go stale without a commit saying so.
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zikr-recitation-timings
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    # 110 recitations x 114 surahs = 12,540 fetches. At the paced rate that is about two and a
+    # half hours; the ceiling is four, and a run that hits it writes nothing rather than a
+    # half-checked allowlist.
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Verify every recitation against the mushaf
+        run: |
+          node scripts/quran/verify-recitation-timings.mjs \
+            --out recitation-timings-verdict.json \
+            --allowlist-out src/features/quran/data/recitation-timings-allowlist.json \
+            --rate 1.5 --concurrency 2 --retries 4
+
+      - name: Commit the allowlist when it changed
+        run: |
+          if git diff --quiet -- src/features/quran/data/recitation-timings-allowlist.json; then
+            echo "allowlist unchanged"
+            exit 0
+          fi
+          git config user.name "ZIKR timing verifier"
+          git config user.email "actions@users.noreply.github.com"
+          git add src/features/quran/data/recitation-timings-allowlist.json
+          git commit -m "chore(quran): refresh the verified recitation timing allowlist"
+          git push
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: recitation-timings-verdict
+          path: recitation-timings-verdict.json
+          retention-days: 30

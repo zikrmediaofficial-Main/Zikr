@@ -26,8 +26,24 @@ export type TikTokConnection = {
   displayName: string | null;
   openId: string | null;
   connectedAt: string | null;
+  /**
+   * When the stored credential was last checked against TikTok. Null means it
+   * has never been checked since the link: the row is the record of a consent,
+   * not a live connection, and the card has to say so rather than let a badge
+   * speak for a token nobody has asked TikTok about.
+   */
+  lastVerifiedAt: string | null;
   grantedScopes: string[];
   missingScopes: string[];
+  /**
+   * Whether this grant can actually publish, which is a different question from
+   * whether the account is linked. A linked account without video.publish can
+   * read its own name and nothing else, and the admin screen has to say that
+   * rather than show a badge that reads "connected" and stops there.
+   */
+  publishReady: boolean;
+  missingPublishScopes: string[];
+  publishMessage: string | null;
   message: string | null;
 };
 
@@ -37,6 +53,12 @@ type StoredTikTokRow = {
   channel_name?: string | null;
   granted_scopes?: string[] | null;
   connected_at?: string | null;
+  /**
+   * Not in the table yet: no column records a credential check, so the read
+   * asks for it only once a migration adds it. Until then the field is absent
+   * and the card says the credential has never been checked, which is true.
+   */
+  last_validated_at?: string | null;
 };
 
 function emptyConnection(state: TikTokConnectionState, message: string): TikTokConnection {
@@ -45,8 +67,12 @@ function emptyConnection(state: TikTokConnectionState, message: string): TikTokC
     displayName: null,
     openId: null,
     connectedAt: null,
+    lastVerifiedAt: null,
     grantedScopes: [],
     missingScopes: [...TIKTOK_REQUIRED_SCOPES],
+    publishReady: false,
+    missingPublishScopes: [...TIKTOK_PUBLISH_SCOPES],
+    publishMessage: null,
     message,
   };
 }
@@ -70,6 +96,11 @@ export function evaluateTikTokRow(row: StoredTikTokRow | null | undefined): TikT
     ? row.granted_scopes.filter((scope): scope is string => typeof scope === "string" && scope.trim().length > 0)
     : [];
   const missingScopes = TIKTOK_REQUIRED_SCOPES.filter((scope) => !grantedScopes.includes(scope));
+  // Publishing is a separate grant from linking. Naming the missing publish
+  // scope is the point: a count of granted scopes reads as "one permission is
+  // enough" when the one it lacks is the only one that could publish.
+  const missingPublishScopes = TIKTOK_PUBLISH_SCOPES.filter((scope) => !grantedScopes.includes(scope));
+  const publishReady = missingPublishScopes.length === 0;
   const displayName = typeof row.channel_name === "string" && row.channel_name.trim() ? row.channel_name.trim() : null;
   const openId = typeof row.channel_id === "string" && row.channel_id.trim() ? row.channel_id.trim() : null;
   return {
@@ -77,8 +108,18 @@ export function evaluateTikTokRow(row: StoredTikTokRow | null | undefined): TikT
     displayName,
     openId,
     connectedAt: typeof row.connected_at === "string" ? row.connected_at : null,
+    lastVerifiedAt:
+      typeof row.last_validated_at === "string" && row.last_validated_at.trim()
+        ? row.last_validated_at
+        : null,
     grantedScopes,
     missingScopes,
+    publishReady,
+    missingPublishScopes,
+    publishMessage: publishReady
+      ? null
+      : "النشر إلى TikTok غير ممنوح: " + missingPublishScopes.join("، ") +
+        " مفقود. إعادة الربط والموافقة على نشر الفيديو تمنحه؛ والنشر يبقى متوقفًا حتى يُشغَّل مفتاحه.",
     message: missingScopes.length
       ? "الاتصال محفوظ، لكن الصلاحيات الناقصة (" + missingScopes.join("، ") + ") تمنع قراءة بيانات الحساب. أعد الربط للموافقة عليها."
       : null,

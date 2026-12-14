@@ -2,12 +2,14 @@ import { t } from "@/lib/i18n/messages";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { notFound } from 'next/navigation';
 import { getHadithBook } from '@/features/hadith/services/hadith';
+import { hadithBookFacts } from '@/features/hadith/services/hadith-book-facts';
 import { resolveHadithDisplay } from '@/features/hadith/types/hadith';
 
 import { pageMetadata } from '@/lib/site';
 import type { Metadata } from 'next';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
+import { HadithSourceNote } from "@/features/hadith/components/hadith-source-note";
 
 interface BookPageProps {
   params: Promise<{ book: string }>;
@@ -41,12 +43,17 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
   }
 
   const totalPages = result.pagination?.totalPages ?? 1;
-  const facts = [
-    `${result.total.toLocaleString(isEnglish ? "en-US" : "ar-EG")} ${t(locale, "hadith.page.hadith")}`,
-    ...(totalPages > 1
-      ? [isEnglish ? `Page ${page} of ${totalPages}` : `صفحة ${page} من ${totalPages}`]
-      : []),
-  ];
+  // A snapshot is a fraction of the book, so it does not get to state the book's total. The
+  // reader saw «١٨٠ حديث» on a collection of 5,272 for exactly this reason.
+  const facts = hadithBookFacts({
+    total: result.total,
+    totalPages,
+    page,
+    isEnglish,
+    fromSnapshot: result.fromSnapshot === true,
+    snapshotNote: t(locale, "hadith.page.snapshot-note"),
+    hadithLabel: t(locale, "hadith.page.hadith"),
+  });
 
   return (
     <DetailShell
@@ -152,6 +159,7 @@ export default async function BookPage({ params, searchParams }: BookPageProps) 
           </nav>
         ) : null}
       </div>
+        <HadithSourceNote locale={locale} />
     </DetailShell>
   );
 }

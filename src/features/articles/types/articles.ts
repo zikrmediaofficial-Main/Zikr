@@ -21,5 +21,7 @@ export interface Article {
   metadata?: Record<string, unknown>;
   contentLocale?: "ar" | "en";
   createdAt: string;
+  /** True when the English body is declared not to exist yet. */
+  translationPending?: boolean;
 }
 

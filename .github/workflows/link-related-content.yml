@@ -1,0 +1,65 @@
+name: ZIKR Related Content Linker
+
+# `content_relations` is what puts a "related" block on a detail page, and nothing rebuilt it
+# after 2026-12-02: 84 of 175 published articles render no block and none of them is ever named
+# as a target by another article. The builder is idempotent, so running it on a schedule costs
+# one small job and keeps the graph current as articles publish.
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the edges that would be written without writing them"
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-related-content-linker
+  cancel-in-progress: false
+
+jobs:
+  link:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+      NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Validate runtime secrets
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "::error::Missing Supabase service-role secret." >&2; exit 1; }
+      - run: pnpm install --frozen-lockfile --prod=false
+      - name: Rebuild related-content edges
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.dry_run || 'false' }}" = "true" ]; then
+            pnpm content:relations:dry
+          else
+            pnpm content:relations
+          fi

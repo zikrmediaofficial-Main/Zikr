@@ -11,6 +11,8 @@ import { canViewVideoRequestRow, resolveVideoRequestAudience } from '@/features/
 import { deleteVerifiedGeneratedCloudinaryVideo, verifyGeneratedCloudinaryVideo, type VerifiedGeneratedCloudinaryVideo } from '@/features/videos/services/generated-cloudinary-asset';
 import { prepareGeneratedVideoContentForDeletion } from '@/features/videos/services/video-request-deletion';
 
+export const dynamic = "force-dynamic";
+
 const VIDEO_REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 

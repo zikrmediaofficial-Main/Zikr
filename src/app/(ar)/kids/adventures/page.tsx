@@ -1,6 +1,13 @@
 'use client';
 
+// resource-gate: cost requests=1 bytes=67714
+// Measured on production, signed out, with the smoke header on 2026-12-13: 67,714 bytes of
+// HTML, 14,143 gzipped, for /en/kids/adventures. The signed-in page is heavier because the
+// progress board renders; this number is the signed-out render and will be too low for a
+// signed-in measurement.
+
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { useLanguage } from "@/components/layout/language-provider";
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -89,6 +96,9 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 export default function KidsAdventuresPage() {
+  const { isEnglish } = useLanguage();
+  const t = (ar: string, en: string) => (isEnglish ? en : ar);
+
   const [mode, setMode] = useState<AdventureMode>('missions');
   const [completedMissions, setCompletedMissions] = useState<number[]>([]);
   const [missionIndex, setMissionIndex] = useState(0);
@@ -211,53 +221,53 @@ export default function KidsAdventuresPage() {
     <Container className="max-w-5xl space-y-8 py-10">
       <div className="flex flex-wrap items-center justify-between gap-4" dir="rtl">
         <div>
-          <Link href="/kids" className="text-sm text-brand-gold/70 hover:text-brand-gold">قسم الأطفال</Link>
-          <h1 className="mt-3 text-4xl font-bold text-brand-gold">مغامرات ذِكر</h1>
-          <p className="mt-2 max-w-2xl leading-relaxed text-brand-cream/70">مركز لعب آمن: جرّب، فكّر، ساعد، ثم احكِ لأسرتك ما تعلمته.</p>
+          <Link href="/kids" className="text-sm text-brand-gold/70 hover:text-brand-gold">{t("قسم الأطفال", "ZIKR Kids")}</Link>
+          <h1 className="mt-3 text-4xl font-bold text-brand-gold">{t("مغامرات ذِكر", "ZIKR Adventures")}</h1>
+          <p className="mt-2 max-w-2xl leading-relaxed text-brand-cream/70">{t("مركز لعب آمن: جرّب، فكّر، ساعد، ثم احكِ لأسرتك ما تعلمته.", "A safe place to play: try, think, help, then tell your family what you learned.")}</p>
         </div>
         <div className="rounded-2xl border border-brand-gold/25 bg-brand-gold/10 px-5 py-4 text-right">
-          <p className="text-xs text-brand-cream/60">تقدم مهام القيم</p>
+          <p className="text-xs text-brand-cream/60">{t("تقدم مهام القيم", "Progress in the values missions")}</p>
           <p className="mt-1 text-2xl font-bold text-brand-gold">{completedMissions.length} / {MISSIONS.length}</p>
-          <p className="mt-1 text-xs font-bold text-brand-emerald">{stars} نجمة</p>
-          <div className="mt-2 h-2 w-36 overflow-hidden rounded-full bg-black/30" aria-label={`${missionProgress}% من مهام القيم`}>
+          <p className="mt-1 text-xs font-bold text-brand-emerald">{t(`${stars} نجمة`, `${stars} stars`)}</p>
+          <div className="mt-2 h-2 w-36 overflow-hidden rounded-full bg-black/30" aria-label={t(`${missionProgress}% من مهام القيم`, `${missionProgress}% of the values missions`)}>
             <div className="h-full rounded-full bg-brand-gold transition-all" style={{ width: `${missionProgress}%` }} />
           </div>
         </div>
       </div>
 
-      <nav className="flex flex-wrap gap-2" dir="rtl" aria-label="أنماط المغامرات">
-        <button className={tabClass('missions')} onClick={() => setMode('missions')}>مهام القيم</button>
-        <button className={tabClass('memory')} onClick={() => setMode('memory')}>ذاكرة الأذكار</button>
-        <button className={tabClass('scenarios')} onClick={() => setMode('scenarios')}>ماذا ستفعل؟</button>
+      <nav className="flex flex-wrap gap-2" dir={isEnglish ? "ltr" : "rtl"} aria-label={t("أنماط المغامرات", "Adventure modes")}>
+        <button className={tabClass('missions')} onClick={() => setMode('missions')}>{t("مهام القيم", "Values missions")}</button>
+        <button className={tabClass('memory')} onClick={() => setMode('memory')}>{t("ذاكرة الأذكار", "Dhikr memory")}</button>
+        <button className={tabClass('scenarios')} onClick={() => setMode('scenarios')}>{t("ماذا ستفعل؟", "What would you do?")}</button>
       </nav>
 
       {mode === 'missions' && (
         <Card className="space-y-6 border-brand-gold/25 bg-gradient-to-br from-brand-gold/10 to-transparent p-6 md:p-8" dir="rtl">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-sm text-brand-gold/70">مهمة {missionIndex + 1} من {MISSIONS.length}</p>
+              <p className="text-sm text-brand-gold/70">{t("مهمة ", "Mission ")}{missionIndex + 1}{t(" من ", " of ")}{MISSIONS.length}</p>
               <h2 className="mt-2 text-3xl font-bold text-brand-gold">{currentMission.title}</h2>
             </div>
             <span className="rounded-full bg-brand-emerald/15 px-4 py-2 text-sm font-bold text-brand-emerald">{currentMission.value}</span>
           </div>
           <p className="text-xl leading-relaxed text-brand-cream">{currentMission.action}</p>
           <div className="rounded-2xl border border-brand-gold/20 bg-black/20 p-4 text-brand-cream/75">
-            <strong className="text-brand-gold">فكر قليلًا: </strong>{currentMission.reflection}
+            <strong className="text-brand-gold">{t("فكر قليلًا: ", "Think for a moment: ")}</strong>{currentMission.reflection}
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button onClick={completeMission} disabled={completedMissions.includes(missionIndex)}>أنجزت المهمة</Button>
-            <Button variant="outline" onClick={() => setMissionIndex(index => (index + 1) % MISSIONS.length)}>مهمة أخرى</Button>
+            <Button onClick={completeMission} disabled={completedMissions.includes(missionIndex)}>{t("أنجزت المهمة", "I finished the mission")}</Button>
+            <Button variant="outline" onClick={() => setMissionIndex(index => (index + 1) % MISSIONS.length)}>{t("مهمة أخرى", "Another mission")}</Button>
           </div>
-          <p className="text-sm text-brand-cream/50">لا توجد إجابة مثالية هنا؛ اطلب مساعدة ولي الأمر إذا كانت المهمة غير مناسبة أو غير آمنة.</p>
+          <p className="text-sm text-brand-cream/50">{t("لا توجد إجابة مثالية هنا؛ اطلب مساعدة ولي الأمر إذا كانت المهمة غير مناسبة أو غير آمنة.", "There is no perfect answer here. Ask a parent for help if a mission does not suit you or does not feel safe.")}</p>
         </Card>
       )}
 
       {mode === 'memory' && (
         <Card className="space-y-6 border-brand-emerald/25 bg-gradient-to-br from-brand-emerald/10 to-transparent p-6 md:p-8" dir="rtl">
           <div>
-            <p className="text-sm text-brand-emerald/70">اقلب بطاقتين وابحث عن الزوج</p>
-            <h2 className="mt-2 text-3xl font-bold text-brand-emerald">ذاكرة الأذكار</h2>
-            <p className="mt-2 text-brand-cream/70">اربط الموقف بالذكر المناسب. الهدف هو التذكر والهدوء، لا السرعة.</p>
+            <p className="text-sm text-brand-emerald/70">{t("اقلب بطاقتين وابحث عن الزوج", "Turn two cards and look for the pair")}</p>
+            <h2 className="mt-2 text-3xl font-bold text-brand-emerald">{t("ذاكرة الأذكار", "Dhikr memory")}</h2>
+            <p className="mt-2 text-brand-cream/70">{t("اربط الموقف بالذكر المناسب. الهدف هو التذكر والهدوء، لا السرعة.", "Match the moment to the dhikr that fits it. The aim is remembering and calm, not speed.")}</p>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {memoryCards.map(card => {
@@ -267,7 +277,7 @@ export default function KidsAdventuresPage() {
                   key={card.id}
                   type="button"
                   onClick={() => chooseMemoryCard(card.id)}
-                  aria-label={visible ? card.label : 'بطاقة مخفية'}
+                  aria-label={visible ? card.label : t('بطاقة مخفية', 'a hidden card')}
                   className={`min-h-24 rounded-2xl border p-3 text-center text-sm font-bold transition-all ${visible ? 'border-brand-emerald/60 bg-brand-emerald/20 text-brand-cream' : 'border-brand-emerald/20 bg-black/25 text-brand-cream/30 hover:border-brand-emerald/50'}`}
                 >
                   {visible ? card.label : '؟'}
@@ -275,8 +285,8 @@ export default function KidsAdventuresPage() {
               );
             })}
           </div>
-          {memoryFinished && <p className="rounded-xl bg-brand-gold/15 p-4 text-center font-bold text-brand-gold">أحسنت! ربطت كل الأذكار بمواقفها.</p>}
-          <Button variant="outline" onClick={resetMemory}>خلط البطاقات من جديد</Button>
+          {memoryFinished && <p className="rounded-xl bg-brand-gold/15 p-4 text-center font-bold text-brand-gold">{t("أحسنت! ربطت كل الأذكار بمواقفها.", "Well done. You matched every dhikr to its moment.")}</p>}
+          <Button variant="outline" onClick={resetMemory}>{t("خلط البطاقات من جديد", "Shuffle the cards again")}</Button>
         </Card>
       )}
 
@@ -285,8 +295,8 @@ export default function KidsAdventuresPage() {
           {!scenarioDone ? (
             <>
               <div className="flex items-center justify-between gap-3 text-sm text-brand-cream/60">
-                <span>موقف {scenarioIndex + 1} من {SCENARIOS.length}</span>
-                <span>النقاط: {scenarioScore}</span>
+                <span>{t("موقف ", "Situation ")}{scenarioIndex + 1}{t(" من ", " of ")}{SCENARIOS.length}</span>
+                <span>{t("النقاط: ", "Points: ")}{scenarioScore}</span>
               </div>
               <h2 className="text-2xl font-bold leading-relaxed text-brand-gold">{currentScenario.question}</h2>
               <div className="space-y-3">

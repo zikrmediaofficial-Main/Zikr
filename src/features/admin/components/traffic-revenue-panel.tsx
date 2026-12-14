@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import {
   Activity,
   ArrowUpLeft,
@@ -16,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import { getTrafficRevenueSnapshot } from "@/features/admin/services/traffic-revenue";
 import { getGa4ReportingStatusPresentation, getYoutubeAnalyticsStatusPresentation } from "@/features/admin/services/traffic-revenue-metrics";
 import { StatCard, StatGrid } from "@/features/admin/components/stat-card";
+import { Ga4NoDataNote } from "@/features/admin/components/ga4-no-data-note";
 
 const format = (value: number | null) =>
   value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn");
@@ -49,13 +51,20 @@ export async function TrafficRevenuePanel({
     snapshot.integrations.ga4MeasurementConfigured,
   );
   const youtubeAnalyticsStatus = getYoutubeAnalyticsStatusPresentation(snapshot.youtubeAnalytics.status);
+  // The sentence about the deleted container belongs beside the zeros it explains, and it
+  // should stop appearing once a container is sending again rather than become a stale claim.
+  const ga4IsEmpty =
+    snapshot.ga4Analytics.status === "connected" &&
+    [snapshot.ga4Analytics.activeUsers, snapshot.ga4Analytics.sessions, snapshot.ga4Analytics.pageViews, snapshot.ga4Analytics.events, snapshot.ga4Analytics.keyEvents].every(
+      (value) => value === null || value === 0,
+    );
 
   return (
     <section className="mt-8 space-y-6" dir="rtl" aria-labelledby="traffic-revenue-heading">
-      <header className="rounded-3xl border border-brand-gold/15 bg-gradient-to-br from-brand-gold/10 via-black/20 to-black/5 p-5 sm:p-7">
+      <header className="rounded-3xl border border-brand-gold/20 bg-paper-raised p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs tracking-[0.16em] text-brand-cream/35">GROWTH / TRAFFIC / MONETIZATION</p>
+            <p className="text-xs tracking-[0.16em] text-ink-faint">GROWTH / TRAFFIC / MONETIZATION</p>
             <h2 id="traffic-revenue-heading" className="mt-2 text-2xl font-bold text-brand-gold">
               محرك الزيارات والإيرادات
             </h2>
@@ -75,8 +84,8 @@ export async function TrafficRevenuePanel({
       <section className="space-y-3" aria-labelledby="growth-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="growth-heading" className="font-bold text-brand-cream">مؤشرات النمو وتحقيق الدخل</h3>
-          <span className="text-xs text-brand-cream/35">
-            آخر قراءة: {new Date(snapshot.generatedAt).toLocaleString("ar-EG-u-nu-latn")}
+          <span className="text-xs text-ink-faint">
+            آخر قراءة: {formatAdminDateTime(snapshot.generatedAt, { locale: "ar-EG-u-nu-latn" })}
           </span>
         </div>
         <StatGrid>
@@ -105,7 +114,7 @@ export async function TrafficRevenuePanel({
       <section className="space-y-3" aria-labelledby="ops-trends-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="ops-trends-heading" className="font-bold text-brand-cream">اتجاهات التشغيل — آخر 24 ساعة و7 أيام</h3>
-          <span className="text-[11px] text-brand-cream/35">كل الفترات محسوبة بتوقيت UTC حتى {snapshot.period.end}</span>
+          <span className="text-[11px] text-ink-faint">كل الفترات محسوبة بتوقيت UTC حتى {snapshot.period.end}</span>
         </div>
         <StatGrid>
           <StatCard label="طلبات فيديو خلال 24 ساعة" value={metrics.videoRequested24h} note="تاريخ إنشاء الطلب" period={OPS_PERIOD} icon={Activity} />
@@ -125,6 +134,7 @@ export async function TrafficRevenuePanel({
         {snapshot.ga4Analytics.status === "connected" ? (
           <>
             <p className="text-xs leading-5 text-brand-cream/45">آخر 28 يومًا مكتملة وفق المنطقة الزمنية لخاصية GA4؛ التحديث كل ساعة.</p>
+            {ga4IsEmpty ? <Ga4NoDataNote /> : null}
             <StatGrid>
               <StatCard label="المستخدمون النشطون" value={snapshot.ga4Analytics.activeUsers} note="GA4 Data API" period={GA4_PERIOD} icon={Users} />
               <StatCard label="الجلسات" value={snapshot.ga4Analytics.sessions} note="جلسات الموقع" period={GA4_PERIOD} icon={Activity} />
@@ -202,6 +212,9 @@ export async function TrafficRevenuePanel({
         <p className="text-xs leading-6 text-brand-cream/45">
           الربط يمنح ثلاث صلاحيات معًا: رفع الفيديو (youtube.upload)، وقراءة القناة (youtube.readonly)، وقراءة التقارير (yt-analytics.readonly). إعادة الربط تستبدل التوكن الحالي ولا تمسّ الطابور.
         </p>
+        {snapshot.youtubeAnalytics.failure ? (
+          <p dir="ltr" className="mt-2 text-xs leading-5 text-brand-cream/45">رد YouTube: {snapshot.youtubeAnalytics.failure}</p>
+        ) : null}
         {snapshot.youtubeAnalytics.status === "connected" ? (
           <>
             <p className="text-xs leading-5 text-brand-cream/45">

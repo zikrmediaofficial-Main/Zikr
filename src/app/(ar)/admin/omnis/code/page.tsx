@@ -14,7 +14,9 @@ const STATE_LABEL = { draft: "مسودة", needs_reviewer: "بلا مراجع", 
 
 async function github(path: string): Promise<unknown | null> {
   const token = getServerEnv().GITHUB_DISPATCH_TOKEN?.trim();
-  const headers: Record<string, string> = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  // GitHub rejects a REST call with no User-Agent with 403 "Request forbidden by administrative
+  // rules", and Node's fetch does not always send one.
+  const headers: Record<string, string> = { "User-Agent": "zikr-admin-panel", Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
   try {
     let response = await fetch(`${REPO}${path}`, { headers: token ? { ...headers, Authorization: `Bearer ${token}` } : headers, cache: "no-store", signal: AbortSignal.timeout(6000) });
     if (response.status === 401 && token) response = await fetch(`${REPO}${path}`, { headers, cache: "no-store", signal: AbortSignal.timeout(6000) });

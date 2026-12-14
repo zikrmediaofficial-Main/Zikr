@@ -16,13 +16,16 @@ import { getGoodDeedsRules } from "@/lib/games/good-deeds";
 import { getMosqueCleanupRules } from "@/lib/games/mosque-cleanup";
 import { getZikrColoringRules, getZikrColoringSheetIndex } from "@/lib/games/zikr-coloring";
 import { getKidsLevelMeta, KIDS_LEVEL_COUNT } from "@/lib/games/kids-level-system";
+import { getLevelPressure } from "@/lib/games/level-pressure";
+import { LevelRetryCard } from "@/features/kids/components/games/level-retry-card";
+import { ScarcityMeter } from "@/features/kids/components/games/scarcity-meter";
 import { accumulateGameLevel, createGameRunTotals } from "@/lib/games/run-stats";
 import { seededShuffle } from "@/lib/games/gameplay-helpers";
 import { KidsGameWorld } from "@/features/kids/components/games/kids-game-visuals";
 
 type Props = { difficulty: GameDifficulty; restartToken: number; paused: boolean; onHud: (hud: WorldHud) => void; onResult: (result: WorldHud) => void; onSound: (event: GameSoundEvent) => void };
 
-const levelLabel = (n: number, en = false) => en ? "Level " + (n + 1) + "/" + KIDS_LEVEL_COUNT : "المستوى " + formatGameNumber(n + 1) + "/" + formatGameNumber(KIDS_LEVEL_COUNT);
+const levelLabel = (n: number, en = false) => en ? "Level " + (n + 1) + "/" + KIDS_LEVEL_COUNT : "المستوى " + formatGameNumber(n + 1, en ? "en" : "ar") + "/" + formatGameNumber(KIDS_LEVEL_COUNT, en ? "en" : "ar");
 const difficultyLabel = (d: GameDifficulty, en: boolean) => en ? (d === "easy" ? "Easy" : d === "normal" ? "Normal" : "Advanced") : (d === "easy" ? "سهل" : d === "normal" ? "متوسط" : "متقدم");
 
 type Deed = { id: string; title: string; titleEn: string; description: string; descriptionEn: string; icon: string; color: string };
@@ -55,6 +58,22 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
   const [active, setActive] = useState<string | null>(null);
   const [actionSteps, setActionSteps] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-a-scene-and-complete-it"));
+
+  // The chain is the one thing on this screen that has to stay legible while a child
+  // scrolls the deeds, and the shell aligns the stage by its bottom on a phone, which
+  // puts the chain header above the viewport at 667 px of height. Sticking it under the
+  // site header keeps the label and the order visible at any height, without asking the
+  // shell to align by the top and cut the deed cards instead.
+  const [stickyTop, setStickyTop] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const header = document.querySelector("header");
+      setStickyTop(header instanceof HTMLElement ? Math.round(header.getBoundingClientRect().height) : 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
   const advancingRef = useRef(false);
   const runTotalsRef = useRef(createGameRunTotals());
   const levelResetPendingRef = useRef(false);
@@ -98,8 +117,12 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
     }
   }, [complete, done.length, levelIndex, onHud, onResult, onSound, rules.completionBonus, scheduleTimeout, score]);
 
+  // The chain: deeds open one at a time, in the level's order. A child builds a
+  // sequence rather than ticking a list, and nothing can still be lost.
+  const chainIndex = done.length;
   const finish = (id: string) => {
     if (paused || !active || done.includes(id)) return;
+    if (deeds[chainIndex]?.id !== id) return;
     const currentStep = actionSteps[id] ?? 0;
     if (currentStep < 2) {
       setActionSteps(value => ({ ...value, [id]: currentStep + 1 }));
@@ -119,19 +142,39 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
       <KidsGameHeader eyebrow="GOOD DEEDS" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.good-deeds-adventure")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(done.length / Math.max(1, deeds.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: complete ? score + rules.completionBonus : score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.scenes"), value: isEnglish ? done.length + "/" + deeds.length : formatGameNumber(done.length) + "/" + formatGameNumber(deeds.length), tone: "text-brand-emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.scenes"), value: isEnglish ? done.length + "/" + deeds.length : formatGameNumber(done.length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(deeds.length, isEnglish ? "en" : "ar"), tone: "text-brand-emerald" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.streak"), value: done.length, tone: "text-violet-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-amber-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.difficulty"), value: difficultyLabel(difficulty, isEnglish), tone: "text-sky-200" },
       ]} /></div>
-      <div className="relative mx-4 mt-4 min-h-[500px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#09272b] sm:mx-6">
+      <div className="mx-4 mt-4 rounded-2xl border border-white/10 bg-[#09272b]/95 px-3 py-3 backdrop-blur-md sm:mx-6" style={{ position: "sticky", top: stickyTop, zIndex: 30 }}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] font-black tracking-[0.14em] text-brand-gold/85">{isEnglish ? "TODAY'S CHAIN" : "سلسلة اليوم"}</p>
+          <p className="text-[11px] text-brand-cream/45">{isEnglish ? "Each deed opens the next" : "كل عمل يفتح ما بعده"}</p>
+        </div>
+        <ol className="mt-2 flex items-center gap-1" aria-label={isEnglish ? "The chain of deeds, in order" : "سلسلة الأعمال بالترتيب"}>
+          {deeds.map((deed, index) => {
+            const step = index < done.length ? "done" : index === done.length ? "next" : "locked";
+            return (
+              <li key={deed.id} className="flex min-w-0 flex-1 items-center gap-1">
+                <span className={"grid h-9 w-9 shrink-0 place-items-center rounded-full border text-base transition " + (step === "done" ? "border-brand-emerald/50 bg-brand-emerald/20 text-brand-emerald" : step === "next" ? "border-brand-gold/70 bg-brand-gold/15 text-brand-gold" : "border-white/10 bg-white/[0.03] text-brand-cream/25")}>
+                  {step === "done" ? "✓" : deed.icon}
+                </span>
+                {index < deeds.length - 1 && <span className={"h-[2px] flex-1 rounded-full transition " + (index < done.length ? "bg-brand-emerald/45" : "bg-white/10")} />}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      <div className="relative mx-4 mt-3 min-h-[500px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#09272b] sm:mx-6">
         <GardenBackdrop /><MosqueBackdrop compact /><DeedTree theme={getTreeTheme(levelIndex)} done={done.length} total={deeds.length} complete={complete} />
         <div className="relative z-20 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 sm:p-6">
           {deeds.map((deed, index) => {
             const doneAlready = done.includes(deed.id), isActive = active === deed.id;
-            return <div key={deed.id} className={["rounded-[1.7rem] border p-4 transition", doneAlready ? "border-brand-emerald/30 bg-brand-emerald/10 opacity-65" : isActive ? "border-brand-gold/60 bg-brand-gold/10 -translate-y-1" : "border-white/10 bg-black/20 hover:border-brand-cream/20"].join(" ")}>
-              <button type="button" disabled={paused || doneAlready} onClick={() => setActive(isActive ? null : deed.id)} className={"w-full " + (isEnglish ? "text-left" : "text-right")}>
-                <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-sm text-brand-cream/60">{isEnglish ? "Scene " + (index + 1) : "مشهد " + formatGameNumber(index + 1)}</span></div>
+            const locked = index > done.length;
+            return <div key={deed.id} className={["rounded-[1.7rem] border p-4 transition", doneAlready ? "border-brand-emerald/30 bg-brand-emerald/10 opacity-65" : locked ? "border-white/[0.06] bg-black/10 opacity-45" : isActive ? "border-brand-gold/60 bg-brand-gold/10 -translate-y-1" : "border-white/10 bg-black/20 hover:border-brand-cream/20"].join(" ")}>
+              <button type="button" disabled={paused || doneAlready || locked} onClick={() => setActive(isActive ? null : deed.id)} className={"w-full " + (isEnglish ? "text-left" : "text-right")}>
+                <div className="flex items-start justify-between gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl border text-2xl" style={{ borderColor: deed.color + "55", background: deed.color + "15" }}>{doneAlready ? "✓" : deed.icon}</span><span className="text-sm text-brand-cream/60">{locked ? (isEnglish ? "Opens after the step before" : "يفتح بعد ما قبله") : isEnglish ? "Scene " + (index + 1) : "مشهد " + formatGameNumber(index + 1, isEnglish ? "en" : "ar")}</span></div>
                 <h4 className="mt-4 text-lg font-black text-brand-cream">{isEnglish ? deed.titleEn : deed.title}</h4><p className="mt-2 text-sm leading-7 text-brand-cream/60">{isEnglish ? deed.descriptionEn : deed.description}</p>
               </button>
               {isActive && !doneAlready && <div className="mt-4 rounded-2xl border border-brand-gold/15 bg-brand-gold/[0.05] p-3">
@@ -139,7 +182,7 @@ export function GoodDeedsGame({ difficulty, restartToken, paused, onHud, onResul
   <div className="mt-3 grid grid-cols-3 gap-2">
     {[1,2,3].map(step => <div key={step} className={"h-2 rounded-full " + (step <= (actionSteps[deed.id] ?? 0) ? "bg-brand-emerald" : "bg-white/10")} />)}
   </div>
-  <button type="button" onClick={() => finish(deed.id)} disabled={paused} className="mt-3 w-full rounded-xl bg-brand-gold px-4 py-3 text-sm font-black text-[#241c08] disabled:opacity-40">{(actionSteps[deed.id] ?? 0) < 2 ? (isEnglish ? "Complete step " + ((actionSteps[deed.id] ?? 0) + 1) : "تنفيذ الخطوة " + formatGameNumber((actionSteps[deed.id] ?? 0) + 1)) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.complete-scene"))}</button>
+  <button type="button" onClick={() => finish(deed.id)} disabled={paused} className="mt-3 w-full rounded-xl bg-brand-gold px-4 py-3 text-sm font-black text-[#241c08] disabled:opacity-40">{(actionSteps[deed.id] ?? 0) < 2 ? (isEnglish ? "Complete step " + ((actionSteps[deed.id] ?? 0) + 1) : "تنفيذ الخطوة " + formatGameNumber((actionSteps[deed.id] ?? 0) + 1, isEnglish ? "en" : "ar")) : (t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.complete-scene"))}</button>
 </div>}
             </div>;
           })}
@@ -177,6 +220,10 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
   const [selected, setSelected] = useState<string | null>(null);
   const [placed, setPlaced] = useState<Record<string, string>>({});
   const [mistakes, setMistakes] = useState(0);
+  const [levelFailed, setLevelFailed] = useState(false);
+  // The clock carries the level it belongs to, so a new level cannot inherit a
+  // spent clock and fail on its first frame.
+  const [clock, setClock] = useState<{ level: number; left: number }>({ level: -1, left: 0 });
   const [feedback, setFeedback] = useState(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-an-item-then-select-its-matching-zo"));
   const advancingRef = useRef(false);
   const runTotalsRef = useRef(createGameRunTotals());
@@ -187,12 +234,50 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
     setLevelIndex(0);
   }, [difficulty, restartToken]);
   const rules = getMosqueCleanupRules(difficulty, levelIndex);
+  const pressure = getLevelPressure("mosque-cleanup", difficulty, levelIndex);
   const meta = getKidsLevelMeta("mosque-cleanup", difficulty, levelIndex);
-  const items = useMemo(() => seededShuffle(CLEANUP_ITEMS, "cleanup:" + meta.seed).slice(0, rules.itemCount), [meta.seed, rules.itemCount]);
+  // The room fills with more to sort as the levels climb, and there is less time
+  // to sort it. Both come from the same curve, so level 30 is a different job.
+  const itemCount = Math.max(3, Math.min(CLEANUP_ITEMS.length, pressure.goal ?? rules.itemCount));
+  const levelSeconds = Math.max(20, Math.round(pressure.allowance ?? 60));
+  const secondsLeft = clock.level === levelIndex ? clock.left : levelSeconds;
+  const items = useMemo(() => seededShuffle(CLEANUP_ITEMS, "cleanup:" + meta.seed).slice(0, itemCount), [meta.seed, itemCount]);
   const complete = Object.keys(placed).length === items.length;
   const score = Math.max(0, Object.keys(placed).length * 170 - mistakes * rules.mistakePenalty);
 
-  useEffect(() => { setSelected(null); setPlaced({}); setMistakes(0); setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr); levelResetPendingRef.current = true; advancingRef.current = false; }, [difficulty, levelIndex, meta.subtitleAr, meta.subtitleEn, restartToken]);
+  useEffect(() => { setSelected(null); setPlaced({}); setMistakes(0); setLevelFailed(false); setClock({ level: levelIndex, left: levelSeconds }); setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr); levelResetPendingRef.current = true; advancingRef.current = false; }, [difficulty, levelIndex, levelSeconds, meta.subtitleAr, meta.subtitleEn, restartToken]);
+
+  // The room fills while the child sorts: the level's clock is the level.
+  useEffect(() => {
+    if (paused || complete || levelFailed) return;
+    const timer = window.setInterval(() => {
+      setClock(current => ({
+        level: levelIndex,
+        left: Math.max(0, (current.level === levelIndex ? current.left : levelSeconds) - 1),
+      }));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [complete, levelFailed, levelIndex, levelSeconds, paused]);
+
+  useEffect(() => {
+    if (clock.level !== levelIndex || clock.left > 0) return;
+    if (paused || complete || levelFailed) return;
+    setLevelFailed(true);
+    onSound("miss");
+    setFeedback(isEnglish
+      ? "The room is full again. Nothing you sorted is lost: start this room over and finish it faster."
+      : "امتلأت الغرفة من جديد. لم يضع ما رتبته: ابدأ هذه الغرفة من أولها وأنهها أسرع.");
+  }, [clock, complete, isEnglish, levelFailed, levelIndex, onSound, paused]);
+
+  const retryLevel = () => {
+    setSelected(null);
+    setPlaced({});
+    setMistakes(0);
+    setLevelFailed(false);
+    setClock({ level: levelIndex, left: levelSeconds });
+    setFeedback(isEnglishRef.current ? meta.subtitleEn : meta.subtitleAr);
+    onSound("move");
+  };
   useEffect(() => { setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-an-item-then-select-its-matching-zo")); }, [isEnglish]);
 
   useEffect(() => {
@@ -221,7 +306,7 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
   }, [complete, levelIndex, mistakes, onHud, onResult, onSound, placed, rules.completionBonus, scheduleTimeout, score]);
 
   const place = (zone: CleanupZone) => {
-    if (paused || !selected || placed[selected]) return;
+    if (paused || levelFailed || !selected || placed[selected]) return;
     const item = items.find(value => value.id === selected);
     if (!item) return;
     if (item.target !== zone.id) { setMistakes(value => value + 1); onSound("miss"); setFeedback(t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.this-item-belongs-in-a-different-area")); return; }
@@ -238,17 +323,30 @@ export function MosqueCleanupGame({ difficulty, restartToken, paused, onHud, onR
       <KidsGameHeader eyebrow="MOSQUE CLEANUP" title={t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.organize-the-place")} description={isEnglish ? meta.subtitleEn : meta.subtitleAr} right={<div className="hidden w-52 sm:block"><KidsProgress value={(Object.keys(placed).length / Math.max(1, items.length)) * 100} label={levelLabel(levelIndex, isEnglish)} /></div>} />
       <div className="px-4 sm:px-6"><KidsGameHud items={[
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.score"), value: score, tone: "text-brand-gold" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: Object.keys(placed).length + "/" + items.length, tone: "text-brand-emerald" },
+        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.sorted"), value: formatGameNumber(Object.keys(placed).length, isEnglish ? "en" : "ar") + "/" + formatGameNumber(items.length, isEnglish ? "en" : "ar"), tone: "text-brand-emerald" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.mistakes"), value: mistakes, tone: "text-rose-100" },
-        { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.streak"), value: Math.max(0, Object.keys(placed).length - mistakes), tone: "text-violet-200" },
+        { label: isEnglish ? "Time left" : "الوقت المتبقي", value: secondsLeft, tone: secondsLeft <= 10 ? "text-rose-200" : "text-violet-200" },
         { label: t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.level"), value: levelIndex + 1, tone: "text-sky-200" },
       ]} /></div>
+      {levelFailed && (
+        <LevelRetryCard
+          title={isEnglish ? "The room filled up" : "امتلأت الغرفة"}
+          message={isEnglish
+            ? "Sorting takes a little longer than the room allows. Try this room again and start with the items you know."
+            : "الترتيب أخذ وقتًا أطول مما تسمح به الغرفة. جرّب هذه الغرفة مرة أخرى وابدأ بالعناصر التي تعرفها."}
+          spent={isEnglish ? "Sorted: " + Object.keys(placed).length + " of " + items.length + " in " + levelSeconds + " seconds" : "رتبت: " + formatGameNumber(Object.keys(placed).length, isEnglish ? "en" : "ar") + " من " + formatGameNumber(items.length, isEnglish ? "en" : "ar") + " في " + formatGameNumber(levelSeconds, isEnglish ? "en" : "ar") + " ثانية"}
+          retryLabel={isEnglish ? "Sort this room again" : "رتّب هذه الغرفة مرة أخرى"}
+          onRetry={retryLevel}
+          paused={paused}
+        />
+      )}
+      <div className="mt-3 px-4 sm:px-6"><ScarcityMeter kind="clock" total={levelSeconds} remaining={Math.max(0, secondsLeft)} label={isEnglish ? "The room fills in" : "تمتلئ الغرفة بعد"}  isEnglish={isEnglish} /></div>
       <div className="mx-4 mt-4 grid gap-4 sm:mx-6 lg:grid-cols-[1fr_.9fr]">
         <div className="relative min-h-[420px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#092027] p-4 sm:p-5"><RoomScene theme={getRoomTheme(levelIndex)} total={items.length} placed={Object.keys(placed).length} /><div className="relative z-10"><div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-black tracking-[0.18em] text-[#6a4a12]">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.items")}</p><p className="mt-1 text-sm font-bold text-[#3a2a12]">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.choose-an-item-then-choose-its-area")}</p></div><KidCharacter variant="helper" state="help" size={66} /></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {remaining.map(item => <button key={item.id} type="button" draggable={!paused} onDragStart={() => setSelected(item.id)} onClick={() => setSelected(item.id)} disabled={paused} className={["min-h-28 rounded-2xl border p-3 text-center transition", selected === item.id ? "border-brand-gold bg-[#fff3c4]/95 -translate-y-1 text-[#3a2a12]" : "border-black/20 bg-[#fffaf0]/90 text-[#3a2a12] shadow-[0_4px_0_rgba(0,0,0,.2)] hover:border-brand-gold"].join(" ")}><div className="text-3xl">{item.icon}</div><p className="mt-2 text-xs font-bold text-[#3a2a12]">{isEnglish ? item.nameEn : item.name}</p></button>)}
+          {remaining.map(item => <button key={item.id} type="button" draggable={!paused} onDragStart={() => setSelected(item.id)} onClick={() => setSelected(item.id)} disabled={paused || levelFailed} className={["min-h-28 rounded-2xl border p-3 text-center transition", selected === item.id ? "border-brand-gold bg-[#fff3c4]/95 -translate-y-1 text-[#3a2a12]" : "border-black/20 bg-[#fffaf0]/90 text-[#3a2a12] shadow-[0_4px_0_rgba(0,0,0,.2)] hover:border-brand-gold"].join(" ")}><div className="text-3xl">{item.icon}</div><p className="mt-2 text-xs font-bold text-[#3a2a12]">{isEnglish ? item.nameEn : item.name}</p></button>)}
         </div></div></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-          {CLEANUP_ZONES.map(zone => <button key={zone.id} type="button" onDrop={(event) => { event.preventDefault(); place(zone); }} onDragOver={(event) => event.preventDefault()} onClick={() => place(zone)} disabled={paused || !selected} className={"group min-h-28 rounded-[1.7rem] border border-white/10 bg-black/20 p-4 " + (isEnglish ? "text-left" : "text-right") + " transition hover:border-brand-gold/40 disabled:opacity-50"}><div className="flex items-center justify-between"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-brand-gold/15 bg-brand-gold/5 text-2xl">{zone.icon}</div><span className="text-xs text-brand-cream/40">{items.filter(item => placed[item.id] === zone.id).length} {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.items")}</span></div><h4 className="mt-3 font-black text-brand-cream">{isEnglish ? zone.titleEn : zone.title}</h4><p className="mt-1 text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.tap-or-drag-an-item-to-this-area")}</p></button>)}
+          {CLEANUP_ZONES.map(zone => <button key={zone.id} type="button" onDrop={(event) => { event.preventDefault(); place(zone); }} onDragOver={(event) => event.preventDefault()} onClick={() => place(zone)} disabled={paused || levelFailed || !selected} className={"group min-h-28 rounded-[1.7rem] border border-white/10 bg-black/20 p-4 " + (isEnglish ? "text-left" : "text-right") + " transition hover:border-brand-gold/40 disabled:opacity-50"}><div className="flex items-center justify-between"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-brand-gold/15 bg-brand-gold/5 text-2xl">{zone.icon}</div><span className="text-xs text-brand-cream/40">{items.filter(item => placed[item.id] === zone.id).length} {t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.items")}</span></div><h4 className="mt-3 font-black text-brand-cream">{isEnglish ? zone.titleEn : zone.title}</h4><p className="mt-1 text-xs text-brand-cream/45">{t(isEnglish ? "en" : "ar", "features.kids.components.games.kids-values-coloring.tap-or-drag-an-item-to-this-area")}</p></button>)}
         </div>
       </div>
       <GameToast tone={complete && levelIndex === KIDS_LEVEL_COUNT - 1 ? "emerald" : "gold"}>{feedback}</GameToast>

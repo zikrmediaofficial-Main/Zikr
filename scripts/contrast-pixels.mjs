@@ -155,6 +155,40 @@ export const sweepVerdict = ({ askedPages, unmeasured, baselinePages, tolerance 
 };
 
 /**
+ * Is this response a document the sweep should measure?
+ *
+ * /llms.txt is text/plain by design, and on 2026-12-12 measuring it reported "no measurable
+ * text" and failed the pull-request job on a route no reader ever sees as a page. A route that
+ * is not HTML is not a page that got worse, so it is named and skipped rather than counted.
+ *
+ * An unknown or missing content type is measured, not skipped: silence is not evidence that a
+ * route is not a document, and the sweep must not lose a page to a header the host forgot.
+ */
+export const isHtmlDocument = (contentType) => {
+  if (typeof contentType !== "string" || contentType.trim() === "") return true;
+  const type = contentType.split(";")[0].trim().toLowerCase();
+  if (type === "text/html" || type === "application/xhtml+xml") return true;
+  // Only a type that is positively not a document is skipped. Anything unrecognised is measured:
+  // skipping a page we do not understand would hide a defect instead of naming one.
+  const notDocuments = [
+    "text/plain",
+    "application/json",
+    "text/json",
+    "text/xml",
+    "application/xml",
+    "application/rss+xml",
+    "application/atom+xml",
+    "text/csv",
+    "text/markdown",
+    "text/yaml",
+    "application/yaml",
+    "text/javascript",
+    "application/javascript",
+  ];
+  return !notDocuments.includes(type);
+};
+
+/**
  * The exit code the sweep owes its caller.
  *
  * This is a function, and it is exported, because the sweep once had the below-floor verdict
@@ -162,10 +196,27 @@ export const sweepVerdict = ({ askedPages, unmeasured, baselinePages, tolerance 
  * saved its results reported success while it had measured failures. Whether a run is green is
  * a decision, so the decision lives in one place that a test can pin.
  */
-export const sweepExitCode = ({ failures = 0, emptyPages = [], verdict = null } = {}) => {
-  if (verdict && verdict.fail) return 1;
-  if (Array.isArray(emptyPages) && emptyPages.length > 0) return 1;
-  if (failures > 0) return 1;
+export const sweepOutcome = ({ verdict = null, failures = 0, emptyPages = [] } = {}) => {
+  // A page that rendered nothing, or an element below the floor, is a measurement of something
+  // that is wrong. Silence is not: it is a measurement that did not happen.
+  if (failures > 0) return "fail";
+  if (Array.isArray(emptyPages) && emptyPages.length > 0) return "fail";
+  const silence = Array.isArray(verdict?.reasons) ? verdict.reasons : [];
+  // verdict.fail with no reasons is still a failed verdict, and it must never read as green: the
+  // old helper returned 1 on the flag alone, and an older caller that only sets the flag would
+  // otherwise pass here. Silence is the default reading of that flag.
+  if (silence.length > 0 || verdict?.fail === true) return "unmeasured";
+  return "pass";
+};
+
+export const sweepExitCode = ({ failures = 0, emptyPages = [], verdict = null, kind = null } = {}) => {
+  const outcome = kind ?? sweepOutcome({ verdict, failures, emptyPages });
+  // Unmeasured keeps its own code and still fails closed. A run that could not read the pages
+  // must not be green, and a reader of the log must not have to work out whether it was green
+  // for the right reason: 2 says "the host would not let me measure", 1 says "I measured, and
+  // something is below the floor".
+  if (outcome === "unmeasured") return 2;
+  if (outcome === "fail") return 1;
   return 0;
 };
 

@@ -36,7 +36,8 @@ import { chromium } from "playwright";
 import { PNG } from "pngjs";
 import AxeBuilder from "@axe-core/playwright";
 
-import { measureElement, sweepExitCode, sweepVerdict } from "./contrast-pixels.mjs";
+import { isHtmlDocument, measureElement, sweepExitCode, sweepOutcome, sweepVerdict } from "./contrast-pixels.mjs";
+import { settleVerdict } from "./contrast-instruments.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -67,6 +68,15 @@ const HEADERS = (() => {
     if (process.argv[i] === "--header" && process.argv[i + 1]) raw.push(process.argv[i + 1]);
   }
   if (process.env.SWEEP_HEADERS) raw.push(...process.env.SWEEP_HEADERS.split(","));
+  // Both workflows already put the skip token in the environment and neither of them sent it, so
+  // the comment above described a header the sweep never carried. On 2026-12-14 the deploy's
+  // contrast net drove HeadlessChrome into the zone's scripted-client rule, was refused on 16 of
+  // 16 pages, and reported success: a deploy shipped with its contrast unjudged. The load check
+  // reads the same variable and sends the same header; this is that behaviour, here.
+  const smokeToken = process.env.ZIKR_CI_SMOKE_TOKEN ?? "";
+  if (smokeToken && !raw.some((item) => item.toLowerCase().startsWith("x-zikr-ci-smoke"))) {
+    raw.push(`x-zikr-ci-smoke: ${smokeToken}`);
+  }
   for (const item of raw) {
     const at = item.indexOf(":");
     if (at > 0) out[item.slice(0, at).trim()] = item.slice(at + 1).trim();
@@ -223,11 +233,18 @@ const ATTEMPTS = 4;
 const SLOW_ATTEMPTS = 2;
 const SLOW_FAILURE_MS = 20_000;
 const PAGE_BUDGET_MS = 90_000;
+
+// How long a page gets to finish loading its fonts and its viewport images before the capture is
+// abandoned. The video grid's thumbnails settle well inside it, and a page that has not settled
+// by then is not going to.
+const SETTLE_TIMEOUT_MS = 8_000;
 const RETRY_BACKOFF_MS = 1_000;
 const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
 let measured = 0;
 const emptyPages = [];
+// Routes that answer with something other than a document: named in the report, never failed.
+const nonHtmlPages = [];
 const unmeasured = [];
 const perPage = [];
 
@@ -274,6 +291,14 @@ for (const path of PAGES) {
       throw error;
     }
     lastFetch = await describeFetch(response);
+    // A route that is not a document is not a page to measure. Named, skipped, and not a failure:
+    // measuring /llms.txt reported "no measurable text" and failed a real job on 2026-12-12.
+    if (response && !isHtmlDocument(lastFetch?.contentType)) {
+      const notHtml = new Error(`not an HTML document: ${lastFetch?.contentType ?? "no content type"}`);
+      notHtml.notHtml = true;
+      notHtml.contentType = lastFetch?.contentType ?? null;
+      throw notHtml;
+    }
     // A refusal is not a page. On 2026-12-12 the sweep was met with 429s and bot challenges on
     // 6,718 requests in one hour, and a sweep that measures the refusal page reports a number for
     // a document the visitor never sees. It is unmeasured, and it says why.
@@ -313,6 +338,48 @@ for (const path of PAGES) {
       }
       window.scrollTo(0, 0);
     });
+    // The camera waits for the page to be settled before it photographs it. On 2026-12-13 the
+    // same /videos header measured 6.87:1, then 3.06:1, then 2.8:1 across three captures on
+    // bytes no branch had changed: a header over a grid of thumbnails that load asynchronously.
+    // A value that moves by a factor of two between captures is measuring what had loaded when
+    // the shot was taken, not the page. So fonts and the images in the viewport must be done,
+    // and a page that does not settle inside the budget is not measured at all - it is retried
+    // and, if it still will not settle, recorded as unmeasured with the reason. No numbers from
+    // a half-loaded page.
+    const settle = async () => {
+      const startedAt = Date.now();
+      const read = () =>
+        page.evaluate(() => {
+          const inViewport = (img) => {
+            const rect = img.getBoundingClientRect();
+            return rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
+          };
+          const images = Array.from(document.images);
+          const viewportImages = images.filter(inViewport);
+          const pending = viewportImages.filter((img) => !img.complete);
+          return {
+            fontsLoaded: !document.fonts || document.fonts.status === "loaded",
+            pendingImages: pending.length,
+            brokenImages: viewportImages.filter((img) => img.complete && img.naturalWidth === 0).length,
+            pendingSample: pending.slice(0, 3).map((img) => img.currentSrc || img.src),
+          };
+        });
+      let state = await read();
+      for (;;) {
+        const verdict = settleVerdict({ ...state, waitedMs: Date.now() - startedAt, timeoutMs: SETTLE_TIMEOUT_MS });
+        if (verdict.settled) return verdict;
+        if (Date.now() - startedAt >= SETTLE_TIMEOUT_MS) {
+          const unsettled = new Error(
+            `the page did not settle: ${verdict.reason}${state.pendingSample?.length ? ` (${state.pendingSample.join(", ")})` : ""}`,
+          );
+          unsettled.unsettled = true;
+          throw unsettled;
+        }
+        await page.waitForTimeout(150);
+        state = await read();
+      }
+    };
+    await settle();
     // Wait for the text to stop arriving, not merely for it to have started: a page that has
     // painted its shell reports a handful of elements and then grows. Three consecutive quiet
     // samples, or ten samples, whichever comes first.
@@ -346,7 +413,7 @@ for (const path of PAGES) {
       lastError = error;
       // A refusal is not a flake: retrying a 429 three times is how a sweep becomes the load
       // that produced the 429. One attempt, then it is recorded as refused.
-      if (error.refused) break;
+      if (error.refused || error.notHtml) break;
       if (attempt === ATTEMPTS) break;
       // A slow timeout is not the same failure as a fast connection error. Four attempts is
       // right for a socket that dropped immediately; on a page that burns its whole navigation
@@ -367,6 +434,13 @@ for (const path of PAGES) {
     // Two retries and still unreadable: record it, name it, and let the verdict decide
     // whether a flake is a flake or the net losing sight of a page it needs.
     const reason = lastError?.message ?? "the page could not be read";
+    if (lastError?.notHtml) {
+      const contentType = lastError.contentType ?? null;
+      nonHtmlPages.push({ path, contentType });
+      perPage.push({ path, elements: 0, below: 0, unmeasured: false, notHtml: true, contentType });
+      console.log(`[contrast] ${path}: not an HTML document (${contentType ?? "no content type"}); skipped, not a failure`);
+      continue;
+    }
     unmeasured.push({
       path,
       error: reason,
@@ -386,6 +460,10 @@ for (const path of PAGES) {
   const seen = new Set();
   const agreed = [];
   const disagreements = [];
+  // Every element measured, keyed, so the gate can compare the same element across two builds
+  // instead of comparing two totals. Emitted only when asked: the page totals are small and the
+  // per-element set is not, and only the gate reads this.
+  const elementRatios = [];
   let belowInk = 0;
   let belowPixels = 0;
   let belowNormal = 0;
@@ -407,6 +485,10 @@ for (const path of PAGES) {
     if (inkLow) belowInk += 1;
     if (pixelLow) belowPixels += 1;
     const row = {
+      // The element's identity across two renders: where it sits and what it says. A count
+      // cannot say which element moved, and on 2026-12-13 two unrelated branches reported the
+      // same page deltas down to the element counts, which is only possible if the set moved.
+      key: `${meta.section}|${meta.text}`,
       large,
       threshold,
       fontSize: meta.fontSize,
@@ -418,6 +500,7 @@ for (const path of PAGES) {
       section: meta.section,
       coverage: Number(sample.coverage.toFixed(2)),
     };
+    elementRatios.push(row);
     if (inkLow !== pixelLow) {
       disagreements.push({ ...row, inkSays: inkLow ? "below" : "above", pixelsSay: pixelLow ? "below" : "above" });
     } else if (inkLow) {
@@ -521,6 +604,7 @@ for (const path of PAGES) {
     disagreements: disagreements.length,
     disagreementDetail: disagreements.slice(0, 20),
     failing: low.slice(0, 40),
+    ...(process.env.SWEEP_EMIT_ALL ? { elementRatios } : {}),
     failingSections: [...new Set(low.map((item) => item.section))],
     sections,
     emptySections: sections.filter((section) => section.text === 0).map((section) => section.label),
@@ -574,7 +658,10 @@ if (JSON_OUT) {
   }
   const verdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages });
   finalVerdict = verdict;
-  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, verdict }, null, 2));
+  // The artifact carries the same three-state answer the console does, so a later reader does
+  // not have to infer "could not measure" from a count.
+  const kindForArtifact = sweepOutcome({ verdict, failures, emptyPages });
+  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, notHtml: nonHtmlPages, verdict: { ...verdict, kind: kindForArtifact } }, null, 2));
   if (verdict.reasons.length > 0) {
     for (const reason of verdict.reasons) console.error(`[contrast] ${reason}`);
   }
@@ -583,15 +670,25 @@ if (JSON_OUT) {
 if (!finalVerdict) finalVerdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages: {} });
 const problems = [];
 for (const reason of finalVerdict.reasons) problems.push(reason);
+if (nonHtmlPages.length > 0) {
+  console.log(`[contrast] not HTML, not measured: ${nonHtmlPages.map((entry) => `${entry.path} (${entry.contentType ?? "no content type"})`).join(", ")}`);
+}
 if (emptyPages.length > 0) problems.push(`no measurable text on ${emptyPages.join(", ")}`);
 if (failures > 0) problems.push(`${failures} of ${measured} measured elements are below ${FLOOR}:1`);
 if (unmeasured.length > 0) {
   console.warn(`[contrast] unmeasured, recorded and not fatal on its own: ${unmeasured.map((entry) => entry.path).join(", ")}`);
 }
 if (problems.length > 0) {
-  for (const problem of problems) console.error(`[contrast] FAILED: ${problem}`);
+  // Two verdicts, because they are two different things. "unmeasured" means the host refused
+  // the pages: there is no reading of the site here, and a reader must not take it for a
+  // regression. "FAILED" is reserved for a page or an element that was read and is wrong.
+  const kind = sweepOutcome({ verdict: finalVerdict, failures, emptyPages });
+  for (const problem of problems) {
+    const isSilence = finalVerdict.reasons.includes(problem);
+    console.error(`[contrast] ${isSilence && kind === "unmeasured" ? "UNMEASURED" : "FAILED"}: ${problem}`);
+  }
   // The artifact is written above this line, and this line runs whether or not it was: a run
   // that saves its numbers and fails still exits non-zero.
-  process.exit(sweepExitCode({ failures, emptyPages, verdict: finalVerdict }));
+  process.exit(sweepExitCode({ failures, emptyPages, verdict: finalVerdict, kind }));
 }
 console.log(`[contrast] ok: ${measured} elements measured across ${PAGES.length} pages, none below ${FLOOR}:1`);

@@ -45,36 +45,6 @@ function githubCommitState(state: string | null): OmnisOperationalState {
   }
 }
 
-function vercelDeploymentState(
-  statusesAvailable: boolean,
-  statuses: Awaited<ReturnType<typeof getAdminHealth>>["github"]["statuses"],
-): { state: OmnisOperationalState; source: string; summary: string } {
-  const vercelStatuses = statuses.filter((item) => /vercel/i.test(item.context));
-  if (!statusesAvailable || vercelStatuses.length === 0) {
-    return {
-      state: "unknown",
-      source: "GitHub Commit Status API (Vercel context)",
-      summary: "لا توجد حالة Vercel موثقة في آخر فحص؛ لا يتم استنتاج نجاح النشر من حالة GitHub العامة.",
-    };
-  }
-
-  const states = vercelStatuses.map((item) => item.state.toLowerCase());
-  const state = states.some((item) => ["failure", "error", "pending"].includes(item))
-    ? "degraded"
-    : states.every((item) => item === "success")
-      ? "healthy"
-      : "unknown";
-  const details = vercelStatuses
-    .map((item) => `${item.context}: ${item.state}${item.updatedAt ? ` (آخر تحديث ${item.updatedAt})` : ""}`)
-    .join("؛ ");
-
-  return {
-    state,
-    source: `GitHub Commit Status API → ${vercelStatuses.map((item) => item.context).join(", ")}`,
-    summary: `حالات Vercel المرتبطة بآخر Commit على main: ${details}.`,
-  };
-}
-
 function githubWorkflowState(
   workflows: Awaited<ReturnType<typeof getAdminHealth>>["github"]["workflows"],
 ): OmnisOperationalState {
@@ -169,13 +139,29 @@ export async function getOmnisModuleStatusSnapshot(): Promise<OmnisModuleStatusS
       },
       {
         dependencyId: "github-status",
-        state: health.github.statusesAvailable
-          ? githubCommitState(health.github.overall)
-          : "unknown",
-        source: "GitHub commit status API (main)",
-        summary: health.github.statusesAvailable
-          ? `حالة GitHub الحالية: ${health.github.overall ?? "غير محددة"}؛ عدد الفحوص: ${health.github.statuses.length}.`
-          : "مصدر حالة GitHub غير متاح في هذا الفحص.",
+        // Check runs first: the CI writes there, and the combined commit-status endpoint answers
+        // 200 with an empty list on this repository, which used to leave this card permanently
+        // unknown. Commit statuses are still read as a fallback for any context that writes one.
+        state: !health.github.tokenConfigured && !health.github.checksAvailable && !health.github.statusesAvailable
+          ? "unconfigured"
+          : health.github.checksAvailable && health.github.checks.length
+            ? githubCommitState(health.github.checksOverall)
+            : health.github.statusesAvailable
+              ? githubCommitState(health.github.overall)
+              : "unknown",
+        source: health.github.checksAvailable && health.github.checks.length
+          ? "GitHub check runs on main"
+          : "GitHub commit status API (main)",
+        summary: health.github.checksAvailable && health.github.checks.length
+          ? `آخر ${health.github.checks.length} فحص على main: ${health.github.checksOverall ?? "غير محدد"}؛ ${health.github.checks
+              .slice(0, 4)
+              .map((run) => `${run.name} ${run.conclusion ?? run.status}`)
+              .join("، ")}.`
+          : !health.github.tokenConfigured && !health.github.checksAvailable && !health.github.statusesAvailable
+            ? "لا يوجد رمز GitHub مُهيّأ لهذا الفحص؛ هذه ليست حالة غير معروفة بل فحص لم يُضبط، ولا يُصلحها إلا إضافة الرمز."
+            : health.github.statusesAvailable
+              ? `حالة GitHub الحالية: ${health.github.overall ?? "غير محددة"}؛ عدد الفحوص: ${health.github.statuses.length}.`
+              : `تعذر قراءة حالة GitHub: ${health.github.checksUnavailableReason ?? health.github.statusesUnavailableReason ?? "سبب غير معروف"}.`,
         checkedAt: timestamp,
         latencyMs: null,
       },
@@ -183,11 +169,15 @@ export async function getOmnisModuleStatusSnapshot(): Promise<OmnisModuleStatusS
         dependencyId: "github-workflows",
         state: health.github.workflowsAvailable
           ? githubWorkflowState(health.github.workflows)
-          : "unknown",
+          : health.github.tokenConfigured
+            ? "unknown"
+            : "unconfigured",
         source: "GitHub Actions workflow runs (main)",
         summary: health.github.workflowsAvailable
           ? `تمت قراءة ${health.github.workflows.length} مسار عمل مراقب.`
-          : "مصدر GitHub Actions غير متاح في هذا الفحص.",
+          : health.github.tokenConfigured
+            ? `تعذر قراءة تشغيلات GitHub Actions: ${health.github.workflowsUnavailableReason ?? "سبب غير معروف"}.`
+            : "لا يوجد رمز GitHub مُهيّأ لهذا الفحص؛ تشغيلات Actions تُقرأ بالرمز ولا تُقرأ بدونه.",
         checkedAt: timestamp,
         latencyMs: null,
       },
@@ -202,12 +192,6 @@ export async function getOmnisModuleStatusSnapshot(): Promise<OmnisModuleStatusS
         summary: health.queuesAvailable.video
           ? `الطابور مقروء؛ انتظار: ${health.queues.videoPending}، قيد التنفيذ: ${health.queues.videoProcessing}، إعادة المحاولة: ${health.queues.videoRetryWait}، فشل: ${health.queues.videoFailed}.`
           : "تعذر التحقق من قراءة طابور الفيديو؛ لا يتم تحويل الفشل إلى صفر.",
-        checkedAt: timestamp,
-        latencyMs: null,
-      },
-      {
-        dependencyId: "vercel-deployment",
-        ...vercelDeploymentState(health.github.statusesAvailable, health.github.statuses),
         checkedAt: timestamp,
         latencyMs: null,
       },
@@ -233,6 +217,7 @@ export async function getOmnisModuleStatusSnapshot(): Promise<OmnisModuleStatusS
     degraded: 0,
     unavailable: 0,
     unknown: 0,
+    unconfigured: 0,
     maintenance: 0,
   };
   for (const moduleStatus of modules) counts[moduleStatus.state] += 1;

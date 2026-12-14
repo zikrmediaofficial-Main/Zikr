@@ -5,12 +5,15 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { AdSenseSlot } from "@/components/layout/adsense-slot";
 import { getArticleBySlug } from "@/features/articles/services/articles";
+import { articleCoverFor } from "@/features/articles/services/article-cover";
 import { RelatedContent } from "@/components/content/related-content";
 import type { Article } from "@/features/articles/types/articles";
 import { pageMetadata, siteConfig } from "@/lib/site";
 import { estimateReadingMinutes, PUBLIC_CONTENT_THRESHOLDS, splitEditorialParagraphs } from "@/lib/content-quality";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
+import { Container } from "@/components/ui/container";
+import { Card } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +89,36 @@ function hasSubstantialContent(
   );
 }
 
+/**
+ * The honest state for an article whose English body does not exist yet.
+ *
+ * The English tree renders this page from the Arabic one, so without this branch a reader either
+ * got an Arabic body under an English title (when the field held Arabic) or a 404 (when it held a
+ * one-line placeholder). The URL stays live because it will be filled in, and because a removed
+ * URL throws away whatever ranking it earned.
+ */
+function PendingEnglishArticle({ titleAr, slug }: { titleAr: string; slug: string }) {
+  return (
+    <Container className="py-16">
+      <Card className="mx-auto max-w-2xl space-y-4 p-8 text-center">
+        <p className="text-sm text-brand-gold/70">Being prepared in English</p>
+        <h1 className="text-2xl font-bold text-brand-gold" dir="rtl">{titleAr}</h1>
+        <p className="leading-7 text-brand-cream/70">
+          This article exists in Arabic and its English version is not written yet. We would rather say that
+          plainly than show you a fragment or a machine draft.
+        </p>
+        <a
+          href={`/library/${slug}`}
+          className="inline-flex rounded-lg bg-brand-gold px-6 py-2.5 text-sm font-semibold text-brand-emeraldDeep"
+          dir="rtl"
+        >
+          اقرأ المقال بالعربية
+        </a>
+      </Card>
+    </Container>
+  );
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -105,12 +138,28 @@ export async function generateMetadata({
     });
   }
 
+  if (isEnglish && article.translationPending) {
+    return pageMetadata({
+      title: "Being prepared in English",
+      description: "This article is being prepared in English. The Arabic version is available now.",
+      path: `/library/${article.slug}`,
+      noindex: true,
+    });
+  }
+
   const qualityApproved = hasSubstantialContent(article);
   const metadata = pageMetadata({
     title: article.title,
-    description: article.summary || `اقرأ مقال ${article.title} في منصة ذِكرٌ.`,
+    description:
+      article.summary ||
+      (isEnglish
+        ? `Read ${article.title} on ZIKR.`
+        : `اقرأ مقال ${article.title} في منصة ذِكرٌ.`),
     path: `/library/${article.slug}`,
     noindex: !qualityApproved,
+    // No article carries a stored image, so every share preview was text-only. The same derived
+    // cover the page shows is what a link preview should show.
+    images: [article.featuredImageUrl || articleCoverFor({ slug: article.slug, tags: article.tags, titleAr: article.title })],
   });
 
   return {
@@ -130,12 +179,16 @@ export default async function ArticleDetailPage({
   const { slug } = await params;
   const locale = await getRequestLocale();
   const article = await loadArticle(slug, locale);
+  const isEnglish = (article?.contentLocale ?? locale) === "en";
+
+  if (article && isEnglish && article.translationPending) {
+    return <PendingEnglishArticle titleAr={article.title} slug={article.slug} />;
+  }
 
   if (!hasSubstantialContent(article)) {
     notFound();
   }
 
-  const isEnglish = (article.contentLocale ?? locale) === "en";
   const references = dedupeReferences([
     ...getArticleReferences(article.metadata, isEnglish),
     ...getMetadataReferences(article.metadata, isEnglish),
@@ -182,8 +235,8 @@ export default async function ArticleDetailPage({
           </aside>
         )}
 
-        {article.featuredImageUrl ? (
-          <div className="w-full overflow-hidden rounded-2xl border border-brand-gold/25">
+        <div className="w-full overflow-hidden rounded-2xl border border-brand-gold/25">
+          {article.featuredImageUrl ? (
             <Image
               src={article.featuredImageUrl}
               width={1200}
@@ -193,8 +246,18 @@ export default async function ArticleDetailPage({
               className="h-auto w-full object-cover"
               priority
             />
-          </div>
-        ) : null}
+          ) : (
+            <Image
+              src={articleCoverFor({ slug: article.slug, tags: article.tags, titleAr: article.title })}
+              width={800}
+              height={450}
+              sizes="(max-width: 768px) 100vw, 896px"
+              alt={article.title}
+              className="h-auto w-full object-cover"
+              priority
+            />
+          )}
+        </div>
 
         <script
           type="application/ld+json"

@@ -10,7 +10,7 @@ export default function AdminLoading() {
           <div key={index} className="h-28 animate-pulse rounded-2xl border border-brand-gold/10 bg-black/15" />
         ))}
       </div>
-      <p className="text-sm text-brand-cream/35">جاري تحميل مركز الإدارة…</p>
+      <p className="text-sm text-ink-faint">جاري تحميل مركز الإدارة…</p>
     </Container>
   );
 }

@@ -1,0 +1,58 @@
+name: resource usage
+
+# The half of the resource gate that cannot be measured per pull request, measured daily from the
+# providers' own counters and committed as a snapshot so the next run has a real "before" to diff
+# against. The pull-request half lives in the Quality Gate (scripts/resource-gate.mjs code/deps).
+
+on:
+  schedule:
+    # 03:10 UTC, after the Cloudflare and Cloudinary usage windows roll over for the day.
+    - cron: "10 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: resource-usage
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: "measure provider usage"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Measure
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+        run: node scripts/resource-usage.mjs --snapshot scripts/resource-usage-latest.json
+
+      - name: Commit the snapshot
+        if: always()
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- scripts/resource-usage-latest.json; then
+            echo "snapshot unchanged"
+            exit 0
+          fi
+          git config user.name "zikr-resource-gate"
+          git config user.email "bot@zikrmediaofficial.com"
+          git add scripts/resource-usage-latest.json
+          git commit -m "chore(resources): usage snapshot $(date -u +%Y-%m-%d)"
+          git push

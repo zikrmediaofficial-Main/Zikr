@@ -12,6 +12,10 @@ import {
   getProphetBySlug,
   getProphets,
 } from "@/features/prophets/services/prophets";
+import {
+  hasProphetNarrative,
+  readProphetNarrative,
+} from "@/features/prophets/services/prophet-narrative";
 import { pageMetadata } from "@/lib/site";
 import { getRequestLocale } from "@/lib/i18n/server";
 
@@ -32,6 +36,26 @@ const SECTION_TYPE_LABELS: Record<string, string> = {
   teachings: "الدروس والعبر",
   context: "السياق",
   legacy: "ملاحظات ومراجع",
+  death: "الوفاة",
+  virtues: "الفضائل والمناقب",
+  weak_reports: "روايات ضعيفة",
+  contested: "موضع خلاف",
+};
+
+const SECTION_TYPE_LABELS_EN: Record<string, string> = {
+  story: "Story",
+  stories: "Story",
+  miracle: "Miracle",
+  miracles: "Miracle",
+  biography: "Life",
+  lesson: "Lessons",
+  teachings: "Lessons",
+  context: "Context",
+  legacy: "Notes and references",
+  death: "Death",
+  virtues: "Virtues",
+  weak_reports: "Weak reports",
+  contested: "Contested point",
 };
 
 export async function generateStaticParams() {
@@ -94,6 +118,11 @@ export default async function ProphetDetailPage({
   if (!prophet) notFound();
 
   const references = getContentReferences(prophet.metadata);
+  // The narrative block: contested readings, weak reports, Isra'iliyyat and what the source does
+  // not record. The page rendered only the references before, so the most careful part of the
+  // corpus was invisible. Same shape as the battles page, and every block is guarded on its own
+  // length so an entry with an empty list renders no heading at all.
+  const narrative = readProphetNarrative(prophet.metadata);
   const storyStatus =
     typeof prophet.metadata?.content_status === "string"
       ? prophet.metadata.content_status
@@ -197,7 +226,7 @@ export default async function ProphetDetailPage({
                       {section.sectionType &&
                         SECTION_TYPE_LABELS[section.sectionType] && (
                           <span className="rounded-full border border-brand-gold/15 px-2 py-0.5 text-xs text-brand-gold/55">
-                            {isEnglish ? section.sectionType : SECTION_TYPE_LABELS[section.sectionType]}
+                            {isEnglish ? SECTION_TYPE_LABELS_EN[section.sectionType] ?? section.sectionType : SECTION_TYPE_LABELS[section.sectionType]}
                           </span>
                         )}
                     </div>
@@ -205,7 +234,7 @@ export default async function ProphetDetailPage({
                 </div>
 
                 <p className="whitespace-pre-wrap pr-11 text-base leading-9 text-brand-cream/85">
-                  {isEnglish ? section.contentEn : section.contentAr}
+                  {isEnglish ? (section.contentEn ?? section.contentAr) : section.contentAr}
                 </p>
               </DetailCard>
             ))}
@@ -222,6 +251,121 @@ export default async function ProphetDetailPage({
         )}
 
         <ContentReferences references={references} />
+
+        {hasProphetNarrative(narrative) && (
+          <section className="space-y-5">
+            {narrative.covers && (
+              <DetailCard>
+                <p className="text-sm leading-8 text-brand-emeraldDeep/70">
+                  {narrative.covers}
+                </p>
+              </DetailCard>
+            )}
+
+            {narrative.contested.length > 0 && (
+              <DetailCard className="space-y-3">
+                <h2 className="text-2xl font-bold text-brand-gold">
+                  {isEnglish ? "Where the sources disagree" : "مواضع الخلاف بين المصادر"}
+                </h2>
+                <ul className="space-y-3">
+                  {narrative.contested.map((item, index) => (
+                    <li key={index} className="leading-9 text-brand-emeraldDeep/85">
+                      <span className="font-bold">{item.claim}: </span>
+                      {item.positions}
+                      {item.resolution && (
+                        <span className="block text-sm text-brand-emeraldDeep/65">
+                          {item.resolution}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </DetailCard>
+            )}
+
+            {narrative.weakReports.length > 0 && (
+              <DetailCard className="space-y-3">
+                <h2 className="text-2xl font-bold text-brand-gold">
+                  {isEnglish ? "Reports quoted as they stand" : "أخبار منقولة بصيغتها"}
+                </h2>
+                <ul className="space-y-3">
+                  {narrative.weakReports.map((item, index) => (
+                    <li key={index} className="leading-9 text-brand-emeraldDeep/85">
+                      {item.report}
+                      {(item.grading || item.source) && (
+                        <span className="block text-sm text-brand-emeraldDeep/65">
+                          {[item.grading, item.source].filter(Boolean).join(" — ")}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </DetailCard>
+            )}
+
+            {narrative.israiliyyat.length > 0 && (
+              <DetailCard className="space-y-3">
+                <h2 className="text-2xl font-bold text-brand-gold">
+                  {isEnglish ? "From the Isra'iliyyat" : "ما جاء من الإسرائيليات"}
+                </h2>
+                <ul className="space-y-3">
+                  {narrative.israiliyyat.map((item, index) => (
+                    <li key={index} className="leading-9 text-brand-emeraldDeep/85">
+                      {item.report}
+                      {(item.grading || item.source) && (
+                        <span className="block text-sm text-brand-emeraldDeep/65">
+                          {[item.grading, item.source].filter(Boolean).join(" — ")}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </DetailCard>
+            )}
+
+            {narrative.notRecorded.length > 0 && (
+              <DetailCard>
+                <details className="space-y-3">
+                  <summary className="cursor-pointer text-lg font-bold text-brand-gold">
+                    {isEnglish ? "What is not written here, and why" : "ما لم يُكتب هنا، ولماذا"}
+                  </summary>
+                  <ul className="mt-3 list-disc space-y-2 pr-6 text-sm leading-8 text-brand-emeraldDeep/70">
+                    {narrative.notRecorded.map((item, index) => (
+                      <li key={index}>{item}</li>
+                    ))}
+                  </ul>
+                </details>
+              </DetailCard>
+            )}
+
+            {narrative.sources.length > 0 && (
+              <DetailCard className="space-y-2">
+                <h2 className="text-2xl font-bold text-brand-gold">
+                  {isEnglish ? "Sources" : "المصادر"}
+                </h2>
+                <ul className="space-y-2 text-sm leading-8 text-brand-emeraldDeep/70">
+                  {narrative.sources.map((source, index) => (
+                    <li key={index}>
+                      {source.url ? (
+                        <a
+                          href={source.url}
+                          className="text-brand-gold hover:text-brand-gold/80"
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          {source.work}
+                        </a>
+                      ) : (
+                        source.work
+                      )}
+                      {source.locator ? " — " + source.locator : ""}
+                    </li>
+                  ))}
+                </ul>
+              </DetailCard>
+            )}
+          </section>
+        )}
 
         <section className="space-y-4 rounded-2xl border border-brand-gold/20 bg-brand-gold/5 p-8 text-center">
           <p className="font-arabic text-2xl leading-loose text-brand-cream">

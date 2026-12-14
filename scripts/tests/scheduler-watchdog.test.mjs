@@ -21,7 +21,14 @@ const cronWorkflows = [
 ];
 const watched = new Set(WATCHDOG_TARGETS.map((target) => target.workflow));
 const publisherTarget = WATCHDOG_TARGETS.find((target) => target.workflow === "publish-social.yml");
-assert.ok(publisherTarget && publisherTarget.maxGapMinutes <= 10, "the publisher must be dispatched within one five-minute window, not half an hour later");
+// The window was eight minutes while this watchdog also ran every five. Measured on 2026-12-13,
+// that pair started the publisher 958 times in eighty hours and cost 1,212 minutes: a five-minute
+// guarantee that only held because another workflow polled every five minutes. Twenty minutes
+// matches the watchdog's own fifteen-minute cadence, so a dropped tick is still picked up inside
+// one watchdog tick and a due publish row waits at most that long. The bound is a product
+// decision, so the test pins the window the design chose rather than a tolerance around it.
+assert.ok(publisherTarget, "the watchdog must watch the publisher");
+assert.equal(publisherTarget.maxGapMinutes, 20, "the publisher window must match the fifteen-minute watchdog cadence, not a five-minute one");
 for (const workflow of cronWorkflows) {
   assert.ok(watched.has(workflow), "watchdog must cover " + workflow);
 }
@@ -43,7 +50,7 @@ assert.equal(isStale("not-a-date", 30, now), true, "an unparseable timestamp is 
 assert.match(watchdog, /actions: write/);
 assert.doesNotMatch(watchdog, /contents: write/);
 assert.match(watchdog, /node scripts\/check-workflow-heartbeats\.mjs/);
-assert.match(watchdog, /cron: "4,9,14,19,24,29,34,39,44,49,54,59 \* \* \* \*"/);
+assert.match(watchdog, /cron: "7,22,37,52 \* \* \* \*"/, "the watchdog runs every fifteen minutes, not every five");
 
 // A watched workflow whose manual dispatch requires an input rejects a dispatch that omits it.
 // That is what happened on 2026-12-09: audit-video-media answered HTTP 422 and the whole
@@ -70,7 +77,17 @@ for (const target of WATCHDOG_TARGETS) {
 // The external trigger must stay wired to the workflows the watchdog covers.
 const cronWorker = readFileSync("workers/cron-trigger/index.mjs", "utf8");
 const cronConfig = readFileSync("workers/cron-trigger/wrangler.jsonc", "utf8");
-assert.match(cronConfig, /"crons":\s*\["\*\/5 \* \* \* \*"\]/, "the external trigger must run every five minutes");
+assert.match(cronConfig, /"crons":\s*\["\*\/5 \* \* \* \*"\]/, "the external trigger fires every five minutes");
+// The trigger fires every five minutes and decides each target by its own offset. A target on a
+// five-minute offset is started on every fire, which is how the watchdog and the publisher were
+// started 1,953 times in three days. The offset is the cadence that matters, so it is pinned here.
+const targetBlock = (workflow) => {
+  const at = cronWorker.indexOf('workflow: "' + workflow + '"');
+  assert.ok(at > 0, "the external trigger must still cover " + workflow);
+  return Number(cronWorker.slice(at).match(/everyMinutes:\s*(\d+)/)?.[1]);
+};
+assert.ok(targetBlock("scheduler-watchdog.yml") >= 15, "the trigger must not start the watchdog every five minutes");
+assert.ok(targetBlock("publish-social.yml") >= 15, "the trigger must not start the publisher every five minutes");
 assert.ok(
   cronWorker.includes('"scheduler-watchdog.yml"'),
   "the external trigger must dispatch the watchdog, which decides what is stale",

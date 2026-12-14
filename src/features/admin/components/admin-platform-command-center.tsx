@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { Activity, AlertTriangle, BellRing, Radio, ShieldCheck } from "lucide-react";
 import { getAdminSnapshot } from "@/features/admin/services/platform";
 import { ADMIN_NAVIGATION } from "@/features/admin/config/navigation";
@@ -165,12 +166,12 @@ export async function AdminPlatformCommandCenter() {
 
   return (
     <div className="space-y-8" dir="rtl">
-      <header className="rounded-3xl border border-brand-gold/15 bg-gradient-to-br from-brand-gold/10 via-black/20 to-black/5 p-6 shadow-2xl shadow-black/10 md:p-8">
+      <header className="rounded-3xl border border-brand-gold/20 bg-paper-raised p-6 shadow-sm md:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs tracking-[0.18em] text-brand-cream/30">مركز إدارة وتشغيل ذِكر</p>
+            <p className="text-xs tracking-[0.18em] text-ink-soft">مركز إدارة وتشغيل ذِكر</p>
             <h1 className="mt-2 text-3xl font-bold text-brand-gold">لوحة العمليات الرئيسية</h1>
-            <p className="mt-2 max-w-4xl text-sm leading-7 text-brand-cream/50">
+            <p className="mt-2 max-w-4xl text-sm leading-7 text-ink-soft">
               مركز واحد لمراقبة التشغيل الداخلي، المحتوى، الذاكرة، المستخدمين، والأمن دون روابط أو مؤشرات للنشر الخارجي.
             </p>
           </div>
@@ -179,13 +180,13 @@ export async function AdminPlatformCommandCenter() {
           </Link>
         </div>
         <div className="mt-6 grid gap-2 border-t border-brand-gold/10 pt-4 sm:grid-cols-3">
-          <div className="flex items-center gap-2 rounded-xl border border-emerald-400/15 bg-emerald-400/5 px-3 py-2.5 text-xs text-brand-cream/85">
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-600/20 bg-paper-sunk px-3 py-2.5 text-xs text-ink">
             <Radio size={15} /> <span>حالة البيانات: {dataStatus}</span>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-brand-gold/10 bg-black/15 px-3 py-2.5 text-xs text-brand-cream/60">
+          <div className="flex items-center gap-2 rounded-xl border border-brand-gold/15 bg-paper-sunk px-3 py-2.5 text-xs text-ink-soft">
             <ShieldCheck size={15} className="text-brand-gold/80" /> <span>الدور: {roleLabels[role] ?? role}</span>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-brand-gold/10 bg-black/15 px-3 py-2.5 text-xs text-brand-cream/60">
+          <div className="flex items-center gap-2 rounded-xl border border-brand-gold/15 bg-paper-sunk px-3 py-2.5 text-xs text-ink-soft">
             <Activity size={15} className="text-sky-300/80" /> <span>{queueTotal.toLocaleString("ar-EG-u-nu-latn")} عنصر في الطوابير · {failedQueueTotal.toLocaleString("ar-EG-u-nu-latn")} فاشل</span>
           </div>
         </div>
@@ -291,7 +292,7 @@ export async function AdminPlatformCommandCenter() {
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {queueEntries.map(([key, value]) => (
               <div key={key} className="rounded-xl border border-brand-gold/8 bg-black/10 p-3">
-                <p className="text-[11px] text-brand-cream/35">{queueLabels[key] ?? key}</p>
+                <p className="text-[11px] text-ink-faint">{queueLabels[key] ?? key}</p>
                 <p className="mt-1 text-xl font-bold text-brand-cream">{value === null ? "غير متاح" : value.toLocaleString("ar-EG-u-nu-latn")}</p>
               </div>
             ))}
@@ -310,12 +311,12 @@ export async function AdminPlatformCommandCenter() {
               <div key={event.id} className="flex items-center justify-between gap-3 rounded-xl border border-brand-gold/8 px-3 py-2.5">
                 <div className="min-w-0">
                   <p className="truncate text-sm text-brand-cream/75">{event.action}</p>
-                  <p className="text-[11px] text-brand-cream/30">{event.permission ?? "—"} · {event.resource_type ?? "system"}</p>
+                  <p className="text-[11px] text-ink-faint">{event.permission ?? "—"} · {event.resource_type ?? "system"}</p>
                 </div>
                 <span className={event.outcome === "success" ? "text-emerald-300" : event.outcome === "denied" ? "text-amber-300" : "text-red-300"}>{outcomeLabels[event.outcome] ?? event.outcome}</span>
               </div>
             ))}
-            {snapshot.audit.length === 0 && <p className="text-sm text-brand-cream/35">{snapshot.unavailable.includes("سجل التدقيق") || snapshot.unavailable.includes("طوابير التشغيل وسجل التدقيق") ? "تعذر قراءة سجل التدقيق؛ لا يمكن تأكيد وجود عمليات حديثة أو عدمها." : "لا توجد عمليات حديثة مسجلة."}</p>}
+            {snapshot.audit.length === 0 && <p className="text-sm text-ink-faint">{snapshot.unavailable.includes("سجل التدقيق") || snapshot.unavailable.includes("طوابير التشغيل وسجل التدقيق") ? "تعذر قراءة سجل التدقيق؛ لا يمكن تأكيد وجود عمليات حديثة أو عدمها." : "لا توجد عمليات حديثة مسجلة."}</p>}
           </div>
         </div>
         ) : (
@@ -356,13 +357,14 @@ export async function AdminPlatformCommandCenter() {
         </header>
         {visibleCountSections.map((section) => {
           const values = section.values;
-          if (!values.length) return null;
+          const unmapped = section.unmapped;
+          if (!values.length && !unmapped.length) return null;
           return (
             <section key={section.key} className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-semibold text-brand-cream">{section.title}</h3>
-                  <p className="mt-1 text-xs text-brand-cream/35">{section.description}</p>
+                  <p className="mt-1 text-xs text-ink-faint">{section.description}</p>
                 </div>
                 <span className="rounded-full border border-brand-gold/10 px-2.5 py-1 text-[10px] text-brand-cream/40">
                   {values.length} مؤشر
@@ -377,13 +379,22 @@ export async function AdminPlatformCommandCenter() {
                     </p>
                   </div>
                 ))}
+                {/* A table with no permission mapping used to vanish here. It now
+                    appears, unavailable and named, so the omission is visible. */}
+                {unmapped.map((value) => (
+                  <div key={value.table} className="min-w-0 rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4">
+                    <p className="text-xs leading-5 text-brand-cream/40">{value.label}</p>
+                    <p className="mt-1 text-xl font-bold tabular-nums text-amber-200/80">غير متاح</p>
+                    <p className="mt-1 text-[11px] leading-5 text-amber-200/60">لا صلاحية مرتبطة بهذا الجدول؛ لم يُخفَ العدّاد، بل لم يُعرف من يملكه.</p>
+                  </div>
+                ))}
               </div>
             </section>
           );
         })}
       </section>
 
-      <p className="text-center text-xs text-brand-cream/20">آخر تحديث للبيانات: {new Date(snapshot.generatedAt).toLocaleString("ar-EG-u-nu-latn")}</p>
+      <p className="text-center text-xs text-brand-cream/20">آخر تحديث للبيانات: {formatAdminDateTime(snapshot.generatedAt, { locale: "ar-EG-u-nu-latn" })}</p>
     </div>
   );
 }

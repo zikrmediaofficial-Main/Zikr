@@ -1,8 +1,10 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime } from "@/features/admin/lib/format-date";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { PageBlocksView } from "@/features/site-content/components/page-blocks-view";
 import { blocksToText, isCustomPagesEnabled } from "@/features/site-content/pages/page-blocks";
@@ -29,7 +31,17 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
     loadError = "تعذرت قراءة الصفحات. إن لم تُطبَّق ملفات الترحيل بعد فهذا متوقع.";
   }
   const selected = id && !loadError ? await getCustomPage(id).catch(() => null) : null;
-  const versions: CustomPageVersion[] = selected ? await listPageVersions(selected.id).catch(() => []) : [];
+  // A failed versions read used to become an empty list, which renders as "this page
+  // has no versions" - and an admin reading that would publish a fresh one over a
+  // history that does exist. null now means unknown, and the screen says so.
+  let versionsUnavailable = false;
+  const versions: CustomPageVersion[] = selected
+    ? await listPageVersions(selected.id).catch((cause) => {
+        console.error("[admin/omnis/pages] version history read failed:", cause);
+        versionsUnavailable = true;
+        return [];
+      })
+    : [];
   const latest = versions[0];
   const published = selected?.published_version != null ? versions.find((v) => v.version === selected.published_version) : undefined;
 
@@ -63,13 +75,14 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
             {!pages.length && !loadError ? <li className="text-xs text-brand-cream/40">لا توجد صفحات بعد.</li> : null}
           </ul>
 
-          <form action={createCustomPageAction} className="space-y-2 rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
-            <h3 className="text-sm font-bold text-brand-gold">صفحة جديدة</h3>
-            <input name="slug" dir="ltr" placeholder="about-us" required className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 text-sm" />
-            <input name="title" placeholder="العنوان" required maxLength={120} className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 text-sm" />
-            <textarea name="content" defaultValue={SAMPLE} rows={8} required className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 font-mono text-xs" />
-            <button type="submit" className="w-full rounded-xl border border-brand-gold/30 bg-brand-gold/10 px-3 py-2 text-sm font-semibold text-brand-gold">إنشاء كمسودة</button>
-          </form>
+          <AdminCard title="صفحة جديدة">
+            <form action={createCustomPageAction} className="space-y-2">
+              <input name="slug" dir="ltr" placeholder="about-us" required className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 text-sm" />
+              <input name="title" placeholder="العنوان" required maxLength={120} className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 text-sm" />
+              <textarea name="content" defaultValue={SAMPLE} rows={8} required className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 font-mono text-xs" />
+              <button type="submit" className="w-full rounded-xl border border-brand-gold/30 bg-brand-gold/10 px-3 py-2 text-sm font-semibold text-brand-gold">إنشاء كمسودة</button>
+            </form>
+          </AdminCard>
         </aside>
 
         <div className="space-y-5">
@@ -83,17 +96,21 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
                 <button type="submit" className="rounded-xl border border-brand-gold/30 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold">حفظ كنسخة جديدة</button>
               </form>
 
-              <section aria-label="المعاينة" className="space-y-2 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-                <h3 className="text-sm font-bold text-brand-gold">معاينة آخر نسخة (غير منشورة)</h3>
+              <AdminCard title="معاينة آخر نسخة (غير منشورة)" className="space-y-2">
                 <PageBlocksView blocks={latest.blocks} />
-              </section>
+              </AdminCard>
 
               <section aria-label="النسخ" className="space-y-2">
                 <h3 className="text-sm font-bold text-brand-gold">النسخ</h3>
+                {versionsUnavailable ? (
+                  <p role="alert" className="rounded-xl border border-amber-400/25 bg-amber-400/5 p-3 text-sm leading-7 text-brand-cream/60">
+                    تعذّرت قراءة سجل النسخ، فهذه الصفحة لا تعرف الآن ما نُشر منها ولا ما حُفظ. هذا ليس «لا نسخ»: أعد تحميل الصفحة قبل النشر أو التراجع.
+                  </p>
+                ) : null}
                 <ul className="space-y-2 text-sm">
                   {versions.map((v) => (
                     <li key={v.version} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-gold/10 bg-black/15 p-3">
-                      <span>نسخة {v.version} · {new Date(v.created_at).toLocaleString("ar-EG")} {selected.published_version === v.version ? "· منشورة" : ""}</span>
+                      <span>نسخة {v.version} · {formatAdminDateTime(v.created_at, { locale: "ar-EG" })} {selected.published_version === v.version ? "· منشورة" : ""}</span>
                       {selected.published_version !== v.version ? (
                         <form action={publishCustomPageVersionAction}>
                           <input type="hidden" name="id" value={selected.id} />

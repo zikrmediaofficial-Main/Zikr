@@ -26,7 +26,7 @@ type GameGuidePanelProps = {
   actionLabel: string;
 };
 
-function GameGuidePanel({ instructions, goal, isEnglish, sourceNotice, onAction, actionLabel }: GameGuidePanelProps) {
+function GameGuidePanel({ instructions, goal, isEnglish, sourceNotice, onAction, actionLabel, showAction = true }: GameGuidePanelProps & { showAction?: boolean }) {
   return (
     <section aria-labelledby="game-briefing-heading" className="w-full overflow-hidden rounded-2xl border border-brand-gold/25 bg-gradient-to-br from-[#102631] via-[#071b24] to-[#0b302f] p-5 shadow-2xl sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -65,7 +65,7 @@ function GameGuidePanel({ instructions, goal, isEnglish, sourceNotice, onAction,
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
         <p className="text-xs leading-6 text-brand-cream/50">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.there-is-no-rush-you-can-pause-whenever-yo")}</p>
-        <Button type="button" onClick={onAction} className="min-h-11">{actionLabel}</Button>
+        {showAction && <Button type="button" onClick={onAction} className="min-h-11">{actionLabel}</Button>}
       </div>
     </section>
   );
@@ -292,6 +292,28 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
     setElapsedSeconds(0);
     setResult(null); setMessage(""); setPaused(false); setRestartToken(value => value + 1);
   }, [definition.runtimeKind, difficulty, gameId, result]);
+  // Starting the ride should put the ride on screen. The stage, the score row above it
+  // and the controls below it fit inside one phone viewport, but only at the right
+  // scroll offset, and the browser does not choose it: left alone, the page stayed where
+  // the start button happened to be and a child watched the bottom of the taxi with no
+  // score. Scrolling here, under the sticky header, is what puts the game in view.
+  const scrollToStage = useCallback(() => {
+    const frame = document.getElementById("kids-world-game-frame");
+    if (!frame) return;
+    const header = document.querySelector("header");
+    const navHeight = header instanceof HTMLElement ? header.getBoundingClientRect().height : 0;
+    const rect = frame.getBoundingClientRect();
+    const frameTop = rect.top + window.scrollY;
+    // A stage shorter than the screen sits under the header. No page measured as of
+    // 13 December 2026 reaches that branch: every stage came in at 860-948 px against
+    // 780 px of height under the header, so top-aligning is unproven rather than tested.
+    // A stage taller than the screen is aligned by its bottom, because in every game
+    // the interactive end of the stage is at the bottom (the answers, the deed cards,
+    // the canvas and its arrows) and that is the end a child needs whole.
+    const top = rect.height <= window.innerHeight - navHeight ? frameTop - navHeight - 8 : frameTop + rect.height - window.innerHeight + 8;
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }, []);
+
   const startGame = useCallback(() => {
     if (hasStarted) return;
     setHasStarted(true);
@@ -300,7 +322,9 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
       difficulty,
       runtimeKind: definition.runtimeKind,
     });
-  }, [definition.runtimeKind, difficulty, gameId, hasStarted]);
+    // Two frames, so the stage has its score row and its real height before we measure it.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(scrollToStage));
+  }, [definition.runtimeKind, difficulty, gameId, hasStarted, scrollToStage]);
 
   const togglePause = useCallback(() => {
     if (result) return;
@@ -326,7 +350,11 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
   }, [isEnglish]);
   const handleStageReady = useCallback((ready: boolean) => {
     setInitializing(!ready);
-  }, []);
+    // The stage reaches its full height only when the game reports ready, which is
+    // after the on-demand engine loads. This is the moment the scroll offset can be
+    // computed against the real stage rather than an empty frame.
+    if (ready) window.requestAnimationFrame(() => window.requestAnimationFrame(scrollToStage));
+  }, [scrollToStage]);
   const handleStageError = useCallback((messageText: string) => {
     setInitializing(false);
     setMessage(messageText);
@@ -366,14 +394,15 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
       </div>
 
       {!hasStarted && (
-        <GameGuidePanel
-          instructions={instructions}
-          goal={isEnglish ? definition.goalEn : definition.goalAr}
-          isEnglish={isEnglish}
-          sourceNotice={sourceNotice}
-          onAction={startGame}
-          actionLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.start-playing")}
-        />
+        <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-brand-gold/30 bg-brand-gold/[0.06] p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+          <p className="min-w-0 break-words text-sm leading-6 text-brand-cream/80">
+            <strong className="text-brand-gold">{t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.goal")}: </strong>
+            {isEnglish ? definition.goalEn : definition.goalAr}
+          </p>
+          <Button type="button" onClick={startGame} className="min-h-12 w-full shrink-0 sm:w-auto">
+            {t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.start-playing")}
+          </Button>
+        </div>
       )}
 
       {showBreakReminder && (
@@ -389,7 +418,7 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
           </div>
         </div>
       )}
-      <div id="kids-world-game-frame" className="relative min-w-0 overflow-hidden rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold">
+      <div id="kids-world-game-frame" className="relative min-w-0 overflow-clip rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold">
         {!hasStarted ? null : (
           <>
             <WorldGameStage
@@ -469,6 +498,18 @@ export function KidsWorldGameShell({ gameId, initialDifficulty }: KidsWorldGameS
           </>
         )}
       </div>
+
+      {!hasStarted && (
+        <GameGuidePanel
+          instructions={instructions}
+          goal={isEnglish ? definition.goalEn : definition.goalAr}
+          isEnglish={isEnglish}
+          sourceNotice={sourceNotice}
+          onAction={startGame}
+          actionLabel={t(isEnglish ? "en" : "ar", "features.kids.components.games.game-shell.start-playing")}
+          showAction={false}
+        />
+      )}
 
       {hasStarted && (
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-3">

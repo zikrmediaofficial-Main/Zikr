@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
+import { NAV_AUTH_RESOLUTION_BOUND_MS, type NavAuthResolution } from "./nav-auth-view";
 
 /**
  * @supabase/ssr keeps the session in a cookie named sb-<ref>-auth-token (chunked
@@ -22,9 +23,15 @@ type AuthState = {
   /** undefined = not resolved yet (the shell is static and does not read cookies). */
   user: NavUser | null | undefined;
   isAdmin: boolean;
+  /**
+   * Where the read stands. "pending" is a live wait and may show a skeleton; "unresolved" is
+   * the bound having fired, and it renders the sign-in control like a resolved signed-out
+   * visitor. The two are kept apart so the log can name which one happened.
+   */
+  resolution: NavAuthResolution;
 };
 
-const AuthStateContext = createContext<AuthState>({ user: undefined, isAdmin: false });
+const AuthStateContext = createContext<AuthState>({ user: undefined, isAdmin: false, resolution: "pending" });
 
 /**
  * One session read for the whole header and drawer.
@@ -46,6 +53,7 @@ export function AuthStateProvider({
 }) {
   const [user, setUser] = useState<NavUser | null | undefined>(initialUser);
   const [isAdmin, setIsAdmin] = useState(initialIsAdmin);
+  const [resolution, setResolution] = useState<NavAuthResolution>(initialUser ? "signed-in" : "pending");
 
   useEffect(() => {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -53,10 +61,17 @@ export function AuthStateProvider({
 
     if (!supabaseUrl || !supabaseAnonKey) {
       setUser(null);
+      setResolution("signed-out");
       return;
     }
 
     let disposed = false;
+    // Where the read is. A session that never settles leaves the header holding its unknown
+    // state, and on 2026-12-14 that is exactly what the English routes did: a skeleton and no
+    // sign-in control, with nothing in the console. The bound below ends that state and says
+    // which stage it ended in.
+    let stage = "client-import";
+    let bound: ReturnType<typeof setTimeout> | null = null;
     let subscription: { unsubscribe: () => void } | null = null;
     const listeners: Array<() => void> = [];
     let supabase: Awaited<ReturnType<typeof loadSupabase>> = null;
@@ -69,10 +84,23 @@ export function AuthStateProvider({
     if (!hasSupabaseAuthCookie()) {
       setUser(null);
       setIsAdmin(false);
+      setResolution("signed-out");
       return;
     }
 
+    bound = setTimeout(() => {
+      if (disposed) return;
+      setResolution(current => {
+        if (current !== "pending") return current;
+        console.warn(
+          `[auth/nav] session did not resolve within ${NAV_AUTH_RESOLUTION_BOUND_MS}ms at stage "${stage}"; rendering the sign-in control (state: unresolved, not signed-out)`,
+        );
+        return "unresolved";
+      });
+    }, NAV_AUTH_RESOLUTION_BOUND_MS);
+
     async function syncUser(client: NonNullable<typeof supabase>) {
+      stage = "session-read";
       try {
         const {
           data: { session },
@@ -86,7 +114,10 @@ export function AuthStateProvider({
 
         const sessionUser = session?.user ?? null;
         if (sessionUser) {
-          if (!disposed) setUser({ id: sessionUser.id, email: sessionUser.email ?? null });
+          if (!disposed) {
+            setUser({ id: sessionUser.id, email: sessionUser.email ?? null });
+            setResolution("signed-in");
+          }
           const { data: profile } = await client
             .from("profiles")
             .select("role")
@@ -99,6 +130,7 @@ export function AuthStateProvider({
         if (!disposed) {
           setUser(null);
           setIsAdmin(false);
+          setResolution("signed-out");
         }
       } catch (error) {
         console.warn("[auth/nav] auth sync failed; preserving current auth state", error);
@@ -110,7 +142,10 @@ export function AuthStateProvider({
         supabase = await loadSupabase();
       } catch (error) {
         console.warn("[auth/nav] auth client failed to load", error);
-        if (!disposed) setUser(null);
+        if (!disposed) {
+          setUser(null);
+          setResolution("signed-out");
+        }
         return;
       }
       if (disposed || !supabase) return;
@@ -131,11 +166,13 @@ export function AuthStateProvider({
         if (event === "SIGNED_OUT") {
           setUser(null);
           setIsAdmin(false);
+          setResolution("signed-out");
           return;
         }
 
         if (session?.user) {
           setUser({ id: session.user.id, email: session.user.email ?? null });
+          setResolution("signed-in");
           void syncUser(client);
         }
       });
@@ -146,6 +183,7 @@ export function AuthStateProvider({
 
     return () => {
       disposed = true;
+      if (bound) clearTimeout(bound);
       subscription?.unsubscribe();
       for (const listener of listeners) {
         window.removeEventListener("pageshow", listener);
@@ -155,7 +193,7 @@ export function AuthStateProvider({
     };
   }, []);
 
-  const value = useMemo(() => ({ user, isAdmin }), [user, isAdmin]);
+  const value = useMemo(() => ({ user, isAdmin, resolution }), [user, isAdmin, resolution]);
 
   return <AuthStateContext.Provider value={value}>{children}</AuthStateContext.Provider>;
 }

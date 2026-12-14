@@ -20,16 +20,58 @@ on:
 
 permissions:
   contents: read
+  # Reading the newest contrast baseline artifact, and checking its age before capturing one.
+  actions: read
 
 concurrency:
+  # Serialised on purpose, and it must stay false. A deploy uploads the public Worker and then the
+  # admin Worker, and the admin panel's client chunks live in the public Worker's asset set, so
+  # cancelling between the two uploads leaves /admin asking for chunk hashes nobody serves. That is
+  # how a failed deploy on 2026-12-11 became a panel that could not open.
+  #
+  # The queue is kept short by the freshness job below instead: a run whose head is no longer main's
+  # tip skips its gate and its deploy, so a burst of merges becomes one real deploy and a set of
+  # cheap no-ops rather than fourteen queued deploys of older and older commits.
   group: deploy-cloudflare-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # A queued run whose head is no longer main's tip would deploy an older commit over newer work.
+  # On 2026-12-13 the queue reached fourteen such runs, each green for a commit three batches old,
+  # while the site fell hours behind main. This lets those runs skip rather than fail: a red run on
+  # a healthy push trains people to ignore red, and nothing is cancelled halfway through a paired
+  # upload.
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      stale: ${{ steps.tip.outputs.stale }}
+    steps:
+      - id: tip
+        run: |
+          set -euo pipefail
+          tip=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          if [ -z "$tip" ]; then
+            # Cannot see the tip, so cannot prove this run is current. Deploy rather than skip: a
+            # guard that stops the site shipping on a network error is worse than the risk.
+            echo "::warning::Could not read main's tip; this run proceeds."
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::notice::Skipping: this run is on $GITHUB_SHA but main's tip is $tip. The run on $tip ships instead."
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "This run is on main's tip ($GITHUB_SHA)."
+          echo "stale=false" >> "$GITHUB_OUTPUT"
+
   # A deploy must not land on red. These are the checks that were failing
   # silently while deploys went out: route inventory, lint errors and types.
   # The full Quality Gate still runs as its own workflow.
   gate:
+    needs: freshness
+    if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -41,30 +83,27 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Route inventory
-        run: pnpm routes:check
-      - name: Navigation contract
-        run: pnpm navigation:check
-      - name: Lesson quiz contract
-        run: node scripts/verify-lesson-quiz.mjs
-      - name: Lint (errors fail, warnings do not)
-        run: pnpm lint
-      - name: Types
-        run: pnpm check
-      # The full suite, not a subset: this branch shipped for weeks with two failing tests while
-      # the deploy stayed green, because nothing here ran pnpm test. A red suite now stops the
-      # deploy instead of reaching main through the merge.
-      - name: Test suite
-        run: pnpm test
+      # db-inventory.generated.json is derived, gitignored and generated, and the gate does not
+      # build, so its type step would fail on the missing module without this.
+      - name: Generate db inventory
+        run: node scripts/generate-db-inventory.mjs
+      # The same command the Quality Gate runs on main, not a curated subset of it. On
+      # 2026-12-14 main's Quality Gate went red at placeholder-media:check and this job stayed
+      # green, so a commit that could not pass the gate was deployed anyway. A gate on the pull
+      # request that is not the gate in front of production is decoration: the PR runs
+      # verify:pr, which is narrower than the full suite, so anything only the full suite checks
+      # reaches main unchecked and then reaches production unchecked. One command, one answer.
+      - name: Verification suite
+        run: pnpm verify
+        timeout-minutes: 40
 
   deploy:
-    needs: gate
+    needs: [freshness, gate]
+    if: needs.freshness.outputs.stale != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    env:
-      # The canonical hostname challenges scripted clients, so every request the
-      # checks make to it carries the header the zone's custom ruleset skips on.
-      ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
+    # No job-level env: a secret at this level reaches every step in the job, including the
+    # ones that never make a request. ZIKR_CI_SMOKE_TOKEN is set on the steps that do.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -193,6 +232,11 @@ jobs:
           # the service key the admin REST helper throws during the build and the page
           # freezes an empty block, which is how /videos shipped with zero cards.
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # /tiyar and /en/tiyar render only when this is set at build time. The repository
+          # variable existed and no workflow line read it, so every build since the feed merged
+          # ran the page with the flag off and it answered 200 with an empty document carrying
+          # NEXT_HTTP_ERROR_FALLBACK;404 on both locales.
+          NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
         run: |
           rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
           printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
@@ -270,8 +314,75 @@ jobs:
       - name: Publish prerendered pages as static assets
         run: node scripts/publish-prerendered-html.mjs
 
+      # The build prerenders pages into incremental-cache entries, which only the Worker can
+      # read: every page view is then a billed invocation with no cf-cache-status. Writing the
+      # same html out at the route path lets the asset layer answer it without invoking the
+      # Worker, but only if the files exist before the Deploy step uploads .open-next/assets.
+      # This step ran after Deploy until 2026-12-13, so everything it wrote stayed on the
+      # runner: the pages were built, written, and never uploaded, and every one of them still
+      # MISSed and rendered on the Worker. Only pages whose cache entry says they do not
+      # revalidate are written: a timed route stays on the Worker, because an asset would hold
+      # a new video or a corrected supplication back until the next deploy.
+      - name: Put the prerendered pages on the asset layer
+        id: prerender-assets
+        if: success()
+        run: |
+          set -euo pipefail
+          node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender-assets.json
+          node -e '
+            const report = require("/tmp/prerender-assets.json");
+            const lines = [
+              "### Prerendered pages on the asset layer",
+              "",
+              `- page cache entries: ${report.pageEntries}`,
+              `- files written: ${report.filesWritten}`,
+              `- assets files: ${report.assetsFilesBefore} -> ${report.assetsFilesAfter}`,
+              `- skipped, revalidates on a timer: ${report.skippedTimed}`,
+              `- skipped, no revalidate field in the entry: ${report.skippedUnknownRevalidate}`,
+              `- first entry keys: ${(report.shapeSample?.keys ?? []).join(", ")} (revalidate ${report.shapeSample?.revalidate ?? "absent"} from ${report.shapeSample?.revalidateFrom ?? "nowhere"})`,
+              `- failed: ${report.failed.length}`,
+            ];
+            for (const line of lines) console.log(line);
+            if (process.env.GITHUB_STEP_SUMMARY) require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            if (report.failed.length) console.log("::warning::some prerendered pages could not be written: " + report.failed.map((f) => f.routePath).join(", "));
+          '
+
       - name: Assert the public bundle
         run: node scripts/verify-public-bundle.mjs .open-next
+
+      # Read-only diagnosis for the prerendered pages: the extraction that writes them
+      # into the asset directory runs after the upload today, so its files never ship.
+      # Whether it can simply move earlier depends on which cache directory exists at
+      # build time, and the two candidates are different paths. Three questions, one line
+      # each, printed unconditionally and never failing the release: a diagnostic that can
+      # fail a deploy is a diagnostic people disable.
+      #
+      #   .open-next/cache                     what scripts/extract-prerendered-html.mjs reads
+      #   .open-next/assets/cdn-cgi/_next_cache what wrangler uploads
+      #   the build ids under the first, so a mismatch is visible rather than inferred
+      #
+      # If the first exists with entries, the extraction can move before Deploy. If only
+      # the second exists, the fix is a second upload after the extraction instead.
+      - name: "Prerender cache: what the build produced"
+        if: success()
+        run: |
+          set -uo pipefail
+          {
+            if [ -d .open-next/cache ]; then
+              count=$(find .open-next/cache -name '*.cache' 2>/dev/null | wc -l)
+              pages=$(find .open-next/cache -path '*/route-cache/APP_PAGE/*' -name '*.cache' 2>/dev/null | wc -l)
+              echo "prerender-cache: .open-next/cache present, ${count} *.cache files, ${pages} APP_PAGE entries"
+              echo "prerender-cache: build ids: $(ls .open-next/cache 2>/dev/null | tr '\n' ' ')"
+            else
+              echo "prerender-cache: .open-next/cache absent at build time"
+            fi
+            if [ -d .open-next/assets/cdn-cgi/_next_cache ]; then
+              uploaded=$(find .open-next/assets/cdn-cgi/_next_cache -type f 2>/dev/null | wc -l)
+              echo "prerender-cache: .open-next/assets/cdn-cgi/_next_cache present, ${uploaded} files"
+            else
+              echo "prerender-cache: .open-next/assets/cdn-cgi/_next_cache absent at build time"
+            fi
+          } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
       # Let wrangler delegate to `opennextjs-cloudflare deploy`: its populate step
       # is what installs the prerendered pages into the cache the Worker reads.
@@ -347,6 +458,7 @@ jobs:
 
       - name: Deploy the admin worker
         env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -438,6 +550,7 @@ jobs:
       # and requires a 200. The body is a boolean and a code, so printing it leaks nothing.
       - name: Prove the admin Worker can read its data
         env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
         run: |
@@ -502,7 +615,7 @@ jobs:
         timeout-minutes: 6
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ZIKR_CI_SMOKE_TOKEN: ${{ vars.ZIKR_CI_SMOKE_TOKEN }}
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "Cloudflare secrets are not set; nothing was deployed, so nothing to prove."
@@ -592,6 +705,58 @@ jobs:
           done
           rm -f /tmp/youtube-key.json /tmp/youtube-channel.json /tmp/youtube-response.json
 
+      # The admin Worker needs the same three values the public Worker just got, and
+      # for a reason that is not obvious: the secret sync runs on the admin Worker, so
+      # a key that exists only on zikr is invisible to it. GEMINI_API_KEY was exactly
+      # that on 2026-12-13: live on the site, reported as missing by /admin/secrets, and
+      # impossible for the sync to capture. Mirroring them here costs three API calls
+      # and stops the inventory from lying about the assistant key.
+      #
+      # A missing value is a warning, not a failure: the public Worker already warned
+      # about it above, and nothing about this deploy depends on the mirror.
+      - name: Mirror the public-only keys onto the admin Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "Cloudflare secrets are not set; skipping the admin mirror."
+            exit 0
+          fi
+          rm -f /tmp/mirror-*.json
+          if [ -n "${GEMINI_API_KEY:-}" ]; then
+            jq -n --arg v "$GEMINI_API_KEY" '{name:"GEMINI_API_KEY",text:$v,type:"secret_text"}' > /tmp/mirror-gemini.json
+          else
+            echo "::warning::GEMINI_API_KEY is not set in this repository, so the admin Worker has no copy for the sync to capture."
+          fi
+          if [ -n "${YOUTUBE_API_KEY:-}" ]; then
+            jq -n --arg v "$YOUTUBE_API_KEY" '{name:"YOUTUBE_API_KEY",text:$v,type:"secret_text"}' > /tmp/mirror-youtube-key.json
+          else
+            echo "::warning::YOUTUBE_API_KEY is not set in this repository, so the admin Worker has no copy for the sync to capture."
+          fi
+          # The channel id is the same literal the public Worker gets above; it is not a
+          # credential, but the sync only stores what it can see, so the admin Worker
+          # needs its own copy for the value to reach the store.
+          jq -n --arg v "UCIq_kU6XE1WuEmQXKaGF6ow" '{name:"YOUTUBE_CHANNEL_ID",text:$v,type:"secret_text"}' > /tmp/mirror-youtube-channel.json
+          shopt -s nullglob
+          for f in /tmp/mirror-*.json; do
+            name=$(jq -r .name "$f")
+            curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr-admin/secrets" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data @"$f" > /tmp/mirror-response.json
+            if ! jq -e '.success == true' /tmp/mirror-response.json > /dev/null; then
+              echo "::error::The admin Worker did not accept $name."
+              jq -r '.errors[]?.message' /tmp/mirror-response.json
+              exit 1
+            fi
+            echo "$name is set on the zikr-admin worker."
+          done
+          rm -f /tmp/mirror-*.json
+
       # Prove the public Worker is serving the commit this run built. On 2026-12-09 the
       # deploy step exited zero without uploading anything (the OpenNext wrapper turned
       # --message into a positional entry point, and tee hid the exit code), so the site
@@ -600,6 +765,7 @@ jobs:
       # Worker's own health route; a mismatch fails the job.
       - name: Assert the public worker serves this commit
         env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -608,7 +774,7 @@ jobs:
             echo "Cloudflare secrets are not set; nothing was deployed to assert."
             exit 0
           fi
-          jq -n --arg v "$GITHUB_SHA" '{name:"VERCEL_GIT_COMMIT_SHA",text:$v,type:"secret_text"}' > /tmp/commit-secret.json
+          jq -n --arg v "$GITHUB_SHA" '{name:"ZIKR_COMMIT_SHA",text:$v,type:"secret_text"}' > /tmp/commit-secret.json
           curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             -H "Content-Type: application/json" \
@@ -619,17 +785,97 @@ jobs:
             jq -r '.errors[]?.message' /tmp/commit-secret-response.json
             exit 1
           fi
+          # A quota page is not evidence about which commit is deployed. When the account is
+          # over its daily Worker allowance, Cloudflare answers with error 1027: HTTP 429 and an
+          # HTML page, before the Worker runs. On 2026-12-12 that failed three deploys (#264,
+          # #265, #266) that had in fact uploaded and deployed their build, which is a lie in the
+          # other direction and it kept main undelivered for hours. So: a wrong commit from a
+          # health endpoint that answered is a failure; a quota page is a warning, and the deploy
+          # keeps the upload proof from the step above. Zone rules cannot exempt this — the smoke
+          # header's skip rule is already in place and error 1027 still comes back — so there is
+          # nothing to retry and no reason to hold the queue for an allowance that resets.
           served=""
+          quota_blocked=""
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            served=$(curl -sS -m 20 -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" https://zikrmediaofficial.dpdns.org/api/health | jq -r '.commit // ""' || true)
+            code=$(curl -sS -m 20 -o /tmp/health.json -w '%{http_code}' -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" https://zikrmediaofficial.dpdns.org/api/health || echo "000")
+            if [ "$code" = "429" ] || grep -q "1027" /tmp/health.json 2>/dev/null; then
+              quota_blocked="$code"
+              break
+            fi
+            served=$(jq -r '.commit // ""' /tmp/health.json 2>/dev/null || true)
             if [ "$served" = "$GITHUB_SHA" ]; then break; fi
             sleep 6
           done
           echo "worker serves commit: ${served:-<none>} (expected $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
+            echo "::warning::The deploy could not be verified: Cloudflare answered the health endpoint with error 1027 (HTTP $quota_blocked), which is the account's daily Worker allowance, not our Worker. The upload and the deploy in the step above succeeded; the served commit stays unverified until the allowance resets."
+            {
+              echo ""
+              echo "**Deploy not verified** — the health endpoint answered Cloudflare error 1027 (daily Worker allowance), so this run cannot confirm the served commit. The deploy itself succeeded."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$served" != "$GITHUB_SHA" ]; then
             echo "::error::the public worker is not serving this commit (serves '${served:-none}', built '$GITHUB_SHA'). The deploy step did not reach the Worker."
             exit 1
           fi
+
+      # The commit assertion above passed at 10:39Z on a Worker whose search returned an empty
+      # array for every query in both languages, and nothing in this pipeline noticed. A commit
+      # is the right question about the code and the wrong question about the database: on
+      # 2026-12-13 the route was repaired by a migration while the Worker stayed on the same
+      # commit, so /api/health was telling the truth and search was telling a different truth.
+      #
+      # So there are two checks here, not one. The commit answers "which code is serving"; the
+      # search answers "does the thing work". Neither substitutes for the other, and both are a
+      # single request.
+      - name: Post-deploy search answers
+        env:
+          SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # A word with a known non-empty result set in Arabic, chosen because it is an ordinary
+          # reader's word rather than a fixture. 2 bytes is the failure this exists for: the route
+          # answers 200 with an empty array when a branch throws or when a source times out.
+          fail=0
+          for query in "%D8%A7%D9%84%D8%B5%D8%A8%D8%B1" "%D8%A7%D9%84%D9%88%D8%B3%D9%88%D8%B3%D8%A9"; do
+            for attempt in 1 2 3 4 5; do
+              code=$(curl -sS -m 30 -o /tmp/search.json -w '%{http_code}'                 -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" \
+                "$SMOKE_BASE_URL/api/search?q=$query&lang=ar" || echo "000")
+              if [ "$code" = "429" ] || grep -q "1027" /tmp/search.json 2>/dev/null; then
+                echo "::warning::Search was not verified: Cloudflare answered with error 1027 (daily Worker allowance)."
+                exit 0
+              fi
+              rows=$(jq 'if type == "array" then length else -1 end' /tmp/search.json 2>/dev/null || echo -1)
+              if [ "$code" = "200" ] && [ "${rows:-0}" -gt 0 ]; then break; fi
+              sleep 5
+            done
+            bytes=$(wc -c < /tmp/search.json | tr -d ' ')
+            echo "search q=$query -> http $code, $bytes bytes, ${rows:-?} rows" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$code" != "200" ] || [ "${rows:-0}" -le 0 ]; then
+              echo "::error::search returned no results for q=$query (http $code, $bytes bytes). A route that answers 200 with an empty array is the failure this check exists for; see the 2026-12-13 incident."
+              fail=1
+            fi
+          done
+
+          # Which corpus answered the hadith half. The bundled snapshot labels its rows
+          # "hadith-<book name> — Open-Hadith-Data"; a row from the hadiths table carries the row's
+          # own uuid. On 2026-12-13 the site was quietly serving the 2,964-row snapshot while the
+          # table held 36,370 published hadiths, and every gate was green because nothing asked
+          # which one answered. This asks.
+          hadith_id=$(jq -r 'if type == "array" then ([.[] | select(.type == "hadith") | .id] | first // "") else "" end' /tmp/search.json 2>/dev/null || true)
+          echo "hadith result id: ${hadith_id:-<none>}" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$hadith_id" in
+            "")
+              echo "::warning::No hadith result in the search response, so the corpus could not be identified. This is a warning rather than a failure because a word can legitimately have none."
+              ;;
+            hadith-*)
+              echo "::error::the hadith results come from the bundled snapshot (id '${hadith_id}'), not from the hadiths table. The table holds the published corpus; the snapshot is a stale subset."
+              fail=1
+              ;;
+          esac
+          exit "$fail"
 
       # Startup CPU is what rejected the build on 2026-12-05 ("Script startup
       # exceeded CPU time limit"), and it is the one number that tells us how
@@ -639,6 +885,26 @@ jobs:
         if: always()
         run: |
           node scripts/worker-startup-report.mjs /tmp/wrangler-deploy.log >> "$GITHUB_STEP_SUMMARY"
+
+      # A six-hour edge TTL means a deploy can leave yesterday's HTML on the edge,
+      # so the cache is cleared on every deploy and the guard immediately below
+      # warms it again. Purge before the warm, never after: purging after the warm
+      # would hand visitors a cold Worker, which is the 1102 burst the guard exists
+      # to prevent.
+      - name: Purge the edge cache
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set, so the edge cache still holds the previous build"
+            exit 1
+          fi
+          curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}' | tee /tmp/purge.json | jq -e '.success == true' > /dev/null
 
       # Warm the cache and prove the deploy is healthy before anything else runs.
       # A cold Worker on the free plan (10ms CPU/request against a 16-19ms p50)
@@ -652,41 +918,55 @@ jobs:
           GUARD_BASE_URL: https://zikrmediaofficial.dpdns.org
         run: node scripts/postdeploy-guard.mjs "$GUARD_BASE_URL"
 
-      # The preview measures a branch; this measures what actually shipped, on the pages
-      # this commit touched, and rolls the deploy back when one of them regressed. It is the
-      # net for the case where preview and production disagree, which is the case that bit
-      # us on 2026-12-11.
-      # The build prerenders pages into incremental-cache entries, which only the
-      # Worker can read: every page view is then a billed invocation with no
-      # cf-cache-status. Writing the same html out at the route path lets the asset
-      # layer answer it without invoking the Worker. Reported, not asserted, because
-      # how many routes the build pre-populates is a property of the build.
-      - name: Put the prerendered pages on the asset layer
-        id: prerender-assets
+      # The reference the net compares against. It used to be the committed
+      # scripts/contrast-baseline.json, which nothing updates: it was measured on 2026-12-11 and
+      # every deploy since was judged against those numbers. The newest artifact is a measurement
+      # of a build that actually shipped, so it is the honest reference; the committed file stays
+      # as the fallback for the case where the artifact is missing or unreadable, because a net
+      # with no reference at all would have to either pass everything or fail everything.
+      - name: Newest contrast baseline
+        id: baseline
         if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -euo pipefail
-          node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender-assets.json
-          node -e '
-            const report = require("/tmp/prerender-assets.json");
-            const lines = [
-              "### Prerendered pages on the asset layer",
-              "",
-              `- page cache entries: ${report.pageEntries}`,
-              `- files written: ${report.filesWritten}`,
-              `- assets files: ${report.assetsFilesBefore} -> ${report.assetsFilesAfter}`,
-              `- failed: ${report.failed.length}`,
-            ];
-            for (const line of lines) console.log(line);
-            if (process.env.GITHUB_STEP_SUMMARY) require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
-            if (report.failed.length) console.log("::warning::some prerendered pages could not be written: " + report.failed.map((f) => f.routePath).join(", "));
-          '
+          set -uo pipefail
+          row=$(gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?name=contrast-baseline&per_page=1" \
+            --jq '.artifacts[0] | "\(.id) \(.created_at)"' 2>/dev/null || true)
+          id=${row%% *}
+          created=${row#* }
+          if [ -z "$id" ] || [ "$id" = "$row" ]; then
+            echo "::warning::No contrast-baseline artifact; the net falls back to the committed file, which is older than the site."
+            exit 0
+          fi
+          if gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/baseline.zip 2>/dev/null \
+            && unzip -o -q /tmp/baseline.zip -d /tmp/baseline 2>/dev/null \
+            && [ -s /tmp/baseline/contrast-baseline.json ]; then
+            echo "path=/tmp/baseline/contrast-baseline.json" >> "$GITHUB_OUTPUT"
+            echo "Baseline artifact $id, written $created."
+            # A reference old enough to be measured against a different site judges less than it
+            # appears to: a page whose element count has moved since comes back "unmeasured
+            # (reported, not passed)" rather than judged. A green net then means either the site
+            # was judged or nothing was, and the run looks identical. Say the age out loud.
+            hours=$(node -e 'const h = (Date.now() - Date.parse(process.argv[1])) / 3600000; console.log(Math.round(h * 10) / 10)' "$created")
+            if node -e 'process.exit(Number(process.argv[1]) > 20 ? 0 : 1)' "$hours"; then
+              echo "::warning::The contrast reference is ${hours}h old. Pages whose element counts moved since it was measured come back unmeasured rather than judged, so this net judges less than its page count suggests."
+            fi
+          else
+            echo "::warning::Baseline artifact $id could not be read; the net falls back to the committed file."
+            age=$(node -e 'const b = JSON.parse(require("node:fs").readFileSync("scripts/contrast-baseline.json", "utf8")); const h = (Date.now() - Date.parse(b.measuredAt)) / 3600000; console.log(Math.round(h * 10) / 10)' 2>/dev/null || echo "unknown")
+            echo "::warning::The committed reference was measured ${age}h ago. Pages whose element counts moved since then come back unmeasured rather than judged."
+          fi
 
       - name: Contrast sweep on the deployed commit
         id: contrast
         if: success()
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          # The sweep drives HeadlessChrome, and the zone's scripted-client rule blocks that shape
+          # on page paths. Without this the net is refused every page and reports success.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           set -euo pipefail
           pages=$(node scripts/touched-pages.mjs --base HEAD~1 || true)
@@ -755,7 +1035,47 @@ jobs:
           # regression fails this step and triggers the rollback below.
           SWEEP_REPORT_UNMEASURED=1 \
             SWEEP_UNMEASURED_OUT=/tmp/deployed-unmeasured.json \
+            SWEEP_BASELINE="${{ steps.baseline.outputs.path }}" \
             SWEEP_PREVIEW_JSON=/tmp/deployed-contrast.json node scripts/contrast-gate.mjs
+
+      # A net that read no page is not a net that found nothing. On 2026-12-14 the sweep above was
+      # refused on 16 of 16 pages by the zone's scripted-client rule and the run reported success,
+      # so a deploy shipped with its contrast unjudged. The token above is the cause fixed; this is
+      # the check that says so if it happens again. It fails the run and does not roll back: an
+      # unreadable site is not a regression, and rolling back would take a good deploy off
+      # production to punish a measurement problem.
+      - name: Assert the contrast net measured the site
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ ! -f /tmp/deployed-contrast.json ]; then
+            echo "No deployed sweep artifact; the step above already failed for that reason."
+            exit 0
+          fi
+          node -e '
+            const report = require("/tmp/deployed-contrast.json");
+            const pages = (report.pages ?? []).length;
+            const judged = (report.pages ?? []).filter((page) => !page.unmeasured).length;
+            console.log(`contrast net: ${judged} of ${pages} page(s) judged`);
+            if (pages > 0 && judged === 0) {
+              console.error("::error::The contrast net judged no page at all: every page was refused or unread. A deploy cannot be called contrast-clean on a sweep that measured nothing.");
+              process.exit(1);
+            }
+          '
+
+      # The gate fails with "6 of 2337 measured elements are below 4.5:1" and the six live only
+      # in /tmp on the runner, so naming them took a second sweep against production instead of
+      # reading the run that failed. A gate that says there is a problem and withholds the means
+      # to act on it is half a gate. The whole sweep goes up, elements and ratios and the
+      # sections that carried them, whatever the outcome.
+      - name: Keep the contrast measurement
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: deployed-contrast
+          path: /tmp/deployed-contrast.json
+          if-no-files-found: ignore
+          retention-days: 14
 
       # A deploy that cannot serve its own routes, or that regresses a page it touched, is
       # rolled back on the spot, without waiting for a human: the previous version is still in
@@ -796,6 +1116,14 @@ jobs:
         env:
           LOAD_CHECK_BASE_URL: https://zikrmediaofficial.dpdns.org
           LOAD_CHECK_PUBLIC_DOMAIN: https://zikrmediaofficial.dpdns.org
+          # The custom firewall ruleset blocks a browser-shaped scripted client on page
+          # paths by its user agent, and a headless Chrome is exactly that. Its first rule
+          # is a skip on this header, which the check has always known how to send and which
+          # the workflow has never given it: load-check.mjs reads ZIKR_CI_SMOKE_TOKEN and,
+          # when it is empty, sets no header at all. That is why every route answered
+          # "Attention Required! | Cloudflare" on 2026-12-13 while the Arabic page served
+          # fine to a browser.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           sleep 20
           # One tab, one load per route, in order. The zone rate-limits page traffic per IP
@@ -825,6 +1153,9 @@ jobs:
           SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
           SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          # Same reason as the load check: postdeploy-smoke.mjs sends this header when the
+          # variable is present, and the block rule matches the browser it drives.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: node scripts/postdeploy-smoke.mjs "$SMOKE_BASE_URL"
 
       # Records the real free-tier numbers on the release that just shipped, from
@@ -858,3 +1189,121 @@ jobs:
           path: .open-next
           retention-days: 7
           include-hidden-files: true
+
+  # The contrast baseline the deploy net compares against, captured from the build that just
+  # shipped.
+  #
+  # It used to come from a cron. On a repo where deploys land about a hundred times a day and a
+  # scheduled workflow can fire an hour and a half late or not at all (the 02:17 UTC run on
+  # 2026-12-13 never happened), a cron is not a mechanism: every deploy that day was judged
+  # against a reference from two days before. Hanging the capture off the deploy means it is
+  # measured against a build that shipped and it cannot be missed, because deploys are constant.
+  #
+  # Why twenty hours and not every deploy: a full sweep is 19 to 23 minutes (nightly runs #6 and
+  # #8) and the deploy job finishes in about 4, so capturing on all 19 successful deploys a day
+  # would be roughly six hours of runner time daily and most of those sweeps would be cancelled
+  # mid-run by the next deploy. Twenty hours spends one sweep a day, leaves four hours of slack
+  # before the next is due, and keeps the reference within a day of the site. Change the number
+  # with the sweep duration and the deploy rate in hand, not by taste.
+  baseline:
+    needs: [freshness, deploy]
+    if: needs.freshness.outputs.stale != 'true'
+    runs-on: ubuntu-latest
+    # One capture at a time. A manual dispatch of contrast-nightly.yml measures the same site, and
+    # two sweeps at once would both load the host and race to write the newest artifact.
+    concurrency:
+      group: contrast-baseline
+      cancel-in-progress: false
+    # 131 pages at the sweep's measured 15 to 18 seconds a page is 33 to 39 minutes, against 19 to
+    # 23 for the 78 pages the committed baseline named. The timeout is set from that, not from
+    # taste.
+    timeout-minutes: 60
+    # A capture that did not happen must be visible, but it must not fail anything that shipped.
+    # release-finalization.yml calls this workflow as a reusable workflow, so a red job here would
+    # fail the release finalization for a measurement that never gated the deploy in the first
+    # place. It stays red in the run, and the step below fails loudly when the sweep writes no
+    # file, so the failure is reported rather than swallowed; what it does not do is block.
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Is the baseline stale?
+        id: age
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MAX_AGE_HOURS: "20"
+        run: |
+          set -euo pipefail
+          row=$(gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?name=contrast-baseline&per_page=1" \
+            --jq '.artifacts[0] | "\(.id) \(.created_at)"' 2>/dev/null || true)
+          created=${row#* }
+          if [ -z "$row" ] || [ "$created" = "$row" ]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "No baseline artifact yet; capturing one."
+            exit 0
+          fi
+          hours=$(node -e 'const h = (Date.now() - Date.parse(process.argv[1])) / 3600000; console.log(Math.round(h * 10) / 10)' "$created")
+          echo "Newest baseline was written $created, ${hours}h ago."
+          if node -e 'process.exit(Number(process.argv[1]) > Number(process.argv[2]) ? 0 : 1)' "$hours" "$MAX_AGE_HOURS"; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The page list comes from the route inventory the build generates, not from the baseline
+      # this job is about to replace. Reading it from the baseline meant the set could only ever
+      # hold the pages that existed when that file was written, so a route added afterwards was
+      # invisible to the capture and therefore to the net, permanently.
+      - name: Page list
+        if: steps.age.outputs.stale == 'true'
+        run: |
+          set -euo pipefail
+          pages=$(node scripts/contrast-pages.mjs)
+          if [ -z "$pages" ]; then
+            echo "::error::The route inventory produced no pages, so no baseline was written."
+            exit 1
+          fi
+          echo "In scope: $(printf '%s' "$pages" | tr ',' '\n' | wc -l) pages"
+          echo "SWEEP_PAGES=$pages" >> "$GITHUB_ENV"
+
+      - name: Sweep the live site
+        if: steps.age.outputs.stale == 'true'
+        env:
+          SWEEP_BASE_URL: https://zikrmediaofficial.dpdns.org
+          SWEEP_JSON_OUT: /tmp/contrast-live.json
+          SWEEP_EMIT_ALL: "1"
+        run: |
+          set -uo pipefail
+          npx playwright install --with-deps chromium >/dev/null 2>&1 || true
+          # The sweep exits non-zero whenever a page carries a known below-floor element, which is
+          # the normal state of the backlog; the file it writes is what matters.
+          node scripts/contrast-sweep.mjs || true
+          if [ ! -s /tmp/contrast-live.json ]; then
+            echo "::error::The sweep produced no measurement, so no baseline was written."
+            exit 1
+          fi
+
+      - name: Write the baseline
+        if: steps.age.outputs.stale == 'true'
+        run: node scripts/write-contrast-baseline.mjs --sweep /tmp/contrast-live.json --out /tmp/contrast-baseline.json
+
+      - name: Upload the baseline
+        if: steps.age.outputs.stale == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: contrast-baseline
+          path: /tmp/contrast-baseline.json
+          retention-days: 14

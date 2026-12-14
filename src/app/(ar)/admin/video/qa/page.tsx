@@ -15,7 +15,7 @@ export default async function VideoFactoryQaPage() {
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/video" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مصنع الفيديو</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">VIDEO QUALITY GATE</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">VIDEO QUALITY GATE</p>
         <h1 className="text-3xl font-bold text-brand-gold">ضبط جودة الفيديو والصوت</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           كل طلب يمر بفحص مصدر، تطابق نص، وجود فيديو وصوت، دقة وترميز، مدة منطقية ومستوى صوت مقبول قبل اعتباره مكتملًا.
@@ -30,7 +30,7 @@ export default async function VideoFactoryQaPage() {
           ["الفشل الحالي", String(snapshot.queues.videoFailed), snapshot.queues.videoFailed ? "text-red-300" : "text-emerald-300"],
         ].map(([label, value, cls]) => (
           <div key={label} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
-            <p className="text-xs text-brand-cream/35">{label}</p>
+            <p className="text-xs text-ink-faint">{label}</p>
             <p className={`mt-2 text-sm font-bold ${cls}`} dir="ltr">{value}</p>
           </div>
         ))}
@@ -53,7 +53,7 @@ export default async function VideoFactoryQaPage() {
 
       <div className="flex flex-wrap gap-3">
         <Link href="/admin/video/requests" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/15">فتح طابور الفيديو</Link>
-        <Link href="/admin/video/voices" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/30 hover:text-brand-gold">فتح الأصوات</Link>
+        <Link href="/admin/video/studio?panel=voices" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/30 hover:text-brand-gold">فتح الأصوات</Link>
       </div>
     </Container>
   );

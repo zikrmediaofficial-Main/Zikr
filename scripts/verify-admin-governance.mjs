@@ -21,7 +21,9 @@ const sidebar = read("src/features/admin/components/admin-sidebar.tsx");
 const adminService = read("src/features/admin/services/admin.ts");
 const dashboard = read("src/features/admin/components/admin-platform-command-center.tsx");
 const moduleDirectory = read("src/features/admin/components/admin-module-directory.tsx");
-const analytics = read("src/app/(ar)/admin/analytics/page.tsx");
+// The hub page renders its tabs from section components; the platform tab owns the
+// data shaping that the analytics gates below look for.
+const analytics = read("src/app/(ar)/admin/analytics/sections/platform.tsx");
 const analyticsDashboard = read("src/app/(ar)/admin/analytics/analytics-dashboard.tsx");
 const securityService = read("src/features/admin/services/security.ts");
 const auditService = read("src/features/admin/services/audit.ts");
@@ -78,7 +80,7 @@ const moduleCatalog = read("src/features/admin/config/modules.ts");
 const moduleKeys = [...moduleCatalog.matchAll(/\{\s*key:\s*"([^"]+)"/g)].map((match) => match[1]);
 const catalog = moduleKeys.map((key) => ({ key }));
 if (catalog.map((module) => module.key).join("|") !== groups.map((group) => group.key).join("|")) {
-  failures.push("ADMIN_MODULES must mirror the ten canonical navigation keys and order");
+  failures.push("ADMIN_MODULES must mirror the seven canonical navigation keys and order");
 }
 for (const group of groups) {
   const catalogEntry = catalog.find((entry) => entry.key === group.key);
@@ -91,15 +93,15 @@ for (const group of groups) {
   }
 }
 const items = groups.flatMap((group) => group.items);
-if (groups.length !== 10) failures.push("expected exactly ten canonical admin navigation zones");
-for (const label of ["التشغيل والمراقبة", "إدارة المحتوى", "المصادر والمعرفة", "مصنع الفيديوهات", "الوسائط والذاكرة", "الوسائط والصوت", "عالم الأطفال", "النمو والتحليلات", "النظام والأمان", "النشر والتواصل الاجتماعي"]) {
+if (groups.length !== 7) failures.push("expected exactly seven canonical admin navigation zones");
+for (const label of ["اليوم", "المحتوى", "الإنتاج", "النشر والتحليلات", "عالم الأطفال", "التشغيل التقني", "النظام"]) {
   if (!groups.some((group) => group.label === label)) failures.push("missing canonical admin navigation zone: " + label);
 }
 const routeInventorySection = docs.split("## 1. جرد المسارات والصلاحيات")[1]?.split("## 2. نطاق الأدوار")[0] ?? "";
 const documentedGroups = [...routeInventorySection.matchAll(/^### (.+)$/gm)].map((match) => match[1].trim());
-const canonicalGroupLabels = ["التشغيل والمراقبة", "إدارة المحتوى", "المصادر والمعرفة", "مصنع الفيديوهات", "الوسائط والذاكرة", "الوسائط والصوت", "النشر والتواصل الاجتماعي", "عالم الأطفال", "النمو والتحليلات", "النظام والأمان"];
+const canonicalGroupLabels = ["اليوم", "المحتوى", "الإنتاج", "النشر والتحليلات", "عالم الأطفال", "التشغيل التقني", "النظام"];
 if (documentedGroups.join("|") !== canonicalGroupLabels.join("|")) {
-  failures.push("admin governance headings must match the ten canonical navigation zones in the same order");
+  failures.push("admin governance headings must match the seven canonical navigation zones in the same order");
 }
 if (!items.length) failures.push("no canonical navigation items were parsed");
 if (items.some((item) => !item.label.trim() || !item.permission.trim())) failures.push("navigation item has an empty label or permission");
@@ -120,22 +122,22 @@ for (const href of hrefs) {
     failures.push("duplicate admin navigation route: " + href);
   }
 }
-const socialGroup = groups.find((group) => group.key === "social-publishing");
-const mediaAudioGroup = groups.find((group) => group.key === "media-audio");
-const memoryGroup = groups.find((group) => group.key === "memory");
+const socialGroup = groups.find((group) => group.key === "publishing");
+const mediaAudioGroup = groups.find((group) => group.key === "production");
+const memoryGroup = groups.find((group) => group.key === "production");
 if (
   !socialGroup ||
   !socialGroup.items.some((item) => item.href === "/admin/social" && item.permission === "social.manage") ||
   !socialGroup.items.some((item) => item.href === "/admin/social/written-studio" && item.permission === "social.manage")
 ) {
-  failures.push("social center and written-content studio must both have a dedicated social.manage navigation group");
+  failures.push("social center and written-content studio must both sit in the publishing navigation group under social.manage");
 }
 if (
   mediaAudioGroup?.items.some((item) =>
     item.href === "/admin/social" || item.href === "/admin/social/written-studio"
   )
 ) {
-  failures.push("social publishing must not be nested under media/audio navigation");
+  failures.push("social publishing must not be nested under production navigation");
 }
 if (
   !docs.includes("`/admin/social/written-studio`") ||

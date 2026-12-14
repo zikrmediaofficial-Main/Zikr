@@ -1,3 +1,4 @@
+import { ARABIC_MARKS } from "@/lib/search/arabic-marks";
 export type CompanionSummary = {
   id: string;
   name_ar: string;
@@ -30,7 +31,7 @@ export function companionCategoryLabel(category: string | null, locale: 'ar' | '
 }
 
 function normalizedName(name: string) {
-  return name.trim().replace(/[\u064B-\u065F\u0670]/g, '').replace(/\s+/g, ' ');
+  return name.trim().replace(ARABIC_MARKS, '').replace(/\s+/g, ' ');
 }
 
 /**

@@ -107,7 +107,7 @@ export function KidsGameArt({ gameId }: { gameId: GameId }) {
             fontWeight="700"
             letterSpacing="2"
           >
-            {isEnglish ? "LOOK • SAY • MATCH" : "انظر • انطق • طابق"}
+            {isEnglish ? "LOOK • REMEMBER • FIND" : "انظر • احفظ • اعثر"}
           </text>
         </svg>
       );

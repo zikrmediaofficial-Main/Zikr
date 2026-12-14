@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
+import { rangeFigure } from "@/lib/i18n/bidi-figures";
 
 /**
  * Jump straight to a mushaf page by its number. The index lists surahs, so a
@@ -36,7 +37,7 @@ export function MushafJumpToPage({ totalPages }: { totalPages: number }) {
         pattern="[0-9]*"
         value={value}
         onChange={(event) => setValue(event.target.value.replace(/[^0-9]/g, ""))}
-        placeholder={`1 – ${totalPages}`}
+        placeholder={rangeFigure(1, totalPages, { numberLocale: isEnglish ? "en-US" : "ar-EG" })}
         className="min-h-9 w-full min-w-0 bg-transparent text-center text-sm tabular-nums text-[#12211c] outline-none placeholder:text-[#6d7b73]"
         aria-label={isEnglish ? `Mushaf page number, 1 to ${totalPages}` : `رقم صفحة المصحف من ١ إلى ${totalPages}`}
       />

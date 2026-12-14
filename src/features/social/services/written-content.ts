@@ -1,3 +1,5 @@
+
+import { stripArabicMarks } from '@/lib/search/arabic-marks';
 import { getManualReconciliationPlatforms, hasMalformedSocialPlatformResults, normalizeSocialPlatformResults } from "./platform-availability";
 import { isSocialPlatformDeletionCurrent } from "./social-deletion-visibility";
 
@@ -43,6 +45,58 @@ export type WrittenPostDraft = { eligible:boolean; title:string; hook:string; re
 // measured 6.93 characters per Arabic word in the published corpus, so the floor is stated in
 // characters and verified here rather than left to whatever the model produced.
 export const WRITTEN_ARTICLE_LIMITS = { minChars:4850, maxChars:7000 };
+export type PublishedWrittenArticle = { id: string; title: string; body: string };
+
+/**
+ * Two published articles on the same subject are duplicate content even when the words differ,
+ * so the topic check compares the opening of the candidate against the opening of every
+ * published article rather than the titles alone. Six-word shingles over the first paragraphs
+ * are cheap, language-agnostic for Arabic, and insensitive to reordering.
+ */
+export const WRITTEN_DUPLICATE_OPENING_CHARS = 1200;
+export const WRITTEN_DUPLICATE_OVERLAP = 0.6;
+
+function arabicWords(value: string): string[] {
+ return stripArabicMarks(value || "").match(/[\u0600-\u06FF0-9]+/g) ?? [];
+}
+
+function shingleSet(words: string[], size: number): Set<string> {
+ const out = new Set<string>();
+ for (let i = 0; i + size <= words.length; i += 1) out.add(words.slice(i, i + size).join(" "));
+ return out;
+}
+
+export function writtenTextOverlap(left: string, right: string, size = 6): number {
+ const a = shingleSet(arabicWords(left), size);
+ const b = shingleSet(arabicWords(right), size);
+ if (a.size === 0 || b.size === 0) return 0;
+ let shared = 0;
+ for (const shingle of a) if (b.has(shingle)) shared += 1;
+ return shared / Math.min(a.size, b.size);
+}
+
+function normalizedTitle(value: string): string {
+ return arabicWords(value).join(" ");
+}
+
+export function findPublishedWrittenOverlap(
+ source: { title: string; sourceText: string },
+ published: PublishedWrittenArticle[],
+): { id: string; title: string; overlap: number; reason: "same_title" | "overlapping_opening" } | null {
+ const candidateTitle = normalizedTitle(source.title);
+ const opening = (source.sourceText || "").slice(0, WRITTEN_DUPLICATE_OPENING_CHARS);
+ for (const article of published) {
+  if (candidateTitle && candidateTitle === normalizedTitle(article.title)) {
+   return { id: article.id, title: article.title, overlap: 1, reason: "same_title" };
+  }
+  const overlap = writtenTextOverlap(opening, (article.body || "").slice(0, WRITTEN_DUPLICATE_OPENING_CHARS));
+  if (overlap >= WRITTEN_DUPLICATE_OVERLAP) {
+   return { id: article.id, title: article.title, overlap, reason: "overlapping_opening" };
+  }
+ }
+ return null;
+}
+
 export function normalizeWrittenCategory(value:string):WrittenCategory { const v=value.trim().toLowerCase(); return (["auto","quran","hadith","dua","adhkar","story","prophets","companions","knowledge","kids"] as string[]).includes(v)?v as WrittenCategory:"auto"; }
 export function createWrittenAutomationKey(kind:string,id:string){return `written-v1:${kind}:${id}`;}
 export function chooseWrittenSourceKind(
@@ -357,6 +411,10 @@ export type CurrentKidsStory = {
  id: string;
  slug: string;
  title_ar: string;
+ // Optional: only the public kids feed selects them. Other callers build this shape from
+ // rows that do not carry the English columns, and the post simply falls back to Arabic.
+ title_en?: string | null;
+ content_en?: string | null;
  age_group: string | null;
  type: string;
  published: boolean | null;
@@ -372,6 +430,13 @@ export type PublicKidsWrittenPost = {
  ageGroup: string | null;
  publicPath: string;
  sourceTitle: string | null;
+ // The story this post was written from, in English. The post row itself is Arabic-only, so an
+ // English reader saw six Arabic cards on /en/kids while the stories behind them already had
+ // published English. These carry that English to the card; the post's own Arabic is untouched
+ // and is still what renders when there is no English to show.
+ sourceSlug: string | null;
+ sourceTitleEn: string | null;
+ sourceBodyEn: string | null;
  platforms: Array<"facebook" | "facebook_reels" | "youtube">;
 };
 
@@ -694,6 +759,9 @@ export function buildPublicKidsWrittenPost(
   ageGroup: typeof source.age_group === "string" && source.age_group.trim() ? source.age_group.trim() : null,
   publicPath,
   sourceTitle: sourceTitle || null,
+  sourceSlug: slug || null,
+  sourceTitleEn: typeof source.title_en === "string" && source.title_en.trim() ? source.title_en.trim() : null,
+  sourceBodyEn: typeof source.content_en === "string" && source.content_en.trim() ? source.content_en.trim() : null,
   platforms,
  };
 }

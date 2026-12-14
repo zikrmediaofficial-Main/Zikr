@@ -75,3 +75,52 @@ console.log("published-link-repair tests passed");
   assert.equal(rowNeedsReconcile("نص", null), true, "a row body with no live description is reconciled");
   assert.equal(rowNeedsReconcile("نص", "نص"), false, "an aligned row is left alone");
 }
+
+// A second bare link on the same origin is the repetition this rule removes,
+// whatever path it names. 29 videos on the channel ended with two different
+// paths on the same host, and the exact-match rule kept both.
+{
+  const twoPaths = [
+    "نص",
+    "",
+    "المصدر: https://zikrmediaofficial.vercel.app/quran/2/5",
+    "",
+    "https://zikrmediaofficial.vercel.app/quran/2/5",
+    "https://zikrmediaofficial.vercel.app/quran/2/6",
+  ].join("\n");
+  const fixed = repairPublishedDescription({ description: twoPaths, canonicalOrigin: origin });
+  assert.equal(fixed.duplicateLinksRemoved, 2, "both trailing bare links go: one repeats a path, one repeats the origin");
+  assert.equal(fixed.description, ["نص", "", "المصدر: " + origin + "/quran/2/5"].join("\n"));
+  assert.equal((fixed.description.match(new RegExp(origin, "gu")) ?? []).length, 1, "exactly one canonical link survives");
+}
+
+// A link on another origin is not a repeat and is kept.
+{
+  const mixed = ["نص", "https://zikrmediaofficial.vercel.app/quran/2/2", "https://quran.com/2/2"].join("\n");
+  const fixed = repairPublishedDescription({ description: mixed, canonicalOrigin: origin });
+  assert.equal(fixed.duplicateLinksRemoved, 0);
+  assert.ok(fixed.description.includes("https://quran.com/2/2"));
+  assert.ok(fixed.description.includes(origin + "/quran/2/2"));
+}
+
+// describeChange: the backfill may rewrite a link and drop a repeated one, and
+// nothing else. Anything else means the video is skipped and listed.
+{
+  const { describeChange } = await import("../../src/features/social/services/published-link-repair");
+  const before = ["نص عربي", "", "المصدر: https://zikrmediaofficial.vercel.app/quran/2/2", "", "https://zikrmediaofficial.vercel.app/quran/2/2"].join("\n");
+  const after = ["نص عربي", "", "المصدر: " + origin + "/quran/2/2"].join("\n");
+  const change = describeChange({ before, after, canonicalOrigin: origin });
+  assert.equal(change.linkOnly, true, "a host swap and a dropped repeat are a link-only change");
+  assert.deepEqual(change.unexplained, []);
+
+  const proseEdited = ["نص عربي", "", "المصدر: " + origin + "/quran/2/2"].join("\n");
+  const edited = describeChange({
+    before: ["نص عربي قديم", "", "المصدر: https://zikrmediaofficial.vercel.app/quran/2/2"].join("\n"),
+    after: proseEdited,
+    canonicalOrigin: origin,
+  });
+  assert.equal(edited.linkOnly, false, "a changed prose line is not a link repair");
+  assert.deepEqual(edited.unexplained, ["نص عربي قديم"]);
+}
+
+console.log("published-link-repair: links and nothing else");

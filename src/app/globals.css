@@ -25,8 +25,6 @@ body {
   font-family: var(--font-noto-arabic-loaded), var(--font-noto-sans-arabic-loaded), "Noto Naskh Arabic", "Noto Sans Arabic", Arial, Tahoma, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
-  overflow-y: visible;
 }
 
 /* Custom background pattern overlay */
@@ -208,6 +206,33 @@ h3 {
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(199, 168, 107, 0.4);
+}
+
+/* The studio's tab row scrolls sideways by design, so its scrollbar has to read as
+   a scrollbar. The global one is a black track with a gold thumb, which on the cream
+   admin card looked like a divider drawn too dark. Scoped, thin, in the brand palette,
+   and never hidden: a row that scrolls silently is a row nobody scrolls. */
+.studio-tab-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(199, 168, 107, 0.55) transparent;
+}
+
+.studio-tab-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.studio-tab-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-tab-scroll::-webkit-scrollbar-thumb {
+  background: rgba(199, 168, 107, 0.45);
+  border: 0;
+  border-radius: 999px;
+}
+
+.studio-tab-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(199, 168, 107, 0.7);
 }
 
 /* Selection styling */
@@ -435,13 +460,10 @@ html:not([data-locale]) footer {
 }
 
 footer {
-  min-height: 460px;
+  min-height: 480px;
 }
 
 @media (max-width: 639px) {
-  footer {
-    min-height: 680px;
-  }
 
   main > div:first-child > section:first-of-type
     div:has(> a[href="/auth/register"], > a[href="/profile"]) {
@@ -680,8 +702,22 @@ footer {
 
 #main-content .on-dark {
   --surface-ink: 246, 240, 229;
-  --surface-gold: 199, 168, 107;
+  /* Gold as type on a dark surface. The previous value, 199,168,107, measured 4.38:1
+     on the green and 4.4:1 on the dark panels: it passed the 3:1 large-text floor and
+     failed the 4.5:1 one that the 11px labels on those surfaces need. 222,198,148 is
+     5.97:1 on the green. One value, measured, for every dark surface. */
+  --surface-gold: 222, 198, 148;
   color: rgba(var(--surface-ink), 0.95);
+}
+
+/* A dark hero owns its foreground the same way .on-dark does. The detail hero is the
+   green band at the top of every detail page (hadith, prophet, story), and it was
+   inheriting gold-as-type from the light surface: rgb(116,85,26) on rgb(14,75,69) is
+   1.45:1, a page title that is invisible rather than dim. It declares its own now,
+   with the same measured gold, which also clears 4.5:1 for the 11px eyebrow. */
+#main-content header.hero-dark {
+  --surface-ink: 246, 240, 229;
+  --surface-gold: 222, 198, 148;
 }
 
 /* Body copy: cream-on-dark becomes ink-on-paper, keeping the same hierarchy. */
@@ -707,15 +743,26 @@ footer {
 }
 
 #main-content [class~="text-brand-cream/50"],
-#main-content [class~="text-brand-cream/45"] {
+#main-content [class~="text-brand-cream/45"],
+#main-content [class~="text-brand-cream/20"] {
   color: rgba(var(--surface-ink), 0.7) !important;
 }
 
+/* /20 was outside this remap, so on paper it kept the global #d8d2c4 rule and
+   measured 1.28:1: the "last refreshed" line at the foot of the admin dashboard
+   was invisible rather than faint. It joins the 70% tier because the 62% tier
+   measures 4.46:1 on paper, still under AA. */
+
+/* 66%, not 62%. This is the muted body tier: 4.46:1 on paper and 4.22:1 on the
+   admin's tinted card, both under the 4.5 floor, in 443 places of which 39 are
+   outside the admin. At 66% the same ink measures 5.05:1 on paper and 4.72:1 on
+   the card. Four points of opacity is not a visible change; it is the
+   difference between passing and not. */
 #main-content [class~="text-brand-cream/40"],
 #main-content [class~="text-brand-cream/35"],
 #main-content [class~="text-brand-cream/30"],
 #main-content [class~="text-brand-cream/25"] {
-  color: rgba(var(--surface-ink), 0.62) !important;
+  color: rgba(var(--surface-ink), 0.66) !important;
 }
 
 /* Gold: the decorative gold is too light for paper, so text uses deep gold. */
@@ -733,6 +780,10 @@ footer {
   color: rgb(var(--surface-gold));
 }
 
+#main-content [class~="text-brand-gold/35"],
+#main-content [class~="text-brand-gold/30"],
+#main-content [class~="text-brand-gold/25"],
+#main-content [class~="text-brand-gold/20"],
 #main-content [class~="text-brand-gold/90"],
 #main-content [class~="text-brand-gold/80"],
 #main-content [class~="text-brand-gold/75"],
@@ -745,7 +796,11 @@ footer {
 #main-content [class~="text-brand-gold/40"] {
   /* The lowest alpha that still measures 4.7:1 on the sunk card and 5.4:1 on
      white. At 0.86 the sunk card came to 4.22:1, and the home page link
-     «كيف تعمل ذِكر» measured 3.88:1 before this. */
+     «كيف تعمل ذِكر» measured 3.88:1 before this.
+     The /20 to /35 tiers were left out of this list, so on paper they kept the
+     global #e6d7b3 rule and measured 1.43:1 — the "اقرأ" badge and the section
+     route links on /admin/sections, 81 elements on that screen alone. They join
+     the same 0.9 alpha as the rest of the tier. */
   color: rgba(var(--surface-gold), 0.9) !important;
 }
 
@@ -835,6 +890,19 @@ footer {
   background-color: var(--paper-raised, #ffffff) !important;
   box-shadow: inset 0 0 0 1px var(--line, rgba(14, 75, 69, 0.14)),
     0 10px 24px -20px rgba(18, 33, 28, 0.3);
+}
+
+/* The paper remap stops at a declared dark surface.
+   The rule above turns a bordered bg-black/25 into a white card, which is right on paper and
+   wrong inside .on-dark: the /sections hero eyebrow is a bordered bg-black/25 pill on a dark
+   gradient, and the remap painted it white while .on-dark had already chosen the light gold
+   for its ink. Measured on a 390 render of the preview: rgb(222,198,148) on rgb(255,255,255)
+   is 1.67:1, a chip that is unreadable on the one page the surface contract was fixed for.
+   Inside a dark subtree the wash is the wash, and the ink the dark surface declared sits on it. */
+#main-content .on-dark [class~="bg-black/25"][class~="border"],
+#main-content .on-dark [class~="bg-black/30"][class~="border"] {
+  background-color: rgba(0, 0, 0, 0.25) !important;
+  box-shadow: none;
 }
 
 /* A card-sized wash is not a tint. In the old dark theme bg-black/40 was a panel;
@@ -1125,6 +1193,16 @@ footer {
   --kids-sun: #b07c1e;
 }
 
+/* The kids room repaints dark fills as paper (see the rules below), so a subtree that
+   declares .on-dark inside it is not dark: its ink and gold have to be the room's own, or a
+   repainted panel keeps light gold on a paper card. The contract is unchanged - the surface
+   that owns the text still declares the foreground; this is the room saying what its
+   surfaces are. */
+#main-content .kids-room .on-dark {
+  --surface-ink: 18, 33, 28;
+  --surface-gold: 110, 80, 25;
+}
+
 /* Page shells: the dark page background becomes warm paper. */
 #main-content .kids-room main[class*="bg-[#0"],
 #main-content .kids-room main[class*="bg-[#1"],
@@ -1159,6 +1237,52 @@ footer {
 #main-content .kids-room [class*="border-brand-cream/"],
 #main-content .kids-room [class*="border-white/"] {
   border-color: rgba(14, 75, 69, 0.14) !important;
+}
+
+/* The shared loading line (src/features/kids/components/kids-loading-line.tsx).
+   The room paints dark panels as paper but leaves the type alone, so a loading
+   line written for the dark theme lands cream-on-white: cream 246,240,229 at
+   70% over the room's paper #fbf7ef measures 1.04:1, and over the raised
+   #fffdf8 it measures 1.08:1. That is the near-invisible loading line. One
+   class with a measured value per surface, so a new loading line inherits a
+   colour that was measured instead of choosing its own alpha:
+   ink 18,33,28 at 0.82 = 8.94:1 on #fbf7ef, 9.24:1 on #fffdf8, 9.39:1 on
+   #ffffff; cream 246,240,229 at 0.9 = 10.41:1 on the game stage #0b302f,
+   11.40:1 on #102631, 12.73:1 on #071b24. */
+.kids-loading-line {
+  color: rgba(18, 33, 28, 0.82);
+}
+
+.kids-game-stage .kids-loading-line {
+  color: rgba(246, 240, 229, 0.9);
+}
+
+/* A badge over a thumbnail: the scrim is the whole point, and the surface contract is
+   what chooses the ink.
+   These pills sit on video artwork whose brightness we do not control, so the fill has to
+   guarantee a dark surface. The ink is not chosen here: the pill carries .on-dark, the class
+   that already tells the reading area "this subtree paints its own dark surface", and
+   text-brand-gold then resolves to the light gold rgb(199,168,107) through --surface-gold.
+   That is the whole defect this class fixes - the badges painted a dark scrim without
+   declaring one, so they kept the paper's deep gold rgb(116,85,26): 1.47:1 on the 75% scrim
+   over a white thumbnail, 2.98:1 on black. With the light gold the same scrim measures
+   4.56:1 over a pure white thumbnail, 7.17:1 over mid grey and 9.24:1 over black, and at 85%
+   the worst case is 6.66:1 - 4.56 clears the floor by 0.06, inside the 0.4 the sweep's two
+   instruments disagree by, and a badge that clears by a coin toss is not a badge that clears.
+   No component below needs to know any of this; it declares .on-dark once. */
+.media-badge-scrim {
+  background-color: rgba(0, 0, 0, 0.85);
+}
+
+/* The game tile's category chip. It sits on the game art under a white/90
+   pill, and it inherited the kids room's teal (#1f7a63) from text-brand-emerald.
+   Measured on the preview at 390 against the pills the sweep actually sampled:
+   4.29:1 on rgb(231,233,235), 4.32:1 on rgb(231,234,237), 4.35:1 on
+   rgb(234,234,239) - a real AA miss at 12px on a page children use, and the same
+   chip on /kids and /en/kids. This teal is 6.12:1, 6.17:1 and 6.21:1 on those
+   three surfaces, and 7.45:1 on the white card. */
+.kids-game-category-chip {
+  color: #17604e;
 }
 
 /* Accents: bright teal instead of the dark-theme mint, warm coral for play. */
@@ -1278,6 +1402,28 @@ footer {
   font-size: 14px !important;
 }
 
+/*
+ * Do not remove this block to "tidy" the CSS. It is load-bearing.
+ *
+ * The HUD tiles read as roughly 1.1:1 without it: the labels and figures inherit a pale ink
+ * that disappears on the tile ground. That is why the colours here are forced rather than
+ * inherited.
+ *
+ * It is also wider than its own comment claims. These are !important overrides on utility
+ * classes inside a scoped ancestor, so they reach every .kids-hud descendant, not only the
+ * tile the colour was chosen for: on /en/kids the four game category chips render
+ * #1f7a63 over bg-white/90 with backdrop-blur on top of artwork, and measure 4.29, 4.32, 4.35
+ * and 4.35:1 against a 4.5:1 floor for 12px bold text. The chips were fixed with an explicit
+ * ink of their own; the override stayed because the tiles still need it.
+ *
+ * scripts/tests/contrast-tokens.test.ts cannot see this: it checks token pairs, and an
+ * !important override on a utility class inside a scoped ancestor is a composition it does
+ * not model. A guard built for tokens passing is not evidence that a rendered element is
+ * legible.
+ *
+ * The way out is to give the HUD components explicit ink classes and then delete this block,
+ * as its own change with the tiles measured before and after. Not as a tidy-up.
+ */
 #main-content .kids-hud .kids-hud-label {
   color: #1c2f28 !important;
   font-size: 12px !important;
@@ -1313,6 +1459,17 @@ footer {
   color: #8a5a10 !important;
 }
 
+/* Alexandria Taxi's status line is a dark panel inside the kids theme, and the
+   theme's panel remap paints every bg-[#0...] fill paper-white (see the
+   .kids-room rules above). Measured with the gate's own pixel instrument on the
+   built page at 390 before this block: the text came out cream on white, 1.1:1.
+   This selector carries one more class than the remap, so it wins on
+   specificity rather than racing it with another !important. */
+#main-content .kids-room .taxi-status.on-dark {
+  background-color: #0b1f28 !important;
+  color: #f6f0e5 !important;
+}
+
 /* ─────────────────────────────────────────────────────────────────────────
    لوحة الإدارة — the control panel's surface contract.
 
@@ -1334,11 +1491,26 @@ footer {
    ───────────────────────────────────────────────────────────────────────── */
 
 .admin-surface {
+  /* Muted text on the admin's paper. The reading palette's --ink-faint measures 4.05:1 on
+     --paper-sunk cards, under the 4.5:1 floor; inside the admin it is darkened until it clears
+     the floor on both paper and sunk paper (5.0:1 and 4.6:1). The public site keeps its own. */
+  --ink-faint: #55635b;
   --admin-ok: #0b5f46;
   --admin-warn: #7a4e00;
   --admin-danger: #992222;
   --admin-info: #18547c;
   --admin-muted: #46564f;
+}
+
+/* A sideways-scrolling table that says so. The two local gradients scroll with the content and
+   cover the scroll shadow when that edge is reached; the two scroll gradients stay at the edges.
+   Only the side with more content shows a shadow, in either direction, with no JavaScript. */
+.admin-table-scroll {
+  background:
+    linear-gradient(to left, var(--paper-sunk, #f3ecdd) 40%, rgba(243, 236, 221, 0)) right center / 28px 100% no-repeat local,
+    linear-gradient(to right, var(--paper-sunk, #f3ecdd) 40%, rgba(243, 236, 221, 0)) left center / 28px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, rgba(18, 33, 28, 0.16), rgba(18, 33, 28, 0)) right center / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 0 50%, rgba(18, 33, 28, 0.16), rgba(18, 33, 28, 0)) left center / 14px 100% no-repeat scroll;
 }
 
 /* The sheet the cards sit on. #main-content turns the layout's dark green root

@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
+import { formatGameNumber, safeGameNumber } from "./game-number";
 import "./kids-game-motion.css";
 
 export type KidsWorldTheme =
@@ -38,14 +39,7 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
-function safeGameNumber(value: number) {
-  if (!Number.isFinite(value)) return 0;
-  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(value)));
-}
-
-export function formatGameNumber(value: number) {
-  return new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 0 }).format(safeGameNumber(value));
-}
+export { formatGameNumber, safeGameNumber };
 
 export function KidsGameStage({
   theme,
@@ -65,7 +59,7 @@ export function KidsGameStage({
       role="application"
       aria-label={ariaLabel}
       className={
-        "kids-game-stage relative isolate mx-auto min-h-[360px] w-full min-w-0 max-w-5xl overflow-hidden rounded-[1.25rem] border border-brand-gold/20 shadow-2xl sm:min-h-[460px] sm:rounded-[2rem] [&>*:not(.kids-game-world-layer)]:relative [&>*:not(.kids-game-world-layer)]:z-10 " +
+        "kids-game-stage relative isolate mx-auto min-h-[360px] w-full min-w-0 max-w-5xl overflow-clip rounded-[1.25rem] border border-brand-gold/20 shadow-2xl sm:min-h-[460px] sm:rounded-[2rem] [&>*:not(.kids-game-world-layer)]:relative [&>*:not(.kids-game-world-layer)]:z-10 " +
         className
       }
       style={{
@@ -136,12 +130,18 @@ export function KidsGameHeader({
   themeColor?: string;
   right?: ReactNode;
 }) {
+  const { isEnglish } = useLanguage();
   return (
     <header className="relative z-20 mb-4 flex flex-wrap items-start justify-between gap-4 p-5 pb-0 sm:p-6 sm:pb-0">
       <div className="min-w-0 max-w-3xl break-words">
-        <p className={"kids-stage-eyebrow text-[11px] font-black tracking-[0.22em] uppercase " + themeColor}>
-          {eyebrow}
-        </p>
+        {/* The eyebrow is a Latin brand strapline with no Arabic equivalent in the data, so the
+            Arabic page does not show it: an English line above an Arabic title is the same
+            defect as Arabic digits in an English counter, one step quieter. */}
+        {isEnglish && (
+          <p className={"kids-stage-eyebrow text-[11px] font-black tracking-[0.22em] uppercase " + themeColor}>
+            {eyebrow}
+          </p>
+        )}
         <h3 className="kids-stage-title mt-2 break-words text-2xl font-black leading-tight text-brand-cream sm:text-3xl lg:text-4xl">
           {title}
         </h3>
@@ -159,6 +159,8 @@ export function KidsGameHud({
 }: {
   items: Array<{ label: string; value: ReactNode; tone?: string }>;
 }) {
+  const { isEnglish } = useLanguage();
+  const locale = isEnglish ? "en" : "ar";
   return (
     <div className="kids-hud relative z-20 grid grid-cols-3 gap-2 px-3 sm:grid-cols-5 sm:px-6" aria-live="polite">
       {items.map(item => (
@@ -171,7 +173,7 @@ export function KidsGameHud({
             className={"mt-1 block truncate text-lg font-black tabular-nums " + (item.tone ?? "text-brand-cream")}
             title={typeof item.value === "number" ? String(safeGameNumber(item.value)) : undefined}
           >
-            {typeof item.value === "number" ? formatGameNumber(item.value) : item.value}
+            {typeof item.value === "number" ? formatGameNumber(item.value, locale) : item.value}
           </strong>
         </div>
       ))}
@@ -186,12 +188,16 @@ export function KidsProgress({
   value: number;
   label?: string;
 }) {
+  const { isEnglish } = useLanguage();
   const percent = Number.isFinite(value) ? clamp(Math.round(value), 0, 100) : 0;
   return (
     <div className="kids-progress rounded-2xl border border-white/10 bg-black/20 p-3">
       <div className="kids-hud-label flex items-center justify-between text-[11px] text-brand-cream/50">
         <span>{label}</span>
-        <strong className="text-brand-gold">{formatGameNumber(percent)}٪</strong>
+        <strong className="text-brand-gold">
+          {formatGameNumber(percent, isEnglish ? "en" : "ar")}
+          {isEnglish ? "%" : "٪"}
+        </strong>
       </div>
       <div className="kids-progress-track mt-2 h-2 overflow-hidden rounded-full bg-white/8">
         <div

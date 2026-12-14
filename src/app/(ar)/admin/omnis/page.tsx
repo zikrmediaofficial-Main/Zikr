@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
+import { formatAdminDateTime, formatAdminTime } from "@/features/admin/lib/format-date";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
@@ -59,16 +60,16 @@ export default async function AdminOmnisPage() {
         <p className="max-w-4xl text-sm leading-8 text-brand-cream/60">
           مركز القيادة وسجل التنفيذ الموحد. يوضح ما هو قائم بالفعل، وما هو متكامل جزئيًا، وما زال ضمن خطة البناء. لا تُعرض أي وحدة مخططة على أنها مكتملة.
         </p>
-        <p className="text-xs text-brand-cream/35" dir="ltr">Branch: main</p>
+        <p className="text-xs text-ink-faint" dir="ltr">Branch: main</p>
       </header>
 
       <section className="space-y-4 rounded-2xl border border-brand-gold/10 bg-black/15 p-5 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-brand-gold">الحالة التشغيلية الموحدة</h2>
-            <p className="mt-1 text-xs leading-6 text-brand-cream/45">فحوص مباشرة من Supabase وGitHub والطوابير وحالة Vercel المنشورة في Commit Status؛ كل نتيجة تعرض مصدرها ووقت فحصها.</p>
+            <p className="mt-1 text-xs leading-6 text-brand-cream/45">فحوص مباشرة من Supabase وGitHub والطوابير وحالة النشر على Cloudflare؛ كل نتيجة تعرض مصدرها وسبب تعذرها إن تعذرت.</p>
           </div>
-          <p className="text-[11px] text-brand-cream/30" dir="ltr">Last probe: {new Date(moduleStatusSnapshot.checkedAt).toLocaleString("en-GB")}</p>
+          <p className="text-[11px] text-ink-faint" dir="ltr">Last probe: {formatAdminDateTime(moduleStatusSnapshot.checkedAt, { locale: "en-GB" })}</p>
         </div>
         {!moduleStatusSnapshot.available ? (
           <div role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-brand-cream/60">
@@ -89,9 +90,9 @@ export default async function AdminOmnisPage() {
                 </div>
                 <p className="min-h-12 text-[11px] leading-5 text-brand-cream/50">{dependency.summary}</p>
                 <p className="break-words text-[10px] leading-4 text-brand-gold/55">{dependency.source ?? "المصدر غير متاح"}</p>
-                <div className="flex items-center justify-between gap-2 border-t border-brand-gold/10 pt-2 text-[10px] text-brand-cream/30">
+                <div className="flex items-center justify-between gap-2 border-t border-brand-gold/10 pt-2 text-[10px] text-ink-faint">
                   <span>{dependency.freshness === "fresh" ? "فحص حديث" : dependency.freshness === "stale" ? "الفحص قديم" : "لم يتم الفحص"}</span>
-                  <span dir="ltr">{dependency.checkedAt ? new Date(dependency.checkedAt).toLocaleTimeString("en-GB") : "—"}</span>
+                  <span dir="ltr">{dependency.checkedAt ? formatAdminTime(dependency.checkedAt, { locale: "en-GB" }) : "—"}</span>
                 </div>
               </article>
             ))}
@@ -129,11 +130,11 @@ export default async function AdminOmnisPage() {
                     </div>
                   </div>
                   <p className="text-xs leading-6 text-brand-cream/55">{incident.summary}</p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-brand-cream/35">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-ink-faint">
                     <span>المسؤول: {incident.owner}</span>
                     <span>الوحدات: {incident.affectedModules.map(getOmnisModuleLabel).join("، ")}</span>
                     <span>حداثة الفحص: {incident.freshness === "fresh" ? "حديث" : incident.freshness === "stale" ? "قديم" : "مفقود"}</span>
-                    {incident.checkedAt ? <span dir="ltr">{new Date(incident.checkedAt).toLocaleString("en-GB")}</span> : null}
+                    {incident.checkedAt ? <span dir="ltr">{formatAdminDateTime(incident.checkedAt, { locale: "en-GB" })}</span> : null}
                   </div>
                   {canManage && incident.lifecycleState !== "acknowledged" ? (
                     <form action={updateOmnisIncidentLifecycleAction} className="flex flex-wrap items-center gap-2 border-t border-brand-gold/10 pt-2">
@@ -150,7 +151,7 @@ export default async function AdminOmnisPage() {
           <section className="space-y-3 rounded-xl border border-brand-gold/10 bg-black/10 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-brand-gold">سجل دورة حياة الحوادث</h3>
-              <span className="text-[10px] text-brand-cream/35">سجل إدارة append-only</span>
+              <span className="text-[10px] text-ink-faint">سجل إدارة append-only</span>
             </div>
             {!moduleStatusSnapshot.incidentHistoryAvailable ? (
               <p role="alert" className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-6 text-brand-cream/60">{moduleStatusSnapshot.incidentHistoryError}</p>
@@ -173,7 +174,7 @@ export default async function AdminOmnisPage() {
                         <p className="text-xs font-semibold text-brand-cream/75">
                           {event.incidentKey} · {event.action === "acknowledged" ? "تم الإقرار والاستلام" : "تم الإغلاق بعد التعافي"}
                         </p>
-                        <p className="text-[10px] text-brand-cream/35" dir="ltr">{new Date(event.createdAt).toLocaleString("en-GB")}</p>
+                        <p className="text-[10px] text-ink-faint" dir="ltr">{formatAdminDateTime(event.createdAt, { locale: "en-GB" })}</p>
                         {event.note ? <p className="text-[11px] leading-5 text-brand-cream/45">{event.note}</p> : null}
                       </div>
                       {canManage && canResolve ? (
@@ -189,7 +190,7 @@ export default async function AdminOmnisPage() {
                 })}
               </div>
             )}
-            <p className="text-[10px] leading-5 text-brand-cream/30">لا يُغلق الحادث إلا بعد فحص حديث يؤكد سلامة كل الوحدات المرتبطة بالاعتماد. غياب الفحص أو قدمه لا يُعد تعافيًا.</p>
+            <p className="text-[10px] leading-5 text-ink-faint">لا يُغلق الحادث إلا بعد فحص حديث يؤكد سلامة كل الوحدات المرتبطة بالاعتماد. غياب الفحص أو قدمه لا يُعد تعافيًا.</p>
           </section>
         </div>
         <div className="space-y-3 rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
@@ -229,7 +230,7 @@ export default async function AdminOmnisPage() {
           ) : (
             <p className="text-xs text-brand-cream/40">لا تملك صلاحية system.manage لتشغيل الأوامر.</p>
           )}
-          <p className="text-[10px] leading-5 text-brand-cream/30">تغيير حالة العامل لا ينفذ نشرًا اجتماعيًا ولا يرسل أي Workflow مباشرة. عمليات النشر وترقية الإصدارات تظل خارج قائمة السماح حتى اكتمال بواباتها المستقلة.</p>
+          <p className="text-[10px] leading-5 text-ink-faint">تغيير حالة العامل لا ينفذ نشرًا اجتماعيًا ولا يرسل أي Workflow مباشرة. عمليات النشر وترقية الإصدارات تظل خارج قائمة السماح حتى اكتمال بواباتها المستقلة.</p>
         </div>
       </section>
 
@@ -237,22 +238,22 @@ export default async function AdminOmnisPage() {
         <article className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
           <p className="text-xs text-brand-cream/40">مراكز قائمة في النظام الحالي</p>
           <p className="mt-2 text-3xl font-bold text-emerald-200">{live}</p>
-          <p className="mt-1 text-xs text-brand-cream/35">من أصل {OMNIS_CENTERS.length} مركزًا معرفًا</p>
+          <p className="mt-1 text-xs text-ink-faint">من أصل {OMNIS_CENTERS.length} مركزًا معرفًا</p>
         </article>
         <article className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
           <p className="text-xs text-brand-cream/40">تكامل جزئي</p>
           <p className="mt-2 text-3xl font-bold text-sky-200">{partial}</p>
-          <p className="mt-1 text-xs text-brand-cream/35">تحتاج توحيدًا وتوسعة</p>
+          <p className="mt-1 text-xs text-ink-faint">تحتاج توحيدًا وتوسعة</p>
         </article>
         <article className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
           <p className="text-xs text-brand-cream/40">مراكز مخططة</p>
           <p className="mt-2 text-3xl font-bold text-amber-200">{planned}</p>
-          <p className="mt-1 text-xs text-brand-cream/35">لم تُبنَ بعد كوحدات مستقلة</p>
+          <p className="mt-1 text-xs text-ink-faint">لم تُبنَ بعد كوحدات مستقلة</p>
         </article>
         <article className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
           <p className="text-xs text-brand-cream/40">تقدم سجل التنفيذ</p>
           <p className="mt-2 text-3xl font-bold text-brand-gold">{snapshot.available ? `${completed}/${snapshot.items.length}` : "غير متاح"}</p>
-          <p className="mt-1 text-xs text-brand-cream/35">المكتمل يتطلب Commit واختبارات مسجلة</p>
+          <p className="mt-1 text-xs text-ink-faint">المكتمل يتطلب Commit واختبارات مسجلة</p>
         </article>
       </section>
 
@@ -262,7 +263,7 @@ export default async function AdminOmnisPage() {
             <h2 className="text-xl font-bold text-brand-gold">مراكز التحكم الثلاثون</h2>
             <p className="mt-1 text-xs leading-6 text-brand-cream/40">الروابط تفتح الصفحات الموجودة؛ أما المراكز المخططة فتظل معلّمة بوضوح حتى تنفيذها.</p>
           </div>
-          <p className="text-xs text-brand-cream/35">قائم: {live} · جزئي: {partial} · مخطط: {planned}</p>
+          <p className="text-xs text-ink-faint">قائم: {live} · جزئي: {partial} · مخطط: {planned}</p>
         </div>
         <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {OMNIS_CENTERS.map((center) => {
@@ -290,7 +291,7 @@ export default async function AdminOmnisPage() {
                 </div>
                 <p className="text-[11px] leading-5 text-brand-cream/45">{operational?.summary ?? "لا تتوفر قراءة تشغيلية لهذا المركز."}</p>
                 {operational?.checkedAt ? (
-                  <p className="text-[10px] text-brand-cream/25" dir="ltr">Last probe: {new Date(operational.checkedAt).toLocaleString("en-GB")}</p>
+                  <p className="text-[10px] text-brand-cream/25" dir="ltr">Last probe: {formatAdminDateTime(operational.checkedAt, { locale: "en-GB" })}</p>
                 ) : null}
                 {operationalDependencies.length ? (
                   <details className="pt-1">
@@ -317,7 +318,7 @@ export default async function AdminOmnisPage() {
                   فتح الوحدة <span aria-hidden="true">←</span>
                 </Link>
               ) : (
-                <span className="text-[11px] text-brand-cream/30">لا يوجد مسار تنفيذي بعد</span>
+                <span className="text-[11px] text-ink-faint">لا يوجد مسار تنفيذي بعد</span>
               )}
             </article>
             );
@@ -365,7 +366,7 @@ export default async function AdminOmnisPage() {
                         </div>
                         <p className="text-sm font-semibold text-brand-cream/85">{item.title}</p>
                         <p className="text-xs leading-6 text-brand-cream/45">{item.description}</p>
-                        {item.commit_sha ? <p className="text-[10px] text-brand-cream/30" dir="ltr">Commit: {item.commit_sha.slice(0, 12)}</p> : null}
+                        {item.commit_sha ? <p className="text-[10px] text-ink-faint" dir="ltr">Commit: {item.commit_sha.slice(0, 12)}</p> : null}
                         {item.tests_summary ? <p className="text-xs leading-6 text-emerald-100/65">{item.tests_summary}</p> : null}
                         {item.last_note ? <p className="text-xs leading-6 text-amber-100/65">ملاحظة: {item.last_note}</p> : null}
                       </div>
@@ -396,13 +397,13 @@ export default async function AdminOmnisPage() {
       <section className="rounded-2xl border border-brand-gold/10 bg-black/10 p-5">
         <h2 className="font-bold text-brand-gold">آخر أحداث التنفيذ</h2>
         {snapshot.events.length === 0 ? (
-          <p className="mt-2 text-xs text-brand-cream/35">{snapshot.available ? "لا توجد انتقالات حالة مسجلة بعد." : "السجل غير متاح."}</p>
+          <p className="mt-2 text-xs text-ink-faint">{snapshot.available ? "لا توجد انتقالات حالة مسجلة بعد." : "السجل غير متاح."}</p>
         ) : (
           <div className="mt-3 space-y-2">
             {snapshot.events.slice(0, 10).map((event) => (
               <div key={event.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-gold/10 py-2 text-xs">
                 <span className="text-brand-cream/70">{event.task_key} · {STATE_LABELS[event.next_state] ?? event.next_state}</span>
-                <span className="text-brand-cream/35">{new Date(event.created_at).toLocaleString("ar-EG")}</span>
+                <span className="text-ink-faint">{formatAdminDateTime(event.created_at, { locale: "ar-EG" })}</span>
               </div>
             ))}
           </div>

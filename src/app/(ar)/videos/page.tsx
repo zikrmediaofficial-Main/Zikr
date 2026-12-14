@@ -4,6 +4,8 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import type { Metadata } from "next";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
+import { hookFramePoster } from "@/features/videos/services/video-media-url";
+import { isYoutubeVideoUnavailable } from "@/features/videos/data/unavailable-youtube-ids";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -20,7 +22,9 @@ import { getSiteSetting } from "@/features/site-content/services/site-content";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();
   return pageMetadata({
-    title: t(locale, "videos.page.zikr-videos-social-channels"),
+    // Not the heading's string: the heading says "ZIKR Videos & Social Channels" and the
+    // title template appends "| ZIKR", which put the brand in the tab twice.
+    title: t(locale, "videos.page.meta-title"),
     description: t(locale, "videos.page.watch-zikr-videos-and-the-latest-videos-fr"),
     path: "/videos",
   });
@@ -131,14 +135,15 @@ export default async function VideosPage() {
                     </p>
                   </div>
                 </div>
-                {youtubeFeed.channel?.description ? (
+                {/* The channel's description is data, in the language the channel wrote it,
+                    and only the YouTube card can show one: Facebook's profile carries no
+                    description, so on the English page the row read as one card with a
+                    paragraph and three without, and the paragraph was Arabic. The Arabic
+                    page keeps it; the English page shows the same four cards. */}
+                {!isEnglish && youtubeFeed.channel?.description ? (
                   <div className="space-y-1">
-                    {/* The channel's own description is data and stays as published, in the
-                        language the channel wrote it. The label above it is ours, so it
-                        follows the page: an English reader should know what they are
-                        looking at rather than meet an unlabelled Arabic paragraph. */}
                     <p className="text-xs font-semibold text-brand-cream/45">
-                      {isEnglish ? "Channel description, as published" : "وصف القناة كما هو منشور"}
+                      وصف القناة كما هو منشور
                     </p>
                     <p className="line-clamp-3 text-sm leading-6 text-brand-cream/60">{youtubeFeed.channel.description}</p>
                   </div>
@@ -200,6 +205,20 @@ export default async function VideosPage() {
               </Card>
             ) : null}
           </div>
+          {youtubeFeed.channel?.description ? (
+            <Card className="space-y-1 p-5">
+              {/* The channel's own description is data and stays as published, in the
+                  language the channel wrote it. It sits outside the cards because only one
+                  of them can carry one: the YouTube Data API publishes a channel
+                  description and the Facebook public profile does not, so inside a card it
+                  made the two channels look like a filled card and an empty one. The label
+                  is ours, so it follows the page. */}
+              <p className="text-xs font-semibold text-brand-cream/45">
+                {isEnglish ? "YouTube channel description, as published" : "وصف قناة يوتيوب كما هو منشور"}
+              </p>
+              <p className="text-sm leading-6 text-brand-cream/60">{youtubeFeed.channel.description}</p>
+            </Card>
+          ) : null}
           {facebookPageUrl ? (
           <Card className="space-y-4 p-4">
             <h2 className="font-semibold text-brand-cream">{t(locale, "videos.page.latest-facebook-page-posts")}</h2>
@@ -265,13 +284,21 @@ export default async function VideosPage() {
 
         {videos.length ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {videos.map((video) => (
-              <Link href={"/videos/" + video.slug} key={video.id} className="block h-full">
+            {videos.map((video) => {
+              // A card for a deleted video is a tap that lands on a 404. It says so instead of
+              // offering a black thumbnail and a watch button, and it is not a link.
+              const removed = isYoutubeVideoUnavailable(video.youtubeId);
+              const card = (
                 <Card className="h-full overflow-hidden transition hover:border-brand-gold/40">
                   <div className="relative aspect-video bg-black/40">
-                    {video.thumbnailUrl ? (
+                    {removed ? (
+                      <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
+                        <span className="on-dark text-sm font-semibold text-brand-gold">{t(locale, "videos.page.no-longer-available-on-youtube")}</span>
+                        <span className="on-dark text-xs leading-5 text-brand-cream/60">{t(locale, "videos.page.this-video-was-removed-from-youtube")}</span>
+                      </div>
+                    ) : video.thumbnailUrl ? (
                       <Image
-                        src={video.thumbnailUrl}
+                        src={hookFramePoster(video.thumbnailUrl) ?? video.thumbnailUrl}
                         alt={video.title}
                         fill
                         unoptimized
@@ -281,7 +308,9 @@ export default async function VideosPage() {
                     ) : (
                       <div className="flex h-full items-center justify-center text-4xl text-brand-gold/40">▶</div>
                     )}
-                    <span className="absolute bottom-3 left-3 rounded-full bg-black/75 px-3 py-1 text-xs text-brand-gold">{t(locale, "videos.page.on-zikr")}</span>
+                    {removed ? null : (
+                      <span className="on-dark media-badge-scrim absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs text-brand-gold">{t(locale, "videos.page.on-zikr")}</span>
+                    )}
                   </div>
                   <div className="space-y-2 p-4">
                     <h2 className="line-clamp-2 font-semibold text-brand-cream">{video.title}</h2>
@@ -290,11 +319,16 @@ export default async function VideosPage() {
                       <span>{formatDate(video.createdAt)}</span>
                       {video.duration ? <span>{Math.floor(video.duration / 60)}:{String(video.duration % 60).padStart(2, "0")}</span> : null}
                     </div>
-                    <Button variant="ghost" size="sm" className="px-0 text-brand-gold">{t(locale, "videos.page.watch-video")}</Button>
+                    {removed ? null : <Button variant="ghost" size="sm" className="px-0 text-brand-gold">{t(locale, "videos.page.watch-video")}</Button>}
                   </div>
                 </Card>
-              </Link>
-            ))}
+              );
+              return removed ? (
+                <div key={video.id} className="block h-full">{card}</div>
+              ) : (
+                <Link href={"/videos/" + video.slug} key={video.id} className="block h-full">{card}</Link>
+              );
+            })}
           </div>
         ) : (
           <Card className="space-y-4 p-8 text-center">

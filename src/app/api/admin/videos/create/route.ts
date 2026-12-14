@@ -28,6 +28,8 @@ import { resolvePromotionalVideoScheduledAt, resolvePromotionalVideoConcept, DEF
 import { getServerEnv } from "@/lib/env";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
 
+export const dynamic = "force-dynamic";
+
 const VALID_CATEGORIES = [
   "quran",
   "hadith",

@@ -41,7 +41,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       icon: group.icon,
       items: group.items
         .filter((item) => hasAdminPermission(role, item.permission as AdminPermission))
-        .map(({ href, label, icon }) => ({ href, label, icon })),
+        .map(({ href, label, icon, caption }) => ({ href, label, icon, ...(caption ? { caption } : {}) })),
     }))
     .filter((group) => group.items.length > 0);
 
@@ -50,7 +50,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminPageViewTracker />
       <AdminSidebar groups={visibleGroups} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-20 border-b border-brand-gold/10 px-4 py-3">
+        {/* Not sticky, deliberately. This bar carried `sticky top-0 z-20` while body
+            was a scroll container, so it never stuck; when body stopped being one the
+            navbar above it began to work, and two elements at top-0 with the navbar at
+            z-40 put this bar's top 65px behind it. Restoring the behaviour it has always
+            had is the least-change fix. Making the admin bar stack under the navbar is a
+            design decision for the admin rebuild, with a frame, not a side effect of a
+            CSS fix. */}
+        <div className="border-b border-brand-gold/10 px-4 py-3">
           {/* Same rule as the public header: keep the blur off the sticky container so fixed
               overlays inside it (the admin quick search) cover the viewport, not the header strip. */}
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-brand-emeraldDeep/95 backdrop-blur-md" />

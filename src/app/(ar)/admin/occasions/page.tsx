@@ -1,4 +1,5 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { AdminTable } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { readAdminRows } from "@/features/admin/services/safe-read";
 import { createOccasionAction, toggleOccasionPublishedAction } from "./actions";
@@ -143,67 +144,68 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
           <p className="mt-3 text-sm text-brand-cream/50">لا توجد مناسبات بعد.</p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-right text-sm">
-              <thead className="text-xs text-brand-cream/50">
-                <tr>
-                  <th className="px-3 py-2">المناسبة</th>
-                  <th className="px-3 py-2">التاريخ</th>
-                  <th className="px-3 py-2">الحالة</th>
-                  <th className="px-3 py-2">التذكيرات</th>
-                  <th className="px-3 py-2">إجراء</th>
-                </tr>
-              </thead>
-              <tbody className="text-brand-cream/80">
-                {rows.map((row) => (
-                  <tr key={row.id} className="border-t border-brand-gold/10">
-                    <td className="px-3 py-2">
-                      <span className="font-bold">{row.title_ar}</span>
-                      <span className="ms-2 text-[11px] text-brand-cream/40">{row.slug}</span>
-                    </td>
-                    <td className="px-3 py-2 text-xs text-brand-cream/60">{dateLabel(row)}</td>
-                    <td className="px-3 py-2">{row.is_published ? "منشورة" : "مسودة"}</td>
-                    <td className="px-3 py-2 text-xs text-brand-cream/70">
-                      {(row.occasion_reminders ?? []).length === 0 ? (
-                        <span className="text-brand-cream/40">لا يوجد</span>
-                      ) : (
-                        <ul className="space-y-1">
-                          {(row.occasion_reminders ?? [])
-                            .slice()
-                            .sort((left, right) => right.days_before - left.days_before)
-                            .map((reminder) => (
-                              <li key={reminder.id} className="flex items-center gap-2">
-                                <span>
-                                  قبل {reminder.days_before} يوم · {reminder.title_ar}
-                                </span>
-                                {canPublish ? (
-                                  <form action={toggleOccasionReminderAction}>
-                                    <input type="hidden" name="id" value={reminder.id} />
-                                    <input type="hidden" name="is_enabled" value={reminder.is_enabled ? "false" : "true"} />
-                                    <button type="submit" className="rounded-full border border-brand-gold/30 px-2 py-0.5 text-[11px] text-brand-gold hover:bg-brand-gold/10">
-                                      {reminder.is_enabled ? "إيقاف" : "تفعيل"}
-                                    </button>
-                                  </form>
-                                ) : (
-                                  <span className="text-[11px] text-brand-cream/40">{reminder.is_enabled ? "مفعّل" : "موقوف"}</span>
-                                )}
-                              </li>
-                            ))}
-                        </ul>
-                      )}
-                    </td>
-                    <td className="px-3 py-2">
-                      <form action={toggleOccasionPublishedAction}>
-                        <input type="hidden" name="id" value={row.id} />
-                        <input type="hidden" name="is_published" value={row.is_published ? "false" : "true"} />
-                        <button type="submit" className="rounded-full border border-brand-gold/30 px-3 py-1 text-xs text-brand-gold hover:bg-brand-gold/10">
-                          {row.is_published ? "إلغاء النشر" : "نشر"}
-                        </button>
-                      </form>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <AdminTable
+              caption="المناسبات"
+              rows={rows}
+              getRowKey={(row) => row.id}
+              columns={[
+                {
+                  key: "title",
+                  header: "المناسبة",
+                  render: (row) => (
+                    <>
+                      <span className="font-bold text-ink">{row.title_ar}</span>
+                      <span className="ms-2 text-[11px] text-ink-faint">{row.slug}</span>
+                    </>
+                  ),
+                },
+                { key: "date", header: "التاريخ", render: (row) => <span className="text-xs text-ink-soft">{dateLabel(row)}</span> },
+                { key: "state", header: "الحالة", render: (row) => <span className="text-ink-soft">{row.is_published ? "منشورة" : "مسودة"}</span> },
+                {
+                  key: "reminders",
+                  header: "التذكيرات",
+                  render: (row) =>
+                    (row.occasion_reminders ?? []).length === 0 ? (
+                      <span className="text-xs text-ink-faint">لا يوجد</span>
+                    ) : (
+                      <ul className="space-y-1 text-xs text-ink-soft">
+                        {(row.occasion_reminders ?? [])
+                          .slice()
+                          .sort((left, right) => right.days_before - left.days_before)
+                          .map((reminder) => (
+                            <li key={reminder.id} className="flex items-center gap-2">
+                              <span>قبل {reminder.days_before} يوم · {reminder.title_ar}</span>
+                              {canPublish ? (
+                                <form action={toggleOccasionReminderAction}>
+                                  <input type="hidden" name="id" value={reminder.id} />
+                                  <input type="hidden" name="is_enabled" value={reminder.is_enabled ? "false" : "true"} />
+                                  <button type="submit" className="rounded-full border border-brand-gold/30 px-2 py-0.5 text-[11px] text-brand-gold hover:bg-brand-gold/10">
+                                    {reminder.is_enabled ? "إيقاف" : "تفعيل"}
+                                  </button>
+                                </form>
+                              ) : (
+                                <span className="text-[11px] text-ink-faint">{reminder.is_enabled ? "مفعّل" : "موقوف"}</span>
+                              )}
+                            </li>
+                          ))}
+                      </ul>
+                    ),
+                },
+                {
+                  key: "action",
+                  header: "إجراء",
+                  render: (row) => (
+                    <form action={toggleOccasionPublishedAction}>
+                      <input type="hidden" name="id" value={row.id} />
+                      <input type="hidden" name="is_published" value={row.is_published ? "false" : "true"} />
+                      <button type="submit" className="rounded-full border border-brand-gold/30 px-3 py-1 text-xs text-brand-gold hover:bg-brand-gold/10">
+                        {row.is_published ? "إلغاء النشر" : "نشر"}
+                      </button>
+                    </form>
+                  ),
+                },
+              ]}
+            />
           </div>
         )}
       </section>

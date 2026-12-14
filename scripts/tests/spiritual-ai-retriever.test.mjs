@@ -102,24 +102,11 @@ assert.ok(
   "the verse is read by its own numbers, not by a text search that could return another verse",
 );
 
-// 2. «الدليل» follows the answer's own order, and shows nothing the answer did not use.
+// The live Phase 1 action uses exact, reviewed records, not assembled model citations.
 const spiritualActions = readFileSync("src/app/(ar)/spiritual-ai/actions.ts", "utf8");
-assert.ok(
-  spiritualActions.includes("return ranked.sort((a, b) => a.at - b.at).map(entry => entry.item);"),
-  "«الدليل» follows the order the answer names its evidence in, not the retrieval score",
-);
-assert.ok(
-  spiritualActions.includes("at: Number.MAX_SAFE_INTEGER"),
-  "the site method note is listed last: it is a statement of policy, not the first piece of evidence",
-);
-assert.ok(
-  spiritualActions.includes("if (!text) return [];"),
-  "a refusal shows no evidence, because nothing the answer did not use may sit under it",
-);
-assert.ok(
-  spiritualActions.includes("retrieved.filter(verse => !named.has(verse.reference))].slice(0, 3)"),
-  "the verse cards are the resolved verses plus the retrieved ones, without duplicates, capped at three",
-);
+assert.ok(spiritualActions.includes("citations: [result.card]"));
+assert.ok(spiritualActions.includes("result.status !== 'found'"));
+assert.doesNotMatch(spiritualActions, /generateGeminiText|resolveVersesIn/);
 
 // 3. بدر, أحد and عثمان name a subject, so they are never treated as topic vocabulary.
 const genericTokens = retriever.match(/const GENERIC_TOPIC_TOKENS = new Set\(\[([\s\S]*?)\]\);/)?.[1] ?? "";

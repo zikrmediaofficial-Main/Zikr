@@ -1,14 +1,17 @@
 'use client';
 
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { LaylReplyContext } from '@/features/spiritual-ai/private-items/reply-context';
+import { LaylPrivatePanel } from '@/features/spiritual-ai/private-items/panel';
+import Image from 'next/image';
 import { Container } from '@/components/ui/container';
 import { Button } from '@/components/ui/button';
+import { OutsideReferenceCard } from '@/features/spiritual-ai/outside-reference-card';
 import { useLanguage } from '@/components/layout/language-provider';
 import { companionCopy } from '@/features/spiritual-ai/copy';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { recordAnswerRatingAction, sendChatMessage, type ChatResult } from './actions';
 import {
-  contextForPrompt,
   describeCompanionContext,
   readCompanionContext,
   type CompanionContext,
@@ -67,6 +70,8 @@ export default function SpiritualAIPage() {
   const countLabel = (value: number) => (locale === 'en' ? String(value) : toArabicDigits(value));
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
   const [speakingIndex, setSpeakingIndex] = useState<number | null>(null);
   const [savedChats, setSavedChats] = useState<SavedChat[]>([]);
   const [savedOpen, setSavedOpen] = useState(false);
@@ -79,13 +84,11 @@ export default function SpiritualAIPage() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // What the device already knows about the reader's day: next prayer, today's
-  // wird, adhkar finished, lessons done. Read once on mount, sent as data.
+  // wird, adhkar finished, lessons done. Read once on mount for local display only.
   const [deviceContext, setDeviceContext] = useState<CompanionContext>({});
-  const deviceContextRef = useRef<CompanionContext>({});
   const listenAndReadRef = useRef(false);
   useEffect(() => {
     const context = readCompanionContext();
-    deviceContextRef.current = context;
     setDeviceContext(context);
     setAnswerLog(readAnswerLog());
   }, []);
@@ -120,6 +123,10 @@ export default function SpiritualAIPage() {
   const visibleLog = logUnhelpfulOnly ? answerLog.filter((entry) => entry.rating === 'not-useful') : answerLog;
 
   useEffect(() => {
+    // The empty state is the arrival screen: scrolling to the bottom of it on mount
+    // would carry the reader past the companion and the intro before they asked
+    // anything. Only follow the conversation once there is one.
+    if (messages.length === 0 && !isPending) return;
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, isPending]);
 
@@ -221,9 +228,9 @@ export default function SpiritualAIPage() {
     const text = [msg.content, verses, step].filter(Boolean).join(' ');
     if (!text) return;
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'ar-SA';
-    const arabicVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('ar'));
-    if (arabicVoice) utterance.voice = arabicVoice;
+    utterance.lang = locale === 'en' ? 'en-US' : 'ar-SA';
+    const voice = window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(locale));
+    if (voice) utterance.voice = voice;
     utterance.rate = 0.95;
     utterance.onend = () => setSpeakingIndex(null);
     utterance.onerror = () => setSpeakingIndex(null);
@@ -241,23 +248,20 @@ export default function SpiritualAIPage() {
 
   const handleSend = (text?: string) => {
     const value = (text ?? input).trim();
-    if (!value || isPending) return;
+    if (!ready || !value || isPending) return;
     setInput('');
 
     const userMsg: Message = { role: 'user', content: value };
     setMessages((prev) => [...prev, userMsg]);
 
     startTransition(async () => {
-      const history = [...messages, userMsg]
-        .slice(-10)
-        .map((m) => ({ role: m.role, content: m.content }));
       try {
-        const result = await sendChatMessage(value, history, contextForPrompt(deviceContextRef.current));
+        const result = await sendChatMessage(value, locale);
         const nextLog = logAnswer({
           question: value,
           type: result.type,
           summary: result.layers?.summary ?? result.message.split('\n')[0],
-          sources: (result.citations ?? []).map((citation) => citation.reference),
+          sources: result.outsideReference ? [result.outsideReference.url] : (result.citations ?? []).map((citation) => citation.reference),
           confidence: result.confidence,
           modelError: result.modelError,
         });
@@ -301,9 +305,19 @@ export default function SpiritualAIPage() {
       {/* ── Header ── */}
       <div className="border-b border-brand-gold/20 bg-black/40 backdrop-blur-sm sticky top-0 z-10">
         <Container className="py-4 flex items-center gap-4">
-          <div className="w-10 h-10 rounded-full bg-brand-gold/20 border border-brand-gold/40 flex items-center justify-center text-brand-gold font-bold text-lg select-none">
-            {copy.avatarLetter}
-          </div>
+          {/* He is the counterpart, so he is present at the head of the conversation
+              rather than drawn above it: avatar scale, on the same cream disc the
+              section bands use, and the same likeness as everywhere else. */}
+          <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-[#FBF7EF] ring-2 ring-brand-gold/40">
+            <Image
+              src="/video/shows/layl/avatar-512.png"
+              alt={locale === 'en' ? 'Layl, the companion' : 'ليل، الرفيق الروحي'}
+              width={512}
+              height={512}
+              sizes="44px"
+              className="h-full w-full object-cover object-bottom"
+            />
+          </span>
           <div>
             <h1 className="text-lg font-bold text-brand-gold">{copy.title}</h1>
             <p className="text-xs text-brand-cream/50">{copy.subtitle}</p>
@@ -434,16 +448,41 @@ export default function SpiritualAIPage() {
             </div>
           )}
 
+          <LaylReplyContext locale={locale} />
+          <LaylPrivatePanel locale={locale} />
+
           {/* Empty state */}
           {messages.length === 0 && (
-            <div className="space-y-8">
-              <p className="text-center text-brand-cream/60 leading-8 pt-6 max-w-lg mx-auto">
-                {copy.intro}
-              </p>
+            <div className="space-y-6">
+              {/* He stands at the head of the empty state, where the conversation starts:
+                  figure only, no disc and no link, because this page is the destination.
+                  The export is 320x944 of figure inside a 1024 square with 40px of clear
+                  canvas above and below, so the box takes the figure's own aspect ratio and
+                  object-cover crops the clear sides instead of letting him float in a void.
+                  On a phone he sits beside the intro rather than above it: the empty state's
+                  job is to invite the first question, and the ways to ask cannot start below
+                  the fold. */}
+              <div className="flex items-center gap-4 sm:block">
+                <div className="mx-auto h-[240px] w-[81px] shrink-0 overflow-hidden pb-3 sm:h-[260px] sm:w-[88px]">
+                  <Image
+                    src="/video/shows/layl/layl-companion-full-1024.png"
+                    alt={locale === 'en' ? 'Layl, the companion' : 'ليل، الرفيق الروحي'}
+                    width={1024}
+                    height={1024}
+                    sizes="(min-width: 640px) 260px, 228px"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <p className="text-center text-brand-cream/60 leading-8 sm:mt-2 sm:max-w-lg sm:mx-auto">
+                  {copy.intro}
+                </p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {copy.chips.map((p) => (
                   <button
                     key={p}
+                    type="button"
+                    disabled={!ready || isPending}
                     onClick={() => handleSend(p)}
                     className="text-right p-4 rounded-xl border border-brand-gold/20 bg-white/[0.03] hover:border-brand-gold/50 hover:bg-brand-gold/5 transition-all text-brand-cream/75 hover:text-brand-cream text-sm leading-7"
                   >
@@ -461,6 +500,11 @@ export default function SpiritualAIPage() {
                 /* User bubble */
                 <div className="max-w-[80%] bg-brand-gold/15 border border-brand-gold/25 rounded-2xl rounded-tr-sm px-5 py-3">
                   <p className="text-brand-cream leading-7">{msg.content}</p>
+                </div>
+              ) : msg.result?.outsideReference ? (
+                <div className="w-full max-w-[88%] space-y-2">
+                  <OutsideReferenceCard locale={locale} record={msg.result.outsideReference} />
+                  <p className="text-xs leading-6 text-brand-cream/75">{msg.result.scholarNotice}</p>
                 </div>
               ) : (
                 /* Assistant bubble */
@@ -539,16 +583,19 @@ export default function SpiritualAIPage() {
                           </span>
                         )}
                       </div>
+                      {msg.result?.provenance && (
+                        <p className="text-[11px] leading-6 text-brand-cream/45">{msg.result.provenance}</p>
+                      )}
                       {msg.result?.citations && msg.result.citations.length > 0 && (
                         <ul className="space-y-2">
                           {msg.result.citations.map((citation, ci) => (
                             <li key={`${citation.reference}-${ci}`} className="text-xs leading-6 text-brand-cream/55">
                               <span className="text-brand-gold/80">{citation.label}</span> — {citation.url ? (
-                                <a href={citation.url} className="text-brand-cream/75 underline decoration-brand-gold/30 underline-offset-2 hover:text-brand-gold">
+                                <Link href={citation.url} className="text-brand-cream/75 underline decoration-brand-gold/30 underline-offset-2 hover:text-brand-gold">
                                   {citation.reference}
-                                </a>
+                                </Link>
                               ) : citation.reference}
-                              <span className="block text-brand-cream/35 line-clamp-2">{citation.source}</span>
+                              <span className="block text-brand-cream/75" lang={citation.language} dir="auto">{citation.source}</span>
                               <span className="block text-[10px] text-brand-cream/25">
                                 {citation.authority === 'primary' ? copy.authorityPrimary : citation.authority === 'site' ? copy.authoritySite : copy.authorityFallback}
                               </span>
@@ -626,7 +673,7 @@ export default function SpiritualAIPage() {
                                 answerType: entry?.type ?? msg.result?.type ?? 'general',
                                 references: entry?.sources ?? [],
                                 rating: option.value,
-                              });
+                              }).catch(() => { /* The local rating is already saved. */ });
                             }}
                             aria-pressed={chosen}
                             className={`rounded-full border px-3 py-1 text-sm transition ${
@@ -766,13 +813,13 @@ export default function SpiritualAIPage() {
               onKeyDown={handleKeyDown}
               placeholder={copy.composerPlaceholder}
               rows={1}
-              disabled={isPending}
+              disabled={!ready || isPending}
               aria-label={copy.composerAria}
               className="flex-1 resize-none rounded-xl border border-brand-gold/25 bg-white/5 px-4 py-3 text-brand-cream placeholder:text-brand-cream/30 focus:outline-none focus:border-brand-gold/60 leading-7 max-h-36 overflow-y-auto"
             />
             <Button
               onClick={() => handleSend()}
-              disabled={!input.trim() || isPending}
+              disabled={!ready || !input.trim() || isPending}
               className="shrink-0"
               aria-label={copy.sendAria}
             >

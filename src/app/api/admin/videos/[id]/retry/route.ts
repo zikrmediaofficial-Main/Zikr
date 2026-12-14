@@ -7,6 +7,8 @@ import { runPostCommitAudit } from '@/features/admin/services/post-commit-audit'
 import { supabaseServerAdminRequest } from '@/lib/supabase/server';
 import { updateVideoRequestStatus } from '@/features/videos/services/video-automation';
 
+export const dynamic = "force-dynamic";
+
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }

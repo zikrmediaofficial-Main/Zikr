@@ -1,3 +1,5 @@
+import { deploymentEnvironment } from "@/lib/deployment-environment";
+
 /**
  * OMNIS P12-01: attribute rules on top of role permissions (ABAC by environment and scope).
  * Optional JSON in ADMIN_ABAC_POLICY, for example:
@@ -29,7 +31,11 @@ export function parseAbacPolicy(raw: string | undefined | null): AbacRule[] {
 }
 
 export function currentEnvironment(env: Record<string, string | undefined> = process.env): string {
-  return env.VERCEL_ENV || env.NODE_ENV || "development";
+  // VERCEL_ENV is never set on Cloudflare Workers, so the old expression leaned on NODE_ENV
+  // alone there. That happened to work, because Next sets it to "production" in the deployed
+  // Worker, but it is one refactor from silently reporting "development" and skipping every
+  // rule scoped to production. deploymentEnvironment reads the runtime as well as the variable.
+  return deploymentEnvironment(env);
 }
 
 export function abacAllows(request: AbacRequest, rules: readonly AbacRule[]): boolean {

@@ -17,6 +17,10 @@ export interface StaticArticle {
   content_ar: string;
   content_en?: string;
   author: string;
+  /** The byline in English, for the English tree; `author` stays Arabic. */
+  author_en?: string;
+  /** Set when the English body does not exist yet; see content/articles/*.json. */
+  translation_status?: string | null;
   featured_image_url: null;
   views: number;
   created_at: string;

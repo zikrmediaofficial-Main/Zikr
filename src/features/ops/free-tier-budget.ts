@@ -23,6 +23,8 @@ export type FreeTierService = {
   provider: string;
   plan: string;
   metric: string;
+  /** The same metric in Arabic, for the admin screen; the CLI report keeps `metric`. */
+  metricAr?: string;
   unit: string;
   limit: number;
   window: FreeTierWindow;
@@ -31,7 +33,10 @@ export type FreeTierService = {
   warnOnly?: boolean;
   resetNote?: string;
   usageSource?: string;
+  /** The English remedy, used by the CLI report, which is a terminal artefact. */
   fallback?: string;
+  /** The same remedy in Arabic, for the admin screen, which is a page a person reads. */
+  fallbackAr?: string;
   source: string;
   notes?: string;
   status?: string;

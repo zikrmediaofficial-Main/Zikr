@@ -1,6 +1,8 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
 import { Container } from "@/components/ui/container";
+import { AdminCard } from "@/features/admin/components/ui/admin-card";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { GAME_REGISTRY } from "@/lib/games/registry";
 import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
@@ -51,11 +53,52 @@ export default async function KidsGamesPage() {
   const publishedCount = publishedCountResult.status === "fulfilled" ? publishedCountResult.value : null;
   const featuredCount = featuredCountResult.status === "fulfilled" ? featuredCountResult.value : null;
 
+  const columns: readonly AdminColumn<(typeof games)[number]>[] = [
+    {
+      key: "title",
+      header: "اللعبة",
+      className: "min-w-[12rem]",
+      render: (game) => (
+        <>
+          <p className="font-semibold text-brand-cream/90">{game.title_ar}</p>
+          <p className="mt-1 text-[11px] text-ink-faint" dir="ltr">
+            {game.slug}
+          </p>
+        </>
+      ),
+    },
+    {
+      key: "runtime",
+      header: "Runtime",
+      break: "keep",
+      render: (game) => {
+        const runtime = GAME_REGISTRY[game.slug as keyof typeof GAME_REGISTRY];
+        return runtime ? (
+          <span className="text-emerald-300">
+            {runtime.runtimeKind} · v{runtime.version}
+          </span>
+        ) : (
+          <span className="text-amber-300">غير مربوط</span>
+        );
+      },
+    },
+    { key: "engine", header: "المحرك", break: "keep", className: "min-w-[7rem] text-brand-cream/65", render: (game) => <span dir="ltr">{game.engine}</span> },
+    { key: "age", header: "الفئة العمرية", break: "keep", className: "min-w-[6rem] text-brand-cream/65", render: (game) => <span dir="ltr">{game.age_min}–{game.age_max}</span> },
+    { key: "difficulty", header: "الصعوبة", break: "keep", className: "min-w-[6rem] text-brand-cream/65", render: (game) => game.difficulty },
+    {
+      key: "published",
+      header: "النشر",
+      break: "keep",
+      render: (game) => (game.published ? <span className="text-emerald-300">منشورة</span> : <span className="text-amber-300">مسودة</span>),
+    },
+    { key: "featured", header: "التمييز", break: "keep", render: (game) => (game.featured ? "مميزة" : "عادية") },
+  ];
+
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-2">
         <Link href="/admin/kids" className="text-xs text-brand-gold/60 hover:text-brand-gold">← مركز الأطفال</Link>
-        <p className="mt-4 text-xs tracking-[0.2em] text-brand-cream/30">KIDS / GAME CATALOGUE</p>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">KIDS / GAME CATALOGUE</p>
         <h1 className="text-3xl font-bold text-brand-gold">سجل الألعاب وربط التشغيل</h1>
         <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
           مقارنة سجل الألعاب في قاعدة البيانات بسجل التشغيل الفعلي في التطبيق. هذه الصفحة للرقابة على الاتساق ولا تغيّر الألعاب أو تنشرها.
@@ -90,44 +133,24 @@ export default async function KidsGamesPage() {
 
       <section className="flex flex-wrap gap-3">
         <Link href="/admin/kids/levels" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold">مراجعة المستويات</Link>
-        <Link href="/admin/kids/analytics" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">تحليلات الألعاب</Link>
+        <Link href="/admin/analytics?tab=kids" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">تحليلات الألعاب</Link>
         <Link href="/admin/kids/assets" className="rounded-xl border border-brand-gold/15 px-4 py-2 text-sm text-brand-cream/70">أصول الألعاب</Link>
       </section>
 
-      {gamesResult.status === "fulfilled" && (
-        <section className="overflow-hidden rounded-2xl border border-brand-gold/10 bg-black/15">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[950px] text-sm">
-              <thead className="bg-black/20 text-brand-gold/75">
-                <tr>
-                  {["اللعبة", "Runtime", "المحرك", "الفئة العمرية", "الصعوبة", "النشر", "التمييز"].map((title) => <th key={title} className="px-4 py-3 text-right">{title}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {games.map((game) => {
-                  const runtime = GAME_REGISTRY[game.slug as keyof typeof GAME_REGISTRY];
-                  return (
-                    <tr key={game.id} className="border-t border-brand-gold/8">
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-brand-cream/90">{game.title_ar}</p>
-                        <p className="mt-1 text-[11px] text-brand-cream/35" dir="ltr">{game.slug}</p>
-                      </td>
-                      <td className="px-4 py-3">{runtime ? <span className="text-emerald-300">{runtime.runtimeKind} · v{runtime.version}</span> : <span className="text-amber-300">غير مربوط</span>}</td>
-                      <td className="px-4 py-3 text-brand-cream/65" dir="ltr">{game.engine}</td>
-                      <td className="px-4 py-3 text-brand-cream/65" dir="ltr">{game.age_min}–{game.age_max}</td>
-                      <td className="px-4 py-3 text-brand-cream/65">{game.difficulty}</td>
-                      <td className="px-4 py-3">{game.published ? <span className="text-emerald-300">منشورة</span> : <span className="text-amber-300">مسودة</span>}</td>
-                      <td className="px-4 py-3">{game.featured ? "مميزة" : "عادية"}</td>
-                    </tr>
-                  );
-                })}
-                {games.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-brand-cream/45">لا توجد سجلات ألعاب.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          <p className="border-t border-brand-gold/8 px-4 py-3 text-xs text-brand-cream/35">يعرض الجدول آخر 100 سجل مرتبًا حسب order_index؛ المقارنات والتنبيهات تخص هذه العينة. لا يتم تغيير ترتيب المستخدم أو حالة النشر من هذه الشاشة.</p>
-        </section>
-      )}
+      <AdminCard padded={false}>
+        <AdminTable
+          rows={games}
+          unavailable={gamesResult.status !== "fulfilled"}
+          getRowKey={(game) => game.id}
+          emptyTitle="لا توجد سجلات ألعاب."
+          emptyDescription="تظهر الألعاب هنا بعد تسجيلها في kids_games."
+          columns={columns}
+        />
+        <p className="border-t border-brand-gold/8 px-4 py-3 text-xs text-ink-faint">
+          يعرض الجدول آخر 100 سجل مرتبًا حسب order_index؛ المقارنات والتنبيهات تخص هذه العينة. لا يتم تغيير ترتيب
+          المستخدم أو حالة النشر من هذه الشاشة.
+        </p>
+      </AdminCard>
     </Container>
   );
 }

@@ -26,6 +26,8 @@ jobs:
       # same run. The assert step below exists because of it.
       MIGRATIONS: >-
         supabase/migrations/20261212140000_library_search_off_the_seq_scan.sql
+        supabase/migrations/20261216120000_arabic_search_hamza_fold.sql
+        supabase/migrations/20261216120001_article_tags_dual_fold_trigger.sql
     steps:
       - uses: actions/checkout@v7
 

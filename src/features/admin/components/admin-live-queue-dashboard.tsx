@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatAdminTime } from "@/features/admin/lib/format-date";
 import { Activity, AlertTriangle, CheckCircle2, Clock3, LoaderCircle, RefreshCw, Wifi, WifiOff } from "lucide-react";
 
 type StatusMap = Record<string, number>;
@@ -46,7 +47,7 @@ function QueueCard({ title, subtitle, statuses, available }: QueueCardProps) {
         </div>
         <div className="text-left">
           <p className="text-2xl font-bold tabular-nums text-brand-gold">{available ? formatNumber(total) : "—"}</p>
-          <p className="text-[10px] text-brand-cream/35">إجمالي العناصر</p>
+          <p className="text-[10px] text-ink-faint">إجمالي العناصر</p>
         </div>
       </div>
 
@@ -164,8 +165,8 @@ export function AdminLiveQueueDashboard() {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-brand-gold/10 pt-3 text-[11px] text-brand-cream/35">
-        <span className="inline-flex items-center gap-1.5"><Clock3 size={13} /> آخر قراءة: {shownAt ? new Date(shownAt).toLocaleTimeString("ar-EG-u-nu-latn") : "—"}</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-brand-gold/10 pt-3 text-[11px] text-ink-faint">
+        <span className="inline-flex items-center gap-1.5"><Clock3 size={13} /> آخر قراءة: {shownAt ? formatAdminTime(shownAt, { locale: "ar-EG-u-nu-latn" }) : "—"}</span>
         <span className="inline-flex items-center gap-1.5"><Activity size={13} /> المصدر: API إداري محمي</span>
       </div>
     </section>

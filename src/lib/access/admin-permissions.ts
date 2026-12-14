@@ -84,24 +84,58 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[
 };
 
 /**
+ * لماذا لا تُترجم قراءة الصلاحيات الفاشلة إلى دور؟
+ *
+ * الدور هنا سلطة: كل قيمة تُعاد تعني قرارًا. وحين تفشل قراءة جدول التعيينات لا
+ * نعرف الدور، فلا يجوز أن نعيد "user" لأن ذلك قرار سحب صلاحية لم يتخذه أحد، ولا
+ * أن نعيد "admin" لأن ذلك منح صلاحية لم تُقرأ. الحالتان مختلفتان بنيويًا:
+ * resolved تعني "هذا هو الدور"، وunresolved تعني "لم نستطع معرفته" ويجب أن تُعرض
+ * للمستخدم كخطأ قابل لإعادة المحاولة، لا كرفض دخول.
+ */
+export type AdminRoleUnresolvedReason =
+  | "assignment_lookup_failed"
+  | "profile_lookup_failed"
+  | "profile_query_failed"
+  | "auth_lookup_failed";
+
+export type AdminRoleResolution =
+  | { status: "resolved"; role: AdminRole }
+  | { status: "unresolved"; reason: AdminRoleUnresolvedReason };
+
+/**
  * Resolve the effective admin role from the legacy profile flag and the
- * delegated-role assignment. The assignment lookup is security-critical:
- * uncertainty must never promote a delegated admin to full administrator.
+ * delegated-role assignment, keeping "we could not read it" distinct from
+ * "it is not an admin".
+ */
+export function resolveAdminRoleState(
+  profileRole: unknown,
+  assignmentRole: unknown,
+  assignmentLookupFailed = false,
+): AdminRoleResolution {
+  if (profileRole !== "admin") return { status: "resolved", role: "user" };
+  if (assignmentLookupFailed) return { status: "unresolved", reason: "assignment_lookup_failed" };
+  if (assignmentRole === null || assignmentRole === undefined) return { status: "resolved", role: "admin" };
+  if (
+    typeof assignmentRole !== "string" ||
+    !Object.prototype.hasOwnProperty.call(ADMIN_ROLE_PERMISSIONS, assignmentRole)
+  ) {
+    // قيمة دور غير معروفة عطب في البيانات لا فشل قراءة؛ لا تُمنح صلاحية، وتُسجَّل.
+    return { status: "resolved", role: "user" };
+  }
+  return { status: "resolved", role: assignmentRole as AdminRole };
+}
+
+/**
+ * للعرض فقط (جداول المستخدمين وصفحة الملف). بوابات الوصول تستخدم
+ * resolveAdminRoleState حتى لا يتحول فشل القراءة إلى قرار صلاحية.
  */
 export function resolveAdminRole(
   profileRole: unknown,
   assignmentRole: unknown,
   assignmentLookupFailed = false,
 ): AdminRole {
-  if (profileRole !== "admin" || assignmentLookupFailed) return "user";
-  if (assignmentRole === null || assignmentRole === undefined) return "admin";
-  if (
-    typeof assignmentRole !== "string" ||
-    !Object.prototype.hasOwnProperty.call(ADMIN_ROLE_PERMISSIONS, assignmentRole)
-  ) {
-    return "user";
-  }
-  return assignmentRole as AdminRole;
+  const resolution = resolveAdminRoleState(profileRole, assignmentRole, assignmentLookupFailed);
+  return resolution.status === "resolved" ? resolution.role : "user";
 }
 
 export function hasAdminPermission(role: AdminRole, permission: AdminPermission): boolean {

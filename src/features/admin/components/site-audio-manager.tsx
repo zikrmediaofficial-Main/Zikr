@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { formatAdminDate } from "@/features/admin/lib/format-date";
 import { CURATED_AUDIO_LIBRARY } from "@/lib/audio/curated-library";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 
@@ -180,7 +181,7 @@ export function SiteAudioManager() {
           </label>
           <label className="grid gap-2 text-sm text-brand-cream/75">
             اسم المقطع
-            <input value={title} onChange={event => setTitle(event.target.value)} maxLength={120} disabled={busy} placeholder="مثال: أذان الشيخ …" className="rounded-xl border border-brand-gold/25 bg-black/35 px-3 py-2.5 text-brand-cream placeholder:text-brand-cream/30" />
+            <input value={title} onChange={event => setTitle(event.target.value)} maxLength={120} disabled={busy} placeholder="مثال: أذان الشيخ …" className="rounded-xl border border-brand-gold/25 bg-black/35 px-3 py-2.5 text-brand-cream placeholder:text-ink-faint" />
           </label>
         </div>
 
@@ -217,7 +218,7 @@ export function SiteAudioManager() {
                         {curated && <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-xs font-bold text-brand-cream/85">مصدر مفتوح</span>}
                       </div>
                       <p className="mt-1 text-xs leading-5 text-brand-cream/40">
-                        {curated ? curated.sourceName + " · " + curated.license : ((asset.size_bytes / 1024 / 1024).toFixed(1) + " MB · " + new Date(asset.created_at).toLocaleDateString("ar-EG-u-nu-latn"))}
+                        {curated ? curated.sourceName + " · " + curated.license : ((asset.size_bytes / 1024 / 1024).toFixed(1) + " MB · " + formatAdminDate(asset.created_at, { locale: "ar-EG-u-nu-latn" }))}
                       </p>
                     </div>
                     <div className="flex gap-2">

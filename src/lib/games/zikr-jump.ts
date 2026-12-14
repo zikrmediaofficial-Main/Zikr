@@ -37,8 +37,9 @@ const THEMES: ZikrJumpLevel["theme"][] = ["dawn","garden","courtyard","sky","moo
 
 function buildLevel(index: number, difficulty: GameDifficulty): ZikrJumpLevel {
   const meta = getKidsLevelMeta("zikr-jump", difficulty, index);
-  const count = 9 + (index % 4);
-  const gap = 190 + (index % 5) * 12 + (difficulty === "hard" ? 14 : difficulty === "easy" ? -10 : 0);
+  // Monotonic on purpose: 9 + (index % 4) made level 5 the same climb as level 1.
+  const count = 9 + Math.min(4, Math.floor(index / 8));
+  const gap = 190 + Math.min(66, index * 2.2) + (difficulty === "hard" ? 14 : difficulty === "easy" ? -10 : 0);
   const platforms: JumpPlatform[] = [];
   for (let i = 0; i < count; i++) {
     const wave = Math.sin((index + 1) * 0.63 + i * 1.14);

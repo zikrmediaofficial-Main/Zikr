@@ -40,6 +40,14 @@ const retiredAdminRoutes = [
   "src/app/(ar)/admin/control/page.tsx",
   "src/app/(ar)/admin/media/page.tsx",
   "src/app/(ar)/admin/audio/site-audio/page.tsx",
+  // The video studio absorbed these five as panels, and the stalled review is a
+  // filter on the queue. They must not come back as pages: the studio owns them.
+  "src/app/(ar)/admin/video/sources/page.tsx",
+  "src/app/(ar)/admin/video/scripts/page.tsx",
+  "src/app/(ar)/admin/video/voices/page.tsx",
+  "src/app/(ar)/admin/video/visuals/page.tsx",
+  "src/app/(ar)/admin/video/assets/page.tsx",
+  "src/app/(ar)/admin/video/review/page.tsx",
 ];
 for (const retiredPath of retiredAdminRoutes) {
   if (existsSync(retiredPath)) failures.push(`retired admin route must be deleted: ${retiredPath}`);
@@ -66,23 +74,36 @@ for (const token of ["requireAdmin()", "ADMIN_NAVIGATION", "hasAdminPermission",
 
 const navigation = readFileSync("src/features/admin/config/navigation.ts", "utf8");
 const hrefs = [...navigation.matchAll(/href:\s*"([^"]+)"/g)].map((match) => match[1]);
-const expectedActivePageCount = hrefs.length + 1;
-if (pages.length !== expectedActivePageCount) failures.push(`expected ${expectedActivePageCount} active admin pages (${hrefs.length} navigation routes + 1 security step-up page), found ${pages.length}`);
 if (new Set(hrefs).size !== hrefs.length) failures.push("admin navigation contains duplicate hrefs");
 
 // Every canonical admin page must be reachable from the role-filtered navigation.
-// Redirect-only aliases and the deliberate security step-up sub-flow are excluded.
+// A page that redirects is an alias kept for old links, and the security step-up
+// sub-flow is a deliberate branch, so neither is a navigation target. Counting
+// pages instead of navigation entries used to hide a screen that had lost its
+// entry, so the two sides are compared by route rather than by total.
 const redirectOnly = new Set();
 for (const page of pages) {
   const source = readFileSync(page, "utf8");
-  if (/\bredirect\(/.test(source)) redirectOnly.add("/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, ""));
+  // A redirect-only alias renders nothing: it has a redirect() and no markup.
+  // A page that redirects on some condition still renders, so it stays routable.
+  if (/\bredirect\(/.test(source) && !/<[A-Za-z]/.test(source)) redirectOnly.add("/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, ""));
 }
 redirectOnly.add("/admin/security/step-up");
+
+const routablePages = [];
 for (const page of pages) {
   const href = "/" + page.replace(/^src\/app\/(?:\(ar\)\/)?/, "").replace(/\/page\.tsx$/, "");
-  if (!redirectOnly.has(href) && !hrefs.includes(href)) {
+  if (redirectOnly.has(href)) continue;
+  routablePages.push(href);
+  if (!hrefs.includes(href)) {
     failures.push(`${href}: canonical admin page is missing from ADMIN_NAVIGATION`);
   }
+}
+for (const href of hrefs) {
+  if (!routablePages.includes(href)) failures.push(`${href}: navigation target has no page of its own`);
+}
+if (routablePages.length !== hrefs.length) {
+  failures.push(`expected ${hrefs.length} admin pages that render themselves, found ${routablePages.length}`);
 }
 
 
@@ -109,10 +130,11 @@ for (const token of [
   if (!seoActions.includes(token)) failures.push(`SEO/Admin save action is missing safety/data wiring: ${token}`);
 }
 
+// One screen had two URLs (/admin/kids and /admin/kids/content); the child path now
+// redirects in the router manifest, so only the surviving page is checked here.
 const kidsEntryPage = readFileSync("src/app/(ar)/admin/kids/page.tsx", "utf8");
-const kidsContentPage = readFileSync("src/app/(ar)/admin/kids/content/page.tsx", "utf8");
 const kidsContentManager = readFileSync("src/features/admin/components/kids-content-manager.tsx", "utf8");
-for (const [label, source] of [["Kids dashboard", kidsEntryPage], ["Kids content route", kidsContentPage]]) {
+for (const [label, source] of [["Kids content page", kidsEntryPage]]) {
   if (!source.includes("@/features/admin/components/kids-content-manager")) {
     failures.push(`${label} must render the shared full content manager, not a placeholder route.`);
   }
@@ -257,8 +279,12 @@ for (const token of [
   "const mediaAvailable = !mediaResult.error",
   "const gamesAvailable = !gamesResult.error",
   "unavailableReads",
-  "itemsAvailable ? rows.length : 'غير متاح'",
-  "{itemsAvailable ? (",
+  // The count goes through the Arabic counted-noun helper now, and the empty state moved into
+  // AdminTable, which chooses between "unavailable" and "empty" from the prop. Both still make the
+  // distinction this check is about: a failed read must not render as an empty library.
+  "itemsAvailable ? countLabel(rows.length",
+  ": 'غير متاح'}",
+  "unavailable={!itemsAvailable}",
   "disabled={!sourcesAvailable}",
 ]) {
   if (!libraryPage.includes(token)) failures.push(`Admin library must distinguish unavailable reads from true empty data: ${token}`);

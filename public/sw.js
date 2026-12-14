@@ -291,6 +291,14 @@ self.addEventListener("install", event => {
       );
     })
   );
+  // Take over as soon as this worker installs, and claim the open tabs in activate below.
+  //
+  // This was removed on 2026-12-12 because activating mid-session fired controllerchange on
+  // every open tab and the page reloaded for a deploy nobody asked for. The reload is what was
+  // wrong, and it is gone: service-worker-register.tsx no longer reloads on controllerchange,
+  // it only logs that the new version is in control. What was left without skipWaiting is worse:
+  // a waiting worker never activates until every tab closes, and a device stuck in a reload loop
+  // never closes one, so the fix for that loop could not reach the device it was written for.
   self.skipWaiting();
 });
 

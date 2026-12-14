@@ -1,6 +1,10 @@
 {
   "floor": 4.5,
-  "note": "Measured from a signed-in screenshot with scripts/contrast-admin-check.mjs, which uses the same measurement as contrast-sweep.mjs. Boxes for each screen live in scripts/contrast-admin-boxes/<screen>.json and are read from the live page with getBoundingClientRect after scrolling the element into view. The sweep cannot reach these pages until it can carry a session, so this file is the admin equivalent of scripts/contrast-baseline.json.",
+  "themes": [
+    "light"
+  ],
+  "themeNote": "The admin has one theme, not two. Checked 2026-12-12: src/app/globals.css declares `color-scheme: light` on :root, `.admin-surface` paints the panel on --paper-sunk (a light surface), there is no `prefers-color-scheme` rule and no `data-theme` attribute anywhere under src, and the admin chrome has no theme control (the only toggle is language). A baseline that claims two themes would pass on one; this one names the theme it measured. scripts/tests/admin-contrast-baseline.test.mjs fails if a second theme ever appears here without this file being re-measured.",
+  "note": "Measured with scripts/contrast-admin-capture.mjs. Fifty-five screens were captured from the branch's own rendering at 1280 and 390 with the admin service layer replaced by fixtures, so the data is mocked and the layout, tokens and text are the branch's; /admin/health is a signed-in capture of the deployed panel instead, which is why its labels are semantic. Every other route answers the login page to an anonymous visitor, so contrast-sweep.mjs cannot reach these pages until it can carry a session. A screen that has not been captured is named in scripts/contrast-admin-scope.json rather than left out.",
   "pages": {
     "/admin/health": [
       {
@@ -48,8 +52,9165 @@
           248
         ]
       }
+    ],
+    "/admin": [
+      {
+        "label": "p.text-xs.tracking-[0.18em]",
+        "text": "مركز إدارة وتشغيل ذِكر",
+        "ratio": 7.16,
+        "fg": [
+          76,
+          91,
+          84
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "لوحة العمليات الرئيسية",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.max-w-4xl",
+        "text": "مركز واحد لمراقبة التشغيل الداخلي، المحتوى، الذاكرة، المستخدمين، والأمن دون روابط أو مؤشرات للنشر الخارجي.",
+        "ratio": 7.28,
+        "fg": [
+          75,
+          90,
+          83
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "عرض الموقع",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "حالة البيانات: مباشرة",
+        "ratio": 14.33,
+        "fg": [
+          17,
+          32,
+          27
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "الدور: super_admin",
+        "ratio": 6.09,
+        "fg": [
+          76,
+          91,
+          84
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "4 عنصر في الطوابير · 0 فاشل",
+        "ratio": 6.18,
+        "fg": [
+          75,
+          90,
+          83
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.break-words.text-sm",
+        "text": "إدارة المحتوى",
+        "ratio": 15.89,
+        "fg": [
+          23,
+          37,
+          32
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "راجع المحتوى والمسودات",
+        "ratio": 5.6,
+        "fg": [
+          96,
+          106,
+          102
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.break-words.text-sm",
+        "text": "مصنع الفيديو",
+        "ratio": 16.33,
+        "fg": [
+          19,
+          35,
+          29
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "إنتاج الفيديوهات والقوالب والجودة",
+        "ratio": 6.42,
+        "fg": [
+          87,
+          97,
+          93
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.break-words.text-sm",
+        "text": "النشر الاجتماعي",
+        "ratio": 16.1,
+        "fg": [
+          21,
+          36,
+          31
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "راجع القنوات والطوابير والمنشورات",
+        "ratio": 6.22,
+        "fg": [
+          89,
+          99,
+          96
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.break-words.text-sm",
+        "text": "ترتيب الأقسام",
+        "ratio": 15.89,
+        "fg": [
+          23,
+          37,
+          32
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "تحكم في ظهور الأقسام وترتيبها",
+        "ratio": 6.22,
+        "fg": [
+          89,
+          99,
+          96
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis": [
+      {
+        "label": "span.rounded-full.border",
+        "text": "OMNIS Control Plane",
+        "ratio": 6.36,
+        "fg": [
+          67,
+          79,
+          71
+        ],
+        "bg": [
+          222,
+          223,
+          207
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.rounded-full.border",
+        "text": "30 مركزًا في السجل المعماري",
+        "ratio": 5.34,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "ZIKR OMNIS",
+        "ratio": 5.84,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "Branch: main",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-xl.font-bold",
+        "text": "الحالة التشغيلية الموحدة",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "فحوص مباشرة من Supabase وGitHub والطوابير وحالة Vercel المنشورة في Commit Status؛ كل نتيجة تعرض مصدرها ووقت فحصها.",
+        "ratio": 7.74,
+        "fg": [
+          74,
+          85,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-[11px].text-ink-faint",
+        "text": "Last probe: 13/12/2026, 01:41:03",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h3.text-xs.font-semibold",
+        "text": "قاعدة بيانات Supabase",
+        "ratio": 11.51,
+        "fg": [
+          47,
+          60,
+          56
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.shrink-0.rounded-full",
+        "text": "غير معروف",
+        "ratio": 7.21,
+        "fg": [
+          70,
+          85,
+          79
+        ],
+        "bg": [
+          244,
+          245,
+          248
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.min-h-12.text-[11px]",
+        "text": "لم يتم توصيل فحص موثوق لهذا الاعتماد بعد.",
+        "ratio": 8.14,
+        "fg": [
+          70,
+          82,
+          79
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.break-words.text-[10px]",
+        "text": "المصدر غير متاح",
+        "ratio": 5.4,
+        "fg": [
+          130,
+          102,
+          48
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "لم يتم الفحص",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/queues": [
+      {
+        "label": "p.text-xs.tracking-[0.18em]",
+        "text": "OPERATIONS QUEUE CENTER",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "مركز الطوابير",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.max-w-3xl",
+        "text": "قراءة موحدة للطوابير التشغيلية مع إبقاء حالة البيانات غير المتاحة واضحة.",
+        "ratio": 7.34,
+        "fg": [
+          69,
+          78,
+          71
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-bold",
+        "text": "طابور الفيديو",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "عدادات دقيقة · آخر قراءة 0 عنصر",
+        "ratio": 5.96,
+        "fg": [
+          91,
+          102,
+          98
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "فتح المركز",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "96",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "96",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "96",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "96",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "96",
+        "ratio": 7.01,
+        "fg": [
+          73,
+          81,
+          77
+        ],
+        "bg": [
+          246,
+          235,
+          235
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-4.text-xs",
+        "text": "96 عنصر يحتاج إلى تدخل",
+        "ratio": 8.1,
+        "fg": [
+          153,
+          33,
+          33
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-bold",
+        "text": "طابور النشر الاجتماعي",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "عدادات دقيقة · آخر قراءة 0 عنصر",
+        "ratio": 5.96,
+        "fg": [
+          91,
+          102,
+          98
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "فتح المركز",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/content": [
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "إدارة المحتوى",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.arabic-muted.leading-7",
+        "text": "مراجعة محتوى الموقع وإدارة النشر والجدولة والحذف وفق الصلاحيات الممنوحة للحساب.",
+        "ratio": 8.08,
+        "fg": [
+          62,
+          72,
+          66
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "إجمالي العناصر",
+        "ratio": 8.29,
+        "fg": [
+          69,
+          81,
+          76
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-brand-gold",
+        "text": "0",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "عدد دقيق لكامل الجرد",
+        "ratio": 7.05,
+        "fg": [
+          80,
+          91,
+          88
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "منشور",
+        "ratio": 6.84,
+        "fg": [
+          82,
+          93,
+          89
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-emerald-300",
+        "text": "0",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "متاح للزوار",
+        "ratio": 8.01,
+        "fg": [
+          71,
+          83,
+          80
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "مسودة / مخفي",
+        "ratio": 8.28,
+        "fg": [
+          69,
+          81,
+          77
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-amber-200",
+        "text": "0",
+        "ratio": 7.2,
+        "fg": [
+          122,
+          78,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "يحتاج مراجعة أو قرار",
+        "ratio": 7.27,
+        "fg": [
+          78,
+          89,
+          86
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "في قائمة الجدولة",
+        "ratio": 7.99,
+        "fg": [
+          72,
+          83,
+          80
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/video": [
+      {
+        "label": "p.text-xs.tracking-[0.22em]",
+        "text": "ZIKR VIDEO OPERATIONS",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "مركز الفيديو والإنتاج",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "طلبات الفيديو النشطة",
+        "ratio": 6.42,
+        "fg": [
+          87,
+          97,
+          93
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "4",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "لا يوجد فشل مرئي",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "التشغيل الداخلي",
+        "ratio": 5.75,
+        "fg": [
+          95,
+          104,
+          101
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "متاح",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "التوليد داخل ZIKR، ثم النشر للموقع والمنصات بعد اجتياز QA",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "المسودات والمراجعة",
+        "ratio": 5.57,
+        "fg": [
+          87,
+          95,
+          83
+        ],
+        "bg": [
+          243,
+          235,
+          211
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "12",
+        "ratio": 5.77,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          243,
+          235,
+          211
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "محتوى يحتاج قرارًا تحريريًا",
+        "ratio": 5.38,
+        "fg": [
+          84,
+          98,
+          91
+        ],
+        "bg": [
+          243,
+          235,
+          211
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/settings": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "إعدادات الإدارة",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "إعدادات لوحة الإدارة",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.max-w-4xl",
+        "text": "إعدادات typed بدل إدخال JSON حر. كل تعديل يمر عبر صلاحية settings.manage ويسجل في سجل التدقيق.",
+        "ratio": 7.34,
+        "fg": [
+          69,
+          78,
+          71
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-semibold.text-brand-cream",
+        "text": "طلب MFA قبل العمليات الحساسة",
+        "ratio": 15.69,
+        "fg": [
+          24,
+          38,
+          33
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "يتحكم في طبقة الإحالة قبل الحذف والنشر والعمليات الخطرة.",
+        "ratio": 8.35,
+        "fg": [
+          70,
+          80,
+          77
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.mt-5.flex",
+        "text": "مفعّل",
+        "ratio": 11.2,
+        "fg": [
+          59,
+          59,
+          59
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.mt-4.rounded-xl",
+        "text": "حفظ",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-semibold.text-brand-cream",
+        "text": "وضع الصيانة",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "يوقف واجهات الصيانة التي تعتمد على هذا الإعداد دون تغيير بيانات المحتوى.",
+        "ratio": 8.35,
+        "fg": [
+          70,
+          80,
+          77
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.mt-5.flex",
+        "text": "مفعّل",
+        "ratio": 9.39,
+        "fg": [
+          61,
+          73,
+          69
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.mt-4.rounded-xl",
+        "text": "حفظ",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-semibold.text-brand-cream",
+        "text": "تنبيهات الإدارة",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/users": [
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "إدارة المستخدمين",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.max-w-3xl.leading-8",
+        "text": "عرض وإدارة المستخدمين والأدوار المسموح بها",
+        "ratio": 7.96,
+        "fg": [
+          63,
+          73,
+          66
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "إجمالي المستخدمين",
+        "ratio": 7.51,
+        "fg": [
+          76,
+          87,
+          83
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-brand-gold",
+        "text": "96",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "مسجلون خلال 30 يومًا",
+        "ratio": 7.43,
+        "fg": [
+          76,
+          88,
+          83
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-brand-gold",
+        "text": "0",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "عدد الأدمن",
+        "ratio": 8.82,
+        "fg": [
+          65,
+          77,
+          72
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-brand-gold",
+        "text": "0",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-2xl.text-brand-gold",
+        "text": "قائمة المستخدمين",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "ابحث، صفِّ النتائج، وغيّر الأدوار بأمان.",
+        "ratio": 8.69,
+        "fg": [
+          66,
+          78,
+          73
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.rounded-full.bg-brand-gold/10",
+        "text": "حتى 200 مستخدم في الصفحة",
+        "ratio": 6.35,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          247,
+          244,
+          237
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-xs.arabic-muted",
+        "text": "بحث بالاسم أو البريد أو المعرّف",
+        "ratio": 8.44,
+        "fg": [
+          67,
+          80,
+          75
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/social": [
+      {
+        "label": "p.mb-1.text-xs",
+        "text": "النشر الاجتماعي",
+        "ratio": 5.3,
+        "fg": [
+          121,
+          92,
+          33
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-2xl.font-bold",
+        "text": "مركز النشر",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.max-w-2xl",
+        "text": "مكان واحد لحالة الاتصال، ومتابعة العناصر، ومعالجة الأعطال دون تكرار المنشورات الناجحة.",
+        "ratio": 7.6,
+        "fg": [
+          66,
+          76,
+          68
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.inline-flex.items-center",
+        "text": "مراجعة الفيديوهات الجاهزة للاعتماد (0)",
+        "ratio": 10.37,
+        "fg": [
+          33,
+          46,
+          40
+        ],
+        "bg": [
+          230,
+          220,
+          198
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.inline-flex.items-center",
+        "text": "كل طلبات الفيديو",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.inline-flex.items-center",
+        "text": "مصنع المنشورات المكتوبة (0)",
+        "ratio": 5.43,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.inline-flex.items-center",
+        "text": "تحديث البيانات",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.inline-flex.items-center",
+        "text": "تشغيل العامل الآن",
+        "ratio": 6.53,
+        "fg": [
+          6,
+          45,
+          41
+        ],
+        "bg": [
+          199,
+          168,
+          107
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.font-semibold",
+        "text": "حالة النشر التلقائي",
+        "ratio": 15.89,
+        "fg": [
+          23,
+          37,
+          32
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-sm",
+        "text": "متوقف بأمان",
+        "ratio": 7.27,
+        "fg": [
+          122,
+          77,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "تعذر التحقق من حالة النشر؛ يظل النشر متوقفًا بأمان.",
+        "ratio": 9.51,
+        "fg": [
+          61,
+          72,
+          68
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.inline-flex.w-fit",
+        "text": "النشر متوقف",
+        "ratio": 5.64,
+        "fg": [
+          127,
+          99,
+          43
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-xs.text-brand-cream/55",
+        "text": "جاهز أو قابل للمحاولة",
+        "ratio": 7.89,
+        "fg": [
+          53,
+          65,
+          58
+        ],
+        "bg": [
+          223,
+          222,
+          212
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.mt-1.block",
+        "text": "0",
+        "ratio": 5.98,
+        "fg": [
+          24,
+          84,
+          124
+        ],
+        "bg": [
+          223,
+          222,
+          212
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.mt-1.block",
+        "text": "الطابور الذي يمكن للعامل معالجته",
+        "ratio": 4.99,
+        "fg": [
+          84,
+          94,
+          87
+        ],
+        "bg": [
+          223,
+          222,
+          212
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-xs.text-brand-cream/55",
+        "text": "موقوف — فحوص الجودة الآلية غير مكتملة",
+        "ratio": 7.68,
+        "fg": [
+          56,
+          66,
+          58
+        ],
+        "bg": [
+          230,
+          220,
+          198
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/analytics": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "مركز القراءة التشغيلية",
+        "ratio": 8.93,
+        "fg": [
+          65,
+          76,
+          72
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "مركز التحليلات",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.max-w-3xl",
+        "text": "نشاط الفريق وزيارات اللوحة وأداء المحتوى وحركة الزيارات. الأرقام غير المتاحة تبقى واضحة ولا تتحول إلى أصفار مصطنعة.",
+        "ratio": 11.55,
+        "fg": [
+          46,
+          60,
+          55
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.inline-flex.min-h-[44px]",
+        "text": "المنصة",
+        "ratio": 5.43,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.inline-flex.min-h-[44px]",
+        "text": "الأطفال",
+        "ratio": 8.24,
+        "fg": [
+          60,
+          71,
+          64
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.inline-flex.min-h-[44px]",
+        "text": "الجمهور والإيرادات",
+        "ratio": 7.6,
+        "fg": [
+          66,
+          76,
+          68
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-lg.px-3",
+        "text": "٧ أيام",
+        "ratio": 6.52,
+        "fg": [
+          6,
+          45,
+          42
+        ],
+        "bg": [
+          199,
+          168,
+          107
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-lg.px-3",
+        "text": "٢٨ يومًا",
+        "ratio": 11.31,
+        "fg": [
+          49,
+          61,
+          57
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-lg.px-3",
+        "text": "٩٠ يومًا",
+        "ratio": 11.31,
+        "fg": [
+          49,
+          61,
+          57
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "النطاق: آخر 7 يومًا من 2026-12-06 · آخر توليد 2026-12-12 23:41 بتوقيت UTC · تُخزَّن النتيجة ٣٠ ثانية",
+        "ratio": 5.62,
+        "fg": [
+          87,
+          95,
+          86
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.leading-5",
+        "text": "المستخدمون المسجلون",
+        "ratio": 8.42,
+        "fg": [
+          68,
+          80,
+          75
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.font-bold",
+        "text": "96",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.line-clamp-2",
+        "text": "إجمالي الحسابات",
+        "ratio": 7.27,
+        "fg": [
+          78,
+          89,
+          86
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-[11px].text-ink-faint",
+        "text": "تراكمي",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.leading-5",
+        "text": "مستخدمون نفذوا إجراءً",
+        "ratio": 9.51,
+        "fg": [
+          61,
+          72,
+          68
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/notifications": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "إدارة التنبيهات",
+        "ratio": 5.46,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "تنبيهات الإدارة",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "قناة تشغيلية للتنبيهات العامة الخاصة بالإدارة، مع سجل تدقيق.",
+        "ratio": 7.36,
+        "fg": [
+          68,
+          78,
+          71
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.rounded-xl.border",
+        "text": "تحديد الكل كمقروء",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.rounded-xl.border",
+        "text": "إنشاء تنبيه",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.rounded-2xl.border",
+        "text": "لا توجد تنبيهات.",
+        "ratio": 5.88,
+        "fg": [
+          84,
+          92,
+          84
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/knowledge": [
+      {
+        "label": "a.text-xs.text-brand-gold/60",
+        "text": "← العودة إلى لوحة التحكم",
+        "ratio": 5.05,
+        "fg": [
+          125,
+          95,
+          37
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "إدارة المعرفة الإسلامية",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-xl.font-bold",
+        "text": "إضافة صحابي أو تحريره",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "معرّف السجل للتحرير (اختياري)",
+        "ratio": 12.22,
+        "fg": [
+          43,
+          56,
+          52
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "الاسم بالعربية",
+        "ratio": 12.06,
+        "fg": [
+          44,
+          57,
+          52
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "الاسم بالإنجليزية",
+        "ratio": 11.51,
+        "fg": [
+          47,
+          60,
+          56
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "الرابط المختصر",
+        "ratio": 13.01,
+        "fg": [
+          38,
+          52,
+          47
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "التصنيف",
+        "ratio": 12.22,
+        "fg": [
+          43,
+          56,
+          52
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/categories": [
+      {
+        "label": "a.text-xs.text-brand-gold/60",
+        "text": "← إدارة المحتوى",
+        "ratio": 4.77,
+        "fg": [
+          128,
+          99,
+          44
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-4.text-xs",
+        "text": "CONTENT / TAXONOMY GOVERNANCE",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "إدارة التصنيفات",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "التصنيفات المقروءة",
+        "ratio": 5.94,
+        "fg": [
+          92,
+          102,
+          99
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "نشطة حسب البيانات",
+        "ratio": 6.01,
+        "fg": [
+          92,
+          101,
+          98
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "لها محتوى مرتبط",
+        "ratio": 6.42,
+        "fg": [
+          87,
+          97,
+          93
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 8.08,
+        "fg": [
+          24,
+          84,
+          124
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/editorial": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "EDITORIAL WORKFLOW",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "السير التحريري",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "مسودة ← مراجعة تحريرية ← مراجعة شرعية ← اعتماد ← نشر. النشر لا يتم إلا بعد الاعتماد وربط مصدر.",
+        "ratio": 7.54,
+        "fg": [
+          68,
+          76,
+          70
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "بانتظار المراجعة",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 7.2,
+        "fg": [
+          122,
+          78,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "معتمد وبانتظار النشر",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "منشور",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "th.px-4.py-3",
+        "text": "العنوان",
+        "ratio": 5.76,
+        "fg": [
+          121,
+          90,
+          32
+        ],
+        "bg": [
+          241,
+          244,
+          244
+        ],
+        "width": 390
+      },
+      {
+        "label": "th.px-4.py-3",
+        "text": "الحالة",
+        "ratio": 5.94,
+        "fg": [
+          119,
+          88,
+          30
+        ],
+        "bg": [
+          241,
+          244,
+          244
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/library": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "تشغيل المحتوى والمكتبة",
+        "ratio": 5.46,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "المكتبة الإسلامية ومركز المحتوى",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.max-w-4xl",
+        "text": "إدارة المحتوى والمصادر والمراجعة والنشر من مكان واحد. المواد التأسيسية لا تُنشر تلقائيًا.",
+        "ratio": 8.9,
+        "fg": [
+          55,
+          66,
+          60
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-bold",
+        "text": "إضافة مادة جديدة",
+        "ratio": 6.94,
+        "fg": [
+          116,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/sources": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "SOURCE GOVERNANCE",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "مصادر المحتوى",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "جرد المصادر والحقوق ودرجة السلطة قبل اعتماد المحتوى للنشر.",
+        "ratio": 7.66,
+        "fg": [
+          67,
+          75,
+          69
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "إجمالي المصادر",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "مصادر موثقة",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "تحتاج مراجعة",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 7.2,
+        "fg": [
+          122,
+          78,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "th.px-4.py-3",
+        "text": "المصدر",
+        "ratio": 6.03,
+        "fg": [
+          118,
+          87,
+          28
+        ],
+        "bg": [
+          241,
+          244,
+          244
+        ],
+        "width": 390
+      },
+      {
+        "label": "th.px-4.py-3",
+        "text": "النوع",
+        "ratio": 5.94,
+        "fg": [
+          119,
+          88,
+          30
+        ],
+        "bg": [
+          241,
+          244,
+          244
+        ],
+        "width": 390
+      },
+      {
+        "label": "th.px-4.py-3",
+        "text": "الرابط",
+        "ratio": 5.87,
+        "fg": [
+          119,
+          89,
+          30
+        ],
+        "bg": [
+          241,
+          244,
+          244
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/sections": [
+      {
+        "label": "a.hover:text-brand-gold.transition-colors",
+        "text": "لوحة التحكم",
+        "ratio": 5.45,
+        "fg": [
+          84,
+          98,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-brand-cream/60",
+        "text": "ترتيب الأقسام",
+        "ratio": 7.37,
+        "fg": [
+          68,
+          78,
+          70
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "ترتيب وإظهار الأقسام",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.text-brand-cream/45",
+        "text": "تحكم في ظهور كل قسم وترتيبه في الموقع. الترتيب المحفوظ ينعكس على دليل الأقسام والتنقل والصفحة الرئيسية.",
+        "ratio": 7.66,
+        "fg": [
+          67,
+          75,
+          69
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-sm.text-emerald-300",
+        "text": "40 قسم مفعّل",
+        "ratio": 5.69,
+        "fg": [
+          10,
+          95,
+          69
+        ],
+        "bg": [
+          222,
+          223,
+          207
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-sm.text-red-300",
+        "text": "0 قسم مخفي",
+        "ratio": 5.95,
+        "fg": [
+          152,
+          33,
+          33
+        ],
+        "bg": [
+          235,
+          217,
+          204
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-sm.text-brand-gold",
+        "text": "40 قسم إجمالي",
+        "ratio": 5.34,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.px-3.py-1.5",
+        "text": "الكل",
+        "ratio": 5.08,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          231,
+          219,
+          194
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.px-3.py-1.5",
+        "text": "اقرأ",
+        "ratio": 7.93,
+        "fg": [
+          64,
+          73,
+          67
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.px-3.py-1.5",
+        "text": "اذكر",
+        "ratio": 8.73,
+        "fg": [
+          57,
+          67,
+          61
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.px-3.py-1.5",
+        "text": "اعبد",
+        "ratio": 8.24,
+        "fg": [
+          60,
+          71,
+          64
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.px-3.py-1.5",
+        "text": "اعرف",
+        "ratio": 9.28,
+        "fg": [
+          53,
+          63,
+          58
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.px-3.py-1.5",
+        "text": "اسمع",
+        "ratio": 10.23,
+        "fg": [
+          45,
+          57,
+          51
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.px-3.py-1.5",
+        "text": "الأطفال",
+        "ratio": 9.46,
+        "fg": [
+          51,
+          62,
+          56
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.px-3.py-1.5",
+        "text": "أدواتي",
+        "ratio": 7.44,
+        "fg": [
+          68,
+          77,
+          71
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.absolute.top-3",
+        "text": "اقرأ",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.font-semibold.text-sm",
+        "text": "القرآن الكريم",
+        "ratio": 16.85,
+        "fg": [
+          17,
+          32,
+          27
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-soft",
+        "text": "سور وآيات مع القراءة والاستماع والتنقل.",
+        "ratio": 7.28,
+        "fg": [
+          75,
+          90,
+          83
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-[10px].tabular-nums",
+        "text": "ترتيب الظهور: 1",
+        "ratio": 6.41,
+        "fg": [
+          84,
+          98,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.rounded-lg.border",
+        "text": "↓ تأخير",
+        "ratio": 7.28,
+        "fg": [
+          75,
+          90,
+          83
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "/quran",
+        "ratio": 5.67,
+        "fg": [
+          93,
+          106,
+          98
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/search": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "GLOBAL SEARCH",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "البحث المركزي",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "بحث موحد داخل مصادر المحتوى المسموح بها حسب صلاحيات حسابك.",
+        "ratio": 7.66,
+        "fg": [
+          67,
+          75,
+          69
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.rounded-xl.border",
+        "text": "بحث",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/audit": [
+      {
+        "label": "p.text-xs.tracking-[0.18em]",
+        "text": "الأمن والتدقيق",
+        "ratio": 5.46,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "سجل الإدارة المركزي",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "سجل append-only للعمليات الإدارية مع البحث والتصفية ومعاينة metadata دون تعديل السجل الأصلي.",
+        "ratio": 7.66,
+        "fg": [
+          67,
+          75,
+          69
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.rounded-xl.border",
+        "text": "تصفية",
+        "ratio": 5.4,
+        "fg": [
+          116,
+          84,
+          25
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "المعروض: 0 من 0",
+        "ratio": 5.46,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "th.px-4.py-3",
+        "text": "التاريخ",
+        "ratio": 5.58,
+        "fg": [
+          119,
+          89,
+          30
+        ],
+        "bg": [
+          233,
+          239,
+          238
+        ],
+        "width": 390
+      },
+      {
+        "label": "th.px-4.py-3",
+        "text": "الإجراء",
+        "ratio": 5.27,
+        "fg": [
+          122,
+          93,
+          38
+        ],
+        "bg": [
+          233,
+          239,
+          238
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.p-8.text-center",
+        "text": "لا توجد أحداث مطابقة.",
+        "ratio": 6.31,
+        "fg": [
+          88,
+          98,
+          95
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/reminders": [
+      {
+        "label": "h1.text-2xl.font-bold",
+        "text": "التذكيرات",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/50",
+        "text": "إجمالي التذكيرات",
+        "ratio": 7.27,
+        "fg": [
+          78,
+          89,
+          86
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-2xl",
+        "text": "96",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/50",
+        "text": "مفعّلة",
+        "ratio": 6.22,
+        "fg": [
+          89,
+          99,
+          96
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-2xl",
+        "text": "96",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/50",
+        "text": "معطّلة",
+        "ratio": 7.74,
+        "fg": [
+          74,
+          85,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-2xl",
+        "text": "96",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-bold",
+        "text": "التوزيع حسب النوع",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "لا توجد تذكيرات مسجّلة.",
+        "ratio": 6.95,
+        "fg": [
+          81,
+          92,
+          88
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-3.text-[11px]",
+        "text": "الأعداد حسب النوع من عينة آخر 0 صف.",
+        "ratio": 5.59,
+        "fg": [
+          96,
+          106,
+          103
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/occasions": [
+      {
+        "label": "h1.text-2xl.font-bold",
+        "text": "المناسبات",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "المناسبات التي تُربط بها الأذكار والأدعية والمقالات. المناسبة تُنشأ غير منشورة، ولا تظهر للزوّار قبل النشر.",
+        "ratio": 8.61,
+        "fg": [
+          58,
+          68,
+          61
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-bold",
+        "text": "إضافة مناسبة",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "المعرّف (إنجليزي)",
+        "ratio": 8.93,
+        "fg": [
+          65,
+          76,
+          72
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "الاسم بالعربية",
+        "ratio": 8.42,
+        "fg": [
+          68,
+          80,
+          75
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "الاسم بالإنجليزية (اختياري)",
+        "ratio": 9.51,
+        "fg": [
+          61,
+          72,
+          68
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "الترتيب",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "الشهر الهجري (1–12)",
+        "ratio": 9.51,
+        "fg": [
+          61,
+          72,
+          68
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "اليوم الهجري (1–30)",
+        "ratio": 8.93,
+        "fg": [
+          65,
+          76,
+          72
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "تاريخ ميلادي لمرة واحدة (YYYY-MM-DD)",
+        "ratio": 8.29,
+        "fg": [
+          69,
+          81,
+          76
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/relations": [
+      {
+        "label": "h1.text-2xl.font-bold",
+        "text": "الربط بين المحتوى",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "روابط موجّهة بين عناصر المحتوى (مقال بمقال، مقال بمناسبة، دعاء بقصة). الربط يُنشأ غير منشور، ولا يظهر للزوّار قبل النشر.",
+        "ratio": 8.9,
+        "fg": [
+          55,
+          66,
+          60
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-bold",
+        "text": "إضافة ربط",
+        "ratio": 6.94,
+        "fg": [
+          116,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "نوع المصدر",
+        "ratio": 8.52,
+        "fg": [
+          68,
+          79,
+          75
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "معرّف المصدر",
+        "ratio": 9.51,
+        "fg": [
+          61,
+          72,
+          68
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "نوع الهدف",
+        "ratio": 8.52,
+        "fg": [
+          68,
+          79,
+          75
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "معرّف الهدف",
+        "ratio": 9.51,
+        "fg": [
+          61,
+          72,
+          68
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "نوع العلاقة",
+        "ratio": 8.52,
+        "fg": [
+          68,
+          79,
+          75
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.text-xs.text-brand-cream/60",
+        "text": "الترتيب",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.rounded-full.border",
+        "text": "إنشاء",
+        "ratio": 6.25,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          247,
+          244,
+          237
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/prophets": [
+      {
+        "label": "h1.text-2xl.font-bold",
+        "text": "إدارة قصص الأنبياء",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.text-brand-cream/45",
+        "text": "تحكم في ربط فيديوهات يوتيوب بكل نبي وضبط حالة النشر.",
+        "ratio": 7.66,
+        "fg": [
+          67,
+          75,
+          69
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-bold.text-brand-gold",
+        "text": "كيف تربط فيديو يوتيوب؟",
+        "ratio": 5.34,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "li.",
+        "text": "افتح الفيديو على يوتيوب وانسخ رابطه الكامل.",
+        "ratio": 8.36,
+        "fg": [
+          55,
+          64,
+          57
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "li.",
+        "text": "الصقه في حقل \"رابط يوتيوب / معرّف الفيديو\" بجانب اسم النبي.",
+        "ratio": 8.36,
+        "fg": [
+          55,
+          64,
+          57
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "li.",
+        "text": "اضغط \"حفظ الفيديو\" — النظام يستخرج معرّف الفيديو تلقائياً.",
+        "ratio": 7.76,
+        "fg": [
+          59,
+          69,
+          61
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "li.",
+        "text": "الفيديو سيظهر مباشرة في صفحة النبي على الموقع.",
+        "ratio": 8.36,
+        "fg": [
+          55,
+          64,
+          57
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "استخدم رابط فيديو يوتيوب كامل أو معرّف الفيديو مباشرة.",
+        "ratio": 5.29,
+        "fg": [
+          86,
+          93,
+          83
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-semibold.text-amber-300",
+        "text": "لا توجد سجلات أنبياء في قاعدة البيانات",
+        "ratio": 5.28,
+        "fg": [
+          122,
+          78,
+          0
+        ],
+        "bg": [
+          230,
+          220,
+          198
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.text-brand-cream/50",
+        "text": "لن يعرض مركز الإدارة بيانات ثابتة أو وهمية. أضف السجلات إلى قاعدة البيانات أولًا ثم ستظهر هنا تلقائيًا.",
+        "ratio": 6.65,
+        "fg": [
+          66,
+          75,
+          67
+        ],
+        "bg": [
+          230,
+          220,
+          198
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/battles": [
+      {
+        "label": "h1.text-2xl.font-bold",
+        "text": "إدارة الغزوات",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.text-brand-cream/45",
+        "text": "تحكم في ربط فيديوهات يوتيوب بكل غزوة وضبط حالة النشر.",
+        "ratio": 7.44,
+        "fg": [
+          68,
+          77,
+          71
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-bold.text-brand-gold",
+        "text": "ربط فيديو بغزوة",
+        "ratio": 5.34,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "li.",
+        "text": "انسخ رابط فيديو يوتيوب الخاص بالغزوة.",
+        "ratio": 8.36,
+        "fg": [
+          55,
+          64,
+          57
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "li.",
+        "text": "الصقه في حقل \"رابط يوتيوب\" بجانب اسم الغزوة.",
+        "ratio": 8.36,
+        "fg": [
+          55,
+          64,
+          57
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "li.",
+        "text": "اضغط \"حفظ الفيديو\" — يُستخرج المعرّف تلقائياً.",
+        "ratio": 8.13,
+        "fg": [
+          56,
+          66,
+          59
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-semibold.text-amber-300",
+        "text": "لا توجد سجلات غزوات في قاعدة البيانات",
+        "ratio": 5.28,
+        "fg": [
+          122,
+          78,
+          0
+        ],
+        "bg": [
+          230,
+          220,
+          198
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.text-brand-cream/50",
+        "text": "لن يعرض مركز الإدارة بيانات ثابتة أو وهمية. أضف السجلات إلى قاعدة البيانات أولًا ثم ستظهر هنا.",
+        "ratio": 6.33,
+        "fg": [
+          70,
+          78,
+          69
+        ],
+        "bg": [
+          230,
+          220,
+          198
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/video/requests": [
+      {
+        "label": "a.rounded-xl.border",
+        "text": "الطابور",
+        "ratio": 6.35,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          247,
+          244,
+          237
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "ضبط الجودة",
+        "ratio": 10.31,
+        "fg": [
+          55,
+          67,
+          63
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "القوالب",
+        "ratio": 10.35,
+        "fg": [
+          54,
+          67,
+          62
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "العناصر المرئية",
+        "ratio": 10.31,
+        "fg": [
+          55,
+          67,
+          63
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "الأصوات",
+        "ratio": 10.31,
+        "fg": [
+          55,
+          67,
+          63
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "استوديو الإنشاء",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "المراجعة والاعتماد",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "النشر الاجتماعي",
+        "ratio": 11,
+        "fg": [
+          50,
+          63,
+          59
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "التشغيل الآلي",
+        "ratio": 11.17,
+        "fg": [
+          49,
+          62,
+          58
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "طابور الفيديو",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "طابور توليد الفيديو",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "استوديو إنشاء الفيديو",
+        "ratio": 5.43,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "مركز النشر",
+        "ratio": 11.8,
+        "fg": [
+          22,
+          37,
+          31
+        ],
+        "bg": [
+          222,
+          223,
+          207
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.rounded-xl.border",
+        "text": "طلبات تحتاج مراجعة",
+        "ratio": 11.69,
+        "fg": [
+          22,
+          37,
+          31
+        ],
+        "bg": [
+          230,
+          220,
+          198
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.inline-flex.items-center",
+        "text": "تحديث",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "صفحة 1 · يُعرض أحدث 0 طلب · الترشيح أدناه يعمل داخل الصفحة الحالية.",
+        "ratio": 7.56,
+        "fg": [
+          67,
+          76,
+          70
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/video/clips": [
+      {
+        "label": "p.text-xs.font-semibold",
+        "text": "VIDEO FACTORY V2",
+        "ratio": 5.84,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-2xl.font-bold",
+        "text": "مكتبة المقاطع الجاهزة",
+        "ratio": 14.15,
+        "fg": [
+          19,
+          33,
+          28
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/60",
+        "text": "إجمالي السجلات",
+        "ratio": 7.63,
+        "fg": [
+          65,
+          76,
+          67
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "0",
+        "ratio": 12.18,
+        "fg": [
+          32,
+          45,
+          39
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/60",
+        "text": "بانتظار المراجعة",
+        "ratio": 7.96,
+        "fg": [
+          63,
+          73,
+          66
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "0",
+        "ratio": 12.18,
+        "fg": [
+          32,
+          45,
+          39
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/60",
+        "text": "مقاطع معتمدة",
+        "ratio": 7.72,
+        "fg": [
+          65,
+          75,
+          67
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "0",
+        "ratio": 12.18,
+        "fg": [
+          32,
+          45,
+          39
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-semibold",
+        "text": "تسجيل مقطع جديد",
+        "ratio": 13.7,
+        "fg": [
+          21,
+          36,
+          30
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "المطلوب رابط Cloudinary الأصلي ومعرّف Public ID المطابق له.",
+        "ratio": 8.24,
+        "fg": [
+          60,
+          71,
+          64
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "اسم المقطع",
+        "ratio": 10.08,
+        "fg": [
+          46,
+          58,
+          52
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/video/templates": [
+      {
+        "label": "a.text-xs.text-brand-gold/60",
+        "text": "← العودة إلى مصنع الفيديو",
+        "ratio": 4.97,
+        "fg": [
+          126,
+          96,
+          39
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.text-xs.text-brand-cream/50",
+        "text": "مركز الجودة",
+        "ratio": 7.56,
+        "fg": [
+          67,
+          76,
+          70
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "VIDEO FACTORY / VERSIONED TEMPLATE STUDIO",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "استوديو قوالب الفيديو",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-bold",
+        "text": "إنشاء إصدار جديد",
+        "ratio": 6.94,
+        "fg": [
+          116,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "الأصول محصورة في ملفات SVG الموجودة داخل المشروع؛ لا يقبل النظام مسارات ملفات خارج القائمة المسموح بها.",
+        "ratio": 8.28,
+        "fg": [
+          69,
+          81,
+          77
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.block.text-sm",
+        "text": "القالب",
+        "ratio": 16.67,
+        "fg": [
+          18,
+          33,
+          28
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.block.text-sm",
+        "text": "الاتجاه رأسي 9:16 أفقي 16:9",
+        "ratio": 16.67,
+        "fg": [
+          18,
+          33,
+          28
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/audio": [
+      {
+        "label": "p.text-xs.tracking-[0.18em]",
+        "text": "إدارة الصوت",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "مركز الصوت",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.max-w-4xl.text-sm",
+        "text": "المركز الموحد لإدارة طبقات الصوت في ذِكرٌ: تلاوات القرآن الكريم، والأذان، وتحويل النص إلى صوت، ومقاطع الموقع والتذكيرات.",
+        "ratio": 8.64,
+        "fg": [
+          57,
+          68,
+          60
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-base.font-semibold",
+        "text": "تلاوات القرآن",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.mt-2.block",
+        "text": "إدارة مسارات التلاوة والربط مع المصحف.",
+        "ratio": 8.09,
+        "fg": [
+          72,
+          82,
+          79
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.mt-4.inline-flex",
+        "text": "فتح الوحدة ←",
+        "ratio": 5.4,
+        "fg": [
+          130,
+          102,
+          48
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-base.font-semibold",
+        "text": "الأذان",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.mt-2.block",
+        "text": "إدارة ملفات الأذان واستخداماتها.",
+        "ratio": 7.27,
+        "fg": [
+          78,
+          89,
+          86
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.mt-4.inline-flex",
+        "text": "فتح الوحدة ←",
+        "ratio": 5.4,
+        "fg": [
+          130,
+          102,
+          48
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-base.font-semibold",
+        "text": "تحويل النص إلى صوت",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.mt-2.block",
+        "text": "إدارة مسار تحويل النص العربي إلى صوت.",
+        "ratio": 7.99,
+        "fg": [
+          72,
+          83,
+          80
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.mt-4.inline-flex",
+        "text": "فتح الوحدة ←",
+        "ratio": 5.4,
+        "fg": [
+          130,
+          102,
+          48
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.text-base.font-semibold",
+        "text": "صوت الموقع",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/audio/quran": [
+      {
+        "label": "a.text-xs.text-brand-gold/60",
+        "text": "← العودة إلى مركز الصوت",
+        "ratio": 4.97,
+        "fg": [
+          126,
+          96,
+          39
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-4.text-xs",
+        "text": "QURAN AUDIO CATALOG",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "صوت القرآن",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "عدد القراء",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "سجلات quran_audio",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "96",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "القارئ الإنتاجي",
+        "ratio": 4.76,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          222,
+          223,
+          207
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xl",
+        "text": "alafasy",
+        "ratio": 5.09,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          222,
+          223,
+          207
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "alafasy",
+        "ratio": 4.68,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          222,
+          223,
+          207
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/audio/adhan": [
+      {
+        "label": "a.text-xs.text-brand-gold/60",
+        "text": "← العودة إلى مركز الصوت",
+        "ratio": 4.97,
+        "fg": [
+          126,
+          96,
+          39
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-4.text-xs",
+        "text": "AUDIO / ADHAN",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "مكتبة الأذان",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "ملفات الأذان",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "الأساسي",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "المصدر",
+        "ratio": 4.75,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          223,
+          222,
+          212
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "site_audio_assets",
+        "ratio": 5.98,
+        "fg": [
+          24,
+          84,
+          124
+        ],
+        "bg": [
+          223,
+          222,
+          212
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/audio/tts": [
+      {
+        "label": "a.text-xs.text-brand-gold/60",
+        "text": "← العودة إلى مركز الصوت",
+        "ratio": 4.97,
+        "fg": [
+          126,
+          96,
+          39
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-4.text-xs",
+        "text": "ARABIC TTS",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "تحويل النص العربي إلى صوت",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-bold.text-brand-gold",
+        "text": "راوي حديث — رجل فصحى",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xs",
+        "text": "صوت رجالي عربي هادئ، مخصص للنصوص الحديثية مع نص مصدر مقفل وفحص صوتي قبل الاعتماد.",
+        "ratio": 7.74,
+        "fg": [
+          74,
+          85,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.",
+        "text": "ar-SA-HamedNeural",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.",
+        "text": "rate -10% · pitch -1Hz",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-bold.text-brand-gold",
+        "text": "راوي وثائقي — رجل فصحى",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xs",
+        "text": "سرد وثائقي واضح ومتزن للنصوص التحريرية والقصصية.",
+        "ratio": 7.48,
+        "fg": [
+          77,
+          87,
+          84
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.",
+        "text": "ar-SA-HamedNeural",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.",
+        "text": "rate -8% · pitch -1Hz",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-bold.text-brand-gold",
+        "text": "راوي أطفال — عربي ودود",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xs",
+        "text": "سرد أبطأ قليلًا ومناسب للمحتوى التعليمي الموجه للأطفال.",
+        "ratio": 8.28,
+        "fg": [
+          69,
+          81,
+          77
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/memory": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "MEDIA LIBRARY",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "الذاكرة والمكتبة الداخلية",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "إجمالي الأصول",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "غير متاح",
+        "ratio": 16.64,
+        "fg": [
+          19,
+          33,
+          28
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "حقوق تحتاج مراجعة ضمن أحدث 300 أصل",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 7.2,
+        "fg": [
+          122,
+          78,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "منشور ضمن أحدث 300 أصل",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-bold",
+        "text": "رفع أصل جديد",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/kids": [
+      {
+        "label": "a.text-brand-gold/60.hover:text-brand-gold",
+        "text": "لوحة التحكم",
+        "ratio": 4.71,
+        "fg": [
+          129,
+          100,
+          45
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-2xl.font-bold",
+        "text": "إدارة محتوى الأطفال",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "إجمالي السجلات الفعلية",
+        "ratio": 8.55,
+        "fg": [
+          67,
+          79,
+          74
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-brand-gold",
+        "text": "96",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "منشور ومفعّل ضمن آخر 300",
+        "ratio": 8.82,
+        "fg": [
+          65,
+          77,
+          72
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-emerald-300",
+        "text": "0",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "مسودة / مخفي ضمن آخر 300",
+        "ratio": 8.82,
+        "fg": [
+          65,
+          77,
+          72
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-amber-300",
+        "text": "0",
+        "ratio": 7.2,
+        "fg": [
+          122,
+          78,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "أنواع المحتوى ضمن آخر 300",
+        "ratio": 8.55,
+        "fg": [
+          67,
+          79,
+          74
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-brand-gold",
+        "text": "0",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.arabic-muted",
+        "text": "قصص غير معتمدة للتوليد ضمن آخر 300",
+        "ratio": 8.55,
+        "fg": [
+          67,
+          79,
+          74
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.text-3xl.text-amber-300",
+        "text": "0",
+        "ratio": 7.2,
+        "fg": [
+          122,
+          78,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/kids/games": [
+      {
+        "label": "a.text-xs.text-brand-gold/60",
+        "text": "← مركز الأطفال",
+        "ratio": 4.92,
+        "fg": [
+          126,
+          97,
+          40
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-4.text-xs",
+        "text": "KIDS / GAME CATALOGUE",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "سجل الألعاب وربط التشغيل",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "إجمالي ألعاب قاعدة البيانات",
+        "ratio": 6.22,
+        "fg": [
+          89,
+          99,
+          96
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "96",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "مسارات التشغيل في الكود",
+        "ratio": 6.42,
+        "fg": [
+          87,
+          97,
+          93
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "14",
+        "ratio": 8.08,
+        "fg": [
+          24,
+          84,
+          124
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "المستويات المسجلة",
+        "ratio": 5.6,
+        "fg": [
+          96,
+          106,
+          102
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "96",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/kids/levels": [
+      {
+        "label": "a.text-xs.text-brand-gold/60",
+        "text": "← سجل الألعاب",
+        "ratio": 4.9,
+        "fg": [
+          127,
+          97,
+          42
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-4.text-xs",
+        "text": "KIDS / LEVEL GOVERNANCE",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "مراقبة المستويات والمحتوى",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "إجمالي المستويات",
+        "ratio": 5.94,
+        "fg": [
+          92,
+          102,
+          99
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "96",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "أسئلة مرتبطة بالمستويات",
+        "ratio": 6.22,
+        "fg": [
+          89,
+          99,
+          96
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "96",
+        "ratio": 8.08,
+        "fg": [
+          24,
+          84,
+          124
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "مستويات منشورة (عدد دقيق)",
+        "ratio": 6.42,
+        "fg": [
+          87,
+          97,
+          93
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "96",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/kids/assets": [
+      {
+        "label": "a.text-xs.text-brand-gold/60",
+        "text": "← سجل الألعاب",
+        "ratio": 4.9,
+        "fg": [
+          127,
+          97,
+          42
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-4.text-xs",
+        "text": "KIDS / ASSET GOVERNANCE",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "أصول الألعاب والأطفال",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "أصول مرتبطة بالأطفال",
+        "ratio": 5.76,
+        "fg": [
+          94,
+          104,
+          101
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "أصول صوتية",
+        "ratio": 6.01,
+        "fg": [
+          92,
+          101,
+          98
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 8.08,
+        "fg": [
+          24,
+          84,
+          124
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "أصول مرئية",
+        "ratio": 5.75,
+        "fg": [
+          95,
+          104,
+          101
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/automation": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "مركز التشغيل الآلي",
+        "ratio": 5.46,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "الأتمتة والتشغيل",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.max-w-4xl",
+        "text": "مركز مراقبة للوظائف الموجودة فعليًا في الإنتاج. القيم غير المتاحة تظهر كـ«غير متاح» ولا تتحول إلى أصفار.",
+        "ratio": 7.66,
+        "fg": [
+          67,
+          75,
+          69
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "طابور وكيل المحتوى",
+        "ratio": 6.22,
+        "fg": [
+          89,
+          99,
+          96
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.font-mono",
+        "text": "content_agent_queue",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-3.text-3xl",
+        "text": "96",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "متاح",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "تشغيلات وكيل المحتوى",
+        "ratio": 6.04,
+        "fg": [
+          91,
+          101,
+          97
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.font-mono",
+        "text": "content_agent_runs",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-3.text-3xl",
+        "text": "96",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "متاح",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/40",
+        "text": "طلبات توليد الفيديو",
+        "ratio": 6.42,
+        "fg": [
+          87,
+          97,
+          93
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.font-mono",
+        "text": "video_generation_requests",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/free-tier": [
+      {
+        "label": "p.text-xs.tracking-[0.18em]",
+        "text": "حدود الخطط المجانية",
+        "ratio": 5.46,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "ميزانية الخطط المجانية",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "الخدمات المرصودة",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "28",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "داخل الحد",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "0",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "قريب من الحد أو متجاوز",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "0",
+        "ratio": 7.2,
+        "fg": [
+          122,
+          78,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "غير مسجل",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "28",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/release": [
+      {
+        "label": "p.text-xs.tracking-[0.18em]",
+        "text": "إدارة الإصدار",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "مركز الإصدار",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-semibold.text-brand-gold",
+        "text": "التحقق من توقيع Git",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-brand-cream/70",
+        "text": "لم ينجح فحص مفتاح توقيع Git بعد. لن يتم إنشاء commit أو tag حتى يمر الفحص.",
+        "ratio": 11.17,
+        "fg": [
+          49,
+          62,
+          58
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.rounded-xl.border",
+        "text": "فحص مفتاح التوقيع",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/security": [
+      {
+        "label": "p.text-xs.tracking-[0.18em]",
+        "text": "الأمن والصلاحيات",
+        "ratio": 5.46,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "أمن لوحة الإدارة",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "مراجعة الدور الحالي، مصفوفة الصلاحيات، وإعداد MFA للعمليات الحساسة.",
+        "ratio": 6.18,
+        "fg": [
+          75,
+          90,
+          83
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "الدور",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xl",
+        "text": "مدير نظام رئيسي",
+        "ratio": 16.48,
+        "fg": [
+          19,
+          34,
+          29
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "عدد الصلاحيات",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xl",
+        "text": "29",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "MFA للعمليات الحساسة",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xl",
+        "text": "مفعل",
+        "ratio": 16.85,
+        "fg": [
+          17,
+          32,
+          27
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-semibold",
+        "text": "مصفوفة الصلاحيات للدور الحالي",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.font-mono.text-[11px]",
+        "text": "admin.access",
+        "ratio": 7.16,
+        "fg": [
+          76,
+          91,
+          84
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/android": [
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "إدارة إصدار تطبيق Android",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-lg.font-bold",
+        "text": "جاهزية الإصدار والتوقيع والروابط",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.rounded-lg.border",
+        "text": "تعذر قراءة سجل GitHub Actions؛ حالات التوقيع والبناء والنشر غير معروفة حاليًا.",
+        "ratio": 8.45,
+        "fg": [
+          58,
+          70,
+          63
+        ],
+        "bg": [
+          241,
+          237,
+          229
+        ],
+        "width": 390
+      },
+      {
+        "label": "h3.text-sm.font-semibold",
+        "text": "فحص إعداد مفتاح التوقيع",
+        "ratio": 11.51,
+        "fg": [
+          47,
+          60,
+          56
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.rounded-full.border",
+        "text": "تعذر قراءة GitHub Actions",
+        "ratio": 7.27,
+        "fg": [
+          122,
+          77,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h3.text-sm.font-semibold",
+        "text": "توقيع وسم الإصدار",
+        "ratio": 11.51,
+        "fg": [
+          47,
+          60,
+          56
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.rounded-full.border",
+        "text": "تعذر قراءة GitHub Actions",
+        "ratio": 7.27,
+        "fg": [
+          122,
+          77,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h3.text-sm.font-semibold",
+        "text": "نشر ملفات الإصدار",
+        "ratio": 11.51,
+        "fg": [
+          47,
+          60,
+          56
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.rounded-full.border",
+        "text": "تعذر قراءة GitHub Actions",
+        "ratio": 7.27,
+        "fg": [
+          122,
+          77,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h3.text-sm.font-semibold",
+        "text": "بناء Android واختبار الدخول",
+        "ratio": 11.51,
+        "fg": [
+          47,
+          60,
+          56
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.rounded-full.border",
+        "text": "تعذر قراءة GitHub Actions",
+        "ratio": 7.27,
+        "fg": [
+          122,
+          77,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/secrets": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "إعدادات الإدارة",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "متغيرات التشغيل والأسرار",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.font-bold",
+        "text": "التخزين المشفر غير مفعّل بعد.",
+        "ratio": 10.37,
+        "fg": [
+          33,
+          46,
+          40
+        ],
+        "bg": [
+          230,
+          220,
+          198
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/50",
+        "text": "إجمالي المتغيرات",
+        "ratio": 6.39,
+        "fg": [
+          73,
+          81,
+          73
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "٤٢",
+        "ratio": 5.34,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/50",
+        "text": "محفوظة مشفرة",
+        "ratio": 6.31,
+        "fg": [
+          73,
+          82,
+          74
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-2xl",
+        "text": "٠",
+        "ratio": 5.34,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          236,
+          226,
+          206
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis/push": [
+      {
+        "label": "a.text-xs.text-brand-gold/70",
+        "text": "← تطبيق Android",
+        "ratio": 4.92,
+        "fg": [
+          126,
+          97,
+          40
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "حملات الإشعارات",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "strong.",
+        "text": "لا يوجد مرسِل متصل بها ولا يُرسل أي إشعار",
+        "ratio": 6.92,
+        "fg": [
+          72,
+          82,
+          74
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-bold.text-brand-gold",
+        "text": "حملة جديدة (مسودة)",
+        "ratio": 6.94,
+        "fg": [
+          116,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.rounded-lg.border",
+        "text": "حفظ كمسودة",
+        "ratio": 6.35,
+        "fg": [
+          115,
+          84,
+          26
+        ],
+        "bg": [
+          247,
+          244,
+          237
+        ],
+        "width": 390
+      },
+      {
+        "label": "li.text-xs.text-brand-cream/40",
+        "text": "لا حملات.",
+        "ratio": 5.53,
+        "fg": [
+          88,
+          96,
+          88
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis/studio": [
+      {
+        "label": "a.text-xs.text-brand-gold/70",
+        "text": "← العودة إلى مركز القيادة",
+        "ratio": 5.05,
+        "fg": [
+          125,
+          95,
+          37
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "استوديو الموقع والتطبيق",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.font-semibold.text-brand-gold",
+        "text": "أقسام الموقع وظهورها",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xs",
+        "text": "إدارة ظهور الأقسام في الصفحة الرئيسية.",
+        "ratio": 8.01,
+        "fg": [
+          71,
+          83,
+          80
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.font-semibold.text-brand-gold",
+        "text": "منشئ الصفحات والمكونات",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xs",
+        "text": "صفحات من مكونات محددة بنسخ ومعاينة ونشر وتراجع.",
+        "ratio": 8.28,
+        "fg": [
+          69,
+          81,
+          77
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.font-semibold.text-brand-gold",
+        "text": "الإعدادات المركزية",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xs",
+        "text": "إعدادات typed بنسخ وتراجع.",
+        "ratio": 7.02,
+        "fg": [
+          81,
+          91,
+          89
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.font-semibold.text-brand-gold",
+        "text": "تطبيق Android",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xs",
+        "text": "الإصدارات والتوقيع والروابط وجاهزية النشر.",
+        "ratio": 7.5,
+        "fg": [
+          76,
+          87,
+          84
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.font-semibold.text-brand-gold",
+        "text": "SEO والفهرسة",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-xs",
+        "text": "بيانات الصفحات المنظمة والخرائط.",
+        "ratio": 8.01,
+        "fg": [
+          71,
+          83,
+          80
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis/pages": [
+      {
+        "label": "a.text-xs.text-brand-gold/70",
+        "text": "← استوديو الموقع والتطبيق",
+        "ratio": 5.05,
+        "fg": [
+          125,
+          95,
+          37
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "منشئ الصفحات والمكونات",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis/workflows": [
+      {
+        "label": "a.text-xs.text-brand-gold/70",
+        "text": "← OMNIS",
+        "ratio": 4.71,
+        "fg": [
+          129,
+          100,
+          45
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "مصمم سير العمل",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-bold.text-brand-gold",
+        "text": "سير عمل جديد",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.block.text-xs",
+        "text": "الشروط، سطر لكل شرط: الحقل ثم eq/neq/gt/lt/gte/lte ثم القيمة",
+        "ratio": 7.74,
+        "fg": [
+          74,
+          85,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis/database": [
+      {
+        "label": "a.text-xs.text-brand-gold/70",
+        "text": "← OMNIS",
+        "ratio": 4.71,
+        "fg": [
+          129,
+          100,
+          45
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "استوديو قاعدة البيانات والـ API",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-bold.text-brand-gold",
+        "text": "الجداول (107)",
+        "ratio": 5.84,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "th.p-2.text-right",
+        "text": "الجدول",
+        "ratio": 7.92,
+        "fg": [
+          52,
+          64,
+          57
+        ],
+        "bg": [
+          222,
+          221,
+          207
+        ],
+        "width": 390
+      },
+      {
+        "label": "td.p-2.font-mono",
+        "text": "admin_audit_events",
+        "ratio": 14.17,
+        "fg": [
+          18,
+          33,
+          28
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "td.p-2.font-mono",
+        "text": "admin_omnis_execution_events",
+        "ratio": 14.17,
+        "fg": [
+          18,
+          33,
+          28
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "td.p-2.font-mono",
+        "text": "admin_omnis_execution_ledger",
+        "ratio": 14.17,
+        "fg": [
+          18,
+          33,
+          28
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis/agents": [
+      {
+        "label": "a.text-xs.text-brand-gold/70",
+        "text": "← OMNIS",
+        "ratio": 4.71,
+        "fg": [
+          129,
+          100,
+          45
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "الوكلاء ومراجعة الاقتراحات",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-sm.font-bold",
+        "text": "وكيل النظام",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.font-mono",
+        "text": "system.manage",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "read_status, read_logs, draft_proposal",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "admin_audit_events",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.",
+        "text": "الميزانية اليومية: 50,000 توكن · 10 اقتراح",
+        "ratio": 9.24,
+        "fg": [
+          62,
+          74,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-sm.font-bold",
+        "text": "وكيل الكود",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.font-mono",
+        "text": "release.manage",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "read_repo, read_status, draft_proposal",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "none",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.",
+        "text": "الميزانية اليومية: 100,000 توكن · 5 اقتراح",
+        "ratio": 9.24,
+        "fg": [
+          62,
+          74,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-sm.font-bold",
+        "text": "وكيل البيانات",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.font-mono",
+        "text": "settings.manage",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "read_table, read_status, draft_proposal",
+        "ratio": 7.63,
+        "fg": [
+          75,
+          86,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.",
+        "text": "content_library, content_sources, articles, quran_reciters",
+        "ratio": 8.15,
+        "fg": [
+          70,
+          82,
+          78
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.",
+        "text": "الميزانية اليومية: 60,000 توكن · 10 اقتراح",
+        "ratio": 9.24,
+        "fg": [
+          62,
+          74,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis/code": [
+      {
+        "label": "a.text-xs.text-brand-gold/70",
+        "text": "← OMNIS",
+        "ratio": 4.71,
+        "fg": [
+          129,
+          100,
+          45
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "مركز تطوير الكود",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-bold.text-brand-gold",
+        "text": "طلبات الدمج المفتوحة",
+        "ratio": 5.84,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.font-semibold.text-brand-cream",
+        "text": "#313 fix(quran): strip the basmala from ayah 1 at the source",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "fix/quran-offline-basmala (d275aea) → main · zikrmediaofficial-Main · بلا مراجع · يستهدف main",
+        "ratio": 8.28,
+        "fg": [
+          69,
+          81,
+          77
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.font-semibold.text-brand-cream",
+        "text": "#312 fix(kids): the detail route gets a server shell, so it can name itself",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "fix/kids-slug-server-shell (f457a51) → fix/en-title-guard · zikrmediaofficial-Main · مسودة",
+        "ratio": 7.42,
+        "fg": [
+          76,
+          88,
+          84
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.font-semibold.text-brand-cream",
+        "text": "#311 fix(ramadan): the reminders switch reports what the device did, not what the tap wanted",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "fix/ramadan-reminders-report-device (4264fbc) → main · zikrmediaofficial-Main · بلا مراجع · يستهدف main",
+        "ratio": 8.28,
+        "fg": [
+          69,
+          81,
+          77
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.font-semibold.text-brand-cream",
+        "text": "#310 feat(ia): cross-link audio, live radio and reciters in both languages",
+        "ratio": 14.15,
+        "fg": [
+          32,
+          46,
+          41
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis/cloud": [
+      {
+        "label": "a.text-xs.text-brand-gold/70",
+        "text": "← OMNIS",
+        "ratio": 4.71,
+        "fg": [
+          129,
+          100,
+          45
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "مركز الخدمات السحابية",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.font-semibold.text-brand-cream",
+        "text": "بيئة Cloudflare Workers",
+        "ratio": 15.89,
+        "fg": [
+          23,
+          37,
+          32
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-red-200/85",
+        "text": "ناقص",
+        "ratio": 8.06,
+        "fg": [
+          153,
+          34,
+          34
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "ALLOWED_HOSTS غير مضبوط على العامل؛ لن يقبل الطلبات",
+        "ratio": 7.74,
+        "fg": [
+          74,
+          85,
+          82
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.font-semibold.text-brand-cream",
+        "text": "الالتزام المنشور",
+        "ratio": 16.33,
+        "fg": [
+          19,
+          35,
+          29
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-amber-200/85",
+        "text": "تعذّرت القراءة",
+        "ratio": 7.2,
+        "fg": [
+          122,
+          78,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "التشغيل لا يوفّر معرّف الالتزام؛ هذه ليست قيمة ناقصة بل غير معروفة من داخل العامل",
+        "ratio": 8.28,
+        "fg": [
+          69,
+          81,
+          77
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.font-semibold.text-brand-cream",
+        "text": "عنوان Supabase",
+        "ratio": 15.89,
+        "fg": [
+          23,
+          37,
+          32
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-red-200/85",
+        "text": "ناقص",
+        "ratio": 8.06,
+        "fg": [
+          153,
+          34,
+          34
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "غير مضبوط",
+        "ratio": 7.39,
+        "fg": [
+          77,
+          88,
+          85
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis/experience": [
+      {
+        "label": "a.text-xs.text-brand-gold/70",
+        "text": "← OMNIS",
+        "ratio": 4.71,
+        "fg": [
+          129,
+          100,
+          45
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "تجربة الموقع: الثيمات والتسميات",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.underline",
+        "text": "/admin/sections",
+        "ratio": 6.92,
+        "fg": [
+          72,
+          82,
+          74
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.font-bold.text-brand-gold",
+        "text": "ثيمات جاهزة",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm",
+        "text": "الافتراضي (زمردي وذهبي)",
+        "ratio": 16.84,
+        "fg": [
+          17,
+          32,
+          28
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/45",
+        "text": "تباين النص: 12.9:1",
+        "ratio": 8.01,
+        "fg": [
+          71,
+          83,
+          80
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.rounded-lg.border",
+        "text": "رجوع للافتراضي",
+        "ratio": 6.35,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          247,
+          244,
+          237
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm",
+        "text": "ليلي أزرق",
+        "ratio": 16.67,
+        "fg": [
+          18,
+          33,
+          28
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/45",
+        "text": "تباين النص: 14.6:1",
+        "ratio": 8.01,
+        "fg": [
+          71,
+          83,
+          80
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "button.rounded-lg.border",
+        "text": "تطبيق",
+        "ratio": 6.35,
+        "fg": [
+          115,
+          84,
+          26
+        ],
+        "bg": [
+          247,
+          244,
+          237
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/omnis/video-pipeline": [
+      {
+        "label": "a.text-xs.text-brand-gold/70",
+        "text": "← OMNIS",
+        "ratio": 4.71,
+        "fg": [
+          129,
+          100,
+          45
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "خط إنتاج الفيديو",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.underline",
+        "text": "لوحة الفيديو",
+        "ratio": 6.92,
+        "fg": [
+          72,
+          82,
+          74
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "li.text-xs.text-brand-cream/40",
+        "text": "لا طلبات عالقة.",
+        "ratio": 5.05,
+        "fg": [
+          94,
+          102,
+          94
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/video/studio/curated": [
+      {
+        "label": "p.text-xs.uppercase",
+        "text": "ZIKR VIDEO CONTENT LIBRARY",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "مكتبة المحتوى الموثق لاستوديو الفيديو",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "a.inline-flex.rounded-xl",
+        "text": "العودة إلى استوديو إنتاج الفيديو",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-2xl.font-bold",
+        "text": "قصص موثقة",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-sm",
+        "text": "قصص من القرآن والسنة بصياغة تحريرية مختصرة، مع روابط المصدر الأساسي والمصادر الإضافية عند الحاجة.",
+        "ratio": 8.9,
+        "fg": [
+          55,
+          66,
+          60
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h3.font-bold.leading-7",
+        "text": "موسى عليه السلام: من الخوف إلى الرسالة",
+        "ratio": 16.64,
+        "fg": [
+          19,
+          33,
+          28
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.shrink-0.rounded-full",
+        "text": "موثق/محرر",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/video/qa": [
+      {
+        "label": "a.text-xs.text-brand-gold/60",
+        "text": "← العودة إلى مصنع الفيديو",
+        "ratio": 4.97,
+        "fg": [
+          126,
+          96,
+          39
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-4.text-xs",
+        "text": "VIDEO QUALITY GATE",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-3xl.font-bold",
+        "text": "ضبط جودة الفيديو والصوت",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.max-w-4xl.text-sm",
+        "text": "كل طلب يمر بفحص مصدر، تطابق نص، وجود فيديو وصوت، دقة وترميز، مدة منطقية ومستوى صوت مقبول قبل اعتباره مكتملًا.",
+        "ratio": 8.64,
+        "fg": [
+          57,
+          68,
+          60
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "ترتيب مزودات الفيديو",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "hf_ltx_fast → hf_wan → comfyui → free_api",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "AI",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "متوقف",
+        "ratio": 7.27,
+        "fg": [
+          122,
+          77,
+          0
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "Fallback",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "deterministic template",
+        "ratio": 11.51,
+        "fg": [
+          47,
+          60,
+          56
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-ink-faint",
+        "text": "الفشل الحالي",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-sm",
+        "text": "0",
+        "ratio": 7.67,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/video/performance": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "مصنع الفيديو",
+        "ratio": 5.37,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "أداء الفيديوهات حسب نوع الهوك",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.font-semibold",
+        "text": "سؤال",
+        "ratio": 6.94,
+        "fg": [
+          116,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.font-mono",
+        "text": "question",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-3.text-3xl",
+        "text": "غير متاح",
+        "ratio": 16.64,
+        "fg": [
+          19,
+          33,
+          28
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "متوسط المشاهدات لكل فيديو",
+        "ratio": 6.41,
+        "fg": [
+          87,
+          97,
+          94
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-3.text-xs",
+        "text": "0 فيديو مقاس · 0 مشاهدة",
+        "ratio": 7.27,
+        "fg": [
+          78,
+          89,
+          86
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "يحتاج 20 فيديو إضافيًا قبل أن تُعتمد النتيجة",
+        "ratio": 5.94,
+        "fg": [
+          92,
+          102,
+          99
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-sm.font-semibold",
+        "text": "تأمل",
+        "ratio": 6.94,
+        "fg": [
+          116,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.font-mono",
+        "text": "reflection",
+        "ratio": 6.32,
+        "fg": [
+          85,
+          99,
+          91
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-3.text-3xl",
+        "text": "غير متاح",
+        "ratio": 16.64,
+        "fg": [
+          19,
+          33,
+          28
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/social/written-studio": [
+      {
+        "label": "p.text-xs.font-semibold",
+        "text": "SOCIAL / WRITTEN CONTENT",
+        "ratio": 6.22,
+        "fg": [
+          89,
+          99,
+          96
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.text-2xl.font-bold",
+        "text": "مصنع المنشورات المكتوبة",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.max-w-3xl",
+        "text": "إنشاء منشورات مستقلة عن الفيديوهات من مصادر منشورة ومعتمدة، ثم إضافتها إلى طابور ناشر Facebook الحالي.",
+        "ratio": 9.96,
+        "fg": [
+          58,
+          69,
+          65
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "span.rounded-full.border",
+        "text": "منشورات نصية فقط",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/45",
+        "text": "منشورات معروضة",
+        "ratio": 7.02,
+        "fg": [
+          81,
+          91,
+          89
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 6.87,
+        "fg": [
+          116,
+          85,
+          26
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "حتى 100 من أحدث المنشورات المتاحة حسب صلاحياتك",
+        "ratio": 6.42,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/45",
+        "text": "تم نشرها",
+        "ratio": 5.96,
+        "fg": [
+          71,
+          83,
+          76
+        ],
+        "bg": [
+          222,
+          223,
+          207
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-2.text-3xl",
+        "text": "0",
+        "ratio": 5.68,
+        "fg": [
+          11,
+          95,
+          70
+        ],
+        "bg": [
+          222,
+          223,
+          207
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-xs",
+        "text": "حالة الطابور: published",
+        "ratio": 4.76,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          222,
+          223,
+          207
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.text-xs.text-brand-cream/45",
+        "text": "قيد الانتظار أو تحتاج متابعة",
+        "ratio": 6.65,
+        "fg": [
+          66,
+          75,
+          66
+        ],
+        "bg": [
+          230,
+          220,
+          198
+        ],
+        "width": 390
+      }
+    ],
+    "/admin/seo": [
+      {
+        "label": "p.text-xs.tracking-[0.2em]",
+        "text": "إدارة الموقع والظهور العام",
+        "ratio": 5.46,
+        "fg": [
+          84,
+          98,
+          90
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h1.mt-2.text-3xl",
+        "text": "SEO والصفحة الرئيسية والبيانات الاجتماعية",
+        "ratio": 5.93,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          243,
+          236,
+          221
+        ],
+        "width": 390
+      },
+      {
+        "label": "h2.text-xl.font-bold",
+        "text": "الصفحة الرئيسية",
+        "ratio": 6.97,
+        "fg": [
+          115,
+          84,
+          25
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "p.mt-1.text-sm",
+        "text": "هذه الحقول تتحكم في العنوان والوصف ومداخل الصفحة الرئيسية والأقسام السفلية، وتُحفظ في site_settings/homepage.",
+        "ratio": 8.35,
+        "fg": [
+          70,
+          80,
+          77
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.block.text-sm",
+        "text": "العنوان الرئيسي",
+        "ratio": 15.69,
+        "fg": [
+          24,
+          38,
+          33
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      },
+      {
+        "label": "label.block.text-sm",
+        "text": "الوصف الظاهر أسفل العنوان",
+        "ratio": 16.33,
+        "fg": [
+          19,
+          35,
+          29
+        ],
+        "bg": [
+          255,
+          255,
+          255
+        ],
+        "width": 390
+      }
     ]
   },
   "measuredAt": "2026-12-11",
-  "source": "https://zikrmediaofficial.dpdns.org/admin/health @ 5c8f4cb (deviceScaleFactor 1, 1280x720)"
+  "source": "https://zikrmediaofficial.dpdns.org/admin/health @ 5c8f4cb (deviceScaleFactor 1, 1280x720)",
+  "widths": [
+    390,
+    1280
+  ],
+  "belowFloor": {}
 }

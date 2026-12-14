@@ -5,6 +5,8 @@
 | الطريقة | المسار | الصلاحية الخادمية |
 |---|---|---|
 | GET | `/api/admin/analytics` | `analytics.read` |
+| GET | `/api/admin/analytics/ga4/connect` | `analytics.read` |
+| GET | `/api/admin/analytics/ga4/callback` | `analytics.read` |
 | POST | `/api/admin/cloudinary/image` | `media.manage` |
 | GET | `/api/admin/cloudinary/image` | رفض صريح 405 دون صلاحية أو أثر جانبي |
 | GET | `/api/admin/content` | `content.manage` |
@@ -13,6 +15,7 @@
 | PATCH | `/api/admin/media` | `media.manage` |
 | GET | `/api/admin/overview` | `dashboard.view` |
 | POST | `/api/admin/page-view` | `admin.access` — records the current admin route after removing query strings and fragments; it is write-only telemetry, not analytics data access |
+| POST | `/api/admin/secrets/export` | `settings.manage` — ينزّل نسخة نصية من كل المفاتيح؛ يشترط تأكيد الهوية بكلمة المرور أو تسجيل دخول خلال خمس دقائق قبل كل تصدير، ولا يُخزَّن الملف على الخادم |
 | GET | `/api/admin/sections` | `sections.manage` |
 | POST | `/api/admin/sections` | `sections.manage` |
 | GET | `/api/admin/site-audio` | `audio.manage` |

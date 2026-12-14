@@ -6,6 +6,8 @@ import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { createAdminClient, supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { validateSiteAudioStorageObject, validateSiteAudioUploadPath } from "@/features/audio/services/site-audio-upload-contract";
 
+export const dynamic = "force-dynamic";
+
 const KINDS = new Set(["adhan", "salawat", "dhikr"]);
 const select = "id,kind,title,storage_path,mime_type,size_bytes,is_primary,created_at,updated_at";
 

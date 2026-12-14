@@ -5,12 +5,18 @@ name: ZIKR Scheduler Watchdog
 # ones the scheduler missed. It never changes what a workflow does; it only
 # starts the run the schedule already owed.
 #
-# It runs every five minutes, offset a few minutes after the publisher's own ticks,
-# so a slot the scheduler dropped is picked up inside the same window rather than
-# half an hour later.
+# It runs every fifteen minutes, offset a few minutes after the publisher's own ticks.
+#
+# It used to run every five. Measured over the repo's first three days, that turned the
+# watchdog from a net into the scheduler: it dispatched the social publisher 958 times in
+# eighty hours, once per tick, because the publisher's own five-minute cron is dropped almost
+# every time. Two workflows, 1,212 minutes, for a poll whose guarantee was that a due slot
+# waited no more than five minutes. A guarantee that only holds because another workflow polls
+# every five minutes is not a guarantee. Fifteen minutes of watchdog with a twenty-minute
+# window still starts a dropped tick, and a due publish row waits up to that long instead.
 on:
   schedule:
-    - cron: "4,9,14,19,24,29,34,39,44,49,54,59 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
 permissions:

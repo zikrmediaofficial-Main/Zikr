@@ -80,6 +80,8 @@ function checkGuardedBlock({ block, label, allow405 = false }) {
 
 const CANONICAL_API_GUARDS = {
   "src/app/api/admin/analytics/route.ts GET": ["analytics.read"],
+  "src/app/api/admin/analytics/ga4/connect/route.ts GET": ["analytics.read"],
+  "src/app/api/admin/analytics/ga4/callback/route.ts GET": ["analytics.read"],
   "src/app/api/admin/cloudinary/image/route.ts POST": ["media.manage"],
   "src/app/api/admin/cloudinary/image/route.ts GET": [],
   "src/app/api/admin/content/route.ts GET": ["content.manage"],
@@ -88,6 +90,7 @@ const CANONICAL_API_GUARDS = {
   "src/app/api/admin/media/route.ts PATCH": ["media.manage"],
   "src/app/api/admin/overview/route.ts GET": ["dashboard.view"],
   "src/app/api/admin/page-view/route.ts POST": ["admin.access"],
+  "src/app/api/admin/secrets/export/route.ts POST": ["settings.manage"],
   "src/app/api/admin/sections/route.ts GET": ["sections.manage"],
   "src/app/api/admin/sections/route.ts POST": ["sections.manage"],
   "src/app/api/admin/site-audio/route.ts GET": ["audio.manage"],

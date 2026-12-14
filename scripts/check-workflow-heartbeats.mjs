@@ -19,12 +19,13 @@ const ref = process.env.WATCHDOG_REF?.trim() || "main";
 
 /** Expected maximum minutes between runs, with headroom over each cron. */
 export const WATCHDOG_TARGETS = Object.freeze([
-  // The publisher runs every five minutes and a due slot may not wait: a gap longer
-  // than eight minutes means the scheduler dropped ticks, so dispatch it now.
-  // Its job condition requires operation=publish_queue, so the watchdog supplies it: a dispatch
-  // without it is accepted by the API and then skipped by the job, which is the quietest way to
-  // stop a publisher.
-  { workflow: "publish-social.yml", name: "Social publisher", maxGapMinutes: 8, inputs: { operation: "publish_queue" } },
+  // The publisher runs every five minutes and a due slot may not wait. Eight minutes was the
+  // window when this watchdog also ran every five, and the pair cost 1,212 minutes in three
+  // days: the watchdog dispatched the publisher on nearly every tick, because a five-minute
+  // cron in this repository is dropped more often than it fires. Twenty minutes matches the
+  // watchdog's own fifteen-minute cadence, so a dropped tick is still picked up inside one
+  // tick of the watchdog instead of turning the watchdog into the publisher's scheduler.
+  { workflow: "publish-social.yml", name: "Social publisher", maxGapMinutes: 20 },
   { workflow: "auto-publish-android-release.yml", name: "Android release poll", maxGapMinutes: 35 },
   { workflow: "generate-ai-video.yml", name: "AI video worker", maxGapMinutes: 7 * 60 },
   { workflow: "generate-written-content.yml", name: "Site content generator", maxGapMinutes: 7 * 60 },

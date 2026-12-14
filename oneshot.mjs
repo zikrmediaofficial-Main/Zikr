@@ -1,0 +1,21 @@
+import { chromium } from "playwright";
+const id = process.argv[2];
+const out = process.argv[3];
+const browser = await chromium.launch({ channel: "chrome", args: ["--no-sandbox"] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const page = await ctx.newPage();
+await page.goto("http://localhost:3200/tiyar", { waitUntil: "networkidle" });
+await page.waitForTimeout(900);
+const info = await page.evaluate((cardId) => {
+  const stream = document.querySelector(".tiyar__stream");
+  const el = document.querySelector(`[data-card-id="${cardId}"]`);
+  if (!el || !stream) return { found: false };
+  stream.style.scrollSnapType = "none";
+  stream.scrollTop = el.offsetTop - stream.offsetTop;
+  requestAnimationFrame(() => { stream.style.scrollSnapType = ""; });
+  return { found: true, scrollTop: stream.scrollTop, offsetTop: el.offsetTop };
+}, id);
+await page.waitForTimeout(1200);
+await page.screenshot({ path: out });
+console.log(JSON.stringify(info));
+await browser.close();

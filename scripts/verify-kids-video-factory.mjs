@@ -43,7 +43,10 @@ for (const field of ["seriesId:", "seriesTitle:", "seasonNumber:", "episodeNumbe
 }
 
 const router = read("src/features/videos/providers/provider-router.ts");
-if (!router.includes('!["hf_ltx_fast", "hf_wan", "template", "clip_library"].includes(name)')) failures.push("free-only mode must reject potentially billable/custom providers");
+// Free-only mode must still refuse anything that could bill, and the two Hugging
+// Face routes are retired, so the allowlist is the two that never cost anything.
+if (!router.includes('!["template", "clip_library"].includes(name)')) failures.push("free-only mode must reject potentially billable/custom providers");
+if (router.includes("hf_ltx_fast") || router.includes("hf_wan")) failures.push("a retired Hugging Face provider is back in the router's route list");
 if (!router.includes('if (name === "clip_library" && !config.clipLibraryEnabled) continue;')) failures.push("manual clip library must remain explicitly disabled until its feature flag is enabled");
 if (!router.includes("templateAttempted")) failures.push("local FFmpeg fallback must remain available");
 
@@ -54,8 +57,14 @@ if (!config.includes("isVideoAiPlanningEnabled") ||
     !config.includes("env.GEMINI_API_KEY?.trim()")) {
   failures.push("Gemini editorial planning must require the explicit AI switch, non-free mode, and a non-empty server key");
 }
-if (!worker.includes("return isVideoAiPlanningEnabled();")) {
-  failures.push("video worker must use the shared Gemini planning opt-in policy");
+// The worker plans without a model now, so there is no opt-in to honour. The
+// contract is the inverse: no model endpoint and no API key may appear in it, and
+// the Kids personal-data guard must survive on the plan it writes.
+if (worker.includes("isVideoAiPlanningEnabled") || worker.includes("GEMINI_API_KEY") || worker.includes("generativelanguage.googleapis.com")) {
+  failures.push("video worker must plan without a model: no opt-in policy, no model endpoint and no API key");
+}
+if (!worker.includes("containsKidsPersonalDataSolicitation(reflection)")) {
+  failures.push("video worker must keep the Kids personal-data guard on the plan it writes");
 }
 
 const curated = read("src/features/videos/data/curated-content.ts");
@@ -104,7 +113,13 @@ if (!pkg.scripts.verify?.includes("pnpm kids:video:check")) failures.push("full 
 
 const kidsHome = read("src/app/(ar)/kids/page.tsx");
 for (const token of [
-  'fetch("/api/kids/videos"',
+  // The endpoint, not the call shape: the feeds now go through fetchWithDeadline so a
+  // request that never answers cannot leave the page on a loading line, and pinning
+  // `fetch("` here failed the gate the moment that changed. The deadline itself is
+  // asserted next, so the guard cannot be dropped either.
+  '"/api/kids/videos"',
+  'fetchWithDeadline("/api/kids/videos"',
+  '"/api/kids/social-posts"',
   "generatedKidsItems.map",
   "kids-generated-stories-heading",
   "kids-social-posts-heading",

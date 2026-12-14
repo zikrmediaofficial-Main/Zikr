@@ -276,17 +276,22 @@ assert.ok(
 );
 
 assert.ok(quality.includes('name: "ZIKR / Quality Gate"'), "Canonical GitHub quality check name is incorrect");
+// Pull requests are in full scope since 2026-12-14. Before that they ran verify:pr, which is
+// narrower than the suite main runs, so checks only the full suite performs were first
+// exercised after the merge: #558 put an example.org URL in a fixture, main went red at
+// placeholder-media:check, and a red main blocks every deploy. Measured cost of closing it:
+// pnpm verify takes 6m03s inside the pull-request gate and 4m57s in the deploy gate, and the
+// pull-request gate job end to end is 8m42s. If this assertion is ever narrowed again, those
+// numbers are what has to be argued with - not the inconvenience of a slower pull request.
 assert.ok(
   quality.includes("QUALITY_GATE_FULL_SCOPE: ${{") &&
     quality.includes("github.event_name == 'workflow_dispatch'") &&
     quality.includes("github.event_name == 'push' && github.ref == 'refs/heads/main'") &&
-    quality.includes("startsWith(github.head_ref, 'codex/zikr-comprehensive-repair-')") &&
-    quality.includes("startsWith(github.head_ref, 'codex/zikr-final-cleanup-')") &&
-    quality.includes("startsWith(github.head_ref, 'audit/zikr-')") &&
+    quality.includes("github.event_name == 'pull_request'") &&
     quality.includes('if [[ "${QUALITY_GATE_FULL_SCOPE}" == "true" ]]') &&
     quality.includes("pnpm verify") &&
     quality.includes("pnpm verify:pr"),
-  "GitHub Quality Gate must derive the full verification scope from the GitHub event/ref context and run full verification on main, manual dispatch, and comprehensive repair PRs",
+  "GitHub Quality Gate must derive the full verification scope from the GitHub event/ref context and run full verification on main, manual dispatch, and every pull request (a narrower pull-request suite let a check first run after the merge, and a red main blocks every deploy; pnpm verify costs 6m03s in the pull-request gate and 4m57s in the deploy gate, measured 2026-12-14)",
 );
 assert.ok(quality.includes("timeout-minutes: 30"), "Full main-branch verification must have an explicit bounded timeout");
 assert.ok(quality.includes("QUALITY_GATE=PASSED_FULL"), "The main-branch gate must report full verification scope");

@@ -4,12 +4,15 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Bell, BellOff } from "lucide-react";
 import type { RamadanNotificationEntry } from "@/features/ramadan/services/ramadan-notification-plan";
+import type { RamadanNotificationOutcome } from "@/features/ramadan/services/ramadan-notifications";
+import { toArabicDigits } from "@/features/ramadan/services/day-timings";
 
 interface RamadanNotificationsCardProps {
   isEnglish: boolean;
   enabled: boolean;
   supported: boolean;
   plan: RamadanNotificationEntry[];
+  outcome: RamadanNotificationOutcome;
   onToggle: () => void;
   timeZone: string;
 }
@@ -29,6 +32,7 @@ export function RamadanNotificationsCard({
   enabled,
   supported,
   plan,
+  outcome,
   onToggle,
   timeZone,
 }: RamadanNotificationsCardProps) {
@@ -43,7 +47,12 @@ export function RamadanNotificationsCard({
               : "آخر وقت للسحور، والفطار، والدعاء بعده، والعشر الأواخر."}
           </p>
         </div>
-        <Button size="sm" variant={enabled ? "secondary" : "primary"} onClick={onToggle} disabled={!supported}>
+        <Button
+          size="sm"
+          variant={enabled ? "secondary" : "primary"}
+          onClick={onToggle}
+          disabled={!supported || outcome.status === "scheduling"}
+        >
           {enabled ? <BellOff className="me-1 h-4 w-4" aria-hidden="true" /> : <Bell className="me-1 h-4 w-4" aria-hidden="true" />}
           {enabled ? (isEnglish ? "Turn off" : "اقفل التنبيهات") : isEnglish ? "Turn on" : "شغّل التنبيهات"}
         </Button>
@@ -54,6 +63,28 @@ export function RamadanNotificationsCard({
           {isEnglish
             ? "Reminders are scheduled on the phone, so they work in the ZIKR app. This browser cannot schedule them, and nothing here pretends otherwise."
             : "التنبيهات بتتظبط على الموبايل، فهي شغالة جوه تطبيق ذِكر. المتصفح مش بيقدر يجدولها، ومفيش حاجة هنا بتدّعي غير كده."}
+        </p>
+      ) : outcome.status === "scheduling" ? (
+        <p className="rounded-xl bg-paper-sunk px-3 py-2 text-sm text-ink-soft">
+          {isEnglish ? "Scheduling the reminders on this device…" : "بنجهّز التنبيهات على الجهاز…"}
+        </p>
+      ) : outcome.status === "failed" ? (
+        <p role="alert" className="rounded-xl border border-line-strong bg-paper-sunk px-3 py-2 text-sm font-semibold text-ink">
+          {isEnglish
+            ? "No reminder could be set on this device, so nothing will go off. Try again, and keep the app open while it schedules."
+            : "مقدرناش نظبّط ولا تنبيه على الجهاز، فمفيش حاجة هتفتّح. جرّب تاني وسيب التطبيق مفتوح وهو بيظبّط."}
+        </p>
+      ) : outcome.status === "partial" ? (
+        <p role="alert" className="rounded-xl border border-line-strong bg-paper-sunk px-3 py-2 text-sm font-semibold text-ink">
+          {isEnglish
+            ? `${outcome.scheduled} of ${outcome.planned} reminders are set. The rest will not go off.`
+            : `اتظبط ${toArabicDigits(outcome.scheduled)} من ${toArabicDigits(outcome.planned)} تنبيه. الباقي مش هيتنبّه.`}
+        </p>
+      ) : outcome.status === "on" ? (
+        <p className="rounded-xl bg-paper-sunk px-3 py-2 text-sm text-ink-soft">
+          {isEnglish
+            ? `All ${outcome.planned} reminders are set on this device.`
+            : `كل التنبيهات اتظبطت (${toArabicDigits(outcome.planned)}).`}
         </p>
       ) : plan.length === 0 ? (
         <p className="rounded-xl bg-paper-sunk px-3 py-2 text-sm text-ink-soft">

@@ -112,7 +112,12 @@ for (const utility of ["text-brand-cream", "text-brand-gold", "text-brand-goldSo
 
 // Gold at reduced alpha is still gold text: the floor has to clear the surfaces it
 // lands on, including the sunk card where a link actually sits.
-const goldAlpha = globals.match(/text-brand-gold\/40"\][\s\S]{0,220}?color:\s*rgba\(var\(--surface-gold\),\s*([\d.]+)\)/);
+// The old window measured the distance between two strings: 220 characters between the selector
+// and the colour. A comment above the declaration grew past that and the test failed with the
+// alpha unchanged at 0.9 on both sides. Read the rule's own block instead of guessing its width.
+const goldBlock = globals.match(/#main-content \[class~="text-brand-gold\/40"\][^{]*\{([\s\S]*?)\}/);
+assert.ok(goldBlock, "the reduced-alpha gold rule must exist inside #main-content");
+const goldAlpha = goldBlock![1].match(/color:\s*rgba\(var\(--surface-gold\),\s*([\d.]+)\)/);
 assert.ok(goldAlpha, "the reduced-alpha gold rule must be declared with an explicit alpha");
 const alpha = Number(goldAlpha![1]);
 const blend = (fg: [number, number, number], a: number, bg: [number, number, number]) =>

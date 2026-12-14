@@ -2,9 +2,76 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
 import { readAdminRows } from "@/features/admin/services/safe-read";
+import { AdminTable, type AdminColumn } from "@/features/admin/components/ui/admin-table";
 import { createRelationAction, toggleRelationPublishedAction } from "./actions";
 
 export const dynamic = "force-dynamic";
+
+function relationColumns({
+  canPublish,
+}: {
+  canPublish: boolean;
+}): readonly AdminColumn<RelationRow>[] {
+  return [
+    {
+      key: "source",
+      header: "المصدر",
+      // Slugs are hyphenated, so a narrow column breaks them at their own hyphens rather than
+      // anywhere; holding them on one line made the two slug columns wider than the card.
+      className: "min-w-[9rem]",
+      render: (row) => (
+        <>
+          <span className="block font-bold">{row.source_slug}</span>
+          <span className="block text-[11px] text-ink-faint">{row.source_type}</span>
+        </>
+      ),
+    },
+    {
+      key: "target",
+      header: "الهدف",
+      className: "min-w-[9rem]",
+      render: (row) => (
+        <>
+          <span className="block font-bold">{row.target_slug}</span>
+          <span className="block text-[11px] text-ink-faint">{row.target_type}</span>
+        </>
+      ),
+    },
+    {
+      key: "kind",
+      header: "النوع",
+      className: "text-xs text-brand-cream/60",
+      render: (row) => `${row.relation_kind} · ${row.weight}`,
+    },
+    {
+      key: "status",
+      header: "الحالة",
+      render: (row) => (row.is_published ? "منشور" : "مسودة"),
+    },
+    {
+      key: "action",
+      header: "إجراء",
+      // A button label that wraps makes the whole row three times taller than its text: the row
+      // height follows the tallest cell, and the tallest cell was this one.
+      className: "min-w-[7rem]",
+      render: (row) =>
+        canPublish ? (
+          <form action={toggleRelationPublishedAction}>
+            <input type="hidden" name="id" value={row.id} />
+            <input type="hidden" name="is_published" value={row.is_published ? "false" : "true"} />
+            <button
+              type="submit"
+              className="whitespace-nowrap rounded-full border border-brand-gold/30 px-3 py-1 text-xs text-brand-gold hover:bg-brand-gold/10"
+            >
+              {row.is_published ? "إلغاء النشر" : "نشر"}
+            </button>
+          </form>
+        ) : (
+          <span className="text-xs text-ink-faint">يحتاج صلاحية النشر</span>
+        ),
+    },
+  ];
+}
 
 type RelationRow = {
   id: string;
@@ -80,7 +147,7 @@ export default async function AdminRelationsPage({ searchParams }: { searchParam
             </button>
           </div>
         </form>
-        <p className="mt-3 text-[11px] text-brand-cream/40">
+        <p className="mt-3 text-[11px] text-ink-faint">
           الأنواع المتاحة: {TYPE_HINTS}. المعرّفات بحروف إنجليزية صغيرة وأرقام وشرطات.
         </p>
       </section>
@@ -92,59 +159,19 @@ export default async function AdminRelationsPage({ searchParams }: { searchParam
             {rows.length} ربط · منشور {published}
           </p>
         </div>
-        {!read.ok ? (
-          <p className="mt-3 text-sm text-red-200">تعذر قراءة الروابط الآن.</p>
-        ) : rows.length === 0 ? (
-          <p className="mt-3 text-sm text-brand-cream/50">لا توجد روابط بعد.</p>
-        ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-right text-sm">
-              <thead className="text-xs text-brand-cream/50">
-                <tr>
-                  <th className="px-3 py-2">المصدر</th>
-                  <th className="px-3 py-2">الهدف</th>
-                  <th className="px-3 py-2">النوع</th>
-                  <th className="px-3 py-2">الحالة</th>
-                  <th className="px-3 py-2">إجراء</th>
-                </tr>
-              </thead>
-              <tbody className="text-brand-cream/80">
-                {rows.map((row) => (
-                  <tr key={row.id} className="border-t border-brand-gold/10">
-                    <td className="px-3 py-2">
-                      <span className="font-bold">{row.source_slug}</span>
-                      <span className="ms-2 text-[11px] text-brand-cream/40">{row.source_type}</span>
-                    </td>
-                    <td className="px-3 py-2">
-                      <span className="font-bold">{row.target_slug}</span>
-                      <span className="ms-2 text-[11px] text-brand-cream/40">{row.target_type}</span>
-                    </td>
-                    <td className="px-3 py-2 text-xs text-brand-cream/60">
-                      {row.relation_kind} · {row.weight}
-                    </td>
-                    <td className="px-3 py-2">{row.is_published ? "منشور" : "مسودة"}</td>
-                    <td className="px-3 py-2">
-                      {canPublish ? (
-                      <form action={toggleRelationPublishedAction}>
-                        <input type="hidden" name="id" value={row.id} />
-                        <input type="hidden" name="is_published" value={row.is_published ? "false" : "true"} />
-                        <button type="submit" className="rounded-full border border-brand-gold/30 px-3 py-1 text-xs text-brand-gold hover:bg-brand-gold/10">
-                          {row.is_published ? "إلغاء النشر" : "نشر"}
-                        </button>
-                      </form>
-                      ) : (
-                        <span className="text-xs text-brand-cream/40">يحتاج صلاحية النشر</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <div className="mt-4">
+          <AdminTable
+            rows={read.ok ? rows : []}
+            unavailable={!read.ok}
+            getRowKey={(row) => row.id}
+            emptyTitle="لا توجد روابط بعد."
+            emptyDescription="أضف ربطًا من النموذج أعلاه ليظهر هنا."
+            columns={relationColumns({ canPublish })}
+          />
+        </div>
       </section>
 
-      <p className="mt-6 text-xs text-brand-cream/40">
+      <p className="mt-6 text-xs text-ink-faint">
         العودة إلى <Link className="text-brand-gold" href="/admin">لوحة التحكم</Link>
       </p>
     </main>

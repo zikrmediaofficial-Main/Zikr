@@ -1,0 +1,317 @@
+{
+  "_comment": "Every scoped !important colour override in the stylesheets, with the block that owns it. A scoped !important repaints a component from a rule hundreds of lines away, so a static token test cannot see the result and a component author cannot see the cause. Adding one is a decision: add its selector here with the block note that says what it repaints and why. The list can only shrink.",
+  "blocks": {
+    ".mushaf-paper": "The printed-mushaf leaf is a cream page, so the dark-surface text utilities are repainted to ink on it. Load-bearing: the leaf is not a dark surface.",
+    ".mushaf-night": "Night paper: the leaf flips to deep green and its text to cream. Load-bearing: the opposite of the rule above.",
+    ".kids-room": "The kids room became white cards over artwork; the dark-surface utilities are repainted onto paper there. Load-bearing, and the block that produced the /en/kids chip contrast finding.",
+    ".kids-game-stage": "The game stage keeps a dark surface inside the white kids room, so its title, copy and eyebrow are pinned to cream and gold. Load-bearing.",
+    ".kids-progress": "Progress tiles are white cards inside the kids room; label and figure are repainted to ink and gold. Load-bearing.",
+    ".kids-hud": "The HUD tiles are white cards; every dark-surface utility inside them is repainted. This is the block the evening's finding names: a component author writing text-brand-emerald gets #1f7a63 from here.",
+    ".admin-surface": "The admin panel reads on paper, not on the dark site surface; the Tailwind palette is remapped to the admin ink tokens so an operator can read a table. Load-bearing.",
+    "header.hero-dark": "The home hero keeps its dark band, so the light-surface black washes are deepened inside it. Load-bearing.",
+    ".taxi-status": "Alexandria Taxi's status line is a dark panel inside the kids theme, and the kids room's panel remap paints every bg-[#0...] fill paper-white. Measured with the gate's own pixel instrument on the built page at 390 before this block existed: the text came out cream on white at 1.1:1. It carries one more class than the remap so it wins on specificity rather than racing it with another !important.",
+    ".on-dark": "The paper remap stops at a declared dark surface. The card rule turns a bordered bg-black/25 into a white card because on paper a bordered wash is a card; inside .on-dark that repaint put the light gold the dark surface declares on a white pill, 1.67:1 on the /sections hero eyebrow. These two selectors restore the wash inside a declared dark subtree, and they need !important to beat the !important they are correcting."
+  },
+  "selectors": [
+    {
+      "selector": "#main-content .admin-surface",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": "#main-content .kids-game-stage .kids-stage-copy",
+      "block": ".kids-game-stage"
+    },
+    {
+      "selector": "#main-content .kids-game-stage .kids-stage-eyebrow",
+      "block": ".kids-game-stage"
+    },
+    {
+      "selector": "#main-content .kids-game-stage .kids-stage-title",
+      "block": ".kids-game-stage"
+    },
+    {
+      "selector": "#main-content .kids-hud .kids-hud-label",
+      "block": ".kids-hud"
+    },
+    {
+      "selector": "#main-content .kids-hud .text-amber-200",
+      "block": ".kids-hud"
+    },
+    {
+      "selector": "#main-content .kids-hud .text-brand-cream",
+      "block": ".kids-hud"
+    },
+    {
+      "selector": "#main-content .kids-hud .text-brand-emerald",
+      "block": ".kids-hud"
+    },
+    {
+      "selector": "#main-content .kids-hud .text-brand-gold",
+      "block": ".kids-hud"
+    },
+    {
+      "selector": "#main-content .kids-hud .text-rose-100",
+      "block": ".kids-hud"
+    },
+    {
+      "selector": "#main-content .kids-hud .text-sky-200",
+      "block": ".kids-hud"
+    },
+    {
+      "selector": "#main-content .kids-hud .text-violet-200",
+      "block": ".kids-hud"
+    },
+    {
+      "selector": "#main-content .kids-hud .text-yellow-100",
+      "block": ".kids-hud"
+    },
+    {
+      "selector": "#main-content .kids-hud strong",
+      "block": ".kids-hud"
+    },
+    {
+      "selector": "#main-content .kids-progress .kids-hud-label",
+      "block": ".kids-progress"
+    },
+    {
+      "selector": "#main-content .kids-progress strong",
+      "block": ".kids-progress"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"bg-[#0\"]:not(main)",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"bg-[#1\"]:not(main)",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"bg-black/\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"bg-white/[\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"border-brand-cream/\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"border-white/\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"from-[#102631\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"linear-gradient(135deg",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"text-brand-emerald/\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"text-emerald-2\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"text-emerald-3\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"text-fuchsia-3\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class*=\"text-violet-3\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class~=\"bg-[#061b24]\"]:not(main)",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class~=\"bg-brand-gold\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room [class~=\"text-brand-emerald\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room main[class*=\"bg-[#0\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content .kids-room main[class*=\"bg-[#1\"]",
+      "block": ".kids-room"
+    },
+    {
+      "selector": "#main-content header.hero-dark [class~=\"bg-black/10\"]",
+      "block": "header.hero-dark"
+    },
+    {
+      "selector": "#main-content header.hero-dark [class~=\"bg-black/15\"]",
+      "block": "header.hero-dark"
+    },
+    {
+      "selector": "#main-content header.hero-dark [class~=\"bg-black/20\"]",
+      "block": "header.hero-dark"
+    },
+    {
+      "selector": "#main-content header.hero-dark [class~=\"bg-black/25\"]",
+      "block": "header.hero-dark"
+    },
+    {
+      "selector": "#main-content header.hero-dark [class~=\"bg-black/30\"]",
+      "block": "header.hero-dark"
+    },
+    {
+      "selector": "#main-content header.hero-dark [class~=\"bg-black/5\"]",
+      "block": "header.hero-dark"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-amber-4\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-amber-5\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-blue-4\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-cyan-4\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-emerald-4\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-emerald-5\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-green-4\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-red-4\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-red-5\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-rose-4\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-sky-4\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-teal-4\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"bg-yellow-4\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-amber-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-blue-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-cyan-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-emerald-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-gray-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-green-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-indigo-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-lime-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-orange-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-red-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-rose-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-sky-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-slate-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-teal-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-yellow-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".admin-surface [class*=\"text-zinc-\"]",
+      "block": ".admin-surface"
+    },
+    {
+      "selector": ".mushaf-night .mushaf-paper",
+      "block": ".mushaf-night"
+    },
+    {
+      "selector": ".mushaf-paper [class~=\"text-brand-cream\"]",
+      "block": ".mushaf-paper"
+    },
+    {
+      "selector": ".mushaf-paper [class~=\"text-brand-gold\"]",
+      "block": ".mushaf-paper"
+    },
+    {
+      "selector": "#main-content .kids-room .taxi-status.on-dark",
+      "block": ".taxi-status"
+    },
+    {
+      "selector": "#main-content .on-dark [class~=\"bg-black/25\"][class~=\"border\"]",
+      "block": ".on-dark"
+    },
+    {
+      "selector": "#main-content .on-dark [class~=\"bg-black/30\"][class~=\"border\"]",
+      "block": ".on-dark"
+    }
+  ]
+}

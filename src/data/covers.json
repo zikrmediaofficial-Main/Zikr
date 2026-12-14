@@ -1,0 +1,95 @@
+{
+  "version": "video-covers-v1",
+  "generated_at": "2026-12-13T09:34:00+02:00",
+  "spec": {
+    "format": "png",
+    "palette": {
+      "ground": [
+        "#072e2a",
+        "#0e4b45"
+      ],
+      "gold": "#c7a86b",
+      "gold_deep": "#a8813a",
+      "cream": "#fbf7ef"
+    },
+    "sizes": {
+      "16x9": "1280x720"
+    },
+    "type": {
+      "headline": "Noto Kufi Arabic Bold",
+      "kicker": "Noto Kufi Arabic Medium",
+      "domain": "DejaVu Sans"
+    },
+    "rule": "One headline of two short lines plus a category kicker. No screenshots, no video frames, no claims.",
+    "notes_ar": "كل غلاف: خلفية خضراء من tokens.css، سطر ذهبي واحد على سطرين كحد أقصى، شعار معكوس أعلى اليمين، إطار رفيع، ونجمة خفيفة. لا لقطات ولا إطارات من الفيديو ولا وعود."
+  },
+  "items": [
+    {
+      "title_ar": "آية من سورة الروم",
+      "slug": "aya-rum",
+      "section": "quran",
+      "cover_16x9": "/promos/covers/aya-rum-16x9.png",
+      "kicker_ar": "آية وتدبر",
+      "headline_ar": [
+        "آية من",
+        "سورة الروم"
+      ],
+      "source_title_ar": "آية من سورة الروم",
+      "source_note_ar": "عنوان الفيديو في صفحة الفيديوهات، ومعه: القرآن الكريم — سورة الروم، الآية 17 — تلاوة مشاري راشد العفاسي",
+      "surah_ar": "الروم",
+      "ayah": 17,
+      "regenerate": "python3 /tmp/covers/covers.py — one entry per cover in COVERS, headline lines are fixed per cover and must stay complete phrases."
+    },
+    {
+      "title_ar": "آية اليوم — البقرة 2:13",
+      "slug": "aya-baqarah",
+      "section": "quran",
+      "cover_16x9": "/promos/covers/aya-baqarah-16x9.png",
+      "kicker_ar": "آية اليوم",
+      "headline_ar": [
+        "البقرة",
+        "الآية ١٣"
+      ],
+      "source_title_ar": "آية اليوم — البقرة 2:13",
+      "number_confirmed_from": "the video title and ayah text on /videos (2:13 and 2:12 are two separate videos)",
+      "source_note_ar": "عنوان الفيديو وبداية الآية على صفحة الفيديوهات. الفيديو 2:12 فيديو آخر منفصل، وليس هذا.",
+      "surah_ar": "البقرة",
+      "ayah": 13,
+      "verse_opening_ar": "وَإِذَا قِيلَ لَهُمْ آمِنُوا كَمَا آمَنَ النَّاسُ",
+      "regenerate": "python3 /tmp/covers/covers.py — one entry per cover in COVERS, headline lines are fixed per cover and must stay complete phrases."
+    },
+    {
+      "title_ar": "التسبيح والتحميد بعد الصلاة",
+      "slug": "tasbih",
+      "section": "adhkar",
+      "cover_16x9": "/promos/covers/tasbih-16x9.png",
+      "kicker_ar": "أذكار الصلاة",
+      "headline_ar": [
+        "التسبيح والتحميد",
+        "بعد الصلاة"
+      ],
+      "source_title_ar": "التسبيح والتحميد بعد الصلاة",
+      "source_note_ar": "المرجع كما هو في بيانات المحتوى المنشور: صحيح البخاري 843 — كتاب الأذان. لا يُطبع على الغلاف.",
+      "surah_ar": null,
+      "ayah": null,
+      "regenerate": "python3 /tmp/covers/covers.py — one entry per cover in COVERS, headline lines are fixed per cover and must stay complete phrases."
+    },
+    {
+      "title_ar": "بسم الله الذي لا يضر",
+      "slug": "bismillah",
+      "section": "adhkar",
+      "cover_16x9": "/promos/covers/bismillah-16x9.png",
+      "kicker_ar": "أذكار الصباح والمساء",
+      "headline_ar": [
+        "بسم الله الذي لا يضر",
+        "مع اسمه شيء"
+      ],
+      "full_text_ar": "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم",
+      "source_title_ar": "بسم الله الذي لا يضر",
+      "source_note_ar": "المرجع كما هو في بيانات المحتوى المنشور: حصن المسلم 86. يقال ثلاث مرات صباحاً ومساءً. لا يُطبع على الغلاف.",
+      "surah_ar": null,
+      "ayah": null,
+      "regenerate": "python3 /tmp/covers/covers.py — one entry per cover in COVERS, headline lines are fixed per cover and must stay complete phrases."
+    }
+  ]
+}

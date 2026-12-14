@@ -16,11 +16,22 @@ import { KidsGameArt } from "@/features/kids/components/games/kids-game-art";
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
 import { isKidsContentType } from "@/features/kids/services/kids-content-validation";
+import { fetchWithDeadline, KIDS_CONTENT_DEADLINE_MS } from "@/lib/kids/fetch-with-deadline";
+import { KidsLoadingLine } from "@/features/kids/components/kids-loading-line";
+
+// The hub paints three feeds. None of them had a deadline, so a request that
+// neither resolved nor rejected left "Loading activities..." on screen with
+// nothing coming to end it. The bundled content exists for this case, but a
+// request that never fails never reaches it. They share the one kids content
+// deadline with the detail page, because they are the same kind of request.
 
 type KidsWrittenPost = {
   id: string;
   title: string;
   body: string;
+  sourceSlug?: string | null;
+  sourceTitleEn?: string | null;
+  sourceBodyEn?: string | null;
   publishedAt: string;
   ageGroup: string | null;
   publicPath: string;
@@ -113,7 +124,7 @@ export default function KidsPage() {
     void (async () => {
       let response: Response;
       try {
-        response = await fetch("/api/kids/content", { cache: "no-store" });
+        response = await fetchWithDeadline("/api/kids/content", { cache: "no-store" }, { timeoutMs: KIDS_CONTENT_DEADLINE_MS });
       } catch (error) {
         if (shouldUseOfflineKidsContentForNetworkError(error)) {
           await loadOfflineContent();
@@ -170,7 +181,7 @@ export default function KidsPage() {
     })();
     void (async () => {
       try {
-        const response = await fetch("/api/kids/videos", { credentials: "include", cache: "no-store" });
+        const response = await fetchWithDeadline("/api/kids/videos", { credentials: "include", cache: "no-store" }, { timeoutMs: KIDS_CONTENT_DEADLINE_MS });
         if (!response.ok) throw new Error("Kids video feed request failed.");
         const data: unknown = await response.json();
         if (!Array.isArray(data)) throw new Error("Kids video feed returned an invalid payload.");
@@ -187,7 +198,7 @@ export default function KidsPage() {
     })();
     void (async () => {
       try {
-        const response = await fetch("/api/kids/social-posts", { credentials: "include", cache: "no-store" });
+        const response = await fetchWithDeadline("/api/kids/social-posts", { credentials: "include", cache: "no-store" }, { timeoutMs: KIDS_CONTENT_DEADLINE_MS });
         if (!response.ok) throw new Error("Kids written-post feed request failed.");
         const data: unknown = await response.json();
         if (!Array.isArray(data)) throw new Error("Kids written-post feed returned an invalid payload.");
@@ -233,6 +244,21 @@ export default function KidsPage() {
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-md">
+            {/* The kids room is themed to paper in globals.css: every dark fill,
+                including bg-[#061b24], is forced to a raised paper card there. So the sand
+                thobe is mounted on that card, which is the ground this page actually
+                paints. Width only, never cropped. */}
+            <div className="mx-auto mb-4 w-fit rounded-[1.5rem] border border-brand-cream/15 bg-white/[.06] p-3 sm:mb-5 sm:p-4">
+              <Image
+                src="/video/shows/layl/kids-1024.png"
+                alt="ليل مع الأطفال"
+                width={1024}
+                height={1024}
+                sizes="240px"
+                className="h-auto w-[170px] sm:w-[240px]"
+                priority={false}
+              />
+            </div>
             <div className="rounded-[1.5rem] border border-brand-cream/15 bg-white/[.06] p-3 shadow-2xl backdrop-blur-sm sm:rounded-[2rem] sm:p-5">
               <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl bg-gradient-to-l from-fuchsia-500/25 via-violet-500/20 to-sky-400/20 p-3 sm:p-5">
                 <div><p className="text-sm text-brand-cream/70">{t(isEnglish ? "en" : "ar", "kids.page.your-journey-today")}</p><h2 className="mt-1 break-words text-xl font-black text-brand-gold sm:text-2xl">{t(isEnglish ? "en" : "ar", "kids.page.3-gentle-steps")}</h2></div><span className="shrink-0 text-4xl sm:text-5xl" aria-hidden="true">🪁</span>
@@ -287,7 +313,7 @@ export default function KidsPage() {
                         {item.thumbnailUrl ? (
                           <Image src={item.thumbnailUrl} alt={item.title} fill unoptimized sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw" className="object-cover" />
                         ) : <div className="grid h-full place-items-center text-4xl" aria-hidden="true">📖</div>}
-                        <span className="absolute bottom-3 start-3 rounded-full bg-black/75 px-3 py-1 text-xs font-bold text-brand-gold">
+                        <span className="on-dark media-badge-scrim absolute bottom-3 start-3 rounded-full px-3 py-1 text-xs font-bold text-brand-gold">
                           {t(isEnglish ? "en" : "ar", "kids.page.kids-story")}
                         </span>
                       </div>
@@ -360,15 +386,24 @@ export default function KidsPage() {
                 <Link key={item.id} href={item.publicPath} className="block h-full">
                   <Card className="surface-light h-full space-y-3 border-brand-emerald/20 bg-paper-raised p-5 transition hover:border-brand-gold/40">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-bold text-brand-gold">{item.title}</h3>
+                      <h3 className="font-bold text-brand-gold">
+                        {isEnglish ? (item.sourceTitleEn ?? item.title) : item.title}
+                      </h3>
                       {item.ageGroup && (
                         <span className="rounded-full border border-brand-gold/20 px-3 py-1 text-xs text-brand-gold">
                           {t(isEnglish ? "en" : "ar", "kids.page.age")} {item.ageGroup}
                         </span>
                       )}
                     </div>
-                    <p className="whitespace-pre-wrap text-sm leading-7 text-brand-cream/75">{item.body}</p>
-                    {item.sourceTitle && <p className="text-xs text-brand-cream/50">{t(isEnglish ? "en" : "ar", "kids.page.from")}{item.sourceTitle}</p>}
+                    <p className="whitespace-pre-wrap text-sm leading-7 text-brand-cream/75">
+                      {isEnglish ? (item.sourceBodyEn ?? item.body) : item.body}
+                    </p>
+                    {item.sourceTitle && (
+                      <p className="text-xs text-brand-cream/50">
+                        {t(isEnglish ? "en" : "ar", "kids.page.from")}
+                        {isEnglish ? (item.sourceTitleEn ?? item.sourceTitle) : item.sourceTitle}
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-cream/10 pt-3">
                       <span className="text-xs font-bold text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.published-on-2")} {item.platforms.map((platform) => socialPlatformLabel(platform, isEnglish)).join("، ")}</span>
                       <span className="text-xs font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.open-story")}</span>
@@ -380,9 +415,9 @@ export default function KidsPage() {
           </section>
         )}
 
-        <section id="learning" aria-labelledby="learning-heading" className="space-y-5 scroll-mt-6">
+        <section id="learning" aria-labelledby="learning-heading" className="space-y-5 scroll-mt-24">
           <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-bold text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.age-appropriate-content")}</p><h2 id="learning-heading" className="mt-2 break-words text-2xl font-black text-brand-cream sm:text-3xl">{t(isEnglish ? "en" : "ar", "kids.page.learn-together")}</h2></div><Link href="/kids/adventures" className="text-sm font-bold text-brand-gold underline underline-offset-4">{t(isEnglish ? "en" : "ar", "kids.page.interactive-adventures")}</Link></div>
-          {contentStatus === "loading" && <p role="status" className="text-sm text-brand-cream/60">{t(isEnglish ? "en" : "ar", "kids.page.loading-activities")}</p>}
+          {contentStatus === "loading" && <KidsLoadingLine>{t(isEnglish ? "en" : "ar", "kids.page.loading-activities")}</KidsLoadingLine>}
           {contentStatus === "error" && <p role="alert" className="text-sm text-amber-200">{t(isEnglish ? "en" : "ar", "kids.page.activities-are-temporarily-unavailable")}</p>}
           {contentStatus === "ready" && featuredContent.length === 0 && <p role="status" className="text-sm text-brand-cream/60">{t(isEnglish ? "en" : "ar", "kids.page.no-published-activities-are-available-righ")}</p>}
           {contentStatus === "ready" && featuredContent.length > 0 && (
@@ -405,7 +440,7 @@ export default function KidsPage() {
 
         <section aria-labelledby="games-heading" className="space-y-5">
           <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-bold text-brand-emerald">{t(isEnglish ? "en" : "ar", "kids.page.purposeful-play")}</p><h2 id="games-heading" className="mt-2 break-words text-2xl font-black text-brand-cream sm:text-3xl">{t(isEnglish ? "en" : "ar", "kids.page.games-that-build-your-skills")}</h2><p className="mt-2 max-w-2xl leading-7 text-brand-cream/60">{t(isEnglish ? "en" : "ar", "kids.page.explore-movement-memory-learning-adventure")}</p></div><Link href="/kids/games" className="text-sm font-bold text-brand-gold underline underline-offset-4">{isEnglish ? `Explore all ${Object.keys(GAME_REGISTRY).length} games →` : `اكتشف كل الألعاب (${Object.keys(GAME_REGISTRY).length}) ←`}</Link></div>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{featuredGames.map((game) => <Link key={game.id} href={"/kids/" + game.id} className="group block h-full"><Card className="surface-light h-full overflow-hidden border-brand-emerald/20 bg-paper-raised transition duration-200 hover:-translate-y-1 hover:border-brand-gold/50"><div className="relative aspect-[16/10] overflow-hidden border-b border-brand-cream/10 sm:aspect-[2/1]"><KidsGameArt gameId={game.id} /><span className="absolute bottom-3 start-3 max-w-[calc(100%-1.5rem)] rounded-full border border-brand-emerald/25 bg-white/90 px-3 py-1 text-xs font-bold text-brand-emerald backdrop-blur">{isEnglish ? game.categoryEn : game.category}</span></div><div className="min-w-0 p-4 sm:p-5"><h3 className="break-words text-lg font-black text-brand-cream transition group-hover:text-brand-gold">{isEnglish ? game.titleEn : game.titleAr}</h3><p className="mt-2 line-clamp-2 min-h-12 text-sm leading-6 text-brand-cream/65">{isEnglish ? game.descriptionEn : game.descriptionAr}</p><div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-brand-cream/10 pt-3"><span className="text-xs text-brand-emerald">{isEnglish ? game.skillEn : game.skillAr}</span><span className="text-xs text-brand-cream/50">{game.durationMinutes} {t(isEnglish ? "en" : "ar", "kids.page.min")}</span></div><span className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.play-this-game")} <span aria-hidden="true">{isEnglish ? "→" : "←"}</span></span></div></Card></Link>)}</div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{featuredGames.map((game) => <Link key={game.id} href={"/kids/" + game.id} className="group block h-full"><Card className="surface-light h-full overflow-hidden border-brand-emerald/20 bg-paper-raised transition duration-200 hover:-translate-y-1 hover:border-brand-gold/50"><div className="relative aspect-[16/10] overflow-hidden border-b border-brand-cream/10 sm:aspect-[2/1]"><KidsGameArt gameId={game.id} /><span className="kids-game-category-chip absolute bottom-3 start-3 max-w-[calc(100%-1.5rem)] rounded-full border border-brand-emerald/25 bg-white/90 px-3 py-1 text-xs font-bold backdrop-blur">{isEnglish ? game.categoryEn : game.category}</span></div><div className="min-w-0 p-4 sm:p-5"><h3 className="break-words text-lg font-black text-brand-cream transition group-hover:text-brand-gold">{isEnglish ? game.titleEn : game.titleAr}</h3><p className="mt-2 line-clamp-2 min-h-12 text-sm leading-6 text-brand-cream/65">{isEnglish ? game.descriptionEn : game.descriptionAr}</p><div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-brand-cream/10 pt-3"><span className="text-xs text-brand-emerald">{isEnglish ? game.skillEn : game.skillAr}</span><span className="text-xs text-brand-cream/50">{game.durationMinutes} {t(isEnglish ? "en" : "ar", "kids.page.min")}</span></div><span className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.play-this-game")} <span aria-hidden="true">{isEnglish ? "→" : "←"}</span></span></div></Card></Link>)}</div>
         </section>
 
         <section className="rounded-[1.5rem] border border-brand-gold/20 bg-gradient-to-l from-brand-gold/10 via-brand-emerald/5 to-transparent p-4 text-center sm:rounded-[2rem] sm:p-6 md:p-10"><p className="text-4xl" aria-hidden="true">🌟</p><h2 className="mt-3 break-words text-xl font-black text-brand-gold sm:text-2xl">{t(isEnglish ? "en" : "ar", "kids.page.every-attempt-is-progress")}</h2><p className="mx-auto mt-3 max-w-2xl leading-8 text-brand-cream/70">{t(isEnglish ? "en" : "ar", "kids.page.play-here-for-learning-and-joy-encourage-y")}</p><div className="mt-6 grid grid-cols-1 justify-center gap-2 min-[390px]:flex min-[390px]:flex-wrap min-[390px]:gap-3"><Link href="/kids/progress" className="rounded-xl border border-brand-emerald/40 px-5 py-3 text-sm font-bold text-brand-emerald transition hover:border-brand-gold hover:text-brand-gold">{t(isEnglish ? "en" : "ar", "kids.page.view-progress")}</Link><Link href="/kids/achievements" className="rounded-xl border border-brand-gold/40 px-5 py-3 text-sm font-bold text-brand-gold transition hover:bg-brand-gold hover:text-black">{t(isEnglish ? "en" : "ar", "kids.page.badges-achievements")}</Link></div></section>

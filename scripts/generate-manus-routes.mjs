@@ -3,7 +3,8 @@
 // The manifest is consumed by external route smoke tests and by
 // verify-platform-routes.mjs, which fails the build when the two disagree.
 // Dynamic segments are written as :slug, matching the verifier's comparison.
-// Run this after adding, moving or retiring any page:
+// Run this after adding, moving or retiring any page, and move EXPECTED_PLATFORM_PAGES in
+// scripts/platform-route-baseline.mjs to match, or the gate fails on the drift:
 //   node scripts/generate-manus-routes.mjs
 import { readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';

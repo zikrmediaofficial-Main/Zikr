@@ -20,6 +20,13 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { loginHrefFor } from "@/lib/auth/login-path";
 
+// رموز الأخطاء تصل من البوابة في العنوان، وكانت تُعرض خامة كما هي. الرمز للدعم،
+// والجملة للمستخدم: «admin_permission_required» ليست رسالة.
+const PROFILE_ERRORS: Record<string, string> = {
+  admin_permission_required: "هذا الحساب لا يملك صلاحية دخول مركز الإدارة. إن كنت تعتقد أن هذا خطأ، فحدّث الصفحة أو تواصل مع مدير المنصة.",
+  admin_access_unavailable: "تعذّر التحقق من صلاحياتك في هذه اللحظة، ولم يتغيّر شيء في حسابك. أعد المحاولة بعد قليل.",
+};
+
 export const metadata: Metadata = pageMetadata({
   title: "الملف الشخصي",
   description: "إدارة بيانات حسابك وتفضيلات القراءة في منصة ذِكر.",
@@ -90,6 +97,9 @@ export default async function ProfilePage({
   const favList: ProfileFavorite[] = data.favorites;
   const progressList: ProfileReadingProgress[] = data.readingProgress;
   const isAdmin = profile?.role === "admin" || Boolean(assignedRole);
+  // The role could not be read. That is not the same as "user", and saying "مستخدم" to an admin
+  // whose lookup failed is a demotion they never received.
+  const roleUnresolved = Boolean(profile?.role_unresolved);
 
   const displayName =
     profile?.display_name ??
@@ -120,10 +130,15 @@ export default async function ProfilePage({
       )}
       {params.error && (
         <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-          {params.error}
+          {PROFILE_ERRORS[params.error] ?? "تعذّر إكمال العملية. أعد المحاولة بعد قليل، وإن تكرر الأمر فتواصل مع مدير المنصة."}
         </div>
       )}
 
+      {roleUnresolved ? (
+        <div role="status" className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+          تعذّر التحقق من صلاحية الإدارة في هذه اللحظة، ولم يتغيّر شيء في حسابك. أعد تحميل الصفحة بعد قليل؛ وإن كنت تدخل لوحة التحكم فحاول مرة أخرى من هناك.
+        </div>
+      ) : null}
       <Card className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl text-brand-gold">الملف الشخصي</h1>
@@ -137,7 +152,7 @@ export default async function ProfilePage({
               </Link>
             )}
             <span className="rounded-full bg-black/25 px-3 py-1 text-xs text-brand-cream/70 ring-1 ring-brand-gold/20">
-              {isAdmin ? "أدمن" : "مستخدم"}
+              {roleUnresolved ? "الصلاحية غير متاحة الآن" : isAdmin ? "أدمن" : "مستخدم"}
             </span>
           </div>
         </div>

@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useAuthState } from './auth-state-provider';
 import { useLanguage } from './language-provider';
 import { loginHrefFor } from "@/lib/auth/login-path";
+import { navAuthView } from "./nav-auth-view";
 
 /**
  * Header account controls.
@@ -19,14 +20,20 @@ import { loginHrefFor } from "@/lib/auth/login-path";
 export function AuthNavActions() {
   const { isEnglish } = useLanguage();
   const pathname = usePathname() ?? '/';
-  const { user, isAdmin } = useAuthState();
+  const { user, isAdmin, resolution } = useAuthState();
+  // The unknown state is bounded: after the bound it renders the sign-in control, because a
+  // skeleton that never resolves is a dead end (measured on the English routes, 2026-12-14).
+  const view = navAuthView({ user, resolution });
   // One place builds the sign-in URL for every entry point, so the nav and the mobile
   // drawer cannot send an English reader somewhere different from the profile page.
-  const loginHref = loginHrefFor(pathname);
+  // The locale comes from the page's own language context, not only from the pathname:
+  // on an English page the sign-in link must stay English even if the pathname the router
+  // reports is the un-prefixed one.
+  const loginHref = loginHrefFor(pathname, isEnglish ? 'en' : 'ar');
 
-  if (user === undefined) {
-    // Unknown state: hold the slot instead of showing a "sign in" label that
-    // would be wrong for a signed-in visitor.
+  if (view === "skeleton") {
+    // A live wait: hold the slot instead of showing a "sign in" label that would be wrong for
+    // a signed-in visitor. Only a live wait gets this - see nav-auth-view.ts.
     return (
       <span
         aria-hidden="true"
@@ -35,7 +42,7 @@ export function AuthNavActions() {
     );
   }
 
-  if (!user) {
+  if (view === "sign-in" || !user) {
     return (
       <Button href={loginHref} className="text-sm">
         {isEnglish ? 'Sign in' : 'تسجيل الدخول'}

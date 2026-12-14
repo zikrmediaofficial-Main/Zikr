@@ -12,13 +12,19 @@
 export type EnglishTitle = { title: string; description?: string };
 
 export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
+  // The home route names itself in Arabic and the mirror inherits it. Its English title is a
+  // phrase rather than the brand, because the root template already appends the site name.
+  "/": {
+    title: "The Quran, remembrance and learning",
+    description: "An organised Islamic platform for the Quran, dhikr, hadith and daily worship, with sources shown.",
+  },
   "/quran": {
     title: "The Holy Quran",
     description:
       "Read and listen to the complete Quran: 114 surahs with tafsir and recitations by leading reciters.",
   },
   "/kids/games": {
-    title: "ZIKR Kids | Games",
+    title: "Kids Games",
     description: "Short, calm games that build memory, focus and sequencing for children.",
   },
   "/offline-library": {
@@ -26,7 +32,7 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     description: "Download the Quran, tafsir, hadith and adhkar so ZIKR works without a connection.",
   },
   "/about": {
-    title: "About ZIKR",
+    title: "About",
     description: "What ZIKR is, where its content comes from, and how it is kept accurate.",
   },
   "/about/founder": {
@@ -34,7 +40,7 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     description: "Mohamed Alaa, founder and developer of ZIKR: a short biography and his work, with links.",
   },
   "/platform": {
-    title: "How to use ZIKR",
+    title: "How to use the platform",
     description: "A short guide to reading, listening, saving and searching across ZIKR.",
   },
   "/terms": {
@@ -115,7 +121,8 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     description: "Profiles of major Islamic scholars, with references and links you can check.",
   },
   "/sections": {
-    title: "ZIKR Sections Guide",
+    // The title template appends "| ZIKR", so naming the brand here too shows it twice.
+    title: "Sections Guide",
     description: "A structured, searchable map of every section on ZIKR.",
   },
   "/seerah": {
@@ -155,7 +162,7 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     description: "Track levels, scores and badges in ZIKR Kids.",
   },
   "/kids/videos": {
-    title: "ZIKR Kids Videos",
+    title: "Kids Videos",
     description: "Safe, child-focused educational video stories in ZIKR Kids.",
   },
   "/duas": {
@@ -170,12 +177,16 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "Your Profile",
     description: "Manage your account details and reading preferences on ZIKR.",
   },
+  "/access-unavailable": {
+    title: "Could not verify your permissions",
+    description: "The admin panel could not read your role just now. Nothing changed in your account and no permission was withdrawn.",
+  },
   "/adhkar": { title: "Adhkar Guide", description: "The adhkar on ZIKR, arranged by occasion, with the sources behind them." },
   "/library": { title: "Islamic Articles", description: "Editorial articles on Islamic topics, shown with their sources." },
   "/contact": { title: "Contact us", description: "How to reach ZIKR, and how to send a correction or a question." },
   "/dua": { title: "Islamic Duas", description: "Supplications from the Quran and the Sunnah, with their sources." },
   "/faq": { title: "Frequently asked questions", description: "Answers to the questions ZIKR is asked most." },
-  "/kids": { title: "ZIKR Kids", description: "Stories, games and learning content for children, without comparison or pressure." },
+  "/kids": { title: "Kids", description: "Stories, games and learning content for children, without comparison or pressure." },
   "/kids/adventures": { title: "Kids Adventures", description: "Short adventures that teach a child one value at a time." },
   "/kids/parent-dashboard": { title: "Parent Dashboard", description: "Follow a child's progress in ZIKR Kids without comparison or punishment." },
   "/kids/puzzle": { title: "Kids Puzzles", description: "Ordering puzzles for children: the pillars of Islam, wudu, the caliphs and more." },

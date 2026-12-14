@@ -12,6 +12,7 @@ import { readArticleFiles, findArticleFileBySlug } from "@/lib/content/articles-
 import { adsenseEditorialArticles } from "@/features/articles/data/adsense-editorial";
 import { resolveCanonicalPublished } from "@/lib/data/content-merge";
 import { extendedEditorialArticles } from "@/features/articles/data/extended-editorial";
+import { articleAuthorFor } from "@/features/articles/services/article-byline";
 import { longformEditorialArticles } from "@/features/articles/data/longform-editorial";
 import type { Locale } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/i18n/server";
@@ -70,7 +71,7 @@ function mapStaticArticle(item: StaticArticle, locale: Locale): Article {
     slug: item.slug,
     summary: locale === "en" ? item.summary_en ?? undefined : item.summary_ar || item.summary,
     content: locale === "en" ? item.content_en ?? undefined : item.content_ar || item.content,
-    author: item.author,
+    author: articleAuthorFor(item.author_en ?? item.author, locale),
     featuredImageUrl: item.featured_image_url ?? undefined,
     views: item.views,
     published: true,
@@ -78,6 +79,7 @@ function mapStaticArticle(item: StaticArticle, locale: Locale): Article {
     tags: item.tags,
     metadata: item.metadata as Record<string, unknown> | undefined,
     contentLocale: locale,
+    translationPending: item.translation_status === "pending_en",
     createdAt: item.created_at,
   };
 }
@@ -96,7 +98,7 @@ function fileArticleToArticle(row: Awaited<ReturnType<typeof readArticleFiles>>[
     slug: row.slug,
     summary: locale === "en" ? row.summary_en ?? undefined : row.summary_ar ?? undefined,
     content: locale === "en" ? row.content_en ?? undefined : row.content_ar ?? undefined,
-    author: row.author ?? undefined,
+    author: articleAuthorFor(row.author ?? undefined, locale),
     featuredImageUrl: row.featured_image_url ?? undefined,
     views: 0,
     published: row.published === true,
@@ -104,6 +106,7 @@ function fileArticleToArticle(row: Awaited<ReturnType<typeof readArticleFiles>>[
     tags: row.tags ?? undefined,
     metadata: row.metadata ?? undefined,
     contentLocale: locale,
+    translationPending: row.translation_status === "pending_en",
     createdAt: row.created_at ?? new Date(0).toISOString(),
   };
 }
@@ -142,6 +145,10 @@ async function getFileArticles(locale: Locale, categoryId?: string): Promise<Art
     .filter((article) =>
       article.published &&
       normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS &&
+      // An article whose English body does not exist yet is not offered on the English index.
+      // Its URL stays live and says so; listing it would show a reader an Arabic body under an
+      // English title, or a fragment of one.
+      !(locale === "en" && article.translationPending) &&
       (!categoryId || categoryId === "all" || article.categoryId === categoryId),
     );
   const views = await loadViews(articles.map((article) => article.id));
@@ -340,8 +347,8 @@ export async function searchArticles(query: string, locale: Locale = "ar"): Prom
   if (hasSupabaseConfig()) {
     try {
       const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
-        `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&published=eq.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&order=created_at.desc&limit=6`,
-        { timeoutMs: 8000, retries: 1, cache: "no-store" },
+        `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&order=created_at.desc&limit=6`,
+        { timeoutMs: 5000, retries: 0, cache: "no-store" },
       );
       const matches = rows
         .map((row) => mapRow(row, locale))
@@ -411,7 +418,7 @@ export async function getArticleBySlug(slug: string, locale?: Locale): Promise<A
     try {
       rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
         `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&slug=eq.${encodeURIComponent(safeSlug)}&published=eq.true&limit=1`,
-        { timeoutMs: 8000, retries: 1, cache: "force-cache", next: { tags: ["public-articles"] } },
+        { timeoutMs: 5000, retries: 0, cache: "force-cache", next: { tags: ["public-articles"] } },
       );
     } catch (error) {
       databaseLookupFailed = true;
