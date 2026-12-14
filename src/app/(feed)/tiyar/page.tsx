@@ -14,8 +14,8 @@ export const dynamic = "force-static";
 
 export const metadata: Metadata = {
   title: "تيار الذكر",
+  alternates: { canonical: "/tiyar" },
   description: "تيار واحد للذكر: كلمة، وحكاية، وصوت، وسؤال.",
-  robots: { index: false, follow: false },
 };
 
 export default function TiyarPage() {

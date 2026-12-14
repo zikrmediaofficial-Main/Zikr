@@ -18,7 +18,43 @@ export type CatalogGroup = {
   items: CatalogItem[];
 };
 
+/**
+ * The feed is its own place rather than an item inside a reading path.
+ *
+ * تيار draws from every section at once: a verse, a hadith, a dua, a seerah stage, a
+ * recitation, a question. Filing it under one of the seven would misrepresent it and hide
+ * it from the six it also serves, so it gets the one slot the platform uses for a place a
+ * reader can reach.
+ *
+ * It carries the same build-time switch as the route: with NEXT_PUBLIC_TIYAR_FEED unset the
+ * page answers 404, and the catalogue must not offer a link to a route that is off. The
+ * literal form matters here because this module is imported by client components, where a
+ * computed process.env lookup is not inlined.
+ */
+const TIYAR_ENABLED = process.env.NEXT_PUBLIC_TIYAR_FEED === "1";
+
+const FEED_GROUP: CatalogGroup = {
+  id: 'feed',
+  ar: 'التيار',
+  en: 'The Stream',
+  descriptionAr: 'تيار واحد للذكر: كلمة، وحكاية، وصوت، وسؤال، بطاقة واحدة في كل شاشة.',
+  descriptionEn: 'One stream of dhikr: a word, a story, a sound, a question, one card per screen.',
+  icon: 'Newspaper',
+  items: [
+    {
+      href: '/tiyar',
+      ar: 'تيار الذكر',
+      en: 'Tiyar al-Dhikr',
+      descriptionAr: 'تمرير متصل بين آية وحديث ودعاء وسيرة وتلاوة وسؤال، كله من محتوى المنصة نفسه.',
+      descriptionEn: 'A continuous scroll through verse, hadith, dua, seerah, recitation and questions, all from the platform\'s own content.',
+      icon: 'Newspaper',
+      tone: 'learning',
+    },
+  ],
+};
+
 export const SITE_CATALOG: CatalogGroup[] = [
+  ...(TIYAR_ENABLED ? [FEED_GROUP] : []),
   {
     id: 'read',
     ar: 'اقرأ',
@@ -132,6 +168,18 @@ export const SITE_CATALOG: CatalogGroup[] = [
 ];
 
 export const CATALOG_ITEMS = SITE_CATALOG.flatMap(group => group.items);
+
+/**
+ * Where a group's top-level link goes.
+ *
+ * A group with one item has no landing page worth a tap: the landing would carry one card
+ * and nothing else to say, so the link goes straight to the item. The behaviour switches on
+ * by itself when a group grows a second item, which is why it is a rule rather than a
+ * special case for تيار.
+ */
+export function catalogGroupHref(group: CatalogGroup): string {
+  return group.items.length === 1 ? group.items[0].href : `/sections/${group.id}`;
+}
 
 // Persist the original section IDs when a public URL moves. They are preference
 // keys, not URLs. Keep the two library shelves independent: the former article

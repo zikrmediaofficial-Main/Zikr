@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import { PRODUCTION_URL } from './src/lib/site';
+import { SITE_CATALOG } from './src/lib/navigation/catalog';
 
 /**
  * The retired surah reader is NOT redirected here. /quran/{surah} is answered by
@@ -177,6 +178,14 @@ const nextConfig: NextConfig = {
     { source: '/admin/video/voices', destination: '/admin/video/studio?panel=voices', permanent: false },
     { source: '/admin/video/visuals', destination: '/admin/video/studio?panel=visuals', permanent: false },
     { source: '/admin/video/assets', destination: '/admin/video/studio?panel=assets', permanent: false },
+    // A catalogue group with one item has no landing of its own: the catalogue links straight to
+    // the item (catalogGroupHref), so the group URL is one nobody is sent to. Keep it answering for
+    // whoever saved or shared it while it was the landing, and point it at the item for good. When
+    // the group grows a second item this entry stops being generated and the landing comes back.
+    ...SITE_CATALOG.filter((group) => group.items.length === 1).flatMap((group) => [
+      { source: `/sections/${group.id}`, destination: group.items[0].href, permanent: true },
+      { source: `/en/sections/${group.id}`, destination: `/en${group.items[0].href}`, permanent: true },
+    ]),
   ],
   productionBrowserSourceMaps: false,
   trailingSlash: false,
