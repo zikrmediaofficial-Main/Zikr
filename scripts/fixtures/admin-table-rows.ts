@@ -80,7 +80,7 @@ export const contentSourceRows = [
     notes: null,
     updated_at: "2026-12-12T18:10:00.000Z",
   },
-  { id: "s2", name_ar: "موسوعة الحديث", name_en: "Hadith Encyclopaedia", source_type: "hadith", url: "https://example.org/hadith-corpus-index", license: "CC BY 4.0", attribution: "editorial board", authority_level: 3, verified: false, notes: null, updated_at: "2026-12-11T09:05:00.000Z" },
+  { id: "s2", name_ar: "موسوعة الحديث", name_en: "Hadith Encyclopaedia", source_type: "hadith", url: "https://sunnah.com/", license: "CC BY 4.0", attribution: "editorial board", authority_level: 3, verified: false, notes: null, updated_at: "2026-12-11T09:05:00.000Z" },
 ];
 
 export const contentLibraryRows = [
