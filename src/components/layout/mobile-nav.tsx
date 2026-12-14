@@ -13,6 +13,7 @@ import { isKidsPlayRoute } from "@/lib/navigation/kids-routes";
 import { useLanguage } from "./language-provider";
 import { loginHrefFor } from "@/lib/auth/login-path";
 import { useAuthState } from "./auth-state-provider";
+import { navAuthView } from "./nav-auth-view";
 
 type MobileNavProps = { hiddenHrefs?: string[]; sectionOrder?: string[]; labelOverrides?: Record<string, { ar?: string; en?: string }>; inApp?: boolean };
 
@@ -194,9 +195,11 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
   // Opening the menu must never wait for a Supabase session request. The drawer
   // reads the same AuthStateProvider value as the header, so a signed-in visitor
   // can never see "sign in" here while the header shows the account.
-  const { user } = useAuthState();
-  const showAuthenticated = Boolean(user);
-  const authUnknown = user === undefined;
+  const { user, resolution } = useAuthState();
+  // The same rule as the header: only a live wait is "unknown", and the bound ends it.
+  const view = navAuthView({ user, resolution });
+  const showAuthenticated = view === "account";
+  const authUnknown = view === "skeleton";
   const isNavigationExcluded =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/auth") ||

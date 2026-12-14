@@ -9,7 +9,8 @@
     ".kids-hud": "The HUD tiles are white cards; every dark-surface utility inside them is repainted. This is the block the evening's finding names: a component author writing text-brand-emerald gets #1f7a63 from here.",
     ".admin-surface": "The admin panel reads on paper, not on the dark site surface; the Tailwind palette is remapped to the admin ink tokens so an operator can read a table. Load-bearing.",
     "header.hero-dark": "The home hero keeps its dark band, so the light-surface black washes are deepened inside it. Load-bearing.",
-    ".taxi-status": "Alexandria Taxi's status line is a dark panel inside the kids theme, and the kids room's panel remap paints every bg-[#0...] fill paper-white. Measured with the gate's own pixel instrument on the built page at 390 before this block existed: the text came out cream on white at 1.1:1. It carries one more class than the remap so it wins on specificity rather than racing it with another !important."
+    ".taxi-status": "Alexandria Taxi's status line is a dark panel inside the kids theme, and the kids room's panel remap paints every bg-[#0...] fill paper-white. Measured with the gate's own pixel instrument on the built page at 390 before this block existed: the text came out cream on white at 1.1:1. It carries one more class than the remap so it wins on specificity rather than racing it with another !important.",
+    ".on-dark": "The paper remap stops at a declared dark surface. The card rule turns a bordered bg-black/25 into a white card because on paper a bordered wash is a card; inside .on-dark that repaint put the light gold the dark surface declares on a white pill, 1.67:1 on the /sections hero eyebrow. These two selectors restore the wash inside a declared dark subtree, and they need !important to beat the !important they are correcting."
   },
   "selectors": [
     {
@@ -303,6 +304,14 @@
     {
       "selector": "#main-content .kids-room .taxi-status.on-dark",
       "block": ".taxi-status"
+    },
+    {
+      "selector": "#main-content .on-dark [class~=\"bg-black/25\"][class~=\"border\"]",
+      "block": ".on-dark"
+    },
+    {
+      "selector": "#main-content .on-dark [class~=\"bg-black/30\"][class~=\"border\"]",
+      "block": ".on-dark"
     }
   ]
 }

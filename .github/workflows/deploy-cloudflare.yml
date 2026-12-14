@@ -238,6 +238,11 @@ jobs:
           # the service key the admin REST helper throws during the build and the page
           # freezes an empty block, which is how /videos shipped with zero cards.
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # /tiyar and /en/tiyar render only when this is set at build time. The repository
+          # variable existed and no workflow line read it, so every build since the feed merged
+          # ran the page with the flag off and it answered 200 with an empty document carrying
+          # NEXT_HTTP_ERROR_FALLBACK;404 on both locales.
+          NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
         run: |
           rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
           printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
@@ -1075,6 +1080,14 @@ jobs:
         env:
           LOAD_CHECK_BASE_URL: https://zikrmediaofficial.dpdns.org
           LOAD_CHECK_PUBLIC_DOMAIN: https://zikrmediaofficial.dpdns.org
+          # The custom firewall ruleset blocks a browser-shaped scripted client on page
+          # paths by its user agent, and a headless Chrome is exactly that. Its first rule
+          # is a skip on this header, which the check has always known how to send and which
+          # the workflow has never given it: load-check.mjs reads ZIKR_CI_SMOKE_TOKEN and,
+          # when it is empty, sets no header at all. That is why every route answered
+          # "Attention Required! | Cloudflare" on 2026-12-13 while the Arabic page served
+          # fine to a browser.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           sleep 20
           # One tab, one load per route, in order. The zone rate-limits page traffic per IP
@@ -1104,6 +1117,9 @@ jobs:
           SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
           SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          # Same reason as the load check: postdeploy-smoke.mjs sends this header when the
+          # variable is present, and the block rule matches the browser it drives.
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: node scripts/postdeploy-smoke.mjs "$SMOKE_BASE_URL"
 
       # Records the real free-tier numbers on the release that just shipped, from

@@ -26,6 +26,13 @@ test("the collector marks disabled controls instead of skipping them", () => {
   assert.match(COLLECT_TEXT_BOXES_SOURCE, /aria-disabled/, "aria-disabled is a disabled control too");
 });
 
+test("the navigation shell is excluded by its marker, not by every aside", () => {
+  // The regression: excluding every <aside> skipped the OMNIS pages list and create form, which live in
+  // one, so a clean report covered less than the page.
+  assert.match(COLLECT_TEXT_BOXES_SOURCE, /closest\("\[data-admin-nav\]"\).*continue/s);
+  assert.doesNotMatch(COLLECT_TEXT_BOXES_SOURCE, /closest\("aside"\)/);
+});
+
 test("the opacity skip does not apply to disabled controls", () => {
   // The regression this exists for: an unconditional opacity filter dropped every disabled button from
   // the report while the summary still read "all elements at or above 4.5:1".

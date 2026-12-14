@@ -13,6 +13,9 @@
  * their own set against their own floor. Any number produced before version 1 covers enabled elements
  * only.
  *
+ * Version 3. The navigation shell is excluded by a `data-admin-nav` marker instead of by element type.
+ * Excluding every `<aside>` silently skipped real screen content, which two admin screens keep there.
+ *
  * Version 2. A capture taken with a modal open measures the modal. The backdrop dims everything behind
  * it, so those elements' pixels are no longer their own colours and measuring them reports failures that
  * exist only in the capture. Boxes inside an open dialog are marked `inDialog`; when any exist, the check
@@ -20,7 +23,7 @@
  */
 
 /** Bump when the rule changes in a way that changes what a number means. */
-export const MEASUREMENT_RULES_VERSION = "2";
+export const MEASUREMENT_RULES_VERSION = "3";
 
 /** Enabled text must reach this ratio. WCAG 1.4.3 AA for normal-size text. */
 export const AA_FLOOR = 4.5;
@@ -63,7 +66,11 @@ export function collectTextBoxes() {
   const seen = new Set();
   const root = document.querySelector("main") || document.body;
   for (const el of root.querySelectorAll(TEXT_SELECTOR)) {
-    if (el.closest("aside")) continue;
+    // The navigation shell is excluded by its own marker, not by its element type. Excluding every
+    // <aside> skipped real screen content: the OMNIS pages screen keeps its list and its create form in
+    // one, so those elements were never measured while the report said the page was clean. What is
+    // excluded now is the admin navigation, which is chrome around every screen rather than part of any.
+    if (el.closest("[data-admin-nav]")) continue;
     const text = (el.innerText || "").trim().replace(/\s+/g, " ");
     if (!text || text.length > MAX_TEXT) continue;
     if (el.querySelector(CONTAINER)) continue;

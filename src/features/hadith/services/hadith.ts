@@ -1,4 +1,5 @@
 import "server-only";
+import { recordHadithSnapshotFallback } from "./hadith-fallback-health";
 
 import { cache } from "react";
 
@@ -167,11 +168,17 @@ async function getOfflineHadithBookPage(
     const from = (safePage - 1) * safeLimit;
     const data = result.rows.slice(from, from + safeLimit).map(row => mapDbHadith(row));
     if (!data.length) return null;
+    // Counted where it happens: a fallback that fires silently will fire forever.
+    recordHadithSnapshotFallback(slug, "database read failed; served the bundled snapshot");
     return {
       name: resolveHadithBookName(result.book.name_ar, result.book.name_en, locale),
       slug,
       total: result.rows.length,
       pagination: makePagination(safePage, safeLimit, result.rows.length),
+      // The bundled snapshot holds a fraction of each book (180 of Abu Dawud's 5,272), so its
+      // row count is a property of the copy, not of the book. Marked so the header does not
+      // print it as the total.
+      fromSnapshot: true,
       data,
     };
   } catch (error) {
