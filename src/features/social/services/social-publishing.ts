@@ -360,6 +360,36 @@ async function checkWrittenPostSourceApproval(
   }
 }
 
+/**
+ * The rows a handmade film may publish on.
+ *
+ * A handmade film has no factory QA chain to approve it: no qualityReview and no automated QA
+ * snapshot, because nothing rendered it. Its provenance is the per-episode approval, and that
+ * approval only counts while the media it names is the media in the row - so this hashes the file
+ * the publisher is about to upload and compares it with the approved sha256. A row that says
+ * "approved" and points at a film that changed since is worse than a row with no approval at all.
+ *
+ * The catalog gate has accepted this provenance since 2026-12-14. This selection gate did not, so
+ * a handmade row sat in the queue looking eligible and was never claimed: the publisher reported a
+ * green run and processed nothing.
+ *
+ * The verifier is injectable so the refusal paths can be tested without a network fetch.
+ */
+export async function approveManualEpisodeQueueItems(
+  items: readonly SocialPublishQueueItem[],
+  verify: (metadata: Record<string, unknown> | null, videoUrl: string | null) => Promise<{ ok: boolean; reason?: string }> = verifyManualEpisodeApproval,
+): Promise<Set<string>> {
+  const approved = new Set<string>();
+  for (const item of items) {
+    if (item.metadata?.manualEpisodeApproval === undefined) continue;
+    if (!item.video_url) continue;
+    const result = await verify(item.metadata ?? null, item.video_url);
+    if (result.ok) approved.add(item.id);
+    else console.warn("[social-publishing] Manual episode approval rejected for queue item", item.id + ":", result.reason ?? "unknown");
+  }
+  return approved;
+}
+
 async function getApprovedVideoQueueItemIds(
   items: readonly SocialPublishQueueItem[],
 ): Promise<Set<string>> {
@@ -394,6 +424,10 @@ async function getApprovedVideoQueueItemIds(
         approvedIds.add(item.id);
       }
     }
+    const manualIds = await approveManualEpisodeQueueItems(
+      videoItems.filter((item) => !approvedIds.has(item.id)),
+    );
+    for (const id of manualIds) approvedIds.add(id);
     return approvedIds;
   } catch (error) {
     console.error("[social-publishing] Batch video approval lookup failed; holding video items:", error);
