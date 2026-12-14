@@ -132,3 +132,28 @@ hydrates in production.
 So this is the sandbox's HTTP layer, not this repository's dev configuration. An interaction test
 run against a local dev server here proves nothing about the client: run it against a deployed
 build instead.
+
+## A merged migration is not an applied migration, decided on 2026-12-14
+
+`deploy-cloudflare.yml` has no migration step. A migration file that reaches `main` sits in the
+repository and does nothing until someone dispatches `apply-corpus-narrative-migrations.yml`
+with `only:` naming the file. On 2026-12-14 the videos source-review gate had been merged and
+had never been applied: `public.video_source_review_block_reason(jsonb)` did not exist, the
+trigger was not on `public.videos`, and nine rows on the site had slipped past the rule the
+merge was supposed to enforce. The control everyone believed in was not running. Check
+production, not the branch.
+
+Two traps when checking production:
+
+- **The schema is part of the name.** `normalize_arabic_search_text` lives in **`private`**, not
+  `public`. A `where nspname = 'public'` filter reports it missing while it is there and
+  working, which is what happened to a lane reading it that way on 2026-12-14.
+- **`supabase_migrations.schema_migrations` did not record what this workflow applied.** Until
+  2026-12-14 it held 546 rows and none for any `20261216` migration, including files that had
+  been applied and proved. The workflow now writes the version row inside the same transaction
+  as the file, and rows reconstructed afterwards are marked `[backfilled YYYY-MM-DD]` in `name`.
+  Rows without that mark were written when the file ran.
+
+So the question "is this migration applied" is answered by the effect - the function, the
+trigger, the column - never by the table alone, and never by the fact that the pull request
+merged.
