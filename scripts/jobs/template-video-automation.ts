@@ -86,7 +86,7 @@ import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type Tex
 import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
 import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
 import { PNG } from "pngjs";
-import { PROBE_ARABIC_TEXT, assertCaptionRendersArabic, assertEndCardHasText, buildCanonicalMarkProbeAss, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
+import { assertCaptionRendersArabic, assertEndCardHasText, buildCanonicalMarkProbeAss, endCardTime, probeCaptionRendering } from "../../src/features/videos/services/caption-render-probe";
 import { assertCaptionMarksAttached } from "../../src/features/videos/services/caption-mark-attachment";
 import { captionMarkReferencesFor } from "../../src/features/videos/services/caption-mark-reference";
 import { createVideoProviderRouter } from "../../src/features/videos/providers/provider-router";
@@ -3216,9 +3216,10 @@ const assPath = temp + "/captions.ass";
         // through: 108:1 comes out acceptable in Amiri on a renderer that drops mark offsets, so a
         // single-verse check was green on a video whose diacritics were detached.
         for (const reference of markReferences) {
-          const markProbe = reference.text === PROBE_ARABIC_TEXT
-            ? probe
-            : await probeCaptionRendering({
+          // Always the canonical frame, including the verse the glyph probe happens to use. Reusing
+          // that probe for 108:1 kept the request's own caption style in the measurement and refused
+          // a correct render at 18 of 31 marks - the same numbers the style mismatch produced before.
+          const markProbe = await probeCaptionRendering({
                 // The canonical style, not the request's: the reference was read from a frame drawn
                 // this way, and a boxed caption would move the band the marks are measured against.
                 assSource: buildCanonicalMarkProbeAss({
