@@ -14,8 +14,10 @@ export type VideoClaimAudit = {
   attempts: number;
   retries: number;
   claims: ClaimObservation[];
+  claimDetailsOmitted: number;
 };
 const CLAIM_ATTEMPTS = 3;
+const MAX_CLAIM_DETAILS = 100;
 
 export function isTransientClaimError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
@@ -64,9 +66,17 @@ export function videoClaimRunId(env = process.env): string {
 
 export async function runWithVideoClaimAudit<T>(runId: string, work: (observe: ObserveClaim) => Promise<T>, persist: (audit: VideoClaimAudit) => Promise<void>): Promise<T> {
   const claims: ClaimObservation[] = [];
+  let attempts = 0;
+  let retries = 0;
+  let claimDetailsOmitted = 0;
   let runOutcome: VideoClaimAudit["runOutcome"] = "threw";
   try {
-    const result = await work((observation) => claims.push(observation));
+    const result = await work((observation) => {
+      attempts += observation.attempts;
+      retries += Math.max(0, observation.attempts - 1);
+      if (claims.length < MAX_CLAIM_DETAILS) claims.push(observation);
+      else claimDetailsOmitted += 1;
+    });
     runOutcome = "returned";
     return result;
   } finally {
@@ -74,9 +84,10 @@ export async function runWithVideoClaimAudit<T>(runId: string, work: (observe: O
       await persist({
         runId,
         runOutcome,
-        attempts: claims.reduce((total, claim) => total + claim.attempts, 0),
-        retries: claims.reduce((total, claim) => total + Math.max(0, claim.attempts - 1), 0),
+        attempts,
+        retries,
         claims,
+        claimDetailsOmitted,
       });
     } catch (error) {
       // A telemetry write must not replace the original queue result or exception.

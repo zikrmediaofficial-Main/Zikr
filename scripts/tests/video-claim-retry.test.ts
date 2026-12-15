@@ -25,7 +25,7 @@ async function checkAudit() {
   );
   assert.equal(calls, 3);
   assert.deepEqual(result, {
-    runId: "test-run", runOutcome: "threw", attempts: 3, retries: 2,
+    runId: "test-run", runOutcome: "threw", attempts: 3, retries: 2, claimDetailsOmitted: 0,
     claims: [{ requestId: "request-a", attempts: 3, outcome: "request_error" }],
   });
 
@@ -37,8 +37,18 @@ async function checkAudit() {
   }), async (audit) => { result = audit; });
   assert.equal(received, lease, "observing a retry must not change the lease response");
   assert.deepEqual(result, {
-    runId: "test-run-2", runOutcome: "returned", attempts: 2, retries: 1,
+    runId: "test-run-2", runOutcome: "returned", attempts: 2, retries: 1, claimDetailsOmitted: 0,
     claims: [{ requestId: "request-b", attempts: 2, outcome: "lease_returned" }],
+  });
+  await runWithVideoClaimAudit("test-run-cap", async (observe) => {
+    for (let i = 0; i < 103; i += 1) {
+      observe({ requestId: String(i), attempts: 3, outcome: "request_error" });
+    }
+  }, async (audit) => {
+    assert.equal(audit.claims.length, 100, "per-run metadata stops growing after 100 details");
+    assert.equal(audit.claimDetailsOmitted, 3, "the readback reports that detail was omitted");
+    assert.equal(audit.attempts, 309, "the denominator includes omitted details");
+    assert.equal(audit.retries, 206, "retry totals include omitted details");
   });
   await assert.rejects(
     runWithVideoClaimAudit("test-run-3", async () => { throw timedOut; }, async () => { throw new Error("audit storage down"); }),
