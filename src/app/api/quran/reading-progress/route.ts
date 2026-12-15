@@ -1,3 +1,5 @@
+// resource-gate: cost requests=1 bytes=400
+// A page view spends one GET, and the body is a single reading-progress object.
 import { NextResponse } from "next/server";
 import {
   clearCurrentReadingProgress,
