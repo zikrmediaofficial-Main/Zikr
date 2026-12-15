@@ -46,17 +46,6 @@ name: ZIKR Preview Contrast
 on:
   pull_request:
     branches: [main]
-<<<<<<< HEAD
-  # A push made with the repo token raises no pull_request event, so without this the sweep
-  # cannot measure a head at all and a green chain would ship a page nobody measured. The
-  # dispatch takes the same diff scope as a pull request, against an explicit base.
-  workflow_dispatch:
-    inputs:
-      base_ref:
-        description: Branch the diff is measured against
-        required: false
-        default: main
-=======
     paths:
       - "src/app/**"
       - "src/components/**"
@@ -69,7 +58,15 @@ on:
       - "postcss.config.*"
       - "next.config.*"
       - ".github/workflows/preview-contrast.yml"
->>>>>>> origin/main
+  # A push made with the repo token raises no pull_request event, so without this the sweep
+  # cannot measure a head at all and a green chain would ship a page nobody measured. The
+  # dispatch takes the same diff scope as a pull request, against an explicit base.
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: Branch the diff is measured against
+        required: false
+        default: main
 
 permissions:
   contents: read
@@ -108,10 +105,16 @@ jobs:
       - name: Pages in scope from the diff
         id: diff
         env:
-          GITHUB_BASE_REF: ${{ github.base_ref }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          DISPATCH_BASE_REF: ${{ inputs.base_ref }}
         run: |
           set -euo pipefail
-          pages=$(node scripts/touched-pages.mjs --base "origin/${GITHUB_BASE_REF}")
+          # Resolved in the shell rather than in an expression: on a dispatch the pull_request
+          # context is absent, and an empty base turns the diff into "origin/" and fails the
+          # step before any pixel is measured.
+          BASE="${PR_BASE_REF:-${DISPATCH_BASE_REF:-main}}"
+          git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+          pages=$(node scripts/touched-pages.mjs --base "origin/${BASE}")
           echo "pages=$pages" >> "$GITHUB_OUTPUT"
           if [ -z "$pages" ]; then
             echo "No routable page changed in this diff; the required sweep has nothing to assert."
@@ -229,34 +232,11 @@ jobs:
           tail -40 /tmp/next-start.log
           exit 1
 
-<<<<<<< HEAD
-      - name: Pages in scope from the diff
-        id: scope
-        env:
-          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          DISPATCH_BASE_REF: ${{ inputs.base_ref }}
-        run: |
-          set -euo pipefail
-          # Resolved in the shell rather than in an expression: on a dispatch the pull_request
-          # context is absent, and an empty base turns the diff into "origin/" and fails the step
-          # before any pixel is measured.
-          BASE="${PR_BASE_REF:-${DISPATCH_BASE_REF:-main}}"
-          # The checkout fetches the head only, so the base branch has to be fetched to diff against it.
-          git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
-          pages=$(node scripts/touched-pages.mjs --base "origin/${BASE}")
-          echo "pages=$pages" >> "$GITHUB_OUTPUT"
-          if [ -z "$pages" ]; then
-            echo "No routable page changed in this diff; the required sweep has nothing to assert."
-          else
-            echo "In scope: $pages"
-          fi
-=======
       # PR code is not trusted with the production CI bypass credential.
       # Compare the two locally built branches instead of probing production.
       - name: Select local base reference for pull requests
         id: production
         run: echo "usable=false" >> "$GITHUB_OUTPUT"
->>>>>>> origin/main
 
       # The fallback reference: the base branch, built and served on this runner. Same sweep,
       # same page list, same emit-all rows, so the gate compares two local builds rather than a
@@ -271,7 +251,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
-          base_ref="${{ github.base_ref }}"
+          base_ref="${{ github.event.pull_request.base.ref || inputs.base_ref || 'main' }}"
           echo "reference=base:$base_ref" >> "$GITHUB_OUTPUT"
           # actions/checkout with fetch-depth 0 gives the history of the checked-out ref, not
           # necessarily a remote-tracking branch for the base, so name it explicitly.
