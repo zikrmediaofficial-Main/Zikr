@@ -29,7 +29,15 @@ function backHeader(title, sub, extra = "") {
   </div>`;
 }
 
-const ageBand = (game) => (game.ageMin && game.ageMax ? `${num(game.ageMin)}–${num(game.ageMax)}` : "");
+// Two Arabic-Indic numbers either side of a dash reverse under RTL, so «٦–١٢»
+// renders as «١٢–٦» and a parent reads the age band backwards. Spelled out, it
+// cannot be read the wrong way round.
+const ageBand = (game) =>
+  game.ageMin && game.ageMax
+    ? isAr()
+      ? `من ${num(game.ageMin)} إلى ${num(game.ageMax)} سنة`
+      : `${game.ageMin}–${game.ageMax} years`
+    : "";
 
 export async function kidsScreen(nav) {
   const games = await load("kids/games.json");
@@ -296,10 +304,18 @@ export async function quizScreen(nav, params) {
   const game = games.find((item) => item.slug === (params.slug || "zikr-quiz"));
   const rows = await load("library/kids.json");
   const pool = [];
+  const seenQuestions = new Set();
   for (const row of rows) {
     const questions = row.quiz_data && Array.isArray(row.quiz_data.questions) ? row.quiz_data.questions : [];
     for (const question of questions) {
       if (!question || !question.text || !Array.isArray(question.options) || question.options.length < 2) continue;
+      // Eight of the twelve content rows carry the same placeholder question
+      // («ما السلوك الأفضل؟» with the same two options) under eight different
+      // titles. Asking it eight times in one round is not a quiz, so an identical
+      // question is asked once. See the slice report for the census.
+      const key = `${question.text}|${question.options.join("|")}`;
+      if (seenQuestions.has(key)) continue;
+      seenQuestions.add(key);
       pool.push({ text: question.text, options: question.options, correct: Number(question.correctAnswer) || 0, source: pick(row, "title_ar", "title_en") });
     }
   }
@@ -342,7 +358,7 @@ export async function quizScreen(nav, params) {
       return;
     }
     const question = round[index];
-    body.innerHTML = `<p class="meta">${escape(question.source)}</p>
+    body.innerHTML = `<p class="meta">${isAr() ? "من" : "From"} «${escape(question.source)}»</p>
       <div class="card"><p class="lead" style="margin:0;font-size:1.25rem">${escape(question.text)}</p></div>
       <div class="list" id="options">${question.options
         .map(
