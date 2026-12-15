@@ -78,8 +78,11 @@ async function main() {
     return;
   }
 
+  // Disabled slots are excluded here, in the query, and again in dueDispatches. The query is the guard that
+  // survives a refactor of the loop: a row that never arrives cannot be dispatched by code that later
+  // forgets to ask whether it is enabled. Both have to be wrong for a disabled row to reach a dispatch.
   const slots = await rest<Array<{ id: string; minute_of_day: number; days_of_week: number[]; enabled: boolean }>>(
-    "video_publish_slots?select=id,minute_of_day,days_of_week,enabled&order=minute_of_day.asc",
+    "video_publish_slots?select=id,minute_of_day,days_of_week,enabled&enabled=eq.true&order=minute_of_day.asc",
   );
   if (!slots.length) {
     console.log("[publish-slot-scheduler] no publish slots defined; nothing to prepare.");
