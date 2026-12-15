@@ -73,9 +73,10 @@ async function validateScheduledArticleForPublication(articleId: string): Promis
     id: string;
     updated_at: string;
     published: boolean | null;
+    category_id: string | null;
     metadata: Record<string, unknown> | null;
   }>>(
-    "/rest/v1/articles?id=eq." + encodeURIComponent(articleId) + "&select=id,updated_at,published,metadata&limit=1",
+    "/rest/v1/articles?id=eq." + encodeURIComponent(articleId) + "&select=id,updated_at,published,category_id,metadata&limit=1",
   );
   const article = rows?.[0];
   const metadata = article?.metadata && typeof article.metadata === "object" && !Array.isArray(article.metadata)
@@ -83,6 +84,16 @@ async function validateScheduledArticleForPublication(articleId: string): Promis
     : {};
   if (!article || article.published !== false || metadata.automationPublicationHold === true || !article.updated_at) {
     throw new Error("Scheduled article is already published, missing, or protected by an explicit unpublish hold; publication was blocked.");
+  }
+  // A published article with no shelf is live and reachable from nowhere: the library lists it on no
+  // shelf, the chip counts it nowhere, and its page has no shelf to link up to. Six rows were in
+  // exactly that state on 2026-12-15 and a person found them by reading the page. The shelf is
+  // decided when the draft is written, so this refuses to publish a draft that never got one and
+  // names the row rather than counting it.
+  if (!article.category_id) {
+    throw new Error(
+      `Scheduled article ${articleId} has no shelf (articles.category_id is null); publication was blocked until a category is assigned.`,
+    );
   }
   return article.updated_at;
 }
