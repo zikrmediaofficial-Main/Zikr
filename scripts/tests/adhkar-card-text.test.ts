@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {
   CURATED_ADHKAR_SOURCES,
   CURATED_ADHKAR_TOPICS,
-  pickAdhkarSourceForSlot,
+  pickAdhkarSlotIndex,
 } from "../../src/features/videos/data/curated-content";
 import {
   assertAdhkarCardText,
@@ -98,15 +98,15 @@ for (const topic of CURATED_ADHKAR_TOPICS) {
 // A morning request never gets an evening dhikr, and the other way round. This is the defect
 // behind 5216f6df: a morning slot seeded from an entry that says "من أذكار المساء".
 for (let day = 1; day <= 40; day += 1) {
-  const morning = pickAdhkarSourceForSlot(CURATED_ADHKAR_SOURCES, day, 1, "morning");
-  const evening = pickAdhkarSourceForSlot(CURATED_ADHKAR_SOURCES, day, 2, "evening");
+  const morning = CURATED_ADHKAR_SOURCES[pickAdhkarSlotIndex(CURATED_ADHKAR_SOURCES, day, 1, "morning")];
+  const evening = CURATED_ADHKAR_SOURCES[pickAdhkarSlotIndex(CURATED_ADHKAR_SOURCES, day, 2, "evening")];
   assert.notEqual(morning.timeOfDay, "evening", "day " + day + ": morning slot got an evening dhikr");
   assert.notEqual(evening.timeOfDay, "morning", "day " + day + ": evening slot got a morning dhikr");
 }
 
 // A slot with no eligible source fails loudly instead of falling back to an unrelated dhikr.
 assert.throws(
-  () => pickAdhkarSourceForSlot(
+  () => pickAdhkarSlotIndex(
     [{ timeOfDay: "evening" as const, text: "أعوذ بكلمات الله التامات من شر ما خلق." }],
     1,
     1,

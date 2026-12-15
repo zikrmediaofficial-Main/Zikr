@@ -23,7 +23,7 @@ import { containsKidsPersonalDataSolicitation } from "../../src/features/social/
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
-import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSourceForSlot, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
 import { assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot, validateGeneratedKidsEpisode } from "../../src/features/videos/data/kids-story-factory";
@@ -2078,7 +2078,7 @@ export async function seedAutomatedVideoRequests(
       const sources = await listVideoSources("adhkar");
       const pool = sources.length ? sources : listCuratedVideoSources("adhkar");
       if (!pool.length) throw new Error("No verified adhkar sources are available.");
-      const row = pickAdhkarSourceForSlot(pool, day, slot, adhkarType);
+      const row = pool[pickAdhkarSlotIndex(pool, day, slot, adhkarType)];
       // The card draws row.text. If that is a sentence about the video rather than the dhikr,
       // fail here, where the request is still a row and nothing has been drawn.
       assertAdhkarCardText(String(row.text ?? ""), key);

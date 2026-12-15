@@ -144,23 +144,28 @@ export function listCuratedVideoSources(category: VideoSourceCategory | "other")
  * carry an entry whose text opened "من أذكار المساء". A slot with no eligible source fails
  * rather than falling back to whatever is first in the pool.
  */
-export function pickAdhkarSourceForSlot<T>(
-  pool: T[],
+export function pickAdhkarSlotIndex(
+  // Typed loosely on purpose: callers pass either the DB rows (VideoSource) or the curated
+  // entries, and only the optional timeOfDay is read here. A structural parameter type made the
+  // union of those two arrays fail to assign at the call site.
+  pool: readonly unknown[],
   day: number,
   slot: number,
   timeOfDay: "morning" | "evening" | "general",
-): T {
-  const eligible = pool.filter((item) => {
-    const when = (item as { timeOfDay?: "morning" | "evening" | "any" }).timeOfDay ?? "any";
-    return when === "any" || timeOfDay === "general" || when === timeOfDay;
-  });
+): number {
+  const eligible = pool
+    .map((item, index) => ({ item: item as { timeOfDay?: "morning" | "evening" | "any" }, index }))
+    .filter(({ item }) => {
+      const when = item.timeOfDay ?? "any";
+      return when === "any" || timeOfDay === "general" || when === timeOfDay;
+    });
   if (!eligible.length) {
     throw new Error(
       "No adhkar source is eligible for a " + timeOfDay + " slot. Add one with timeOfDay " +
         timeOfDay + " (or \"any\") before seeding; do not fall back to an unrelated dhikr.",
     );
   }
-  return eligible[(day * 16 + slot) % eligible.length];
+  return eligible[(day * 16 + slot) % eligible.length].index;
 }
 
 export function resolveCuratedVideoSource(id: string) {
