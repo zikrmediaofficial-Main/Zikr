@@ -217,7 +217,14 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       enabled: boolean;
     }>;
     if (!slotRows.length) {
-      slots = { state: "empty", noteAr: "لا يوجد وقت نشر محفوظ بعد. أضف وقتًا ليبدأ الجدول بالعمل." };
+      // Two facts, both true: the table exists and holds nothing, and this page cannot add a row. The
+      // sentence used to say «أضف وقتًا ليبدأ الجدول بالعمل» while the panel only renders an editor for a
+      // slot that already exists, so it instructed an action the page does not offer.
+      slots = {
+        state: "empty",
+        noteAr:
+          "جدول أوقات النشر موجود على قاعدة البيانات وفارغ: لا وقت نشر محفوظ. هذه الصفحة تعدّل وقتًا محفوظًا فقط، ولا تضيف وقتًا جديدًا بعد.",
+      };
     } else {
       slots = {
         state: "ok",
