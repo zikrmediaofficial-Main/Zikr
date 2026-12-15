@@ -4,6 +4,7 @@ import {
   APPROVED_RECITATION_SOURCE_IDS,
   inspectRecitationSource,
   isFilmContentType,
+  recitationSidecarUrl,
 } from "../../src/features/videos/services/recitation-approval";
 
 // The list the module reads is the file the builder gate reads. If someone adds a source to one
@@ -134,6 +135,58 @@ assert.equal(
   }).ok,
   false,
   "the metadata path is held to the same band as the request path",
+);
+
+// The third path: the sidecar beside the film, which is how a handmade row declares itself.
+assert.equal(
+  recitationSidecarUrl("https://example.supabase.co/storage/v1/object/public/videos/clay-series/nuh-v2.mp4"),
+  "https://example.supabase.co/storage/v1/object/public/videos/clay-series/nuh-v2.recitation.json",
+  "the sidecar sits beside the film, same prefix",
+);
+assert.equal(
+  recitationSidecarUrl("https://example.supabase.co/x/film.mp4?token=abc#t=1"),
+  "https://example.supabase.co/x/film.recitation.json",
+  "query strings and fragments do not change where the sidecar is",
+);
+assert.equal(recitationSidecarUrl("https://example.com/not-a-video"), null);
+assert.equal(recitationSidecarUrl(null), null);
+
+assert.deepEqual(
+  inspectRecitationSource({
+    contentType: "clay_video",
+    content: null,
+    metadata: null,
+    sidecar: { source_id: "aqib-azeez-cc0", chapters: [71, 72] },
+    sidecarUrl: "https://example/x.recitation.json",
+  }),
+  { ok: true },
+  "a film whose sidecar names an approved source inside the band passes without anyone filling a field",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "clay_video",
+    content: null,
+    metadata: null,
+    sidecar: { source_id: "aqib-azeez-cc0", chapters: [11] },
+    sidecarUrl: "https://example/x.recitation.json",
+  }).ok,
+  false,
+  "a sidecar is held to the same band as every other path",
+);
+
+// A missing sidecar and an empty row are different failures, and the reason has to say which.
+const noSidecar = inspectRecitationSource({
+  contentType: "clay_video",
+  content: null,
+  metadata: null,
+  sidecar: null,
+  sidecarUrl: "https://example/x.recitation.json",
+});
+assert.equal(noSidecar.ok, false);
+assert.match(
+  noSidecar.ok === false ? noSidecar.reason : "",
+  /no recitation sidecar beside the film \(looked for https:\/\/example\/x\.recitation\.json\)/,
+  "a missing sidecar must say the sidecar is missing, not that nothing was declared",
 );
 
 // The automation must put the declaration on the row it creates, or every automated film is held

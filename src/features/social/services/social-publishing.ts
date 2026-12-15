@@ -27,7 +27,7 @@ import { getFacebookPageCredentials } from "@/features/social/services/facebook-
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { assertPublishRowsAgree, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
-import { inspectRecitationSource } from "@/features/videos/services/recitation-approval";
+import { fetchRecitationSidecar, inspectRecitationSource, isFilmContentType, recitationSidecarUrl } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
@@ -399,6 +399,13 @@ async function getApprovedVideoQueueItemIds(
       // gate in scripts/clay-series/recitation is not on this path: films built outside it reached
       // the queue, and two of them were blocked by the reciter's rights holder.
       const recitationContent = request?.content;
+      // A handmade film has neither a request nor a form filled in: its declaration is the sidecar
+      // the builder wrote beside the video, so the gate reads it off the artefact in storage.
+      const sidecarUrl = isFilmContentType(item.content_type) ? recitationSidecarUrl(item.video_url) : null;
+      const sidecar =
+        sidecarUrl && !recitationContent && !item.metadata?.recitationSourceId
+          ? await fetchRecitationSidecar(item.video_url)
+          : null;
       const recitation = inspectRecitationSource({
         contentType: item.content_type,
         content:
@@ -406,6 +413,8 @@ async function getApprovedVideoQueueItemIds(
             ? (recitationContent as Record<string, unknown>)
             : null,
         metadata: item.metadata ?? null,
+        sidecar,
+        sidecarUrl,
       });
       if (!recitation.ok) {
         console.warn(`[social-publishing] holding film ${item.id}: ${recitation.reason}`);

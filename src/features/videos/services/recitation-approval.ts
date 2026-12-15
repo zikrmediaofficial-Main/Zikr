@@ -71,6 +71,42 @@ export function isFilmContentType(contentType: string | null | undefined): boole
 export type RecitationSourceVerdict = { ok: true } | { ok: false; reason: string };
 
 /**
+ * Where a film's sidecar lives: beside the film, same prefix, `.recitation.json`.
+ *
+ * The builder writes it next to the output, so once the film is in storage the declaration travels
+ * with the artefact. Keying the gate to the object that produced the film is what makes the
+ * handmade path need nobody to remember a field.
+ */
+export function recitationSidecarUrl(videoUrl: string | null | undefined): string | null {
+  if (typeof videoUrl !== "string" || !videoUrl.trim()) return null;
+  const trimmed = videoUrl.trim().split("#")[0].split("?")[0];
+  const match = /^(.*)\.(mp4|mov|m4v|webm)$/i.exec(trimmed);
+  if (!match) return null;
+  return match[1] + ".recitation.json";
+}
+
+/**
+ * Read that sidecar. Returns null when it is missing or unreadable, which the gate reports as a
+ * missing sidecar rather than as a silent pass.
+ */
+export async function fetchRecitationSidecar(
+  videoUrl: string | null | undefined,
+): Promise<Record<string, unknown> | null> {
+  const url = recitationSidecarUrl(videoUrl);
+  if (!url) return null;
+  try {
+    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return null;
+    const body = (await response.json()) as unknown;
+    return body && typeof body === "object" && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Whether this queue row may publish, on the recitation question alone.
  *
  * A film answers in one of two ways: it names the approved source its recitation came from, or it
@@ -84,12 +120,17 @@ export function inspectRecitationSource(input: {
   /** The queue row's own metadata: a handmade row has no generation request behind it, so the
    *  declaration it carries is the only one there is. */
   metadata?: Record<string, unknown> | null | undefined;
+  /** The sidecar read from storage beside the film. */
+  sidecar?: Record<string, unknown> | null | undefined;
+  /** The URL that was looked for, so a missing sidecar can be reported as missing. */
+  sidecarUrl?: string | null;
 }): RecitationSourceVerdict {
   if (!isFilmContentType(input.contentType)) return { ok: true };
 
   const content = input.content ?? {};
   const metadata = input.metadata ?? {};
-  const declared = content.recitationSourceId ?? metadata.recitationSourceId;
+  const sidecar = input.sidecar ?? {};
+  const declared = content.recitationSourceId ?? metadata.recitationSourceId ?? sidecar.source_id;
   const sourceId = typeof declared === "string" ? declared.trim() : "";
 
   if (sourceId) {
@@ -104,7 +145,8 @@ export function inspectRecitationSource(input: {
     // The source id is half the question. A film can name an approved source and still recite a
     // chapter that source has excluded, so the chapters it declares are checked against the band
     // the approved entry carries. A film that names a source and no chapters is cannot-tell.
-    const declaredChapters = content.recitationChapters ?? metadata.recitationChapters;
+    const declaredChapters =
+      content.recitationChapters ?? metadata.recitationChapters ?? sidecar.chapters;
     if (!Array.isArray(declaredChapters) || declaredChapters.length === 0) {
       return {
         ok: false,
@@ -135,7 +177,17 @@ export function inspectRecitationSource(input: {
     return { ok: true };
   }
 
-  if (content.hasRecitation === false) return { ok: true };
+  if (content.hasRecitation === false || metadata.hasRecitation === false) return { ok: true };
+
+  const lookedFor = typeof input.sidecarUrl === "string" && input.sidecarUrl.trim() ? input.sidecarUrl.trim() : "";
+  if (lookedFor) {
+    return {
+      ok: false,
+      reason:
+        "no recitation sidecar beside the film (looked for " + lookedFor + ") and the row declares " +
+        "nothing, so there is no source to check against the approved list",
+    };
+  }
 
   return {
     ok: false,
