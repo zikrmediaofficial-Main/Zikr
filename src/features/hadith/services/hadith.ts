@@ -493,7 +493,7 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
   if (!shouldFallbackToExternalHadith(dbHadiths)) {
     // A successful empty DB result is authoritative: do not query the external
     // catalogue or stale offline snapshot, which could re-expose hidden content.
-    return dbHadiths.map((row) => mapDbHadith(row, row.hadith_books?.slug));
+    return dbHadiths.map(mapDbHadith);
   }
 
   const offlineMatches = await searchOfflineHadith(q);
