@@ -5,7 +5,7 @@ import { useLanguage } from "@/components/layout/language-provider";
 import type { GameDifficulty } from "@/lib/games/registry";
 import type { GameSoundEvent } from "@/lib/games/tone-feedback";
 import type { WorldHud } from "@/features/kids/components/games/world-game-stage";
-import { getRidePlan } from "@/lib/games/taxi-ride";
+import { getRidePlan, rideStage } from "@/lib/games/taxi-ride";
 import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
 import {
   KidsGameHeader,
@@ -207,7 +207,7 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
             { label: isEnglish ? "Passengers" : "الركاب", value: `${num(hud.delivered)}/${num(plan.targetPassengers)}`, tone: "text-brand-emerald" },
             { label: isEnglish ? "Tries" : "المحاولات", value: num(Math.max(0, hearts)), tone: "text-rose-100" },
             { label: isEnglish ? "Distance" : "المسافة", value: hud.distance, tone: "text-sky-200" },
-            { label: isEnglish ? "Stage" : "المرحلة", value: `${num(district.index + 1)}/${num(30)}`, tone: "text-violet-200" },
+            { label: isEnglish ? "Stage" : "المرحلة", value: `${num(rideStage(hud.distance / plan.goalDistance, plan) + 1)}/${num(plan.stageCount)}`, tone: "text-violet-200" },
           ]}
         />
       </div>
