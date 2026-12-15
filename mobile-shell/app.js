@@ -11,9 +11,13 @@ import {
 } from "./views-reading.js";
 import {
   listenScreen, libraryScreen, duasScreen, hadithScreen, hadithBookScreen,
-  articlesScreen, articleScreen, prophetsScreen, youScreen,
+  articlesScreen, articleScreen, prophetsScreen, prophetScreen, youScreen,
 } from "./views-library.js";
 import { downloadsScreen, downloadSurah, runQueue } from "./views-downloads.js";
+import { battlesScreen, historyDetailScreen } from "./views-history.js";
+import { mushafScreen } from "./views-mushaf.js";
+import { searchScreen } from "./views-search.js";
+import { kidsScreen, gameAboutScreen, memoryScreen, quizScreen, puzzleScreen, wuduScreen, cleanupScreen, missionsScreen } from "./views-kids.js";
 import { isStored, objectUrl, storedSize } from "./audio-store.js";
 
 const TABS = ["today", "read", "listen", "library", "you"];
@@ -35,6 +39,19 @@ const SCREENS = {
   articles: articlesScreen,
   article: articleScreen,
   prophets: prophetsScreen,
+  prophet: prophetScreen,
+  battles: battlesScreen,
+  mushaf: mushafScreen,
+  search: searchScreen,
+  kids: kidsScreen,
+  "game-about": gameAboutScreen,
+  memory: memoryScreen,
+  quiz: quizScreen,
+  puzzle: puzzleScreen,
+  wudu: wuduScreen,
+  cleanup: cleanupScreen,
+  missions: missionsScreen,
+  "history-detail": historyDetailScreen,
   downloads: downloadsScreen,
 };
 

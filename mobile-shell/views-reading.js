@@ -2,7 +2,7 @@
 
 import {
   state, store, t, isAr, num, pick, load, surahName, prayerTimes, nextPrayer,
-  clock, countdown, el, escape, toast, sheet, closeSheet, chev, backIcon,
+  clock, countdown, el, escape, toast, sheet, closeSheet, chev, backIcon, placeLabel,
 } from "./core.js";
 
 const CAIRO = { lat: 30.0444, lng: 31.2357, cityAr: "القاهرة", cityEn: "Cairo" };
@@ -101,6 +101,16 @@ export async function todayScreen(nav) {
           </div>`
     }
 
+    <button class="card" data-kids style="width:100%;text-align:start">
+      <div class="row between">
+        <div>
+          <p class="eyebrow" style="margin:0">${t("kids")}</p>
+          <p class="lead" style="margin:0">${isAr() ? "ثلاث ألعاب تعمل الآن" : "Three games play today"}</p>
+        </div>
+        ${chev}
+      </div>
+    </button>
+
     <div class="card">
       <p class="eyebrow">${t("todaysVerse")}</p>
       <p style="font-size:1.25rem;line-height:2.1;margin:0 0 var(--s3)">${escape(verse.record.ar)}</p>
@@ -135,6 +145,7 @@ export async function todayScreen(nav) {
 
   body.querySelector("[data-open-prayers]").addEventListener("click", () => nav.push("times"));
   body.querySelector("[data-open-saved]").addEventListener("click", () => nav.push("saved"));
+  body.querySelector("[data-kids]").addEventListener("click", () => nav.push("kids"));
   const cont = body.querySelector("[data-continue]");
   if (cont) cont.addEventListener("click", () => nav.push("reader", { surah: lastRead.surah, ayah: lastRead.ayah }));
   body.querySelector("[data-read-verse]").addEventListener("click", (event) => {
@@ -160,8 +171,18 @@ export async function todayScreen(nav) {
 
 export async function readScreen(nav) {
   const node = el(`<section>${header(t("read"), t("surahs"))}
+    <button class="card" data-mushaf style="width:100%;text-align:start">
+      <div class="row between">
+        <div>
+          <p class="eyebrow" style="margin:0">${t("mushaf")}</p>
+          <p class="lead" style="margin:0">${isAr() ? `صفحة ${num(store.get("mushafPage", 1))} من ${num(604)}` : `Page ${num(store.get("mushafPage", 1))} of ${num(604)}`}</p>
+        </div>
+        ${chev}
+      </div>
+    </button>
     <input class="search" id="surah-search" placeholder="${t("searchSurah")}" />
     <div class="list" id="surah-list"></div></section>`);
+  node.querySelector("[data-mushaf]").addEventListener("click", () => nav.push("mushaf"));
   const list = node.querySelector("#surah-list");
   const lastRead = store.get("lastRead", null);
 
@@ -178,7 +199,7 @@ export async function readScreen(nav) {
             <span class="num">${num(surah.n)}</span>
             <span class="grow">
               <span class="title">${escape(isAr() ? surah.ar : surah.tr || surah.en)}</span>
-              <span class="sub">${num(surah.count)} ${t("verses")} · ${escape(isAr() ? surah.place : surah.place)}</span>
+              <span class="sub">${num(surah.count)} ${t("verses")} · ${escape(placeLabel(surah.place))}</span>
             </span>
             ${lastRead && lastRead.surah === surah.n ? `<span class="meta">${num(lastRead.ayah)}</span>` : `${chev}`}
           </button>`,

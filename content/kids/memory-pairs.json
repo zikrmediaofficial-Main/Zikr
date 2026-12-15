@@ -1,0 +1,68 @@
+[
+  {
+    "id": "before-sleep",
+    "situation": "قبل النوم",
+    "dhikr": "باسمك اللهم أموت وأحيا",
+    "situationEn": "Before sleeping"
+  },
+  {
+    "id": "before-food",
+    "situation": "قبل الطعام",
+    "dhikr": "بسم الله",
+    "situationEn": "Before eating"
+  },
+  {
+    "id": "after-food",
+    "situation": "بعد الطعام",
+    "dhikr": "الحمد لله",
+    "situationEn": "After eating"
+  },
+  {
+    "id": "after-sneeze",
+    "situation": "عند العطاس",
+    "dhikr": "الحمد لله",
+    "situationEn": "After sneezing"
+  },
+  {
+    "id": "enter-home",
+    "situation": "عند دخول البيت",
+    "dhikr": "السلام على الأهل",
+    "situationEn": "When entering home"
+  },
+  {
+    "id": "wake-up",
+    "situation": "عند الاستيقاظ من النوم",
+    "dhikr": "الحمد لله الذي أحيانا بعد ما أماتنا وإليه النشور",
+    "situationEn": "When waking up"
+  },
+  {
+    "id": "leave-home",
+    "situation": "عند الخروج من البيت",
+    "dhikr": "بسم الله توكلت على الله ولا حول ولا قوة إلا بالله",
+    "situationEn": "When leaving home"
+  },
+  {
+    "id": "enter-mosque",
+    "situation": "عند دخول المسجد",
+    "dhikr": "اللهم افتح لي أبواب رحمتك",
+    "situationEn": "When entering the mosque"
+  },
+  {
+    "id": "leave-mosque",
+    "situation": "عند الخروج من المسجد",
+    "dhikr": "اللهم إني أسألك من فضلك",
+    "situationEn": "When leaving the mosque"
+  },
+  {
+    "id": "feel-angry",
+    "situation": "عند الغضب",
+    "dhikr": "أعوذ بالله من الشيطان الرجيم",
+    "situationEn": "When feeling angry"
+  },
+  {
+    "id": "rain-falls",
+    "situation": "عند نزول المطر",
+    "dhikr": "اللهم صيبًا نافعًا",
+    "situationEn": "When it rains"
+  }
+]

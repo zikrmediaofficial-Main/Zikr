@@ -177,15 +177,79 @@ try {
 
 // --- Library (his rule: the same content) --------------------------------
 const simple = (list, map) => list.map(map);
+const prophetRows = read("prophets.json");
+const battleRows = read("battles.json");
+const conquestRows = read("conquests.json");
+const published = (list) => list.filter((row) => row.published !== false);
+
+// Events are stored flat in the snapshot and read per record. Grouping them here
+// means a battle page opens one file for its own stages instead of scanning every
+// event in the library.
+const groupBy = (list, key) => {
+  const out = {};
+  for (const row of list) {
+    const id = row[key];
+    if (!id) continue;
+    if (!out[id]) out[id] = [];
+    out[id].push({
+      id: row.id,
+      titleAr: val(row.title_ar),
+      titleEn: val(row.title_en),
+      contentAr: val(row.content_ar),
+      contentEn: val(row.content_en),
+      type: val(row.event_type),
+      order: Number(row.order_num) || 0,
+    });
+  }
+  for (const list of Object.values(out)) list.sort((a, b) => a.order - b.order);
+  return out;
+};
+
+// A prophet record is read on its own page, so the page's material travels with
+// it: the profile, the places, and the metadata the web prints under the story
+// (references, content status, and the narrative block where the corpus has one).
+// Sections are grouped by prophet for the same reason events are grouped by battle.
+const groupSections = (list) => {
+  const out = {};
+  for (const row of list) {
+    const id = row.prophet_id;
+    if (!id) continue;
+    if (!out[id]) out[id] = [];
+    out[id].push({
+      id: row.id,
+      titleAr: val(row.title_ar),
+      titleEn: val(row.title_en),
+      contentAr: val(row.content_ar),
+      contentEn: val(row.content_en),
+      type: val(row.section_type),
+      order: Number(row.order_num) || 0,
+    });
+  }
+  for (const list of Object.values(out)) list.sort((a, b) => a.order - b.order);
+  return out;
+};
+
 bytes.library = {
-  prophets: write("library/prophets.json", simple(read("prophets.json"), (p) => ({
-    id: p.id, ar: val(p.name_ar), en: val(p.name_en), titleAr: val(p.title_ar), titleEn: val(p.title_en),
-    summaryAr: val(p.summary_ar), summaryEn: val(p.summary_en),
+  prophets: write("library/prophets.json", simple(prophetRows, (p) => ({
+    id: p.id,
+    slug: val(p.slug),
+    order: Number(p.order_num) || 0,
+    ar: val(p.name_ar),
+    en: val(p.name_en),
+    bioAr: val(p.bio_ar),
+    bioEn: val(p.bio_en),
+    birthAr: val(p.birth_place_ar),
+    birthEn: val(p.birth_place_en),
+    deathAr: val(p.death_place_ar),
+    deathEn: val(p.death_place_en),
+    metadata: p.metadata ?? null,
   }))),
-  prophetSections: write("library/prophet-sections.json", read("prophet_sections.json")),
+  prophetSections: write("library/prophet-sections.json", groupSections(read("prophet_sections.json"))),
   companions: write("library/companions.json", read("companions.json")),
-  battles: write("library/battles.json", read("battles.json")),
-  conquests: write("library/conquests.json", read("conquests.json")),
+  battles: write("library/battles.json", battleRows),
+  conquests: write("library/conquests.json", conquestRows),
+  battleEvents: write("library/battle-events.json", groupBy(read("battle_events.json"), "battle_id")),
+  conquestEvents: write("library/conquest-events.json", groupBy(read("conquest_events.json"), "conquest_id")),
   stories: write("library/stories.json", read("stories.json")),
   scholars: write("library/scholars.json", read("scholars.json")),
   tawasheeh: write("library/tawasheeh.json", read("tawasheeh.json")),
@@ -199,6 +263,164 @@ bytes.articles = write(
   })),
 );
 
+// --- Kids -----------------------------------------------------------------
+// The games catalogue and its levels, so the app can say what exists and how far
+// each game goes. The memory pairs come from content/kids/memory-pairs.json,
+// written by scripts/build-kids-memory-pairs.mjs from the same source the web
+// plays, so the two cannot drift apart silently.
+const kidsGames = read("kids_games.json");
+const kidsLevels = read("kids_game_levels.json");
+const kidsByGame = new Map();
+// The catalogue's 1,170 level rows are 30 level titles per game, each stored three
+// times (easy, normal, hard): one distinct objective per game, and every level of
+// that game repeats it. Counting rows would advertise ninety levels where thirty
+// exist, so the pack keeps one entry per level number and lists the difficulties it
+// was stored under. See the slice report for the census.
+for (const row of kidsLevels) {
+  if (!kidsByGame.has(row.game_id)) kidsByGame.set(row.game_id, new Map());
+  const map = kidsByGame.get(row.game_id);
+  const levelNo = Number(row.level_no) || 0;
+  if (!map.has(levelNo)) {
+    map.set(levelNo, {
+      levelNo,
+      titleAr: val(row.title_ar),
+      titleEn: val(row.title_en),
+      objectiveAr: val(row.objective_ar),
+      objectiveEn: val(row.objective_en),
+      mechanic: val(row.mechanic),
+      difficulties: [],
+      xp: Number(row.reward_xp) || 0,
+    });
+  }
+  map.get(levelNo).difficulties.push(val(row.difficulty));
+}
+for (const [id, map] of kidsByGame) kidsByGame.set(id, [...map.values()].sort((a, b) => a.levelNo - b.levelNo));
+bytes["kids-games"] = write(
+  "kids/games.json",
+  kidsGames
+    .filter((row) => row.published !== false)
+    .sort((a, b) => (Number(a.order_index) || 0) - (Number(b.order_index) || 0))
+    .map((row) => ({
+      slug: val(row.slug),
+      titleAr: val(row.title_ar),
+      titleEn: val(row.title_en),
+      descAr: val(row.short_description_ar) || val(row.description_ar),
+      descEn: val(row.short_description_en) || val(row.description_en),
+      genre: val(row.genre),
+      engine: val(row.engine),
+      ageMin: Number(row.age_min) || 0,
+      ageMax: Number(row.age_max) || 0,
+      difficulty: val(row.difficulty),
+      objectives: Array.isArray(row.learning_objectives) ? row.learning_objectives.map(val) : [],
+      levels: (kidsByGame.get(row.id) || []).length,
+      difficulties: [...new Set((kidsByGame.get(row.id) || []).flatMap((level) => level.difficulties))],
+    })),
+);
+bytes["kids-levels"] = write(
+  "kids/levels.json",
+  Object.fromEntries(
+    kidsGames.map((row) => [val(row.slug), kidsByGame.get(row.id) || []]),
+  ),
+);
+bytes["kids-memory-pairs"] = write("kids/memory-pairs.json", JSON.parse(readFileSync("content/kids/memory-pairs.json", "utf8")));
+// Written by scripts/build-kids-wudu-steps.mjs from the web's own wudu_steps.
+bytes["kids-wudu-steps"] = write("kids/wudu-steps.json", JSON.parse(readFileSync("content/kids/wudu-steps.json", "utf8")));
+// Written by scripts/build-kids-cleanup.mjs from the web's own CLEANUP_ITEMS/ZONES.
+bytes["kids-cleanup"] = write("kids/cleanup.json", JSON.parse(readFileSync("content/kids/cleanup.json", "utf8")));
+
+// --- Search ---------------------------------------------------------------
+// One index for the whole pack, built here rather than assembled on the phone:
+// a search must not parse 14MB before it can answer a word. Text is stored
+// normalized (no diacritics, alef and ya folded, hamza dropped) exactly as
+// src/lib/search/arabic-normalization.ts does it, because that is the form the
+// web matches on and the two must find the same rows.
+const ARABIC_DIACRITICS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/gu;
+const normalizeSearch = (value) =>
+  String(value || "")
+    .toLocaleLowerCase("ar")
+    .normalize("NFKC")
+    .replace(ARABIC_DIACRITICS, "")
+    .replace(/[أإآٱ]/gu, "ا")
+    .replace(/[ىئ]/gu, "ي")
+    .replace(/ؤ/gu, "و")
+    .replace(/ء/gu, "")
+    .replace(/[ـ\s]+/gu, " ")
+    .trim();
+
+const searchRows = [];
+const addRow = (type, key, title, text) => {
+  const body = normalizeSearch(text);
+  if (!body) return;
+  searchRows.push([type, String(key), String(title || ""), body]);
+};
+
+for (const surah of surahs) {
+  addRow("surah", surah.id, val(surah.name_ar), `${val(surah.name_ar)} ${val(surah.name_en)}`);
+}
+for (const ayah of ayahs) {
+  addRow("ayah", `${ayah.surah_id}:${ayah.ayah_number}`, "", val(ayah.text_uthmani) || val(ayah.text_ar));
+}
+const bookSlugById = new Map(hadithBooks.map((b) => [b.id, val(b.slug)]));
+for (const row of hadith) {
+  addRow("hadith", `${bookSlugById.get(row.book_id) || ""}:${row.hadith_number}`, "", val(row.text_ar));
+}
+for (const row of duas) {
+  addRow("dua", row.id, val(row.title_ar), `${val(row.title_ar)} ${val(row.text_ar)} ${val(row.occasion_ar)}`);
+}
+for (const row of articles) {
+  addRow("article", val(row.slug), val(row.title), `${val(row.title)} ${val(row.summary)} ${val(row.content)}`);
+}
+for (const row of prophetRows) {
+  addRow("prophet", val(row.slug), val(row.name_ar), `${val(row.name_ar)} ${val(row.bio_ar)}`);
+}
+for (const row of read("companions.json")) {
+  addRow("companion", val(row.slug), val(row.name_ar), `${val(row.name_ar)} ${val(row.bio_ar) || val(row.summary_ar) || val(row.description_ar)}`);
+}
+for (const row of read("scholars.json")) {
+  addRow("scholar", val(row.slug), val(row.name_ar), `${val(row.name_ar)} ${val(row.bio_ar) || val(row.summary_ar) || val(row.description_ar)}`);
+}
+for (const row of read("stories.json")) {
+  addRow("story", val(row.slug), val(row.title), `${val(row.title)} ${val(row.summary) || val(row.content)}`);
+}
+for (const row of battleRows) {
+  addRow("battle", val(row.slug), val(row.name_ar), `${val(row.name_ar)} ${val(row.description_ar)}`);
+}
+for (const row of conquestRows) {
+  addRow("conquest", val(row.slug), val(row.name_ar), `${val(row.name_ar)} ${val(row.description_ar)}`);
+}
+for (const row of read("kids.json")) {
+  addRow("kids", val(row.slug), val(row.title_ar), `${val(row.title_ar)} ${val(row.content_ar)}`);
+}
+bytes.search = write("search-index.json", searchRows);
+
+// --- The printed page ----------------------------------------------------
+// Source: content/mushaf/bundle.json (the same 604 pages the web renders) and
+// content/quran-page-lines.json (the fifteen printed line lengths, built from
+// Quran Foundation's line numbers by scripts/build-page-lines.mjs). Both are
+// committed files in this repository, not build output: the mushaf does not
+// come from the offline snapshot, because the snapshot's ayahs are split by
+// surah and the page is the unit a mushaf is read in.
+const mushafBundle = JSON.parse(readFileSync("content/mushaf/bundle.json", "utf8"));
+const mushafLines = JSON.parse(readFileSync("content/quran-page-lines.json", "utf8"));
+let mushafBytes = 0;
+const mushafPages = [];
+for (const [page, data] of Object.entries(mushafBundle.pages)) {
+  const lines = mushafLines[page] || null;
+  mushafBytes += write(`mushaf/${page}.json`, {
+    page: Number(page),
+    juz: data.juz,
+    hizb: data.hizb,
+    surahs: data.surahs,
+    ayahs: data.ayahs,
+    lines,
+  });
+  mushafPages.push({ p: Number(page), juz: data.juz, surahs: data.surahs.map((row) => row.id) });
+}
+bytes.mushaf = mushafBytes;
+// One index so the app can open a page by number and name the surah on it
+// without walking 604 files: every lookup is a direct fetch of a known path.
+bytes["mushaf-index"] = write("mushaf/index.json", { total: mushafPages.length, pages: mushafPages, surahs: mushafBundle.index.surahs });
+
 const total = Object.values(bytes).reduce((sum, v) => (typeof v === "number" ? sum + v : sum), 0);
 write("meta.json", {
   version: manifest.version,
@@ -210,6 +432,13 @@ write("meta.json", {
   duas: duas.length,
   reciters: reciters.filter((r) => withAudio.has(r.id)).length,
   articles: articles.length,
+  // Counts the library screen prints beside each shelf. They come from the same
+  // rows the shelves render, so a number on a row cannot disagree with the list
+  // behind it.
+  prophets: published(prophetRows).length,
+  battles: published(battleRows).length,
+  conquests: published(conquestRows).length,
+  mushafPages: mushafPages.length,
   bytes,
   totalBytes: total,
 });

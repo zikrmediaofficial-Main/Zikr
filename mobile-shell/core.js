@@ -92,6 +92,80 @@ const WORDS = {
     close: "إغلاق",
     times: "المواقيت",
     settings: "الإعدادات",
+    history: "الغزوات والفتوحات",
+    battleUnit: "غزوة",
+    conquestUnit: "فتحًا",
+    battles: "الغزوات",
+    conquests: "الفتوحات",
+    stages: "المحطات والأحداث",
+    noStages: "لا توجد محطات منشورة إضافية لهذا السجل.",
+    hijriDate: "التاريخ الهجري",
+    gregorianDate: "التاريخ الميلادي",
+    location: "الموقع",
+    leader: "القائد",
+    contested: "مواضع الخلاف بين المصادر",
+    weakReports: "أخبار منقولة بصيغتها",
+    notRecorded: "ما لم يُكتب، ولماذا",
+    sources: "المصادر",
+    references: "المراجع",
+    kids: "ألعاب الأطفال",
+    kidsGames: "لعبة",
+    kidsOnePlayable: "لعبة واحدة تعمل اليوم",
+    kidsCount: "ما في التطبيق",
+    kidsIntro: "{n} لعبة في الموقع. في التطبيق اليوم {p} لعبة تعمل بالكامل، والباقي مذكور كما هو مع «قريبًا».",
+    kidsNotBuilt: "هذه اللعبة لم تُبنَ في التطبيق بعد. تُعرض هنا بوصفها ومراحلها حتى لا يفتح القارئ لعبة لا تعمل.",
+    soon: "قريبًا",
+    levels: "مراحل",
+    age: "العمر",
+    difficulty: "الصعوبة",
+    objectives: "الأهداف",
+    board: "اللوح",
+    level: "المرحلة",
+    nextLevel: "اللوح التالي",
+    quizDone: "انتهى الاختبار",
+    quizScore: "أجبت عن {n} من {m} إجابة صحيحة.",
+    quizRight: "إجابة صحيحة.",
+    quizWrong: "ليست الإجابة الصحيحة، والصواب مظلل.",
+    nextQuestion: "السؤال التالي",
+    missionSteps: "خطوات المهمة",
+    missionDone: "أحسنت",
+    missionDoneBody: "أتممت المهمة اليوم. تعود فارغة غدًا، لأن العادة تُبنى بالتكرار لا بالسجل.",
+    cleanupHint: "اختر شيئًا من الأعلى، ثم اختر الركن الذي ينتمي إليه.",
+    cleanupEmptyZone: "لا شيء بعد",
+    cleanupDone: "أحسنت، رُتّب المكان",
+    cleanupDoneBody: "كل شيء في ركنه الصحيح.",
+    wuduHint: "رتّب خطوات الوضوء بالترتيب الصحيح، من النية إلى غسل القدمين.",
+    wuduEmpty: "اختر الخطوة الأولى من الأسفل.",
+    wuduMistakes: "الخطوات الخاطئة: {n}",
+    wuduDone: "أحسنت، هذا ترتيب الوضوء كاملًا.",
+    puzzleHint: "رتّب الكلمات لتكوين الآية: اضغط كلمة لإضافتها، واضغط كلمة في السطر لإرجاعها.",
+    puzzleEmpty: "ابدأ باختيار الكلمات من الأسفل.",
+    puzzleDone: "أحسنت، هذا هو ترتيب الآية.",
+    puzzleWrong: "الترتيب غير صحيح، جرّب مرة أخرى.",
+    nextPuzzle: "آية أخرى",
+    moves: "المحاولات",
+    pairs: "الأزواج",
+    best: "أفضل نتيجة",
+    restart: "من جديد",
+    memoryHint: "اقلب بطاقتين: طابق كل موقف مع الذكر المناسب له.",
+    memoryWon: "أحسنت",
+    memoryWonBody: "أكملت اللوح في {n} محاولة.",
+    searchTitle: "بحث شامل",
+    searchIntro: "في كل ما على الجهاز",
+    searchPlaceholder: "ابحث في القرآن والحديث والأنبياء والمقالات…",
+    searchTooShort: "اكتب حرفين على الأقل للبحث.",
+    searchResults: "{n} نتيجة",
+    searchNoResults: "لا توجد نتائج لـ \"{q}\". جرّب كلمات أخرى.",
+    mushaf: "المصحف الشريف",
+    mushafUnit: "صفحة",
+    mushafSub: "صفحة صفحة، كما في المصحف المطبوع",
+    profile: "التعريف",
+    birthPlace: "مكان النشأة",
+    deathPlace: "مكان الوفاة",
+    storySections: "القصة والمحتوى",
+    noSections: "لا توجد أقسام منشورة لهذا النبي بعد.",
+    israiliyyat: "ما جاء من الإسرائيليات",
+    historyNote: "فهرس زمني للمادة المنشورة، مع التفريق بين السرد التعليمي والمصدر التاريخي عند توفر بياناته.",
   },
   en: {
     appName: "ZIKR",
@@ -149,6 +223,80 @@ const WORDS = {
     close: "Close",
     times: "Times",
     settings: "Settings",
+    history: "Battles and conquests",
+    battleUnit: "battles",
+    conquestUnit: "conquests",
+    battles: "Battles",
+    conquests: "Conquests",
+    stages: "Stages and events",
+    noStages: "No further published stages for this record.",
+    hijriDate: "Hijri date",
+    gregorianDate: "Gregorian date",
+    location: "Location",
+    leader: "Commander",
+    contested: "Where the sources disagree",
+    weakReports: "Reports transmitted as they stand",
+    notRecorded: "What was not written, and why",
+    sources: "Sources",
+    references: "References",
+    kids: "Kids games",
+    kidsGames: "games",
+    kidsOnePlayable: "one playable today",
+    kidsCount: "What is in the app",
+    kidsIntro: "{n} games on the site. In the app {p} is fully playable today; the rest are listed as they are, marked coming soon.",
+    kidsNotBuilt: "This game is not built in the app yet. It is shown here with its description and levels so nobody opens a game that does not play.",
+    soon: "Soon",
+    levels: "levels",
+    age: "Age",
+    difficulty: "Difficulty",
+    objectives: "Objectives",
+    board: "Board",
+    level: "Level",
+    nextLevel: "Next board",
+    quizDone: "Quiz finished",
+    quizScore: "You answered {n} of {m} correctly.",
+    quizRight: "That is right.",
+    quizWrong: "Not quite. The right answer is highlighted.",
+    nextQuestion: "Next question",
+    missionSteps: "The mission's steps",
+    missionDone: "Well done",
+    missionDoneBody: "You finished the mission today. It starts empty tomorrow, because a habit is built by repeating it, not by keeping the record.",
+    cleanupHint: "Choose something above, then choose the corner it belongs to.",
+    cleanupEmptyZone: "nothing yet",
+    cleanupDone: "Well done, the room is tidy",
+    cleanupDoneBody: "Everything is in its right place.",
+    wuduHint: "Put the steps of wudu in order, from the intention to washing the feet.",
+    wuduEmpty: "Choose the first step below.",
+    wuduMistakes: "Wrong steps: {n}",
+    wuduDone: "That is wudu in its full order.",
+    puzzleHint: "Put the words in order: tap a word to add it, tap a word in the line to take it back.",
+    puzzleEmpty: "Start by choosing the words below.",
+    puzzleDone: "That is the verse in order.",
+    puzzleWrong: "That order is not right. Try again.",
+    nextPuzzle: "Another verse",
+    moves: "Moves",
+    pairs: "Pairs",
+    best: "Best",
+    restart: "Play again",
+    memoryHint: "Turn two cards: match each situation with the dhikr that belongs to it.",
+    memoryWon: "Well done",
+    memoryWonBody: "You finished the board in {n} moves.",
+    searchTitle: "Search",
+    searchIntro: "everything on the device",
+    searchPlaceholder: "Search the Quran, hadith, prophets and articles…",
+    searchTooShort: "Type at least two characters to search.",
+    searchResults: "{n} results",
+    searchNoResults: "No results for \"{q}\". Try different words.",
+    mushaf: "The Mushaf",
+    mushafUnit: "pages",
+    mushafSub: "page by page, as printed",
+    profile: "Profile",
+    birthPlace: "Born and raised",
+    deathPlace: "Place of death",
+    storySections: "Story and content",
+    noSections: "No story sections are published for this prophet yet.",
+    israiliyyat: "From the Isra'iliyyat",
+    historyNote: "A chronological index of the published material, keeping the teaching account and the historical source apart wherever the record allows.",
   },
 };
 
@@ -194,6 +342,17 @@ export async function bootstrapData() {
 }
 
 export const surahName = (surah) => (isAr() ? surah.ar : surah.tr || surah.en);
+
+// The pack stores the revelation place as the source's Latin word ("Meccan",
+// "Medinan"). The web maps it for display (src/features/quran/components/surah-search.tsx
+// and src/features/search/services/search.ts do the same), so the app maps it in one
+// place instead of printing the English word inside an Arabic sentence.
+export function placeLabel(place) {
+  const value = String(place || "").toLowerCase();
+  if (value.startsWith("mecc") || value.startsWith("makk")) return isAr() ? "مكية" : "Meccan";
+  if (value.startsWith("medin") || value.startsWith("madin")) return isAr() ? "مدنية" : "Medinan";
+  return place ? String(place) : "";
+}
 
 // ------------------------------------------------------------ prayer times
 
@@ -311,6 +470,23 @@ export const backIcon = `<svg class="back" viewBox="0 0 24 24" width="20" height
 
 export function escape(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// The stored rows repeat: /prophets/musa carries 354 reference rows for 12 distinct
+// passages. The web collapses them on the page (src/components/content/content-references.tsx)
+// and the app must do the same, or the list buries what the reader came for. Two rows
+// are the same row when the link, the locator and the title all match.
+export function uniqueReferences(list) {
+  const seen = new Set();
+  const out = [];
+  for (const item of list || []) {
+    if (!item) continue;
+    const key = [item.url || "", item.locator_ar || item.locator_en || "", item.title_ar || item.title_en || ""].join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
 }
 
 export function toast(message) {
