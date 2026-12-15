@@ -285,6 +285,13 @@ jobs:
 
       - name: Run canonical source and architecture gate
         shell: bash
+        # deploy:steps:check compares the step names in deploy-cloudflare.yml against the steps the
+        # most recent successful deploy runs actually executed, which needs to read the API. The
+        # runner does not expose GITHUB_TOKEN as an environment variable on its own, so without this
+        # the check fails open with a warning and verifies nothing - which is what it did on its
+        # first run on 15 December. It is scoped to this step, not the job.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           if [[ "${QUALITY_GATE_FULL_SCOPE}" == "true" ]]; then
