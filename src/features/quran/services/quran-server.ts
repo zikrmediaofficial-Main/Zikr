@@ -389,6 +389,11 @@ type LocalTafsirRow = {
   ayah_number: number;
   tafsir_ar: string;
   tafsir_en: string | null;
+  tafsir_en_name?: string | null;
+  tafsir_en_version?: string | null;
+  tafsir_en_source?: string | null;
+  tafsir_en_source_url?: string | null;
+  tafsir_en_retrieved_at?: string | null;
   author: string | null;
 };
 
@@ -463,6 +468,83 @@ export async function getTafsirFromDb(
   return locale === "en" ? record?.tafsir_en ?? null : record?.tafsir_ar ?? null;
 }
 
+
+/**
+ * The English Al-Mukhtasar passage for one ayah, with the edition it came from.
+ *
+ * The permission from IslamHouse.com / QuranEnc.com requires the source, the translation
+ * name and the version number to appear wherever the text appears, so the version travels
+ * with the text out of the database rather than being assumed at the view. The offline
+ * corpus is preferred when it already carries the edition (that is the copy shipped inside
+ * the app for offline reading); otherwise the live table is read, so a published edition
+ * shows up without waiting for a new bundle.
+ */
+export type EnglishTafsirRecord = {
+  text: string | null;
+  name: string | null;
+  version: string | null;
+  source: string | null;
+  sourceUrl: string | null;
+  retrievedAt: string | null;
+};
+
+type DbEnglishTafsirRow = {
+  tafsir_en: string | null;
+  tafsir_en_name: string | null;
+  tafsir_en_version: string | null;
+  tafsir_en_source: string | null;
+  tafsir_en_source_url: string | null;
+  tafsir_en_retrieved_at: string | null;
+};
+
+export async function getEnglishTafsirFromDb(
+  surahId: number,
+  ayahNumber: number,
+): Promise<EnglishTafsirRecord | null> {
+  try {
+    const local = await loadLocalTafsir();
+    const localRecord = local.find(
+      (row) => row.surah_id === surahId && row.ayah_number === ayahNumber,
+    );
+    if (localRecord?.tafsir_en?.trim() && localRecord.tafsir_en_version?.trim()) {
+      return {
+        text: localRecord.tafsir_en,
+        name: localRecord.tafsir_en_name ?? null,
+        version: localRecord.tafsir_en_version,
+        source: localRecord.tafsir_en_source ?? null,
+        sourceUrl: localRecord.tafsir_en_source_url ?? null,
+        retrievedAt: localRecord.tafsir_en_retrieved_at ?? null,
+      };
+    }
+  } catch (error) {
+    console.warn(
+      `[quran-server] Local English tafsir unavailable for ${surahId}:${ayahNumber}:`,
+      error instanceof Error ? error.message : "unknown error",
+    );
+  }
+
+  try {
+    const result = await quranDbRequest<DbEnglishTafsirRow[]>(
+      `/rest/v1/quran_tafsir?surah_id=eq.${surahId}&ayah_number=eq.${ayahNumber}&limit=1&select=tafsir_en,tafsir_en_name,tafsir_en_version,tafsir_en_source,tafsir_en_source_url,tafsir_en_retrieved_at`,
+    );
+    const row = result?.[0];
+    if (!row?.tafsir_en) return null;
+    return {
+      text: row.tafsir_en,
+      name: row.tafsir_en_name,
+      version: row.tafsir_en_version,
+      source: row.tafsir_en_source,
+      sourceUrl: row.tafsir_en_source_url,
+      retrievedAt: row.tafsir_en_retrieved_at,
+    };
+  } catch (error) {
+    console.error(
+      `[quran-server] getEnglishTafsirFromDb failed for ${surahId}:${ayahNumber}:`,
+      error,
+    );
+    return null;
+  }
+}
 
 export async function getTafsirSourcesFromDb(): Promise<QuranTafsirSource[]> {
   try {

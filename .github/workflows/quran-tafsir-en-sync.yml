@@ -1,0 +1,61 @@
+name: ZIKR English Tafsir Sync
+
+# The English Al-Mukhtasar permission (IslamHouse.com / QuranEnc.com, 13 Dec 2026) requires
+# the embedded copy to be updated from the publisher with each release. That cannot depend on
+# somebody remembering, so this runs every day and does nothing unless the upstream edition
+# version changed. When it changed, the new text is staged and the recorded version, release
+# date and checksum move with it; if the edition is published, the same run republishes it.
+#
+# A failed run is loud on purpose: a silent failure here is a stale copy of licensed text.
+
+on:
+  schedule:
+    - cron: "40 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: zikr-english-tafsir-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: Refresh the English Al-Mukhtasar copy
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate Supabase credentials before installing dependencies
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_URL:-}" || { echo "Missing canonical Supabase URL configuration." >&2; exit 1; }
+          test -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || { echo "Missing production environment secret: SUPABASE_SERVICE_ROLE_KEY" >&2; exit 1; }
+          echo "Production Supabase credentials are present." >> "$GITHUB_STEP_SUMMARY"
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
+      - name: Refresh the English Al-Mukhtasar copy if the edition changed
+        shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          timeout --signal=TERM --kill-after=60s 25m pnpm sync:quran-tafsir:en | tee /tmp/tafsir-sync.log
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/tafsir-sync.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
