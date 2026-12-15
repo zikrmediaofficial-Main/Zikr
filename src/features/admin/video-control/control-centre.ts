@@ -31,6 +31,10 @@ export type SlotView = {
   platforms: string[];
   /** When generation must start for this slot, from the derived lead. */
   generationStartLabel: string;
+  /** Which day this slot next runs, in Cairo time: «اليوم», «غدًا», or the weekday name. */
+  dayLabelAr: string;
+  /** Days ahead of today for that run (0 = today), so the list can be ordered by what happens next. */
+  dayOffset: number;
   state: SlotState;
   skip: SlotSkip | null;
 };
@@ -89,6 +93,59 @@ function clockLabel(minuteOfDay: number): string {
 function daysLabel(days: readonly number[]): string {
   if (days.length === 7) return "كل يوم";
   return days.map((day) => WEEKDAYS_AR[day] ?? String(day)).join(" · ");
+}
+
+const CAIRO_TZ = "Africa/Cairo";
+
+/**
+ * The clock the schedule runs on, not the clock the server happens to be in.
+ *
+ * Vercel renders in UTC and the slots are Cairo wall-clock minutes, so a page that asked the server for the
+ * hour would put every slot on the wrong side of midnight for three hours a night.
+ */
+function cairoNow(now: Date): { weekday: number; minuteOfDay: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CAIRO_TZ,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(value("weekday"));
+  // Some engines answer "24" at midnight when hour12 is false.
+  const hour = Number(value("hour")) % 24;
+  const minute = Number(value("minute"));
+  return {
+    weekday: weekday < 0 ? 0 : weekday,
+    minuteOfDay: (Number.isFinite(hour) ? hour : 0) * 60 + (Number.isFinite(minute) ? minute : 0),
+  };
+}
+
+/**
+ * When a slot next runs, said as a day rather than as an offset.
+ *
+ * A slot at 06:30 seen at 18:30 is tomorrow's run, and nothing else on the card said so: the days label
+ * describes which weekdays a slot uses, not whether the next one is tonight or tomorrow. The weekday list is
+ * honoured, so a Friday-only slot is never called «غدًا» on a Wednesday.
+ */
+export function nextOccurrence(
+  minuteOfDay: number,
+  days: readonly number[],
+  now: Date,
+): { offset: number; labelAr: string } {
+  const { weekday, minuteOfDay: nowMinute } = cairoNow(now);
+  const allowed = days.length ? days : [0, 1, 2, 3, 4, 5, 6];
+  for (let offset = 0; offset <= 7; offset += 1) {
+    const day = (weekday + offset) % 7;
+    if (!allowed.includes(day)) continue;
+    // A time that has already passed today runs tomorrow, not in the past.
+    if (offset === 0 && minuteOfDay <= nowMinute) continue;
+    if (offset === 0) return { offset, labelAr: "اليوم" };
+    if (offset === 1) return { offset, labelAr: "غدًا" };
+    return { offset, labelAr: WEEKDAYS_AR[day] ?? `بعد ${offset} أيام` };
+  }
+  return { offset: 7, labelAr: "لا يوم قادم" };
 }
 
 function message(error: { message: string } | null): string {
@@ -246,6 +303,7 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
           const skip: SlotSkip | null = skipRow
             ? { branch: skipRow.branch, reasonAr: skipRow.reason_ar, createdAt: skipRow.created_at }
             : null;
+          const next = nextOccurrence(slot.minute_of_day, slot.days_of_week ?? [], now);
           return {
             id: slot.id,
             minuteOfDay: slot.minute_of_day,
@@ -256,17 +314,22 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
             generationStartLabel: clockLabel(generationStartForSlot(slot.minute_of_day, lead.minutes)),
             state: slotState(rows, skip),
             skip,
+            dayLabelAr: next.labelAr,
+            dayOffset: next.offset,
           };
-        }),
+        })
+          // Ordered by the next run rather than by the clock alone: at 18:30 the 06:30 slot is tomorrow's,
+          // and a list that read 06:30, 13:00, 17:30, 21:30 would put tomorrow's first run above tonight's
+          // with no day on the cards to explain it. The read asks for minute_of_day ascending; this sort is
+          // what makes the order hold even when that ask does not survive a proxy, an embed or a test double.
+          .sort((a, b) => a.dayOffset - b.dayOffset || a.minuteOfDay - b.minuteOfDay),
       };
     }
   }
 
   // ---- lead, with the next slot it serves ------------------------------------------------------
-  const nextSlot =
-    slots.state === "ok"
-      ? [...slots.value].filter((slot) => slot.enabled).sort((a, b) => a.minuteOfDay - b.minuteOfDay)[0]
-      : undefined;
+  // The list is already in the order things happen, so the nearest enabled slot is the first one.
+  const nextSlot = slots.state === "ok" ? slots.value.find((slot) => slot.enabled) : undefined;
   const leadSection: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string> }> = {
     state: "ok",
     value: {
@@ -286,7 +349,7 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
         ]),
       ),
       nextSlotAr: nextSlot
-        ? `أقرب وقت: ${nextSlot.timeLabel} — يبدأ التوليد ${nextSlot.generationStartLabel}`
+        ? `أقرب وقت: ${nextSlot.dayLabelAr} ${nextSlot.timeLabel} — يبدأ التوليد ${nextSlot.generationStartLabel}`
         : "لا يوجد وقت نشر مفعّل، فلا موعد يشتق منه",
     },
   };

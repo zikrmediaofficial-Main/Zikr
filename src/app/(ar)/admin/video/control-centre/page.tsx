@@ -45,6 +45,8 @@ function Unavailable({ section, titleAr }: { section: Extract<Section<unknown>, 
 export default async function AdminVideoControlCentrePage() {
   await requireAdminPermission("video.manage");
   const snapshot = await loadControlCentre();
+  // One list for the page: the slots as the schedule actually runs them, and whether there is any at all.
+  const slotList = snapshot.slots.state === "ok" ? snapshot.slots.value : [];
 
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
@@ -61,10 +63,10 @@ export default async function AdminVideoControlCentrePage() {
       </header>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-brand-cream/85">أوقات النشر</h2>
+        <h2 className="text-lg font-bold text-brand-cream/85">جدول أوقات النشر</h2>
         {snapshot.slots.state === "ok" ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {snapshot.slots.value.map((slot) => (
+            {slotList.map((slot) => (
               <article key={slot.id} className={`rounded-2xl border p-5 ${SLOT_STYLE[slot.state.state] ?? "border-brand-gold/15"}`}>
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="text-2xl font-bold" dir="ltr">
@@ -72,7 +74,9 @@ export default async function AdminVideoControlCentrePage() {
                   </p>
                   <span className="rounded-full border border-current/30 px-2.5 py-1 text-xs">{slot.state.labelAr}</span>
                 </div>
-                <p className="mt-2 text-xs text-brand-cream/60">{slot.daysLabel} · {slot.platforms.join(" · ")}</p>
+                {/* The day the slot next runs comes first: «06:30» on its own does not say whether that is
+                    tonight or tomorrow, and on a schedule that is half of what the time means. */}
+                <p className="mt-2 text-xs text-brand-cream/60">{slot.dayLabelAr} · {slot.daysLabel} · {slot.platforms.join(" · ")}</p>
                 <p className="mt-1 text-xs text-brand-cream/60">يبدأ التوليد {slot.generationStartLabel}</p>
                 {!slot.enabled ? <p className="mt-2 text-xs text-ink-faint">هذا الوقت متوقف.</p> : null}
                 {slot.state.reasonAr ? <p className="mt-2 text-sm leading-7">{slot.state.reasonAr}</p> : null}
@@ -85,13 +89,14 @@ export default async function AdminVideoControlCentrePage() {
             ))}
           </div>
         ) : (
-          <Unavailable section={snapshot.slots} titleAr="أوقات النشر" />
+          <Unavailable section={snapshot.slots} titleAr="جدول أوقات النشر" />
         )}
       </section>
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-brand-cream/85">المهلة المشتقة</h2>
         {snapshot.lead.state === "ok" ? (
+          slotList.length ? (
           <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
             <p className="text-sm text-brand-cream/80">
               {snapshot.lead.value.minutes} دقيقة قبل وقت النشر، محسوبة من ثلاثة حدود لا من رقم محفوظ:
@@ -116,6 +121,28 @@ export default async function AdminVideoControlCentrePage() {
               <p className="mt-1 text-xs text-amber-200/80">المهلة تتجاوز ست ساعات، فالتوليد يبدأ الليلة السابقة.</p>
             ) : null}
           </div>
+          ) : (
+            // With no saved time there is nothing to derive a deadline for. Printing the three-limit
+            // arithmetic anyway reads as a result with a disclaimer under it, so the empty state prints the
+            // rule and no numbers, and the numbers appear only when a time exists to compute them for.
+            <div className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+              <p className="text-sm text-brand-cream/80">
+                المهلة ليست رقمًا محفوظًا. تُحسب من ثلاثة حدود قبل وقت النشر:
+              </p>
+              <ul className="mt-3 space-y-2 text-xs text-brand-cream/60">
+                <li>توليد الصفوف: عدد الفيديوهات في الدفعة × زمن التوليد المقيس من الطابور.</li>
+                <li>إصلاح تلقائي واحد: انتظار الإصلاح + إعادة توليد واحدة.</li>
+                <li>هامش القرار: وقت بعد آخر توليد لقرار النشر.</li>
+              </ul>
+              <p className="mt-3 text-[11px] text-ink-faint">
+                الحدود الثلاثة من <bdi dir="ltr">admin_settings</bdi>: عدد الدفعة، وانتظار الإصلاح، وهامش القرار. وزمن
+                التوليد من <bdi dir="ltr">render_duration_ms</bdi> في الطابور، لا من رقم مذكور هنا.
+              </p>
+              <p className="mt-3 text-xs text-brand-gold/70">
+                لا وقت نشر محفوظ الآن، فلا شيء تُحسب له هذه المهلة. تظهر الأرقام في هذا المكان عندما يوجد وقت.
+              </p>
+            </div>
+          )
         ) : null}
       </section>
 
@@ -164,6 +191,7 @@ export default async function AdminVideoControlCentrePage() {
                     timeLabel: slot.timeLabel,
                     minuteOfDay: slot.minuteOfDay,
                     daysLabel: slot.daysLabel,
+                    dayLabelAr: slot.dayLabelAr,
                     platforms: slot.platforms,
                     enabled: slot.enabled,
                   })),

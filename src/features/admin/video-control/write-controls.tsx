@@ -17,7 +17,7 @@ import { useState } from "react";
  */
 
 type SwitchItem = { key: string; labelAr: string; value: boolean | null };
-type SlotItem = { id: string; timeLabel: string; minuteOfDay: number; daysLabel: string; platforms: string[]; enabled: boolean };
+type SlotItem = { id: string; timeLabel: string; minuteOfDay: number; daysLabel: string; dayLabelAr: string; platforms: string[]; enabled: boolean };
 type SlotsState = { state: "ok"; slots: SlotItem[] } | { state: "not_applied"; noteAr: string } | { state: "empty"; noteAr: string };
 
 type Outcome =
@@ -152,7 +152,7 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-brand-cream/85">أوقات النشر</h2>
+        <h2 className="text-lg font-bold text-brand-cream/85">تعديل وقت محدد</h2>
         {slots.state === "ok" ? (
           <div className="grid gap-3 md:grid-cols-2">
             {slots.slots.map((slot) => {
@@ -166,7 +166,7 @@ export function WriteControls({ switches, slots }: { switches: SwitchItem[]; slo
                       {slot.enabled ? "مفتوح" : "مقفول"}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-brand-cream/60">{slot.daysLabel} · {slot.platforms.join(" · ")}</p>
+                  <p className="mt-1 text-xs text-brand-cream/60">{slot.dayLabelAr} · {slot.daysLabel} · {slot.platforms.join(" · ")}</p>
                   <label className="mt-3 block text-[11px] text-ink-faint">
                     دقيقة من اليوم، من <bdi dir="ltr">0</bdi> إلى <bdi dir="ltr">1439</bdi>
                     <input
