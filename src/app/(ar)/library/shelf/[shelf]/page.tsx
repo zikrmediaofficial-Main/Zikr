@@ -15,6 +15,12 @@ import { pageMetadata } from "@/lib/site";
 // quarter of its request allowance, so a shelf page must not be rendered per request - and the
 // biggest shelf is 62 cards, which is the worst possible thing to render on demand. The shelf's
 // own articles come from the same catalogue /library reads, so a rebuild is what changes them.
+// resource-gate: cache static the document is written at build, so a view is a file, not a render
+// resource-gate: cost requests=1 bytes=250000
+// 250,000 is the largest shelf's document: /library measures 401,465 bytes for its 101 cards, which
+// is about 3,975 a card, and the biggest shelf holds 62. The number is the HTML alone; the images
+// are asset-layer fetches the zone does not count.
+export const dynamic = "force-static";
 export const dynamicParams = false;
 
 interface ShelfPageProps {
