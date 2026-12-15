@@ -26,12 +26,14 @@ const SLOT_STYLE: Record<string, string> = {
   MISSING: "border-red-400/25 bg-red-400/5 text-red-200",
 };
 
-function Unavailable({ section, titleAr }: { section: Extract<Section<unknown>, { state: "empty" | "unreadable" }>; titleAr: string }) {
+// No title inside the panel: it sits under its own heading, and a panel that repeated the heading said the
+// section's name twice and its state not at all. The failure case names its state instead.
+function Unavailable({ section }: { section: Extract<Section<unknown>, { state: "empty" | "unreadable" }> }) {
   const empty = section.state === "empty";
   return (
     <div className={`rounded-2xl border p-5 ${empty ? "border-brand-gold/15 bg-black/15" : "border-red-400/25 bg-red-400/5"}`}>
-      <p className="text-sm font-bold text-brand-cream/80">{titleAr}</p>
-      <p className="mt-2 text-sm leading-7 text-brand-cream/60">
+      {empty ? null : <p className="text-sm font-bold text-red-200">تعذّرت القراءة</p>}
+      <p className={`${empty ? "" : "mt-2 "}text-sm leading-7 text-brand-cream/60`}>
         {empty ? (section as { noteAr: string }).noteAr : (section as { reasonAr: string }).reasonAr}
       </p>
       {!empty ? <p className="mt-2 text-[11px] text-red-200/70">هذه الحالة غير معروفة، وليست صفرًا.</p> : null}
@@ -89,7 +91,7 @@ export default async function AdminVideoControlCentrePage() {
             ))}
           </div>
         ) : (
-          <Unavailable section={snapshot.slots} titleAr="جدول أوقات النشر" />
+          <Unavailable section={snapshot.slots} />
         )}
       </section>
 
@@ -172,7 +174,7 @@ export default async function AdminVideoControlCentrePage() {
             ))}
           </div>
         ) : (
-          <Unavailable section={snapshot.switches} titleAr="المفاتيح" />
+          <Unavailable section={snapshot.switches} />
         )}
         <p className="text-[11px] leading-6 text-brand-cream/45">{snapshot.schedulerNoteAr}</p>
       </section>
@@ -217,7 +219,7 @@ export default async function AdminVideoControlCentrePage() {
             ))}
           </div>
         ) : (
-          <Unavailable section={snapshot.counts} titleAr="الأرقام" />
+          <Unavailable section={snapshot.counts} />
         )}
       </section>
     </Container>
