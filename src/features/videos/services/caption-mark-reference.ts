@@ -115,12 +115,131 @@ const VERSE_30_17: CaptionMarkReference = {
 export const QURAN_CAPTION_MARK_REFERENCES: CaptionMarkReference[] = [VERSE_108_1, VERSE_30_17];
 
 /**
- * The verified mark layouts for a caption family, or null when nobody has verified that face.
+ * The same two verses in Noto Naskh Arabic at REGULAR weight.
  *
- * A family with no reference is not "probably fine": it is a face whose marks nobody has looked
- * at, and the Quran render path refuses to draw scripture in one. Adding a face means rendering
- * both verses in it, looking at the frames, and adding the layouts here.
+ * Every non-Quran Arabic category on the channel - adhkar, hadith, dua, story - is drawn in this
+ * family at regular weight (`video-composition.ts`: `captionBold` is 1 only for the Quran face).
+ * Regular and bold are different fonts: the same verse is laid out over different advances, so a
+ * mark that sits on its letter in bold sits at a different pixel in regular. Reading the bold
+ * references against a regular frame reports marks that moved because the face changed.
+ *
+ * On 2026-12-15 that is exactly what the gate did: it asked for references by family alone, drew
+ * the probe at the composition's own weight, and refused every adhkar render in the queue with
+ * "13 of 28 marks detached". Nothing was detached. The measurement was comparing two faces.
+ *
+ * Read from `naskh-regular-attached.png` (108:1) and `naskh-regular-3017-attached.png` (30:17),
+ * both drawn by `scripts/make-caption-mark-fixtures.mjs fixed` - Noto Naskh Arabic, size 64,
+ * Bold 0, `shaping=complex`, the preset's position - and looked at: every mark on its letter.
  */
-export function captionMarkReferencesFor(family: string): CaptionMarkReference[] | null {
-  return family === "Noto Naskh Arabic" ? QURAN_CAPTION_MARK_REFERENCES : null;
+const VERSE_108_1_REGULAR: CaptionMarkReference = {
+  text: "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ",
+  source: "naskh-regular-attached.png",
+  layout: {
+    letters: { x0: 440, x1: 625, y0: 980, y1: 1006 },
+    marks: [
+      { x: 446.5, y: 982 },
+      { x: 459, y: 984 },
+      { x: 459.5, y: 978 },
+      { x: 471.5, y: 980.5 },
+      { x: 483.5, y: 979 },
+      { x: 495.5, y: 975 },
+      { x: 504, y: 990 },
+      { x: 521.5, y: 985 },
+      { x: 521.5, y: 991.5 },
+      { x: 544.5, y: 983 },
+      { x: 545, y: 988.5 },
+      { x: 552.5, y: 1005 },
+      { x: 555.5, y: 985 },
+      { x: 557.5, y: 1004 },
+      { x: 573.5, y: 980 },
+      { x: 587, y: 980 },
+      { x: 599.5, y: 969 },
+      { x: 599.5, y: 974.5 },
+      { x: 600, y: 990 },
+      { x: 622.5, y: 975 },
+      { x: 622.5, y: 978.5 },
+      { x: 622.5, y: 984.5 },
+      { x: 631, y: 990 },
+      { x: 631.5, y: 1006 },
+      { x: 631.5, y: 1010 },
+    ],
+  },
+};
+
+const VERSE_30_17_REGULAR: CaptionMarkReference = {
+  text: "فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ",
+  source: "naskh-regular-3017-attached.png",
+  layout: {
+    letters: { x0: 418, x1: 671, y0: 981, y1: 1008 },
+    marks: [
+      { x: 406.5, y: 986 },
+      { x: 406.5, y: 991 },
+      { x: 407, y: 1001 },
+      { x: 442, y: 983.5 },
+      { x: 443, y: 980.5 },
+      { x: 458.5, y: 980 },
+      { x: 468.5, y: 985 },
+      { x: 470.5, y: 979 },
+      { x: 473, y: 985 },
+      { x: 491, y: 986 },
+      { x: 491, y: 991 },
+      { x: 504.5, y: 1005 },
+      { x: 509, y: 1004 },
+      { x: 521.5, y: 1006 },
+      { x: 546.5, y: 1006 },
+      { x: 556.5, y: 972 },
+      { x: 556.5, y: 975.5 },
+      { x: 572, y: 990 },
+      { x: 590.5, y: 986 },
+      { x: 591, y: 991 },
+      { x: 592, y: 1001.5 },
+      { x: 618.5, y: 981 },
+      { x: 634.5, y: 983 },
+      { x: 634.5, y: 1005 },
+      { x: 650, y: 983.5 },
+      { x: 651, y: 980.5 },
+      { x: 665.5, y: 977 },
+      { x: 665.5, y: 982 },
+    ],
+  },
+};
+
+export const NASKH_REGULAR_CAPTION_MARK_REFERENCES: CaptionMarkReference[] = [
+  VERSE_108_1_REGULAR,
+  VERSE_30_17_REGULAR,
+];
+
+/**
+ * What the reference table can say about a face.
+ *
+ * `unverified_weight` is separate from `unverified_family` on purpose: a face verified at one
+ * weight and drawn at another is not an unknown face, it is a pair nobody has read a frame of,
+ * and the refusal has to say so. Measuring across weights and calling the difference a defect
+ * sends the next person to the wrong bug.
+ */
+export type CaptionMarkLookup =
+  | { status: "verified"; references: CaptionMarkReference[] }
+  | { status: "unverified_weight"; family: string; bold: 0 | 1 }
+  | { status: "unverified_family"; family: string };
+
+/**
+ * The verified mark layouts for a caption face and weight.
+ *
+ * A pair with no reference is not "probably fine": it is a face whose marks nobody has looked at,
+ * and the Quran render path refuses to draw scripture in one. Adding a pair means rendering both
+ * verses at that weight, looking at the frames, and adding the layouts here. The weight is a
+ * required argument: there is no default, because the default is how the wrong weight gets used.
+ */
+export function captionMarkReferencesFor(family: string, bold: 0 | 1): CaptionMarkLookup {
+  if (family === "Noto Naskh Arabic") {
+    return bold === 1
+      ? { status: "verified", references: QURAN_CAPTION_MARK_REFERENCES }
+      : { status: "verified", references: NASKH_REGULAR_CAPTION_MARK_REFERENCES };
+  }
+  if (family === "Amiri") {
+    // Amiri frames exist in the fixture directory, but they were read before the weight split and
+    // nobody has verified either weight of it since. It is not a face the renderer draws today.
+    return { status: "unverified_family", family };
+  }
+  return { status: "unverified_family", family };
 }
