@@ -46,7 +46,10 @@ export type SwitchView = {
   key: string;
   labelAr: string;
   value: boolean | number | null;
-  lastChangeAr: string;
+  /** When the switch last moved, on the Cairo clock, in words. Empty when no version row exists. */
+  lastChangeAtAr: string;
+  /** Why it moved, as recorded on the version row. Empty when there is no row or no reason. */
+  lastChangeReasonAr: string;
   sourceAr: string;
 };
 
@@ -155,6 +158,33 @@ function message(error: { message: string } | null): string {
   return error?.message ?? "خطأ غير معروف";
 }
 
+/**
+ * A stored timestamp as a person reads it: on the Cairo clock, in words, with the date and the time.
+ *
+ * The panel printed the raw column - «2026-12-10T09:02:00.000Z» - which is checkable and unusable: the owner
+ * has to add two hours in his head to know when a switch moved, and the field that makes the screen
+ * attributable becomes the field he skips. The zone is the same one the slot cards use, and the digits are
+ * Latin like the times on those cards, so one page does not show two numbering systems.
+ */
+export function cairoStampAr(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+    timeZone: CAIRO_TZ,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(at);
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const date = `${value("day")} ${value("month")} ${value("year")}`;
+  const time = `${value("hour")}:${value("minute")} ${value("dayPeriod")}`.trim();
+  return `${date}، ${time} بتوقيت القاهرة`;
+}
+
 /** How a switch reads: the value, when it last changed, and where the number comes from. */
 function switchFromSetting(
   key: string,
@@ -168,9 +198,8 @@ function switchFromSetting(
     key,
     labelAr,
     value: value as boolean | number | null,
-    lastChangeAr: version?.created_at
-      ? `${version.created_at}${version.reason ? ` — ${version.reason}` : ""}`
-      : "لا يوجد تغيير مسجّل",
+    lastChangeAtAr: cairoStampAr(version?.created_at),
+    lastChangeReasonAr: version?.reason ?? "",
     sourceAr: `admin_settings.${key}`,
   };
 }
