@@ -926,14 +926,12 @@ jobs:
             echo "**Contrast baseline fallback:** $reason. Committed measurement: $age old; changed pages may be unmeasured." >> "$GITHUB_STEP_SUMMARY"
           }
           row=$(gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?name=contrast-baseline&per_page=1" \
-            --jq '.artifacts[0] | "\(.id) \(.created_at)"' 2>/dev/null || true)
+            --jq '.artifacts[0] // empty | "\(.id) \(.created_at)"' 2>/dev/null || true)
           id=${row%% *}
           created=${row#* }
           if [ -z "$id" ] || [ "$id" = "$row" ]; then
             fallback_to_committed "No usable contrast-baseline artifact was found"
-            exit $?
-          fi
-          if gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/baseline.zip 2>/dev/null \
+          elif gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/baseline.zip 2>/dev/null \
             && unzip -o -q /tmp/baseline.zip -d /tmp/baseline 2>/dev/null \
             && [ -s /tmp/baseline/contrast-baseline.json ]; then
             echo "path=/tmp/baseline/contrast-baseline.json" >> "$GITHUB_OUTPUT"
