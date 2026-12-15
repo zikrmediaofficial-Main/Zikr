@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { isKidsVideoContentMarker, normalizeVideoAudience, normalizeVideoMarker } from "./video-audience-visibility";
 import { inspectVideoAssetUse } from "./video-asset-registry";
 import { resolveVideoAssetTopic } from "./video-asset-topic";
-import { isVideoMediaFactsValid, verifyQaSnapshot, type QaSnapshot } from "./video-frame-diversity";
+import { isVideoMediaFactsValid, mediaDurationLimitFor, verifyQaSnapshot, type QaSnapshot } from "./video-frame-diversity";
 
 export const REQUIRED_VIDEO_APPROVAL_CHECKS = ["sourceVerified", "audioReviewed", "visualsReviewed", "captionsReviewed", "rightsReviewed"] as const;
 export type VideoApprovalCheck = (typeof REQUIRED_VIDEO_APPROVAL_CHECKS)[number];
@@ -339,7 +339,7 @@ export function isVideoApprovalRecorded(content: unknown, expectedSnapshotHash: 
       data.videoTechnicalQaStatus !== "passed" ||
       !technicalQa ||
       !verifyQaSnapshot(technicalQa as unknown as QaSnapshot) ||
-      !isVideoMediaFactsValid(technicalQa.media)
+      !isVideoMediaFactsValid(technicalQa.media, mediaDurationLimitFor((technicalQa as { envelope?: unknown }).envelope))
     ) return false;
   }
   const reviewData = record(data.qualityReview);

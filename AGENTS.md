@@ -41,6 +41,13 @@ That drift is the same mistake three of this week's failures shared. A test that
 
 So: a test should fail when a rule is broken and keep passing when unrelated things are added. If a guard needs a number or a list to pass, that number or list is the thing that will next break, and it belongs in the code as a rule instead.
 
+## Running a test file directly
+
+Most test files run with `tsx scripts/tests/<file>.test.ts`, and the `.mjs` ones with `node scripts/tests/<file>.test.mjs`.
+
+A test that imports a server-only module fails on import, not on an assertion, with "This module cannot be imported from a Client Component module". Run it the way the repository runs those: `node --conditions=react-server --import tsx scripts/tests/<file>.test.ts`. `youtube-oauth-actor` and `youtube-oauth-credentials` both need this, and the error message does not say so.
+
+
 
 ## The pull request queue: four rules, decided on 2026-12-13
 

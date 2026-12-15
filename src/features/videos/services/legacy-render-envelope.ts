@@ -1,0 +1,56 @@
+/**
+ * The envelope a stored render is measured with when it predates the P08 gate.
+ *
+ * Two things were wrong when the revalidation pass first ran. It screened every stored film with
+ * the third-party-footage screen and no caption band, so our own captions read as burned-in
+ * lettering and every captioned film failed its own gate; and it applied a 135-second duration cap
+ * written for template shorts to long-form episodes that run 231-247 seconds by design.
+ *
+ * Both corrections are deliberately narrow. The band may only describe the lower half of the
+ * frame, so lettering in the upper half always fails; the duration limit may only be the long-form
+ * constant, so nothing can ask for an arbitrary envelope.
+ */
+import type { ExcludedBand } from "./video-text-artifact-detection";
+
+/** A recorded caption band may never reach above this line, or it stops being a caption band. */
+const LOWEST_ALLOWED_BAND_TOP = 0.5;
+
+function ratio(value: unknown): number | null {
+  const parsed = typeof value === "number" ? value : Number.NaN;
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) return null;
+  return parsed;
+}
+
+/**
+ * The caption band a render recorded about itself, as fractions of the frame height.
+ *
+ * Absent, malformed, or reaching into the upper half of the frame means no band: the film is then
+ * screened with the full provider screen, which is the strict reading and the safe failure.
+ */
+export function captionBandFromContent(content: unknown): ExcludedBand[] | undefined {
+  if (!content || typeof content !== "object" || Array.isArray(content)) return undefined;
+  const raw = (content as Record<string, unknown>).captionBand;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const top = ratio((raw as Record<string, unknown>).topRatio);
+  const bottom = ratio((raw as Record<string, unknown>).bottomRatio);
+  if (top === null || bottom === null) return undefined;
+  if (!(top < bottom)) return undefined;
+  if (top < LOWEST_ALLOWED_BAND_TOP) return undefined;
+  return [{ topRatio: top, bottomRatio: bottom }];
+}
+
+/** Template versions whose renders are long-form films rather than template shorts. */
+const LONG_FORM_TEMPLATE_PREFIXES = ["claymation-manual-", "prophet-story-longform-"];
+
+/**
+ * Whether a stored render is a long-form film. Only these are measured against the long-form
+ * duration limit; everything else keeps the 135-second envelope.
+ */
+export function isLongFormRender(row: {
+  template_version?: string | null;
+  content?: Record<string, unknown> | null;
+}): boolean {
+  if (row.content?.longForm === true) return true;
+  const version = typeof row.template_version === "string" ? row.template_version.trim().toLowerCase() : "";
+  return LONG_FORM_TEMPLATE_PREFIXES.some((prefix) => version.startsWith(prefix));
+}

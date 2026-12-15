@@ -14,8 +14,37 @@ assert.ok(
   "only rows with no verified P08 snapshot may be measured",
 );
 assert.ok(
-  block.includes("createVideoTechnicalQaSnapshot(filePath, row.id, temp)"),
+  block.includes("createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {"),
   "the stored file must be measured with the same P08 gate as a fresh render",
+);
+// The gate a stored film is measured with must be the one the render was screened with. It used to
+// take the defaults, which are the third-party-footage screen with no caption band, so our own
+// captions were read as burned-in lettering and every captioned film failed its own gate.
+// Which screen applies comes from whose footage it is, decided once in renderProvenance, and the
+// positive caption assertion for our own art is what keeps the screen meaningful on our output.
+assert.ok(
+  block.includes("renderProvenance(row)") && block.includes("textScreenFor(provenance)"),
+  "the stored film is screened by the provenance rule rather than by this pass deciding again",
+);
+assert.ok(
+  block.includes('excludedTextBands: textScreen === "provider-negative" ? recordedBands : undefined'),
+  "third-party footage keeps the negative screen, and our own art is not screened negatively",
+);
+assert.ok(
+  block.includes("captionBand: recordedBands?.[0]"),
+  "our own film must declare the band its captions were asserted against",
+);
+assert.ok(
+  block.includes("maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS"),
+  "only a long-form film is measured against the long-form duration limit",
+);
+// A pass must say which screen and envelope measured the film, or a reader cannot tell a new pass
+// from an old one on the deploy that introduced them.
+assert.ok(
+  block.includes('": screen=" + textScreen') &&
+    block.includes('" envelope=" + String(snapshot.envelope?.maxDurationSeconds ?? MEDIA_MAX_DURATION_SECONDS)') &&
+    block.includes('" captionBand="'),
+  "a revalidation pass must log the screen, the envelope and the caption band it measured with",
 );
 assert.ok(
   block.includes("&status=eq.completed&updated_at=eq."),

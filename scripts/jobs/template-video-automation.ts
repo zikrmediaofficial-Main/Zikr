@@ -38,6 +38,9 @@ import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArab
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
+import { buildGeneratedSceneRecord, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
+import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
+import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -82,7 +85,7 @@ import {
   aiNoHedgingPromptLine,
   aiTafsirWordingPromptLine,
 } from "../../src/features/videos/providers/ai-visual-policy";
-import { detectBurnedInText, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
+import { detectBurnedInText, detectCaptionsInBand, type ExcludedBand, type TextArtifactFrame, type TextArtifactMode } from "../../src/features/videos/services/video-text-artifact-detection";
 import { assertCaptionFontAvailable } from "../../src/features/videos/services/caption-font-availability";
 import { scorePosterGlyphs } from "../../src/features/videos/services/poster-glyph-gate";
 import { PNG } from "pngjs";
@@ -102,6 +105,8 @@ import { assertQueueMasterMatches, queueMasterMismatch } from "../../src/feature
 import {
   createQaSnapshot,
   isVideoMediaFactsValid,
+  MEDIA_MAX_DURATION_SECONDS,
+  MEDIA_MAX_LONG_FORM_SECONDS,
   measureFrameDiversity,
   parseVolumeDetectOutput,
   verifyQaSnapshot,
@@ -218,6 +223,89 @@ let aiAttemptsUsed = 0;
 function videoRetryDelayMinutes(attempt: number, requestId: string) {
   const seed = [...requestId].reduce((sum, character) => sum + character.charCodeAt(0), 0);
   return Math.min(240, 2 ** Math.min(Math.max(0, attempt - 1), 7) * 5 + (seed % 7));
+}
+
+/**
+ * Joins the recitation files of a verse span into one narration track, in order, without
+ * re-encoding. A span is whole ayahs of one reciter, so a stream copy is lossless and keeps
+ * the reciter's own timing; nothing is padded, slowed or looped to reach a length. The join
+ * carries each file's own encoder padding, which reads as the natural pause between two
+ * ayahs; the mp3 muxer warns about the timestamps it rebuilds and the output length is the
+ * sum of the parts (measured: 3.0s + 4.0s -> 7.03s).
+ */
+export async function concatAudioFiles(parts: string[], outPath: string, signal?: AbortSignal) {
+  if (parts.length === 0) throw new Error("A verse span needs at least one recitation file.");
+  if (parts.length === 1) {
+    await execFileAsync("ffmpeg", ["-y", "-i", parts[0], "-c", "copy", outPath], { signal });
+    return outPath;
+  }
+  const listPath = outPath + ".concat.txt";
+  await writeFile(listPath, parts.map((part) => "file '" + part.replace(/'/g, "'\\''") + "'").join("\n") + "\n", "utf8");
+  await execFileAsync(
+    "ffmpeg",
+    ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", outPath],
+    { maxBuffer: 8 * 1024 * 1024, signal },
+  );
+  await rm(listPath, { force: true });
+  return outPath;
+}
+
+/**
+ * Keeps a generated scene instead of dropping it with the render that paid for it.
+ *
+ * The clip is uploaded once, hashed, and written to the clip library with the register and
+ * topic it was made in, so the composer can prefer a scene that already exists. This is
+ * best-effort by design: a library write must never fail a render that has already succeeded,
+ * so every failure here is logged and swallowed.
+ */
+async function captureGeneratedScene(input: {
+  bytes: Uint8Array;
+  clipPath: string;
+  request: GeneratedRequest;
+  title: string;
+  /** The theme the request asked for. It is the scene's tag; nothing is inferred from pixels. */
+  visualTheme?: string;
+  planScene?: string;
+  signal?: AbortSignal;
+}) {
+  try {
+    const media = await probeMedia(input.clipPath, videoOperationSignal(input.signal, 30_000));
+    const stream = media.streams?.find((entry) => entry.codec_type === "video");
+    const width = Number(stream?.width ?? 0);
+    const height = Number(stream?.height ?? 0);
+    const durationSeconds = Number(media.format?.duration ?? 0);
+    const record = buildGeneratedSceneRecord({
+      category: input.request.category,
+      audience: input.request.content?.audience,
+      bytes: input.bytes,
+      width,
+      height,
+      durationSeconds,
+      requestId: input.request.id,
+      visualTheme: input.visualTheme,
+      planScene: input.planScene,
+      title: input.title,
+    });
+    if (!record) {
+      console.warn("[video-worker] Scene capture skipped: the clip did not meet the library shape, or the request carried no theme to tag it with.");
+      return;
+    }
+    const uploaded = await uploadGeneratedVideoToCloudinary(input.bytes, "scene-" + record.topic + "-" + record.content_hash.slice(0, 12), input.signal);
+    // The hash is the identity: the same scene regenerated twice stays one row.
+    await supabaseServerAdminRequest("/rest/v1/video_clip_library?on_conflict=content_hash", {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: JSON.stringify({
+        ...record,
+        video_url: uploaded.secureUrl,
+        cloudinary_public_id: uploaded.publicId,
+        rights_reviewed_at: new Date().toISOString(),
+      }),
+    });
+    console.log("[video-worker] Scene captured: " + record.topic + "/" + record.mood + " (" + record.duration_seconds + "s)");
+  } catch (error) {
+    console.warn("[video-worker] Scene capture failed and was ignored: " + (error instanceof Error ? error.message : String(error)));
+  }
 }
 
 function getArabicTtsPython() {
@@ -820,14 +908,36 @@ async function probeMedia(pathname: string, signal?: AbortSignal) {
  * locally rendered MP4 before any Cloudinary write, so invalid files never
  * enter durable media storage or the publishing queue.
  */
+export type TechnicalQaOptions = {
+  /** The screen a render was screened with at render time; the revalidation path passes the same. */
+  visualMode?: TextArtifactMode;
+  excludedTextBands?: readonly ExcludedBand[];
+  /** 135 for ordinary renders, the long-form limit for a long-form film, never more. */
+  maxDurationSeconds?: number;
+  /**
+   * Which text screen applies, decided once by renderProvenance/textScreenFor. Third-party footage
+   * keeps the negative screen; our own art asserts that its captions are present and in the band.
+   */
+  textScreen?: "provider-negative" | "own-caption-positive";
+  /** The band our own render draws its captions into, required by the positive screen. */
+  captionBand?: ExcludedBand;
+};
+
 export async function createVideoTechnicalQaSnapshot(
   videoPath: string,
   canaryId: string,
   tempDirectory: string,
   signal?: AbortSignal,
-  visualMode: TextArtifactMode = "provider",
-  excludedTextBands?: readonly ExcludedBand[],
+  options: TechnicalQaOptions = {},
 ): Promise<QaSnapshot> {
+  const visualMode: TextArtifactMode = options.visualMode ?? "provider";
+  const excludedTextBands = options.excludedTextBands;
+  const maxDurationSeconds = Math.min(
+    MEDIA_MAX_LONG_FORM_SECONDS,
+    Number.isFinite(options.maxDurationSeconds) && Number(options.maxDurationSeconds) > 0
+      ? Number(options.maxDurationSeconds)
+      : MEDIA_MAX_DURATION_SECONDS,
+  );
   throwIfVideoLeaseAborted(signal);
   // A rejection must leave a durable record: the gate runs before any render state is
   // written, so without this the row keeps only a sentence and the review screen reads
@@ -870,11 +980,11 @@ export async function createVideoTechnicalQaSnapshot(
   const detectedMediaDescription = media.videoCodec + "/" + media.audioCodec + " " +
     String(media.width) + "x" + String(media.height) + " at " + String(media.frameRate) + " FPS, " +
     String(media.durationSeconds) + "s and " + String(media.sizeBytes) + " bytes (" + media.containerFormat + ").";
-  if (!isVideoMediaFactsValid(media)) {
+  if (!isVideoMediaFactsValid(media, maxDurationSeconds)) {
     reject(
       "media-facts",
       "P08 technical QA rejected the render: expected MP4/MOV H.264 + AAC, at least 720p, 15–60 FPS, " +
-      "1 KiB–50 MiB, at most 135 seconds, mean audio above -55 dBFS and peak below -0.1 dBFS. Detected " +
+      "1 KiB–50 MiB, at most " + String(maxDurationSeconds) + " seconds, mean audio above -55 dBFS and peak below -0.1 dBFS. Detected " +
       detectedMediaDescription,
       { media },
       ["media facts outside the accepted envelope"],
@@ -934,12 +1044,25 @@ export async function createVideoTechnicalQaSnapshot(
     if (rawText.byteLength !== 96 * 54) continue;
     textFrames.push({ timeSeconds: timestamp, width: 96, height: 54, pixels: Array.from(rawText) });
   }
-  const textReport = detectBurnedInText(textFrames, { mode: visualMode, excludedBands: excludedTextBands });
-  if (!textReport.passed) {
-    reject("burned-in-text", "P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "), { textReport }, textReport.reasons);
-  }
-  if (textReport.warnings.length > 0) {
-    console.warn("[template-video] P08 text warnings for " + canaryId + ": " + textReport.warnings.join("; "));
+  const textScreen = options.textScreen ?? "provider-negative";
+  if (textScreen === "own-caption-positive") {
+    // Our own film: the meaningful assertion is that the captions are there and inside the band we
+    // recorded. Absence outside the band is not evidence of anything on our own generated art.
+    if (!options.captionBand) {
+      reject("caption-band", "P08 caption band QA could not run: this render recorded no caption band to assert against.", { canaryId }, ["no caption band recorded"]);
+    }
+    const captionReport = detectCaptionsInBand(textFrames, options.captionBand);
+    if (!captionReport.passed) {
+      reject("caption-band", "P08 caption band QA rejected the render: " + captionReport.reasons.join("; "), { captionReport }, captionReport.reasons);
+    }
+  } else {
+    const textReport = detectBurnedInText(textFrames, { mode: visualMode, excludedBands: excludedTextBands });
+    if (!textReport.passed) {
+      reject("burned-in-text", "P08 burned-in text QA rejected the render: " + textReport.reasons.join("; "), { textReport }, textReport.reasons);
+    }
+    if (textReport.warnings.length > 0) {
+      console.warn("[template-video] P08 text warnings for " + canaryId + ": " + textReport.warnings.join("; "));
+    }
   }
   const report = measureFrameDiversity(frames, { mode: "template" });
   if (report.warnings?.length) {
@@ -948,7 +1071,11 @@ export async function createVideoTechnicalQaSnapshot(
   if (!report.passed) {
     reject("frame-diversity", "P08 visual diversity QA rejected the render: " + report.reasons.join("; "), { report, media }, report.reasons);
   }
-  const snapshot = createQaSnapshot(canaryId, report, new Date().toISOString(), media);
+  const snapshot: QaSnapshot = {
+    ...createQaSnapshot(canaryId, report, new Date().toISOString(), media),
+    envelope: { maxDurationSeconds },
+    textScreen,
+  };
   if (!verifyQaSnapshot(snapshot)) {
     reject("snapshot", "P08 technical QA could not verify its own versioned SHA-256 snapshot.", { canaryId }, ["snapshot verification failed"]);
   }
@@ -2811,6 +2938,32 @@ const assPath = temp + "/captions.ass";
       // not whatever the row recorded when the CDN was still the source. Keeping the row's old code
       // here would print one reciter's name over another's voice.
       const reciter = bundledQuranReciterForRender();
+      // The span fetch below goes to the verified recitation CDN, which needs the CDN's own reciter
+      // code rather than the bundled file's: the two names must not be swapped, so they are two
+      // variables and each is used only where its own audio is fetched.
+      const spanReciter = resolveQuranVideoReciter(request.content?.reciterCode);
+      // A span is whole ayahs: every ayah in it is fetched from the verified recitation and
+      // joined in order, so the narration is the passage itself and never a trimmed one.
+      const spanFrom = Number(request.content?.fromAyah ?? request.content?.ayahNumber);
+      const spanTo = Number(request.content?.toAyah ?? request.content?.ayahNumber);
+      const spanAyahs = Number.isInteger(spanFrom) && Number.isInteger(spanTo) && spanTo > spanFrom
+        ? Array.from({ length: spanTo - spanFrom + 1 }, (_, index) => spanFrom + index)
+        : [];
+      if (spanAyahs.length > 1) {
+        const spanUrls: string[] = [];
+        for (const ayahNumber of spanAyahs) {
+          const partUrl = await getVerifiedQuranAyahAudioUrl(
+            Number(request.content?.surahId),
+            ayahNumber,
+            spanReciter.code,
+            signal,
+          );
+          throwIfVideoLeaseAborted(signal);
+          if (!partUrl) throw new Error("Verse span recitation is missing for ayah " + ayahNumber + ".");
+          spanUrls.push(partUrl);
+        }
+        request.content = { ...request.content, spanAudioUrls: spanUrls, spanAyahs };
+      }
       const verifiedAyahAudio = await getVerifiedQuranAyahAudioUrl(
         Number(request.content?.surahId),
         Number(request.content?.ayahNumber),
@@ -2955,6 +3108,26 @@ const assPath = temp + "/captions.ass";
         aiVideoPath = null;
       } else if (aiResult.ok && aiResult.localPath) {
         aiVideoPath = aiResult.localPath;
+        // The same second write as the URL branch below: a provider that writes a local file is
+        // still making a scene that would otherwise be deleted with the temp directory.
+        if (shouldCaptureGeneratedScene(aiResult.provider)) {
+          try {
+            const size = (await stat(aiResult.localPath)).size;
+            if (size > 0 && size <= MAX_PROVIDER_VIDEO_BYTES) {
+              await captureGeneratedScene({
+                bytes: await readFile(aiResult.localPath),
+                clipPath: aiResult.localPath,
+                request,
+                title: request.title,
+                visualTheme,
+                planScene: typeof (aiResult as { scene?: unknown }).scene === "string" ? String((aiResult as { scene?: string }).scene) : undefined,
+                signal,
+              });
+            }
+          } catch (error) {
+            console.warn("[video-worker] Scene capture from the provider file failed and was ignored: " + (error instanceof Error ? error.message : String(error)));
+          }
+        }
       } else if (aiResult.ok && aiResult.videoUrl) {
         // A clip-library result can carry several approved clips. Each is downloaded and
         // cut into one sequence, so a two-minute episode changes shot instead of looping a
@@ -2992,6 +3165,20 @@ const assPath = temp + "/captions.ass";
             : temp + "/ai-source.mp4";
           await writeFile(clipPath, videoBytes);
           downloadedPaths.push(clipPath);
+          // Keep the scene. A clip that is cut into one render and dropped is paid for once and
+          // used once; the library is what makes the second video cheaper than the first. Only a
+          // provider that made this clip may store it: a clip-library result is already a row.
+          if (shouldCaptureGeneratedScene(aiResult.provider)) {
+            await captureGeneratedScene({
+              bytes: videoBytes,
+              clipPath,
+              request,
+              title: request.title,
+              visualTheme,
+              planScene: typeof (aiResult as { scene?: unknown }).scene === "string" ? String((aiResult as { scene?: string }).scene) : undefined,
+              signal,
+            });
+          }
         }
         const allowlistedUrls = remoteVideoUrls as string[];
         if (shouldBuildClipSequence(aiResult.provider, allowlistedUrls) && downloadedPaths.length > 1) {
@@ -3024,18 +3211,41 @@ const assPath = temp + "/captions.ass";
     }
     throwIfVideoLeaseAborted(signal);
     let audioKind = contentAudioKind(request, audioUrl);
-    const bundledAudioSurahId = bundledQuranSurahIdFromAudioUrl(audioUrl);
-    const bundledAudioPath = bundledAudioSurahId === null ? null : bundledQuranLocalPath(bundledAudioSurahId);
-    if (audioUrl && bundledAudioPath) {
-      // Read from the checkout, never over the network: the site's bot filter would refuse
-      // the worker's own request and fail every render.
-      const bundledBytes = await readFile(bundledAudioPath);
-      if (!bundledBytes.byteLength) throw new Error("The bundled recitation file is empty: " + bundledAudioPath);
-      if (bundledBytes.byteLength > MAX_VIDEO_AUDIO_BYTES) {
-        throw new Error("The bundled recitation exceeds the 15 MiB narration limit: " + bundledAudioPath);
+    const spanAudioUrls = Array.isArray(request.content?.spanAudioUrls)
+      ? (request.content.spanAudioUrls as unknown[]).filter((value): value is string => typeof value === "string")
+      : [];
+    if (spanAudioUrls.length > 1) {
+      // Download every ayah of the span, then join them in order. Each part is capped like a
+      // single narration, so a span cannot smuggle an oversized file past the audio limit.
+      const partPaths: string[] = [];
+      let spanBytes = 0;
+      for (const [index, partUrl] of spanAudioUrls.entries()) {
+        const response = await fetch(partUrl, { headers: { Accept: "audio/*" }, redirect: "error", signal: videoOperationSignal(signal, 60_000) });
+        if (!response.ok) throw new Error("Verse span audio download failed (HTTP " + response.status + ").");
+        const bytes = await readBoundedAudioResponse(response, MAX_VIDEO_AUDIO_BYTES);
+        spanBytes += bytes.byteLength;
+        if (spanBytes > MAX_VIDEO_AUDIO_BYTES) {
+          throw new Error("Verse span audio exceeded the 15 MiB narration limit.");
+        }
+        const partPath = audioPath + ".part" + index + ".mp3";
+        await writeFile(partPath, bytes);
+        partPaths.push(partPath);
       }
-      await writeFile(audioPath, bundledBytes);
-    } else if (audioUrl) {
+      await concatAudioFiles(partPaths, audioPath, videoOperationSignal(signal, 120_000));
+      for (const partPath of partPaths) await rm(partPath, { force: true });
+    } else {
+      const bundledAudioSurahId = bundledQuranSurahIdFromAudioUrl(audioUrl);
+      const bundledAudioPath = bundledAudioSurahId === null ? null : bundledQuranLocalPath(bundledAudioSurahId);
+      if (audioUrl && bundledAudioPath) {
+        // Read from the checkout, never over the network: the site's bot filter would refuse
+        // the worker's own request and fail every render.
+        const bundledBytes = await readFile(bundledAudioPath);
+        if (!bundledBytes.byteLength) throw new Error("The bundled recitation file is empty: " + bundledAudioPath);
+        if (bundledBytes.byteLength > MAX_VIDEO_AUDIO_BYTES) {
+          throw new Error("The bundled recitation exceeds the 15 MiB narration limit: " + bundledAudioPath);
+        }
+        await writeFile(audioPath, bundledBytes);
+      } else if (audioUrl) {
       const response = await fetch(audioUrl, { headers: { Accept: "audio/*" }, redirect: "error", signal: videoOperationSignal(signal, 60_000) });
       if (!response.ok) throw new Error("Audio download failed (HTTP " + response.status + ").");
       const declaredAudioBytes = Number(response.headers.get("content-length") ?? 0);
@@ -3068,6 +3278,7 @@ const assPath = temp + "/captions.ass";
         );
       }
       audioKind = "arabic_tts_narration";
+    }
     }
 
     await assertNarrationQuality(audioPath, narrationText, request.category, request.content?.audience, signal);
@@ -3363,18 +3574,29 @@ const assPath = temp + "/captions.ass";
     // layer, not footage, so the burned-in text screen ignores exactly it and nothing else.
     // Every other render keeps the full provider screen with no exclusion.
     const captionBand = isLaylProgram ? resolveCaptionBandRatio(composition) : null;
+    const provenance = renderProvenance(request);
+    const textScreen = textScreenFor(provenance);
+    const ownCaptionBand = textScreen === "own-caption-positive" ? resolveCaptionBandRatio(composition) : null;
     const videoTechnicalQa = await createVideoTechnicalQaSnapshot(
       outputPath,
       request.id,
       temp,
       signal,
-      aiVideoPath ? "provider" : "template",
-      captionBand ? [captionBand] : undefined,
+      {
+        visualMode: aiVideoPath ? "provider" : "template",
+        excludedTextBands: captionBand ? [captionBand] : undefined,
+        maxDurationSeconds,
+        textScreen,
+        captionBand: ownCaptionBand ?? undefined,
+      },
     );
     request.content = {
       ...request.content,
       videoTechnicalQa,
       videoTechnicalQaStatus: "passed",
+      // The band this render drew its captions into, recorded so a later measurement of the same
+      // file screens it the same way instead of reading our captions as burned-in footage.
+      captionBand: captionBand ?? null,
     };
     const bytes = await readFile(outputPath);
     const storageKey = request.automation_key || request.id;
@@ -4858,9 +5080,11 @@ export async function revalidateLegacyRendersWithP08(
     video_url: string | null;
     updated_at: string | null;
     content: Record<string, unknown> | null;
+    template_version: string | null;
+    category: string | null;
   }>>(
     "/rest/v1/video_generation_requests?status=eq.completed&video_url=not.is.null&content->videoTechnicalQa=is.null" +
-      "&select=id,video_url,updated_at,content&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
+      "&select=id,video_url,updated_at,content,template_version,category&order=updated_at.asc&limit=" + String(Math.max(1, Math.min(10, limit))),
   );
   let checked = 0;
   let passed = 0;
@@ -4876,7 +5100,18 @@ export async function revalidateLegacyRendersWithP08(
       const bytes = await readBoundedMediaResponse(response, MAX_PROVIDER_VIDEO_BYTES);
       const filePath = path.join(temp, "legacy.mp4");
       await writeFile(filePath, bytes);
-      const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp);
+      // A stored film is screened the way the render that made it was screened, and which screen
+      // that is comes from whose footage it is rather than from this pass deciding again.
+      const provenance = renderProvenance(row);
+      const textScreen = textScreenFor(provenance);
+      const recordedBands = captionBandFromContent(row.content);
+      const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
+        visualMode: "provider",
+        excludedTextBands: textScreen === "provider-negative" ? recordedBands : undefined,
+        maxDurationSeconds: isLongFormRender(row) ? MEDIA_MAX_LONG_FORM_SECONDS : MEDIA_MAX_DURATION_SECONDS,
+        textScreen,
+        captionBand: recordedBands?.[0],
+      });
       const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
         "/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(row.id) +
           "&status=eq.completed&updated_at=eq." + encodeURIComponent(row.updated_at) +
@@ -4890,7 +5125,20 @@ export async function revalidateLegacyRendersWithP08(
           }),
         },
       );
-      if (updated?.[0]?.id) passed += 1;
+      if (updated?.[0]?.id) {
+        passed += 1;
+        // One line a reader can check the first deploy by: which screen measured this film, which
+        // envelope it was measured against, what the file actually is, and the band its captions
+        // were asserted against. A pass with no such line is indistinguishable from an old pass.
+        const band = recordedBands?.[0];
+        console.log(
+          "[template-video] P08 revalidation passed for " + row.id +
+            ": screen=" + textScreen +
+            " envelope=" + String(snapshot.envelope?.maxDurationSeconds ?? MEDIA_MAX_DURATION_SECONDS) + "s" +
+            " duration=" + String(snapshot.media?.durationSeconds ?? "?") + "s" +
+            " captionBand=" + (band ? band.topRatio.toFixed(2) + "-" + band.bottomRatio.toFixed(2) : "none"),
+        );
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // Only a request that never reached a platform is safe to render again; anything
