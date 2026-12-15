@@ -339,6 +339,8 @@ jobs:
               `- assets files: ${report.assetsFilesBefore} -> ${report.assetsFilesAfter}`,
               `- skipped, revalidates on a timer: ${report.skippedTimed}`,
               `- skipped, no revalidate field in the entry: ${report.skippedUnknownRevalidate}`,
+              `- refused, a server action is reachable from the page: ${report.refusedServerActionPages}`,
+              ...(report.refusedServerActionSample ?? []).map((entry) => `  - ${entry.route}: ${entry.reason}`),
               `- first entry keys: ${(report.shapeSample?.keys ?? []).join(", ")} (revalidate ${report.shapeSample?.revalidate ?? "absent"} from ${report.shapeSample?.revalidateFrom ?? "nowhere"})`,
               `- failed: ${report.failed.length}`,
             ];
