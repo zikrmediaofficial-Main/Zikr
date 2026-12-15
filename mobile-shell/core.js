@@ -259,6 +259,17 @@ export async function bootstrapData() {
 
 export const surahName = (surah) => (isAr() ? surah.ar : surah.tr || surah.en);
 
+// The pack stores the revelation place as the source's Latin word ("Meccan",
+// "Medinan"). The web maps it for display (src/features/quran/components/surah-search.tsx
+// and src/features/search/services/search.ts do the same), so the app maps it in one
+// place instead of printing the English word inside an Arabic sentence.
+export function placeLabel(place) {
+  const value = String(place || "").toLowerCase();
+  if (value.startsWith("mecc") || value.startsWith("makk")) return isAr() ? "مكية" : "Meccan";
+  if (value.startsWith("medin") || value.startsWith("madin")) return isAr() ? "مدنية" : "Medinan";
+  return place ? String(place) : "";
+}
+
 // ------------------------------------------------------------ prayer times
 
 const METHODS = {

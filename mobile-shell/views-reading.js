@@ -2,7 +2,7 @@
 
 import {
   state, store, t, isAr, num, pick, load, surahName, prayerTimes, nextPrayer,
-  clock, countdown, el, escape, toast, sheet, closeSheet, chev, backIcon,
+  clock, countdown, el, escape, toast, sheet, closeSheet, chev, backIcon, placeLabel,
 } from "./core.js";
 
 const CAIRO = { lat: 30.0444, lng: 31.2357, cityAr: "القاهرة", cityEn: "Cairo" };
@@ -188,7 +188,7 @@ export async function readScreen(nav) {
             <span class="num">${num(surah.n)}</span>
             <span class="grow">
               <span class="title">${escape(isAr() ? surah.ar : surah.tr || surah.en)}</span>
-              <span class="sub">${num(surah.count)} ${t("verses")} · ${escape(isAr() ? surah.place : surah.place)}</span>
+              <span class="sub">${num(surah.count)} ${t("verses")} · ${escape(placeLabel(surah.place))}</span>
             </span>
             ${lastRead && lastRead.surah === surah.n ? `<span class="meta">${num(lastRead.ayah)}</span>` : `${chev}`}
           </button>`,

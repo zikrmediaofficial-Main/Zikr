@@ -6,7 +6,7 @@
 // (search-index.json), normalized exactly as the web normalizes: no diacritics,
 // alef and ya folded, hamza dropped, so «ادم» finds «آدم» and «قران» finds «قرآن».
 
-import { state, t, isAr, num, load, el, escape, toast, sheet, closeSheet, chev, backIcon } from "./core.js";
+import { state, t, isAr, num, pick, load, el, escape, toast, sheet, closeSheet, chev, backIcon, placeLabel } from "./core.js";
 
 const ARABIC_DIACRITICS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/gu;
 
@@ -113,6 +113,10 @@ function openText(title, text, note) {
 
 export async function searchScreen(nav) {
   const index = await load("search-index.json");
+  // A hadith's key is its collection slug, which is Latin by design; the reader
+  // needs the collection's own name, so it is looked up once per search screen.
+  const books = await load("hadith-books.json");
+  const bookName = new Map(books.map((book) => [book.slug, pick(book, "ar", "en")]));
   const node = el(`<section>
     ${backHeader(t("searchTitle"), t("searchIntro"))}
     <input class="search" id="q" type="search" placeholder="${t("searchPlaceholder")}" aria-label="${t("searchTitle")}" />
@@ -161,11 +165,17 @@ export async function searchScreen(nav) {
       .map(([type, rows]) => `<h2 class="eyebrow" style="margin-top:var(--s5)">${escape(typeWord(type))}</h2>
         <div class="list">${rows
           .map((row) => {
-            const label = row.title || (type === "ayah" || type === "hadith" ? row.key.replace(":", " · ") : row.key);
+            const label =
+              row.title ||
+              (type === "hadith"
+                ? `${bookName.get(row.key.split(":")[0]) || row.key.split(":")[0]} · ${row.key.split(":")[1]}`
+                : type === "ayah"
+                  ? row.key.replace(":", " · ")
+                  : row.key);
             const meta = state.data.surahs?.find((item) => item.n === Number(row.key));
             const sub =
               type === "surah" && meta
-                ? `${num(meta.count)} ${t("verses")} · ${escape(meta.place || "")}`
+                ? `${num(meta.count)} ${t("verses")} · ${escape(placeLabel(meta.place))}`
                 : escape(snippet(row.text, query));
             return `<button class="list-row" data-type="${type}" data-key="${escape(row.key)}" data-title="${escape(row.title)}">
               <span class="num">${GLYPHS[type] || "•"}</span>
