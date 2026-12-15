@@ -70,7 +70,41 @@ export const measureBox = (png, box) => {
   }
   if (!fg) return null;
   const coverage = bgCount / total;
-  return { fg, bg, ratio: contrastRatio(fg, bg), pixels: bgCount, coverage, straddles: coverage < 0.5 };
+  return { fg, bg, ratio: contrastRatio(fg, bg), pixels: bgCount, coverage, straddles: coverage < 0.5, colors: counts };
+};
+
+/**
+ * Is the ink the browser declared actually in the box we sampled?
+ *
+ * The sweep pairs a computed ink with a pixel surface. When the two describe the same element
+ * that is the honest reading: the ink is what the browser says it paints, the surface is what
+ * the screenshot shows behind it. When they describe different places on the page it is a
+ * number about nothing.
+ *
+ * On 2026-12-15 that happened: the /en/prophets badge recorded ink rgb(225,203,156), which is
+ * the correct gold, against surface rgb(251,247,239), the page paper, on an element that sits
+ * on a dark gradient card and measures 7.04:1 in a real browser. A paper-coloured box cannot
+ * contain that ink, so the box was not the element's box, and nothing said so. The number read
+ * as a 1.49:1 regression, the deploy rolled back, and a fix was written for a defect that did
+ * not exist.
+ *
+ * So a measurement now has to show that the ink it used is in the box it sampled. Distance is
+ * Euclidean in 8-bit RGB; 24 is far below the gap between any ink and any surface that would
+ * matter, and far above antialiasing.
+ */
+export const INK_PRESENCE_TOLERANCE = 24;
+
+export const inkPresence = (colors, ink) => {
+  if (!colors || !ink) return null;
+  let best = Infinity;
+  for (const key of colors.keys()) {
+    const dr = ((key >> 16) & 255) - ink[0];
+    const dg = ((key >> 8) & 255) - ink[1];
+    const db = (key & 255) - ink[2];
+    const distance = Math.sqrt(dr * dr + dg * dg + db * db);
+    if (distance < best) best = distance;
+  }
+  return { nearest: Math.round(best), present: best <= INK_PRESENCE_TOLERANCE };
 };
 
 /**
@@ -110,6 +144,7 @@ export const measureElement = (png, box, color) => {
     return { bg: pixel.bg, fg: pixel.fg, ratio: pixel.ratio, pixelRatio: pixel.ratio, ink: null, coverage: pixel.coverage, straddles: pixel.straddles };
   }
   const ink = composite(color, pixel.bg);
+  const presence = inkPresence(pixel.colors, ink);
   return {
     bg: pixel.bg,
     fg: ink,
@@ -119,6 +154,10 @@ export const measureElement = (png, box, color) => {
     pixelRatio: pixel.ratio,
     coverage: pixel.coverage,
     straddles: pixel.straddles,
+    // `verified` is not "the ratio is good". It is "the ink and the surface describe the same
+    // element". A measurement that cannot say that is not a pass and not a failure.
+    verified: presence ? presence.present : null,
+    inkDistance: presence ? presence.nearest : null,
   };
 };
 

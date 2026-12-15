@@ -959,6 +959,17 @@ jobs:
             echo "::warning::The committed reference was measured ${age}h ago. Pages whose element counts moved since then come back unmeasured rather than judged."
           fi
 
+      # The instrument before the measurement, on every deploy. The net's numbers decide whether
+      # this commit stands, so a sweep that cannot measure a page whose ratios are known by hand
+      # must stop the deploy here rather than roll back a good commit on a number it cannot trust.
+      # No token and no network: the page is served from disk on an ephemeral port.
+      - name: Contrast instrument, fixture page
+        if: success()
+        run: |
+          set -euo pipefail
+          npx playwright install --with-deps chromium >/dev/null 2>&1 || true
+          node scripts/contrast-fixture-check.mjs
+
       - name: Contrast sweep on the deployed commit
         id: contrast
         if: success()
