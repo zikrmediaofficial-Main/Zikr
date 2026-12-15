@@ -25,7 +25,7 @@ import { getOptionalFacebookPageCredentials } from "../../src/features/social/se
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
 import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
-import { assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
+import { adhkarCardCaption, assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot, validateGeneratedKidsEpisode } from "../../src/features/videos/data/kids-story-factory";
 import { buildKidsVideoProductionManifest, validateKidsVideoProductionManifest, buildKidsCharacterSceneSvg, type KidsVideoProductionManifest } from "../../src/features/videos/services/kids-video-production";
@@ -2099,6 +2099,7 @@ export async function seedAutomatedVideoRequests(
           sourceUrl: row.sourceUrl,
           sourceLabel: row.sourceLabel,
           textAr: row.text,
+          countAr: Number((row as { count?: number }).count ?? 1),
           gradeAr: row.grade,
           additionalSources: row.additionalSources ?? [],
           publicPath: "/adhkar",
@@ -2825,7 +2826,15 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
   throwIfVideoLeaseAborted(signal);
   assertKidsStoryContract(request);
   const kidsProductionManifest = resolveKidsProductionManifest(request);
-  const text = contentText(request);
+  // The card body is not the narration. For adhkar the headline is the dhikr and the card carries
+  // the count and the reference, so the middle of the video adds something instead of repeating
+  // the top. Everything else draws the narration itself.
+  const text = request.category === "adhkar"
+    ? adhkarCardCaption({
+      count: Number(request.content?.countAr ?? request.content?.count ?? 1),
+      reference: typeof request.content?.sourceLabel === "string" ? request.content.sourceLabel : "",
+    })
+    : contentText(request);
   const sourceUrl = contentSourceUrl(request);
   const [width, height] = requestedVideoShape(request).split("x").map(Number);
   if (!width || !height) throw new Error("Invalid video resolution.");

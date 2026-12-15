@@ -7,6 +7,7 @@ import {
   resolveAdhkarEntry,
 } from "../../src/features/videos/data/curated-content";
 import {
+  adhkarCardCaption,
   assertAdhkarCardText,
   findAdhkarCardTextProblem,
 } from "../../src/features/videos/services/adhkar-card-text";
@@ -162,5 +163,28 @@ assert.throws(
   ),
   /No adhkar source is eligible for a morning slot/,
 );
+
+// The card under the dhikr carries the count and the reference, not the dhikr again.
+assert.equal(
+  adhkarCardCaption({ count: 3, reference: "حصن المسلم 97 — مع تخريج المصادر المذكورة فيه" }),
+  "٣ مرات — حصن المسلم 97 — مع تخريج المصادر المذكورة فيه",
+);
+assert.equal(
+  adhkarCardCaption({ count: 100, reference: "رياض الصالحين 1451 — رواه مسلم" }),
+  "١٠٠ مرات — رياض الصالحين 1451 — رواه مسلم",
+);
+// A count of one prints no number: the card gives the reference alone rather than inventing a count.
+assert.equal(adhkarCardCaption({ count: 1, reference: "صحيح البخاري 843" }), "صحيح البخاري 843");
+assert.equal(adhkarCardCaption({ count: null, reference: "صحيح البخاري 843" }), "صحيح البخاري 843");
+assert.equal(adhkarCardCaption({ count: 3, reference: "" }), "٣ مرات");
+// The caption is not the dhikr and is not passed to the dhikr guard, but it must still not read
+// as a brief: no sentence about the video, no instruction to whoever makes it.
+for (const caption of [
+  adhkarCardCaption({ count: 3, reference: "حصن المسلم 97" }),
+  adhkarCardCaption({ count: 1, reference: "صحيح البخاري 843" }),
+]) {
+  assert.ok(!caption.includes("الفيديو"), "caption must not mention the video: " + caption);
+  assert.ok(!caption.includes("مع تجنب"), "caption must not instruct the producer: " + caption);
+}
 
 console.log("Adhkar card text guard passed.");

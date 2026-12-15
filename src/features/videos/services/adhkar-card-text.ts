@@ -103,3 +103,28 @@ export function assertAdhkarCardText(text: string, context: string): void {
       "Fix the source text or fail the request.",
   );
 }
+
+/** Arabic-Indic digits, because the rest of the card typography is Arabic. */
+function arabicDigits(value: number): string {
+  const digits = "٠١٢٣٤٥٦٧٨٩";
+  return String(value).replace(/[0-9]/g, (d) => digits[Number(d)]);
+}
+
+/**
+ * What the card carries under the dhikr: the repetition count and the reference.
+ *
+ * The headline is the dhikr. Before this the card repeated the same sentence underneath it, which
+ * spent the middle of the video saying what the top had already said. The two things an adhkar
+ * card can give a reader that the headline cannot are how many times, and where it comes from.
+ *
+ * A count of one is not printed: "once" is what saying it once already means, and inventing a
+ * number for a dhikr whose reference records none would be worse than leaving it out.
+ */
+export function adhkarCardCaption(input: { count?: number | null; reference?: string | null }): string {
+  const reference = String(input.reference ?? "").trim();
+  const count = Number(input.count ?? 0);
+  const counted = Number.isFinite(count) && count > 1 ? arabicDigits(Math.trunc(count)) + " مرات" : "";
+  if (counted && reference) return counted + " — " + reference;
+  if (counted) return counted;
+  return reference;
+}
