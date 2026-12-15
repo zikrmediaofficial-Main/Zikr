@@ -5,7 +5,6 @@ import {
   BUNDLED_QURAN_EXCLUDED_SURAHS,
   BUNDLED_QURAN_RECITER,
   BUNDLED_QURAN_SURAH_IDS,
-  QURAN_CARD_MAX_CHARS,
   bundledQuranAudioUrl,
   bundledQuranAyahCount,
   bundledQuranCaptionCredit,
@@ -55,22 +54,14 @@ assert.equal(bundledQuranSurahIdFromAudioUrl(null), null);
 assert.equal(bundledQuranDurationSeconds(112), 25.4433);
 assert.equal(bundledQuranAyahCount(112), 4);
 
-// The card shows the surah's own text while it fits, and its name and range when it does
-// not, so a card can never overflow and can never name a verse the audio is not playing.
-const short = bundledQuranCardText({
-  surahNameAr: "الإخلاص",
-  surahId: 112,
-  ayahCount: 4,
-  surahTextAr: "قل هو الله أحد",
-});
-assert.equal(short, "قل هو الله أحد");
-const long = bundledQuranCardText({
-  surahNameAr: "الفاتحة",
-  surahId: 1,
-  ayahCount: 7,
-  surahTextAr: "ا".repeat(QURAN_CARD_MAX_CHARS + 1),
-});
-assert.equal(long, "سورة الفاتحة، الآيات ١-٧");
+// The card carries the surah's name and ayah range and no body text. It used to show the text
+// whenever it fit 300 characters, which answered a layout question; the caption gate asks
+// whether the renderer places every diacritic, and it refused multi-ayah Arabic on 2026-12-15.
+const ikhlas = bundledQuranCardText({ surahNameAr: "الإخلاص", ayahCount: 4 });
+assert.equal(ikhlas, "سورة الإخلاص، الآيات ١-٤");
+assert.doesNotMatch(ikhlas, /قل هو الله أحد/, "the card must not carry the verse body");
+const fatiha = bundledQuranCardText({ surahNameAr: "الفاتحة", ayahCount: 7 });
+assert.equal(fatiha, "سورة الفاتحة، الآيات ١-٧");
 
 // The credit names the reciter and the licence the audio actually carries, and never the
 // source the rights record rejected.
