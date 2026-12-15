@@ -18,6 +18,7 @@ const PLAYABLE = new Map([
   ["verse-puzzle", "puzzle"],
   ["wudu-challenge", "wudu"],
   ["mosque-cleanup", "cleanup"],
+  ["good-deeds", "missions"],
 ]);
 
 function backHeader(title, sub, extra = "") {
@@ -34,6 +35,11 @@ function backHeader(title, sub, extra = "") {
 // Two Arabic-Indic numbers either side of a dash reverse under RTL, so «٦–١٢»
 // renders as «١٢–٦» and a parent reads the age band backwards. Spelled out, it
 // cannot be read the wrong way round.
+// Arabic-Indic zero is a dot, so «الخطوات الخاطئة: ٠» reads as a full stop after a
+// colon. A count of nothing is said in words.
+const mistakeLine = (count) =>
+  count ? t("wuduMistakes").replace("{n}", num(count)) : isAr() ? "بلا أخطاء" : "No mistakes";
+
 const ageBand = (game) =>
   game.ageMin && game.ageMax
     ? isAr()
@@ -553,13 +559,13 @@ export async function wuduScreen(nav, params) {
       <div class="chips" style="flex-wrap:wrap;gap:var(--s2)" id="pool">${pool
         .map((step, i) => `<button class="puzzle-word" data-step="${i}">${escape(step.label)}</button>`)
         .join("")}</div>
-      <div id="feedback">${mistakes ? `<p class="meta">${t("wuduMistakes").replace("{n}", num(mistakes))}</p>` : ""}</div>`;
+      <div id="feedback">${mistakes ? `<p class="meta">${mistakeLine(mistakes)}</p>` : ""}</div>`;
 
     if (done) {
       body.querySelector("#feedback").innerHTML = `<div class="card gold">
         <p class="eyebrow">${t("wuduDone")}</p>
         <p class="lead" style="margin:0 0 var(--s3)">${afterDhikr ? escape(afterDhikr) : ""}</p>
-        <p class="meta">${t("wuduMistakes").replace("{n}", num(mistakes))}</p>
+        <p class="meta">${mistakeLine(mistakes)}</p>
         <button class="btn block" style="margin-top:var(--s4)" data-again>${t("restart")}</button>
       </div>`;
       body.querySelector("[data-again]").addEventListener("click", deal);
@@ -623,7 +629,7 @@ export async function cleanupScreen(nav, params) {
       body.innerHTML = `<div class="card gold">
         <p class="eyebrow">${t("cleanupDone")}</p>
         <p class="lead" style="margin:0 0 var(--s3)">${t("cleanupDoneBody")}</p>
-        <p class="meta">${t("wuduMistakes").replace("{n}", num(mistakes))}</p>
+        <p class="meta">${mistakeLine(mistakes)}</p>
         <button class="btn block" style="margin-top:var(--s4)" data-again>${t("restart")}</button>
       </div>`;
       body.querySelector("[data-again]").addEventListener("click", deal);
@@ -650,7 +656,7 @@ export async function cleanupScreen(nav, params) {
           </button>`;
         })
         .join("")}</div>
-      ${mistakes ? `<p class="meta" style="margin-top:var(--s3)">${t("wuduMistakes").replace("{n}", num(mistakes))}</p>` : ""}`;
+      ${mistakes ? `<p class="meta" style="margin-top:var(--s3)">${mistakeLine(mistakes)}</p>` : ""}`;
 
     body.querySelector("#tray").addEventListener("click", (event) => {
       const button = event.target.closest("[data-item]");
@@ -674,5 +680,94 @@ export async function cleanupScreen(nav, params) {
   };
 
   deal();
+  return node;
+}
+
+
+// ------------------------------------------------------------- good deeds
+//
+// A mission the family does, not a board to win. The missions and their steps are
+// the kids corpus's own metadata.activitySteps (four rows carry them), each with
+// the family prompt written beside it. The app checks the steps off for today and
+// keeps them for the day: a checklist that forgets overnight is not a habit.
+
+export async function missionsScreen(nav, params) {
+  const games = await load("kids/games.json");
+  const game = games.find((item) => item.slug === (params.slug || "good-deeds"));
+  const rows = await load("library/kids.json");
+  const missions = rows
+    .map((row) => ({
+      slug: row.slug,
+      title: pick(row, "title_ar", "title_en"),
+      steps: (row.metadata && Array.isArray(row.metadata.activitySteps) ? row.metadata.activitySteps : []).map(String),
+      prompt: (row.metadata && row.metadata.familyPrompt) || "",
+    }))
+    .filter((mission) => mission.steps.length > 0);
+
+  const today = new Date().toDateString();
+  const stored = store.get("missions", {});
+  const todayState = stored.day === today ? stored.done || {} : {};
+
+  let index = 0;
+  let done = { ...todayState };
+
+  const node = el(`<section><div id="head"></div><div id="body"></div></section>`);
+  const head = node.querySelector("#head");
+  const body = node.querySelector("#body");
+
+  const save = () => {
+    store.write({ missions: { day: today, done } });
+  };
+
+  const draw = () => {
+    if (!missions.length) {
+      head.innerHTML = backHeader(pick(game, "titleAr", "titleEn"), t("kids"));
+      head.querySelector("[data-back]").addEventListener("click", () => nav.back());
+      body.innerHTML = `<p class="empty">${t("noResults")}</p>`;
+      return;
+    }
+    const mission = missions[index];
+    const ticked = done[mission.slug] || [];
+    const stars = Object.values(done).filter((list) => list.length >= mission.steps.length).length;
+    head.innerHTML = backHeader(pick(game, "titleAr", "titleEn"), t("kids"), `<span class="medallion">${stars ? num(stars) : "◇"}</span>`);
+    head.querySelector("[data-back]").addEventListener("click", () => nav.back());
+    body.innerHTML = `
+      <div class="chips" id="missions">${missions
+        .map((row, i) => `<button class="chip" data-mission="${i}" aria-pressed="${i === index}">${escape(row.title)}</button>`)
+        .join("")}</div>
+      <div class="card">
+        <p class="eyebrow">${t("missionSteps")}</p>
+        <div class="list" style="margin-top:var(--s2)">${mission.steps
+          .map(
+            (step, i) => `<button class="list-row" data-step="${i}" aria-pressed="${ticked.includes(i)}">
+              <span class="num">${ticked.includes(i) ? "✓" : num(i + 1)}</span>
+              <span class="grow"><span class="title" style="white-space:normal">${escape(step)}</span></span>
+            </button>`,
+          )
+          .join("")}</div>
+        ${mission.prompt ? `<p class="meta" style="margin-top:var(--s3)">${escape(mission.prompt)}</p>` : ""}
+      </div>
+      ${ticked.length >= mission.steps.length
+        ? `<div class="card gold"><p class="eyebrow">${t("missionDone")}</p><p class="lead" style="margin:0">${t("missionDoneBody")}</p></div>`
+        : ""}`;
+
+    body.querySelector("#missions").addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-mission]");
+      if (!chip) return;
+      index = Number(chip.dataset.mission);
+      draw();
+    });
+    body.querySelector(".list").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-step]");
+      if (!button) return;
+      const step = Number(button.dataset.step);
+      const list = done[mission.slug] || [];
+      done[mission.slug] = list.includes(step) ? list.filter((item) => item !== step) : [...list, step];
+      save();
+      draw();
+    });
+  };
+
+  draw();
   return node;
 }
