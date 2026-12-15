@@ -41,6 +41,18 @@ A hold is per row and never a pause of publishing. One defective asset is held; 
 - **The table has no `updated_at` trigger.** A held row keeps the `updated_at` it had when it was queued, so anything that sorts or filters by `updated_at` sees a held row exactly as it saw the due row. `metadata.heldAt` is the only marker, and `scheduled_at` at or after 2099 is the reliable test.
 - The row still appears in the Admin queue as `queued`. A reader who checks `status` without checking `scheduled_at` will call a held row overdue, and a monitor that reports one is showing the hold, not a new stall.
 
+## Where a publish is recorded
+
+The queue is the only place a publish is recorded. The catalog does not know:
+
+- `videos.metadata.socialPublication` is not written for these posts. On 2026-12-14 the catalog row for a published video had it `null`.
+- `social_post_insights` holds one row per platform with `captured_at` and `metrics` only, no publish time.
+- There is no per-delivery table in the schema.
+
+`metadata.platformResults` carries, per platform, `ok`, `platform` and a remote id, plus `videoId` for Facebook Reels. It carries **no time on either leg**. The row's `published_at` is a single time for the row and does not identify which leg it belongs to: on 2026-12-14 row `a194a874` read `published_at 18:01:21Z` while the YouTube video had appeared at `11:46:40Z`, and nothing in the record says which leg finished when.
+
+So do not read `published_at` as a per-leg publish time, and do not treat `videos` as a record of when a video went out. Anything that needs per-leg timing needs it written at the moment the leg succeeds.
+
 ## Monitoring
 
 - Admin → Social Publishing shows independent connection health cards, a read-only YouTube channel test, Facebook Page test/reconnect, per-channel status totals, and queue filters for YouTube, Facebook, and Facebook Reels.
