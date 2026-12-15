@@ -32,7 +32,7 @@ export const contrastRatio = (a, b) => {
  * Measure one box of a decoded PNG (`pngjs` shape: {width, height, data}).
  * Returns null when the box holds nothing or falls outside the image.
  */
-export const measureBox = (png, box) => {
+export const measureBox = (png, box, ink = null) => {
   const { x, y, w, h } = box;
   if (x < 0 || y < 0 || x + w > png.width || y + h > png.height) return null;
   // Read the inside of the box, not its edges. A rounded or inset element does not fill its own
@@ -59,6 +59,37 @@ export const measureBox = (png, box) => {
   let bgKey = 0;
   let bgCount = -1;
   for (const [key, count] of counts) if (count > bgCount) { bgCount = count; bgKey = key; }
+
+  // A box that is mostly glyphs does not contain a surface: most of its pixels are blends of
+  // the ink and whatever is behind it. On 2026-12-15 the homepage video card reported a
+  // background of rgb(161,155,129) for a line of ink rgb(230,215,179), and 0.7 x the ink over
+  // black is (161,150,125) - the box was reading the text as its own background and calling a
+  // 7.5:1 card a 1.96:1 regression. So when a declared ink is given and the dominant colour is
+  // itself ink-contaminated (closer to the ink than half the box's widest spread), the surface
+  // is taken from the colours that are not: the most common one at least half the maximum
+  // distance from the ink. When the dominant colour is not ink-contaminated nothing changes,
+  // which is every measurement that was already right.
+  if (Array.isArray(ink) && ink.length >= 3) {
+    const distanceFromInk = (key) => {
+      const dr = ((key >> 16) & 255) - ink[0];
+      const dg = ((key >> 8) & 255) - ink[1];
+      const db = (key & 255) - ink[2];
+      return Math.sqrt(dr * dr + dg * dg + db * db);
+    };
+    let spread = 0;
+    for (const key of counts.keys()) spread = Math.max(spread, distanceFromInk(key));
+    if (spread > 0 && distanceFromInk(bgKey) < spread * 0.5) {
+      const floor = spread * 0.5;
+      let surfaceKey = null;
+      let surfaceCount = -1;
+      for (const [key, count] of counts) {
+        if (distanceFromInk(key) < floor) continue;
+        if (count > surfaceCount) { surfaceCount = count; surfaceKey = key; }
+      }
+      if (surfaceKey !== null) { bgKey = surfaceKey; bgCount = surfaceCount; }
+    }
+  }
+
   const bg = [(bgKey >> 16) & 255, (bgKey >> 8) & 255, bgKey & 255];
   const bgLum = luminance(bg[0], bg[1], bg[2]);
   let fg = null;
@@ -138,7 +169,10 @@ export const composite = (fg, bg) => {
  * disagree.
  */
 export const measureElement = (png, box, color) => {
-  const pixel = measureBox(png, box);
+  const declaredInk = Array.isArray(color) && color.length >= 3 && color.every((value) => typeof value === "number")
+    ? color.slice(0, 3)
+    : null;
+  const pixel = measureBox(png, box, declaredInk);
   if (!pixel) return null;
   if (!Array.isArray(color) || color.length < 3 || color.some((value) => typeof value !== "number")) {
     return { bg: pixel.bg, fg: pixel.fg, ratio: pixel.ratio, pixelRatio: pixel.ratio, ink: null, coverage: pixel.coverage, straddles: pixel.straddles };
