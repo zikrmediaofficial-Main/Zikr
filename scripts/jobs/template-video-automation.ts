@@ -34,9 +34,10 @@ import { buildVideoSocialQueueUpdateFilter } from "../../src/features/social/ser
 import { resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
-import { pickNextQuranReciter, quranAyahAudioUrl, quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
+import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource } from "../../src/features/videos/services/quran-reciter";
+import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
-import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
+import { parseVideoAudioDefaults, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -61,7 +62,6 @@ import {
   buildVideoSocialQueueRecoveryLeaseFilter,
   resolveClaimedLeaseVideoUrl,
 } from "../../src/features/videos/services/video-queue-claim";
-import { chooseCoverageFirstAyah, countFilmsBySurah, rankSurahsByCoverage } from "../../src/features/videos/services/quran-coverage";
 import { mergePublishedCatalogRefresh } from "../../src/features/videos/services/video-publish-approval";
 import { buildVideoFilmSpec } from "../../src/features/videos/services/video-film-spec";
 import { createSerializedLeaseMutation, getVideoRequestLeaseHeartbeatIntervalMs, withVideoRequestLeaseHeartbeat } from "../../src/features/videos/services/video-lease-heartbeat";
@@ -126,8 +126,6 @@ import { resolveNextScheduledHadyEpisode } from "../../src/features/videos/servi
 const execFileAsync = promisify(execFile);
 const BATCH_SIZE = Math.max(1, Number(process.env.AUTO_VIDEO_BATCH_SIZE ?? process.env.DAILY_VIDEO_TARGET ?? 13));
 const TARGET_VIDEO_SECONDS = Math.min(45, Math.max(10, Number(process.env.AUTO_VIDEO_SECONDS ?? 18)));
-const QURAN_AYAH_AUDIO_BASE_URL =
-  process.env.QURAN_AYAH_AUDIO_BASE_URL?.trim() || "https://verses.quran.com/Alafasy/mp3";
 const VIDEO_TEMPLATE_VERSION = CURRENT_VIDEO_RENDERER_VERSION;
 const VIDEO_OUTPUT_CRF = Math.min(23, Math.max(16, Number(process.env.VIDEO_OUTPUT_CRF ?? 18) || 18));
 const VIDEO_AUDIO_BITRATE = process.env.VIDEO_AUDIO_BITRATE?.trim() || "192k";
@@ -1142,73 +1140,7 @@ function makeAss(
     "",
   ].join("\n");
 }
-/**
- * The next ayah the library is missing, or null when coverage cannot be read.
- *
- * Coverage is counted from the requests already made, so the queue asks for what
- * has no film rather than for whatever ordinal comes next. The surah with the
- * fewest films is tried first, so a chapter gets its first film before any
- * chapter gets its tenth. Anything unexpected here returns null and the caller
- * falls back to the old ordinal walk rather than failing the run: a queue that
- * cannot rank must still be able to make a video.
- */
-async function getCoverageQuranRow(): Promise<QuranRow | null> {
-  const FILM_PAGE = 2000;
-  try {
-    const rows = await supabaseServerAdminRequest<Array<{ content?: { sourceId?: unknown } | null }>>(
-      `/rest/v1/video_generation_requests?category=eq.quran&select=content&limit=${FILM_PAGE}`,
-    );
-    if ((rows ?? []).length >= FILM_PAGE) {
-      console.warn("[video-worker] Quran coverage inventory hit its page limit; falling back to the ordinal walk rather than risking a repeat.");
-      return null;
-    }
-    const filmed = new Set<string>();
-    for (const row of rows ?? []) {
-      const sourceId = row.content?.sourceId;
-      if (typeof sourceId === "string" && sourceId.startsWith("quran:")) filmed.add(sourceId);
-    }
-    for (const surahId of rankSurahsByCoverage(countFilmsBySurah(filmed))) {
-      const ayahs = await supabaseServerAdminRequest<QuranRow[]>(
-        `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&surah_id=eq.${surahId}&order=ayah_number.asc&limit=300`,
-      );
-      const candidates = (ayahs ?? []).map((row) => ({
-        surahId: row.surah_id,
-        ayahNumber: row.ayah_number,
-        textLength: (row.text_uthmani || row.text_ar || "").length,
-      }));
-      const pick = chooseCoverageFirstAyah(candidates, filmed);
-      if (!pick) continue;
-      const row = (ayahs ?? []).find((entry) => entry.ayah_number === pick.ayahNumber);
-      if (row) {
-        console.log(`[video-worker] coverage pick: surah ${row.surah_id} ayah ${row.ayah_number} (surah films so far: ${countFilmsBySurah(filmed).get(row.surah_id) ?? 0})`);
-        return row;
-      }
-    }
-    return null;
-  } catch (error) {
-    console.warn("[video-worker] Quran coverage ranking unavailable; falling back to the ordinal walk:", error instanceof Error ? error.message : error);
-    return null;
-  }
-}
 
-async function getQuranRow(index: number, strict = false): Promise<QuranRow> {
-  const total = await supabaseServerAdminCount("quran_ayahs");
-  if (!total) throw new Error("quran_ayahs is empty; cannot create an automatic video.");
-  if (strict && (index < 0 || index >= total)) throw new Error(`Quran series complete: no ayah at ordinal ${index}.`);
-  if (!strict) {
-    const covered = await getCoverageQuranRow();
-    if (covered) return covered;
-  }
-  for (let attempt = 0; attempt < Math.min(total, 40); attempt += 1) {
-    const offset = strict ? index : (index + attempt * 97) % total;
-    const rows = await supabaseServerAdminRequest<QuranRow[]>(
-      `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&order=surah_id.asc,ayah_number.asc&offset=${offset}&limit=1`,
-    );
-    const row = rows?.[0];
-    if (row && (row.text_uthmani || row.text_ar).length <= 300) return row;
-  }
-  throw new Error("No short Quran ayah is available for an automated social video.");
-}
 
 function resolveSeriesDayIndex(now: Date, fallback: number): number {
   const start = process.env.QURAN_SERIES_START_DATE?.trim();
@@ -1224,6 +1156,65 @@ async function getSurahName(surahId: number) {
     `/rest/v1/quran_surahs?id=eq.${surahId}&select=name_ar&limit=1`,
   );
   return rows?.[0]?.name_ar || `السورة ${surahId}`;
+}
+
+/**
+ * The next bundled surah with no film yet, or null when the set is fully filmed.
+ *
+ * The quran category used to walk the whole mushaf by coverage and then, once every ayah
+ * had a film, fall through to an ordinal walk that cycled forever. That walk cannot survive
+ * the swap to the bundled recitation: only twelve surahs have audio now, so the ceiling is
+ * twelve films and it is deliberate. Returning null is the honest end of the category
+ * rather than a repeat of it, and the caller skips the quran slot without failing the run.
+ */
+async function nextBundledQuranSurah(): Promise<number | null> {
+  const FILM_PAGE = 2000;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ content?: { sourceId?: unknown } | null }>>(
+      `/rest/v1/video_generation_requests?category=eq.quran&select=content&limit=${FILM_PAGE}`,
+    );
+    if ((rows ?? []).length >= FILM_PAGE) {
+      console.warn("[video-worker] quran film inventory hit its page limit; not guessing which bundled surahs are unfilmed.");
+      return null;
+    }
+    const filmed = new Set<string>();
+    for (const row of rows ?? []) {
+      const sourceId = row.content?.sourceId;
+      if (typeof sourceId === "string" && sourceId.startsWith("quran:")) filmed.add(sourceId);
+    }
+    for (const surahId of BUNDLED_QURAN_SURAH_IDS) {
+      if (!filmed.has(`quran:${surahId}:1`)) return surahId;
+    }
+    return null;
+  } catch (error) {
+    console.warn("[video-worker] bundled quran inventory unavailable:", error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
+/** The name, ayah count and card text for one bundled surah. */
+async function bundledQuranSurahContent(
+  surahId: number,
+): Promise<{ surahName: string; ayahCount: number; cardText: string } | null> {
+  if (!bundledQuranAudioUrl(surahId)) return null;
+  const surahName = await getSurahName(surahId);
+  const rows = await supabaseServerAdminRequest<QuranRow[]>(
+    `/rest/v1/quran_ayahs?select=surah_id,ayah_number,text_ar,text_uthmani&surah_id=eq.${surahId}&order=ayah_number.asc&limit=300`,
+  );
+  const texts = (rows ?? [])
+    .map((row) => (row.text_uthmani || row.text_ar || "").replace(/\s+/gu, " ").trim())
+    .filter(Boolean);
+  const ayahCount = texts.length || bundledQuranAyahCount(surahId) || 0;
+  return {
+    surahName,
+    ayahCount,
+    cardText: bundledQuranCardText({ surahNameAr: surahName, surahId, ayahCount, surahTextAr: texts.join(" ") }),
+  };
+}
+
+/** True when a row's audio is the bundled CC0 recitation rather than a per-ayah CDN file. */
+function isBundledQuranAudio(content: Record<string, unknown>): boolean {
+  return content.audioSource === "bundled_quran_recitation" || bundledQuranSurahIdFromAudioUrl(content.audioUrl) !== null;
 }
 
 async function getHadithRow(index: number): Promise<HadithRow> {
@@ -1701,22 +1692,6 @@ export const ALL_TYPE_VIDEO_MODES = process.env.DAILY_VIDEO_PROGRAM === "quran-a
   ? [0, 3, 0, 3] as const
   : [0, 1, 2, 3, 4, 5] as const;
 
-/**
- * The most recent Quran request's reciter, so the rotation continues where the
- * last video left off instead of restarting at the same voice every batch.
- */
-async function lastQuranReciterCode(): Promise<string | null> {
-  try {
-    const rows = await supabaseServerAdminRequest<Array<{ content: Record<string, unknown> | null }>>(
-      "/rest/v1/video_generation_requests?category=eq.quran&select=content&order=created_at.desc&limit=1",
-    );
-    const code = rows?.[0]?.content?.reciterCode;
-    return typeof code === "string" && code.trim() ? code.trim() : null;
-  } catch (error) {
-    console.warn("[template-video] Could not read the last Quran reciter; starting the rotation at the top.", error instanceof Error ? error.message : String(error));
-    return null;
-  }
-}
 
 function cairoDateKeyFor(value: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -1837,37 +1812,43 @@ export async function seedAutomatedVideoRequests(
         ? `friday-quran:${cairoDateKeyFor(now)}`
         : seriesProgramEnabled ? `quran-khatmah:${day}:${quranOrdinal}` : `quran:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const row = fridayProgramEnabled ? await getFridayQuranRow() : await getQuranRow(quranOrdinal, seriesProgram);
-      const surahName = await getSurahName(row.surah_id);
-      const sourceUrl = `https://quran.com/${row.surah_id}/${row.ayah_number}`;
-      // Every Quran video takes the next reciter in the verified rotation, so a
-      // batch uses different voices and the choice is recorded on the request.
-      // A pinned reciter in the saved defaults replaces the rotation; otherwise every
-      // Quran video takes the next reciter in the verified list.
-      const pinnedReciterCode = videoAudioDefaultReciterCode(videoAudioDefaults());
-      const reciter = pinnedReciterCode
-        ? resolveQuranVideoReciter(pinnedReciterCode)
-        : pickNextQuranReciter(await lastQuranReciterCode());
+      // The quran category films one whole short surah from the bundled CC0 recitation.
+      // See features/videos/services/bundled-quran-audio.ts: the recording is chapter-level,
+      // no ayah timings exist for it, and the card names the surah it plays.
+      const requestedSurahId = fridayProgramEnabled
+        ? (await getFridayQuranRow()).surah_id
+        : await nextBundledQuranSurah();
+      const surahContent = requestedSurahId === null ? null : await bundledQuranSurahContent(requestedSurahId);
+      if (!surahContent || requestedSurahId === null) {
+        console.log("[video-worker] no bundled surah is unfilmed; skipping the quran slot rather than publishing a repeat.");
+        continue;
+      }
+      const surahId = requestedSurahId;
+      const reciter = resolveQuranVideoReciter(BUNDLED_QURAN_RECITER.code);
+      const sourceUrl = `https://quran.com/${surahId}`;
+      const bundledAudioUrl = bundledQuranAudioUrl(surahId);
       payload = {
-        title: fridayProgramEnabled ? `آية الجمعة — سورة ${surahName} — الآية ${row.ayah_number}` : buildQuranVideoTitle({ surahName, surahId: row.surah_id, ayahNumber: row.ayah_number, ayahText: row.text_uthmani || row.text_ar }),
-        description: fridayProgramEnabled ? "آية مرتبطة بيوم الجمعة من سورة الجمعة، مع مصدر قرآني مباشر." : `فيديو آلي يعرض آية موثقة من ${surahName} مع تصميم ذِكر ومصدر مباشر.`,
+        title: `سورة ${surahContent.surahName} — الآيات ١-${surahContent.ayahCount}`,
+        description: `تلاوة كاملة لسورة ${surahContent.surahName} من مصحف ذِكر، بصوت ${BUNDLED_QURAN_RECITER.nameAr}.`,
         category: "quran",
         content: {
           renderer: "template",
           type: "quran",
           sourceType: "quran",
-          sourceId: `quran:${row.surah_id}:${row.ayah_number}`,
+          sourceId: `quran:${surahId}:1`,
           sourceUrl,
-          sourceLabel: `القرآن الكريم — سورة ${surahName}، الآية ${row.ayah_number} — ${quranReciterAttribution(reciter)}`,
+          sourceLabel: `القرآن الكريم — سورة ${surahContent.surahName} كاملة — ${quranReciterAttribution(reciter)} (${BUNDLED_QURAN_RECITER.licence})`,
           reciterCode: reciter.code,
           reciterNameAr: reciter.nameAr,
           reciterNameEn: reciter.nameEn,
-          reciterSource: reciter.source,
-          surahId: row.surah_id,
-          ayahNumber: row.ayah_number,
-          textAr: row.text_uthmani || row.text_ar,
-          audioUrl: null,
-          publicPath: `/quran/${row.surah_id}/${row.ayah_number}`,
+          reciterSource: writableQuranReciterSource(reciter),
+          reciterLicence: BUNDLED_QURAN_RECITER.licence,
+          reciterLicenceUrl: BUNDLED_QURAN_RECITER.licenceUrl,
+          surahId,
+          ayahNumber: 1,
+          textAr: surahContent.cardText,
+          audioUrl: bundledAudioUrl,
+          publicPath: `/quran/${surahId}`,
           automationKey: key,
           aiMode: "source_locked",
           aiProviderHint,
@@ -2320,7 +2301,6 @@ async function contentAudioUrl(request: GeneratedRequest): Promise<string> {
     audioSource: request.content?.audioSource,
     audioMediaAssetId: request.content?.audioMediaAssetId,
     cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME?.trim(),
-    quranAudioBaseUrl: QURAN_AYAH_AUDIO_BASE_URL,
     surahId: request.content?.surahId,
     ayahNumber: request.content?.ayahNumber,
   });
@@ -2500,20 +2480,13 @@ async function getVerifiedQuranAyahAudioUrl(
   reciterCode: unknown,
   signal?: AbortSignal,
 ) {
-  // The reciter is explicit: a Quran video never falls back to synthetic speech.
-  const url = quranAyahAudioUrl(resolveQuranVideoReciter(reciterCode), surahId, ayahNumber);
-  try {
-    const response = await fetch(url, {
-      method: "GET",
-      headers: { Range: "bytes=0-1023", Accept: "audio/mpeg" },
-      redirect: "error",
-      signal: videoOperationSignal(signal, 15_000),
-    });
-    if (response.ok || response.status === 206) return url;
-  } catch {
-    throwIfVideoLeaseAborted(signal);
-  }
-  return null;
+  // The bundled CC0 set is chapter-level, so the audio identity is the surah, not the ayah.
+  // Nothing here reaches the network and there is no CDN fallback: a surah with no bundled
+  // file returns null and the caller refuses the request.
+  void ayahNumber;
+  void reciterCode;
+  void signal;
+  return bundledQuranAudioUrl(surahId);
 }
 
 async function assertPlayableOutput(outputPath: string, expectedWidth: number, expectedHeight: number, maxDurationSeconds: number = MAX_AUTO_VIDEO_SECONDS, signal?: AbortSignal): Promise<number> {
@@ -2828,11 +2801,11 @@ const assPath = temp + "/captions.ass";
         request.content = {
           ...request.content,
           audioUrl: verifiedAyahAudio,
-          audioSource: "quran-ayah-cdn",
+          audioSource: "bundled_quran_recitation",
           reciterCode: reciter.code,
           reciterNameAr: reciter.nameAr,
           reciterNameEn: reciter.nameEn,
-          reciterSource: reciter.source,
+          reciterSource: writableQuranReciterSource(reciter),
           reciterAudit: quranReciterAuditTrail(reciter),
           sourceLabel: existingLabel.includes(attribution) || !existingLabel
             ? existingLabel || attribution
@@ -3027,7 +3000,18 @@ const assPath = temp + "/captions.ass";
     }
     throwIfVideoLeaseAborted(signal);
     let audioKind = contentAudioKind(request, audioUrl);
-    if (audioUrl) {
+    const bundledAudioSurahId = bundledQuranSurahIdFromAudioUrl(audioUrl);
+    const bundledAudioPath = bundledAudioSurahId === null ? null : bundledQuranLocalPath(bundledAudioSurahId);
+    if (audioUrl && bundledAudioPath) {
+      // Read from the checkout, never over the network: the site's bot filter would refuse
+      // the worker's own request and fail every render.
+      const bundledBytes = await readFile(bundledAudioPath);
+      if (!bundledBytes.byteLength) throw new Error("The bundled recitation file is empty: " + bundledAudioPath);
+      if (bundledBytes.byteLength > MAX_VIDEO_AUDIO_BYTES) {
+        throw new Error("The bundled recitation exceeds the 15 MiB narration limit: " + bundledAudioPath);
+      }
+      await writeFile(audioPath, bundledBytes);
+    } else if (audioUrl) {
       const response = await fetch(audioUrl, { headers: { Accept: "audio/*" }, redirect: "error", signal: videoOperationSignal(signal, 60_000) });
       if (!response.ok) throw new Error("Audio download failed (HTTP " + response.status + ").");
       const declaredAudioBytes = Number(response.headers.get("content-length") ?? 0);
@@ -3785,7 +3769,9 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
     visualDisclosure,
     tags[request.category] ?? tags.other,
     request.category === "quran"
-      ? quranFoundationCreditLine(
+      ? (isBundledQuranAudio(content)
+          ? bundledQuranCaptionCredit()
+          : quranFoundationCreditLine(
           // The reciter the audio actually names, when the row recorded it. A row that did not
           // record it has the pipeline's CDN reciter on the recording by construction, because
           // the resolver only accepts a URL canonical for that base - so the credit comes from
@@ -3800,7 +3786,7 @@ function buildAutomatedSocialCaption(request: GeneratedRequest, publicUrl: strin
                   typeof request.content.audioUrl === "string" ? request.content.audioUrl : null,
                 ) ?? quranPipelineAudioReciter()?.code ?? null,
           ) ?? quranPipelineReciterNameAr(),
-        )
+        ))
       : "",
     sourceDisclosureLine,
     linkLine,
@@ -3999,6 +3985,10 @@ async function registerGeneratedVideoOnSite(
       ? request.content.reciterAudioCode
       : typeof request.content.reciterCode === "string" ? request.content.reciterCode : null,
     audioUrl: typeof request.content.audioUrl === "string" ? request.content.audioUrl : null,
+    // The credit on the public page is read from here. A page that says who recited, and
+    // under which licence, cannot drift from the audio the film was built with.
+    reciterNameAr: typeof request.content.reciterNameAr === "string" ? request.content.reciterNameAr : null,
+    reciterLicence: typeof request.content.reciterLicence === "string" ? request.content.reciterLicence : null,
     publicPath: (isKidsVideo ? "/kids/videos/" : "/videos/") + slug,
     generatedAt: now,
     renderer: "template",

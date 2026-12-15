@@ -1,6 +1,10 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
-import { quranPipelineAudioBaseUrl } from "@/features/videos/services/quran-reciter";
-import { quranVideoReciterLabel } from "@/features/videos/services/quran-reciter";
+import {
+  BUNDLED_QURAN_RECITER,
+  bundledQuranAudioUrl,
+  bundledQuranAyahCount,
+  bundledQuranCardText,
+} from "@/features/videos/services/bundled-quran-audio";
 import { getServerEnv } from "@/lib/env";
 import { PRIMARY_STORY_SOURCES } from "@/features/stories/data/fallback";
 
@@ -37,19 +41,6 @@ type QuranRow = {
   text_uthmani: string | null;
 };
 
-type QuranReciterRow = {
-  id: string;
-  code: string | null;
-  name_ar: string | null;
-  base_url_template: string | null;
-};
-
-type QuranAudioRow = {
-  audio_url: string | null;
-  source_url: string | null;
-  storage_status: string | null;
-};
-
 type HadithRow = {
   id: string;
   hadith_number: string | null;
@@ -81,13 +72,6 @@ type StoryRow = {
 const QURAN_BASE = "https://quran.com";
 const HADITH_BASE = "https://sunnah.com";
 const SITE_BASE = getServerEnv().NEXT_PUBLIC_SITE_URL;
-const QURAN_VIDEO_RECITER_CODE = process.env.QURAN_VIDEO_RECITER_CODE?.trim() || "alafasy";
-
-const QURAN_AYAH_AUDIO_RECITER_CODE = process.env.QURAN_AYAH_AUDIO_RECITER_CODE?.trim() || "alafasy";
-// The base and the reciter the credit names come from one place: the verified catalogue.
-// See quranPipelineAudioBaseUrl() in features/videos/services/quran-reciter.ts.
-const QURAN_AYAH_AUDIO_BASE_URL = quranPipelineAudioBaseUrl();
-
 function clean(value: string | null | undefined) {
   return value?.replace(/\s+/g, " ").trim() ?? "";
 }
@@ -111,43 +95,42 @@ async function quranSource(
   const text = row?.text_uthmani || row?.text_ar;
   if (!row || !clean(text)) return null;
 
-  const [nameRows, reciterRows] = await Promise.all([
-    supabaseServerAdminRequest<Array<{ name_ar: string }>>(
-      `/rest/v1/quran_surahs?id=eq.${surahId}&select=name_ar&limit=1`
-    ),
-    supabaseServerAdminRequest<QuranReciterRow[]>(
-      `/rest/v1/quran_reciters?code=eq.${encodeURIComponent(QURAN_VIDEO_RECITER_CODE)}&select=id,code,name_ar,base_url_template&limit=1`
-    ),
-  ]);
-  const surahName = nameRows?.[0]?.name_ar || `السورة ${surahId}`;
-  if (QURAN_VIDEO_RECITER_CODE !== QURAN_AYAH_AUDIO_RECITER_CODE) {
-    throw new Error(
-      "Quran video reciter mismatch: quran_audio catalogue reciter and per-ayah audio CDN reciter must match.",
-    );
-  }
-  const reciter = reciterRows?.[0] ?? null;
-  if (!reciter?.id) return null;
-
-  const audioRows = await supabaseServerAdminRequest<QuranAudioRow[]>(
-    `/rest/v1/quran_audio?surah_id=eq.${surahId}&reciter_id=eq.${encodeURIComponent(reciter.id)}&select=audio_url,source_url,storage_status&limit=1`
+  const nameRows = await supabaseServerAdminRequest<Array<{ name_ar: string }>>(
+    `/rest/v1/quran_surahs?id=eq.${surahId}&select=name_ar&limit=1`
   );
-  const audioRow = audioRows?.[0] ?? null;
-  const hasCanonicalAudio =
-    (typeof audioRow?.audio_url === "string" && /^https?:\/\//i.test(audioRow.audio_url) && !audioRow.audio_url.includes(".supabase.co/storage/v1/object/")) ||
-    audioRow?.storage_status === "ready";
-  if (!hasCanonicalAudio) return null;
+  const surahName = nameRows?.[0]?.name_ar || `السورة ${surahId}`;
 
-  const exactAyahAudioUrl =
-    `${QURAN_AYAH_AUDIO_BASE_URL.replace(/\/$/, "")}/${String(surahId).padStart(3, "0")}${String(ayahNumber).padStart(3, "0")}.mp3`;
+  // The quran category recites a whole short surah from the bundled CC0 set. That recording
+  // is chapter-level and no ayah timings exist for it, so a film shows the surah it plays
+  // rather than a verse cut out of it. There is no CDN fallback: a surah that is not
+  // bundled has no audio, and the caller refuses the request instead of reaching for a
+  // source the rights record rejects.
+  const bundledAudioUrl = bundledQuranAudioUrl(surahId);
+  if (!bundledAudioUrl) return null;
+
+  const surahRows = await supabaseServerAdminRequest<QuranRow[]>(
+    `/rest/v1/quran_ayahs?surah_id=eq.${surahId}&select=surah_id,ayah_number,text_ar,text_uthmani&order=ayah_number.asc&limit=300`
+  );
+  const surahTexts = (surahRows ?? [])
+    .map((entry) => clean(entry.text_uthmani || entry.text_ar))
+    .filter(Boolean);
+  const ayahCount = surahTexts.length || bundledQuranAyahCount(surahId) || ayahNumber;
 
   return {
-    id: `quran:${surahId}:${ayahNumber}`,
+    id: `quran:${surahId}:1`,
     category: "quran",
-    title: `آية من سورة ${surahName}`,
-    text,
-    sourceLabel: `القرآن الكريم — سورة ${surahName}، الآية ${ayahNumber} — ${quranVideoReciterLabel({ configuredCode: QURAN_VIDEO_RECITER_CODE, databaseName: reciter.name_ar, databaseCode: reciter.code })}`,
-    sourceUrl: `${QURAN_BASE}/${surahId}/${ayahNumber}`,
-    audioUrl: exactAyahAudioUrl,
+    title: `سورة ${surahName}`,
+    text: bundledQuranCardText({
+      surahNameAr: surahName,
+      surahId,
+      ayahCount,
+      surahTextAr: surahTexts.join(" "),
+    }),
+    sourceLabel:
+      `القرآن الكريم — سورة ${surahName} كاملة — تلاوة ${BUNDLED_QURAN_RECITER.nameAr} ` +
+      `(${BUNDLED_QURAN_RECITER.licence})`,
+    sourceUrl: `${QURAN_BASE}/${surahId}`,
+    audioUrl: bundledAudioUrl,
   };
 }
 async function hadithSource(
