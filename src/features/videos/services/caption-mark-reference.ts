@@ -33,6 +33,19 @@ import type { MarkLayout } from "./caption-mark-attachment";
 export type CaptionMarkReference = {
   /** The text this layout was read from. The probe draws exactly this text to compare against it. */
   text: string;
+  /**
+   * The size the reference frame was drawn at, in the preset's units.
+   *
+   * The probe must draw at this size, not at the composition's. Mark attachment is a shaping
+   * property: HarfBuzz seats a mark on its letter and libass scales the result, so a face that
+   * attaches at 64 attaches at 48. What does not survive the change is the measurement - mark
+   * centroids quantise to whole pixels, and a band height of 26px at 64 is 20px at 48, so the
+   * same physical offset reads as a bigger share of the band. Measured on 2026-12-15: the 30:17
+   * reference against its own frame at 64 reports 0 of 28 marks moved; the same face and weight
+   * at the adhkar preset's 58 reports 5 of 28 at worst 0.169, which is quantisation, not
+   * detachment. Comparing across sizes is how a correct render gets refused.
+   */
+  size: number;
   /** The fixture the coordinates came from, and the renderer that produced it. */
   source: string;
   layout: MarkLayout;
@@ -42,6 +55,7 @@ export type CaptionMarkReference = {
 const VERSE_108_1: CaptionMarkReference = {
   text: "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ",
   source: "naskh-bold-attached.png",
+  size: 64,
   layout: {
     letters: { x0: 414, x1: 655, y0: 972, y1: 1003 },
     marks: [
@@ -78,6 +92,7 @@ const VERSE_108_1: CaptionMarkReference = {
 const VERSE_30_17: CaptionMarkReference = {
   text: "فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ",
   source: "naskh-bold-3017-attached.png",
+  size: 64,
   layout: {
     letters: { x0: 368, x1: 700, y0: 972, y1: 1006 },
     marks: [
@@ -134,6 +149,7 @@ export const QURAN_CAPTION_MARK_REFERENCES: CaptionMarkReference[] = [VERSE_108_
 const VERSE_108_1_REGULAR: CaptionMarkReference = {
   text: "إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ",
   source: "naskh-regular-attached.png",
+  size: 64,
   layout: {
     letters: { x0: 440, x1: 625, y0: 980, y1: 1006 },
     marks: [
@@ -169,6 +185,7 @@ const VERSE_108_1_REGULAR: CaptionMarkReference = {
 const VERSE_30_17_REGULAR: CaptionMarkReference = {
   text: "فَسُبْحَانَ اللَّهِ حِينَ تَمْسُونَ",
   source: "naskh-regular-3017-attached.png",
+  size: 64,
   layout: {
     letters: { x0: 418, x1: 671, y0: 981, y1: 1008 },
     marks: [

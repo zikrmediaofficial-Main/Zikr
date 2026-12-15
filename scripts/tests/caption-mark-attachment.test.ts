@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PNG } from "pngjs";
 import {
@@ -185,4 +186,21 @@ const counts = DETACHED.map(([name, image, reference]) => {
   const report = compareMarkLayout(image, reference)!;
   return name + " " + report.moved + "/" + reference.marks.length;
 });
+
+// The probe must draw at the size the reference was read at, not at the composition's size.
+// Mark attachment does not change with size; the measurement does - 5 of 28 marks read as moved
+// for adhkar's 58 against a 64 reference, which is quantisation being reported as detachment.
+for (const reference of [...QURAN_CAPTION_MARK_REFERENCES, ...NASKH_REGULAR_CAPTION_MARK_REFERENCES]) {
+  assert.equal(reference.size, 64, "every reference records the size its frame was drawn at");
+}
+const jobSource = readFileSync(new URL("../jobs/template-video-automation.ts", import.meta.url), "utf8");
+assert.ok(
+  jobSource.includes("size: reference.size,"),
+  "the mark probe must draw at the reference's own size",
+);
+assert.ok(
+  !/buildCanonicalMarkProbeAss\(\{[\s\S]{0,200}size: composition\.bodyFontSize/.test(jobSource),
+  "the mark probe must not draw at the composition's size",
+);
+
 console.log("caption-mark-attachment: ok — refused " + counts.join(", ") + "; both attached frames pass with 0 moved");
