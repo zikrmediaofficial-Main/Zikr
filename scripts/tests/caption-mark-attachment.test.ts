@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PNG } from "pngjs";
 import {
