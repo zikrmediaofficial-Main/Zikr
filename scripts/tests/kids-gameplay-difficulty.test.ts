@@ -163,8 +163,19 @@ assert.match(
 );
 assert.match(
   letterLabSource,
-  /pool\.size < choiceCount\[difficulty\]/,
+  /getLetterLabChoices\(levelIndex, choiceCount\[difficulty\]\)/,
   "Letter Lab runtime must use the selected difficulty to build its choices",
+);
+const letterLabCatalog = JSON.parse(
+  readFileSync("src/lib/games/level-catalog.data.json", "utf8"),
+);
+const letterLabLevels = letterLabCatalog.games.find(
+  (game: { game: string }) => game.game === "letter-lab",
+).levels;
+assert.deepEqual(
+  [...new Set(letterLabLevels.map((level: { distractors: string[] }) => level.distractors.length))],
+  [4],
+  "every Letter Lab level must carry four distractors, or the 3/4/5 difficulty counts stop being reachable",
 );
 
 console.log("Kids gameplay difficulty contract passed for all 13 games, including Mosque Adventure and Letter Lab.");
