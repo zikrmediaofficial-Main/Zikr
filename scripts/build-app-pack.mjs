@@ -263,6 +263,71 @@ bytes.articles = write(
   })),
 );
 
+// --- Search ---------------------------------------------------------------
+// One index for the whole pack, built here rather than assembled on the phone:
+// a search must not parse 14MB before it can answer a word. Text is stored
+// normalized (no diacritics, alef and ya folded, hamza dropped) exactly as
+// src/lib/search/arabic-normalization.ts does it, because that is the form the
+// web matches on and the two must find the same rows.
+const ARABIC_DIACRITICS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/gu;
+const normalizeSearch = (value) =>
+  String(value || "")
+    .toLocaleLowerCase("ar")
+    .normalize("NFKC")
+    .replace(ARABIC_DIACRITICS, "")
+    .replace(/[أإآٱ]/gu, "ا")
+    .replace(/[ىئ]/gu, "ي")
+    .replace(/ؤ/gu, "و")
+    .replace(/ء/gu, "")
+    .replace(/[ـ\s]+/gu, " ")
+    .trim();
+
+const searchRows = [];
+const addRow = (type, key, title, text) => {
+  const body = normalizeSearch(text);
+  if (!body) return;
+  searchRows.push([type, String(key), String(title || ""), body]);
+};
+
+for (const surah of surahs) {
+  addRow("surah", surah.id, val(surah.name_ar), `${val(surah.name_ar)} ${val(surah.name_en)}`);
+}
+for (const ayah of ayahs) {
+  addRow("ayah", `${ayah.surah_id}:${ayah.ayah_number}`, "", val(ayah.text_uthmani) || val(ayah.text_ar));
+}
+const bookSlugById = new Map(hadithBooks.map((b) => [b.id, val(b.slug)]));
+for (const row of hadith) {
+  addRow("hadith", `${bookSlugById.get(row.book_id) || ""}:${row.hadith_number}`, "", val(row.text_ar));
+}
+for (const row of duas) {
+  addRow("dua", row.id, val(row.title_ar), `${val(row.title_ar)} ${val(row.text_ar)} ${val(row.occasion_ar)}`);
+}
+for (const row of articles) {
+  addRow("article", val(row.slug), val(row.title), `${val(row.title)} ${val(row.summary)} ${val(row.content)}`);
+}
+for (const row of prophetRows) {
+  addRow("prophet", val(row.slug), val(row.name_ar), `${val(row.name_ar)} ${val(row.bio_ar)}`);
+}
+for (const row of read("companions.json")) {
+  addRow("companion", val(row.slug), val(row.name_ar), `${val(row.name_ar)} ${val(row.bio_ar) || val(row.summary_ar) || val(row.description_ar)}`);
+}
+for (const row of read("scholars.json")) {
+  addRow("scholar", val(row.slug), val(row.name_ar), `${val(row.name_ar)} ${val(row.bio_ar) || val(row.summary_ar) || val(row.description_ar)}`);
+}
+for (const row of read("stories.json")) {
+  addRow("story", val(row.slug), val(row.title), `${val(row.title)} ${val(row.summary) || val(row.content)}`);
+}
+for (const row of battleRows) {
+  addRow("battle", val(row.slug), val(row.name_ar), `${val(row.name_ar)} ${val(row.description_ar)}`);
+}
+for (const row of conquestRows) {
+  addRow("conquest", val(row.slug), val(row.name_ar), `${val(row.name_ar)} ${val(row.description_ar)}`);
+}
+for (const row of read("kids.json")) {
+  addRow("kids", val(row.slug), val(row.title_ar), `${val(row.title_ar)} ${val(row.content_ar)}`);
+}
+bytes.search = write("search-index.json", searchRows);
+
 // --- The printed page ----------------------------------------------------
 // Source: content/mushaf/bundle.json (the same 604 pages the web renders) and
 // content/quran-page-lines.json (the fifteen printed line lengths, built from
