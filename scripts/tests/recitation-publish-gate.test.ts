@@ -20,14 +20,17 @@ assert.deepEqual(
   fileIds,
   "the publish gate must read the same approved list the builder gate reads",
 );
-assert.equal(
-  fileIds.length,
-  0,
-  "the approved list is empty until the owner chooses a source; if that changed, the publish gate now allows those ids",
+assert.ok(
+  fileIds.includes("aqib-azeez-cc0"),
+  "the approved list carries the source the rights record names, with that exact id",
 );
 
-// A film that names an approved source may publish. Nothing is approved yet, so the proof is that
-// an arbitrary id is refused while the shape itself is accepted.
+// A film that names an approved source may publish, and one that names anything else may not.
+assert.deepEqual(
+  inspectRecitationSource({ contentType: "clay_video", content: { recitationSourceId: "aqib-azeez-cc0" } }),
+  { ok: true },
+  "a film on an approved source passes",
+);
 assert.deepEqual(
   inspectRecitationSource({ contentType: "clay_video", content: { recitationSourceId: "not-approved" } }),
   {
