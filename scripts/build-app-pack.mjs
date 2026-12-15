@@ -271,20 +271,30 @@ bytes.articles = write(
 const kidsGames = read("kids_games.json");
 const kidsLevels = read("kids_game_levels.json");
 const kidsByGame = new Map();
+// The catalogue's 1,170 level rows are 30 level titles per game, each stored three
+// times (easy, normal, hard): one distinct objective per game, and every level of
+// that game repeats it. Counting rows would advertise ninety levels where thirty
+// exist, so the pack keeps one entry per level number and lists the difficulties it
+// was stored under. See the slice report for the census.
 for (const row of kidsLevels) {
-  if (!kidsByGame.has(row.game_id)) kidsByGame.set(row.game_id, []);
-  kidsByGame.get(row.game_id).push({
-    levelNo: Number(row.level_no) || 0,
-    titleAr: val(row.title_ar),
-    titleEn: val(row.title_en),
-    objectiveAr: val(row.objective_ar),
-    objectiveEn: val(row.objective_en),
-    mechanic: val(row.mechanic),
-    difficulty: val(row.difficulty),
-    xp: Number(row.reward_xp) || 0,
-  });
+  if (!kidsByGame.has(row.game_id)) kidsByGame.set(row.game_id, new Map());
+  const map = kidsByGame.get(row.game_id);
+  const levelNo = Number(row.level_no) || 0;
+  if (!map.has(levelNo)) {
+    map.set(levelNo, {
+      levelNo,
+      titleAr: val(row.title_ar),
+      titleEn: val(row.title_en),
+      objectiveAr: val(row.objective_ar),
+      objectiveEn: val(row.objective_en),
+      mechanic: val(row.mechanic),
+      difficulties: [],
+      xp: Number(row.reward_xp) || 0,
+    });
+  }
+  map.get(levelNo).difficulties.push(val(row.difficulty));
 }
-for (const list of kidsByGame.values()) list.sort((a, b) => a.levelNo - b.levelNo);
+for (const [id, map] of kidsByGame) kidsByGame.set(id, [...map.values()].sort((a, b) => a.levelNo - b.levelNo));
 bytes["kids-games"] = write(
   "kids/games.json",
   kidsGames
@@ -303,6 +313,7 @@ bytes["kids-games"] = write(
       difficulty: val(row.difficulty),
       objectives: Array.isArray(row.learning_objectives) ? row.learning_objectives.map(val) : [],
       levels: (kidsByGame.get(row.id) || []).length,
+      difficulties: [...new Set((kidsByGame.get(row.id) || []).flatMap((level) => level.difficulties))],
     })),
 );
 bytes["kids-levels"] = write(

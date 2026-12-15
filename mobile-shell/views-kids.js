@@ -9,8 +9,14 @@
 
 import { store, t, isAr, num, pick, load, el, escape, chev, backIcon } from "./core.js";
 
-// Built in this shell and finished. Everything else is catalogued, not offered.
-const PLAYABLE = new Set(["zikr-memory"]);
+// Built in this shell and finished. Everything else is catalogued, not offered:
+// the others need Phaser or React, and rebuilding one of those badly is worse than
+// saying «قريبًا».
+const PLAYABLE = new Map([
+  ["zikr-memory", "memory"],
+  ["zikr-quiz", "quiz"],
+  ["verse-puzzle", "puzzle"],
+]);
 
 function backHeader(title, sub, extra = "") {
   return `<div class="reader-head">
@@ -56,7 +62,7 @@ export async function kidsScreen(nav) {
     const button = event.target.closest("[data-game]");
     if (!button) return;
     const game = games.find((item) => item.slug === button.dataset.game);
-    if (PLAYABLE.has(game.slug)) nav.push("memory", { slug: game.slug });
+    if (PLAYABLE.has(game.slug)) nav.push(PLAYABLE.get(game.slug), { slug: game.slug });
     else nav.push("game-about", { slug: game.slug });
   });
   node.querySelector("[data-back]").addEventListener("click", () => nav.back());
@@ -100,12 +106,6 @@ export async function gameAboutScreen(nav, params) {
 
 // ------------------------------------------------------------ the memory game
 
-const BOARD_SIZES = [
-  { pairs: 4, labelAr: "٤ أزواج", labelEn: "4 pairs" },
-  { pairs: 6, labelAr: "٦ أزواج", labelEn: "6 pairs" },
-  { pairs: 8, labelAr: "٨ أزواج", labelEn: "8 pairs" },
-];
-
 const shuffle = (list) => {
   const out = list.slice();
   for (let i = out.length - 1; i > 0; i -= 1) {
@@ -135,7 +135,17 @@ export async function memoryScreen(nav, params) {
     return true;
   });
 
-  let size = Number(store.get("memorySize", 4)) || 4;
+  // The game's progression is three boards, not the catalogue's thirty levels,
+  // because nine usable pairs cannot fill thirty boards without repeating one. The
+  // three are the three difficulties the site stores for this game, and each board
+  // is as large as the pool allows: four pairs, six, then eight.
+  const BOARD_LADDER = [
+    { difficulty: "easy", pairs: 4 },
+    { difficulty: "normal", pairs: 6 },
+    { difficulty: "hard", pairs: 8 },
+  ].filter((board) => board.pairs <= pairs.length);
+  let levelIndex = Math.min(Number(store.get("memoryLevel", 0)) || 0, Math.max(0, BOARD_LADDER.length - 1));
+  let size = BOARD_LADDER[levelIndex]?.pairs || 4;
   let cards = [];
   let first = null;
   let second = null;
@@ -173,24 +183,23 @@ export async function memoryScreen(nav, params) {
     moves = 0;
     matched = 0;
     won = false;
-    store.write({ memorySize: size });
     draw();
   };
 
   const drawStatus = () => {
     const best = store.get("memoryBest", {})[String(size)] || null;
-    status.textContent = `${t("moves")} ${num(moves)} · ${t("pairs")} ${num(matched)}/${num(cards.length / 2)}${
-      best ? ` · ${t("best")} ${num(best)}` : ""
-    }`;
+    const board = BOARD_LADDER[levelIndex];
+    status.textContent = `${t("board")} ${num(levelIndex + 1)}/${num(BOARD_LADDER.length)} · ${t("moves")} ${num(moves)} · ${t("pairs")} ${num(
+      matched,
+    )}/${num(cards.length / 2)}${best ? ` · ${t("best")} ${num(best)}` : ""}`;
   };
 
   const draw = () => {
     head.innerHTML = backHeader(pick(game, "titleAr", "titleEn"), t("kids"), `<button class="icon-btn" data-restart aria-label="${t("restart")}">↻</button>`);
     head.querySelector("[data-back]").addEventListener("click", () => nav.back());
     head.querySelector("[data-restart]").addEventListener("click", deal);
-    sizes.innerHTML = BOARD_SIZES.map(
-      (option) => `<button class="chip" data-size="${option.pairs}" aria-pressed="${option.pairs === size}">${isAr() ? option.labelAr : option.labelEn}</button>`,
-    ).join("");
+    // The level decides the board; the chips only say what it is.
+    sizes.innerHTML = `<span class="chip" aria-pressed="true">${num(size)} ${t("pairs")} · ${escape(BOARD_LADDER[levelIndex].difficulty)}</span>`;
     grid.innerHTML = cards
       .map(
         (card, index) => `<button class="mem-card" data-card="${index}" aria-pressed="false">
@@ -218,12 +227,22 @@ export async function memoryScreen(nav, params) {
       best[String(size)] = moves;
       store.write({ memoryBest: best });
     }
+    const hasNext = levelIndex + 1 < BOARD_LADDER.length;
     win.innerHTML = `<div class="card gold">
       <p class="eyebrow">${t("memoryWon")}</p>
       <p class="lead" style="margin:0">${t("memoryWonBody").replace("{n}", num(moves))}</p>
-      <button class="btn block" style="margin-top:var(--s4)" data-again>${t("restart")}</button>
+      ${hasNext ? `<button class="btn block" style="margin-top:var(--s4)" data-next>${t("nextLevel")}</button>` : ""}
+      <button class="btn ghost block" style="margin-top:var(--s2)" data-again>${t("restart")}</button>
     </div>`;
     win.querySelector("[data-again]").addEventListener("click", deal);
+    const next = win.querySelector("[data-next]");
+    if (next)
+      next.addEventListener("click", () => {
+        levelIndex += 1;
+        size = BOARD_LADDER[levelIndex].pairs;
+        store.write({ memoryLevel: levelIndex });
+        deal();
+      });
     drawStatus();
   };
 
@@ -262,12 +281,199 @@ export async function memoryScreen(nav, params) {
     }, 850);
   });
 
-  sizes.addEventListener("click", (event) => {
-    const chip = event.target.closest("[data-size]");
-    if (!chip || Number(chip.dataset.size) === size) return;
-    size = Number(chip.dataset.size);
-    deal();
-  });
+  deal();
+  return node;
+}
+
+
+// ------------------------------------------------------------------ the quiz
+//
+// The questions are the kids corpus's own (quiz_data on twelve of its rows), not
+// written here: the app serves what the site publishes.
+
+export async function quizScreen(nav, params) {
+  const games = await load("kids/games.json");
+  const game = games.find((item) => item.slug === (params.slug || "zikr-quiz"));
+  const rows = await load("library/kids.json");
+  const pool = [];
+  for (const row of rows) {
+    const questions = row.quiz_data && Array.isArray(row.quiz_data.questions) ? row.quiz_data.questions : [];
+    for (const question of questions) {
+      if (!question || !question.text || !Array.isArray(question.options) || question.options.length < 2) continue;
+      pool.push({ text: question.text, options: question.options, correct: Number(question.correctAnswer) || 0, source: pick(row, "title_ar", "title_en") });
+    }
+  }
+
+  const QUESTIONS = Math.min(8, pool.length);
+  let round = [];
+  let index = 0;
+  let score = 0;
+  let picked = null;
+
+  const node = el(`<section><div id="head"></div><div id="body"></div></section>`);
+  const head = node.querySelector("#head");
+  const body = node.querySelector("#body");
+
+  const start = () => {
+    round = shuffle(pool).slice(0, QUESTIONS).map((question) => {
+      const options = question.options.map((text, position) => ({ text, correct: position === question.correct }));
+      return { ...question, options: shuffle(options) };
+    });
+    index = 0;
+    score = 0;
+    picked = null;
+    draw();
+  };
+
+  const draw = () => {
+    head.innerHTML = backHeader(pick(game, "titleAr", "titleEn"), t("kids"), `<span class="medallion">${num(index + 1)}/${num(round.length)}</span>`);
+    head.querySelector("[data-back]").addEventListener("click", () => nav.back());
+    if (!round.length) {
+      body.innerHTML = `<p class="empty">${t("noResults")}</p>`;
+      return;
+    }
+    if (index >= round.length) {
+      body.innerHTML = `<div class="card gold">
+        <p class="eyebrow">${t("quizDone")}</p>
+        <p class="lead" style="margin:0">${t("quizScore").replace("{n}", num(score)).replace("{m}", num(round.length))}</p>
+        <button class="btn block" style="margin-top:var(--s4)" data-again>${t("restart")}</button>
+      </div>`;
+      body.querySelector("[data-again]").addEventListener("click", start);
+      return;
+    }
+    const question = round[index];
+    body.innerHTML = `<p class="meta">${escape(question.source)}</p>
+      <div class="card"><p class="lead" style="margin:0;font-size:1.25rem">${escape(question.text)}</p></div>
+      <div class="list" id="options">${question.options
+        .map(
+          (option, position) =>
+            `<button class="list-row" data-option="${position}"><span class="num">${num(position + 1)}</span><span class="grow"><span class="title" style="white-space:normal">${escape(option.text)}</span></span></button>`,
+        )
+        .join("")}</div>
+      <div id="feedback"></div>`;
+    body.querySelector("#options").addEventListener("click", (event) => {
+      if (picked !== null) return;
+      const button = event.target.closest("[data-option]");
+      if (!button) return;
+      picked = Number(button.dataset.option);
+      const chosen = question.options[picked];
+      if (chosen.correct) score += 1;
+      body.querySelectorAll("[data-option]").forEach((node2, position) => {
+        const option = question.options[position];
+        node2.classList.toggle("is-right", option.correct);
+        node2.classList.toggle("is-wrong", position === picked && !option.correct);
+      });
+      body.querySelector("#feedback").innerHTML = `<p class="lead" style="margin-top:var(--s3)">${
+        chosen.correct ? t("quizRight") : t("quizWrong")
+      }</p><button class="btn block" style="margin-top:var(--s3)" data-next>${t("nextQuestion")}</button>`;
+      body.querySelector("[data-next]").addEventListener("click", () => {
+        index += 1;
+        picked = null;
+        draw();
+      });
+    });
+  };
+
+  start();
+  return node;
+}
+
+// ----------------------------------------------------------- the verse puzzle
+//
+// Arrange the words of a short verse back into their order. The verses are the
+// pack's own Quran text, and only short ones are used, because a puzzle of forty
+// words on a phone is a chore rather than a game.
+
+const PUZZLE_SURAHS = [1, 103, 108, 110, 112, 113, 114];
+
+export async function puzzleScreen(nav, params) {
+  const games = await load("kids/games.json");
+  const game = games.find((item) => item.slug === (params.slug || "verse-puzzle"));
+  const verses = [];
+  for (const surah of PUZZLE_SURAHS) {
+    const list = await load(`quran/${surah}.json`);
+    for (const ayah of list) {
+      const words = String(ayah.ar || "").split(/\s+/).filter(Boolean);
+      if (words.length >= 3 && words.length <= 7) verses.push({ surah, ayah: ayah.n, words });
+    }
+  }
+
+  let round = 0;
+  let target = null;
+  let pool = [];
+  let placed = [];
+  let solved = false;
+
+  const node = el(`<section><div id="head"></div><div id="body"></div></section>`);
+  const head = node.querySelector("#head");
+  const body = node.querySelector("#body");
+
+  const deal = () => {
+    target = verses[Math.floor(Math.random() * verses.length)];
+    pool = shuffle(target.words.map((text, position) => ({ text, position })));
+    placed = [];
+    solved = false;
+    draw();
+  };
+
+  const draw = () => {
+    head.innerHTML = backHeader(pick(game, "titleAr", "titleEn"), t("kids"), `<span class="medallion">${num(round + 1)}</span>`);
+    head.querySelector("[data-back]").addEventListener("click", () => nav.back());
+    body.innerHTML = `<p class="meta">${t("puzzleHint")}</p>
+      <div class="card plain"><div class="puzzle-line" id="placed">${
+        placed.length
+          ? placed.map((word, i) => `<button class="puzzle-word" data-placed="${i}">${escape(word.text)}</button>`).join("")
+          : `<span class="meta">${t("puzzleEmpty")}</span>`
+      }</div></div>
+      <div class="chips" style="flex-wrap:wrap;gap:var(--s2)" id="pool">${pool
+        .map((word, i) => `<button class="puzzle-word" data-pool="${i}">${escape(word.text)}</button>`)
+        .join("")}</div>
+      <div id="feedback"></div>`;
+
+    body.querySelector("#pool").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-pool]");
+      if (!button || solved) return;
+      const [word] = pool.splice(Number(button.dataset.pool), 1);
+      placed.push(word);
+      check();
+    });
+    body.querySelector("#placed").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-placed]");
+      if (!button || solved) return;
+      const [word] = placed.splice(Number(button.dataset.placed), 1);
+      pool.push(word);
+      draw();
+    });
+    if (solved) {
+      body.querySelector("#feedback").innerHTML = `<div class="card gold">
+        <p class="eyebrow">${t("puzzleDone")}</p>
+        <p class="lead" style="margin:0">${escape(target.words.join(" "))}</p>
+        <p class="meta">${t("ayah")} ${num(target.ayah)} · ${isAr() ? "سورة" : "Surah"} ${num(target.surah)}</p>
+        <button class="btn block" style="margin-top:var(--s4)" data-next>${t("nextPuzzle")}</button>
+      </div>`;
+      body.querySelector("[data-next]").addEventListener("click", () => {
+        round += 1;
+        deal();
+      });
+    }
+  };
+
+  const check = () => {
+    if (placed.length !== target.words.length) return draw();
+    const right = placed.every((word, i) => word.position === i);
+    if (right) {
+      solved = true;
+      return draw();
+    }
+    // A wrong order is not a loss: the words go back and the reader tries again.
+    draw();
+    body.querySelector("#feedback").innerHTML = `<p class="lead" style="margin-top:var(--s3)">${t("puzzleWrong")}</p>`;
+    setTimeout(() => {
+      pool = shuffle([...pool, ...placed]);
+      placed = [];
+      draw();
+    }, 700);
+  };
 
   deal();
   return node;

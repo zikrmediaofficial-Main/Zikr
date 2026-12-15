@@ -101,6 +101,16 @@ export async function todayScreen(nav) {
           </div>`
     }
 
+    <button class="card" data-kids style="width:100%;text-align:start">
+      <div class="row between">
+        <div>
+          <p class="eyebrow" style="margin:0">${t("kids")}</p>
+          <p class="lead" style="margin:0">${isAr() ? "ثلاث ألعاب تعمل الآن" : "Three games play today"}</p>
+        </div>
+        ${chev}
+      </div>
+    </button>
+
     <div class="card">
       <p class="eyebrow">${t("todaysVerse")}</p>
       <p style="font-size:1.25rem;line-height:2.1;margin:0 0 var(--s3)">${escape(verse.record.ar)}</p>
@@ -135,6 +145,7 @@ export async function todayScreen(nav) {
 
   body.querySelector("[data-open-prayers]").addEventListener("click", () => nav.push("times"));
   body.querySelector("[data-open-saved]").addEventListener("click", () => nav.push("saved"));
+  body.querySelector("[data-kids]").addEventListener("click", () => nav.push("kids"));
   const cont = body.querySelector("[data-continue]");
   if (cont) cont.addEventListener("click", () => nav.push("reader", { surah: lastRead.surah, ayah: lastRead.ayah }));
   body.querySelector("[data-read-verse]").addEventListener("click", (event) => {
