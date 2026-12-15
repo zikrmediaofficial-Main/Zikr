@@ -23,8 +23,24 @@ assert.ok(publicAt < adminAt, "the public Worker rolls back first, then the admi
 
 assert.match(
   step,
-  /if ! npx wrangler rollback --name zikr-admin[^\n]*\n(?:.*\n){0,3}?\s*echo "::error::The public Worker rolled back but the admin Worker did not/,
+  /if \[ "\$admin_rollback_ok" -ne 1 \]; then\n(?:.*\n){0,3}?\s*echo "::error::The public Worker rolled back but the admin Worker did not/,
   "a failed admin rollback must fail the step by name: the pair is inconsistent and a human has to redeploy both",
 );
+
+// The rollback names the version it is going to, rather than letting wrangler pick the newest
+// stable one - after a deploy, that is the version the deploy itself uploaded, which is how a
+// failed post-deploy check on 2026-12-15 "rolled back" onto the new version and left it live.
+assert.match(step, /wrangler rollback "\$previous" --name zikr /, "the public rollback targets the version recorded before the deploy");
+assert.match(step, /wrangler rollback "\$previous_admin" --name zikr-admin /, "the admin rollback targets the version recorded before the deploy");
+assert.match(step, /"wrangler", "deployments", "status"/, "the rollback reads the active version back, so a rollback that did nothing cannot report success");
+assert.match(step, /is still serving the version this deploy uploaded/, "the read-back must fail when the uploaded version is still live");
+
+// And the versions it targets are recorded before anything is uploaded, which is the only way the
+// rollback can know what it is restoring.
+const deployStart = workflow.indexOf("- name: Deploy\n");
+assert.ok(deployStart > 0, "the deploy step must exist");
+const deployStep = workflow.slice(deployStart, workflow.indexOf("- name: Deploy the admin worker", deployStart));
+assert.match(deployStep, /record_previous_version zikr/, "the public Worker's current version is recorded before it is replaced");
+assert.match(deployStep, /record_previous_version zikr-admin/, "the admin Worker's current version is recorded before it is replaced");
 
 console.log("deploy-rollback-atomic: both Workers roll back together, and a half rollback is an error");
