@@ -9,6 +9,10 @@ Three states, one line each: **queued** (has a slot), **held** (has a reason on 
 
 ## In the queue, in order
 
+**Placed with a slot: 13.** The remaining 32 rows below the name-presence check are open PRs that are
+listed so they cannot vanish, and are untriaged - they have no slot and no verdict. Read the
+"waiting on" column: anything that says "untriaged" has not been read.
+
 | # | item | head / source | state | waiting on |
 |---|---|---|---|---|
 | #675 | fix(ci): the contrast assert is skipped when the sweep did not run | b9064247 | open | its gate; behind #674 |
@@ -66,13 +70,18 @@ Three states, one line each: **queued** (has a slot), **held** (has a reason on 
 - **Content ID dispute** - the user's decision
 - **~150 older patches, 9-14 December** - triaged as a pass, not queued; judge by the change, not by whether the diff applies
 
+**When one change has two homes, keep the PR and retire the patch.** The PR has a gate, a diff a
+reviewer can read and a place in the queue; the patch has none of those. The patch keeps its row,
+marked superseded, so it is not re-cut in a week. If the PR turns out narrower than the patch, the
+remaining half becomes its own row.
+
 ## Patches named for the queue, in the parent's order
 
 These exist on disk and are not PRs. Pose conversion first because it is the one that is measured.
 
 | order | patch | state | note |
 |---|---|---|---|
-| 1 | tiyar-pose-avif-2c51c8ba (106 KB) | queued | measured, pixels read: worship-512 196,971 -> 12,646 bytes (93.6%), listening-512 199,255 -> 14,555 (92.7%), RMSE 0.0119/0.0125, PSNR 38.5/38.1 dB. A recitation screen 695 KB -> 510 KB with audio playing; feed 1.03 MB -> ~658 KB. #644 may already be this change - check before opening a second. |
+| 1 | tiyar-pose-avif-2c51c8ba (106 KB) | SUPERSEDED by #644 | the same change already has a PR (#644), and a PR carries a gate and a readable diff where a patch carries neither. Retired, not deleted - the row stays so nobody re-cuts it. Measurements copied into #644's body. Recorded: worship-512 196,971 -> 12,646 bytes (93.6%), listening-512 199,255 -> 14,555 (92.7%), RMSE 0.0119/0.0125, PSNR 38.5/38.1 dB. A recitation screen 695 KB -> 510 KB with audio playing; feed 1.03 MB -> ~658 KB. #644 may already be this change - check before opening a second. |
 | 2 | tiyar-one-tap-be0cdf0c (8.8 KB) | queued | |
 | 3 | zikr-quran-cc0-swap (10:22) | queued | |
 | 4 | zikr-layl-shelf-reminders (12:47) | queued | |
@@ -82,10 +91,12 @@ These exist on disk and are not PRs. Pose conversion first because it is the one
 | 8 | zikr-promo-cc0-change (5.8 MB) | needs a rebase | |
 | 9 | scene-capture-guard (15:29) | queued | after #652 and #653, both still open |
 
-## Patches on disk (`/downloads`), by arrival
+## Patches on disk (`/downloads`), by arrival - generated 2026-12-15 19:48 EET
 
 195 files. Anything named in the queue above is queued; the rest are untriaged until
-someone reads the change. Nothing here is deleted by a triage pass.
+someone reads the change. Nothing here is deleted by a triage pass. **This snapshot is dated: an
+"untriaged" row is untriaged as of 2026-12-15, not for ever** - regenerate the section rather than
+trusting its age.
 
 | file | bytes | arrived |
 |---|---|---|
