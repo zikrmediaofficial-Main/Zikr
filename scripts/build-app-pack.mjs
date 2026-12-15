@@ -263,6 +263,56 @@ bytes.articles = write(
   })),
 );
 
+// --- Kids -----------------------------------------------------------------
+// The games catalogue and its levels, so the app can say what exists and how far
+// each game goes. The memory pairs come from content/kids/memory-pairs.json,
+// written by scripts/build-kids-memory-pairs.mjs from the same source the web
+// plays, so the two cannot drift apart silently.
+const kidsGames = read("kids_games.json");
+const kidsLevels = read("kids_game_levels.json");
+const kidsByGame = new Map();
+for (const row of kidsLevels) {
+  if (!kidsByGame.has(row.game_id)) kidsByGame.set(row.game_id, []);
+  kidsByGame.get(row.game_id).push({
+    levelNo: Number(row.level_no) || 0,
+    titleAr: val(row.title_ar),
+    titleEn: val(row.title_en),
+    objectiveAr: val(row.objective_ar),
+    objectiveEn: val(row.objective_en),
+    mechanic: val(row.mechanic),
+    difficulty: val(row.difficulty),
+    xp: Number(row.reward_xp) || 0,
+  });
+}
+for (const list of kidsByGame.values()) list.sort((a, b) => a.levelNo - b.levelNo);
+bytes["kids-games"] = write(
+  "kids/games.json",
+  kidsGames
+    .filter((row) => row.published !== false)
+    .sort((a, b) => (Number(a.order_index) || 0) - (Number(b.order_index) || 0))
+    .map((row) => ({
+      slug: val(row.slug),
+      titleAr: val(row.title_ar),
+      titleEn: val(row.title_en),
+      descAr: val(row.short_description_ar) || val(row.description_ar),
+      descEn: val(row.short_description_en) || val(row.description_en),
+      genre: val(row.genre),
+      engine: val(row.engine),
+      ageMin: Number(row.age_min) || 0,
+      ageMax: Number(row.age_max) || 0,
+      difficulty: val(row.difficulty),
+      objectives: Array.isArray(row.learning_objectives) ? row.learning_objectives.map(val) : [],
+      levels: (kidsByGame.get(row.id) || []).length,
+    })),
+);
+bytes["kids-levels"] = write(
+  "kids/levels.json",
+  Object.fromEntries(
+    kidsGames.map((row) => [val(row.slug), kidsByGame.get(row.id) || []]),
+  ),
+);
+bytes["kids-memory-pairs"] = write("kids/memory-pairs.json", JSON.parse(readFileSync("content/kids/memory-pairs.json", "utf8")));
+
 // --- Search ---------------------------------------------------------------
 // One index for the whole pack, built here rather than assembled on the phone:
 // a search must not parse 14MB before it can answer a word. Text is stored

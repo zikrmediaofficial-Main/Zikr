@@ -91,6 +91,7 @@ export async function libraryScreen(nav) {
       <button class="list-row" data-go="hadith"><span class="num">✽</span><span class="grow"><span class="title">${t("hadith")}</span><span class="sub">${num(meta.hadith)} · ${num(meta.hadithBooks)} ${t("collections")}</span></span>${chev}</button>
       <button class="list-row" data-go="articles"><span class="num">✎</span><span class="grow"><span class="title">${t("articles")}</span><span class="sub">${num(meta.articles)}</span></span>${chev}</button>
       <button class="list-row" data-go="prophets"><span class="num">☾</span><span class="grow"><span class="title">${t("prophets")}</span><span class="sub">${num(meta.prophets || 0)}</span></span>${chev}</button>
+      <button class="list-row" data-go="kids"><span class="num">★</span><span class="grow"><span class="title">${t("kids")}</span><span class="sub">${num(13)} ${t("kidsGames")} · ${t("kidsOnePlayable")}</span></span>${chev}</button>
       <button class="list-row" data-go="battles"><span class="num">☰</span><span class="grow"><span class="title">${t("history")}</span><span class="sub">${num(meta.battles || 0)} ${t("battleUnit")} · ${num(meta.conquests || 0)} ${t("conquestUnit")}</span></span>${chev}</button>
     </div>
     <p class="meta" style="margin-top:var(--s5)">${t("offlineNote")}</p>
