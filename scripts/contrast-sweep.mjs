@@ -49,6 +49,13 @@ const PAGES = (arg("pages", process.env.SWEEP_PAGES) ?? "/en,/en/kids,/en/sectio
   .split(",")
   .map((p) => p.trim())
   .filter(Boolean);
+
+// A page's error state is part of the page. On 2026-12-14 a deploy was rolled back because /kids
+// rendered its "activities are temporarily unavailable" alert in amber-200 on the cream surface at
+// 1.16:1 - a state the sweep had never asked for, so it was measured only by accident, when a read
+// failed mid-run. This pass asks for it: the page's content read is refused before navigation, and
+// whatever the page shows instead is measured on purpose, under its own name.
+const ERROR_STATE_FIXTURES = { "/kids": "**/api/kids/content" };
 const FLOOR = Number(arg("floor", process.env.SWEEP_FLOOR ?? "4.5"));
 // WCAG AA for large text: 3:1 at 18pt (24px), or 14pt (18.66px) bold.
 const LARGE_FLOOR = Number(arg("large-floor", process.env.SWEEP_LARGE_FLOOR ?? "3"));
@@ -250,8 +257,17 @@ const perPage = [];
 
 let lastFetch = null;
 
-for (const path of PAGES) {
-  const url = BASE + path;
+// One entry per measurement: the page list, plus a deliberate pass per declared error state.
+const SWEEP_TARGETS = [
+  ...PAGES.map((path) => ({ path, url: BASE + path, refuse: null })),
+  ...Object.entries(ERROR_STATE_FIXTURES)
+    .filter(([path]) => PAGES.includes(path))
+    .map(([path, pattern]) => ({ path: path + "#content-error", url: BASE + path, refuse: pattern })),
+];
+
+for (const target of SWEEP_TARGETS) {
+  const { path, url, refuse } = target;
+  if (refuse) await page.route(refuse, (route) => route.abort());
   lastFetch = null;
   // A page that navigates under the sweep destroys the execution context mid-evaluate and the
   // whole run dies with "Execution context was destroyed". That happened on the deployed net on
@@ -458,6 +474,7 @@ for (const path of PAGES) {
 
   const metaByIdx = new Map(stamped.meta.map((item) => [item.idx, item]));
   const seen = new Set();
+  const unverified = [];
   const agreed = [];
   const disagreements = [];
   // Every element measured, keyed, so the gate can compare the same element across two builds
@@ -476,6 +493,15 @@ for (const path of PAGES) {
   const record = (box, meta, slice) => {
     const sample = measureElement(slice, box, meta.color);
     if (!sample) return false;
+    // The ink and the surface have to describe the same element. When they do not, the box we
+    // sampled is not the element's box - a stale rect against a fresh screenshot - and the
+    // ratio is a number about two different places on the page. It is not a pass and it is not
+    // a failure, so the element stays unread and the fallback pass tries again. On 2026-12-15
+    // this is the shape that rolled back a good deploy: the correct ink against the page paper.
+    if (sample.verified === false) {
+      unverified.push({ idx: box.idx, text: meta.text, section: meta.section, ink: sample.ink, bg: sample.bg, inkDistance: sample.inkDistance });
+      return false;
+    }
     seen.add(box.idx);
     measured += 1;
     const large = meta.fontSize >= 24 || (meta.fontSize >= 18.66 && meta.bold);
@@ -499,6 +525,11 @@ for (const path of PAGES) {
       ink: sample.ink,
       section: meta.section,
       coverage: Number(sample.coverage.toFixed(2)),
+      // Provenance: the surface this ratio was computed against, how much of the box carried it,
+      // and how close the nearest pixel in that box came to the ink the browser declared. A
+      // number without these cannot be argued with after the fact.
+      surfaceCoverage: Number(sample.coverage.toFixed(2)),
+      inkDistance: sample.inkDistance,
     };
     elementRatios.push(row);
     if (inkLow !== pixelLow) {
@@ -596,6 +627,8 @@ for (const path of PAGES) {
     path,
     elements: stamped.meta.length,
     unreadElements: unreadElements.length,
+    unverifiedElements: unverified.length,
+    unverifiedDetail: unverified.slice(0, 20),
     below: agreed.length,
     belowNormal,
     belowLarge,
@@ -618,6 +651,9 @@ for (const path of PAGES) {
   if (unreadElements.length > 0) {
     console.log(`[contrast] ${path}: ${unreadElements.length} element(s) no slice read whole, named in the artifact`);
   }
+  if (unverified.length > 0) {
+    console.log(`[contrast] ${path}: ${unverified.length} element(s) refused as unverified - the box did not contain the ink it was measured with, named in the artifact`);
+  }
   if (axeBelow !== null && axeBelow !== agreed.length) {
     console.log(`[contrast] ${path}: the two methods disagree (both-agree ${agreed.length}, axe ${axeBelow}); this page needs a human look`);
   }
@@ -633,6 +669,19 @@ for (const path of PAGES) {
     console.log(`    disagree: "${item.text}" computed ${item.ratio}:1, pixels ${item.pixelRatio}:1 (ink rgb(${item.ink?.join(",")}) on rgb(${item.bg.join(",")}))`);
   }
   failures += agreed.length;
+
+  // The refusal belongs to one measurement, not to the rest of the sweep.
+  if (refuse) {
+    // A fixture that does not force the state measures the healthy page twice and proves nothing.
+    // This says out loud which of the two happened, in the deploy log, until the pass has been seen
+    // working once and can be made a hard assertion.
+    const alerts = await page.locator('[role="alert"]').count().catch(() => 0);
+    console.log(
+      `[contrast] ${path}: refused ${refuse}, page showed ${alerts} alert element(s)` +
+        (alerts === 0 ? " - the error state did not render, so this pass measured the healthy page" : ""),
+    );
+    await page.unroute(refuse);
+  }
 
   // A pause between pages so a sweep is not itself the burst that trips a rate limit. The
   // default is small: this is pacing, not throttling to a crawl.
@@ -656,7 +705,7 @@ if (JSON_OUT) {
   } catch {
     baselinePages = {};
   }
-  const verdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages });
+  const verdict = sweepVerdict({ askedPages: SWEEP_TARGETS.map((target) => target.path), unmeasured, baselinePages });
   finalVerdict = verdict;
   // The artifact carries the same three-state answer the console does, so a later reader does
   // not have to infer "could not measure" from a count.
@@ -667,7 +716,7 @@ if (JSON_OUT) {
   }
 }
 
-if (!finalVerdict) finalVerdict = sweepVerdict({ askedPages: PAGES, unmeasured, baselinePages: {} });
+if (!finalVerdict) finalVerdict = sweepVerdict({ askedPages: SWEEP_TARGETS.map((target) => target.path), unmeasured, baselinePages: {} });
 const problems = [];
 for (const reason of finalVerdict.reasons) problems.push(reason);
 if (nonHtmlPages.length > 0) {
@@ -691,4 +740,4 @@ if (problems.length > 0) {
   // that saves its numbers and fails still exits non-zero.
   process.exit(sweepExitCode({ failures, emptyPages, verdict: finalVerdict, kind }));
 }
-console.log(`[contrast] ok: ${measured} elements measured across ${PAGES.length} pages, none below ${FLOOR}:1`);
+console.log(`[contrast] ok: ${measured} elements measured across ${SWEEP_TARGETS.length} pages, none below ${FLOOR}:1`);

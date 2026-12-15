@@ -95,8 +95,19 @@ if (duplicateCatalogHrefs.length) failures.push(`تكرار روابط في كت
 for (const href of unique(catalogHrefs)) {
   const clean = href.split('#')[0].split('?')[0].replace(/^\//, '');
   if (!clean || clean.includes('[') || clean.includes(']')) continue;
-  const pageFile = path.join('src', 'app', '(ar)', clean, 'page.tsx');
-  if (!(await exists(pageFile))) failures.push(`قسم بلا صفحة: ${href}`);
+  // A catalogue route does not always live under (ar): the feed is its own document root in
+  // the (feed) group, because a full-screen surface must not inherit the site shell. Look in
+  // the groups a public page can be rendered from before calling it a section without a page.
+  const candidates = [
+    path.join('src', 'app', '(ar)', clean, 'page.tsx'),
+    path.join('src', 'app', '(feed)', clean, 'page.tsx'),
+    path.join('src', 'app', clean, 'page.tsx'),
+  ];
+  let found = false;
+  for (const pageFile of candidates) {
+    if (await exists(pageFile)) { found = true; break; }
+  }
+  if (!found) failures.push(`قسم بلا صفحة: ${href}`);
 }
 
 const service = await read('src/features/articles/services/articles.ts');

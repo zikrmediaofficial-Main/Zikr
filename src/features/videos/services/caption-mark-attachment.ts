@@ -50,12 +50,21 @@ export const MARK_INK_THRESHOLD = 150;
 
 /**
  * How far a mark may move before it counts as off its letter, as a share of the letter band's
- * height. At the Quran preset's 64px verse this is about 6px. It is deliberately not tighter: two
- * renders of the same face differ by a pixel here and there where an antialiased mark is one
- * pixel larger and splits in two, and a check that fails on that noise gets switched off. The
- * detached row moves marks by 10 to 25px in a different direction, so it fails by a wide margin.
+ * height. At the Quran preset's 64px verse this is about 4px.
+ *
+ * Measured on the five Quran caption fixtures (scripts/tests/fixtures/caption-marks), which are
+ * the same face and weight through the two shaping modes:
+ *
+ *   tolerance   attached frames   SIMPLE-shaping frames
+ *   0.25        0/22, 0/23        12/22, 7/23, 16/23
+ *   0.15        0/22, 0/23        18/22, 14/23, 22/23
+ *   0.10        0/22, 0/23        20/22, 15/23, 22/23
+ *
+ * The correct frames sit at zero at every tolerance, so tightening costs no correct render and
+ * makes the wrong ones louder. It is 0.15 rather than 0.10 because a false refusal stops
+ * publishing, and an antialiased mark that splits in two must not be able to cause one.
  */
-export const MARK_TOLERANCE = 0.25;
+export const MARK_TOLERANCE = 0.15;
 
 /** Share of the reference's marks that may be missing before the frame is refused. */
 export const MARK_COUNT_TOLERANCE = 0.25;

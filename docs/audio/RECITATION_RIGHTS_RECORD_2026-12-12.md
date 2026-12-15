@@ -26,6 +26,11 @@ Every film uses **Aaqib Azeez, CC0 1.0**, from Wikimedia Commons.
   product. This is not a licence restriction; it is a quality rule.
 - Usable band: **1-2, 4-7, 33-66, 68-114**.
 - Credit: none required by the licence. The channel credits him anyway.
+- One condition from him, in the same 22 September answer: his picture is not to be
+  posted. It is the only requirement he set, and it binds every film that uses the
+  recitation - no photograph, portrait or likeness of him, on screen or in a thumbnail.
+  The same answer asks to be credited by his real name rather than his Wikimedia
+  username where credit is given, which the credit line does.
 
 ## Held films
 

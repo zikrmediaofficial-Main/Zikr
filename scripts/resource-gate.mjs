@@ -96,7 +96,7 @@ const PREFETCH =
   /(?:<Link[^>]*\sprefetch(?=[\s>])|<Link[^>]*\sprefetch=\{(?!false\})[^}]*\}|router\.prefetch\s*\()/;
 /** A visibility gate around a timer. */
 const VISIBILITY = /document\.(?:visibilityState|hidden)|visibilitychange|useDocumentVisibility|resource-gate:\s*visible\b/i;
-const BOUND = /\.(limit|range|single|maybeSingle|csv)\s*\(|count:\s*["']exact["']|head:\s*true|\.eq\(\s*["']id["']/;
+const BOUND = /\.(limit|range|single|maybeSingle|csv|in)\s*\(|count:\s*["']exact["']|head:\s*true|\.eq\(\s*["']id["']/;
 const EXEMPT = /resource-gate:\s*(bounded|batched|allowed)\b/i;
 /** A whole-line comment, in the three shapes this repository writes: //, /* and a leading *. */
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
@@ -107,13 +107,34 @@ function git(args, cwd) {
 
 /** Added lines from the diff against `base`, as {file, line, text}. */
 export function addedLines(cwd, base) {
+  const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+  const headSha = git(["rev-parse", "HEAD"], cwd).trim();
   let range = `${base}...HEAD`;
+  let baseSha = "";
+  let note = "";
   try {
-    git(["rev-parse", "--verify", base], cwd);
+    baseSha = git(["rev-parse", "--verify", base], cwd).trim();
   } catch {
-    range = "HEAD~1";
+    baseSha = "";
   }
-  const diff = git(["diff", "--unified=0", "--no-color", range], cwd);
+  if (!baseSha) {
+    range = "HEAD~1..HEAD";
+    note = `base ${base} does not resolve; using HEAD~1`;
+  } else if (baseSha === headSha) {
+    // A push to main hands this gate origin/main, and by the time the job runs the checkout has
+    // already moved that ref to the pushed commit. The range would be empty, and an empty range
+    // reports exactly what a clean scan reports: "no finding". The push means "the commit before
+    // this one", so that is what gets read.
+    range = "HEAD~1..HEAD";
+    note = `base ${base} is HEAD; using HEAD~1`;
+  }
+  let diff;
+  try {
+    diff = git(["diff", "--unified=0", "--no-color", range], cwd);
+  } catch {
+    diff = git(["diff", "--unified=0", "--no-color", `${EMPTY_TREE}..HEAD`], cwd);
+    note = `${note ? note + "; " : ""}no usable parent; reading the whole tree`;
+  }
   const out = [];
   let file = null;
   let lineNo = 0;
@@ -136,7 +157,12 @@ export function addedLines(cwd, base) {
       lineNo += 1;
     }
   }
-  return out.filter((l) => SOURCE_FILE.test(l.file) && !SKIP.some((re) => re.test(l.file)));
+  const added = out.filter((l) => SOURCE_FILE.test(l.file) && !SKIP.some((re) => re.test(l.file)));
+  const files = new Set(added.map((l) => l.file));
+  console.log(
+    `resource-gate: base ${base}${baseSha ? " (" + baseSha.slice(0, 8) + ")" : ""} -> HEAD (${headSha.slice(0, 8)}): ${added.length} added line(s) in ${files.size} file(s)${note ? " | " + note : ""}`,
+  );
+  return added;
 }
 
 /** The block of source a finding sits in: the file, from the line, a little forward and back. */
@@ -148,6 +174,42 @@ function context(cwd, file, line, forward = 18, back = 6) {
     forward: lines.slice(line - 1, line - 1 + forward),
     back: lines.slice(Math.max(0, line - 1 - back), line),
   };
+}
+
+/**
+ * What a rule may read: the code on a line, with string and template literals blanked out.
+ *
+ * On 2026-12-14 this gate failed its own patch. The line that reports how many added lines use
+ * the `.from()/.select()` builder is itself a string containing that text, so the unbounded-read
+ * rule read the gate's own explanation of itself as an unbounded read. A rule that matches prose
+ * is matching the wrong thing; the fix belongs in what the rules read, not in an exemption for
+ * this file, which would be the first entry on a list that only grows.
+ */
+export function codeOnly(text) {
+  let out = "";
+  let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+        out += ch;
+      }
+      continue;
+    }
+    if (ch === "\"" || ch === "'" || ch === "`") {
+      quote = ch;
+      out += ch;
+      continue;
+    }
+    if (ch === "/" && text[i + 1] === "/") break;
+    out += ch;
+  }
+  return out;
 }
 
 /**
@@ -164,13 +226,17 @@ export function codeFindings(cwd, added) {
     // that comment. Commented-out code is not executed, so nothing is lost by skipping these
     // lines; the exemption marker is read from the surrounding block, not from this line.
     if (COMMENT_LINE.test(l.text)) continue;
+    const text = codeOnly(l.text);
     const ctx = context(cwd, l.file, l.line);
-    const self = [...ctx.back, ...ctx.forward].join("\n");
-    if (EXEMPT.test(self)) continue;
+    // The exemption marker is a comment, so it is read from the raw text; the rules read the
+    // same text with its strings and comments blanked out.
+    const raw = [...ctx.back, ...ctx.forward].join("\n");
+    if (EXEMPT.test(raw)) continue;
+    const self = codeOnly(raw);
 
     // Rule 5a: an unbounded read. PostgREST answers a select with no bound with up to 1000
     // rows, and every call site that forgets one is a full page per request.
-    if (/\.select\s*\(/.test(l.text) && /\.from\s*\(/.test(self)) {
+    if (/\.select\s*\(/.test(text) && /\.from\s*\(/.test(self)) {
       const chain = ctx.forward.slice(0, 14).join("\n");
       if (!BOUND.test(chain)) {
         findings.push({
@@ -183,7 +249,7 @@ export function codeFindings(cwd, added) {
     }
 
     // Rule 5b: polling under the floor. A poll interval multiplies by every open client.
-    const interval = /setInterval\s*\([^,]*,\s*([0-9_]+)\s*\)/.exec(l.text);
+    const interval = /setInterval\s*\([^,]*,\s*([0-9_]+)\s*\)/.exec(text);
     if (interval) {
       const ms = Number(interval[1].replace(/_/g, ""));
       if (Number.isFinite(ms) && ms > 0 && ms < floorMs) {
@@ -198,7 +264,7 @@ export function codeFindings(cwd, added) {
 
     // Rule 5c: a write inside a loop. One statement per row is the shape that turns a batch of
     // 200 into 200 round trips and 200 rows of write volume.
-    if (WRITE_CALL.test(l.text) && DB_WRITE.test(l.text)) {
+    if (WRITE_CALL.test(text) && DB_WRITE.test(text)) {
       const back = ctx.back.join("\n");
       if (/(^|\n)\s*(for\s*\(|for\s+await\s*\(|while\s*\(|\.forEach\s*\()/.test(back)) {
         findings.push({
@@ -213,7 +279,7 @@ export function codeFindings(cwd, added) {
     // Rule: a prefetch beyond what is on screen. Next prefetches what is in the viewport on its
     // own; an explicit prefetch pulls routes the reader may never reach, and each one is an
     // invocation on a Worker that is billed per request.
-    if (PREFETCH.test(l.text)) {
+    if (PREFETCH.test(text)) {
       findings.push({
         rule: "client/prefetch-beyond-viewport",
         file: l.file,
@@ -225,8 +291,8 @@ export function codeFindings(cwd, added) {
 
     // Rule: a timer with no visibility gate. A tab nobody is looking at should not be polling;
     // the admin panel's own polls were 4.1% of a 128,000-invocation day while nobody was there.
-    if (/setInterval\s*\(/.test(l.text)) {
-      const near = [...ctx.back, ...ctx.forward].join("\n");
+    if (/setInterval\s*\(/.test(text)) {
+      const near = self;
       if (!VISIBILITY.test(near)) {
         findings.push({
           rule: "client/poll-not-visibility-gated",
@@ -653,6 +719,24 @@ function runBundle(cwd, buildDir, startupMs) {
   return findings;
 }
 
+/**
+ * What the run actually read. A gate that prints only "no finding" says the same thing when it
+ * read nothing, and on 2026-12-14 that is how a push to main passed while scanning an empty
+ * diff. These two lines make a green run a claim that can be checked.
+ */
+const DB_CALL = /\.from\s*\(|supabaseServerAdminRequest\s*\(|supabaseServerAnonRequest\s*\(|supabasePublicFetch\s*\(|\.rpc\s*\(|fetch\s*\(/;
+const BUILDER = /\.from\s*\(|\.select\s*\(/;
+
+function reportScope(added) {
+  // Counted through the same reader the rules use, so the coverage line reports what was
+  // actually scanned rather than what merely looks like a call.
+  const dbLines = added.filter((l) => DB_CALL.test(codeOnly(l.text)));
+  const builderLines = added.filter((l) => BUILDER.test(codeOnly(l.text)));
+  console.log(
+    `resource-gate: read ${added.length} added line(s); ${dbLines.length} mention a database call, ${builderLines.length} use the .from()/.select() builder these rules parse`,
+  );
+}
+
 function report(findings, label) {
   const summary = process.env.GITHUB_STEP_SUMMARY;
   const lines = findings.length
@@ -682,6 +766,7 @@ if (isMain) {
   const base = process.env.RESOURCE_GATE_BASE ?? "origin/main";
   if (mode === "code") {
     const added = addedLines(cwd, base);
+    reportScope(added);
     report([...codeFindings(cwd, added), ...routeFindings(cwd, added, base)], "code and route");
   }
   else if (mode === "deps") report([...(await runDeps(cwd, base)), ...dependencyScopeFindings(cwd)], "deps");
@@ -690,6 +775,7 @@ if (isMain) {
     report(runBundle(cwd, arg ?? ".open-next", startup), "bundle");
   } else if (mode === "all") {
     const added = addedLines(cwd, base);
+    reportScope(added);
     const findings = [
       ...codeFindings(cwd, added),
       ...routeFindings(cwd, added, base),

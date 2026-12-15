@@ -43,6 +43,11 @@ export type VideoCompositionProfile = CompositionPreset & {
   cameraPath: VideoCameraPath;
   zoomIncrement: number;
   fontFamily: "Noto Naskh Arabic" | "Noto Sans Arabic" | "Amiri";
+  /**
+   * The Verse style's bold flag. The Quran caption face is Noto Naskh Bold: the channel's
+   * published frames are that weight, and the weight is part of what the verse looks like.
+   */
+  captionBold: 0 | 1;
   captionStyle: "classic" | "minimal" | "boxed";
   sourceCardStyle: "standard" | "compact";
 };
@@ -500,25 +505,28 @@ export function resolveVideoComposition(input: {
           : 0.00012 + stableIndex(`${input.seed}:zoom`, 5) * 0.000022;
   const fontPreset = template.fontPreset ?? "auto";
   // Quran captions carry Uthmani orthography: alef wasla, small high marks, waqf
-  // signs. The family has been chosen twice by a defect. Scheherazade New drew notdef
-  // boxes through libass for the whole of 2:255, so on 2026-12-13 the Quran path was
-  // switched to Noto Naskh Arabic; on 2026-12-14 a verse published with every diacritic
-  // detached from its letter, and the cause was Naskh's own mark design meeting this
-  // renderer. HarfBuzz hands libass the offsets that seat each mark on its base, and this
-  // libass does not apply them: the mark stays at the height the font draws it for
-  // unpositioned fallback. Noto Naskh draws its marks high, so the loss is a detached row
-  // across the whole line. Amiri draws them at the letter, so the same loss costs a small
-  // horizontal shift and the marks stay on their letters. So the Quran path asks for
-  // Amiri, and the face is not chosen by a comment: the render probe measures the marks'
-  // positions against a verified frame before the encode starts
-  // (caption-mark-attachment.ts), and the poster probe still refuses notdef boxes.
+  // signs, and a diacritic on most letters.
+  //
+  // The face was blamed twice for a shaping defect. On 2026-12-14 a verse published with
+  // every diacritic detached, and the Quran path was moved from Noto Naskh Arabic to Amiri
+  // on the theory that Naskh's mark design was the cause. It was not. libass was drawing
+  // the run with SIMPLE shaping, which never asks HarfBuzz where a mark belongs; the same
+  // Naskh Bold face, drawn through `ass=` with `shaping=complex`, seats every mark on its
+  // letter (frames in scripts/tests/fixtures/caption-marks). So the Quran path keeps the
+  // face and the weight the channel's published videos already have - Noto Naskh Bold at
+  // the preset's size - and the fix stays where it belongs, in the shaping mode.
+  //
+  // The face is still not chosen by a comment: the render probe measures the marks'
+  // positions against verified frames of this exact face and weight before the encode
+  // starts (caption-mark-attachment.ts), and the poster probe still refuses notdef boxes.
   // An explicit sans request still wins, and kids keep sans.
+  const quranFace =
+    fontPreset === "uthmani" || (fontPreset === "auto" && preset.key === "quran" && input.audience !== "kids");
   const fontFamily =
-    fontPreset === "uthmani" || (fontPreset === "auto" && preset.key === "quran" && input.audience !== "kids")
-      ? "Amiri"
-      : fontPreset === "sans" || (fontPreset === "auto" && input.audience === "kids")
-        ? "Noto Sans Arabic"
-        : "Noto Naskh Arabic";
+    fontPreset === "sans" || (fontPreset === "auto" && input.audience === "kids")
+      ? "Noto Sans Arabic"
+      : "Noto Naskh Arabic";
+  const captionBold: 0 | 1 = quranFace && fontFamily === "Noto Naskh Arabic" ? 1 : 0;
 
   return {
     ...preset,
@@ -540,6 +548,7 @@ export function resolveVideoComposition(input: {
     cameraPath,
     zoomIncrement,
     fontFamily,
+    captionBold,
     captionStyle: template.captionStyle ?? (layoutVariant === 2 ? "minimal" : layoutVariant === 3 ? "boxed" : "classic"),
     sourceCardStyle: template.sourceCardStyle ?? (layoutVariant === 3 ? "compact" : "standard"),
   };

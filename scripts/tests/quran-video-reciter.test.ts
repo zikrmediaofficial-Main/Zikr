@@ -70,11 +70,19 @@ assert.equal(new Set(QURAN_VIDEO_RECITERS.map((r) => r.code)).size, QURAN_VIDEO_
 for (const reciter of QURAN_VIDEO_RECITERS) {
   assert.ok(reciter.nameAr.trim().length > 0);
   assert.ok(reciter.nameEn.trim().length > 0);
-  assert.ok(
-    reciter.baseUrl.startsWith("https://verses.quran.com/") || reciter.baseUrl.startsWith("https://mirrors.quranicaudio.com/everyayah/"),
-    `${reciter.code} must come from a verified per-ayah CDN`,
-  );
-  assert.equal(quranAyahAudioUrl(reciter, 2, 255).endsWith("/002255.mp3"), true);
+  if (reciter.source === "wikimedia-commons-bundled") {
+    // The CC0 set is chapter-level and ships in the checkout, so its base is a scheme rather
+    // than a host and no per-ayah URL can be built from it. Both halves are asserted: the
+    // address it does have, and the ayah URL it must refuse.
+    assert.equal(reciter.baseUrl, "bundled-quran://surah", `${reciter.code} must address the bundled chapter files`);
+    assert.throws(() => quranAyahAudioUrl(reciter, 2, 255), /chapter files, not per-ayah/);
+  } else {
+    assert.ok(
+      reciter.baseUrl.startsWith("https://verses.quran.com/") || reciter.baseUrl.startsWith("https://mirrors.quranicaudio.com/everyayah/"),
+      `${reciter.code} must come from a verified per-ayah CDN`,
+    );
+    assert.equal(quranAyahAudioUrl(reciter, 2, 255).endsWith("/002255.mp3"), true);
+  }
   assert.ok(quranReciterAuditTrail(reciter).includes(reciter.source));
 }
 

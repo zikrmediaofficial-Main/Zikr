@@ -10,8 +10,8 @@ export const dynamic = "force-static";
 
 export const metadata: Metadata = {
   title: "Tiyar al-Dhikr",
+  alternates: { canonical: "/en/tiyar" },
   description: "One stream of dhikr: a verse, a story, a recitation, a question.",
-  robots: { index: false, follow: false },
 };
 
 export default function TiyarEnPage() {

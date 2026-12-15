@@ -2,7 +2,6 @@
 
 import { LogOut, User as UserIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { logoutAction } from '@/app/(ar)/auth/actions';
 import { usePathname } from 'next/navigation';
 import { useAuthState } from './auth-state-provider';
 import { useLanguage } from './language-provider';
@@ -20,7 +19,7 @@ import { navAuthView } from "./nav-auth-view";
 export function AuthNavActions() {
   const { isEnglish } = useLanguage();
   const pathname = usePathname() ?? '/';
-  const { user, isAdmin, resolution } = useAuthState();
+  const { user, isAdmin, resolution, signOut } = useAuthState();
   // The unknown state is bounded: after the bound it renders the sign-in control, because a
   // skeleton that never resolves is a dead end (measured on the English routes, 2026-12-14).
   const view = navAuthView({ user, resolution });
@@ -69,17 +68,20 @@ export function AuthNavActions() {
           {isEnglish ? 'Admin' : 'الأدمن'}
         </Button>
       )}
-      <form action={logoutAction} className="flex">
-        <Button
-          variant="secondary"
-          type="submit"
-          aria-label={isEnglish ? 'Sign out' : 'تسجيل الخروج'}
-          className="h-9 gap-1 px-2 text-sm sm:h-auto sm:px-3 sm:py-1.5"
-        >
-          <LogOut className="h-5 w-5 sm:hidden" aria-hidden="true" />
-          <span className="hidden sm:inline">{isEnglish ? 'Sign out' : 'تسجيل الخروج'}</span>
-        </Button>
-      </form>
+      <Button
+        variant="secondary"
+        type="button"
+        onClick={() => {
+          // A full navigation, not a router push: the page the reader leaves may be a static
+          // file, and the one they land on has to be rendered signed out.
+          void signOut().then(() => window.location.assign('/'));
+        }}
+        aria-label={isEnglish ? 'Sign out' : 'تسجيل الخروج'}
+        className="h-9 gap-1 px-2 text-sm sm:h-auto sm:px-3 sm:py-1.5"
+      >
+        <LogOut className="h-5 w-5 sm:hidden" aria-hidden="true" />
+        <span className="hidden sm:inline">{isEnglish ? 'Sign out' : 'تسجيل الخروج'}</span>
+      </Button>
     </>
   );
 }

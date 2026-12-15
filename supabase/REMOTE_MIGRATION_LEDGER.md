@@ -649,3 +649,86 @@ The older `public.plan_background_reminder_deliveries(timestamptz)` function exi
 | 20261121095418 | allow_safe_unapproved_review_video_deletion | `supabase/migrations/20261121095418_allow_safe_unapproved_review_video_deletion.sql` | Extends the server-only, reference-checked video request deletion RPC to permit completed renders explicitly awaiting human review. The migration was applied to the connected production project and verified in `supabase_migrations.schema_migrations`; the local filename is intentionally aligned to the exact version recorded remotely. |
 
 Verification: the RPC exists in production, supports `awaiting_human_review`, fails closed when the approval state is absent, grants execution to `service_role` and denies `authenticated`. No application rows or media were modified by the migration.
+
+## Lineage reconciliation against production, 2026-12-14
+
+Fourteen versions exist in `supabase/migrations/` and were absent from `supabase_migrations.schema_migrations`
+in project `zqtssvlvmkkeeyqghqfk` (564 recorded, 576 local files). Each was classified by reading the SQL and
+then checking production for the effect it produces, over SELECTs only. A ledger row is a claim, so the claim
+and the proof that supports it are recorded together below. Where a row says the effect is present, the query
+that shows it is named; where it says the effect is absent, the SQL has not been run.
+
+| Version | Class | Effect the file produces | Proof in production |
+|---|---|---|---|
+| 20261213120000 | genuinely missing | rewrites 20 `zikr-dua-expansion-01..20` rows: real English text, composition labels, placeholder removed | 20 rows still carry `text_en = 'Original Arabic supplication for educational use.'`; `metadata ? 'composition'` = 0 rows |
+| 20261213150000 | superseded | SECURITY DEFINER + pinned `search_path` + PUBLIC revoked on `search_public_content` | properties live, carried in the definition 20261213170000 created |
+| 20261213160000 | superseded | hadith branch ranked through a capped CTE | `pg_get_functiondef` contains `capped_ids` |
+| 20261213170000 | applied, unrecorded | function returns an extra `capped boolean` | `pg_get_function_result` = `TABLE(id,type,label_ar,title,subtitle,href,capped boolean)`; `prosecdef`, `proconfig={search_path=pg_catalog}`, no PUBLIC EXECUTE |
+| 20261213190000 | superseded | adds `quran_ayahs.searchable_normalized_mapped` + gin index; written as a capture of a column production already had | column present, `attgenerated='s'`, expression matches the file; index present. Produced by 20261213130000, restored to the repository on 2026-12-14 |
+| 20261213200000 | genuinely missing | backfills quiet hours into `prayer_preferences` and timezone into `profiles`, then comments the three duplicate columns | the three column comments are null and no later migration clears them; `prayer_preferences` 1 row against `background_reminder_preferences` 5 |
+| 20261214000016 | genuinely missing | replaces tabuk's stations with 11 sourced ones and sets `battles.metadata.narrative` | tabuk has 4 generic stations, `metadata ? 'narrative'` = false |
+| 20261214000017 | genuinely missing | replaces taif's stations with 7 sourced ones and sets `battles.metadata.narrative` | taif has 4 generic stations, `metadata ? 'narrative'` = false |
+| 20261214000018 | genuinely missing | maps uhud's `events` stations to `battle` | uhud `event_type` counts: events 10, battle 0 |
+| 20261214000019 | genuinely missing | swaps `battles.order_num` so taif is 116 and tabuk 117 | tabuk 116, taif 117 |
+| 20261214030000 | applied, unrecorded | partial index `hadiths(book_id, hadith_sort, hadith_number) where published` | `hadiths_book_published_sort_idx` present, definition identical to the file |
+| 20261215990000 | applied, unrecorded | widens `prophet_sections.section_type` to nine values and comments the constraint | check has all nine values including `contested`; `obj_description` is the file's comment |
+| 20261216000017 | applied, unrecorded | replaces 174 stations across 16 prophets and updates 16 `prophets.metadata` | per-prophet counts match the file on all 16 (sum 174), `content_en` null on all 174, `title_en = title_ar` on all 174, 16 prophets carry `metadata.narrative` |
+| 20261216120000 | partly superseded, column definition not applied | (a) replaces both normaliser functions; (b) rebuilds every `public.searchable_normalized` as strip-fold OR mapped-fold; (c) recomputes `articles.searchable_tags_normalized` | (a) live, and also carried by 20261216235900. (b) 0 of 18 public generated `searchable_normalized` columns contain `normalize_arabic_search_text_mapped`; the mapped fold exists only as the separate `quran_ayahs.searchable_normalized_mapped` column. (c) not applied. The rebuild is superseded by a batched row-touch recompute; the column definition is its own open item and is not covered by that recompute |
+
+Two further findings from the same pass:
+
+- **20261216120001 is recorded and never ran.** Its row reads `article_tags_dual_fold_trigger [backfilled 2026-12-14]`,
+  but `pg_get_functiondef('private.refresh_article_tags_search_vector()')` contains no
+  `normalize_arabic_search_text_mapped`. A backfilled row is a claim about the database that nobody verified, which
+  is why the seven rows above carry their proof inline and why backfilling is not used for them.
+- **Two versions are recorded in production with no file in the repository**: `20261213130000 quran_dagger_alef_mapping`
+  and `20261213140000 search_rank_single_form`, both deleted by the whole-PR revert 35efc40 (that revert was for the
+  app-side search route change; the migrations were collateral and production was never rolled back). Both files are
+  restored here. `20261213140000`'s only object is `CREATE OR REPLACE FUNCTION public.search_public_content`, which
+  20261213150000, 20261213160000 and 20261213170000 replace wholesale later in the chain, so restoring the file cannot
+  change the schema a replay produces.
+
+Consequence for the release gate: `scripts/verify-production-migration-coverage.py` compares every local version, so it
+fails every release until this table is empty of "genuinely missing". Scoping it to the migrations a release ships is a
+separate change and lands with a weekly full sweep, not instead of one.
+
+## Two migrations applied to production before they were written down, 2026-12-14
+
+Both were found by reading `pg_get_functiondef` and `to_regclass` rather than the ledger, which is the
+only way either would have been noticed: production was ahead of the repository, so a rebuild from
+these files would have removed a fix that was live and working.
+
+| Version | What production already had | How it was found | Now recorded by |
+|---|---|---|---|
+| `search_public_content` header | `SET statement_timeout TO '20s'`, live since #587, replacing an 8s `statement_timeout` sitting under a 12s app guard | `pg_get_functiondef` length 10431 and md5 `21445908c984b228da0f941b11ce51f5`, against the repository's 10399 and `8f22049c...`; the body was identical, the header was not | `20261214153000_search_public_content_reads_mapped_fold.sql`, which takes the live definition as its base and whose guard fails if the timeout is missing |
+| `public.search_vector_repair_log` | the table itself, created by direct SQL for the batched hamza-fold recompute | `to_regclass('public.search_vector_repair_log')` present with no migration creating it | `20261216140000_search_vector_repair_log.sql`, taken unmodified from the branch that wrote it |
+
+`20261216150000_search_rpc_own_timeout.sql` (the file on the #587 branch) is superseded by
+`20261214153000` and must not merge separately: the same header, written twice, would leave two versions
+for one change and the second would silently do nothing.
+
+The same file also fixes the reader-visible half. `private.normalize_arabic_search_text` deletes the
+dagger alef, so a word the Uthmani text writes with one is stored without it and a reader typing the
+ordinary spelling gets nothing: measured through the live API, `q=الصلاة` returned 0 ayahs while the
+mapped column on the same table answers that query with 55 rows. Neither fold is right alone - strip
+answers «هذا» (182) where mapped answers 0, mapped answers «الصلاة» (55) where strip answers 0 - so the
+Quran branch matches either column and ranks by the greater of the two scores.
+
+Only `public.quran_ayahs` has a mapped column. Every other table is strip-only **by omission rather than
+by decision**, and that is known debt: `hadiths`, `duas`, `prophets` and `articles` each need a mapped
+column before the same class of word is searchable there. The end state that removes the double scan is
+20261216120000's both-folds-in-one-column rebuild, which is still not applied.
+
+## Two rows written after the fact, 2026-12-14
+
+Both migrations landed. Neither is recorded here as a fix that worked, because the product does not show
+one of them working, and the ledger's job is to say what is true rather than what was intended.
+
+| Version | What landed | What it did not do |
+|---|---|---|
+| `20261214153000_search_public_content_reads_mapped_fold.sql` | Applied through the apply workflow, http 201, guards passed, recorded in the same transaction. `search_public_content` now matches `searchable_normalized` OR `searchable_normalized_mapped` on the Quran branch and ranks by `greatest()` of the two scores. The `SET statement_timeout TO '20s'` that production already carried is preserved in the file and the guard fails without it. | It did not lift `q=الصلاة` off zero ayahs. The function itself returns six ayah rows for that query when called directly (`fn_ayah_rows` 6, run 49298399635), and the built tsquery matches 62 mapped rows - but the reader's ayah results never come from this function. `src/features/search/services/search.ts` builds the ayah section from `searchLocalQuran`, which queries `/rest/v1/quran_ayahs?searchable_normalized=fts.<tsquery>` - the strip column only, lines 313 and 320 of `src/features/quran/services/quran-server.ts`. The RPC's quran rows are displayed as surah links. So the fix is correct in the database and invisible in the product, and the reader-facing defect lives one layer up. |
+| `20261216140000_search_vector_repair_log.sql` | Applied through the same workflow, http 201. `public.search_vector_repair_log` exists with RLS on and `anon`/`authenticated` revoked. | Nothing to report against it, except the thing that made it worth recording: the table already held **27 rows** when the migration ran. The vector lane had been writing production data into a table the repository could not explain, for as long as the batched repair has been running. That is the same drift as the two above, one layer down: a working mechanism whose record was missing. |
+
+The lesson worth keeping from this pair, and the reason both rows read the way they do: a migration can be
+correct, applied, recorded and verified in the database and still change nothing a reader sees, because the
+reader is served by something else. The measurement that matters is the one taken where the reader is.
