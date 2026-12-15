@@ -7,16 +7,35 @@ absent from a diff instead of invisibly absent from a sentence.
 Three states, one line each: **queued** (has a slot), **held** (has a reason on the same line),
 **untriaged** (exists, not yet read - judge by the change, not by whether the diff applies).
 
+## Merged today (15 December), newest first
+
+Verified means the deploy for that commit completed green and the site was checked by behaviour with
+a browser user-agent, not by `/api/health` alone.
+
+| # | what | merge commit | verified |
+|---|---|---|---|
+| #679 | a deploy step that never executed anywhere fails the gate | 2b70a494 | deploy running at time of writing |
+| #678 | the coverage guard looks for test-shaped names, not its own two patterns | e96581f3 | yes |
+| #677 | resolve the committed conflict in preview-contrast, and parse every workflow at the gate | 0b7704f2 | yes |
+| #676 | this file | 8de42576 | yes |
+| #674 | a kids game page renders its shell before the network answers | 223f5d3c | yes, all fourteen kids routes 200 |
+| #675 | the contrast assert is skipped when the sweep did not run | ceba9a32 | yes |
+| #672 | sharp as a devDependency | d77f0db4 | yes |
+| #662 | the rollback restores the version it uploaded | aa085091 | yes |
+| #657 | the image loader | 5ae95f10 | its own deploy failed at "Prebuild image variants"; #672 fixed the cause |
+| #621 | (as recorded) | ec7cc03f | yes |
+| #667 + #668 | contrast surface and sampler | 9a0424a8 | yes |
+
 ## In the queue, in order
 
-**Placed with a slot: 13.** The remaining 32 rows below the name-presence check are open PRs that are
-listed so they cannot vanish, and are untriaged - they have no slot and no verdict. Read the
-"waiting on" column: anything that says "untriaged" has not been read.
+**45 rows: 14 placed and still open, 3 merged (see above), 28 listed as untriaged.** The 28
+have no slot and no verdict - they are listed so they cannot vanish. Read the "waiting on"
+column: anything that says "untriaged" has not been read.
 
 | # | item | head / source | state | waiting on |
 |---|---|---|---|---|
-| #675 | fix(ci): the contrast assert is skipped when the sweep did not run | b9064247 | open | its gate; behind #674 |
-| #674 | perf(kids): a game page is a file, and its shell renders before hydration | 187f9830 | open | the #662 deploy, then its own; fourteen routes' CPU measured after |
+| #675 | fix(ci): the contrast assert is skipped when the sweep did not run | b9064247 | **merged** ceba9a32 | - |
+| #674 | perf(kids): a game page is a file, and its shell renders before hydration | 187f9830 | **merged** 223f5d3c | fourteen routes answered 200 after the deploy; per-route CPU is not measurable from the free-tier analytics |
 | #669 | fix(video): the narrow alignment-artefact guard | b7a9e1db | open | after #674 |
 | #650 | adhkar card caption, rebased onto #621 | cd605d73 | open | after #669; its deploy unblocks the fifteen re-renders |
 | #635 | founder card + localised release copy (two copy hunks dropped) | 8dade687 | open | after #650; body must name the dropped hunks |
@@ -28,7 +47,7 @@ listed so they cannot vanish, and are untriaged - they have no slot and no verdi
 | decision-free set | prefetch=false on header and mobile sign-in links; dua/[slug] decorative revalidate | not started | not a branch | after the trio |
 | one.mjs / fail.mjs | removal of the two scratch scripts #283 landed at the repo root | present on main | needs a PR | after #635 |
 | #542 | video control centre + five slot migrations | 0134f87e | open, conflicted | rebased after #650; NOT merged until the user has seen it |
-| name-presence check | a PR touching deploy-cloudflare.yml fails when the step name appears in no green run | not built | approved | after the trio; fails OPEN with a loud note |
+| name-presence check | a PR touching deploy-cloudflare.yml fails when the step name appears in no green run | **built as #679** | merged 2b70a494 | fails OPEN with a loud note; the sample is bounded at five runs and every run is named |
 | #673 | fix(admin): a switch's last change is read on the card | 35effbbe | open | untriaged - not yet read |
 | #671 | fix(admin): the control-centre schedule reads in the reader's timezone | cc1a195f | open | untriaged - not yet read |
 | #665 | fix(scenes): the capture guard reads the router provider list | 084ea1db | open | untriaged |
@@ -36,7 +55,7 @@ listed so they cannot vanish, and are untriaged - they have no slot and no verdi
 | #663 | fix(publishing): refuse to publish an article that has... | 01b3b1d0 | open | untriaged |
 | #660 | fix(ci): the health monitor stops failing on its own bookkeeping | 9ec9d122 | open | untriaged |
 | #659 | fix(video): a caption break never lands on a bare Arabic mark | 686c5a4a | open | untriaged; guards a live defect |
-| #658 | fix(ci): resolve the committed merge conflict in preview-contrast | 54c09a31 | open | untriaged; repairs a workflow red on every commit |
+| #658 | fix(ci): resolve the committed merge conflict in preview-contrast | 54c09a31 | open, **superseded by #677** | the row stays so nobody re-cuts it; #677 resolved the same conflict and added the parse check |
 | #655 | related-articles block falls back to the topic vocabulary | bedac9e8 | open | untriaged |
 | #653 | an English URL for stories or lessons redirects to the Arabic one | 2dec8994 | open | untriaged |
 | #652 | the dua page renders the source it already had | 75fc5fb8 | open | untriaged; red gate, diagnosed as a test asserting the old behaviour |
@@ -69,6 +88,17 @@ listed so they cannot vanish, and are untriaged - they have no slot and no verdi
 - **بدر RqYSu2jEz4g and يونس O2BLpZv8pVE** - descriptions done, not to be touched again
 - **Content ID dispute** - the user's decision
 - **~150 older patches, 9-14 December** - triaged as a pass, not queued; judge by the change, not by whether the diff applies
+
+**Two PRs may share a deploy only if a red smoke would name one of them.** The deploy cycle is the
+cost of this queue - about twenty minutes each, gate included - so merging a pair before one cycle is
+a real saving when the pair is chosen for its surfaces, and a false economy when it is not. The test
+is not "do these two files differ"; it is whether a failure can be localised without a bisect.
+
+Worked example: #642 touches a workflow and a decision script and renders nothing; #670 touches one
+kids game component that the post-deploy smoke at 390px does render. A red smoke on a kids route
+names #670, because nothing in #642 can produce a rendering failure. Counter-example: #669 and #650
+both touch `src/features/videos/services` and feed the same pipeline, so a red gate would mean "one
+of these two, somewhere" - which is the outcome the one-at-a-time rule existed to prevent.
 
 **When one change has two homes, keep the PR and retire the patch.** The PR has a gate, a diff a
 reviewer can read and a place in the queue; the patch has none of those. The patch keeps its row,
