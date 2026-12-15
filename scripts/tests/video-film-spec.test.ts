@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import {
-  buildVideoFilmSpec,
-  filmSpecReviewLine,
-  timingsAreMonotonic,
-} from "../../src/features/videos/services/video-film-spec";
+import { alignmentArtefactProblems, buildVideoFilmSpec, filmSpecReviewLine, timingsAreMonotonic } from "../../src/features/videos/services/video-film-spec";
 
 const quran = buildVideoFilmSpec({
   id: "req-1",
@@ -54,6 +50,66 @@ assert.equal(aligned.timingSource, "alignment");
 assert.equal(aligned.words.length, 5);
 assert.ok(timingsAreMonotonic(aligned.words));
 assert.ok(filmSpecReviewLine(aligned).includes("توقيت محاذاة"));
+
+
+// An alignment artefact that still carries unresolved tokens cannot become captions.
+// At ayah granularity those tokens reach nothing a viewer sees; at word granularity
+// they are wrong captions, and timingsAreMonotonic would pass them because a wrong
+// word does not overlap anything.
+const withArtefact = (unresolved: unknown[]) => ({
+  id: "req-3",
+  category: "quran",
+  content: {
+    sourceId: "quran:2:255",
+    textAr: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",
+    timingSource: "alignment",
+    wordTimings: [
+      { text: "اللَّهُ", startMs: 0, endMs: 600 },
+      { text: "لَا", startMs: 600, endMs: 800 },
+    ],
+    alignmentArtefact: { unresolved_tokens: unresolved },
+  },
+});
+assert.equal(buildVideoFilmSpec(withArtefact([])).timingSource, "alignment");
+assert.throws(
+  () => buildVideoFilmSpec(withArtefact([{ word: "هالكالا", start: 1493.98, ayah: 66 }])),
+  /unresolved token/,
+  "an artefact with unresolved tokens must be refused before it becomes captions",
+);
+
+// The narrow half, and it is the case that matters in production: an ayah-level pipeline
+// attaches the same artefact, and with no word-level timings nothing in it reaches the
+// renderer. Refusing that film would block the correct case the guard exists to protect.
+const ayahOnly = buildVideoFilmSpec({
+  id: "req-4",
+  category: "quran",
+  content: {
+    sourceId: "quran:2:255",
+    textAr: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",
+    alignmentArtefact: { unresolved_tokens: [{ word: "هالكالا", start: 1493.98, ayah: 66 }] },
+  },
+});
+assert.equal(ayahOnly.timingSource, "none");
+assert.equal(ayahOnly.words.length, 0);
+
+// Same artefact, word timings present but not declared as alignment: the reviewer is not
+// shown توقيت محاذاة and these tokens did not produce those words.
+const proportional = buildVideoFilmSpec({
+  id: "req-5",
+  category: "quran",
+  content: {
+    sourceId: "quran:2:255",
+    textAr: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ",
+    wordTimings: [
+      { text: "اللَّهُ", startMs: 0, endMs: 600 },
+      { text: "لَا", startMs: 600, endMs: 800 },
+    ],
+    alignmentArtefact: { unresolved_tokens: [{ word: "هالكالا", start: 1493.98, ayah: 66 }] },
+  },
+});
+assert.equal(proportional.timingSource, "proportional");
+assert.deepEqual(alignmentArtefactProblems({ unresolved_tokens: [] }), []);
+assert.match(alignmentArtefactProblems({ unresolved_tokens: [{ word: "ميش", start: 4710.16, ayah: 178 }] })[0], /ميش at 4710\.16s \(ayah 178\)/);
 
 // Overlapping timings are detected rather than silently accepted.
 assert.equal(
