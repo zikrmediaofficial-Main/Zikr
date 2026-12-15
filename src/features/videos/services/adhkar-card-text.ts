@@ -52,6 +52,15 @@ const INSTRUCTION_TO_PRODUCER = [
 const TERMINAL = /[.؟!،:»)]\s*$/;
 
 /**
+ * A dhikr is often a bare phrase with no full stop ("سُبْحَانَ اللَّهِ وَبِحَمْدِهِ"), so a missing
+ * stop alone is not evidence of a truncated sentence. What is evidence is a sentence that ended
+ * and then another that did not: an internal terminal mark with text after it. A long run with no
+ * stop at all is the other shape, an editorial paragraph rather than a phrase.
+ */
+const INTERNAL_TERMINAL = /[.؟!].+\S/;
+const PARAGRAPH_LENGTH = 160;
+
+/**
  * Find what is wrong with a candidate card text, or return null when it is the content.
  *
  * A dhikr is short, ends on a full stop, and never mentions the video. Anything that fails one
@@ -70,7 +79,10 @@ export function findAdhkarCardTextProblem(text: string): AdhkarCardTextProblem |
     if (match) return { code: "instruction_to_producer", match: match[0] };
   }
   if (!TERMINAL.test(trimmed)) {
-    return { code: "unterminated_sentence", match: trimmed.slice(-24) };
+    const stoppedMidway = INTERNAL_TERMINAL.test(trimmed);
+    if (stoppedMidway || trimmed.length > PARAGRAPH_LENGTH) {
+      return { code: "unterminated_sentence", match: trimmed.slice(-24) };
+    }
   }
   return null;
 }

@@ -1,4 +1,5 @@
 import type { VideoSource, VideoSourceCategory } from "@/features/videos/services/video-sources";
+import { adhkarData, type AdhkarCategoryKey, type AdhkarItem } from "@/features/adhkar/data/adhkar-data";
 import { getServerEnv } from "@/lib/env";
 import { buildKidsSeriesEpisode, KIDS_SERIES_EPISODES_PER_SEASON } from "./kids-story-factory";
 
@@ -8,8 +9,17 @@ export type CuratedVideoSource = Omit<VideoSource, "category"> & {
   /**
    * When this dhikr is said. The seeder picks by the request's own slot, so a morning request
    * cannot be seeded from an entry that says it is an evening dhikr. "any" is said at either.
+   * Leave it unset on an entry with a corpus reference: it is then derived from the corpus
+   * categories that actually contain the phrase, rather than classified by hand.
    */
   timeOfDay?: "morning" | "evening" | "any";
+  /**
+   * Where the dhikr text lives. When set, the text, count and reference are read out of
+   * src/features/adhkar/data/adhkar-data.ts at seed time instead of being written here, so a
+   * correction to a dhikr exists once and reaches the card. `includes` is a distinctive fragment
+   * of the phrase, matched against the items in `category`.
+   */
+  corpus?: { category: AdhkarCategoryKey; includes: string };
 };
 
 const QURAN = "https://quran.com";
@@ -76,10 +86,11 @@ export const CURATED_KIDS_STORY_SOURCES: CuratedVideoSource[] = Array.from(
  * not something a seeder should improvise.
  */
 export const CURATED_ADHKAR_SOURCES: CuratedVideoSource[] = [
-  { id: "curated-adhkar-subhanallah-100", category: "adhkar", timeOfDay: "any", title: "سبحان الله وبحمده — مائة مرة", text: "سبحان الله وبحمده — مائة مرة.", sourceLabel: "رياض الصالحين 1451 — رواه مسلم", sourceUrl: `${SUNNAH}/riyadussalihin:1451` },
-  { id: "curated-adhkar-audhu-kalimat", category: "adhkar", timeOfDay: "evening", title: "أعوذ بكلمات الله التامات من شر ما خلق", text: "أعوذ بكلمات الله التامات من شر ما خلق.", sourceLabel: "حصن المسلم 97 — مع تخريج المصادر المذكورة فيه", sourceUrl: `${SUNNAH}/hisn:97` },
+  { id: "curated-adhkar-subhanallah-100", category: "adhkar", title: "سبحان الله وبحمده — مائة مرة", text: "", corpus: { category: "morning", includes: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ" }, sourceLabel: "رياض الصالحين 1451 — رواه مسلم", sourceUrl: `${SUNNAH}/riyadussalihin:1451` },
+  { id: "curated-adhkar-audhu-kalimat", category: "adhkar", title: "أعوذ بكلمات الله التامات من شر ما خلق", text: "", corpus: { category: "morning", includes: "بِكَلِمَاتِ اللَّهِ التَّامَّاتِ" }, sourceLabel: "حصن المسلم 97 — مع تخريج المصادر المذكورة فيه", sourceUrl: `${SUNNAH}/hisn:97` },
   { id: "curated-adhkar-bismillah-protection", category: "adhkar", timeOfDay: "any", title: "بسم الله الذي لا يضر مع اسمه شيء", text: "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم.", sourceLabel: "حصن المسلم 86 — تخريج أبي داود والترمذي وابن ماجه", sourceUrl: `${SUNNAH}/hisn:86` },
-  { id: "curated-adhkar-tawhid-100", category: "adhkar", timeOfDay: "any", title: "لا إله إلا الله وحده لا شريك له", text: "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير.", sourceLabel: "حصن المسلم 93 — مع الإحالة إلى البخاري ومسلم", sourceUrl: `${SUNNAH}/hisn:93` },
+  { id: "curated-adhkar-tawhid-100", category: "adhkar", title: "لا إله إلا الله وحده لا شريك له", text: "", corpus: { category: "morning", includes: "وَحْدَهُ لَا شَرِيكَ لَهُ" }, sourceLabel: "حصن المسلم 93 — مع الإحالة إلى البخاري ومسلم", sourceUrl: `${SUNNAH}/hisn:93` },
+  { id: "curated-adhkar-istighfar", category: "adhkar", title: "الاستغفار والتوبة", text: "", corpus: { category: "afterPrayer", includes: "أَسْتَغْفِرُ اللَّهَ" }, sourceLabel: "رياض الصالحين — كتاب الاستغفار", sourceUrl: `${SUNNAH}/riyadussalihin/19` },
 ];
 
 /**
@@ -91,7 +102,6 @@ export const CURATED_ADHKAR_SOURCES: CuratedVideoSource[] = [
 export const CURATED_ADHKAR_TOPICS: CuratedVideoSource[] = [
   { id: "curated-adhkar-post-prayer", category: "adhkar", title: "التسبيح والتحميد والتكبير بعد الصلاة", text: "يمكن تحويل ذكر ما بعد الصلاة إلى مقطع صوتي تعليمي يذكّر المستخدم بالتسبيح والتحميد والتكبير بعد الفريضة. المرجع يذكر صيغاً وعدداً محدداً، لذلك لا ينبغي دمج صيغ مختلفة في بطاقة واحدة دون بيان الرواية.", sourceLabel: "صحيح البخاري 843 — كتاب الأذان", sourceUrl: `${SUNNAH}/bukhari:843` },
   { id: "curated-adhkar-two-light-words", category: "adhkar", title: "كلمتان خفيفتان على اللسان", text: "سبحان الله وبحمده، سبحان الله العظيم: ذكر قصير يصلح لمقطع لا يتجاوز دقيقة، مع شرح أن الحديث وصف الكلمتين بفضائل عظيمة. الأفضل إبقاء الفيديو على النص الثابت وعدم إضافة أرقام أو نتائج لم ترد في المصدر.", sourceLabel: "رياض الصالحين 1408 — متفق عليه", sourceUrl: `${SUNNAH}/riyadussalihin/15/3` },
-  { id: "curated-adhkar-istighfar", category: "adhkar", title: "الاستغفار والتوبة", text: "مادة قصيرة عن ملازمة الاستغفار والتوبة، مع التفريق بين نصوص الاستغفار الثابتة وبين الأدعية العامة التي يصوغها المستخدم لنفسه. يمكن جعل الفيديو تذكيراً عملياً لا فتوى ولا وعداً بنتيجة محددة.", sourceLabel: "رياض الصالحين — كتاب الاستغفار", sourceUrl: `${SUNNAH}/riyadussalihin/19` },
   { id: "curated-adhkar-morning-evening", category: "adhkar", title: "ورد الصباح والمساء", text: "فيديو تجميعي يشرح فكرة ورد الصباح والمساء ويقسمه إلى وحدات: التوحيد، الاستعاذة، التسبيح، والاستغفار. كل ذكر يجب أن يحتفظ بمرجعه وعدده الخاص به، ولا يصح دمج الفضائل بين أحاديث مختلفة.", sourceLabel: "رياض الصالحين — كتاب الذكر", sourceUrl: `${SUNNAH}/riyadussalihin/15` },
   { id: "curated-adhkar-dhikr-after-salah", category: "adhkar", title: "ذكر الله بعد الصلاة", text: "تذكير صوتي هادئ بعد الصلاة يوجه المستخدم إلى المحافظة على الأذكار الثابتة بعد الفريضة. يفضل في الفيديو إظهار المرجع والعدد، مع إتاحة خيار الإيقاف أو التكرار دون ادعاء أن التسجيل نفسه عبادة مستقلة.", sourceLabel: "صحيح البخاري — كتاب الأذان", sourceUrl: `${SUNNAH}/bukhari/10` },
   { id: "curated-adhkar-dhikr-without-exaggeration", category: "adhkar", title: "الذكر الصحيح بلا مبالغات", text: "مقطع توعوي يشرح للمستخدم أن الذكر الثابت شيء، والعبارات المنتشرة المنسوبة إلى السنة شيء آخر. كل بطاقة في ذِكر يجب أن تذكر المصدر أو تصف نفسها صراحة بأنها دعاء عام غير منسوب.", sourceLabel: "منهج توثيق ذِكر + أبواب الذكر في كتب السنة", sourceUrl: `${SUNNAH}/riyadussalihin/15` },
@@ -132,6 +142,56 @@ export const CURATED_DUA_SOURCES: CuratedVideoSource[] = EDITORIAL_FRIDAY_DUAS.m
 }));
 
 export const CURATED_VIDEO_SOURCES: CuratedVideoSource[] = [...CURATED_STORY_SOURCES, ...CURATED_DUA_SOURCES, ...CURATED_KIDS_STORY_SOURCES, ...CURATED_ADHKAR_SOURCES, ...CURATED_GENERAL_MESSAGES];
+
+/** The corpus item an entry points at, or a loud failure naming what was looked for. */
+export function resolveAdhkarCorpusItem(ref: { category: AdhkarCategoryKey; includes: string }): AdhkarItem {
+  const items = adhkarData[ref.category]?.items ?? [];
+  const hit = items.find((item) => item.text.includes(ref.includes));
+  if (!hit) {
+    throw new Error(
+      "adhkar corpus: no item in the " + ref.category + " category contains \"" + ref.includes +
+        "\". The curated entry points at a phrase the corpus no longer has, so its card text cannot " +
+        "be read. Fix the reference or write the phrase into the entry; do not guess the wording.",
+    );
+  }
+  return hit;
+}
+
+/** Which corpus categories hold this phrase, so timeOfDay is read rather than declared. */
+export function adhkarCorpusCategories(needle: string): AdhkarCategoryKey[] {
+  return (Object.keys(adhkarData) as AdhkarCategoryKey[]).filter((key) =>
+    (adhkarData[key]?.items ?? []).some((item) => item.text.includes(needle)),
+  );
+}
+
+/**
+ * An entry with its card text resolved.
+ *
+ * A corpus-backed entry takes its text, reference and time of day from the corpus; an entry
+ * without one keeps what it declares. Either way the caller gets one shape, and a broken corpus
+ * reference throws here rather than drawing the wrong words.
+ */
+export function resolveAdhkarEntry<T>(entry: T): T {
+  const candidate = entry as CuratedVideoSource;
+  if (!candidate.corpus) return entry;
+  const item = resolveAdhkarCorpusItem(candidate.corpus);
+  const categories = adhkarCorpusCategories(candidate.corpus.includes);
+  const derived: "morning" | "evening" | "any" = candidate.timeOfDay
+    ?? (categories.includes("morning") && categories.includes("evening")
+      ? "any"
+      : categories.includes("morning")
+        ? "morning"
+        : categories.includes("evening")
+          ? "evening"
+          : "any");
+  return {
+    ...candidate,
+    text: item.text,
+    timeOfDay: derived,
+    sourceLabel: item.source ?? candidate.sourceLabel,
+    sourceUrl: item.sourceUrl ?? candidate.sourceUrl,
+  } as T;
+}
 
 export function listCuratedVideoSources(category: VideoSourceCategory | "other") {
   return CURATED_VIDEO_SOURCES.filter(item => item.category === category);
