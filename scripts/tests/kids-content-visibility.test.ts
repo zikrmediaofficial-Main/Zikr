@@ -107,7 +107,16 @@ assert.match(
 // test can drive it with a fetch that never answers (kids-content-detail-never-hangs.test.ts
 // covers the behaviour: a 5xx reaches the snapshot, a 404 does not). These two assertions
 // hold the wiring between the page and that loader.
-const kidsDetailOfflineFallbackSource = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+// The detail surface is the route file plus the client component it renders. The client moved
+// out of page.tsx into kids-detail-client.tsx on 2026-12-15 so a registered game paints its
+// shell before the network answers; the registry branch, the loader call and the 404 branch
+// all moved with it. These assertions are about the surface, not about which of the two files
+// holds the code, so they read both in render order. Nothing is relaxed: removing the code from
+// both files still fails every assertion below.
+const kidsDetailOfflineFallbackSource = [
+  readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8"),
+  readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8"),
+].join("\n");
 const kidsDetailLoaderSource = readFileSync("src/lib/kids/content-detail-loader.ts", "utf8");
 assert.match(
   kidsDetailOfflineFallbackSource,
@@ -307,7 +316,12 @@ assert.match(adminManager, /<Field name="content_en" label="المحتوى با�
 assert.ok(adminAction.includes('content_en: value(formData, "content_en")'),
   "the Kids admin action must persist the English body supplied by the form");
 
-const kidsDetailPage = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+// The detail surface is the route file plus the client component it renders; the client moved
+// out of page.tsx into kids-detail-client.tsx on 2026-12-15 and the detail logic moved with it.
+const kidsDetailPage = [
+  readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8"),
+  readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8"),
+].join("\n");
 const kidsQuizValidation = readFileSync("src/features/kids/services/kids-content-validation.ts", "utf8");
 const kidsDetailLayout = readFileSync("src/app/(ar)/kids/[slug]/layout.tsx", "utf8");
 const kidsSitemap = readFileSync("src/app/sitemap.ts", "utf8");
@@ -1053,7 +1067,10 @@ assert.deepEqual(
   "English offline Kids content must require both an English title and body",
 );
 const kidsHomeOfflineSource = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
-const kidsDetailOfflineSource = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+const kidsDetailOfflineSource = [
+  readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8"),
+  readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8"),
+].join("\n");
 assert.match(kidsHomeOfflineSource, /if \(!response\.ok\) \{[\s\S]*?setContentStatus\("error"\)[\s\S]*?return;/,
   "authoritative HTTP errors must remain unavailable rather than restoring stale Kids content");
 assert.match(kidsHomeOfflineSource, /getOfflineKidsContent\(isEnglish \? "en" : "ar"\)/,
