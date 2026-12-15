@@ -85,6 +85,7 @@ export async function libraryScreen(nav) {
   const meta = state.meta || { hadithBooks: 0, duas: 0, articles: 0 };
   const node = el(`<section>${header(t("library"), isAr() ? "محفوظة على الجهاز" : "Stored on the device")}
     <div class="list">
+      <button class="list-row" data-go="mushaf"><span class="num">❖</span><span class="grow"><span class="title">${t("mushaf")}</span><span class="sub">${num(meta.mushafPages || 604)} ${t("mushafUnit")} · ${t("mushafSub")}</span></span>${chev}</button>
       <button class="list-row" data-go="duas"><span class="num">◌</span><span class="grow"><span class="title">${t("duas")}</span><span class="sub">${num(meta.duas)}</span></span>${chev}</button>
       <button class="list-row" data-go="hadith"><span class="num">✽</span><span class="grow"><span class="title">${t("hadith")}</span><span class="sub">${num(meta.hadith)} · ${num(meta.hadithBooks)} ${t("collections")}</span></span>${chev}</button>
       <button class="list-row" data-go="articles"><span class="num">✎</span><span class="grow"><span class="title">${t("articles")}</span><span class="sub">${num(meta.articles)}</span></span>${chev}</button>

@@ -160,8 +160,18 @@ export async function todayScreen(nav) {
 
 export async function readScreen(nav) {
   const node = el(`<section>${header(t("read"), t("surahs"))}
+    <button class="card" data-mushaf style="width:100%;text-align:start">
+      <div class="row between">
+        <div>
+          <p class="eyebrow" style="margin:0">${t("mushaf")}</p>
+          <p class="lead" style="margin:0">${isAr() ? `صفحة ${num(store.get("mushafPage", 1))} من ${num(604)}` : `Page ${num(store.get("mushafPage", 1))} of ${num(604)}`}</p>
+        </div>
+        ${chev}
+      </div>
+    </button>
     <input class="search" id="surah-search" placeholder="${t("searchSurah")}" />
     <div class="list" id="surah-list"></div></section>`);
+  node.querySelector("[data-mushaf]").addEventListener("click", () => nav.push("mushaf"));
   const list = node.querySelector("#surah-list");
   const lastRead = store.get("lastRead", null);
 

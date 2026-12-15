@@ -635,6 +635,123 @@ a {
   color: var(--paper-mute);
 }
 
+/* ------------------------------------------------------------ mushaf page */
+/* The printed page on a phone: paper, a frame, and rows that keep the lines the
+   mushaf printed. The rows are fitted to the width by views-mushaf.js, never
+   wrapped, because a wrapped row is no longer that line. */
+
+.mushaf-leaf {
+  background: var(--paper);
+  color: #17232d;
+  border-radius: var(--r-card);
+  padding: var(--s2);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+}
+
+.mushaf-frame {
+  border: 1px solid rgba(23, 35, 45, 0.22);
+  border-radius: 16px;
+  padding: var(--s3) var(--s2) var(--s2);
+}
+
+.m-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 1.05rem;
+}
+
+.m-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  white-space: nowrap;
+  overflow: hidden;
+  line-height: 1.95;
+}
+
+.m-band-row,
+.m-basmala-row {
+  justify-content: center;
+}
+
+.m-band {
+  border: 1px solid rgba(23, 35, 45, 0.25);
+  border-radius: var(--r-pill);
+  padding: 0 var(--s3);
+  font-size: 0.8125rem;
+  line-height: 1.8;
+}
+
+.m-basmala {
+  font-size: 0.95em;
+}
+
+.m-num {
+  min-width: 1.4em;
+  height: 1.4em;
+  padding: 0 2px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid rgba(23, 35, 45, 0.38);
+  border-radius: var(--r-pill);
+  font-size: 0.68em;
+  line-height: 1;
+  color: #17232d;
+  background: rgba(216, 183, 91, 0.18);
+}
+
+.m-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--s2);
+  font-size: 0.75rem;
+  color: #5a6a72;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-mark {
+  letter-spacing: 0.3em;
+  font-size: 0.65rem;
+  color: #8a7443;
+}
+
+.mushaf-flow {
+  font-size: 1.1875rem;
+  line-height: 2.2;
+}
+
+.m-flow-band {
+  display: block;
+  width: fit-content;
+  margin: var(--s3) auto var(--s2);
+  padding: 0 var(--s3);
+  border: 1px solid rgba(23, 35, 45, 0.25);
+  border-radius: var(--r-pill);
+  font-size: 0.8125rem;
+  line-height: 1.9;
+}
+
+.m-flow-basmala {
+  display: block;
+  text-align: center;
+  margin-bottom: var(--s2);
+}
+
+.m-flow-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  margin: 0 0.15em;
+  border: 1px solid rgba(23, 35, 45, 0.35);
+  border-radius: var(--r-pill);
+  font-size: 0.7em;
+  color: #17232d;
+  background: rgba(216, 183, 91, 0.18);
+}
+
 /* --------------------------------------------------------- mini player */
 
 .player {

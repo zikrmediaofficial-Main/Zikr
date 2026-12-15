@@ -263,6 +263,34 @@ bytes.articles = write(
   })),
 );
 
+// --- The printed page ----------------------------------------------------
+// Source: content/mushaf/bundle.json (the same 604 pages the web renders) and
+// content/quran-page-lines.json (the fifteen printed line lengths, built from
+// Quran Foundation's line numbers by scripts/build-page-lines.mjs). Both are
+// committed files in this repository, not build output: the mushaf does not
+// come from the offline snapshot, because the snapshot's ayahs are split by
+// surah and the page is the unit a mushaf is read in.
+const mushafBundle = JSON.parse(readFileSync("content/mushaf/bundle.json", "utf8"));
+const mushafLines = JSON.parse(readFileSync("content/quran-page-lines.json", "utf8"));
+let mushafBytes = 0;
+const mushafPages = [];
+for (const [page, data] of Object.entries(mushafBundle.pages)) {
+  const lines = mushafLines[page] || null;
+  mushafBytes += write(`mushaf/${page}.json`, {
+    page: Number(page),
+    juz: data.juz,
+    hizb: data.hizb,
+    surahs: data.surahs,
+    ayahs: data.ayahs,
+    lines,
+  });
+  mushafPages.push({ p: Number(page), juz: data.juz, surahs: data.surahs.map((row) => row.id) });
+}
+bytes.mushaf = mushafBytes;
+// One index so the app can open a page by number and name the surah on it
+// without walking 604 files: every lookup is a direct fetch of a known path.
+bytes["mushaf-index"] = write("mushaf/index.json", { total: mushafPages.length, pages: mushafPages, surahs: mushafBundle.index.surahs });
+
 const total = Object.values(bytes).reduce((sum, v) => (typeof v === "number" ? sum + v : sum), 0);
 write("meta.json", {
   version: manifest.version,
@@ -280,6 +308,7 @@ write("meta.json", {
   prophets: published(prophetRows).length,
   battles: published(battleRows).length,
   conquests: published(conquestRows).length,
+  mushafPages: mushafPages.length,
   bytes,
   totalBytes: total,
 });
