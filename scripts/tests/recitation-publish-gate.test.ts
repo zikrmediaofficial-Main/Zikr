@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   APPROVED_RECITATION_SOURCE_IDS,
+  checkFilmRecitation,
   inspectRecitationSource,
   isFilmContentType,
   recitationSidecarUrl,
@@ -137,86 +139,38 @@ assert.equal(
   "the metadata path is held to the same band as the request path",
 );
 
-// The third path: the sidecar beside the film, which is how a handmade row declares itself.
-assert.equal(
-  recitationSidecarUrl("https://example.supabase.co/storage/v1/object/public/videos/clay-series/nuh-v2.mp4"),
-  "https://example.supabase.co/storage/v1/object/public/public-assets/clay-series/nuh-v2.recitation.json",
-  "the film bucket refuses JSON, so the sidecar lives at the same path in public-assets",
-);
-assert.equal(
-  recitationSidecarUrl("https://cdn.example.com/films/nuh-v2.mp4"),
-  "https://cdn.example.com/films/nuh-v2.recitation.json",
-  "a film served from anywhere else keeps the sidecar beside it",
-);
-assert.equal(
-  recitationSidecarUrl("https://example.supabase.co/x/film.mp4?token=abc#t=1"),
-  "https://example.supabase.co/x/film.recitation.json",
-  "query strings and fragments do not change where the sidecar is",
-);
-assert.equal(recitationSidecarUrl("https://example.com/not-a-video"), null);
-assert.equal(recitationSidecarUrl(null), null);
-
-assert.deepEqual(
-  inspectRecitationSource({
-    contentType: "clay_video",
-    content: null,
-    metadata: null,
-    sidecar: { source_id: "aqib-azeez-cc0", chapters: [71, 72] },
-    sidecarUrl: "https://example/x.recitation.json",
-  }),
-  { ok: true },
-  "a film whose sidecar names an approved source inside the band passes without anyone filling a field",
-);
-assert.equal(
-  inspectRecitationSource({
-    contentType: "clay_video",
-    content: null,
-    metadata: null,
-    sidecar: { source_id: "aqib-azeez-cc0", chapters: [11] },
-    sidecarUrl: "https://example/x.recitation.json",
-  }).ok,
-  false,
-  "a sidecar is held to the same band as every other path",
-);
-
-// The sidecar is found by name, so it can outlive the film it was written for. The hash ties them.
-const filmA = "a".repeat(64);
-const filmB = "b".repeat(64);
-assert.deepEqual(
-  inspectRecitationSource({
-    contentType: "clay_video",
-    content: null,
-    metadata: null,
-    sidecar: { source_id: "aqib-azeez-cc0", chapters: [71], sha256: filmA },
-    filmHashes: [filmA],
-  }),
-  { ok: true },
-  "a sidecar whose hash matches the film the row vouches for passes",
-);
-const stale = inspectRecitationSource({
-  contentType: "clay_video",
-  content: null,
-  metadata: null,
-  sidecar: { source_id: "aqib-azeez-cc0", chapters: [71], sha256: filmB },
-  filmHashes: [filmA],
+// Exercise the actual fetch-and-hash path, including the v2-row case: a request exists but has
+// no recitation declaration. The exact same URL then serves replacement bytes.
+const storageUrl = "https://example.supabase.co";
+const videoUrl = storageUrl + "/storage/v1/object/public/videos/clay-series/film.mp4";
+const sidecarUrl = storageUrl + "/storage/v1/object/public/public-assets/clay-series/film.recitation.json";
+assert.equal(recitationSidecarUrl(videoUrl + "?v=1#t=1", storageUrl), sidecarUrl);
+assert.equal(recitationSidecarUrl(videoUrl, "https://other.example"), null);
+assert.equal(recitationSidecarUrl(storageUrl + "/not-storage/film.mp4", storageUrl), null);
+assert.equal(recitationSidecarUrl(null, storageUrl), null);
+const input = { contentType: "clay_video", content: { handmadeFilm: true }, metadata: {}, videoUrl, storageUrl };
+const original = "original film bytes";
+const sha256 = createHash("sha256").update(original).digest("hex");
+function mediaFetch(bytes: string, sidecar: object): typeof fetch {
+  return async (url, init) => {
+    assert.equal(init?.redirect, "error");
+    if (url === sidecarUrl) return Response.json(sidecar);
+    assert.equal(url, videoUrl);
+    return new Response(bytes);
+  };
+}
+const declaration = { source_id: "aqib-azeez-cc0", chapters: [71], sha256 };
+assert.deepEqual(await checkFilmRecitation(input, mediaFetch(original, declaration)), { ok: true });
+assert.deepEqual(await checkFilmRecitation(input, mediaFetch("replacement film bytes", declaration)), {
+  ok: false, reason: "sidecar does not match this film",
 });
-assert.equal(stale.ok, false, "a sidecar from a different film must be refused");
-assert.match(
-  stale.ok === false ? stale.reason : "",
-  /sidecar does not match this film/,
-  "the stale-pair refusal must say the sidecar does not match, which is a different fix",
-);
-assert.match(
-  inspectRecitationSource({
-    contentType: "clay_video",
-    content: null,
-    metadata: null,
-    sidecar: { source_id: "aqib-azeez-cc0", chapters: [71], sha256: filmA },
-    filmHashes: [],
-  }).ok === false ? "refused" : "",
-  /refused/,
-  "a sidecar hash with nothing to check it against is cannot-tell, and refuses",
-);
+assert.equal((await checkFilmRecitation(input, mediaFetch(original, { ...declaration, chapters: [11] }))).ok, false);
+assert.equal((await checkFilmRecitation(input, mediaFetch(original, { ...declaration, sha256: undefined }))).ok, false);
+assert.equal((await checkFilmRecitation({ ...input, videoUrl: videoUrl.replace("example", "other") }, async () => {
+  assert.fail("do not fetch from a different host");
+})).ok, false);
+assert.match(JSON.stringify(await checkFilmRecitation(input, async () => Response.json({ code: "NoSuchKey" }, { status: 400 }))), /no recitation sidecar/);
+assert.match(JSON.stringify(await checkFilmRecitation(input, async () => new Response(null, { status: 503 }))), /could not be read/);
 
 // A missing sidecar and an empty row are different failures, and the reason has to say which.
 const noSidecar = inspectRecitationSource({
@@ -255,12 +209,12 @@ assert.match(
 // The gate has to be on the publish path, not only available to it.
 const publishing = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
 assert.ok(
-  publishing.includes("inspectRecitationSource("),
+  publishing.includes("checkFilmRecitation("),
   "the queue selection must ask the recitation gate before approving a film",
 );
 assert.match(
   publishing,
-  /if \(!recitation\.ok\) \{\s*console\.warn[\s\S]{0,160}continue;/,
+  /if \(!\(await hasFilmRecitationApproval\(item, request\)\)\) continue;/,
   "a refused film must be held, not published with a warning",
 );
 

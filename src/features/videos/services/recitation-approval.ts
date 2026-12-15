@@ -1,3 +1,4 @@
+import { hashMediaUrl } from "../../social/services/social-manual-episode-approval";
 import approvedSourcesFile from "../../../../scripts/clay-series/recitation/approved-sources.json";
 
 /**
@@ -77,43 +78,79 @@ export type RecitationSourceVerdict = { ok: true } | { ok: false; reason: string
  * with the artefact. Keying the gate to the object that produced the film is what makes the
  * handmade path need nobody to remember a field.
  */
-export function recitationSidecarUrl(videoUrl: string | null | undefined): string | null {
-  if (typeof videoUrl !== "string" || !videoUrl.trim()) return null;
-  const trimmed = videoUrl.trim().split("#")[0].split("?")[0];
-  const match = /^(.*)\.(mp4|mov|m4v|webm)$/i.exec(trimmed);
-  if (!match) return null;
-  const stem = match[1];
-
-  // The film bucket only accepts video mime types, so a .json sidecar cannot be stored beside the
-  // film there: measured on 2026-12-15, an application/json upload to `videos` is rejected with
-  // 415 invalid_mime_type, while the same object in `public-assets` uploads and serves as
-  // application/json. So the sidecar lives at the same path in public-assets.
-  const storage = /^(https?:\/\/[^/]+)\/storage\/v1\/object\/public\/videos\/(.+)$/.exec(stem);
-  if (storage) {
-    return storage[1] + "/storage/v1/object/public/public-assets/" + storage[2] + ".recitation.json";
-  }
-  return stem + ".recitation.json";
-}
-
-/**
- * Read that sidecar. Returns null when it is missing or unreadable, which the gate reports as a
- * missing sidecar rather than as a silent pass.
- */
-export async function fetchRecitationSidecar(
-  videoUrl: string | null | undefined,
-): Promise<Record<string, unknown> | null> {
-  const url = recitationSidecarUrl(videoUrl);
-  if (!url) return null;
+export function recitationSidecarUrl(videoUrl: string | null | undefined, storageUrl: string): string | null {
+  if (!videoUrl || !storageUrl) return null;
   try {
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5000) });
-    if (!response.ok) return null;
-    const body = (await response.json()) as unknown;
-    return body && typeof body === "object" && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : null;
+    const video = new URL(videoUrl);
+    const storage = new URL(storageUrl);
+    const prefix = "/storage/v1/object/public/videos/clay-series/";
+    if (video.protocol !== "https:" || video.origin !== storage.origin || video.username || video.password ||
+        !video.pathname.startsWith(prefix) || !/^[a-z0-9_.-]+\.(mp4|mov|m4v|webm)$/i.test(video.pathname.slice(prefix.length))) return null;
+    return video.origin + video.pathname.replace("/public/videos/", "/public/public-assets/")
+      .replace(/\.(mp4|mov|m4v|webm)$/i, ".recitation.json");
   } catch {
     return null;
   }
+}
+
+export async function checkFilmRecitation(input: Parameters<typeof inspectRecitationSource>[0] & {
+  videoUrl: string | null;
+  storageUrl: string;
+}, fetchImpl: typeof fetch = fetch): Promise<RecitationSourceVerdict> {
+  if (!isFilmContentType(input.contentType) || hasDeclaration(input.content) || hasDeclaration(input.metadata)) {
+    return inspectRecitationSource(input);
+  }
+  try {
+    if (!input.videoUrl || new URL(input.videoUrl).origin !== new URL(input.storageUrl).origin) {
+      return { ok: false, reason: "Recitation sidecar not fetched: the film origin is not our configured storage origin." };
+    }
+  } catch {
+    return { ok: false, reason: "Recitation sidecar not fetched: the film origin is not our configured storage origin." };
+  }
+  const sidecarUrl = recitationSidecarUrl(input.videoUrl, input.storageUrl);
+  if (!sidecarUrl || !input.videoUrl) return { ok: false, reason: "No recitation declaration and the film is not in the configured clay film storage path." };
+  const safeFetch: typeof fetch = (url, init) => fetchImpl(url, {
+    ...init, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(30_000),
+  });
+  let sidecar: Record<string, unknown>;
+  try {
+    const response = await safeFetch(sidecarUrl);
+    if (!response.ok) {
+      const missing = response.status === 404 || (response.status === 400 &&
+        (await response.json().catch(() => null))?.code === "NoSuchKey");
+      if (missing) return inspectRecitationSource({ ...input, sidecarUrl });
+      return { ok: false, reason: "Recitation sidecar could not be read (HTTP " + response.status + ")." };
+    }
+    const body: unknown = await response.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return { ok: false, reason: "Recitation sidecar is not a JSON object." };
+    }
+    sidecar = body as Record<string, unknown>;
+  } catch {
+    return { ok: false, reason: "Recitation sidecar could not be read or parsed." };
+  }
+  if (!validSha256(sidecar.sha256)) return { ok: false, reason: "Recitation sidecar has no valid film SHA-256." };
+  let filmSha256: string;
+  try {
+    filmSha256 = await hashMediaUrl(input.videoUrl, async (url, init) => {
+      const response = await safeFetch(url, init);
+      if (response.status !== 200 || response.headers.has("content-range")) {
+        throw new Error("Did not receive a complete film response.");
+      }
+      return response;
+    });
+  } catch {
+    return { ok: false, reason: "Film could not be read to verify its recitation sidecar." };
+  }
+  return inspectRecitationSource({ ...input, sidecar, sidecarUrl, filmSha256 });
+}
+
+function validSha256(value: unknown): value is string {
+  return typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
+}
+
+function hasDeclaration(value: Record<string, unknown> | null | undefined): boolean {
+  return value?.recitationSourceId != null || value?.recitationChapters != null || value?.hasRecitation != null;
 }
 
 /**
@@ -134,42 +171,23 @@ export function inspectRecitationSource(input: {
   sidecar?: Record<string, unknown> | null | undefined;
   /** The URL that was looked for, so a missing sidecar can be reported as missing. */
   sidecarUrl?: string | null;
-  /** The film hashes this row vouches for: the approval's file hash, or the request's own. */
-  filmHashes?: ReadonlyArray<string | null | undefined> | null;
+  /** SHA-256 calculated from the retrieved film bytes, never from row metadata. */
+  filmSha256?: string;
 }): RecitationSourceVerdict {
   if (!isFilmContentType(input.contentType)) return { ok: true };
 
-  const content = input.content ?? {};
-  const metadata = input.metadata ?? {};
-  const sidecar = input.sidecar ?? {};
-  const declared = content.recitationSourceId ?? metadata.recitationSourceId ?? sidecar.source_id;
-  const sourceId = typeof declared === "string" ? declared.trim() : "";
-
-  // A sidecar found by name can outlive the film it was written for: a re-render that overwrites
-  // the video and leaves the sidecar behind hands the new film the old declaration. The hash in
-  // the sidecar is what ties the two together, so a mismatch is its own refusal with its own fix.
-  const sidecarHash = typeof sidecar.sha256 === "string" ? sidecar.sha256.trim().toLowerCase() : "";
-  if (sidecarHash) {
-    const known = (input.filmHashes ?? [])
-      .map((value) => (typeof value === "string" ? value.trim().toLowerCase() : ""))
-      .filter((value) => value.length > 0);
-    if (known.length === 0) {
-      return {
-        ok: false,
-        reason:
-          "the sidecar records film " + sidecarHash.slice(0, 12) +
-          " but this row vouches for no film hash, so the pairing cannot be checked",
-      };
-    }
-    if (!known.includes(sidecarHash)) {
-      return {
-        ok: false,
-        reason:
-          "sidecar does not match this film: it records " + sidecarHash.slice(0, 12) +
-          " and the row vouches for " + known.map((value) => value.slice(0, 12)).join(", "),
-      };
+  const declaration = hasDeclaration(input.content) ? input.content
+    : hasDeclaration(input.metadata) ? input.metadata : null;
+  const sidecar = declaration ? null : input.sidecar;
+  if (sidecar) {
+    if (!validSha256(sidecar.sha256)) return { ok: false, reason: "Recitation sidecar has no valid film SHA-256." };
+    if (!validSha256(input.filmSha256)) return { ok: false, reason: "Film hash unavailable; recitation sidecar cannot be verified." };
+    if (sidecar.sha256.toLowerCase() !== input.filmSha256.toLowerCase()) {
+      return { ok: false, reason: "sidecar does not match this film" };
     }
   }
+  const declared = declaration?.recitationSourceId ?? sidecar?.source_id;
+  const sourceId = typeof declared === "string" ? declared.trim() : "";
 
   if (sourceId) {
     if (!APPROVED_RECITATION_SOURCE_IDS.has(sourceId)) {
@@ -184,7 +202,7 @@ export function inspectRecitationSource(input: {
     // chapter that source has excluded, so the chapters it declares are checked against the band
     // the approved entry carries. A film that names a source and no chapters is cannot-tell.
     const declaredChapters =
-      content.recitationChapters ?? metadata.recitationChapters ?? sidecar.chapters;
+      declaration?.recitationChapters ?? sidecar?.chapters;
     if (!Array.isArray(declaredChapters) || declaredChapters.length === 0) {
       return {
         ok: false,
@@ -215,10 +233,10 @@ export function inspectRecitationSource(input: {
     return { ok: true };
   }
 
-  if (content.hasRecitation === false || metadata.hasRecitation === false) return { ok: true };
+  if (declaration?.hasRecitation === false && declared == null && declaration.recitationChapters == null) return { ok: true };
 
   const lookedFor = typeof input.sidecarUrl === "string" && input.sidecarUrl.trim() ? input.sidecarUrl.trim() : "";
-  if (lookedFor) {
+  if (lookedFor && !sidecar) {
     return {
       ok: false,
       reason:

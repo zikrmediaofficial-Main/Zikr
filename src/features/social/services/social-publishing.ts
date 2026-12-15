@@ -27,7 +27,7 @@ import { getFacebookPageCredentials } from "@/features/social/services/facebook-
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { assertPublishRowsAgree, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
-import { fetchRecitationSidecar, inspectRecitationSource, isFilmContentType, recitationSidecarUrl } from "@/features/videos/services/recitation-approval";
+import { checkFilmRecitation } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
@@ -155,6 +155,21 @@ async function markQueueItem(
   return !expectedLease || (Array.isArray(updated) && updated.length > 0);
 }
 
+async function hasFilmRecitationApproval(item: SocialPublishQueueItem, request: VideoPublishRequestSnapshot | null): Promise<boolean> {
+  if (item.content_type !== "clay_video") return true;
+  const content = request?.content;
+  const verdict = await checkFilmRecitation({
+    contentType: item.content_type,
+    content: content && typeof content === "object" && !Array.isArray(content)
+      ? content as Record<string, unknown> : null,
+    metadata: item.metadata ?? null,
+    storageUrl: getServerEnv().SUPABASE_URL,
+    videoUrl: item.video_url,
+  });
+  if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
+  return verdict.ok;
+}
+
 async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promise<boolean> {
   if (item.metadata?.sourceMediaMissing === true) return false;
   if (!isVideoContentType(item.content_type)) return true;
@@ -162,7 +177,7 @@ async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promi
   const manual = await verifyManualEpisodeApproval(item.metadata ?? null, item.video_url);
   if (manual.ok) {
     console.log("[social-publishing] Handmade episode approved for publishing by", manual.approval.approver, "at", manual.approval.approvedAt, "item", item.id);
-    return true;
+    return hasFilmRecitationApproval(item, null);
   }
   if (item.metadata?.manualEpisodeApproval !== undefined) {
     console.error("[social-publishing] Manual episode approval rejected:", manual.ok ? "ok" : manual.reason, "item", item.id);
@@ -176,7 +191,7 @@ async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promi
       contentId: item.content_id,
       queuedVideoUrl: item.video_url,
       request: rows?.[0] ?? null,
-    });
+    }) && await hasFilmRecitationApproval(item, rows?.[0] ?? null);
   } catch (error) {
     console.error("[social-publishing] Video approval lookup failed; holding video item:", item.id, error);
     return false;
@@ -395,36 +410,7 @@ async function getApprovedVideoQueueItemIds(
       })) {
         continue;
       }
-      // The recitation gate sits here, at the place the queue takes a row, because the builder-side
-      // gate in scripts/clay-series/recitation is not on this path: films built outside it reached
-      // the queue, and two of them were blocked by the reciter's rights holder.
-      const recitationContent = request?.content;
-      // A handmade film has neither a request nor a form filled in: its declaration is the sidecar
-      // the builder wrote beside the video, so the gate reads it off the artefact in storage.
-      const sidecarUrl = isFilmContentType(item.content_type) ? recitationSidecarUrl(item.video_url) : null;
-      const sidecar =
-        sidecarUrl && !recitationContent && !item.metadata?.recitationSourceId
-          ? await fetchRecitationSidecar(item.video_url)
-          : null;
-      const recitation = inspectRecitationSource({
-        contentType: item.content_type,
-        content:
-          recitationContent && typeof recitationContent === "object" && !Array.isArray(recitationContent)
-            ? (recitationContent as Record<string, unknown>)
-            : null,
-        metadata: item.metadata ?? null,
-        sidecar,
-        sidecarUrl,
-        filmHashes: [
-          (item.metadata?.manualEpisodeApproval as { fileSha256?: unknown } | undefined)?.fileSha256 as string | undefined,
-          request?.content_hash,
-          request?.source_hash,
-        ],
-      });
-      if (!recitation.ok) {
-        console.warn(`[social-publishing] holding film ${item.id}: ${recitation.reason}`);
-        continue;
-      }
+      if (!(await hasFilmRecitationApproval(item, request))) continue;
       approvedIds.add(item.id);
     }
     return approvedIds;
