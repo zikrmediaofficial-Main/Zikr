@@ -6,6 +6,7 @@ import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { getArticleCategories, getArticles } from "@/features/articles/services/articles";
+import { countArticlesPerShelf } from "@/features/articles/services/shelf-counts";
 import { articleCoverFor } from "@/features/articles/services/article-cover";
 import { getRequestLocale } from "@/lib/i18n/server";
 
@@ -31,12 +32,9 @@ export default async function ArticlesPage() {
     getArticleCategories(),
   ]);
 
-  const categoryCounts = new Map(
-    categories.map(category => [
-      category.id,
-      articles.filter(article => article.categoryId === category.id).length,
-    ]),
-  );
+  // Counted from the set this page renders, on the identifier that set carries: the static
+  // catalogue stores a category slug and the database stores an id. See shelf-counts.ts.
+  const categoryCounts = countArticlesPerShelf(articles, categories);
 
   return (
     <Container className="py-12 space-y-10" dir={isEnglish ? "ltr" : "rtl"}>
