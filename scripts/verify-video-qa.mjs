@@ -96,7 +96,7 @@ for (const token of [
   "اكتشفوا الحلقة القادمة معًا",
   "تدبّر الآية واحفظها وشاركها",
   "category === \"quran\" && !audioUrl",
-  "QURAN_AYAH_AUDIO_BASE_URL",
+  "bundledQuranAudioUrl",
   "resolveVideoComposition",
   "paginateCaptionText(normalizeArabicText(value), lineChars, linesPerPage)",
   "buildVerifiedVideoCaptionTrack({",
