@@ -1,3 +1,4 @@
+import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
 import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
@@ -4902,59 +4903,29 @@ export async function revalidateLegacyRendersWithP08(
 
 /** A claim slower than this is worth a warning: it means the row was contended, not that the plan is bad. */
 const CLAIM_SLOW_MS = 1500;
-const CLAIM_ATTEMPTS = 3;
-
-/**
- * Claims one queue row, retrying the PATCH on a transient failure.
- *
- * The retry exists because the failure that cost Dec 11 two videos was a single statement timeout
- * on this statement. The claim is lease-guarded by id, status and row version, so a repeat cannot
- * double-claim: it either wins the same row or finds nothing and the caller moves on.
- */
-export function isTransientClaimError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  const name = error instanceof Error ? error.name : "";
-  if (name === "AbortError" || name === "TimeoutError") return true;
-  return /57014|statement timeout|50[0234]|ECONNRESET|fetch failed/i.test(message);
-}
-
-async function claimVideoRequestRow(
-  claimFilter: string,
-  nextUpdatedAt: string,
-): Promise<Array<{ id: string; updated_at: string | null; video_url: string | null }> | undefined> {
-  let lastError: unknown = null;
-  for (let attempt = 1; attempt <= CLAIM_ATTEMPTS; attempt += 1) {
-    try {
-      return await supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null; video_url: string | null }>>(
-        `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at,video_url`,
-        {
-          method: "PATCH",
-          headers: { Prefer: "return=representation" },
-          // Safe to repeat: the filter pins the row version, so a second attempt cannot double-claim.
-          retryable: true,
-          retries: 0,
-          timeoutMs: 8000,
-          body: JSON.stringify({
-            status: "processing",
-            error_message: null,
-            error_details: null,
-            updated_at: nextUpdatedAt,
-          }),
-        },
-      );
-    } catch (error) {
-      lastError = error;
-      const message = error instanceof Error ? error.message : String(error);
-      const transient = isTransientClaimError(error);
-      console.warn(`[template-video] Claim attempt ${attempt}/${CLAIM_ATTEMPTS} failed: ${message.slice(0, 240)}`);
-      if (!transient || attempt === CLAIM_ATTEMPTS) break;
-      await new Promise((resolve) => setTimeout(resolve, 300 * attempt + Math.floor(Math.random() * 250)));
-    }
-  }
-  // Loud, and on the run rather than in a log nobody reads: the annotation shows on the workflow
-  // summary, and the throw stops the batch so it cannot keep claiming rows it may not be able to hold.
-  console.log(`::error::[template-video] Queue claim failed after ${CLAIM_ATTEMPTS} attempt(s): ${lastError instanceof Error ? lastError.message.slice(0, 400) : String(lastError)}`);
-  throw new Error(`Video queue claim failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+export async function claimVideoRequestRow(requestId: string, claimFilter: string, nextUpdatedAt: string, observe: ObserveClaim) {
+  return attemptVideoQueueClaim({
+    requestId,
+    observe,
+    wait: (attempt) => new Promise((resolve) => setTimeout(resolve, 300 * attempt + Math.floor(Math.random() * 250))),
+    patch: () => supabaseServerAdminRequest<Array<{ id: string; updated_at: string | null; video_url: string | null }>>(
+      `/rest/v1/video_generation_requests?${claimFilter}&select=id,updated_at,video_url`,
+      {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        // Safe to repeat: the filter pins the row version, so a second attempt cannot double-claim.
+        retryable: true,
+        retries: 0,
+        timeoutMs: 8000,
+        body: JSON.stringify({
+          status: "processing",
+          error_message: null,
+          error_details: null,
+          updated_at: nextUpdatedAt,
+        }),
+      },
+    ),
+  });
 }
 
 /**
@@ -4989,7 +4960,7 @@ async function describeVideoRequestLeaseMismatch(
   return `expected updated_at=${expected.updatedAt}, video_url=${expected.videoUrl ?? "null"}, patch=[${expected.patchKeys.join(",") || "empty"}]; ${observed}; ${renewal}`;
 }
 
-export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?: number) {
+export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay: number | undefined, observeClaim: ObserveClaim) {
   if (engineConfig().dryRun) {
     console.log(`[template-video] dry-run enabled; no video generation, upload, or publishing will occur (limit=${limit}).`);
     return { processed: 0, succeeded: 0, failed: 0 };
@@ -5089,7 +5060,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
     // version, so repeating it is safe: the second attempt either claims the same row or matches
     // nothing, and a lost claim is visible rather than silent.
     const claimStartedAt = Date.now();
-    const claimed = await claimVideoRequestRow(claimFilter, buildNextRowVersionUpdatedAt(request.updated_at ?? null));
+    const claimed = await claimVideoRequestRow(request.id, claimFilter, buildNextRowVersionUpdatedAt(request.updated_at ?? null), observeClaim);
     const claimMs = Date.now() - claimStartedAt;
     if (claimMs > CLAIM_SLOW_MS) {
       console.warn(`[template-video] Slow claim for ${request.id}: ${claimMs} ms (threshold ${CLAIM_SLOW_MS} ms).`);

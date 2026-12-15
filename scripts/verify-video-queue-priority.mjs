@@ -30,17 +30,17 @@ assert(
   "worker computes the same Cairo-local day-index format as the video seeder",
 );
 assert(
-  worker.includes("processTemplateVideoQueue(waveSize, priorityDay)"),
+  worker.includes("processTemplateVideoQueue(waveSize, priorityDay, observeClaim)"),
   "worker passes the current Cairo local day to the prioritized queue processor",
 );
 assert(
-  worker.includes("const wave = [await processTemplateVideoQueue(waveSize, priorityDay)];"),
+  worker.includes("const wave = [await processTemplateVideoQueue(waveSize, priorityDay, observeClaim)];"),
   "each bounded batch is selected in one worker invocation, avoiding duplicate concurrent reads",
 );
 
 assert(
-  queue.includes("export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?: number)"),
-  "queue processor supports an optional daily priority key",
+  queue.includes("export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay: number | undefined, observeClaim: ObserveClaim"),
+  "queue processor takes an optional daily priority key and a required claim observer",
 );
 assert(
   queue.includes("const dailyQuota = calculateDailyVideoQuotaState(todaysRows);") &&

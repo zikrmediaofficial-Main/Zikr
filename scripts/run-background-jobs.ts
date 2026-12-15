@@ -1,3 +1,4 @@
+import { persistVideoAutomationAudit, runWithVideoClaimAudit, videoClaimRunId, type ObserveClaim, type VideoClaimAudit } from "./jobs/video-claim-audit";
 import { MAX_VIDEO_DAILY_TARGET, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay } from "../src/features/videos/config/daily-target";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -249,7 +250,7 @@ function validateRequiredEnv() {
   }
 }
 
-async function processVideos(settings: VideoAutomationSettings) {
+async function processVideos(settings: VideoAutomationSettings, observeClaim: ObserveClaim) {
   if (!settings.enabled || await isVideoGenerationPaused()) {
     console.log("[background-jobs] Video automation disabled from Admin settings.");
     return { processed: 0, succeeded: 0, authBlocked: 0, failed: 0, skipped: 0, seeded: 0 };
@@ -289,7 +290,7 @@ async function processVideos(settings: VideoAutomationSettings) {
       const waveSize = Math.min(processingBatchSize, remaining);
       // Process a bounded candidate batch in one worker invocation. Independent
       // concurrent reads selected the same oldest row and wasted capacity.
-      const wave = [await processTemplateVideoQueue(waveSize, priorityDay)];
+      const wave = [await processTemplateVideoQueue(waveSize, priorityDay, observeClaim)];
 
       const waveProcessed = wave.reduce((sum, result) => sum + (result.processed || 0), 0);
       const waveSucceeded = wave.reduce((sum, result) => sum + (result.succeeded || 0), 0);
@@ -383,7 +384,7 @@ async function processSocial(settings: VideoAutomationSettings) {
   return { ...result, failed: result.failed + catalogReconciliation.failed, enabled: true, insights, catalogReconciliation };
 }
 
-async function recordAutomationRun(summary: {
+type RunAuditSummary = {
   startedAt: number;
   target: string;
   seeded: number;
@@ -395,43 +396,34 @@ async function recordAutomationRun(summary: {
   socialSucceeded: number;
   siteContentPublished: number;
   urgentRunRequestedAt: string | null;
-}) {
-  try {
-    const config = getVideoEngineConfig();
-    await supabaseServerAdminRequest("/rest/v1/video_automation_runs", {
-      method: "POST",
-      headers: { Prefer: "return=minimal", "Content-Type": "application/json" },
-      body: JSON.stringify({
-        run_type: "github_actions_video_worker",
-        started_at: new Date(summary.startedAt).toISOString(),
-        finished_at: new Date().toISOString(),
-        created_count: summary.seeded,
-        processed_count: summary.processed,
-        completed_count: summary.completed,
-        failed_count: summary.failed,
-        provider_stats: {
-          order: config.order,
-          aiEnabled: config.aiEnabled,
-          aiAttemptsPerRun: process.env.VIDEO_AI_ATTEMPTS_PER_RUN || "2",
-        },
-        error_summary: summary.failed > 0 ? "One or more background items failed." : null,
-        metadata: {
-          target: summary.target,
-          socialProcessed: summary.socialProcessed,
-          socialSucceeded: summary.socialSucceeded,
-          siteContentPublished: summary.siteContentPublished,
-          skipped: summary.skipped,
-          generator: "multi-provider-free-ai",
-          urgentRunRequestedAt: summary.urgentRunRequestedAt,
-        },
-      }),
-    });
-  } catch (error) {
-    console.error(
-      "[background-jobs] Failed to persist automation audit:",
-      error instanceof Error ? error.message : String(error),
-    );
-  }
+};
+async function recordAutomationRun(summary: RunAuditSummary, claimAudit: VideoClaimAudit) {
+  const config = getVideoEngineConfig();
+  await persistVideoAutomationAudit({
+    run_type: "github_actions_video_worker",
+    started_at: new Date(summary.startedAt).toISOString(),
+    finished_at: new Date().toISOString(),
+    created_count: summary.seeded,
+    processed_count: summary.processed,
+    completed_count: summary.completed,
+    failed_count: claimAudit.runOutcome === "threw" ? Math.max(1, summary.failed) : summary.failed,
+    provider_stats: {
+      order: config.order,
+      aiEnabled: config.aiEnabled,
+      aiAttemptsPerRun: process.env.VIDEO_AI_ATTEMPTS_PER_RUN || "2",
+    },
+    error_summary: claimAudit.runOutcome === "threw" || summary.failed > 0 ? "One or more background items failed." : null,
+    metadata: {
+      target: summary.target,
+      socialProcessed: summary.socialProcessed,
+      socialSucceeded: summary.socialSucceeded,
+      siteContentPublished: summary.siteContentPublished,
+      skipped: summary.skipped,
+      generator: "multi-provider-free-ai",
+      urgentRunRequestedAt: summary.urgentRunRequestedAt,
+      claimAudit,
+    },
+  }, claimAudit.runId);
 }
 async function main() {
   validateRequiredEnv();
@@ -446,10 +438,26 @@ async function main() {
   }
 
   console.log(`[background-jobs] Starting ZIKR worker (target=${target}, autoPublish=${videoSettings.autoPublish}, socialPolicy=${process.env.SOCIAL_PUBLISH_ENABLED === "true"}).`);
-  const startedAt = Date.now();
+  const summary: RunAuditSummary = {
+    startedAt: Date.now(), target, seeded: 0, processed: 0, completed: 0, failed: 0, skipped: 0,
+    socialProcessed: 0, socialSucceeded: 0, siteContentPublished: 0, urgentRunRequestedAt: runNowRequestedAt,
+  };
+  await runWithVideoClaimAudit(
+    videoClaimRunId(),
+    (observeClaim) => runJobs(summary, videoSettings, runNowRequest, observeClaim),
+    // Social and insights runs have their own audit surfaces and do not claim videos.
+    (claimAudit) => target === "social" || target === "insights"
+      ? Promise.resolve()
+      : recordAutomationRun(summary, claimAudit),
+  );
+}
+
+async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationSettings, runNowRequest: VideoAutomationRunNow | null, observeClaim: ObserveClaim) {
+  const { target, startedAt, urgentRunRequestedAt: runNowRequestedAt } = summary;
   const videos = target === "all" || target === "videos"
-    ? await processVideos(videoSettings)
+    ? await processVideos(videoSettings, observeClaim)
     : { processed: 0, succeeded: 0, authBlocked: 0, failed: 0, skipped: 0, seeded: 0 };
+  Object.assign(summary, { seeded: videos.seeded, processed: videos.processed, completed: videos.succeeded, failed: videos.failed, skipped: videos.skipped });
 
   if (runNowRequest && shouldClearRunNowRequest({
     hasRequest: true,
@@ -502,23 +510,14 @@ async function main() {
         return { alerts: 0, delivered: 0 };
       });
 
-  // Social batches already persist platform status/remote IDs in the social queue
-  // and GitHub Actions logs. Do not add a video_automation_runs row per social run.
-  if (target !== "social" && target !== "insights") {
-    await recordAutomationRun({
-      startedAt,
-      target,
-      seeded: videos.seeded || 0,
-      processed: videos.processed + social.processed,
-      completed: videos.succeeded + social.succeeded,
-      failed,
-      skipped: videos.skipped || 0,
-      socialProcessed: social.processed,
-      socialSucceeded: social.succeeded,
-      siteContentPublished: sitePublishing.published,
-      urgentRunRequestedAt: runNowRequestedAt,
-    });
-  }
+  Object.assign(summary, {
+    processed: videos.processed + social.processed,
+    completed: videos.succeeded + social.succeeded,
+    failed,
+    socialProcessed: social.processed,
+    socialSucceeded: social.succeeded,
+    siteContentPublished: sitePublishing.published,
+  });
 
   const insightsFailed = target === "insights" && insights
     ? Number(insights.failed ?? 0)

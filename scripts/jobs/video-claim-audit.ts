@@ -1,0 +1,102 @@
+import { randomUUID } from "node:crypto";
+import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+
+type ClaimReply = Array<{ id: string; updated_at: string | null; video_url: string | null }> | undefined;
+export type ClaimObservation = {
+  requestId: string;
+  attempts: number;
+  outcome: "lease_returned" | "no_lease_returned" | "request_error";
+};
+export type ObserveClaim = (observation: ClaimObservation) => void;
+export type VideoClaimAudit = {
+  runId: string;
+  runOutcome: "returned" | "threw";
+  attempts: number;
+  retries: number;
+  claims: ClaimObservation[];
+};
+const CLAIM_ATTEMPTS = 3;
+
+export function isTransientClaimError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  const name = error instanceof Error ? error.name : "";
+  if (name === "AbortError" || name === "TimeoutError") return true;
+  return /57014|statement timeout|50[0234]|ECONNRESET|fetch failed/i.test(message);
+}
+
+export async function attemptVideoQueueClaim({ requestId, patch, observe, wait }: {
+  requestId: string;
+  patch: () => Promise<ClaimReply>;
+  observe: ObserveClaim;
+  wait: (attempt: number) => Promise<unknown>;
+}): Promise<ClaimReply> {
+  let lastError: unknown = null;
+  let attempts = 0;
+  let outcome: ClaimObservation["outcome"] = "request_error";
+  try {
+    for (let attempt = 1; attempt <= CLAIM_ATTEMPTS; attempt += 1) {
+      attempts += 1;
+      try {
+        const reply = await patch();
+        outcome = reply?.[0] ? "lease_returned" : "no_lease_returned";
+        return reply;
+      } catch (error) {
+        lastError = error;
+        const message = error instanceof Error ? error.message : String(error);
+        console.warn(`[template-video] Claim attempt ${attempt}/${CLAIM_ATTEMPTS} failed: ${message.slice(0, 240)}`);
+        if (!isTransientClaimError(error) || attempt === CLAIM_ATTEMPTS) break;
+        await wait(attempt);
+      }
+    }
+    const reason = lastError instanceof Error ? lastError.message : String(lastError);
+    console.log(`::error::[template-video] Queue claim failed after ${attempts} attempt(s): ${reason.slice(0, 400)}`);
+    throw new Error(`Video queue claim failed: ${reason}`);
+  } finally {
+    // The observation is only about the PATCH replies, never authoritative queue state.
+    // The production observer just appends to this run's array; it does not write in the claim loop.
+    observe({ requestId, attempts, outcome });
+  }
+}
+
+export function videoClaimRunId(env = process.env): string {
+  return env.GITHUB_RUN_ID ? `${env.GITHUB_RUN_ID}.${env.GITHUB_RUN_ATTEMPT ?? "1"}` : randomUUID();
+}
+
+export async function runWithVideoClaimAudit<T>(runId: string, work: (observe: ObserveClaim) => Promise<T>, persist: (audit: VideoClaimAudit) => Promise<void>): Promise<T> {
+  const claims: ClaimObservation[] = [];
+  let runOutcome: VideoClaimAudit["runOutcome"] = "threw";
+  try {
+    const result = await work((observation) => claims.push(observation));
+    runOutcome = "returned";
+    return result;
+  } finally {
+    try {
+      await persist({
+        runId,
+        runOutcome,
+        attempts: claims.reduce((total, claim) => total + claim.attempts, 0),
+        retries: claims.reduce((total, claim) => total + Math.max(0, claim.attempts - 1), 0),
+        claims,
+      });
+    } catch (error) {
+      // A telemetry write must not replace the original queue result or exception.
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`::error::[background-jobs] Video claim audit not persisted for run ${runId}: ${message}`);
+    }
+  }
+}
+
+export async function persistVideoAutomationAudit(row: Record<string, unknown>, runId: string): Promise<void> {
+  // A UUID already in the existing table makes the bounded audit retry idempotent if the
+  // first POST committed but its response was lost. No queue row is written by this helper.
+  const id = randomUUID();
+  await supabaseServerAdminRequest("/rest/v1/video_automation_runs?on_conflict=id", {
+    method: "POST",
+    headers: { Prefer: "resolution=ignore-duplicates,return=minimal", "Content-Type": "application/json" },
+    retryable: true,
+    retries: 1,
+    timeoutMs: 2500,
+    body: JSON.stringify({ ...row, id }),
+  });
+  console.log(`[background-jobs] Persisted video claim audit for run ${runId} in row ${id}.`);
+}
