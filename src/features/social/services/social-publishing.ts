@@ -405,6 +405,7 @@ async function getApprovedVideoQueueItemIds(
           recitationContent && typeof recitationContent === "object" && !Array.isArray(recitationContent)
             ? (recitationContent as Record<string, unknown>)
             : null,
+        metadata: item.metadata ?? null,
       });
       if (!recitation.ok) {
         console.warn(`[social-publishing] holding film ${item.id}: ${recitation.reason}`);

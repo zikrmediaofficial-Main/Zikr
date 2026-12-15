@@ -115,6 +115,41 @@ assert.equal(isFilmContentType("clay_video "), true, "content types are compared
 assert.equal(isFilmContentType("quran_video"), false);
 assert.equal(isFilmContentType(null), false);
 
+// A handmade film has no generation request behind it, so the row's own metadata is the only
+// place its declaration can live. The gate must read it there.
+assert.deepEqual(
+  inspectRecitationSource({
+    contentType: "clay_video",
+    content: null,
+    metadata: { recitationSourceId: "aqib-azeez-cc0", recitationChapters: [71] },
+  }),
+  { ok: true },
+  "a handmade row that carries the declaration on its own metadata passes",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "clay_video",
+    content: null,
+    metadata: { recitationSourceId: "aqib-azeez-cc0", recitationChapters: [11] },
+  }).ok,
+  false,
+  "the metadata path is held to the same band as the request path",
+);
+
+// The automation must put the declaration on the row it creates, or every automated film is held
+// for declaring nothing.
+const automation = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.match(
+  automation,
+  /recitationSourceId: typeof content\.recitationSourceId === "string"/,
+  "the queue payload must carry the recitation source id",
+);
+assert.match(
+  automation,
+  /recitationChapters: Array\.isArray\(content\.recitationChapters\)/,
+  "the queue payload must carry the chapters",
+);
+
 // The gate has to be on the publish path, not only available to it.
 const publishing = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
 assert.ok(

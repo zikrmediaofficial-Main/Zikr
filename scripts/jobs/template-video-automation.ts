@@ -4448,6 +4448,11 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
       // caption can name any of the ten reciters with nothing able to tell.
       audioUrl: typeof content.audioUrl === "string" ? content.audioUrl : null,
       reciter: typeof content.reciterAudioCode === "string" ? content.reciterAudioCode : null,
+      // The recitation gate reads these on the row as well as on the request: the source the film
+      // was cut to, and the chapters it actually recites. Without them a film that names a source
+      // cannot be checked against that source's band, and the gate holds it.
+      recitationSourceId: typeof content.recitationSourceId === "string" ? content.recitationSourceId : null,
+      recitationChapters: Array.isArray(content.recitationChapters) ? content.recitationChapters : null,
     },
     automation_key: queueAutomationKey,
   });

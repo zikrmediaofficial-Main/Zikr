@@ -81,11 +81,15 @@ export type RecitationSourceVerdict = { ok: true } | { ok: false; reason: string
 export function inspectRecitationSource(input: {
   contentType: string | null | undefined;
   content: Record<string, unknown> | null | undefined;
+  /** The queue row's own metadata: a handmade row has no generation request behind it, so the
+   *  declaration it carries is the only one there is. */
+  metadata?: Record<string, unknown> | null | undefined;
 }): RecitationSourceVerdict {
   if (!isFilmContentType(input.contentType)) return { ok: true };
 
   const content = input.content ?? {};
-  const declared = content.recitationSourceId;
+  const metadata = input.metadata ?? {};
+  const declared = content.recitationSourceId ?? metadata.recitationSourceId;
   const sourceId = typeof declared === "string" ? declared.trim() : "";
 
   if (sourceId) {
@@ -100,7 +104,7 @@ export function inspectRecitationSource(input: {
     // The source id is half the question. A film can name an approved source and still recite a
     // chapter that source has excluded, so the chapters it declares are checked against the band
     // the approved entry carries. A film that names a source and no chapters is cannot-tell.
-    const declaredChapters = content.recitationChapters;
+    const declaredChapters = content.recitationChapters ?? metadata.recitationChapters;
     if (!Array.isArray(declaredChapters) || declaredChapters.length === 0) {
       return {
         ok: false,
