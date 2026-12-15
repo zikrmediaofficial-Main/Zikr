@@ -78,7 +78,7 @@ jobs:
         run: pnpm exec tsx scripts/alert-self-test.ts
 
   generate:
-    if: github.ref == 'refs/heads/main' && github.event.inputs.alert_self_test != 'true'
+    if: github.ref == 'refs/heads/main' && github.event.inputs.alert_self_test != 'true' && github.event.inputs.caption_render_check != 'true'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30
