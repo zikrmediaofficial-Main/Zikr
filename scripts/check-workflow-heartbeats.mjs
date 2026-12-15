@@ -25,7 +25,10 @@ export const WATCHDOG_TARGETS = Object.freeze([
   // cron in this repository is dropped more often than it fires. Twenty minutes matches the
   // watchdog's own fifteen-minute cadence, so a dropped tick is still picked up inside one
   // tick of the watchdog instead of turning the watchdog into the publisher's scheduler.
-  { workflow: "publish-social.yml", name: "Social publisher", maxGapMinutes: 20 },
+  { workflow: "publish-social.yml", name: "Social publisher", maxGapMinutes: 20,
+    // The job condition requires inputs.operation == publish_queue, so a dispatch without it
+    // is accepted by the API and then skipped by the job: the quietest way to stop a publisher.
+    inputs: { operation: "publish_queue" } },
   { workflow: "auto-publish-android-release.yml", name: "Android release poll", maxGapMinutes: 35 },
   { workflow: "generate-ai-video.yml", name: "AI video worker", maxGapMinutes: 7 * 60 },
   { workflow: "generate-written-content.yml", name: "Site content generator", maxGapMinutes: 7 * 60 },
