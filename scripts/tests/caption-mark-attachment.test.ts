@@ -9,6 +9,7 @@ import {
   markLayout,
 } from "../../src/features/videos/services/caption-mark-attachment";
 import {
+  NASKH_REGULAR_CAPTION_MARK_REFERENCES,
   QURAN_CAPTION_MARK_REFERENCES,
   captionMarkReferencesFor,
 } from "../../src/features/videos/services/caption-mark-reference";
@@ -151,11 +152,34 @@ const inflated = {
 };
 assert.equal(compareMarkLayout(frame("naskh-bold-3017-attached.png"), inflated)!.attached, false, "a frame with half the expected marks is refused");
 
-// Only the face that was looked at has references. Anything else is a gap, not a pass.
-assert.deepEqual(captionMarkReferencesFor("Noto Naskh Arabic"), QURAN_CAPTION_MARK_REFERENCES);
-assert.equal(captionMarkReferencesFor("Amiri"), null);
-assert.equal(captionMarkReferencesFor("Comic Sans"), null);
+// Only the face and weight that were looked at have references. Anything else is a gap, not a pass.
+assert.deepEqual(captionMarkReferencesFor("Noto Naskh Arabic", 1), {
+  status: "verified",
+  references: QURAN_CAPTION_MARK_REFERENCES,
+});
+assert.deepEqual(captionMarkReferencesFor("Noto Naskh Arabic", 0), {
+  status: "verified",
+  references: NASKH_REGULAR_CAPTION_MARK_REFERENCES,
+});
+assert.equal(captionMarkReferencesFor("Amiri", 1).status, "unverified_family");
+assert.equal(captionMarkReferencesFor("Comic Sans", 0).status, "unverified_family");
 assert.equal(QURAN_CAPTION_MARK_REFERENCES.length, 2, "both verses are asserted on every render");
+assert.equal(NASKH_REGULAR_CAPTION_MARK_REFERENCES.length, 2, "both verses are asserted at regular weight too");
+
+// The weight is part of the face: a regular-weight frame measured against the bold references is
+// the false refusal that stalled adhkar, and it must stay measurable as such.
+const regular3017 = NASKH_REGULAR_CAPTION_MARK_REFERENCES.find((r) => r.text.includes("فَسُبْحَانَ"))!;
+const regularFrame = compareMarkLayout(frame("naskh-regular-3017-attached.png"), regular3017.layout)!;
+assert.equal(regularFrame.attached, true, "the regular frame passes its own reference");
+assert.equal(regularFrame.moved, 0, "the regular reference was read from this frame");
+const regularAgainstBold = compareMarkLayout(frame("naskh-regular-3017-attached.png"), reference3017)!;
+assert.equal(
+  regularAgainstBold.attached,
+  false,
+  "a regular-weight frame measured against the bold reference reports moved marks; that difference is the weight, not the defect",
+);
+const boldAgainstRegular = compareMarkLayout(frame("naskh-bold-3017-attached.png"), regular3017.layout)!;
+assert.equal(boldAgainstRegular.attached, false, "and the bold frame does not pass the regular reference either");
 
 const counts = DETACHED.map(([name, image, reference]) => {
   const report = compareMarkLayout(image, reference)!;

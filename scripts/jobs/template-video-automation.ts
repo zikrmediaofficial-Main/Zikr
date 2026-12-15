@@ -3429,12 +3429,16 @@ const assPath = temp + "/captions.ass";
       // reads where the marks sit against a frame that was looked at, and refuses the render
       // when they are not on their letters. A family nobody has verified is refused too,
       // rather than drawn unmeasured.
-      const markReferences = captionMarkReferencesFor(composition.fontFamily);
-      if (markReferences) {
+      // The weight is part of the face. Regular and bold Naskh are different fonts with different
+      // advances, so a reference read from one and a probe drawn in the other reports marks that
+      // moved because the face changed. On 2026-12-15 that refused every adhkar render with a
+      // "detached marks" count while nothing was detached.
+      const markLookup = captionMarkReferencesFor(composition.fontFamily, composition.captionBold);
+      if (markLookup.status === "verified") {
         // Every verified verse is measured, not just the first. One verse is what let the defect
         // through: 108:1 comes out acceptable in Amiri on a renderer that drops mark offsets, so a
         // single-verse check was green on a video whose diacritics were detached.
-        for (const reference of markReferences) {
+        for (const reference of markLookup.references) {
           // Always the canonical frame, including the verse the glyph probe happens to use. Reusing
           // that probe for 108:1 kept the request's own caption style in the measurement and refused
           // a correct render at 18 of 31 marks - the same numbers the style mismatch produced before.
@@ -3473,6 +3477,19 @@ const assPath = temp + "/captions.ass";
               });
           assertCaptionMarksAttached({ width, height, gray: markProbe.gray }, reference.layout, composition.fontFamily);
         }
+      } else if (markLookup.status === "unverified_weight") {
+        // The face is known, this weight of it is not. Refusing is the only honest option:
+        // measuring against the other weight's references is what produced the false refusal.
+        const drawn = composition.captionBold === 1 ? "bold" : "regular";
+        const read = composition.captionBold === 1 ? "regular" : "bold";
+        throw new Error(
+          "caption marks: the " + drawn + " weight of \"" + composition.fontFamily + "\" has no " +
+            "verified mark frame. The references for this face were read from its " + read + " weight, " +
+            "and the two weights do not lay the same marks in the same pixels, so comparing them " +
+            "reports moved marks that never moved. Draw this weight with " +
+            "`node scripts/make-caption-mark-fixtures.mjs fixed`, look at the frame, read the marks " +
+            "off it, and add the layout to caption-mark-reference.ts before it draws.",
+        );
       } else if (request.category === "quran" && composition.fontFamily !== "Noto Sans Arabic") {
         // Every other category keeps the face it has always drawn with. The Quran path is the
         // one that must have been looked at: a face nobody verified is refused rather than

@@ -42,6 +42,11 @@ const JOBS = mode === "fixed"
   ? [
       { family: QURAN_FAMILY, bold: 1, shaping: "complex", text: PROBE_ARABIC_TEXT, file: "naskh-bold-attached.png" },
       { family: QURAN_FAMILY, bold: 1, shaping: "complex", text: MARK_TEXT, file: "naskh-bold-3017-attached.png" },
+      // The same face at the weight every non-Quran Arabic category is drawn in. Noto Naskh Bold
+      // and Noto Naskh Regular do not lay the same marks in the same pixels, so a regular-weight
+      // render measured against the bold references reports moved marks that never moved.
+      { family: QURAN_FAMILY, bold: 0, shaping: "complex", text: PROBE_ARABIC_TEXT, file: "naskh-regular-attached.png" },
+      { family: QURAN_FAMILY, bold: 0, shaping: "complex", text: MARK_TEXT, file: "naskh-regular-3017-attached.png" },
     ]
   : [
       { family: QURAN_FAMILY, bold: 1, shaping: "simple", text: PROBE_ARABIC_TEXT, file: "naskh-bold-1081-simple.png" },
