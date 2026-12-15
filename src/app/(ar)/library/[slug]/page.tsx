@@ -4,7 +4,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { AdSenseSlot } from "@/components/layout/adsense-slot";
-import { getArticleBySlug } from "@/features/articles/services/articles";
+import { getArticleBySlug, getArticleCategories } from "@/features/articles/services/articles";
 import { articleCoverFor } from "@/features/articles/services/article-cover";
 import { RelatedContent } from "@/components/content/related-content";
 import type { Article } from "@/features/articles/types/articles";
@@ -12,6 +12,7 @@ import { pageMetadata, siteConfig } from "@/lib/site";
 import { estimateReadingMinutes, PUBLIC_CONTENT_THRESHOLDS, splitEditorialParagraphs } from "@/lib/content-quality";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
+import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 
@@ -189,6 +190,9 @@ export default async function ArticleDetailPage({
     notFound();
   }
 
+  const categories = await getArticleCategories();
+  const shelf = categories.find(category => category.slug === article.categoryId || category.id === article.categoryId);
+
   const references = dedupeReferences([
     ...getArticleReferences(article.metadata, isEnglish),
     ...getMetadataReferences(article.metadata, isEnglish),
@@ -223,6 +227,17 @@ export default async function ArticleDetailPage({
       facts={facts}
     >
       <div dir={locale === "en" ? "ltr" : "rtl"} className="space-y-8">
+        {/* An article states which shelf it is on; until now that was a word with nothing behind
+            it. The shelf page is the way up from an article and sideways to its neighbours. */}
+        {shelf && (
+          <Link
+            href={`/library/shelf/${shelf.slug}`}
+            className="inline-flex items-center gap-2 rounded-full border border-brand-gold/30 px-4 py-1.5 text-sm text-brand-emeraldDeep/80 hover:border-brand-gold/60"
+          >
+            {shelf.icon && <span>{shelf.icon}</span>}
+            {isEnglish ? shelf.nameEn : shelf.nameAr}
+          </Link>
+        )}
         {/* Legacy articles carry no contentLocale; their body is Arabic, so the English
             reader still gets the notice instead of an unexplained Arabic page. */}
         {locale === "en" && (article.contentLocale === "ar" || article.contentLocale == null) && (

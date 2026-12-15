@@ -4,6 +4,9 @@ export interface ArticleCategory {
   nameEn: string;
   slug: string;
   icon?: string;
+  /** What the shelf covers. Stored on article_categories and rendered by the shelf page. */
+  descriptionAr?: string;
+  descriptionEn?: string;
 }
 
 export interface Article {

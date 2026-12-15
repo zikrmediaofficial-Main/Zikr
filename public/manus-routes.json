@@ -385,6 +385,9 @@
       "path": "/en/library/knowledge/:slug"
     },
     {
+      "path": "/en/library/shelf/:shelf"
+    },
+    {
       "path": "/en/mushaf"
     },
     {
@@ -587,6 +590,9 @@
     },
     {
       "path": "/library/knowledge/:slug"
+    },
+    {
+      "path": "/library/shelf/:shelf"
     },
     {
       "path": "/mushaf"

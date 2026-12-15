@@ -229,7 +229,7 @@ export async function getArticleCategories(): Promise<ArticleCategory[]> {
 
   try {
     const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
-      "/rest/v1/article_categories?select=id,name_ar,name_en,slug,icon&published=eq.true&order=name_ar.asc",
+      "/rest/v1/article_categories?select=id,name_ar,name_en,slug,icon,description_ar,description_en&published=eq.true&order=name_ar.asc",
       { cache: "force-cache", next: { revalidate: 1800 } },
     );
 
@@ -240,6 +240,8 @@ export async function getArticleCategories(): Promise<ArticleCategory[]> {
         nameEn: String(row.name_en ?? ""),
         slug: String(row.slug ?? ""),
         icon: typeof row.icon === "string" ? row.icon : undefined,
+        descriptionAr: typeof row.description_ar === "string" ? row.description_ar : undefined,
+        descriptionEn: typeof row.description_en === "string" ? row.description_en : undefined,
       }));
     }
   } catch (error) {

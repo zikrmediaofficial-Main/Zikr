@@ -19,9 +19,22 @@ export function isOnShelf(article: ShelfCoded, shelf: ShelfLike): boolean {
   return value === shelf.id || value === shelf.slug;
 }
 
+/**
+ * The articles on one shelf, in catalogue order.
+ *
+ * A shelf page renders this array and a chip shows its length, so the number beside a shelf and
+ * the list behind it are the same value rather than two counts that agree today.
+ */
+export function articlesOnShelf<T extends ShelfCoded>(
+  articles: readonly T[],
+  shelf: ShelfLike,
+): T[] {
+  return articles.filter((article) => isOnShelf(article, shelf));
+}
+
 export function countArticlesPerShelf<T extends ShelfCoded>(
   articles: readonly T[],
   shelves: readonly ShelfLike[],
 ): Map<string, number> {
-  return new Map(shelves.map((shelf) => [shelf.id, articles.filter((article) => isOnShelf(article, shelf)).length]));
+  return new Map(shelves.map((shelf) => [shelf.id, articlesOnShelf(articles, shelf).length]));
 }
