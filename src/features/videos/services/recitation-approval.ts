@@ -124,6 +124,8 @@ export function inspectRecitationSource(input: {
   sidecar?: Record<string, unknown> | null | undefined;
   /** The URL that was looked for, so a missing sidecar can be reported as missing. */
   sidecarUrl?: string | null;
+  /** The film hashes this row vouches for: the approval's file hash, or the request's own. */
+  filmHashes?: ReadonlyArray<string | null | undefined> | null;
 }): RecitationSourceVerdict {
   if (!isFilmContentType(input.contentType)) return { ok: true };
 
@@ -132,6 +134,32 @@ export function inspectRecitationSource(input: {
   const sidecar = input.sidecar ?? {};
   const declared = content.recitationSourceId ?? metadata.recitationSourceId ?? sidecar.source_id;
   const sourceId = typeof declared === "string" ? declared.trim() : "";
+
+  // A sidecar found by name can outlive the film it was written for: a re-render that overwrites
+  // the video and leaves the sidecar behind hands the new film the old declaration. The hash in
+  // the sidecar is what ties the two together, so a mismatch is its own refusal with its own fix.
+  const sidecarHash = typeof sidecar.sha256 === "string" ? sidecar.sha256.trim().toLowerCase() : "";
+  if (sidecarHash) {
+    const known = (input.filmHashes ?? [])
+      .map((value) => (typeof value === "string" ? value.trim().toLowerCase() : ""))
+      .filter((value) => value.length > 0);
+    if (known.length === 0) {
+      return {
+        ok: false,
+        reason:
+          "the sidecar records film " + sidecarHash.slice(0, 12) +
+          " but this row vouches for no film hash, so the pairing cannot be checked",
+      };
+    }
+    if (!known.includes(sidecarHash)) {
+      return {
+        ok: false,
+        reason:
+          "sidecar does not match this film: it records " + sidecarHash.slice(0, 12) +
+          " and the row vouches for " + known.map((value) => value.slice(0, 12)).join(", "),
+      };
+    }
+  }
 
   if (sourceId) {
     if (!APPROVED_RECITATION_SOURCE_IDS.has(sourceId)) {

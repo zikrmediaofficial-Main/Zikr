@@ -415,6 +415,11 @@ async function getApprovedVideoQueueItemIds(
         metadata: item.metadata ?? null,
         sidecar,
         sidecarUrl,
+        filmHashes: [
+          (item.metadata?.manualEpisodeApproval as { fileSha256?: unknown } | undefined)?.fileSha256 as string | undefined,
+          request?.content_hash,
+          request?.source_hash,
+        ],
       });
       if (!recitation.ok) {
         console.warn(`[social-publishing] holding film ${item.id}: ${recitation.reason}`);

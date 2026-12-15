@@ -174,6 +174,45 @@ assert.equal(
   "a sidecar is held to the same band as every other path",
 );
 
+// The sidecar is found by name, so it can outlive the film it was written for. The hash ties them.
+const filmA = "a".repeat(64);
+const filmB = "b".repeat(64);
+assert.deepEqual(
+  inspectRecitationSource({
+    contentType: "clay_video",
+    content: null,
+    metadata: null,
+    sidecar: { source_id: "aqib-azeez-cc0", chapters: [71], sha256: filmA },
+    filmHashes: [filmA],
+  }),
+  { ok: true },
+  "a sidecar whose hash matches the film the row vouches for passes",
+);
+const stale = inspectRecitationSource({
+  contentType: "clay_video",
+  content: null,
+  metadata: null,
+  sidecar: { source_id: "aqib-azeez-cc0", chapters: [71], sha256: filmB },
+  filmHashes: [filmA],
+});
+assert.equal(stale.ok, false, "a sidecar from a different film must be refused");
+assert.match(
+  stale.ok === false ? stale.reason : "",
+  /sidecar does not match this film/,
+  "the stale-pair refusal must say the sidecar does not match, which is a different fix",
+);
+assert.match(
+  inspectRecitationSource({
+    contentType: "clay_video",
+    content: null,
+    metadata: null,
+    sidecar: { source_id: "aqib-azeez-cc0", chapters: [71], sha256: filmA },
+    filmHashes: [],
+  }).ok === false ? "refused" : "",
+  /refused/,
+  "a sidecar hash with nothing to check it against is cannot-tell, and refuses",
+);
+
 // A missing sidecar and an empty row are different failures, and the reason has to say which.
 const noSidecar = inspectRecitationSource({
   contentType: "clay_video",
