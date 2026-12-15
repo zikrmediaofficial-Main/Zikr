@@ -125,11 +125,17 @@ function mapDbHadithBook(book: DbHadithBook, locale: Locale = "ar"): HadithBook 
   };
 }
 
-function mapDbHadith(hadith: DbHadith, bookSlug?: string): Hadith {
+// The second parameter is `string | number` on purpose. Callers that have the collection slug pass
+// it; callers that hand this straight to Array.map pass nothing, and map hands the index in as the
+// second argument. A signature of `string` alone makes `rows.map(mapDbHadith)` a type error, and
+// silently taking that index as a slug would put `/hadith/0/12` in a search result. Only a
+// non-empty string is a slug here; anything else means "this row did not come with its book".
+function mapDbHadith(hadith: DbHadith, bookSlug?: string | number): Hadith {
   const english = hadith.text_en?.trim() || undefined;
+  const slug = typeof bookSlug === "string" && bookSlug.trim() ? bookSlug : undefined;
   return {
     number: Number.parseInt(hadith.hadith_number, 10),
-    ...(bookSlug ? { bookSlug } : {}),
+    ...(slug ? { bookSlug: slug } : {}),
     arab: hadith.text_ar,
     english,
     contentLocale: english ? "en" : "ar",
