@@ -46,17 +46,6 @@ name: ZIKR Preview Contrast
 on:
   pull_request:
     branches: [main]
-<<<<<<< HEAD
-  # A push made with the repo token raises no pull_request event, so without this the sweep
-  # cannot measure a head at all and a green chain would ship a page nobody measured. The
-  # dispatch takes the same diff scope as a pull request, against an explicit base.
-  workflow_dispatch:
-    inputs:
-      base_ref:
-        description: Branch the diff is measured against
-        required: false
-        default: main
-=======
     paths:
       - "src/app/**"
       - "src/components/**"
@@ -69,7 +58,15 @@ on:
       - "postcss.config.*"
       - "next.config.*"
       - ".github/workflows/preview-contrast.yml"
->>>>>>> origin/main
+  # A push made with the repo token raises no pull_request event, so without this the sweep
+  # cannot measure a head at all and a green chain would ship a page nobody measured. The
+  # dispatch takes the same diff scope as a pull request, against an explicit base.
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: Branch the diff is measured against
+        required: false
+        default: main
 
 permissions:
   contents: read
@@ -229,7 +226,12 @@ jobs:
           tail -40 /tmp/next-start.log
           exit 1
 
-<<<<<<< HEAD
+      # PR code is not trusted with the production CI bypass credential.
+      # Compare the two locally built branches instead of probing production.
+      - name: Select local base reference for pull requests
+        id: production
+        run: echo "usable=false" >> "$GITHUB_OUTPUT"
+
       - name: Pages in scope from the diff
         id: scope
         env:
@@ -250,13 +252,6 @@ jobs:
           else
             echo "In scope: $pages"
           fi
-=======
-      # PR code is not trusted with the production CI bypass credential.
-      # Compare the two locally built branches instead of probing production.
-      - name: Select local base reference for pull requests
-        id: production
-        run: echo "usable=false" >> "$GITHUB_OUTPUT"
->>>>>>> origin/main
 
       # The fallback reference: the base branch, built and served on this runner. Same sweep,
       # same page list, same emit-all rows, so the gate compares two local builds rather than a
