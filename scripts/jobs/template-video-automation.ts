@@ -4039,6 +4039,11 @@ async function registerGeneratedVideoOnSite(
     factorySequence: Number.isInteger(Number(request.content.factorySequence)) ? Number(request.content.factorySequence) : null,
     aiDisclosure: request.content.aiDisclosure ?? null,
     automatedVideoQa: request.content.automatedVideoQa ?? null,
+    // The reciter and the source the audio actually came from travel with the film onto the
+    // catalog row. Without reciterSource here, a catalogue read on its own says a film declares
+    // no source while the film declares one, and an audit for unlicensed audio flags the one
+    // film that is correctly licensed.
+    reciterSource: typeof request.content.reciterSource === "string" ? request.content.reciterSource : null,
     approvalStatus: typeof request.content.approvalStatus === "string" ? request.content.approvalStatus : null,
     approvalReviewerId: typeof request.content.approvalReviewerId === "string" ? request.content.approvalReviewerId : null,
     approvalReviewedAt: typeof request.content.approvalReviewedAt === "string" ? request.content.approvalReviewedAt : null,
@@ -4130,6 +4135,26 @@ async function registerGeneratedVideoOnSite(
   // Layl videos remain unpublished and outside the site-publication queue until a
   // human explicitly approves them from the Admin video review flow.
   if (request.content.workflow === "layl-program" && request.content.programId === LAYL_PROGRAM_ID) {
+    return { videoId, published: false, queued: false };
+  }
+
+  // A QA request exists to be read, not published. The background job renders and publishes in
+  // the same pass, so no queue-row hold can catch it in time: the only place a test request can
+  // be stopped is here, before the queue row exists. The flag lives on the request content, the
+  // seeder never sets it, and the row records why it was skipped so a later reader sees a test
+  // rather than a hole.
+  if (request.content.qaOnly === true) {
+    console.log(`[template-video] QA request ${request.id}: not queued for site publication.`);
+    await adminRequest("/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(request.id), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        content: {
+          ...request.content,
+          sitePublishSkipped: "qa_only",
+        },
+      }),
+    });
     return { videoId, published: false, queued: false };
   }
 
@@ -4304,6 +4329,10 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
     return supabaseServerAdminRequest<T>(path, { ...(init ?? {}), ...(signal ? { signal } : {}) });
   };
   throwIfVideoLeaseAborted(signal);
+  if (request.content.qaOnly === true) {
+    console.log(`[template-video] QA request ${request.id}: no external queue item was created.`);
+    return "not_required";
+  }
   if (!engineConfig().autoPublishEnabled) {
     console.log(`[template-video] External publishing is disabled for ${request.id}; internal video remains available.`);
     return "not_required";
