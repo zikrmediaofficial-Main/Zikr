@@ -131,6 +131,28 @@ async function main() {
   note(`Sampled ${sample.runIds.length} successful deploy runs (bound DEPLOY_STEP_SAMPLE=${SAMPLE}): ${sample.runIds.join(", ")}`);
 
   const base = await baseSteps();
+
+  // Normalising away hyphens to beat the mask has one failure mode, and it fails towards a false
+  // PASS: two distinct base-branch steps whose names differ only by a hyphen collapse to one key,
+  // and a step that never ran can then be matched against a similarly named step that did. The
+  // relaxation is only safe once a collision cannot happen - so if any normalised key maps to more
+  // than one declared name, stop and name both. That is an ambiguity in the surface, not a rename.
+  const byKey = new Map();
+  for (const step of base) {
+    const key = normalise(step.name);
+    if (!byKey.has(key)) byKey.set(key, new Set());
+    byKey.get(key).add(step.name);
+  }
+  const collisions = [...byKey.entries()].filter(([, names]) => names.size > 1);
+  if (collisions.length > 0) {
+    for (const [key, names] of collisions) {
+      console.error(
+        `::error::two steps on ${BASE_REF} normalise to the same key "${key}": ${[...names].map((name) => `"${name}"`).join(" and ")}. A step that never ran could be matched against the other one, so this check cannot verify anything until they are distinguishable.`,
+      );
+    }
+    process.exit(1);
+  }
+
   const baseNames = new Set(base.map((step) => normalise(step.name)));
   const headNames = new Set(head.map((step) => normalise(step.name)));
 
