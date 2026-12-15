@@ -1,16 +1,13 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Card } from "@/components/ui/card";
+import {
+  VIDEO_RIGHTS_AI_POINT,
+  VIDEO_RIGHTS_POLICY_LABEL,
+  videoRightsPoints,
+  type VideoRecitation,
+} from "@/components/video/video-rights-copy";
 
-const RIGHTS_POINTS = [
-  "المشاهد المرئية من إنتاج المنصة أو من أصول مجانية مرخّصة للاستخدام التجاري، ولا نستخدم مقاطع أو موسيقى من مصادر غير مرخّصة.",
-  "الصوت: التلاوة تسجيل لقارئ معروف، ويُذكر اسمه وترخيص التلاوة في الفيديو نفسه وفي وصفه. أما التعليق الصوتي في بقية الفيديوهات فمن تسجيلنا.",
-  "لا يظهر في الفيديوهات الأنبياء ولا الصحابة ولا الملائكة بأي صورة بشرية؛ يظهرون كأضواء أو رموز فقط.",
-];
-
-export type VideoRecitation = {
-  reciterAr: string;
-  licence: string;
-};
+export type { VideoRecitation };
 
 /**
  * The reciter and licence a video row recorded, when it recorded them.
@@ -42,6 +39,7 @@ export function VideoRightsDisclosure({
   recitation?: VideoRecitation | null;
 }) {
   const isLight = tone === "light";
+  const points = videoRightsPoints(recitation);
   return (
     <Card
       className={`p-6 space-y-4 ${isLight ? "border-brand-gold/25 bg-white/70" : "bg-black/30 border-brand-gold/30"}`}
@@ -49,7 +47,7 @@ export function VideoRightsDisclosure({
     >
       <h2 className={`text-lg font-bold ${isLight ? "text-[#8a6828]" : "text-brand-gold"}`}>الحقوق والإفصاح</h2>
       <ul className={`space-y-2 text-sm leading-7 ${isLight ? "text-brand-emeraldDeep/85" : "text-brand-cream/80"}`}>
-        {RIGHTS_POINTS.map((point) => (
+        {points.map((point) => (
           <li key={point} className="flex items-start gap-2">
             <span aria-hidden="true" className={`mt-1 ${isLight ? "text-brand-gold" : "text-brand-gold"}`}>◆</span>
             <span>{point}</span>
@@ -63,8 +61,7 @@ export function VideoRightsDisclosure({
         </p>
       ) : null}
       <p className={`text-sm leading-7 ${isLight ? "text-brand-emeraldDeep/75" : "text-brand-cream/70"}`}>
-        قد تُستخدم أدوات الذكاء الاصطناعي في توليد المشاهد المرئية والتعليق الصوتي. النص الديني مقفل من
-        مصدر منشور، ولا يُنشئ الذكاء الاصطناعي آية ولا حديثًا ولا ينسب قولًا إلى عالم أو كتاب بغير أصله.
+        {VIDEO_RIGHTS_AI_POINT}
       </p>
       <p className={`text-sm leading-7 ${isLight ? "text-brand-emeraldDeep/60" : "text-brand-cream/60"}`}>
         التفاصيل في{" "}
@@ -74,7 +71,7 @@ export function VideoRightsDisclosure({
             isLight ? "text-[#8a6828]" : "text-brand-gold"
           }`}
         >
-          سياسة التحرير وحقوق المحتوى
+          {VIDEO_RIGHTS_POLICY_LABEL}
         </Link>
         .
       </p>
