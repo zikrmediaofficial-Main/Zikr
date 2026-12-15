@@ -41,6 +41,7 @@ test("a complete record carries the source, the translation name and the version
   assert.match(html, /Version 1750675955/, "the version number");
   assert.match(html, /href="https:\/\/quranenc\.com"/, "the source is reachable");
   assert.match(html, /Allah is the One Who alone deserves to be worshipped\./, "the passage itself");
+  assert.match(html, /Retrieved 15 December 2026/, "the date cannot be misread as month-first");
 });
 
 test("a record that cannot carry the line is never rendered", () => {

@@ -76,7 +76,17 @@ export function EnglishTafsir({ record }: { record: EnglishTafsirRecord }) {
         <span>{record.name}</span>
         <span>Version {record.version}</span>
         {record.retrievedAt ? (
-          <span>Retrieved {new Date(record.retrievedAt).toLocaleDateString("en")}</span>
+          // "15 December 2026" rather than 12/15/2026: the reader is not mostly American,
+          // and a date that can be read as either the twelfth or the fifteenth is a date
+          // that will be read wrong by somebody.
+          <span>
+            Retrieved{" "}
+            {new Date(record.retrievedAt).toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}
+          </span>
         ) : null}
       </div>
     </div>
