@@ -34,10 +34,10 @@ import { buildVideoSocialQueueUpdateFilter } from "../../src/features/social/ser
 import { resolveSocialPublishCutoff } from "../../src/features/social/services/facebook-queue-recovery-policy";
 import { calculateDailyVideoQuotaState, resolveZonedDailyVideoQuotaWindow } from "../../src/features/videos/services/video-automation-quota";
 import { resolveAutomatedVideoMode } from "../../src/features/videos/services/video-content-distribution";
-import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource } from "../../src/features/videos/services/quran-reciter";
+import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
-import { parseVideoAudioDefaults, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
+import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -241,6 +241,27 @@ function videoAudioDefaults() {
   }
   return videoAudioDefaultsCache;
 }
+
+/**
+ * The reciter the quran slot may film with.
+ *
+ * The admin can still pin a reciter in the audio defaults and the setting is still honoured - but
+ * only inside the one source the rights record allows. A pinned CDN reciter is refused out loud
+ * rather than silently ignored, and rather than reaching a row that would name a reciter whose
+ * audio is not what plays.
+ */
+function bundledQuranReciterForRender(): QuranVideoReciter {
+  const pinned = videoAudioDefaultReciterCode(videoAudioDefaults());
+  if (pinned) {
+    const candidate = resolveQuranVideoReciter(pinned);
+    if (candidate.source === "wikimedia-commons-bundled") return candidate;
+    console.warn(
+      `[video-worker] pinned quran reciter "${pinned}" is not the bundled CC0 recitation; the quran slot films ${BUNDLED_QURAN_RECITER.code}.`,
+    );
+  }
+  return resolveQuranVideoReciter(BUNDLED_QURAN_RECITER.code);
+}
+
 
 function narrationProfileForRequest(request: GeneratedRequest) {
   const configured = typeof request.content?.voiceProfile === "string"
@@ -1824,7 +1845,7 @@ export async function seedAutomatedVideoRequests(
         continue;
       }
       const surahId = requestedSurahId;
-      const reciter = resolveQuranVideoReciter(BUNDLED_QURAN_RECITER.code);
+      const reciter = bundledQuranReciterForRender();
       const sourceUrl = `https://quran.com/${surahId}`;
       const bundledAudioUrl = bundledQuranAudioUrl(surahId);
       payload = {
@@ -2786,7 +2807,10 @@ const assPath = temp + "/captions.ass";
 
     let audioUrl = await contentAudioUrl(request);
     if (request.category === "quran" && !audioUrl) {
-      const reciter = resolveQuranVideoReciter(request.content?.reciterCode);
+      // The audio below is the bundled chapter file, so the reciter is the one who recorded it -
+      // not whatever the row recorded when the CDN was still the source. Keeping the row's old code
+      // here would print one reciter's name over another's voice.
+      const reciter = bundledQuranReciterForRender();
       const verifiedAyahAudio = await getVerifiedQuranAyahAudioUrl(
         Number(request.content?.surahId),
         Number(request.content?.ayahNumber),
