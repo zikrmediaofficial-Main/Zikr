@@ -1229,7 +1229,7 @@ async function bundledQuranSurahContent(
   return {
     surahName,
     ayahCount,
-    cardText: bundledQuranCardText({ surahNameAr: surahName, surahId, ayahCount, surahTextAr: texts.join(" ") }),
+    cardText: bundledQuranCardText({ surahNameAr: surahName, ayahCount }),
   };
 }
 

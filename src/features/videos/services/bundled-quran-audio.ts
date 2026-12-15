@@ -109,20 +109,20 @@ export function bundledQuranAyahCount(surahId: number): number | null {
 }
 
 /**
- * The same 300 character ceiling the worker already applies to a single ayah
- * (chooseCoverageFirstAyah's maxChars), reused so a whole surah that fits a card is shown
- * in full and one that does not falls back to its name and range instead of overflowing.
+ * What the card says for a bundled surah: its name and its ayah range, and no body text.
+ *
+ * It used to show the surah's own text whenever that fit inside a 300 character ceiling, and
+ * the name and range otherwise. The ceiling answered the wrong question - whether the text fits
+ * a card - and the caption gate answers the one that matters: whether the renderer places every
+ * diacritic where the face puts it. It refused an Arabic caption on 2026-12-15 with 13 of 28
+ * marks detached, and a Quran verse drawn that way must not publish. A card carrying the name
+ * and range has almost no marks to detach, and the recitation plays the whole surah regardless,
+ * so the card never names a verse the audio is not playing.
  */
-export const QURAN_CARD_MAX_CHARS = 300;
-
 export function bundledQuranCardText(input: {
   surahNameAr: string;
-  surahId: number;
   ayahCount: number;
-  surahTextAr: string;
 }): string {
-  const joined = input.surahTextAr.replace(/\s+/gu, " ").trim();
-  if (joined && joined.length <= QURAN_CARD_MAX_CHARS) return joined;
   const last = Math.max(1, input.ayahCount);
   return `سورة ${input.surahNameAr}، الآيات ١-${last.toLocaleString("ar-EG")}`;
 }

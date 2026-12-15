@@ -122,9 +122,7 @@ async function quranSource(
     title: `سورة ${surahName}`,
     text: bundledQuranCardText({
       surahNameAr: surahName,
-      surahId,
       ayahCount,
-      surahTextAr: surahTexts.join(" "),
     }),
     sourceLabel:
       `القرآن الكريم — سورة ${surahName} كاملة — تلاوة ${BUNDLED_QURAN_RECITER.nameAr} ` +
