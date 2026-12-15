@@ -94,6 +94,11 @@ jobs:
       # verify:pr, which is narrower than the full suite, so anything only the full suite checks
       # reaches main unchecked and then reaches production unchecked. One command, one answer.
       - name: Verification suite
+        # deploy:steps:check reads the API to compare declared step names against the steps the last
+        # successful runs executed. Scoped to this step rather than the job, for the same reason the
+        # job carries no job-level env.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm verify
         timeout-minutes: 40
 
