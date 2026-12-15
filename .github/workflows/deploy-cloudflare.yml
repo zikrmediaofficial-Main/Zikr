@@ -1120,8 +1120,13 @@ jobs:
       # the check that says so if it happens again. It fails the run and does not roll back: an
       # unreadable site is not a regression, and rolling back would take a good deploy off
       # production to punish a measurement problem.
+      # Skip, do not pass, when the sweep did not run. On 2026-12-15 run 49595009338 the build
+      # failed at "Prebuild image variants", every contrast step was skipped, and this step still
+      # reported success - a check whose whole job is to prove a measurement happened, green on
+      # the run where nothing measured anything. A skipped step reads as skipped in the run list;
+      # a green one reads as evidence.
       - name: Assert the contrast net measured the site
-        if: always()
+        if: always() && steps.contrast.outcome != 'skipped'
         run: |
           set -euo pipefail
           if [ ! -f /tmp/deployed-contrast.json ]; then
