@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { getGameLevelCount } from "../src/lib/games/level-counts";
 import { getZikrRunnerRules } from "../src/lib/games/zikr-runner";
 import { getZikrRoadRules } from "../src/lib/games/zikr-road";
 import { getZikrJumpRules } from "../src/lib/games/zikr-jump";
@@ -122,13 +123,13 @@ for (const difficulty of ["easy", "normal", "hard"] as const) {
   const cleanup = getMosqueCleanupRules(difficulty);
   const coloring = getZikrColoringRules(difficulty);
 
-  if (!(runner.levelCount >= 30 && runner.speed > 0 && runner.goalDistance > 0 && runner.obstacleInterval > 0)) throw new Error("Invalid Runner progression rules for " + difficulty);
-  if (!(road.levelCount >= 30 && road.speed > 0 && road.goalDistance > 0 && road.checkpointDistances.length > 0)) throw new Error("Invalid Road progression rules for " + difficulty);
-  if (!(jump.levelCount >= 30 && jump.jumpVelocity > 0 && jump.gravity > 0)) throw new Error("Invalid Jump progression rules for " + difficulty);
-  if (!(hilal.levelCount >= 30 && hilal.speed > 0 && hilal.gapHeight > 0)) throw new Error("Invalid Hilal Fly progression rules for " + difficulty);
-  if (!(deeds.levelCount >= 30 && deeds.sceneCount >= 3 && deeds.rewardPerScene > 0)) throw new Error("Invalid Good Deeds progression rules for " + difficulty);
-  if (!(cleanup.levelCount >= 30 && cleanup.itemCount >= 5 && cleanup.mistakePenalty >= 0)) throw new Error("Invalid Cleanup progression rules for " + difficulty);
-  if (!(coloring.levelCount >= 30 && coloring.regionTarget >= 6 && coloring.completionBonus > 0)) throw new Error("Invalid Coloring progression rules for " + difficulty);
+  if (!(runner.levelCount === getGameLevelCount("zikr-runner") && runner.speed > 0 && runner.goalDistance > 0 && runner.obstacleInterval > 0)) throw new Error("Invalid Runner progression rules for " + difficulty);
+  if (!(road.levelCount === KIDS_LEVEL_COUNT && road.speed > 0 && road.goalDistance > 0 && road.checkpointDistances.length > 0)) throw new Error("Invalid Road progression rules for " + difficulty);
+  if (!(jump.levelCount === KIDS_LEVEL_COUNT && jump.jumpVelocity > 0 && jump.gravity > 0)) throw new Error("Invalid Jump progression rules for " + difficulty);
+  if (!(hilal.levelCount === KIDS_LEVEL_COUNT && hilal.speed > 0 && hilal.gapHeight > 0)) throw new Error("Invalid Hilal Fly progression rules for " + difficulty);
+  if (!(deeds.levelCount === KIDS_LEVEL_COUNT && deeds.sceneCount >= 3 && deeds.rewardPerScene > 0)) throw new Error("Invalid Good Deeds progression rules for " + difficulty);
+  if (!(cleanup.levelCount === KIDS_LEVEL_COUNT && cleanup.itemCount >= 5 && cleanup.mistakePenalty >= 0)) throw new Error("Invalid Cleanup progression rules for " + difficulty);
+  if (!(coloring.levelCount === KIDS_LEVEL_COUNT && coloring.regionTarget >= 6 && coloring.completionBonus > 0)) throw new Error("Invalid Coloring progression rules for " + difficulty);
 }
 
 if (!readFileSync(join(root, "src/features/kids/components/games/kids-game-kit.tsx"), "utf8").includes("KidCharacter")) throw new Error("Unified character system is missing.");
