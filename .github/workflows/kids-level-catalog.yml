@@ -1,0 +1,39 @@
+name: Kids level catalogue
+
+# The catalogue is authored in src/lib/games/level-catalog.data.json and everything else
+# is generated from it: the offline pack the app reads, and the SQL seed the database
+# gets. A generated mirror that nobody checks drifts silently, and then there are two
+# sources of truth again with extra steps. This job regenerates and fails on any
+# difference, so drift is a red build rather than a discovery three weeks later.
+on:
+  pull_request:
+    paths:
+      - "src/lib/games/level-catalog.data.json"
+      - "src/lib/games/letter-lab-levels.ts"
+      - "src/lib/games/runner-patterns.ts"
+      - "public/offline-content/v1/kids_level_catalog.json"
+      - "supabase/migrations/*kids_level_catalog*.sql"
+      - "scripts/generate-kids-level-catalog.mjs"
+  push:
+    branches: [main]
+    paths:
+      - "src/lib/games/level-catalog.data.json"
+      - "public/offline-content/v1/kids_level_catalog.json"
+      - "supabase/migrations/*kids_level_catalog*.sql"
+      - "scripts/generate-kids-level-catalog.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Regenerate and fail on drift
+        run: node scripts/generate-kids-level-catalog.mjs --check
