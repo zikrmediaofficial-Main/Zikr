@@ -42,6 +42,28 @@ export function resolveVideoResolution(
  * The catalog's integer duration must describe the rendered media, not the
  * requested target duration stored on the generation request.
  */
+/**
+ * The length a request row records once its render finished.
+ *
+ * `video_generation_requests.duration` is written when a request is created, so it holds the
+ * length someone asked for. A render does not have to produce that: the quran films asked for 25
+ * seconds and came out 30.14, because the renderer sizes the film from the audio file rather than
+ * from the request. A column named `duration` that holds an intention is a trap for the next
+ * reader - a report, an audit, an admin list - so the measured length goes there once it exists
+ * and the intention is kept in `content.requestedDurationSeconds`, under a name that says what it
+ * is. A length is measured, not intended.
+ *
+ * Rounding matches `resolveVideoCatalogDuration` so the request row and the catalog row for one
+ * film do not disagree by a second. Unlike that function this does not enforce the ceiling: a
+ * render that came out too long is still a fact about the file, and refusing to record it would
+ * leave the intention in place.
+ */
+export function measuredRequestDurationSeconds(renderedDuration: unknown): number | null {
+  const duration = Number(renderedDuration);
+  if (!Number.isFinite(duration) || duration <= 0) return null;
+  return Math.max(1, Math.round(duration));
+}
+
 export function resolveVideoCatalogDuration(renderedDuration: unknown, maxDurationSeconds: number = MAX_AUTO_VIDEO_SECONDS): number {
   const maxAllowed = maxDurationSeconds === 135 ? 135
     : maxDurationSeconds === 120 ? 120

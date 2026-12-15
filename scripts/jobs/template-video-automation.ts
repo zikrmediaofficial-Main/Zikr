@@ -121,7 +121,7 @@ import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/f
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
 import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
-import { resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
+import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
@@ -5712,7 +5712,12 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
         socialQueueEnqueueLastError: null,
         stageTimingsMs: stageTimer.snapshot(),
       };
+      // The column holds what the file is, not what was asked for: see
+      // measuredRequestDurationSeconds. The intention moves to content.requestedDurationSeconds
+      // so a later reader can still see what the request wanted.
+      const requestedDurationSeconds = Number(request.duration);
       const completedMediaFields = {
+        duration: measuredRequestDurationSeconds(rendered.durationSeconds),
         video_url: rendered.videoUrl,
         scene: rendered.scene,
         render_duration_ms: rendered.renderDurationMs,
@@ -5783,6 +5788,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay?
 
       request.content = {
         ...request.content,
+        requestedDurationSeconds:
+          Number.isFinite(requestedDurationSeconds) && requestedDurationSeconds > 0
+            ? requestedDurationSeconds
+            : null,
         socialQueueEnqueueStatus: socialQueueResult,
         socialQueueEnqueueLastError: null,
       };
