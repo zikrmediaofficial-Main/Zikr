@@ -88,11 +88,23 @@ async function fetchUpstreamRelease(): Promise<{ version: string; releasedOn: st
     const html = await page.text();
     const release = /"release":\{"version":"([^"]+)","updatedOn":"([^"]+)"/.exec(html);
     if (release) {
-      const parsed = Date.parse(release[2]);
-      return {
-        version: release[1],
-        releasedOn: Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : null,
-      };
+      // The page states the date as "23 June 2025". Read it as that calendar date rather
+      // than through Date.parse, which would shift it by a day wherever the runner's
+      // timezone sits west of the publisher's.
+      const stated = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/.exec(release[2].trim());
+      const months = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+      let releasedOn: string | null = null;
+      if (stated) {
+        const month = months.indexOf(stated[2].toLowerCase());
+        if (month >= 0) {
+          releasedOn = `${stated[3]}-${String(month + 1).padStart(2, "0")}-${stated[1].padStart(2, "0")}`;
+        }
+      }
+      if (!releasedOn) {
+        const parsed = Date.parse(release[2]);
+        releasedOn = Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : null;
+      }
+      return { version: release[1], releasedOn };
     }
   }
 
