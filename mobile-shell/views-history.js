@@ -6,7 +6,7 @@
 // narrative and source notes the web shows — as a list and a page, which is
 // what a phone is good at, instead of the web's grid of cards.
 
-import { t, isAr, num, pick, load, el, escape, chev, backIcon } from "./core.js";
+import { t, isAr, num, pick, load, el, escape, chev, backIcon, uniqueReferences } from "./core.js";
 
 // The web labels each event by its kind. The labels live here rather than in the
 // pack because they are interface words, not content: the same event type must
@@ -132,7 +132,7 @@ export async function historyDetailScreen(nav, params) {
   ].filter(([, value]) => Boolean(value));
 
   const narrative = (record.metadata && record.metadata.narrative) || null;
-  const references = ((record.metadata && record.metadata.references) || []).filter((item) => item && (item.title_ar || item.title_en));
+  const references = uniqueReferences((record.metadata && record.metadata.references) || []).filter((item) => item && (item.title_ar || item.title_en));
 
   const node = el(`<section>
     ${backHeader(pick(record, "name_ar", "name_en"), isBattle ? t("battles") : t("conquests"))}

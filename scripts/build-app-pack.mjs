@@ -205,12 +205,46 @@ const groupBy = (list, key) => {
   return out;
 };
 
+// A prophet record is read on its own page, so the page's material travels with
+// it: the profile, the places, and the metadata the web prints under the story
+// (references, content status, and the narrative block where the corpus has one).
+// Sections are grouped by prophet for the same reason events are grouped by battle.
+const groupSections = (list) => {
+  const out = {};
+  for (const row of list) {
+    const id = row.prophet_id;
+    if (!id) continue;
+    if (!out[id]) out[id] = [];
+    out[id].push({
+      id: row.id,
+      titleAr: val(row.title_ar),
+      titleEn: val(row.title_en),
+      contentAr: val(row.content_ar),
+      contentEn: val(row.content_en),
+      type: val(row.section_type),
+      order: Number(row.order_num) || 0,
+    });
+  }
+  for (const list of Object.values(out)) list.sort((a, b) => a.order - b.order);
+  return out;
+};
+
 bytes.library = {
   prophets: write("library/prophets.json", simple(prophetRows, (p) => ({
-    id: p.id, ar: val(p.name_ar), en: val(p.name_en), titleAr: val(p.title_ar), titleEn: val(p.title_en),
-    summaryAr: val(p.summary_ar), summaryEn: val(p.summary_en),
+    id: p.id,
+    slug: val(p.slug),
+    order: Number(p.order_num) || 0,
+    ar: val(p.name_ar),
+    en: val(p.name_en),
+    bioAr: val(p.bio_ar),
+    bioEn: val(p.bio_en),
+    birthAr: val(p.birth_place_ar),
+    birthEn: val(p.birth_place_en),
+    deathAr: val(p.death_place_ar),
+    deathEn: val(p.death_place_en),
+    metadata: p.metadata ?? null,
   }))),
-  prophetSections: write("library/prophet-sections.json", read("prophet_sections.json")),
+  prophetSections: write("library/prophet-sections.json", groupSections(read("prophet_sections.json"))),
   companions: write("library/companions.json", read("companions.json")),
   battles: write("library/battles.json", battleRows),
   conquests: write("library/conquests.json", conquestRows),

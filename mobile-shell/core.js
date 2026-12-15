@@ -108,6 +108,12 @@ const WORDS = {
     notRecorded: "ما لم يُكتب، ولماذا",
     sources: "المصادر",
     references: "المراجع",
+    profile: "التعريف",
+    birthPlace: "مكان النشأة",
+    deathPlace: "مكان الوفاة",
+    storySections: "القصة والمحتوى",
+    noSections: "لا توجد أقسام منشورة لهذا النبي بعد.",
+    israiliyyat: "ما جاء من الإسرائيليات",
     historyNote: "فهرس زمني للمادة المنشورة، مع التفريق بين السرد التعليمي والمصدر التاريخي عند توفر بياناته.",
   },
   en: {
@@ -182,6 +188,12 @@ const WORDS = {
     notRecorded: "What was not written, and why",
     sources: "Sources",
     references: "References",
+    profile: "Profile",
+    birthPlace: "Born and raised",
+    deathPlace: "Place of death",
+    storySections: "Story and content",
+    noSections: "No story sections are published for this prophet yet.",
+    israiliyyat: "From the Isra'iliyyat",
     historyNote: "A chronological index of the published material, keeping the teaching account and the historical source apart wherever the record allows.",
   },
 };
@@ -345,6 +357,23 @@ export const backIcon = `<svg class="back" viewBox="0 0 24 24" width="20" height
 
 export function escape(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// The stored rows repeat: /prophets/musa carries 354 reference rows for 12 distinct
+// passages. The web collapses them on the page (src/components/content/content-references.tsx)
+// and the app must do the same, or the list buries what the reader came for. Two rows
+// are the same row when the link, the locator and the title all match.
+export function uniqueReferences(list) {
+  const seen = new Set();
+  const out = [];
+  for (const item of list || []) {
+    if (!item) continue;
+    const key = [item.url || "", item.locator_ar || item.locator_en || "", item.title_ar || item.title_en || ""].join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
 }
 
 export function toast(message) {

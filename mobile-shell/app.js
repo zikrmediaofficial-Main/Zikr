@@ -11,7 +11,7 @@ import {
 } from "./views-reading.js";
 import {
   listenScreen, libraryScreen, duasScreen, hadithScreen, hadithBookScreen,
-  articlesScreen, articleScreen, prophetsScreen, youScreen,
+  articlesScreen, articleScreen, prophetsScreen, prophetScreen, youScreen,
 } from "./views-library.js";
 import { downloadsScreen, downloadSurah, runQueue } from "./views-downloads.js";
 import { battlesScreen, historyDetailScreen } from "./views-history.js";
@@ -36,6 +36,7 @@ const SCREENS = {
   articles: articlesScreen,
   article: articleScreen,
   prophets: prophetsScreen,
+  prophet: prophetScreen,
   battles: battlesScreen,
   "history-detail": historyDetailScreen,
   downloads: downloadsScreen,

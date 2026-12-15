@@ -1,6 +1,15 @@
 // ZIKR app — listening, the library, and the screen about the reader themselves.
 
-import { state, store, t, isAr, num, pick, load, surahName, el, escape, toast, sheet, closeSheet, chev, backIcon } from "./core.js";
+import { state, store, t, isAr, num, pick, load, surahName, el, escape, toast, sheet, closeSheet, chev, backIcon, uniqueReferences } from "./core.js";
+
+// A list line cut mid-word reads as a bug; cut at a space instead.
+function clip(text, limit) {
+  const value = String(text || "");
+  if (value.length <= limit) return value;
+  const cut = value.slice(0, limit);
+  const space = cut.lastIndexOf(" ");
+  return `${space > limit * 0.6 ? cut.slice(0, space) : cut}…`;
+}
 
 function header(title, sub) {
   return `
@@ -205,24 +214,148 @@ export async function prophetsScreen(nav) {
   const node = el(`<section>${backHeader(t("prophets"), t("library"))}<div class="list" id="rows"></div></section>`);
   node.querySelector("#rows").innerHTML = prophets
     .map(
-      (prophet) => `<button class="list-row" data-prophet="${prophet.id}">
-        <span class="num">☾</span>
+      (prophet) => `<button class="list-row" data-prophet="${escape(prophet.slug)}">
+        <span class="num">${num(prophet.order)}</span>
         <span class="grow"><span class="title">${escape(pick(prophet, "ar", "en"))}</span>
-        <span class="sub">${escape(pick(prophet, "summaryAr", "summaryEn")).slice(0, 70)}</span></span>
+        <span class="sub">${escape(clip(pick(prophet, "bioAr", "bioEn"), 70))}</span></span>
         ${chev}
       </button>`,
     )
     .join("");
   node.querySelector("#rows").addEventListener("click", (event) => {
     const button = event.target.closest("[data-prophet]");
-    if (!button) return;
-    const prophet = prophets.find((item) => item.id === button.dataset.prophet);
-    sheet(`<h2 style="margin:0 0 var(--s3)">${escape(pick(prophet, "ar", "en"))}</h2>
-      <p class="lead">${escape(pick(prophet, "summaryAr", "summaryEn"))}</p>
-      <div class="hr"></div>
-      <button class="btn block" data-close>${t("close")}</button>`)
-      .querySelector("[data-close]").addEventListener("click", closeSheet);
+    if (button) nav.push("prophet", { slug: button.dataset.prophet });
   });
+  node.querySelector("[data-back]").addEventListener("click", () => nav.back());
+  return node;
+}
+
+// The web's own labels for a section's kind, from
+// src/features/prophets/section-type-labels.json. A type the corpus adds without a
+// label here shows no chip rather than the raw key.
+const SECTION_TYPE_LABELS = {
+  story: ["القصة", "Story"],
+  stories: ["القصة", "Story"],
+  miracles: ["المعجزة", "Miracle"],
+  biography: ["السيرة", "Life"],
+  miracle: ["المعجزة", "Miracle"],
+  lesson: ["الدروس والعبر", "Lessons"],
+  teachings: ["الدروس والعبر", "Lessons"],
+  context: ["السياق", "Context"],
+  legacy: ["ملاحظات ومراجع", "Notes and references"],
+  death: ["الوفاة", "Death"],
+  virtues: ["الفضائل والمناقب", "Virtues"],
+  weak_reports: ["روايات ضعيفة", "Weak reports"],
+  contested: ["موضع خلاف", "Contested point"],
+};
+
+const sectionLabel = (type) => {
+  const pair = SECTION_TYPE_LABELS[type];
+  return pair ? (isAr() ? pair[0] : pair[1]) : "";
+};
+
+// The prophet page. On the web this is the record's profile, its places, every
+// published section in order, then the references and the narrative notes the
+// corpus carries. The app's version of the prophets screen used to be a sheet with
+// a name and a summary that was empty in the pack; this is the page the record
+// actually has.
+export async function prophetScreen(nav, params) {
+  const prophets = await load("library/prophets.json");
+  const prophet = prophets.find((item) => item.slug === params.slug);
+  if (!prophet) return el(`<section>${backHeader(t("prophets"), t("library"))}<p class="empty">${t("noResults")}</p></section>`);
+
+  const sections = (await load("library/prophet-sections.json"))[prophet.id] || [];
+  // The web shows a place only in the language it has: an English page whose record
+  // has no English place prints nothing rather than an Arabic place under an English
+  // label. Same rule here.
+  const places = [
+    [t("birthPlace"), isAr() ? prophet.birthAr : prophet.birthEn],
+    [t("deathPlace"), isAr() ? prophet.deathAr : prophet.deathEn],
+  ].filter(([, value]) => Boolean(value));
+
+  const metadata = prophet.metadata || {};
+  const references = uniqueReferences(metadata.references).filter((item) => item && (item.title_ar || item.title_en));
+  const narrative = metadata.narrative || null;
+
+  const node = el(`<section>
+    ${backHeader(pick(prophet, "ar", "en"), t("prophets"), `<span class="medallion">${num(prophet.order)}</span>`)}
+    ${places.length
+      ? `<div class="card plain">${places
+          .map(([label, value]) => `<div class="prayer"><span class="name">${escape(label)}</span><span class="time" style="direction:inherit">${escape(value)}</span></div>`)
+          .join("")}</div>`
+      : ""}
+    ${pick(prophet, "bioAr", "bioEn")
+      ? `<div class="card"><p class="eyebrow">${t("profile")}</p><p class="lead" style="margin:0">${escape(pick(prophet, "bioAr", "bioEn"))}</p></div>`
+      : ""}
+
+    <h2 class="eyebrow" style="margin-top:var(--s6)">${t("storySections")}</h2>
+    <div id="sections"></div>
+    <div id="extra"></div>
+  </section>`);
+
+  node.querySelector("#sections").innerHTML = sections.length
+    ? sections
+        .map(
+          (section, index) => `<article class="card">
+            <div class="row" style="gap:var(--s2);align-items:flex-start">
+              <span class="medallion">${num(index + 1)}</span>
+              <div class="grow">
+                <h3 style="margin:0">${escape(pick(section, "titleAr", "titleEn"))}</h3>
+                ${sectionLabel(section.type) ? `<p class="meta">${escape(sectionLabel(section.type))}</p>` : ""}
+              </div>
+            </div>
+            <p style="margin:var(--s3) 0 0;white-space:pre-wrap">${escape(pick(section, "contentAr", "contentEn"))}</p>
+          </article>`,
+        )
+        .join("")
+    : `<p class="empty">${t("noSections")}</p>`;
+
+  // What the web prints under the story: the works the record rests on, then what
+  // the corpus is careful about (disputed points, reports quoted as they stand,
+  // what came from the Isra'iliyyat, what was not recorded).
+  const blocks = [];
+  if (references.length)
+    blocks.push(`<div class="card plain"><h3>${t("references")}</h3>${references
+      .map(
+        (item) =>
+          `<p class="lead" style="margin-top:var(--s3)">${escape(pick(item, "title_ar", "title_en"))}<span class="meta" style="display:block">${escape(
+            [pick(item, "locator_ar", "locator_en"), pick(item, "note_ar", "note_en")].filter(Boolean).join(" — "),
+          )}</span></p>`,
+      )
+      .join("")}</div>`);
+  if (narrative) {
+    if (narrative.covers) blocks.push(`<div class="card plain"><p class="meta">${escape(narrative.covers)}</p></div>`);
+    const listBlock = (title, items, line) => {
+      if (!Array.isArray(items) || !items.length) return "";
+      return `<div class="card plain"><h3>${title}</h3>${items
+        .map((item) => `<p class="lead" style="margin-top:var(--s3)">${line(item)}</p>`)
+        .join("")}</div>`;
+    };
+    blocks.push(
+      listBlock(
+        t("contested"),
+        narrative.contested,
+        (item) =>
+          `<strong>${escape(item.claim || "")}</strong> ${escape(item.positions || "")}${
+            item.resolution ? `<span class="meta" style="display:block">${escape(item.resolution)}</span>` : ""
+          }`,
+      ),
+      listBlock(
+        t("weakReports"),
+        narrative.weakReports,
+        (item) =>
+          `${escape(item.report || "")}<span class="meta" style="display:block">${escape([item.grading, item.source].filter(Boolean).join(" — "))}</span>`,
+      ),
+      listBlock(
+        t("israiliyyat"),
+        narrative.israiliyyat,
+        (item) =>
+          `${escape(item.report || "")}<span class="meta" style="display:block">${escape([item.grading, item.source].filter(Boolean).join(" — "))}</span>`,
+      ),
+      listBlock(t("notRecorded"), narrative.notRecorded, (item) => `• ${escape(item)}`),
+    );
+  }
+  node.querySelector("#extra").innerHTML = blocks.join("");
   node.querySelector("[data-back]").addEventListener("click", () => nav.back());
   return node;
 }
