@@ -57,7 +57,20 @@ try {
     const kill = setTimeout(() => child.kill("SIGKILL"), 90000);
     child.on("close", (status) => { clearTimeout(kill); resolve({ status, stdout, stderr }); });
   });
-  const report = JSON.parse(readFileSync(out, "utf8"));
+  // The sweep writes its report last, so a missing report means it never finished: no browser, a
+  // launch failure, or a crash. Say that here rather than surfacing a bare ENOENT on a temp path,
+  // because the cause is the whole answer and the child's stderr is the only place it appears.
+  let raw;
+  try {
+    raw = readFileSync(out, "utf8");
+  } catch {
+    throw new Error(
+      "the sweep wrote no report, so the instrument could not be measured.\n" +
+      "This check needs chromium: run `npx playwright install --with-deps chromium` first.\n" +
+      `sweep exit ${run.status}\n--- stdout ---\n${run.stdout}\n--- stderr ---\n${run.stderr}`,
+    );
+  }
+  const report = JSON.parse(raw);
   const page = report.pages.find((entry) => entry.path === "/index.html");
   assert.ok(page, `the fixture page was not measured:\n${run.stdout}\n${run.stderr}`);
   assert.ok(page.elements >= 5, `the fixture rendered ${page.elements} elements, too few to judge`);

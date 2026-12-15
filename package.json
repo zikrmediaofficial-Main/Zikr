@@ -79,7 +79,7 @@
     "scheduler:check": "node scripts/verify-scheduler.mjs",
     "contrast:sweep": "node scripts/contrast-sweep.mjs",
     "contrast:admin:check": "node scripts/tests/admin-contrast-baseline.test.mjs",
-    "contrast:fixture:check": "node scripts/tests/contrast-fixture-sweep.test.mjs",
+    "contrast:fixture:check": "node scripts/contrast-fixture-check.mjs",
     "contrast:ink:check": "node scripts/tests/contrast-ink-presence.test.mjs",
     "social:publish:check": "node scripts/verify-social-publishing.mjs",
     "admin:video:check": "node scripts/verify-admin-video-factory.mjs",
