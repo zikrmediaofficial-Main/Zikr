@@ -9,6 +9,7 @@
 
 import { createHash } from "node:crypto";
 
+import { ROUTED_SCENE_PROVIDERS } from "../providers/provider-router";
 import { VIDEO_TEMPLATE_ASSETS, type VideoTemplateAsset } from "./template-config";
 
 export const SCENE_MOODS = ["calm", "reflective", "hopeful", "solemn", "warm", "dramatic"] as const;
@@ -67,8 +68,10 @@ export type GeneratedSceneRecord = {
  * generated scene would duplicate it and misstate its provenance as ours outright.
  */
 export function shouldCaptureGeneratedScene(provider: string): boolean {
-  return provider === "hf_ltx_fast" || provider === "hf_wan" || provider === "comfyui" || provider === "free_api" ||
-    /^hf_custom_[1-5]$/.test(provider);
+  // Read the router's own list rather than a copy of it: hf_ltx_fast and hf_wan were retired from
+  // the router while this guard went on accepting them, so every "capture works" check was reading
+  // a set of providers that could no longer produce a scene.
+  return ROUTED_SCENE_PROVIDERS.includes(provider) || /^hf_custom_[1-5]$/.test(provider);
 }
 
 /** A theme tag is only a tag when it comes from the closed vocabulary the renderer draws from. */

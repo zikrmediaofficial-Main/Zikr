@@ -10,6 +10,7 @@ import {
   sceneTopicForCategory,
   shouldCaptureGeneratedScene,
 } from "../../src/features/videos/services/scene-library-record";
+import { ROUTED_SCENE_PROVIDERS } from "../../src/features/videos/providers/provider-router";
 
 const bytes = new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]);
 const base = {
@@ -80,10 +81,16 @@ assert.equal(seeded?.source_request_id, null);
 
 // Only a provider that made the clip may store it. The clip library already holds its clips as
 // rows, so capturing one of its results would duplicate it and call it ours.
-for (const provider of ["hf_ltx_fast", "hf_wan", "comfyui", "free_api", "hf_custom_1", "hf_custom_5"]) {
-  assert.equal(shouldCaptureGeneratedScene(provider), true, provider + " generates new scenes");
+// The positive list is the providers the router can actually route to, read from the router rather
+// than repeated here: hf_ltx_fast and hf_wan were retired on 2026-12-13 and this list kept asserting
+// they were captured, which was a passing test over a provider that no longer existed.
+for (const provider of ROUTED_SCENE_PROVIDERS) {
+  assert.equal(shouldCaptureGeneratedScene(provider), true, provider + " is routed and generates new scenes");
 }
-for (const provider of ["clip_library", "template", "google-gemini", "hf_custom_6", ""]) {
+for (const provider of ["hf_custom_1", "hf_custom_5"]) {
+  assert.equal(shouldCaptureGeneratedScene(provider), true, provider + " is a routed custom Space");
+}
+for (const provider of ["clip_library", "template", "google-gemini", "hf_custom_6", "", "hf_ltx_fast", "hf_wan"]) {
   assert.equal(shouldCaptureGeneratedScene(provider), false, provider + " does not produce a new scene");
 }
 
