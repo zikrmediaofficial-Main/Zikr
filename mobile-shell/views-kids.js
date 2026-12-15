@@ -303,22 +303,31 @@ export async function quizScreen(nav, params) {
   const games = await load("kids/games.json");
   const game = games.find((item) => item.slug === (params.slug || "zikr-quiz"));
   const rows = await load("library/kids.json");
-  const pool = [];
-  const seenQuestions = new Set();
+  const questionKey = (question) => `${question.text}|${question.options.join("|")}`;
+  const collected = [];
+  const occurrences = new Map();
   for (const row of rows) {
     const questions = row.quiz_data && Array.isArray(row.quiz_data.questions) ? row.quiz_data.questions : [];
     for (const question of questions) {
       if (!question || !question.text || !Array.isArray(question.options) || question.options.length < 2) continue;
-      // Eight of the twelve content rows carry the same placeholder question
-      // («ما السلوك الأفضل؟» with the same two options) under eight different
-      // titles. Asking it eight times in one round is not a quiz, so an identical
-      // question is asked once. See the slice report for the census.
-      const key = `${question.text}|${question.options.join("|")}`;
-      if (seenQuestions.has(key)) continue;
-      seenQuestions.add(key);
-      pool.push({ text: question.text, options: question.options, correct: Number(question.correctAnswer) || 0, source: pick(row, "title_ar", "title_en") });
+      const key = questionKey(question);
+      occurrences.set(key, (occurrences.get(key) || 0) + 1);
+      collected.push({ question, key, source: pick(row, "title_ar", "title_en") });
     }
   }
+  // A question that appears under more than one content row is not that row's
+  // question: eight rows share the placeholder «ما السلوك الأفضل؟» word for word,
+  // and keeping one of them would attribute filler to whichever row it was filed
+  // under. It is dropped, not deduped, because it teaches nothing wherever it sits.
+  // What remains is the eleven questions four rows actually carry.
+  const pool = collected
+    .filter((item) => occurrences.get(item.key) === 1)
+    .map((item) => ({
+      text: item.question.text,
+      options: item.question.options,
+      correct: Number(item.question.correctAnswer) || 0,
+      source: item.source,
+    }));
 
   const QUESTIONS = Math.min(8, pool.length);
   let round = [];
