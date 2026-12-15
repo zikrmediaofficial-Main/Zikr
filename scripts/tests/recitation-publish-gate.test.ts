@@ -227,6 +227,11 @@ assert.match(
   /no recitation sidecar beside the film \(looked for https:\/\/example\/x\.recitation\.json\)/,
   "a missing sidecar must say the sidecar is missing, not that nothing was declared",
 );
+assert.match(
+  noSidecar.ok === false ? noSidecar.reason : "",
+  /if the recitation is one no approved source covers, no sidecar will make it publishable/,
+  "a missing sidecar must also point at the recitation, so nobody builds a sidecar to fix a rights problem",
+);
 
 // The automation must put the declaration on the row it creates, or every automated film is held
 // for declaring nothing.

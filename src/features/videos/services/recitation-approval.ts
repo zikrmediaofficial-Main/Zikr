@@ -213,7 +213,10 @@ export function inspectRecitationSource(input: {
       ok: false,
       reason:
         "no recitation sidecar beside the film (looked for " + lookedFor + ") and the row declares " +
-        "nothing, so there is no source to check against the approved list",
+        "nothing, so there is no source to check against the approved list. A film cut before the " +
+        "sidecar existed will hit this: the fix is to name its source and the chapters it recites on " +
+        "the row, and if the recitation is one no approved source covers, no sidecar will make it " +
+        "publishable",
     };
   }
 
