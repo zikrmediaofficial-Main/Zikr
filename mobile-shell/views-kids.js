@@ -634,14 +634,17 @@ export async function cleanupScreen(nav, params) {
       <div class="chips" style="flex-wrap:wrap;gap:var(--s2)" id="tray">${tray
         .map(
           (item, i) =>
-            `<button class="puzzle-word${selected === item.id ? " is-selected" : ""}" data-item="${i}">${item.icon} ${escape(pick(item, "name", "nameEn"))}</button>`,
+            // No emoji: the web's icons are emoji, and a glyph the device's font does
+            // not carry draws as an empty box next to every word. The label is the
+            // item, so the word alone is the honest chip.
+            `<button class="puzzle-word${selected === item.id ? " is-selected" : ""}" data-item="${i}">${escape(pick(item, "name", "nameEn"))}</button>`,
         )
         .join("")}</div>
       <div class="list" id="zones" style="margin-top:var(--s4)">${zones
         .map((zone) => {
           const inZone = Object.entries(placed).filter(([, target]) => target === zone.id);
           return `<button class="list-row" data-zone="${zone.id}">
-            <span class="num">${zone.icon}</span>
+            <span class="num">${inZone.length ? num(inZone.length) : "◇"}</span>
             <span class="grow"><span class="title">${escape(pick(zone, "title", "titleEn"))}</span>
             <span class="sub">${inZone.length ? inZone.map(([id]) => escape(pick(items.find((item) => item.id === id) || {}, "name", "nameEn"))).join(" · ") : t("cleanupEmptyZone")}</span></span>
           </button>`;
