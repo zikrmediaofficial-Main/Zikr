@@ -14,6 +14,11 @@ import {
   KidsProgress,
 } from "@/features/kids/components/games/kids-game-kit";
 import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import {
+  getLetterLabChoices,
+  getLetterLabLevel,
+  LETTER_LAB_LEVEL_COUNT,
+} from "@/lib/games/letter-lab-levels";
 import { getLevelPressure } from "@/lib/games/level-pressure";
 
 export type LetterLabProps = {
@@ -55,7 +60,30 @@ const LETTERS = [
   "و",
   "ي",
 ];
-const ROUND_COUNT = 8;
+// A lesson is seven letters, and the four lessons cover the twenty-eight in the
+// catalogue. A run used to be eight rounds that always began at round one, so
+// twenty-two of the game's advertised stages could never be reached.
+const LESSON_SIZE = 7;
+const LESSON_STORAGE_KEY = "zikr.letter-lab.lesson";
+
+function readLessonStart(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const stored = Number(window.localStorage.getItem(LESSON_STORAGE_KEY));
+    if (!Number.isFinite(stored) || stored < 0) return 0;
+    return stored < LETTER_LAB_LEVEL_COUNT ? stored : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeLessonStart(next: number) {
+  try {
+    window.localStorage.setItem(LESSON_STORAGE_KEY, String(next));
+  } catch {
+    // Progress is a convenience; a blocked storage API must not stop the game.
+  }
+}
 const choiceCount: Record<GameDifficulty, number> = {
   easy: 3,
   normal: 4,
@@ -91,20 +119,27 @@ export function KidsLetterLabGame({
   // matching task: find the identical shape. It is shown for a moment now and
   // then hidden, which is the difference between matching and remembering.
   const [glimpse, setGlimpse] = useState<{ round: number; hidden: boolean }>({ round: -1, hidden: false });
-  const meta = getKidsLevelMeta("letter-lab", difficulty, round);
-  const pressure = getLevelPressure("letter-lab", difficulty, round);
+  // The level decides which letter is being taught and which confusable letters sit
+  // beside it. The seed only decides how the level looks and how fast it is; it no
+  // longer decides what the child is being asked, which is what made a run a series of
+  // random letters rather than a progression.
+  const [lessonStart, setLessonStart] = useState(readLessonStart);
+  const levelIndex = Math.min(LETTER_LAB_LEVEL_COUNT - 1, lessonStart + round);
+  const level = getLetterLabLevel(levelIndex);
+  const meta = getKidsLevelMeta("letter-lab", difficulty, levelIndex);
+  const pressure = getLevelPressure("letter-lab", difficulty, levelIndex);
   const glimpseMs = Math.max(400, Math.round((pressure.allowance ?? 2) * 1000));
-  const target = LETTERS[seededIndex(meta.seed, LETTERS.length, 1)];
-  const choices = useMemo(() => {
-    const pool = new Set<string>([target]);
-    for (let i = 0; pool.size < choiceCount[difficulty]; i += 1)
-      pool.add(LETTERS[seededIndex(meta.seed, LETTERS.length, i + 3)]);
-    return Array.from(pool).sort(
-      (a, b) => LETTERS.indexOf(a) - LETTERS.indexOf(b)
-    );
-  }, [difficulty, meta.seed, target]);
+  const target = level.letter;
+  const choices = useMemo(
+    () =>
+      getLetterLabChoices(levelIndex, choiceCount[difficulty]).sort(
+        (a, b) => LETTERS.indexOf(a) - LETTERS.indexOf(b)
+      ),
+    [difficulty, levelIndex]
+  );
 
   useEffect(() => {
+    setLessonStart(readLessonStart());
     setRound(0);
     setScore(0);
     setMistakes(0);
@@ -133,12 +168,12 @@ export function KidsLetterLabGame({
       collectibles: round,
       distance: 0,
       combo: Math.max(0, round - mistakes),
-      level: round + 1,
+      level: levelIndex + 1,
       completed,
       mistakes,
       accuracy: round + mistakes ? Math.round((round / (round + mistakes)) * 100) : 100,
     });
-  }, [completed, mistakes, onHud, round, score]);
+  }, [completed, levelIndex, mistakes, onHud, round, score]);
 
   const choose = (letter: string) => {
     if (paused || locked || completed) return;
@@ -159,7 +194,12 @@ export function KidsLetterLabGame({
     setLocked(true);
     setScore(nextScore);
     onSound("collect");
-    if (nextRound >= ROUND_COUNT) {
+    if (nextRound >= LESSON_SIZE || levelIndex + 1 >= LETTER_LAB_LEVEL_COUNT) {
+      const nextLesson =
+        levelIndex + 1 < LETTER_LAB_LEVEL_COUNT ? levelIndex + 1 : 0;
+      // Stored now, read on the next run. Moving the cursor while the completion
+      // screen is still up would change the header underneath the child.
+      writeLessonStart(nextLesson);
       setCompleted(true);
       onSound("success");
       onHud({
@@ -183,7 +223,9 @@ export function KidsLetterLabGame({
         accuracy: Math.round((nextRound / (nextRound + mistakes)) * 100),
       });
       setFeedback(
-        isEnglish ? "You completed the letter lab!" : "أكملت مختبر الحروف!"
+        isEnglish
+          ? "You finished this lesson of seven letters."
+          : "أتممت هذه المجموعة من سبعة حروف."
       );
       return;
     }
@@ -206,19 +248,15 @@ export function KidsLetterLabGame({
       <KidsGameHeader
         eyebrow="LETTER LAB"
         title={isEnglish ? "Arabic Letter Lab" : "مختبر الحروف"}
-        description={
-          isEnglish
-            ? "Practice visual recognition of isolated Arabic letters in a calm, replayable game."
-            : "تدرّب على التعرّف البصري على أشكال الحروف العربية المفردة في جولات هادئة قابلة لإعادة اللعب."
-        }
+        description={isEnglish ? level.objectiveEn : level.objectiveAr}
         right={
           <div className="hidden w-52 sm:block">
             <KidsProgress
-              value={(round / ROUND_COUNT) * 100}
+              value={(round / LESSON_SIZE) * 100}
               label={
                 isEnglish
-                  ? `Round ${round + 1}/${ROUND_COUNT}`
-                  : `الجولة ${round + 1}/${ROUND_COUNT}`
+                  ? `Round ${round + 1}/${LESSON_SIZE}`
+                  : `الجولة ${round + 1}/${LESSON_SIZE}`
               }
             />
           </div>
@@ -234,7 +272,7 @@ export function KidsLetterLabGame({
             },
             {
               label: isEnglish ? "Round" : "الجولة",
-              value: `${round}/${ROUND_COUNT}`,
+              value: `${round}/${LESSON_SIZE}`,
               tone: "text-brand-emerald",
             },
             {
@@ -271,7 +309,7 @@ export function KidsLetterLabGame({
             ? (isEnglish ? "Hidden. Choose it from memory." : "اختفى. اختره من ذاكرتك.")
             : (isEnglish ? "Remember it before it hides." : "احفظه قبل أن يختفي.")}
         </p>
-        <LetterFlasks theme={getLetterTheme(round)} total={ROUND_COUNT} round={round} />
+        <LetterFlasks theme={getLetterTheme(round)} total={LESSON_SIZE} round={round} />
         <p className="mt-4 text-sm leading-7 text-brand-cream/65">
           {isEnglish
             ? "The letter appears for a moment. Watch it, then find it among the cards."

@@ -26,6 +26,7 @@ import {
   getZikrRunnerRules,
 } from "@/lib/games/zikr-runner";
 import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
+import { getRunnerPattern } from "@/lib/games/runner-patterns";
 import {
   getApprovedRoadQuestions,
   type VerifiedQuizQuestion,
@@ -63,6 +64,8 @@ type RunnerModel = {
   objects: RunnerObject[];
   nextHazard: number;
   nextStar: number;
+  hazardIndex: number;
+  starIndex: number;
   levelIndex: number;
   checkpointIndex: number;
   questionOpen: boolean;
@@ -94,6 +97,8 @@ function newRunnerModel(
     objects: [],
     nextHazard: 430,
     nextStar: 220,
+    hazardIndex: 0,
+    starIndex: 0,
     levelIndex: 0,
     checkpointIndex: 0,
     questionOpen: false,
@@ -277,6 +282,8 @@ export function ZikrRunnerGame({
       );
       if (nextLevelIndex !== state.levelIndex) {
         state.levelIndex = nextLevelIndex;
+        state.hazardIndex = 0;
+        state.starIndex = 0;
         state.objects = [];
         state.nextHazard =
           state.distance +
@@ -294,26 +301,39 @@ export function ZikrRunnerGame({
         );
       }
 
-      const hazardGap = Math.max(
+      // The level's pattern is a rhythm, not an interval: a list of gap multipliers that
+      // the spawner walks in order. Before this every level was one gap repeated, so a
+      // level differed from its neighbour only in speed - which is why the catalogue's
+      // ninety levels were ninety copies of one road.
+      const pattern = getRunnerPattern(state.levelIndex);
+      const baseHazardGap = Math.max(
         240,
         rules.obstacleInterval / Math.max(0.65, activeLevel.hazardMultiplier)
       );
+      const hazardGap =
+        baseHazardGap *
+        (pattern.gaps[state.hazardIndex % Math.max(1, pattern.gaps.length)] ?? 1);
       const starGap = Math.max(
         160,
-        rules.starInterval + activeLevel.starOffset
+        (rules.starInterval + activeLevel.starOffset) /
+          Math.max(0.4, pattern.starCadenceMultiplier)
       );
       while (
         state.distance >= state.nextHazard &&
         state.nextHazard <= rules.goalDistance
       ) {
         const random = nextRunnerRandom(state);
+        const mix = pattern.variantMix;
+        const boxCut = mix.box;
+        const coneCut = mix.box + mix.cone;
         state.objects.push({
           id: state.seed,
           kind: "hazard",
           x: RUNNER_WIDTH + 40,
           y: RUNNER_GROUND - 28,
-          variant: random < 0.34 ? "box" : random < 0.67 ? "cone" : "stone",
+          variant: random < boxCut ? "box" : random < coneCut ? "cone" : "stone",
         });
+        state.hazardIndex += 1;
         state.nextHazard += hazardGap;
       }
 
@@ -322,13 +342,16 @@ export function ZikrRunnerGame({
         state.nextStar <= rules.goalDistance
       ) {
         const random = nextRunnerRandom(state);
+        const height =
+          pattern.starHeights[state.starIndex % Math.max(1, pattern.starHeights.length)] ?? 0.5;
         state.objects.push({
           id: state.seed,
           kind: "star",
           x: RUNNER_WIDTH + 30,
-          y: 220 + random * 70,
+          y: 300 - height * 130 + random * 18,
           variant: "stone",
         });
+        state.starIndex += 1;
         state.nextStar += starGap;
       }
 
