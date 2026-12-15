@@ -23,7 +23,8 @@ import { containsKidsPersonalDataSolicitation } from "../../src/features/social/
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
-import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSourceForSlot, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot, validateGeneratedKidsEpisode } from "../../src/features/videos/data/kids-story-factory";
 import { buildKidsVideoProductionManifest, validateKidsVideoProductionManifest, buildKidsCharacterSceneSvg, type KidsVideoProductionManifest } from "../../src/features/videos/services/kids-video-production";
@@ -2077,7 +2078,10 @@ export async function seedAutomatedVideoRequests(
       const sources = await listVideoSources("adhkar");
       const pool = sources.length ? sources : listCuratedVideoSources("adhkar");
       if (!pool.length) throw new Error("No verified adhkar sources are available.");
-      const row = pool[(day * 16 + slot) % pool.length];
+      const row = pickAdhkarSourceForSlot(pool, day, slot, adhkarType);
+      // The card draws row.text. If that is a sentence about the video rather than the dhikr,
+      // fail here, where the request is still a row and nothing has been drawn.
+      assertAdhkarCardText(String(row.text ?? ""), key);
       payload = {
         title: row.title,
         description: "فيديو آلي لذكر مأثور مع المصدر والدرجة المسجلة في مكتبة ذِكر.",
@@ -2567,6 +2571,15 @@ export async function validateSourceContent(request: GeneratedRequest) {
       maxDurationSeconds: 135,
     };
     return;
+  }
+  if (request.category === "adhkar") {
+    // Second gate, at the render rather than at the seed: a request that predates the guard, or
+    // one written straight into the table, must still not draw a brief. The mark gate measures
+    // where the marks are drawn; it cannot see that the words are a note to us.
+    assertAdhkarCardText(
+      String(content.textAr ?? content.text ?? ""),
+      String(request.automation_key ?? request.id ?? "adhkar request"),
+    );
   }
   if (["quran", "hadith", "dua", "adhkar", "story"].includes(request.category)) {
     let sourceId =
