@@ -23,7 +23,7 @@ import { containsKidsPersonalDataSolicitation } from "../../src/features/social/
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
-import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
 import { assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot, validateGeneratedKidsEpisode } from "../../src/features/videos/data/kids-story-factory";
@@ -2076,7 +2076,9 @@ export async function seedAutomatedVideoRequests(
       key = seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
       const sources = await listVideoSources("adhkar");
-      const pool = sources.length ? sources : listCuratedVideoSources("adhkar");
+      // Resolve first, then pick: a corpus-backed entry takes its text and its time of day from
+      // the corpus, so the slot filter runs on what will actually be drawn.
+      const pool = (sources.length ? sources : listCuratedVideoSources("adhkar")).map((entry) => resolveAdhkarEntry(entry));
       if (!pool.length) throw new Error("No verified adhkar sources are available.");
       const row = pool[pickAdhkarSlotIndex(pool, day, slot, adhkarType)];
       // The card draws row.text. If that is a sentence about the video rather than the dhikr,

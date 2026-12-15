@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import {
   CURATED_ADHKAR_SOURCES,
   CURATED_ADHKAR_TOPICS,
+  adhkarCorpusCategories,
   pickAdhkarSlotIndex,
+  resolveAdhkarEntry,
 } from "../../src/features/videos/data/curated-content";
 import {
   assertAdhkarCardText,
@@ -68,14 +70,60 @@ for (const [code, text] of [
   assert.equal(problem?.code, code, "expected " + code + " for: " + text);
 }
 
-// Every dhikr that can actually be seeded passes, so the guard does not block the pool.
-for (const source of CURATED_ADHKAR_SOURCES) {
+// Every dhikr that can actually be seeded passes, so the guard does not block the pool. The
+// text is resolved the same way the seeder resolves it, because a corpus-backed entry carries no
+// text of its own until it is.
+const RESOLVED_POOL = CURATED_ADHKAR_SOURCES.map((source) => resolveAdhkarEntry(source));
+
+for (const source of RESOLVED_POOL) {
+  assert.ok(
+    String(source.text ?? "").trim().length > 0,
+    "curated adhkar source " + source.id + " resolved to an empty card text",
+  );
   assert.equal(
     findAdhkarCardTextProblem(String(source.text ?? "")),
     null,
     "curated adhkar source " + source.id + " must be drawable: " + String(source.text),
   );
+  assert.ok(
+    source.timeOfDay === "morning" || source.timeOfDay === "evening" || source.timeOfDay === "any",
+    "curated adhkar source " + source.id + " has no usable timeOfDay",
+  );
 }
+
+// The corpus is the source of truth for a corpus-backed entry, and time of day is read from
+// which categories hold the phrase rather than declared by hand. «أعوذ بكلمات الله التامات» is
+// in both the morning and the evening list, so it is usable at either and must not be evening-only.
+const audhu = RESOLVED_POOL.find((source) => source.id === "curated-adhkar-audhu-kalimat");
+assert.ok(audhu, "the audhu entry must be in the pool");
+assert.equal(audhu.timeOfDay, "any", "a phrase in both morning and evening is not evening-only");
+assert.deepEqual(
+  adhkarCorpusCategories("بِكَلِمَاتِ اللَّهِ التَّامَّاتِ").sort(),
+  ["evening", "morning"],
+);
+
+// Istighfar comes back from the corpus rather than from a writer.
+const istighfar = RESOLVED_POOL.find((source) => source.id === "curated-adhkar-istighfar");
+assert.ok(istighfar, "istighfar must be back in the renderable pool");
+assert.ok(
+  String(istighfar.text ?? "").includes("أَسْتَغْفِرُ اللَّهَ"),
+  "istighfar must resolve to the corpus phrase, got: " + String(istighfar.text),
+);
+assert.ok(istighfar.sourceLabel, "istighfar must carry the corpus reference");
+
+// A corpus reference that no longer matches fails loudly instead of drawing the wrong words.
+assert.throws(
+  () => resolveAdhkarEntry({
+    id: "test-broken-ref",
+    category: "adhkar" as const,
+    title: "test",
+    text: "",
+    sourceLabel: "",
+    sourceUrl: "",
+    corpus: { category: "morning" as const, includes: "عبارة ليست في المدونة" },
+  }),
+  /adhkar corpus: no item in the morning category contains/,
+);
 
 // The renderable pool is the dhikr and nothing else: no editorial paragraph survives in it.
 assert.ok(CURATED_ADHKAR_SOURCES.length > 0, "the adhkar pool must not be empty");
@@ -98,8 +146,8 @@ for (const topic of CURATED_ADHKAR_TOPICS) {
 // A morning request never gets an evening dhikr, and the other way round. This is the defect
 // behind 5216f6df: a morning slot seeded from an entry that says "من أذكار المساء".
 for (let day = 1; day <= 40; day += 1) {
-  const morning = CURATED_ADHKAR_SOURCES[pickAdhkarSlotIndex(CURATED_ADHKAR_SOURCES, day, 1, "morning")];
-  const evening = CURATED_ADHKAR_SOURCES[pickAdhkarSlotIndex(CURATED_ADHKAR_SOURCES, day, 2, "evening")];
+  const morning = RESOLVED_POOL[pickAdhkarSlotIndex(RESOLVED_POOL, day, 1, "morning")];
+  const evening = RESOLVED_POOL[pickAdhkarSlotIndex(RESOLVED_POOL, day, 2, "evening")];
   assert.notEqual(morning.timeOfDay, "evening", "day " + day + ": morning slot got an evening dhikr");
   assert.notEqual(evening.timeOfDay, "morning", "day " + day + ": evening slot got a morning dhikr");
 }
