@@ -410,7 +410,7 @@ async function getHadithBookImpl(
     };
 
     if (!shouldFallbackToExternalHadith(dbHadiths)) {
-      const mappedData = dbHadiths.map(mapDbHadith);
+      const mappedData = dbHadiths.map((hadith) => mapDbHadith(hadith, clean));
       let remoteByNumber = new Map<number, Hadith>();
       if (locale === "en" && mappedData.some((hadith) => !hadith.english?.trim())) {
         const remoteLocalized = await getUmmahBook(clean, page, limit, "en");
