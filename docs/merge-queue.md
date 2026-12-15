@@ -48,6 +48,8 @@ column: anything that says "untriaged" has not been read.
 | one.mjs / fail.mjs | removal of the two scratch scripts #283 landed at the repo root | present on main | needs a PR | after #635 |
 | #542 | video control centre + five slot migrations | 0134f87e | open, conflicted | rebased after #650; NOT merged until the user has seen it |
 | name-presence check | a PR touching deploy-cloudflare.yml fails when the step name appears in no green run | **built as #679** | merged 2b70a494 | fails OPEN with a loud note; the sample is bounded at five runs and every run is named |
+| #683 | app parity branch: history shelf, prophet page, mushaf page | app/web-parity db9d79cf | open, outside the merge order | app-side only, no deploy verification; merges behind #669; branch stays alive for later slices |
+| web leaf rows | `buildLeafRows` leaves a row holding only an ayah number when the words fill the printed line exactly | not started | queued | the app already solves it in `views-mushaf.js`; apply the same rule to the web builder with a case pinned to a page whose last ayah fills the line exactly |
 | #673 | fix(admin): a switch's last change is read on the card | 35effbbe | open | untriaged - not yet read |
 | #671 | fix(admin): the control-centre schedule reads in the reader's timezone | cc1a195f | open | untriaged - not yet read |
 | #665 | fix(scenes): the capture guard reads the router provider list | 084ea1db | open | untriaged |
