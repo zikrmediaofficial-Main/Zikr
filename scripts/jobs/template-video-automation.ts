@@ -3447,7 +3447,11 @@ const assPath = temp + "/captions.ass";
                 // this way, and a boxed caption would move the band the marks are measured against.
                 assSource: buildCanonicalMarkProbeAss({
                   family: composition.fontFamily,
-                  size: composition.bodyFontSize,
+                  // The reference's own size, not the composition's: mark attachment is a shaping
+                  // property and does not change with size, while the measurement does. Drawing at
+                  // the composition's size measures pixel quantisation and reports it as detached
+                  // marks - 5 of 28 at worst 0.169 for adhkar's 58 against a 64 reference.
+                  size: reference.size,
                   text: reference.text,
                   width,
                   height,
