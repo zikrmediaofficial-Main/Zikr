@@ -248,6 +248,17 @@ jobs:
           echo "reference: production (measured live in this run)" | tee -a "$GITHUB_STEP_SUMMARY"
           node scripts/assert-production-measured.mjs /tmp/contrast-prod.json
 
+      # The instrument, before it is pointed at a branch. On 2026-12-15 the deploy net reported a
+      # badge at 1.49:1 against the page paper when the element sits on a dark gradient card and
+      # measures 7.04:1, and a good deploy was rolled back on that number. These two steps run the
+      # sweep against a page whose ratios are known by hand, and hold the rule that a measurement
+      # must show its ink is in the box it sampled. No token, no network.
+      - name: Contrast ink-presence check
+        run: node scripts/tests/contrast-ink-presence.test.mjs
+
+      - name: Contrast fixture sweep
+        run: node scripts/tests/contrast-fixture-sweep.test.mjs
+
       - name: Pixel contrast sweep, this branch
         continue-on-error: true
         env:
