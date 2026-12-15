@@ -84,8 +84,31 @@ def gate_check(spec):
     if needs_recitation(spec):
         source, units = RECITATION_GATE.resolve(spec)
         _GATE.update(done=True, source=source, units=units)
+        write_recitation_sidecar(spec, source)
     else:
         _GATE.update(done=True, source=None, units={})
+
+
+def write_recitation_sidecar(spec, source):
+    """The source and the chapters, next to the film, so the queue row can carry them.
+
+    The publish gate checks the chapters against the approved band; the queue row is what reaches
+    it, so the answer has to leave this build as a file rather than living only in this process.
+    """
+    if not source:
+        return
+    out = spec.get("out")
+    if not out:
+        return
+    info = (spec.get("audio_source") or {}).get("resolved") or {}
+    path = pathlib.Path(out).with_suffix(".recitation.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "source_id": source["id"],
+        "chapters": info.get("chapters", []),
+        "reciter": source["name"],
+        "licence": source["licence"],
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def credit_line(spec):

@@ -27,9 +27,43 @@ assert.ok(
 
 // A film that names an approved source may publish, and one that names anything else may not.
 assert.deepEqual(
-  inspectRecitationSource({ contentType: "clay_video", content: { recitationSourceId: "aqib-azeez-cc0" } }),
+  inspectRecitationSource({
+    contentType: "clay_video",
+    content: { recitationSourceId: "aqib-azeez-cc0", recitationChapters: [1, 2, 71] },
+  }),
   { ok: true },
-  "a film on an approved source passes",
+  "a film on an approved source, inside the band, passes",
+);
+
+// The source id is half the question: the chapters are the other half.
+assert.deepEqual(
+  inspectRecitationSource({
+    contentType: "clay_video",
+    content: { recitationSourceId: "aqib-azeez-cc0", recitationChapters: [71, 11] },
+  }),
+  {
+    ok: false,
+    reason:
+      "the film recites chapter 11, which source 'aqib-azeez-cc0' is not approved for " +
+      "(usable: 1-2, 4-7, 33-66, 68-114)",
+  },
+  "a film naming an approved source while reciting an excluded chapter must be refused",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "clay_video",
+    content: { recitationSourceId: "aqib-azeez-cc0" },
+  }).ok,
+  false,
+  "an approved source with no chapter list is cannot-tell, and cannot-tell refuses",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "clay_video",
+    content: { recitationSourceId: "aqib-azeez-cc0", recitationChapters: [115] },
+  }).ok,
+  false,
+  "a chapter that is not a surah number is refused",
 );
 assert.deepEqual(
   inspectRecitationSource({ contentType: "clay_video", content: { recitationSourceId: "not-approved" } }),

@@ -120,8 +120,11 @@ def resolve(spec, verse_file_lookup=None):
     source, defaulted = pick_source(spec, sources)
     base = pathlib.Path(source["dir"])
     resolved = {}
+    chapters = set()
     for unit in needed:
         chapter = _chapter_of(unit, spec, source)
+        if chapter is not None:
+            chapters.add(int(chapter))
         if chapter is not None and chapter in source.get("missing_chapters", []):
             _die("source %r does not cover chapter %s (it lists that chapter as missing); %s "
                  "cannot be recited and there is no fallback to another source"
@@ -167,7 +170,11 @@ def resolve(spec, verse_file_lookup=None):
                          % (unit, meta["out_minus_in"], span))
         resolved[unit] = (path, meta)
     spec.setdefault("audio_source", {})["resolved"] = {
-        "source_id": source["id"], "defaulted": defaulted, "units": sorted(resolved)}
+        "source_id": source["id"], "defaulted": defaulted, "units": sorted(resolved),
+        # The chapters the film actually recites. Written here because the publish-side gate has to
+        # check the band, and it cannot do that from a source id alone: a film can name an approved
+        # source and still recite a chapter that source has excluded.
+        "chapters": sorted(chapters)}
     return source, resolved
 
 

@@ -18,23 +18,51 @@ import approvedSourcesFile from "../../../../scripts/clay-series/recitation/appr
 /** Content types that are a film we assemble ourselves, recitation and all. */
 const FILM_CONTENT_TYPES: ReadonlySet<string> = new Set(["clay_video"]);
 
-type ApprovedSourceRecord = { id?: unknown };
+type ApprovedSourceRecord = {
+  id?: unknown;
+  usable_chapters?: unknown;
+};
 
-function approvedIdsFromFile(value: unknown): string[] {
+type ChapterRange = readonly [number, number];
+
+function approvedSourcesFromFile(value: unknown): ApprovedSourceRecord[] {
   const sources = (value as { sources?: unknown } | null)?.sources;
   if (!Array.isArray(sources)) return [];
-  const ids: string[] = [];
-  for (const entry of sources as ApprovedSourceRecord[]) {
-    const id = entry?.id;
-    if (typeof id === "string" && id.trim()) ids.push(id.trim());
-  }
-  return ids;
+  return (sources as ApprovedSourceRecord[]).filter(
+    (entry) => typeof entry?.id === "string" && entry.id.trim().length > 0,
+  );
 }
 
-/** Every source id a film may name. Empty today: the owner has not chosen one yet. */
+function usableRangesOf(entry: ApprovedSourceRecord): ChapterRange[] {
+  if (!Array.isArray(entry.usable_chapters)) return [];
+  const ranges: ChapterRange[] = [];
+  for (const value of entry.usable_chapters) {
+    if (!Array.isArray(value) || value.length !== 2) continue;
+    const [from, to] = value;
+    if (typeof from !== "number" || typeof to !== "number") continue;
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from > to) continue;
+    ranges.push([from, to]);
+  }
+  return ranges;
+}
+
+/** Every source id a film may name. */
 export const APPROVED_RECITATION_SOURCE_IDS: ReadonlySet<string> = new Set(
-  approvedIdsFromFile(approvedSourcesFile),
+  approvedSourcesFromFile(approvedSourcesFile).map((entry) => String(entry.id).trim()),
 );
+
+/** The chapters each approved source may be used for, as inclusive ranges. */
+export const APPROVED_RECITATION_CHAPTERS: ReadonlyMap<string, readonly ChapterRange[]> = new Map(
+  approvedSourcesFromFile(approvedSourcesFile).map((entry) => [
+    String(entry.id).trim(),
+    usableRangesOf(entry),
+  ]),
+);
+
+function chapterIsUsable(sourceId: string, chapter: number): boolean {
+  const ranges = APPROVED_RECITATION_CHAPTERS.get(sourceId) ?? [];
+  return ranges.some(([from, to]) => chapter >= from && chapter <= to);
+}
 
 export function isFilmContentType(contentType: string | null | undefined): boolean {
   return typeof contentType === "string" && FILM_CONTENT_TYPES.has(contentType.trim().toLowerCase());
@@ -61,14 +89,46 @@ export function inspectRecitationSource(input: {
   const sourceId = typeof declared === "string" ? declared.trim() : "";
 
   if (sourceId) {
-    return APPROVED_RECITATION_SOURCE_IDS.has(sourceId)
-      ? { ok: true }
-      : {
+    if (!APPROVED_RECITATION_SOURCE_IDS.has(sourceId)) {
+      return {
+        ok: false,
+        reason:
+          "the film's recitation source '" + sourceId + "' is not in the approved list " +
+          "(scripts/clay-series/recitation/approved-sources.json)",
+      };
+    }
+    // The source id is half the question. A film can name an approved source and still recite a
+    // chapter that source has excluded, so the chapters it declares are checked against the band
+    // the approved entry carries. A film that names a source and no chapters is cannot-tell.
+    const declaredChapters = content.recitationChapters;
+    if (!Array.isArray(declaredChapters) || declaredChapters.length === 0) {
+      return {
+        ok: false,
+        reason:
+          "the film names an approved source but does not declare which chapters it recites; " +
+          "the band cannot be checked without them",
+      };
+    }
+    for (const value of declaredChapters) {
+      if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 114) {
+        return {
+          ok: false,
+          reason: "the film declares a chapter that is not a surah number: " + String(value),
+        };
+      }
+      if (!chapterIsUsable(sourceId, value)) {
+        return {
           ok: false,
           reason:
-            "the film's recitation source '" + sourceId + "' is not in the approved list " +
-            "(scripts/clay-series/recitation/approved-sources.json)",
+            "the film recites chapter " + value + ", which source '" + sourceId +
+            "' is not approved for (usable: " +
+            (APPROVED_RECITATION_CHAPTERS.get(sourceId) ?? [])
+              .map(([from, to]) => (from === to ? String(from) : from + "-" + to))
+              .join(", ") + ")",
         };
+      }
+    }
+    return { ok: true };
   }
 
   if (content.hasRecitation === false) return { ok: true };
