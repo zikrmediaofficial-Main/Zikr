@@ -108,21 +108,62 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
   );
   // Every card carries the window it covers, so a number never travels to the
   // owner without saying what period it belongs to.
+  // The window the numbers below cover, in the page's own words, so a tile never
+  // says "7 days" while the reader has the 28-day range selected.
+  const rangeLabel = countLabel(rangeDays, { one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا" });
+  // The page-view tile is a count for the window, so it shows the exact total when
+  // the count-only read succeeded. The sampled rows only feed the breakdowns below.
+  const visitsAreExact = data.dashboardVisitsTotal !== null && data.dashboardVisitsTotal !== undefined;
+  const auditSampleIsTruncated = data.truncated?.auditEvents ?? false;
+  // A floor is written as digits then "+", wrapped in Unicode isolates so the
+  // right-to-left paragraph cannot move the sign in front of the number and make
+  // it read as a plus sign rather than "at least this many".
+  const floorMark = (value: number) => `\u2066${format(value)}+\u2069`;
   const metrics: Array<{
     label: string;
     value: number | null;
+    /** Set when the number needs its own qualifier in the value's own line: a floor
+     *  printed as a floor, not as a total with the caveat in small type underneath. */
+    displayValue?: string;
     note: string;
     period: string;
     icon: typeof Users;
     tone: StatTone;
   }> = [
     { label: "المستخدمون المسجلون", value: data.userCount, note: "إجمالي الحسابات", period: "تراكمي", icon: Users, tone: "neutral" },
-    { label: "مستخدمون نفذوا إجراءً", value: data.activeUsers, note: "من آخر 500 عملية تدقيق خلال 7 أيام", period: "٧ أيام · عينة ٥٠٠", icon: Activity, tone: "positive" },
-    { label: "زيارات لوحة التحكم", value: data.dashboardVisits, note: "آخر 7 أيام · حتى 500 سجل", period: "٧ أيام · عينة ٥٠٠", icon: Eye, tone: "info" },
+    {
+      label: "مستخدمون نفذوا إجراءً",
+      value: data.activeUsers,
+      displayValue:
+        auditSampleIsTruncated && data.activeUsers !== null ? floorMark(data.activeUsers) : undefined,
+      note: `من آخر 500 عملية تدقيق خلال ${rangeLabel}`,
+      period: auditSampleIsTruncated ? "حد أدنى · عينة ٥٠٠" : `${rangeDays === 7 ? "٧ أيام" : countLabel(rangeDays, { one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا" })} · عينة ٥٠٠`,
+      icon: Activity,
+      tone: auditSampleIsTruncated ? "warning" : "positive",
+    },
+    {
+      label: "زيارات لوحة التحكم",
+      value: visitsAreExact ? data.dashboardVisitsTotal : data.dashboardVisits,
+      displayValue:
+        !visitsAreExact && data.dashboardVisits !== null ? floorMark(data.dashboardVisits) : undefined,
+      note: visitsAreExact
+        ? `آخر ${rangeLabel} · الإجمالي الدقيق للفترة`
+        : `تعذر قراءة الإجمالي · العدد من آخر ٥٠٠ سجل فقط`,
+      period: visitsAreExact ? `${rangeDays === 7 ? "٧ أيام" : countLabel(rangeDays, { one: "يوم واحد", two: "يومين", few: "أيام", many: "يومًا" })}` : "حد أدنى · عينة ٥٠٠",
+      icon: Eye,
+      tone: visitsAreExact ? "info" : "warning",
+    },
     {
       label: "مشاهدات أعلى مقال",
       value: data.topArticlesAvailable ? (data.topArticles[0]?.views ?? 0) : null,
-      note: data.topArticlesAvailable ? (data.topArticles[0]?.title ?? "لا توجد مقالات منشورة") : "تعذر تحميل بيانات المقالات",
+      note: !data.topArticlesAvailable
+        ? "تعذر تحميل بيانات المقالات"
+        : data.topArticles[0]?.title ??
+          (data.publishedArticlesCount === 0
+            ? "لا توجد مقالات منشورة"
+            : data.publishedArticlesCount === null
+              ? "تعذر قراءة عدد المقالات المنشورة"
+              : "لا توجد مشاهدات مسجلة لمقال منشور"),
       period: "أعلى مقال منشور",
       icon: BarChart3,
       tone: "warning",
@@ -183,11 +224,12 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
 
       <section className="space-y-2" aria-label="مؤشرات المنصة">
         <StatGrid>
-          {availableMetrics.map(({ label, value, note, period, icon, tone }) => (
+          {availableMetrics.map(({ label, value, displayValue, note, period, icon, tone }) => (
             <StatCard
               key={label}
               label={label}
               value={value}
+              displayValue={displayValue}
               note={note}
               period={period}
               tone={tone}
@@ -351,7 +393,13 @@ export function AnalyticsDashboard({ data, rangeDays }: { data: AdminAnalytics; 
             })}
             {!data.topArticles.length ? (
               <p className="p-8 text-center text-sm text-brand-cream/50">
-                {data.topArticlesAvailable ? "لا توجد مقالات منشورة لعرضها." : "تعذر تحميل أداء المقالات؛ تحقق من اتصال قاعدة البيانات."}
+                {!data.topArticlesAvailable
+                  ? "تعذر تحميل أداء المقالات؛ تحقق من اتصال قاعدة البيانات."
+                  : data.publishedArticlesCount === 0
+                    ? "لا توجد مقالات منشورة لعرضها."
+                    : data.publishedArticlesCount === null
+                      ? "تعذر قراءة عدد المقالات المنشورة، فلا يمكن القول إن القائمة فارغة لعرضها."
+                      : "المقالات المنشورة موجودة، لكن لا مشاهدات مسجلة لأي منها بعد."}
               </p>
             ) : null}
           </div>

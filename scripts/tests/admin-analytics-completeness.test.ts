@@ -38,4 +38,39 @@ assert.ok(server.includes('"not.is.null"'), "Admin count helper must emit the no
 const dashboard = readFileSync("src/app/(ar)/admin/analytics/analytics-dashboard.tsx", "utf8");
 assert.ok(dashboard.includes("data.sampleTotals.pageViews"), "Dashboard must render the exact page-view total");
 assert.ok(dashboard.includes("الإجمالي الدقيق للفترة"), "Dashboard must label the exact totals for the period");
+
+// A sample printed as a total was the defect on this page: the visits tile showed
+// the 500-row sample while the banner named the real count. The tile now reads the
+// count-only total, and a failed count read must look like a floor, not a total.
+assert.ok(
+  svc.includes("dashboardVisitsTotal: viewsRes.ok ? pageViewsTotal : null"),
+  "the page-view tile value must come from the count-only read, not from the sampled rows",
+);
+assert.ok(svc.includes("truncated: {"), "truncation must be exposed as flags so the tiles can label a floor");
+assert.ok(
+  dashboard.includes("data.dashboardVisitsTotal"),
+  "the visits tile must prefer the exact total",
+);
+assert.match(
+  dashboard,
+  /displayValue:\s*\n\s*!visitsAreExact && data\.dashboardVisits !== null \? floorMark\(data\.dashboardVisits\)/,
+  "a failed count read must print the sample as a floor in the value's own line",
+);
+assert.ok(
+  dashboard.includes("const floorMark = (value: number) => `\\u2066${format(value)}+\\u2069`"),
+  "the floor mark must be digits then +, wrapped in isolates so RTL cannot move the sign in front",
+);
+assert.ok(dashboard.includes("تعذر قراءة الإجمالي"), "the fallback must say the total could not be read");
+assert.ok(
+  dashboard.includes('tone: visitsAreExact ? "info" : "warning"'),
+  "the fallback must not be toned like the exact total",
+);
+assert.ok(
+  svc.includes("publishedArticlesCount") && dashboard.includes("لا توجد مشاهدات مسجلة لمقال منشور"),
+  "an empty article list must say whether there are no published articles or no views, not guess",
+);
+assert.ok(
+  dashboard.includes("auditSampleIsTruncated") && dashboard.includes('tone: auditSampleIsTruncated ? "warning" : "positive"'),
+  "the active-users tile is a sample too: it must print a floor when its sample is truncated",
+);
 console.log("Admin analytics completeness contracts passed.");
