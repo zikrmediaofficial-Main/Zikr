@@ -2,6 +2,13 @@ import { syncYoutubeAnalyticsSnapshot } from '@/features/videos/services/youtube
 import { getServerEnv } from '@/lib/env';
 import { after } from 'next/server';
 import { supabaseServerAdminRequest } from '@/lib/supabase/admin-rest';
+import {
+  batchFeedPruneCandidates,
+  planFeedPrune,
+  prunableFromProbe,
+  readProbeIds,
+  type FeedPruneProbe,
+} from '@/features/videos/services/youtube-feed-prune';
 import { createAdminClient } from '@/lib/supabase/server';
 
 type YoutubeThumbnail = { url: string; width?: number; height?: number };
@@ -206,6 +213,52 @@ export function isYoutubeQuotaError(feed: Pick<YoutubeChannelFeed, 'error' | 'er
 
 function pickThumbnail(snippet: YoutubeSnippet) {
   return snippet.thumbnails?.maxres?.url ?? snippet.thumbnails?.high?.url ?? snippet.thumbnails?.medium?.url ?? snippet.thumbnails?.default?.url ?? null;
+}
+
+/**
+ * Delete cached rows for videos the channel no longer serves.
+ *
+ * Only called after a listing that actually returned videos, and each candidate is deleted only
+ * when a videos.list call about that exact id succeeded and did not return it. A failed, throttled
+ * or unreadable probe leaves the row where it is: an afternoon of 503s must not empty the block,
+ * and an older video missing from a 24-row window is not evidence of anything.
+ */
+async function pruneUnservedCachedVideos(channelId: string, freshIds: ReadonlySet<string>): Promise<number> {
+  const supabase = createAdminClient();
+  const cached = await readCachedVideos(channelId);
+  const candidates = planFeedPrune(cached.map((video) => video.id), freshIds);
+  if (candidates.length === 0) return 0;
+
+  let pruned = 0;
+  for (const batch of batchFeedPruneCandidates(candidates)) {
+    let probe: FeedPruneProbe;
+    try {
+      const body = await youtubeFetch<unknown>('videos', { part: 'status', id: batch.join(',') });
+      const ids = readProbeIds(body);
+      probe = ids === null
+        ? { ok: false, availableIds: null, reason: 'videos.list returned a body that does not name any video' }
+        : { ok: true, availableIds: ids };
+    } catch (error) {
+      probe = { ok: false, availableIds: null, reason: safeYoutubeErrorMessage(error) };
+    }
+    if (!probe.ok) {
+      console.warn(`[youtube] kept ${batch.length} cached rows, could not confirm they are gone: ${probe.reason}`);
+      continue;
+    }
+    const prunable = prunableFromProbe(batch, probe);
+    if (prunable.length === 0) continue;
+    const { error } = await supabase
+      .from('youtube_feed_cache')
+      .delete()
+      .eq('channel_id', channelId)
+      .in('video_id', prunable);
+    if (error) {
+      console.warn(`[youtube] could not prune ${prunable.length} cached rows: ${error.message}`);
+      continue;
+    }
+    pruned += prunable.length;
+  }
+  return pruned;
 }
 
 async function youtubeFetch<T>(path: string, params: Record<string, string | number | undefined>) {
@@ -482,6 +535,11 @@ export async function syncYoutubeFeed(maxResults = 24): Promise<YoutubeChannelFe
     if (videoRows.length > 0) {
       const { error } = await supabase.from('youtube_feed_cache').upsert(videoRows, { onConflict: 'video_id' });
       if (error) throw error;
+      // A listing that returned videos is the only kind that may lead to a prune; an empty one is
+      // indistinguishable from a broken response, and cannot-tell is not gone.
+      await pruneUnservedCachedVideos(channelId, new Set(videoRows.map((row) => row.video_id))).catch((error) => {
+        console.warn('[youtube] feed prune skipped:', safeYoutubeErrorMessage(error));
+      });
     }
 
     const channelItem = channelResponse.items?.[0];
