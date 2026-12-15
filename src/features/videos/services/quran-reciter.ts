@@ -11,13 +11,38 @@
  * Both name files SSSAAA.mp3 (zero-padded surah then ayah).
  */
 
+/**
+ * Sources a stored row may carry. The two CDNs are read-only history: rows written before the
+ * CC0 swap still name them, and the rights record rejects both. Nothing new may be stamped with
+ * one, which is what WritableQuranReciterSource exists to enforce at the type level.
+ */
+export type LegacyQuranReciterSource = "verses.quran.com" | "mirrors.quranicaudio.com";
+export type WritableQuranReciterSource = "wikimedia-commons-bundled";
+export type QuranReciterSource = LegacyQuranReciterSource | WritableQuranReciterSource;
+
 export type QuranVideoReciter = {
   code: string;
   nameAr: string;
   nameEn: string;
   baseUrl: string;
-  source: "verses.quran.com" | "mirrors.quranicaudio.com";
+  source: QuranReciterSource;
 };
+
+/**
+ * The source to stamp on a new row. A legacy reciter reaching a write is a programming error,
+ * not a data condition: the only recitation the quran slot may publish is the bundled CC0 set,
+ * so this returns that literal or refuses. Typed as the writable literal rather than the union,
+ * because a union would let the next caller stamp "verses.quran.com" and still compile.
+ */
+export function writableQuranReciterSource(reciter: QuranVideoReciter): WritableQuranReciterSource {
+  if (reciter.source !== "wikimedia-commons-bundled") {
+    throw new Error(
+      `Refusing to write reciter source "${reciter.source}" on a new video row. ` +
+      `Only the bundled CC0 recitation may be published; ${reciter.code} is legacy read-only history.`,
+    );
+  }
+  return reciter.source;
+}
 
 export const QURAN_VIDEO_RECITERS: readonly QuranVideoReciter[] = [
   {
@@ -118,6 +143,17 @@ export const QURAN_VIDEO_RECITERS: readonly QuranVideoReciter[] = [
     baseUrl: "https://verses.quran.com/Minshawi/Mujawwad/mp3",
     source: "verses.quran.com",
   },
+  {
+    // The recitation the quran video category actually uses. It is chapter-level and it
+    // lives in this repository under public/audio/quran, so its base is a scheme rather
+    // than a host: see features/videos/services/bundled-quran-audio.ts. The credit, the
+    // licence and the file list all come from there.
+    code: "AaqibAzeez",
+    nameAr: "عاقب عزيز",
+    nameEn: "Aaqib Azeez",
+    baseUrl: "bundled-quran://surah",
+    source: "wikimedia-commons-bundled",
+  },
 ];
 
 export const DEFAULT_QURAN_VIDEO_RECITER = "Alafasy";
@@ -149,6 +185,12 @@ export function quranAyahAudioUrl(reciter: QuranVideoReciter, surahId: number, a
   }
   if (!Number.isSafeInteger(ayahNumber) || ayahNumber < 1 || ayahNumber > 286) {
     throw new RangeError("Quran ayah number must be between 1 and 286.");
+  }
+  if (reciter.source === "wikimedia-commons-bundled") {
+    throw new Error(
+      "The bundled recitation has chapter files, not per-ayah files: call bundledQuranAudioUrl(surahId) " +
+      "from features/videos/services/bundled-quran-audio.ts instead of building an ayah URL.",
+    );
   }
   const file = String(surahId).padStart(3, "0") + String(ayahNumber).padStart(3, "0") + ".mp3";
   return reciter.baseUrl.replace(/\/$/, "") + "/" + file;

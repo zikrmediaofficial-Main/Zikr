@@ -134,12 +134,19 @@ const audioWorker = read("scripts/jobs/template-video-automation.ts");
 const audioSourceContract = read("src/features/media/services/video-audio-source.ts");
 if (
   !audioSourceContract.includes("parseAdminNarrationAssetUrl") ||
-  !audioSourceContract.includes("isCanonicalQuranAyahAudioUrl") ||
+  !audioSourceContract.includes("bundledSurahFromAudioUrl") ||
   !audioSourceContract.includes("isReadyAdminNarrationAsset") ||
   !audioSourceContract.includes("audio/x-m4a") ||
   !audioSourceContract.includes("MAX_ADMIN_NARRATION_BYTES")
 ) {
-  failures.push("shared audio source contract must validate Cloudinary provenance, canonical Quran URLs, audit-ready media rows, MIME types and size limits");
+  failures.push("shared audio source contract must validate Cloudinary provenance, bundled Quran chapters, audit-ready media rows, MIME types and size limits");
+}
+// A per-ayah CDN URL was once accepted here as canonical Quran audio, which is how a source the
+// rights record rejects could still reach a render. The resolver now takes the bundled chapter
+// file and nothing else, so the removed capability must stay removed rather than be reintroduced
+// quietly by a later change.
+if (audioSourceContract.includes("isCanonicalQuranAyahAudioUrl")) {
+  failures.push("shared audio source contract must not accept per-ayah CDN audio for a Quran render");
 }
 if (
   !createVideoRoute.includes("delete content.audioUrl") ||

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  isCanonicalQuranAyahAudioUrl,
   isReadyAdminNarrationAsset,
   parseAdminNarrationAssetUrl,
   resolveVideoAudioSource,
@@ -40,21 +39,44 @@ assert.equal(parseAdminNarrationAssetUrl("https://attacker.example/audio-human-1
 assert.equal(parseAdminNarrationAssetUrl("https://res.cloudinary.com/other/video/upload/" + publicId + ".mp3", cloudName), null);
 assert.equal(parseAdminNarrationAssetUrl("https://res.cloudinary.com/zikr-media/video/upload/" + publicId + ".mp3?redirect=https://127.0.0.1", cloudName), null);
 
-const quranBase = "https://verses.quran.com/Alafasy/mp3";
-const quranUrl = `${quranBase}/001001.mp3`;
-assert.equal(isCanonicalQuranAyahAudioUrl(quranUrl, quranBase, 1, 1), true);
-assert.equal(isCanonicalQuranAyahAudioUrl("https://127.0.0.1/latest/meta-data", quranBase, 1, 1), false);
+// A quran render takes the bundled CC0 chapter file and nothing else. A per-ayah CDN URL used
+// to resolve here as "canonical", which is how a rejected source could still reach a film; it
+// now resolves to nothing, so the only way quran audio enters a render is the checkout.
+const quranCdnUrl = "https://verses.quran.com/Alafasy/mp3/001001.mp3";
 assert.equal(
   resolveVideoAudioSource({
-    category: "quran", audioUrl: quranUrl, audioSource: "quran-ayah-cdn",
-    audioMediaAssetId: null, quranAudioBaseUrl: quranBase, surahId: 1, ayahNumber: 1,
-  })?.kind,
-  "quran",
+    category: "quran", audioUrl: quranCdnUrl, audioSource: "quran-ayah-cdn",
+    audioMediaAssetId: null, surahId: 1, ayahNumber: 1,
+  }),
+  null,
+  "a per-ayah CDN URL must not resolve for a render: the rights record rejects that source",
+);
+assert.equal(
+  resolveVideoAudioSource({
+    category: "quran", audioUrl: "https://127.0.0.1/latest/meta-data", audioSource: "quran-ayah-cdn",
+    audioMediaAssetId: null, surahId: 1, ayahNumber: 1,
+  }),
+  null,
+);
+assert.deepEqual(
+  resolveVideoAudioSource({
+    category: "quran", audioUrl: "bundled-quran://surah/001", audioSource: "bundled_quran_recitation",
+    audioMediaAssetId: null, surahId: 1, ayahNumber: 1,
+  }),
+  { kind: "quran", url: "bundled-quran://surah/001" },
+);
+assert.equal(
+  resolveVideoAudioSource({
+    category: "quran", audioUrl: "bundled-quran://surah/002", audioSource: "bundled_quran_recitation",
+    audioMediaAssetId: null, surahId: 1, ayahNumber: 1,
+  }),
+  null,
+  "a bundled file for a different surah is not canonical for this one",
 );
 assert.equal(
   resolveVideoAudioSource({
     category: "story", audioUrl: "https://127.0.0.1/latest/meta-data", audioSource: null,
-    audioMediaAssetId: null, cloudinaryCloudName: cloudName, quranAudioBaseUrl: quranBase,
+    audioMediaAssetId: null, cloudinaryCloudName: cloudName,
     surahId: null, ayahNumber: null,
   }),
   null,
@@ -63,13 +85,13 @@ assert.equal(
 
 const resolvedHumanAudio = resolveVideoAudioSource({
   category: "story", audioUrl, audioSource: "human_recording", audioMediaAssetId: assetId,
-  cloudinaryCloudName: cloudName, quranAudioBaseUrl: quranBase, surahId: null, ayahNumber: null,
+  cloudinaryCloudName: cloudName, surahId: null, ayahNumber: null,
 });
 assert.deepEqual(resolvedHumanAudio, { kind: "human_recording", url: audioUrl, publicId, mediaAssetId: assetId });
 assert.equal(
   resolveVideoAudioSource({
     category: "story", audioUrl: "https://attacker.example/audio.mp3", audioSource: "human_recording",
-    audioMediaAssetId: assetId, cloudinaryCloudName: cloudName, quranAudioBaseUrl: quranBase,
+    audioMediaAssetId: assetId, cloudinaryCloudName: cloudName,
     surahId: null, ayahNumber: null,
   }),
   null,
