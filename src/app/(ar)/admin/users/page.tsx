@@ -109,12 +109,14 @@ export default async function AdminUsersPage() {
   ]);
   const adminCountAvailable = adminAssignments.ok && legacyAdmins.ok;
 
+  const adminRows = adminAssignments.ok ? adminAssignments.rows : [];
+  const legacyAdminRows = legacyAdmins.ok ? legacyAdmins.rows : [];
   const adminIds = new Set([
-    ...adminAssignments.rows.map((row) => row.user_id),
-    ...legacyAdmins.rows.map((row) => row.id),
+    ...adminRows.map((row) => row.user_id),
+    ...legacyAdminRows.map((row) => row.id),
   ]);
   const adminCount = adminIds.size;
-  const recentCount = recentProfiles.rows.length;
+  const recentCount = recentProfiles.ok ? recentProfiles.rows.length : 0;
 
   return (
     <Container className="space-y-8 py-10 text-right">

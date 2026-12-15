@@ -150,8 +150,8 @@ export async function getAdminSnapshot() {
     ),
   ]);
 
-  const audit = auditRes.rows;
-  const contentDrafts = draftsRes.rows;
+  const audit = auditRes.ok ? auditRes.rows : [];
+  const contentDrafts = draftsRes.ok ? draftsRes.rows : [];
   const unavailable = [
     !auditRes.ok && "سجل التدقيق",
     !videoCounts.available && "طابور توليد الفيديو",

@@ -40,9 +40,11 @@ export default async function AdminEditorialPage({
 }) {
   await requireAdminPermission("knowledge.manage");
   const params = searchParams ? await searchParams : {};
-  const { rows, ok: loaded } = await readAdminRows<Row>(
+  const editorialRead = await readAdminRows<Row>(
     "/rest/v1/content_library?select=id,title_ar,title_en,review_status,published,source_id,updated_at,author_name,reviewer_name&order=updated_at.desc&limit=200",
   );
+  const rows = editorialRead.ok ? editorialRead.rows : [];
+  const loaded = editorialRead.ok;
   const pending = rows.filter((row) => row.review_status !== "approved" && !row.published).length;
   const approved = rows.filter((row) => row.review_status === "approved" && !row.published).length;
   const published = rows.filter((row) => row.published).length;

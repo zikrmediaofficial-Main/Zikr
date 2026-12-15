@@ -1,6 +1,6 @@
 import "server-only";
 
-import { readAdminRows } from "@/features/admin/services/safe-read";
+import { readAdminRows, type AdminRead } from "@/features/admin/services/safe-read";
 
 export type KnowledgeCompanion = {
   id: string;
@@ -127,31 +127,41 @@ export async function getKnowledgeAdminData(filter: KnowledgeHadithFilter = {}):
     ),
   ]);
 
+  // Narrowed once, here, so every field below is read from a settled result: rows only
+  // exist when the read succeeded, and a failure carries the reason instead.
+  const collect = <T,>(read: AdminRead<T>): { rows: T[]; available: boolean; error: string | null } =>
+    read.ok ? { rows: read.rows, available: true, error: null } : { rows: [], available: false, error: read.error };
+  const companionsRead = collect(companions);
+  const scholarsRead = collect(scholars);
+  const surahsRead = collect(surahs);
+  const hadithsRead = collect(hadiths);
+  const booksRead = collect(books);
+
   return {
-    companions: companions.rows,
-    scholars: scholars.rows,
-    surahs: surahs.rows,
-    hadiths: hadiths.rows,
-    books: books.rows,
+    companions: companionsRead.rows,
+    scholars: scholarsRead.rows,
+    surahs: surahsRead.rows,
+    hadiths: hadithsRead.rows,
+    books: booksRead.rows,
     availability: {
-      companions: !companions.error,
-      scholars: !scholars.error,
-      surahs: !surahs.error,
-      hadiths: !hadiths.error,
-      books: !books.error,
+      companions: companionsRead.available,
+      scholars: scholarsRead.available,
+      surahs: surahsRead.available,
+      hadiths: hadithsRead.available,
+      books: booksRead.available,
     },
     errors: {
-      companions: companions.error,
-      scholars: scholars.error,
-      surahs: surahs.error,
-      hadiths: hadiths.error,
-      books: books.error,
+      companions: companionsRead.error,
+      scholars: scholarsRead.error,
+      surahs: surahsRead.error,
+      hadiths: hadithsRead.error,
+      books: booksRead.error,
     },
     hadithSearch: {
       query: hadithQuery,
       page: hadithPage,
       pageSize: hadithPageSize,
-      hasMore: hadiths.rows.length === hadithPageSize,
+      hasMore: hadithsRead.rows.length === hadithPageSize,
     },
   };
 }

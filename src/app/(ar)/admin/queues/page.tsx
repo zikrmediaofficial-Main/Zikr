@@ -83,10 +83,10 @@ export default async function AdminQueuesPage() {
   ]);
 
   const queueSpecs = [
-    video ? { key: "video", table: "video_generation_requests", title: "طابور الفيديو", href: "/admin/video/requests", rows: video.rows, ok: video.ok, statuses: ["pending", "processing", "completed", "retry_wait", "failed"] } : null,
-    social ? { key: "social", table: "social_publish_queue", title: "طابور النشر الاجتماعي", href: "/admin/social", rows: social.rows, ok: social.ok, statuses: ["queued", "processing", "published", "partial", "failed"] } : null,
-    content ? { key: "content", table: "content_publish_queue", title: "طابور نشر المحتوى", href: "/admin/editorial", rows: content.rows, ok: content.ok, statuses: ["queued", "processing", "published", "cancelled", "failed"] } : null,
-    translation ? { key: "translation", table: "content_translation_queue", title: "طابور الترجمة", href: "/admin/content", rows: translation.rows, ok: translation.ok, statuses: ["queued", "processing", "generated", "approved", "published", "completed", "failed"] } : null,
+    video ? { key: "video", table: "video_generation_requests", title: "طابور الفيديو", href: "/admin/video/requests", rows: video.ok ? video.rows : [], ok: video.ok, statuses: ["pending", "processing", "completed", "retry_wait", "failed"] } : null,
+    social ? { key: "social", table: "social_publish_queue", title: "طابور النشر الاجتماعي", href: "/admin/social", rows: social.ok ? social.rows : [], ok: social.ok, statuses: ["queued", "processing", "published", "partial", "failed"] } : null,
+    content ? { key: "content", table: "content_publish_queue", title: "طابور نشر المحتوى", href: "/admin/editorial", rows: content.ok ? content.rows : [], ok: content.ok, statuses: ["queued", "processing", "published", "cancelled", "failed"] } : null,
+    translation ? { key: "translation", table: "content_translation_queue", title: "طابور الترجمة", href: "/admin/content", rows: translation.ok ? translation.rows : [], ok: translation.ok, statuses: ["queued", "processing", "generated", "approved", "published", "completed", "failed"] } : null,
   ].filter((spec) => spec !== null);
   const exactCountsList = await Promise.all(queueSpecs.map((spec) => exactStatusCounts(spec.table, spec.statuses)));
   const queues: QueueCard[] = queueSpecs.map((spec, index) => ({ ...spec, exactCounts: exactCountsList[index] }));
