@@ -32,8 +32,14 @@ Prerequisites: Node.js 22.x and pnpm 9.15.0.
 ```bash
 pnpm install
 cp .env.example .env.local
+pnpm build:image-variants   # once, and again whenever a source image changes
 pnpm dev
 ```
+
+Images are served through the custom loader in `src/lib/images/loader.ts`, which reads
+`src/lib/images/variant-manifest.json`. A fresh clone that skips `pnpm build:image-variants` has an
+empty manifest, and local images fall back to their originals until it runs. The deploy runs the
+same script before the build, so production is never served without variants.
 
 Run the generated database inventory before type-checking. `src/features/admin/omnis/db-inventory.generated.json`
 is derived and gitignored, and the type step imports it, so a fresh clone that skips this step
