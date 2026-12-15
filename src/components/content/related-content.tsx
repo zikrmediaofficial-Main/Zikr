@@ -73,7 +73,19 @@ export async function RelatedContent({ type, slug, isEnglish, tone = "dark" }: R
                   <span className={`text-[11px] ${skin.cardLabel}`}>
                     {TYPE_LABELS[link.type][isEnglish ? "en" : "ar"]}
                   </span>
-                  <span className={`mt-1 block text-sm leading-6 ${skin.cardTitle}`}>{link.titleAr}</span>
+                  {isEnglish && link.titleEn ? (
+                    <span className={`mt-1 block text-sm leading-6 ${skin.cardTitle}`}>
+                      {link.titleEn}
+                    </span>
+                  ) : (
+                    <span
+                      className={`mt-1 block text-sm leading-6 ${skin.cardTitle}`}
+                      lang="ar"
+                      dir="rtl"
+                    >
+                      {link.titleAr}
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}
@@ -93,7 +105,13 @@ export async function RelatedContent({ type, slug, isEnglish, tone = "dark" }: R
                   href={relatedContentHref(link)}
                   className={`rounded-full border px-3 py-1 text-xs ${skin.occasionChip}`}
                 >
-                  {link.titleAr}
+                  {isEnglish && link.titleEn ? (
+                    <span>{link.titleEn}</span>
+                  ) : (
+                    <span lang="ar" dir="rtl">
+                      {link.titleAr}
+                    </span>
+                  )}
                 </Link>
               </li>
             ))}

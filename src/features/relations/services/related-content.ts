@@ -36,6 +36,8 @@ export type RelatedContentLink = {
   type: RelatedContentType;
   slug: string;
   titleAr: string;
+  /** Empty when the target has no English title, which is the case for videos today. */
+  titleEn: string;
   relationKind: "topic" | "occasion";
 };
 
@@ -187,28 +189,44 @@ type RelationRow = {
   weight: number;
 };
 
-const TITLE_ENDPOINTS: Record<RelatedContentType, { table: string; titleColumn: string }> = {
-  article: { table: "articles", titleColumn: "title_ar" },
-  dua: { table: "duas", titleColumn: "title_ar" },
+const TITLE_ENDPOINTS: Record<
+  RelatedContentType,
+  { table: string; titleColumn: string; titleColumnEn?: string }
+> = {
+  article: { table: "articles", titleColumn: "title_ar", titleColumnEn: "title_en" },
+  dua: { table: "duas", titleColumn: "title_ar", titleColumnEn: "title_en" },
+  // Videos carry a single title column, so an English page falls back to it.
   video: { table: "videos", titleColumn: "title" },
-  occasion: { table: "occasions", titleColumn: "title_ar" },
+  occasion: { table: "occasions", titleColumn: "title_ar", titleColumnEn: "title_en" },
 };
 
-async function fetchTitles(type: RelatedContentType, slugs: string[]): Promise<Map<string, string>> {
-  const titles = new Map<string, string>();
+async function fetchTitles(
+  type: RelatedContentType,
+  slugs: string[],
+): Promise<Map<string, { ar: string; en: string }>> {
+  const titles = new Map<string, { ar: string; en: string }>();
   if (slugs.length === 0) return titles;
   const endpoint = TITLE_ENDPOINTS[type];
   if (!endpoint) return titles;
+  const select = [
+    "slug",
+    endpoint.titleColumn,
+    ...(endpoint.titleColumnEn ? [endpoint.titleColumnEn] : []),
+  ].join(",");
   const query = new URLSearchParams({
-    select: `slug,${endpoint.titleColumn}`,
+    select,
     slug: `in.(${slugs.map(slug => `"${slug.replace(/"/g, "")}"`).join(",")})`,
   });
   const rows = await supabaseServerAdminRequest<Array<Record<string, string>>>(`/rest/v1/${endpoint.table}?${query}`);
   for (const row of rows ?? []) {
     const slug = row.slug;
     const title = row[endpoint.titleColumn];
+    const titleEn = endpoint.titleColumnEn ? row[endpoint.titleColumnEn] : "";
     if (typeof slug === "string" && typeof title === "string" && title.trim()) {
-      titles.set(slug, title.trim());
+      titles.set(slug, {
+        ar: title.trim(),
+        en: typeof titleEn === "string" ? titleEn.trim() : "",
+      });
     }
   }
   return titles;
@@ -248,7 +266,7 @@ export async function getRelatedContent(
     slugsByType.set(row.target_type, list);
   }
 
-  const titles = new Map<string, string>();
+  const titles = new Map<string, { ar: string; en: string }>();
   await Promise.all(
     [...slugsByType.entries()].map(async ([targetType, slugs]) => {
       const found = await fetchTitles(targetType, slugs);
@@ -257,12 +275,16 @@ export async function getRelatedContent(
   );
 
   return rows
-    .map(row => ({
-      type: row.target_type,
-      slug: row.target_slug,
-      titleAr: titles.get(`${row.target_type}:${row.target_slug}`) ?? "",
-      relationKind: row.relation_kind,
-    }))
+    .map(row => {
+      const found = titles.get(`${row.target_type}:${row.target_slug}`);
+      return {
+        type: row.target_type,
+        slug: row.target_slug,
+        titleAr: found?.ar ?? "",
+        titleEn: found?.en ?? "",
+        relationKind: row.relation_kind,
+      };
+    })
     .filter(link => link.titleAr.length > 0)
     .slice(0, limit);
 }
