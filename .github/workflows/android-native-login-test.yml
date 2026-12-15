@@ -109,6 +109,15 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline --reporter=append-only
         timeout-minutes: 15
 
+      # src/features/admin/omnis/db-inventory.generated.json is derived and gitignored, and the admin
+      # database page imports it, so a clean checkout cannot typecheck until it exists. The quality gate
+      # generates it before its type steps for the same reason; this job did not, so it failed 86 seconds in
+      # on every clean checkout and nobody read the red any more.
+      - name: Generate db inventory
+        shell: bash
+        run: node scripts/generate-db-inventory.mjs
+        timeout-minutes: 2
+
       - name: Validate TypeScript
         run: pnpm check
         timeout-minutes: 10
