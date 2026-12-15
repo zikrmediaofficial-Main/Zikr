@@ -58,6 +58,8 @@ type DbHadith = {
   ref: string | null;
   grade_ar?: string | null;
   grade_en?: string | null;
+  /** Present when the query asked for it; a search result needs it to build its own link. */
+  hadith_books?: { slug: string } | null;
 };
 
 
@@ -123,10 +125,11 @@ function mapDbHadithBook(book: DbHadithBook, locale: Locale = "ar"): HadithBook 
   };
 }
 
-function mapDbHadith(hadith: DbHadith): Hadith {
+function mapDbHadith(hadith: DbHadith, bookSlug?: string): Hadith {
   const english = hadith.text_en?.trim() || undefined;
   return {
     number: Number.parseInt(hadith.hadith_number, 10),
+    ...(bookSlug ? { bookSlug } : {}),
     arab: hadith.text_ar,
     english,
     contentLocale: english ? "en" : "ar",
@@ -462,7 +465,7 @@ async function getHadithByNumberImpl(
     );
     if (!shouldFallbackToExternalHadith(dbHadiths)) {
       if (!dbHadiths[0]) return null;
-      const mapped = mapDbHadith(dbHadiths[0]);
+      const mapped = mapDbHadith(dbHadiths[0], book);
       if (locale === "en" && !mapped.english?.trim()) {
         const remote = await getUmmahHadithByNumber(book, number, "en");
         if (remote?.english?.trim()) {
@@ -485,12 +488,12 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
   const safeQuery = normalizeArabicSearchText(q).slice(0, 100);
   if (!safeQuery) return [];
   const dbHadiths = await readSupabase<DbHadith[]>(
-    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
+    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en,hadith_books(slug)&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
   );
   if (!shouldFallbackToExternalHadith(dbHadiths)) {
     // A successful empty DB result is authoritative: do not query the external
     // catalogue or stale offline snapshot, which could re-expose hidden content.
-    return dbHadiths.map(mapDbHadith);
+    return dbHadiths.map((row) => mapDbHadith(row, row.hadith_books?.slug));
   }
 
   const offlineMatches = await searchOfflineHadith(q);
@@ -503,7 +506,9 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
     seedBooks.map(book => getHadithBook(book.id, 1, 50, locale)),
   );
   return collections
-    .flatMap(collection => collection?.data ?? [])
+    .flatMap((collection, index) =>
+      (collection?.data ?? []).map((item) => ({ ...item, bookSlug: seedBooks[index]?.slug ?? seedBooks[index]?.id })),
+    )
     .filter((item) => {
       const haystack = locale === "en" ? item.english : item.arab;
       return Boolean(

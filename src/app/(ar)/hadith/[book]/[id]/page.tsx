@@ -13,6 +13,13 @@ import { getRequestLocale } from '@/lib/i18n/server';
 import { parsePositiveIntegerRouteSegment } from '@/lib/route-params';
 import { HadithSourceNote } from "@/features/hadith/components/hadith-source-note";
 
+// A number the corpus does not hold must answer 404. Without a revalidate this route is
+// rendered dynamically and the response has already started streaming by the time notFound()
+// runs, so the reader got a 200 with the site's chrome and no hadith on it - the same failure as
+// a page that says nothing. The Quran's ayah route answers 404 for the same check and carries
+// this config; this is the same page shape, so it takes the same one.
+export const revalidate = 3600;
+
 interface HadithDetailPageProps {
   params: Promise<{ book: string; id: string }>;
 }
