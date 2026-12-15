@@ -248,6 +248,10 @@ body {
 }
 
 /* recitation */
+/* The figure's picture wrapper must not become a box: the img inside it is positioned
+   against the card, exactly as it was when it stood alone. */
+.card--recitation .card__pose-picture { display: contents; }
+
 .card--recitation .card__pose {
   position: absolute;
   inset-inline-start: 0;
