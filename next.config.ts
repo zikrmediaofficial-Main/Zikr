@@ -48,6 +48,11 @@ const nextConfig: NextConfig = {
   },
   compress: true,
   images: {
+    // A custom loader and no optimiser: every image URL the pages emit is a file the browser or a
+    // provider CDN serves, so no image request invokes the Worker. See src/lib/images/loader.ts for
+    // the rules and scripts/build-image-variants.mjs for the sizes it prebuilds.
+    loader: 'custom',
+    loaderFile: './src/lib/images/loader.ts',
     unoptimized: false,
     remotePatterns: [
       { protocol: 'https', hostname: 'supabase.co' },

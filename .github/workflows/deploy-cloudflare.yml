@@ -222,6 +222,34 @@ jobs:
       # 18.84 MB against 25.05 MB, upload 25,192 KiB against 32,705 KiB, pooled
       # startup median 387 ms against 486 ms. The public Worker must not contain
       # admin code, otherwise the split buys nothing.
+      # Every image URL the pages emit must be a file, not a request the Worker renders. The
+      # optimiser ran an AVIF encode inside the Worker: 8,499 requests on 13 Dec, an order of
+      # magnitude over the 10ms allowance, and the zone does not cache a Worker response. This
+      # writes the sizes the layouts use and the manifest the loader reads; the build below then
+      # compiles against real variants instead of falling back to full-size originals.
+      #
+      # It fails the deploy when it fails. A step that reports and continues would leave the
+      # manifest pointing at files that were never written, and every local image would quietly
+      # serve its original bytes while the run stayed green.
+      - name: Prebuild image variants
+        run: |
+          set -euo pipefail
+          node scripts/build-image-variants.mjs | tee /tmp/image-variants.json
+          node -e '
+            const report = require("/tmp/image-variants.json");
+            const lines = [
+              "### Image variants",
+              "",
+              `- sources: ${report.sources}`,
+              `- variants written: ${report.variantsWritten}`,
+              `- skipped, wider than the source: ${report.skippedBecauseWiderThanSource}`,
+              `- manifest entries: ${report.manifestEntries}`,
+              `- failures: ${report.failures.length}`,
+            ];
+            for (const line of lines) console.log(line);
+            if (process.env.GITHUB_STEP_SUMMARY) require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
+
       - name: Build the public worker without the admin surface
         env:
           NODE_OPTIONS: --max-old-space-size=7168
@@ -339,6 +367,8 @@ jobs:
               `- assets files: ${report.assetsFilesBefore} -> ${report.assetsFilesAfter}`,
               `- skipped, revalidates on a timer: ${report.skippedTimed}`,
               `- skipped, no revalidate field in the entry: ${report.skippedUnknownRevalidate}`,
+              `- refused, a server action is reachable from the page: ${report.refusedServerActionPages}`,
+              ...(report.refusedServerActionSample ?? []).map((entry) => `  - ${entry.route}: ${entry.reason}`),
               `- first entry keys: ${(report.shapeSample?.keys ?? []).join(", ")} (revalidate ${report.shapeSample?.revalidate ?? "absent"} from ${report.shapeSample?.revalidateFrom ?? "nowhere"})`,
               `- failed: ${report.failed.length}`,
             ];
@@ -1131,6 +1161,34 @@ jobs:
       # on release 14: challenge on every route with a real browser). The public domain
       # gets one informational probe instead, printed in the step output; see
       # docs/EDGE_GUARD_AND_BOT_FIGHT_MODE.md.
+      # The claim this makes is checkable, so it is checked on the live site rather than asserted
+      # in a pull request: no image URL a browser picks may go through /_next/image, because that
+      # is the Worker optimiser, and the optimiser is what produced the AVIF encodes.
+      - name: No image goes through the optimiser
+        run: |
+          set -euo pipefail
+          node scripts/audit-image-cost.mjs https://zikrmediaofficial.dpdns.org /tmp/image-cost.json \
+            /,/hadith,/library,/mushaf,/kids,/prophets/nuh,/quran
+          node -e '
+            const report = require("/tmp/image-cost.json");
+            const throughOptimiser = [];
+            const walk = (value, path) => {
+              if (Array.isArray(value)) return value.forEach((item, index) => walk(item, `${path}[${index}]`));
+              if (value && typeof value === "object") {
+                for (const [key, inner] of Object.entries(value)) {
+                  if (typeof inner === "string" && inner.includes("/_next/image")) throughOptimiser.push(`${path}.${key}`);
+                  else walk(inner, `${path}.${key}`);
+                }
+              }
+            };
+            walk(report, "report");
+            if (throughOptimiser.length) {
+              console.error("images still going through the Worker optimiser: " + throughOptimiser.slice(0, 10).join(", "));
+              process.exit(1);
+            }
+            console.log("no image URL goes through /_next/image");
+          '
+
       - name: Post-deploy load check
         if: success()
         env:
