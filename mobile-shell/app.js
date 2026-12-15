@@ -14,6 +14,7 @@ import {
   articlesScreen, articleScreen, prophetsScreen, youScreen,
 } from "./views-library.js";
 import { downloadsScreen, downloadSurah, runQueue } from "./views-downloads.js";
+import { battlesScreen, historyDetailScreen } from "./views-history.js";
 import { isStored, objectUrl, storedSize } from "./audio-store.js";
 
 const TABS = ["today", "read", "listen", "library", "you"];
@@ -35,6 +36,8 @@ const SCREENS = {
   articles: articlesScreen,
   article: articleScreen,
   prophets: prophetsScreen,
+  battles: battlesScreen,
+  "history-detail": historyDetailScreen,
   downloads: downloadsScreen,
 };
 

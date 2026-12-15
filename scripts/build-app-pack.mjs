@@ -177,15 +177,45 @@ try {
 
 // --- Library (his rule: the same content) --------------------------------
 const simple = (list, map) => list.map(map);
+const prophetRows = read("prophets.json");
+const battleRows = read("battles.json");
+const conquestRows = read("conquests.json");
+const published = (list) => list.filter((row) => row.published !== false);
+
+// Events are stored flat in the snapshot and read per record. Grouping them here
+// means a battle page opens one file for its own stages instead of scanning every
+// event in the library.
+const groupBy = (list, key) => {
+  const out = {};
+  for (const row of list) {
+    const id = row[key];
+    if (!id) continue;
+    if (!out[id]) out[id] = [];
+    out[id].push({
+      id: row.id,
+      titleAr: val(row.title_ar),
+      titleEn: val(row.title_en),
+      contentAr: val(row.content_ar),
+      contentEn: val(row.content_en),
+      type: val(row.event_type),
+      order: Number(row.order_num) || 0,
+    });
+  }
+  for (const list of Object.values(out)) list.sort((a, b) => a.order - b.order);
+  return out;
+};
+
 bytes.library = {
-  prophets: write("library/prophets.json", simple(read("prophets.json"), (p) => ({
+  prophets: write("library/prophets.json", simple(prophetRows, (p) => ({
     id: p.id, ar: val(p.name_ar), en: val(p.name_en), titleAr: val(p.title_ar), titleEn: val(p.title_en),
     summaryAr: val(p.summary_ar), summaryEn: val(p.summary_en),
   }))),
   prophetSections: write("library/prophet-sections.json", read("prophet_sections.json")),
   companions: write("library/companions.json", read("companions.json")),
-  battles: write("library/battles.json", read("battles.json")),
-  conquests: write("library/conquests.json", read("conquests.json")),
+  battles: write("library/battles.json", battleRows),
+  conquests: write("library/conquests.json", conquestRows),
+  battleEvents: write("library/battle-events.json", groupBy(read("battle_events.json"), "battle_id")),
+  conquestEvents: write("library/conquest-events.json", groupBy(read("conquest_events.json"), "conquest_id")),
   stories: write("library/stories.json", read("stories.json")),
   scholars: write("library/scholars.json", read("scholars.json")),
   tawasheeh: write("library/tawasheeh.json", read("tawasheeh.json")),
@@ -210,6 +240,12 @@ write("meta.json", {
   duas: duas.length,
   reciters: reciters.filter((r) => withAudio.has(r.id)).length,
   articles: articles.length,
+  // Counts the library screen prints beside each shelf. They come from the same
+  // rows the shelves render, so a number on a row cannot disagree with the list
+  // behind it.
+  prophets: published(prophetRows).length,
+  battles: published(battleRows).length,
+  conquests: published(conquestRows).length,
   bytes,
   totalBytes: total,
 });
