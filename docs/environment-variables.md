@@ -327,15 +327,17 @@ Do not remove `ANDROID_APP_LINKS_SHA256`; it is read by the Android asset-links 
 
 The connected Vercel actions available to this repair session can list, read, create, and edit project environment variables, but do not expose a delete operation. Therefore the obsolete variables above have been identified but not removed in this pass. Remove them from Vercel Project Settings → Environment Variables, preserving the separate CircleCI context and GitHub repository/environment secrets. Never copy secret values into Git or this document.
 
-## Quran video recitation alignment
+## Quran video recitation
 
-These optional settings must refer to the same human reciter:
+The quran video slot recites one whole short surah from the bundled CC0 set in
+`public/audio/quran` (see `docs/audio/RECITATION_RIGHTS_RECORD_2026-12-12.md`). No
+environment setting selects that audio: it ships with the code, and the only way audio enters a
+quran render is that file.
 
-- `QURAN_VIDEO_RECITER_CODE`: code in `public.quran_reciters` used to verify the canonical full-surah audio catalogue.
-- `QURAN_AYAH_AUDIO_RECITER_CODE`: reciter actually served by the per-ayah audio endpoint.
-- `QURAN_AYAH_AUDIO_BASE_URL`: per-ayah MP3 base URL for that reciter; default is the Alafasy endpoint.
-
-The code defaults both reciter identifiers to `alafasy` and rejects a mismatch before a Quran video source can be accepted. Do not change only one variable. The `quran_audio` table currently stores full-surah records, so the per-ayah endpoint is a separate provider and must be verified as the same reciter.
+Three settings that used to select a per-ayah CDN recitation are retired and are no longer read:
+`QURAN_VIDEO_RECITER_CODE`, `QURAN_AYAH_AUDIO_RECITER_CODE` and `QURAN_AYAH_AUDIO_BASE_URL`.
+Setting them now does nothing. They are named here so that finding one in an old environment is
+not a mystery, and so nobody reintroduces the path by restoring the variable.
 
 ## Social publishing readiness flags
 

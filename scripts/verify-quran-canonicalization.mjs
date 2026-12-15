@@ -59,25 +59,40 @@ for (const path of [
   }
 }
 
+// The Quran video source recites the bundled CC0 chapter file. It used to pick a per-ayah file
+// from a CDN, and this block used to require the reciter-alignment machinery that came with it -
+// two reciter codes that had to match, a quran_audio row lookup, and an audio_url read. That path
+// is gone, and the tokens below are the ones that carried it: requiring them would pin the code to
+// the source the rights record rejects, and requiring them to be absent is what keeps it gone.
 const videoSources = read("src/features/videos/services/video-sources.ts");
+if (!videoSources.includes("bundledQuranAudioUrl")) {
+  failures.push("Quran video source must resolve its audio through the bundled CC0 chapter file");
+}
+if (!videoSources.includes("BUNDLED_QURAN_RECITER")) {
+  failures.push("Quran video source must credit the bundled recitation's reciter");
+}
 for (const token of [
   "QURAN_VIDEO_RECITER_CODE",
   "QURAN_AYAH_AUDIO_RECITER_CODE",
-  "QURAN_VIDEO_RECITER_CODE !== QURAN_AYAH_AUDIO_RECITER_CODE",
   "/rest/v1/quran_audio",
   "audioRow?.audio_url",
-  "QURAN_BASE",
 ]) {
-  if (!videoSources.includes(token)) failures.push("Quran video source missing human-recitation alignment contract: " + token);
+  if (videoSources.includes(token)) {
+    failures.push("Quran video source must not read per-ayah CDN audio again: " + token);
+  }
 }
 const videoWorker = read("scripts/jobs/template-video-automation.ts");
 for (const token of [
-  "QURAN_AYAH_AUDIO_BASE_URL",
   "getVerifiedQuranAyahAudioUrl",
   "category === \"quran\" && !audioUrl",
   "verified human recitation audio is unavailable",
 ]) {
   if (!videoWorker.includes(token)) failures.push("Video worker missing Quran recitation safety contract: " + token);
+}
+// No base URL for a per-ayah CDN may survive in the worker: the only audio it may attach is the
+// chapter file from the checkout, and a base URL is how the other one came back last time.
+if (videoWorker.includes("verses.quran.com") || videoWorker.includes("mirrors.quranicaudio.com")) {
+  failures.push("Video worker must not build per-ayah CDN audio URLs for a Quran render");
 }
 if (videoWorker.includes('category === "quran" ? "arabic_tts_narration"')) {
   failures.push("Quran video must never classify generated TTS as its narration source");
