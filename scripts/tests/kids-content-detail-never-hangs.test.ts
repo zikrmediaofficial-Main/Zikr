@@ -248,14 +248,20 @@ async function main() {
   // 9. The page delegates to this loader, and every content request in the kids
   //    routes carries the one shared deadline. A bare fetch( here is the defect
   //    coming back.
+  // The detail surface is the page plus the client component it renders. Since 2026-12-15 the
+  // client was moved out of page.tsx into kids-detail-client.tsx so a registered game renders its
+  // shell on first paint - the loader call and every content request moved with it. The assertion
+  // is about the detail surface, not about which file it lives in, so it reads both.
   const page = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+  const client = readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8");
   const hub = readFileSync("src/app/(ar)/kids/page.tsx", "utf8");
-  assert.ok(page.includes("loadKidsContentDetail("), "the detail page must go through the loader this test drives");
-  assert.equal((page.match(/(?<![\w.])fetch\(/g) ?? []).length, 0, "the detail page must not call fetch directly");
+  const detail = page + "\n" + client;
+  assert.ok(detail.includes("loadKidsContentDetail("), "the detail page must go through the loader this test drives");
+  assert.equal((detail.match(/(?<![\w.])fetch\(/g) ?? []).length, 0, "the detail page must not call fetch directly");
   assert.equal((hub.match(/(?<![\w.])fetch\(/g) ?? []).length, 0, "the kids hub must not call fetch directly");
   assert.ok(
-    page.includes("KIDS_CONTENT_DEADLINE_MS") && hub.includes("KIDS_CONTENT_DEADLINE_MS"),
-    "both kids content pages must use the one shared deadline",
+    client.includes("loadKidsContentDetail(") && hub.includes("KIDS_CONTENT_DEADLINE_MS"),
+    "the detail surface must reach the shared deadline through the loader, and the hub must name it",
   );
   assert.ok(KIDS_CONTENT_DEADLINE_MS > 0 && Number.isFinite(KIDS_CONTENT_DEADLINE_MS), "the shared deadline must be a real number");
 

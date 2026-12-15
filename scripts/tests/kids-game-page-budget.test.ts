@@ -26,7 +26,16 @@ import { readFileSync } from "node:fs";
  * for it.
  */
 
-const page = readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8");
+// The detail surface is the route file plus the client component it renders. The client moved
+// out of page.tsx into kids-detail-client.tsx on 2026-12-15 so a registered game paints its
+// shell before the network answers; the registry branch, the loader call and the 404 branch
+// all moved with it. These assertions are about the surface, not about which of the two files
+// holds the code, so they read both in render order. Nothing is relaxed: removing the code from
+// both files still fails every assertion below.
+const page = [
+  readFileSync("src/app/(ar)/kids/[slug]/page.tsx", "utf8"),
+  readFileSync("src/app/(ar)/kids/[slug]/kids-detail-client.tsx", "utf8"),
+].join("\n");
 const service = readFileSync("src/features/kids/services/kids-content.ts", "utf8");
 
 // 1. A registered game renders from the registry, and it does so before any fetch.

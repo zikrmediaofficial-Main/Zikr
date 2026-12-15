@@ -300,7 +300,16 @@ if (!gameplayMigration.includes("gameplayVersion", 0) || !gameplayMigration.incl
 
 const registry = readFileSync(join(root, "src/lib/games/registry.ts"), "utf8");
 if (!registry.includes('difficulties: ["easy", "normal", "hard"] as const')) throw new Error("Registry does not expose all 3 difficulties.");
-const kidsDetailPage = readFileSync(join(root, "src/app/(ar)/kids/[slug]/page.tsx"), "utf8");
+// The detail surface is the route file plus the client component it renders. The client moved
+// out of page.tsx into kids-detail-client.tsx on 2026-12-15 so a registered game paints its
+// shell before the network answers; the registry branch, the loader call and the 404 branch
+// all moved with it. These assertions are about the surface, not about which of the two files
+// holds the code, so they read both in render order. Nothing is relaxed: removing the code from
+// both files still fails every assertion below.
+const kidsDetailPage = [
+  readFileSync(join(root, "src/app/(ar)/kids/[slug]/page.tsx"), "utf8"),
+  readFileSync(join(root, "src/app/(ar)/kids/[slug]/kids-detail-client.tsx"), "utf8"),
+].join("\n");
 if (!kidsDetailPage.includes("const isLegacyGameActivity = content?.type === \"game\" && !gameConfig;")) {
   throw new Error("Legacy kids activities must be distinguished from registry-configured games.");
 }
