@@ -25,12 +25,16 @@ import {
 import { isAllowedQuranAudioUrl, isValidQuranAudioDownloadRequest } from "./audio-download-policy";
 
 /** Prefer server-only reads in Production; Preview/Development intentionally use the public read path. */
-const quranDbRequest = async <T>(path: string, publicFallbackPath: string = path): Promise<T> => {
+const quranDbRequest = async <T>(
+  path: string,
+  publicFallbackPath: string = path,
+  revalidateSeconds: number = 86400,
+): Promise<T> => {
   const options = {
     timeoutMs: 15_000,
     retries: 1,
     cache: "force-cache" as const,
-    next: { revalidate: 86400 },
+    next: { revalidate: revalidateSeconds },
   };
 
   if (!getServerEnv().SUPABASE_SERVICE_ROLE_KEY) {
@@ -524,8 +528,13 @@ export async function getEnglishTafsirFromDb(
   }
 
   try {
+    // The page revalidates hourly, so this read follows the same clock. A published
+    // edition, or a corrected version number, is visible within the hour instead of
+    // sitting behind the day-long cache the catalogue reads use.
     const result = await quranDbRequest<DbEnglishTafsirRow[]>(
       `/rest/v1/quran_tafsir?surah_id=eq.${surahId}&ayah_number=eq.${ayahNumber}&limit=1&select=tafsir_en,tafsir_en_name,tafsir_en_version,tafsir_en_source,tafsir_en_source_url,tafsir_en_retrieved_at`,
+      undefined,
+      3600,
     );
     const row = result?.[0];
     if (!row?.tafsir_en) return null;
