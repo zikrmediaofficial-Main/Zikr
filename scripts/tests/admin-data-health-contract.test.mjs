@@ -23,8 +23,25 @@ const workflow = read(".github/workflows/deploy-cloudflare.yml");
 // 1. The probe reads a real row through the shared helper, and fails closed on an empty read.
 assert.match(probe, /supabaseServerAdminRequest/, "the probe must use the same service-role helper every admin page uses");
 assert.match(probe, /\/rest\/v1\/admin_settings\?select=key&limit=1/, "the probe must read a real row, not a count or a ping");
-assert.match(probe, /count > 0 \? "ok" : "no_rows"/, "an empty read is a failure, not a pass");
+assert.match(
+  probe,
+  /if \(count === 0\)[\s\S]{0,140}ok: false[\s\S]{0,140}code: "no_rows"/,
+  "an empty read is a failure, not a pass",
+);
 assert.match(probe, /catch \(error\)[\s\S]*code: "read_failed"/, "a thrown read must be reported as a failure");
+// The settings read is not the whole guard: a deploy passed it on 2026-12-15 while every admin
+// page redirected to /access-unavailable?reason=assignment_lookup_failed, because the role
+// lookup is a second query. Both must be probed, and the code must say which half failed.
+assert.match(
+  probe,
+  /\/rest\/v1\/admin_role_assignments\?select=role&limit=1/,
+  "the probe must also read the table getAdminAccess uses for the delegated role",
+);
+assert.match(probe, /code: "assignment_read_failed"/, "a failed assignment read must name itself, not read as a settings failure");
+assert.ok(
+  probe.indexOf("admin_role_assignments") > probe.indexOf("admin_settings"),
+  "the settings read stays first, so a missing service-role key still reads as read_failed",
+);
 
 // 2. The endpoint answers one shared secret header, and answers nothing useful without it.
 assert.match(route, /process\.env\.ADMIN_HEALTH_TOKEN/, "the endpoint must compare against the provisioned health token");
