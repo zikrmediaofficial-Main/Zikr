@@ -125,6 +125,40 @@ jobs:
             -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
             --jq '.context + "=" + .state + " on " + .sha'
 
+  # The instrument, measured before it is pointed at a branch. On 2026-12-15 the deploy net
+  # reported a badge at 1.49:1 against the page paper when the element sits on a dark gradient
+  # card and measures 7.04:1, and a good deploy was rolled back on that number. This job runs the
+  # sweep against a page whose ratios are known by hand, and it runs on every pull request: the
+  # sweep job below is skipped when a diff touches no routable page, and a skipped job measures
+  # nothing, which is exactly how an instrument fault survives review.
+  instrument:
+    name: Contrast instrument
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Version comes from package.json's packageManager field; setting it here too makes
+      # pnpm refuse to run (ERR_PNPM_BAD_PM_VERSION).
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Install the sweep browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Contrast ink-presence check
+        run: node scripts/tests/contrast-ink-presence.test.mjs
+
+      - name: Contrast fixture sweep
+        run: node scripts/contrast-fixture-check.mjs
+
   contrast:
     name: Preview contrast sweep
     needs: scope

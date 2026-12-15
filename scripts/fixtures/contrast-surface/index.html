@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>contrast surface fixture</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #fbf7ef; color: #12211c; }
+  main { padding: 24px; display: grid; gap: 24px; grid-template-columns: 1fr 1fr; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  p { margin: 0 0 12px; font-size: 14px; }
+  .card-dark { background: #0A2A1E; background-image: linear-gradient(to bottom right, rgba(120,53,15,.25), rgba(113,63,18,.25)); border-radius: 12px; padding: 20px; }
+  .card-dark h2 { color: #dec694; font-size: 18px; margin: 0 0 8px; }
+  .card-dark p { color: rgba(246,240,229,.8); }
+  .badge-dark { display: inline-block; font-size: 10px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
+                background: rgba(168,129,58,.09); border: 1px solid rgba(199,168,107,.3); color: rgba(222,198,148,.9); }
+  .card-light { background: #fbf7ef; border: 1px solid #e6d7b3; border-radius: 12px; padding: 20px; }
+  .card-light h2 { font-size: 18px; margin: 0 0 8px; }
+  .badge-light { display: inline-block; font-size: 10px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
+                 background: rgba(168,129,58,.09); border: 1px solid rgba(199,168,107,.3); color: #e6d7b3; }
+</style>
+</head>
+<body>
+<main>
+  <article class="card-dark">
+    <h2>dark gradient card</h2>
+    <p>A translucent badge on a gradient card. This is the shape the deploy net misread on 2026-12-15.</p>
+    <span class="badge-dark">7 story sections</span>
+  </article>
+  <article class="card-light">
+    <h2>light card, pale ink</h2>
+    <p>The same badge with pale ink on paper. This one is a real failure and must stay one.</p>
+    <span class="badge-light">7 story sections</span>
+  </article>
+</main>
+</body>
+</html>

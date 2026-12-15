@@ -474,6 +474,7 @@ for (const target of SWEEP_TARGETS) {
 
   const metaByIdx = new Map(stamped.meta.map((item) => [item.idx, item]));
   const seen = new Set();
+  const unverified = [];
   const agreed = [];
   const disagreements = [];
   // Every element measured, keyed, so the gate can compare the same element across two builds
@@ -492,6 +493,15 @@ for (const target of SWEEP_TARGETS) {
   const record = (box, meta, slice) => {
     const sample = measureElement(slice, box, meta.color);
     if (!sample) return false;
+    // The ink and the surface have to describe the same element. When they do not, the box we
+    // sampled is not the element's box - a stale rect against a fresh screenshot - and the
+    // ratio is a number about two different places on the page. It is not a pass and it is not
+    // a failure, so the element stays unread and the fallback pass tries again. On 2026-12-15
+    // this is the shape that rolled back a good deploy: the correct ink against the page paper.
+    if (sample.verified === false) {
+      unverified.push({ idx: box.idx, text: meta.text, section: meta.section, ink: sample.ink, bg: sample.bg, inkDistance: sample.inkDistance });
+      return false;
+    }
     seen.add(box.idx);
     measured += 1;
     const large = meta.fontSize >= 24 || (meta.fontSize >= 18.66 && meta.bold);
@@ -515,6 +525,11 @@ for (const target of SWEEP_TARGETS) {
       ink: sample.ink,
       section: meta.section,
       coverage: Number(sample.coverage.toFixed(2)),
+      // Provenance: the surface this ratio was computed against, how much of the box carried it,
+      // and how close the nearest pixel in that box came to the ink the browser declared. A
+      // number without these cannot be argued with after the fact.
+      surfaceCoverage: Number(sample.coverage.toFixed(2)),
+      inkDistance: sample.inkDistance,
     };
     elementRatios.push(row);
     if (inkLow !== pixelLow) {
@@ -612,6 +627,8 @@ for (const target of SWEEP_TARGETS) {
     path,
     elements: stamped.meta.length,
     unreadElements: unreadElements.length,
+    unverifiedElements: unverified.length,
+    unverifiedDetail: unverified.slice(0, 20),
     below: agreed.length,
     belowNormal,
     belowLarge,
@@ -633,6 +650,9 @@ for (const target of SWEEP_TARGETS) {
   );
   if (unreadElements.length > 0) {
     console.log(`[contrast] ${path}: ${unreadElements.length} element(s) no slice read whole, named in the artifact`);
+  }
+  if (unverified.length > 0) {
+    console.log(`[contrast] ${path}: ${unverified.length} element(s) refused as unverified - the box did not contain the ink it was measured with, named in the artifact`);
   }
   if (axeBelow !== null && axeBelow !== agreed.length) {
     console.log(`[contrast] ${path}: the two methods disagree (both-agree ${agreed.length}, axe ${axeBelow}); this page needs a human look`);
