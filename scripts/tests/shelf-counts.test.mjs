@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { countArticlesPerShelf, isOnShelf } from "../../src/features/articles/services/shelf-counts.ts";
+import { articlesOnShelf, countArticlesPerShelf, isOnShelf } from "../../src/features/articles/services/shelf-counts.ts";
 
 const shelves = [
   { id: "a28d9b3b-f9bd-4801-aa14-01a564cc1b54", slug: "tazkiyah" },
@@ -25,4 +25,21 @@ test("the chip total equals the number of rendered articles that carry a known s
   const articles = [{ categoryId: "tazkiyah" }, { categoryId: "quran" }, { categoryId: null }, { categoryId: "removed-shelf" }];
   const total = [...countArticlesPerShelf(articles, shelves).values()].reduce((a, b) => a + b, 0);
   assert.equal(total, 2);
+});
+
+test("the shelf page's list and the chip's number are the same array", () => {
+  // Different shelves hold different numbers on purpose: a fixture where every shelf held the same
+  // count could not tell a per-shelf lookup from a total, so the assertion would pass while broken.
+  const articles = [
+    { slug: "one", categoryId: "tazkiyah" },
+    { slug: "two", categoryId: "tazkiyah" },
+    { slug: "three", categoryId: "quran" },
+    { slug: "four", categoryId: null },
+  ];
+  const counts = countArticlesPerShelf(articles, shelves);
+  for (const shelf of shelves) {
+    assert.equal(articlesOnShelf(articles, shelf).length, counts.get(shelf.id), `${shelf.slug}: the list must be the count`);
+  }
+  assert.deepEqual(articlesOnShelf(articles, shelves[0]).map((a) => a.slug), ["one", "two"]);
+  assert.deepEqual(articlesOnShelf(articles, shelves[2]), []);
 });
