@@ -20,6 +20,15 @@ on:
     # ticks at :07 :22 :37 :52 or the stall guard at :23.
     - cron: "3,18,33,48 * * * *"
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print the SITE DOWN issue title and body instead of opening or commenting on one (dispatch only; a scheduled run can never set this)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
 
 permissions:
   contents: read
@@ -98,25 +107,66 @@ jobs:
           echo "worker_code=$(cat out/worker.code)" >> "$GITHUB_OUTPUT"
           echo "root_code=$(cat out/root.code)" >> "$GITHUB_OUTPUT"
 
-      - name: Decide whether this is the second failure in a row
+      # The previous completed run's probe is the whole state: no variable, no database. What it
+      # reads matters more than that it reads. A bad verdict leaves the probe step green and fails
+      # the separate fail step, so the fail step is the honest record of a failed probe; a probe
+      # step that died is a MONITOR failure and must never be counted as an outage. Until
+      # 2026-12-15 this step ran `gh api` with no token, exited 4, and made the run red on every
+      # tick while the alert step - guarded by `if` - never ran. The SITE DOWN path was dead.
+      - name: Read the previous run's probe
         id: streak
+        env:
+          # Scoped to this step, like the alert step's: the probe must never see a token.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
-          # The previous completed run of this workflow is the whole state. No variable, no
-          # database: if it also failed, this one is the second, and two in a row is the
-          # threshold. A blip fails once and says nothing.
-          previous=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/site-health.yml/runs?per_page=10" \
-            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .status == \"completed\")][0].conclusion // \"none\"")
-          echo "previous completed run: $previous" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          previous_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/site-health.yml/runs?per_page=10" \
+            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .status == \"completed\")][0].id // \"\"" 2>/dev/null)
+          if [ -z "${previous_id:-}" ]; then
+            echo "no previous completed run could be read" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "streak_available=false" >> "$GITHUB_OUTPUT"
+            echo "previous=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          steps_json=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${previous_id}/jobs" \
+            --jq '[.jobs[].steps[] | {name, conclusion}]' 2>/dev/null)
+          if [ -z "${steps_json:-}" ]; then
+            echo "the previous run's steps could not be read (run ${previous_id})" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "streak_available=false" >> "$GITHUB_OUTPUT"
+            echo "previous=none" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          previous=$(printf '%s' "$steps_json" | node --input-type=module -e '
+            import { previousProbeFromSteps } from "./scripts/site-health-decision.mjs";
+            const steps = JSON.parse(await new Response(process.stdin).text());
+            console.log(previousProbeFromSteps(steps));
+          ')
+          echo "previous run ${previous_id} probe: ${previous}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "streak_available=true" >> "$GITHUB_OUTPUT"
+          echo "previous=${previous}" >> "$GITHUB_OUTPUT"
+
+      # The decision, out of bash and into a tested function: three cases, and every one of them
+      # is a way to be wrong silently.
+      - name: Decide what this run should do
+        id: decision
+        run: |
+          set -uo pipefail
+          VERDICT="${{ steps.probe.outputs.verdict }}" \
+          PREVIOUS_PROBE="${{ steps.streak.outputs.previous }}" \
+          STREAK_AVAILABLE="${{ steps.streak.outputs.streak_available }}" \
+            node scripts/site-health-decision.mjs
 
       - name: Open or comment on the health issue
+        # always(): a step guarded by `if` never runs on the failing job it exists to catch.
+        if: always() && steps.decision.outputs.should_alert == 'true'
         env:
           # Scoped to this step: the policy check refuses a secret or github.token in a
           # job-level env, because that hands it to every step including the probe.
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        if: steps.probe.outputs.verdict != 'ok' && steps.probe.outputs.verdict != 'edge_challenge' && steps.streak.outputs.previous == 'failure'
+          # Dispatch-only, default off, and false for anything that is not a dispatch. A switch
+          # that can fire a false SITE DOWN at the owner is worse than the defect it proves.
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.dry_run || 'false' }}
         run: |
           set -uo pipefail
           verdict="${{ steps.probe.outputs.verdict }}"
@@ -133,6 +183,13 @@ jobs:
             "/" "${{ steps.probe.outputs.root_code }}" "${{ steps.probe.outputs.root }}" \
             "${{ steps.streak.outputs.previous }}" \
             "This issue is commented on rather than reopened, and it closes itself on the next green check.")
+          if [ "${DRY_RUN:-false}" = "true" ]; then
+            # Exercise the alert path without the repository receiving anything: the reader sees
+            # exactly what would have been filed. Dispatch-only; a scheduled run is always false.
+            echo "::notice::dry run - nothing is opened or commented on; this is the issue it would have filed"
+            printf '%s\n\n%s\n' "$title" "$body" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
             --jq "[.[] | select(.title | startswith(\"${ISSUE_PREFIX}\"))][0].number // \"\"")
           if [ -n "$existing" ]; then
@@ -168,10 +225,14 @@ jobs:
             echo "closed #$n" | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
-      - name: Fail the run when the site is not healthy
-        if: steps.probe.outputs.verdict != 'ok' && steps.probe.outputs.verdict != 'edge_challenge'
+      - name: Fail the run when this run's decision says so
+        if: always() && steps.decision.outputs.should_fail == 'true'
         run: |
-          echo "::error::Site health check: ${{ steps.probe.outputs.verdict }} (worker ${{ steps.probe.outputs.worker_code }}, root ${{ steps.probe.outputs.root_code }})"
+          if [ "${{ steps.decision.outputs.action }}" = "monitor_failure" ]; then
+            echo "::error::Site health monitor failure: ${{ steps.decision.outputs.reason }} This says nothing about the site and did not open an issue."
+            exit 1
+          fi
+          echo "::error::Site health check: ${{ steps.probe.outputs.verdict }} (worker ${{ steps.probe.outputs.worker_code }}, root ${{ steps.probe.outputs.root_code }}) - ${{ steps.decision.outputs.reason }}"
           exit 1
 
       - name: Note a filtered probe without failing
