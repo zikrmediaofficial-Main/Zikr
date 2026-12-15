@@ -17,7 +17,7 @@ import { downloadsScreen, downloadSurah, runQueue } from "./views-downloads.js";
 import { battlesScreen, historyDetailScreen } from "./views-history.js";
 import { mushafScreen } from "./views-mushaf.js";
 import { searchScreen } from "./views-search.js";
-import { kidsScreen, gameAboutScreen, memoryScreen, quizScreen, puzzleScreen } from "./views-kids.js";
+import { kidsScreen, gameAboutScreen, memoryScreen, quizScreen, puzzleScreen, wuduScreen } from "./views-kids.js";
 import { isStored, objectUrl, storedSize } from "./audio-store.js";
 
 const TABS = ["today", "read", "listen", "library", "you"];
@@ -48,6 +48,7 @@ const SCREENS = {
   memory: memoryScreen,
   quiz: quizScreen,
   puzzle: puzzleScreen,
+  wudu: wuduScreen,
   "history-detail": historyDetailScreen,
   downloads: downloadsScreen,
 };

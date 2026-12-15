@@ -772,6 +772,18 @@ a {
   line-height: 2;
 }
 
+.wudu-step {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.wudu-step:last-child {
+  border-bottom: 0;
+}
+
 .puzzle-word {
   padding: var(--s2) var(--s3);
   border-radius: var(--r-pill);
@@ -783,7 +795,19 @@ a {
 }
 
 .card.plain .puzzle-word,
-.card.paper .puzzle-word {
+.card.paper .wudu-step {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.wudu-step:last-child {
+  border-bottom: 0;
+}
+
+.puzzle-word {
   background: var(--panel-2);
 }
 

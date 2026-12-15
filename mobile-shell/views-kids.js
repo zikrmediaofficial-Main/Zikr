@@ -16,6 +16,7 @@ const PLAYABLE = new Map([
   ["zikr-memory", "memory"],
   ["zikr-quiz", "quiz"],
   ["verse-puzzle", "puzzle"],
+  ["wudu-challenge", "wudu"],
 ]);
 
 function backHeader(title, sub, extra = "") {
@@ -498,6 +499,84 @@ export async function puzzleScreen(nav, params) {
       placed = [];
       draw();
     }, 700);
+  };
+
+  deal();
+  return node;
+}
+
+
+// ------------------------------------------------------------------ wudu
+//
+// Order the nine steps of wudu. The steps are the web's own `wudu_steps` from
+// src/features/kids/data/content.ts, lifted by scripts/build-kids-wudu-steps.mjs;
+// nothing here is written by hand. A wrong step is not a loss: it is counted, and
+// the reader tries the next one.
+
+export async function wuduScreen(nav, params) {
+  const games = await load("kids/games.json");
+  const game = games.find((item) => item.slug === (params.slug || "wudu-challenge"));
+  const { steps, afterDhikr } = await load("kids/wudu-steps.json");
+
+  let placed = [];
+  let pool = [];
+  let mistakes = 0;
+  let done = false;
+
+  const node = el(`<section><div id="head"></div><div id="body"></div></section>`);
+  const head = node.querySelector("#head");
+  const body = node.querySelector("#body");
+
+  const deal = () => {
+    placed = [];
+    pool = shuffle(steps);
+    mistakes = 0;
+    done = false;
+    draw();
+  };
+
+  const draw = () => {
+    head.innerHTML = backHeader(pick(game, "titleAr", "titleEn"), t("kids"), `<span class="medallion">${num(placed.length)}/${num(steps.length)}</span>`);
+    head.querySelector("[data-back]").addEventListener("click", () => nav.back());
+    body.innerHTML = `
+      <p class="meta">${t("wuduHint")}</p>
+      <div class="card plain"><div id="placed">${
+        placed.length
+          ? placed
+              .map(
+                (step, i) => `<div class="wudu-step"><span class="medallion">${num(i + 1)}</span><span>${escape(step.text)}</span></div>`,
+              )
+              .join("")
+          : `<span class="meta">${t("wuduEmpty")}</span>`
+      }</div></div>
+      <div class="chips" style="flex-wrap:wrap;gap:var(--s2)" id="pool">${pool
+        .map((step, i) => `<button class="puzzle-word" data-step="${i}">${escape(step.label)}</button>`)
+        .join("")}</div>
+      <div id="feedback">${mistakes ? `<p class="meta">${t("wuduMistakes").replace("{n}", num(mistakes))}</p>` : ""}</div>`;
+
+    if (done) {
+      body.querySelector("#feedback").innerHTML = `<div class="card gold">
+        <p class="eyebrow">${t("wuduDone")}</p>
+        <p class="lead" style="margin:0 0 var(--s3)">${afterDhikr ? escape(afterDhikr) : ""}</p>
+        <p class="meta">${t("wuduMistakes").replace("{n}", num(mistakes))}</p>
+        <button class="btn block" style="margin-top:var(--s4)" data-again>${t("restart")}</button>
+      </div>`;
+      body.querySelector("[data-again]").addEventListener("click", deal);
+    }
+
+    body.querySelector("#pool").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-step]");
+      if (!button || done) return;
+      const step = pool[Number(button.dataset.step)];
+      if (step.order === placed.length + 1) {
+        pool.splice(Number(button.dataset.step), 1);
+        placed.push(step);
+        if (placed.length === steps.length) done = true;
+      } else {
+        mistakes += 1;
+      }
+      draw();
+    });
   };
 
   deal();
