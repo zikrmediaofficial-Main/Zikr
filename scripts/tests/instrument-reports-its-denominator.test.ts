@@ -27,7 +27,15 @@ resetHadithFallbackHealth();
 const clean = hadithFallbackHealth();
 assert.equal(clean.snapshotFallbacks, 0);
 assert.equal(clean.attempts, 0, "a clean reading with no attempts must say so, not imply health");
-assert.ok(clean.covers.length > 40, "the covered paths must be named, not implied");
+assert.match(clean.covers, /getHadithBook/);
+assert.match(clean.covers, /searchHadith/);
+
+const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
+const bookRead = service.split("async function getHadithBookImpl(")[1]?.split("async function getHadithByNumberImpl(")[0] ?? "";
+const searchRead = service.split("async function searchHadith(")[1]?.split("export const getHadithBook =")[0] ?? "";
+assert.match(bookRead, /recordHadithReadAttempt\(\);\s*const dbBooks = await readSupabase/, "the book attempt is recorded before its first read");
+assert.match(searchRead, /recordHadithReadAttempt\(\);\s*const dbHadiths = await readSupabase/, "the search attempt is recorded before its read");
+assert.match(searchRead, /if \(offlineMatches.length > 0\) \{\s*recordHadithSnapshotFallback\(/, "the search snapshot branch itself is counted");
 
 recordHadithReadAttempt();
 const afterAttempt = hadithFallbackHealth();

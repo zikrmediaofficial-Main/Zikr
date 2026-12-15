@@ -340,6 +340,7 @@ async function getHadithBookImpl(
   const clean = slug.trim();
   if (!clean) return null;
 
+  recordHadithReadAttempt();
   const dbBooks = await readSupabase<DbHadithBook[]>(
     `/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count,coverage_note&slug=eq.${encodeURIComponent(clean)}&limit=1`,
   );

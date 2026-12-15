@@ -19,7 +19,10 @@ import {
 } from "../../src/features/hadith/services/hadith-fallback-health";
 
 resetHadithFallbackHealth();
-assert.deepEqual(hadithFallbackHealth(), { snapshotFallbacks: 0, lastSnapshotFallback: null }, "the counter starts clean");
+const initial = hadithFallbackHealth();
+assert.equal(initial.snapshotFallbacks, 0, "the fallback counter starts clean");
+assert.equal(initial.lastSnapshotFallback, null, "there is no last fallback on a fresh counter");
+assert.equal(initial.attempts, 0, "there are no measured attempts on a fresh counter");
 
 recordHadithSnapshotFallback("abudawud", "database read failed; served the bundled snapshot");
 const afterOne = hadithFallbackHealth();
