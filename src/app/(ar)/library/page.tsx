@@ -40,6 +40,13 @@ export default async function ArticlesPage() {
   // catalogue stores a category slug and the database stores an id. See shelf-counts.ts.
   const categoryCounts = countArticlesPerShelf(articles, categories);
 
+  // A chip is a claim about what this page can show, so a shelf holding nothing in this list is
+  // not offered. Two shelves exist in the database and are not in the catalogue yet - manhaj with
+  // five articles and usrah with one - and a chip for them would read (0) beside a list that
+  // contains none of their articles, which is a worse answer than no chip at all. They appear on
+  // their own the moment the catalogue carries them; nothing has to remember to switch them on.
+  const shownCategories = categories.filter(category => (categoryCounts.get(category.id) ?? 0) > 0);
+
   return (
     <Container className="py-12 space-y-10" dir={isEnglish ? "ltr" : "rtl"}>
       <section className="text-center space-y-4">
@@ -49,9 +56,9 @@ export default async function ArticlesPage() {
         </p>
       </section>
 
-      {categories.length > 0 && (
+      {shownCategories.length > 0 && (
         <section className="flex flex-wrap justify-center gap-3" aria-label={isEnglish ? "Article categories" : "تصنيفات المقالات"}>
-          {categories.map(category => (
+          {shownCategories.map(category => (
             <span
               key={category.id}
               className="rounded-full border border-brand-gold/30 px-4 py-1.5 text-sm text-brand-cream/70"
