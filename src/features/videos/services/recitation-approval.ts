@@ -82,7 +82,17 @@ export function recitationSidecarUrl(videoUrl: string | null | undefined): strin
   const trimmed = videoUrl.trim().split("#")[0].split("?")[0];
   const match = /^(.*)\.(mp4|mov|m4v|webm)$/i.exec(trimmed);
   if (!match) return null;
-  return match[1] + ".recitation.json";
+  const stem = match[1];
+
+  // The film bucket only accepts video mime types, so a .json sidecar cannot be stored beside the
+  // film there: measured on 2026-12-15, an application/json upload to `videos` is rejected with
+  // 415 invalid_mime_type, while the same object in `public-assets` uploads and serves as
+  // application/json. So the sidecar lives at the same path in public-assets.
+  const storage = /^(https?:\/\/[^/]+)\/storage\/v1\/object\/public\/videos\/(.+)$/.exec(stem);
+  if (storage) {
+    return storage[1] + "/storage/v1/object/public/public-assets/" + storage[2] + ".recitation.json";
+  }
+  return stem + ".recitation.json";
 }
 
 /**

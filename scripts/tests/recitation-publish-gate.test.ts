@@ -140,8 +140,13 @@ assert.equal(
 // The third path: the sidecar beside the film, which is how a handmade row declares itself.
 assert.equal(
   recitationSidecarUrl("https://example.supabase.co/storage/v1/object/public/videos/clay-series/nuh-v2.mp4"),
-  "https://example.supabase.co/storage/v1/object/public/videos/clay-series/nuh-v2.recitation.json",
-  "the sidecar sits beside the film, same prefix",
+  "https://example.supabase.co/storage/v1/object/public/public-assets/clay-series/nuh-v2.recitation.json",
+  "the film bucket refuses JSON, so the sidecar lives at the same path in public-assets",
+);
+assert.equal(
+  recitationSidecarUrl("https://cdn.example.com/films/nuh-v2.mp4"),
+  "https://cdn.example.com/films/nuh-v2.recitation.json",
+  "a film served from anywhere else keeps the sidecar beside it",
 );
 assert.equal(
   recitationSidecarUrl("https://example.supabase.co/x/film.mp4?token=abc#t=1"),
