@@ -5,6 +5,11 @@ import { buildKidsSeriesEpisode, KIDS_SERIES_EPISODES_PER_SEASON } from "./kids-
 export type CuratedVideoSource = Omit<VideoSource, "category"> & {
   category: VideoSourceCategory | "other";
   editorialNote?: string;
+  /**
+   * When this dhikr is said. The seeder picks by the request's own slot, so a morning request
+   * cannot be seeded from an entry that says it is an evening dhikr. "any" is said at either.
+   */
+  timeOfDay?: "morning" | "evening" | "any";
 };
 
 const QURAN = "https://quran.com";
@@ -54,11 +59,36 @@ export const CURATED_KIDS_STORY_SOURCES: CuratedVideoSource[] = Array.from(
   },
 );
 
+/**
+ * Adhkar that can be drawn on a card, which means the text IS the dhikr and nothing else.
+ *
+ * Until 15 Dec 2026 these entries carried an editorial paragraph instead: a sentence describing
+ * the dhikr and then a note about what the video should do ("يقدم الفيديو العبارة مع عدد التكرار
+ * ... مع تجنب تحويل الفضائل ..."). The card drew that note as if it were the dhikr, cut off
+ * mid-sentence, and the mark gate passed it because the gate measures where marks are drawn and
+ * says nothing about the words. See services/adhkar-card-text.ts for the guard that now refuses
+ * that shape.
+ *
+ * `text` here is the dhikr phrase, taken from the entry's own reviewed title. The reference is
+ * `sourceLabel` and is shown as the source line, so it is not repeated inside the text. Entries
+ * whose title is a topic rather than a phrase are not renderable and live in
+ * CURATED_ADHKAR_TOPICS below: writing a dhikr into them is editorial work against the reference,
+ * not something a seeder should improvise.
+ */
 export const CURATED_ADHKAR_SOURCES: CuratedVideoSource[] = [
-  { id: "curated-adhkar-subhanallah-100", category: "adhkar", title: "سبحان الله وبحمده — مائة مرة", text: "ذكر مأثور يمكن تقديمه في فيديو هادئ للصباح والمساء: سبحان الله وبحمده. ثبت في رياض الصالحين نقلاً عن صحيح مسلم فضل قوله مائة مرة في الصباح والمساء، ويجب عرض العدد والمرجع كما هما دون إضافة وعود غير ثابتة.", sourceLabel: "رياض الصالحين 1451 — رواه مسلم", sourceUrl: `${SUNNAH}/riyadussalihin:1451` },
-  { id: "curated-adhkar-audhu-kalimat", category: "adhkar", title: "أعوذ بكلمات الله التامات من شر ما خلق", text: "من أذكار المساء المشهورة الثابتة: أعوذ بكلمات الله التامات من شر ما خلق. يقدم الفيديو العبارة مع عدد التكرار والمرجع بوضوح، مع تجنب تحويل الفضائل الواردة في الحديث إلى وعود دنيوية عامة.", sourceLabel: "حصن المسلم 97 — مع تخريج المصادر المذكورة فيه", sourceUrl: `${SUNNAH}/hisn:97` },
-  { id: "curated-adhkar-bismillah-protection", category: "adhkar", title: "بسم الله الذي لا يضر مع اسمه شيء", text: "ذكر الصباح والمساء الذي يبدأ ببسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم. يمكن عرضه في بطاقة صوتية قصيرة مع بيان أنه يقال ثلاث مرات وفق المرجع المذكور.", sourceLabel: "حصن المسلم 86 — تخريج أبي داود والترمذي وابن ماجه", sourceUrl: `${SUNNAH}/hisn:86` },
-  { id: "curated-adhkar-tawhid-100", category: "adhkar", title: "لا إله إلا الله وحده لا شريك له", text: "من أذكار التوحيد التي وردت في السنة قول: لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير. يذكر الفيديو العدد المروي في المصدر، ويعرض الفضل بصياغة منضبطة من الحديث نفسه.", sourceLabel: "حصن المسلم 93 — مع الإحالة إلى البخاري ومسلم", sourceUrl: `${SUNNAH}/hisn:93` },
+  { id: "curated-adhkar-subhanallah-100", category: "adhkar", timeOfDay: "any", title: "سبحان الله وبحمده — مائة مرة", text: "سبحان الله وبحمده — مائة مرة.", sourceLabel: "رياض الصالحين 1451 — رواه مسلم", sourceUrl: `${SUNNAH}/riyadussalihin:1451` },
+  { id: "curated-adhkar-audhu-kalimat", category: "adhkar", timeOfDay: "evening", title: "أعوذ بكلمات الله التامات من شر ما خلق", text: "أعوذ بكلمات الله التامات من شر ما خلق.", sourceLabel: "حصن المسلم 97 — مع تخريج المصادر المذكورة فيه", sourceUrl: `${SUNNAH}/hisn:97` },
+  { id: "curated-adhkar-bismillah-protection", category: "adhkar", timeOfDay: "any", title: "بسم الله الذي لا يضر مع اسمه شيء", text: "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم.", sourceLabel: "حصن المسلم 86 — تخريج أبي داود والترمذي وابن ماجه", sourceUrl: `${SUNNAH}/hisn:86` },
+  { id: "curated-adhkar-tawhid-100", category: "adhkar", timeOfDay: "any", title: "لا إله إلا الله وحده لا شريك له", text: "لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير.", sourceLabel: "حصن المسلم 93 — مع الإحالة إلى البخاري ومسلم", sourceUrl: `${SUNNAH}/hisn:93` },
+];
+
+/**
+ * Editorial topics about adhkar. They are useful in the studio and on the site, and they are not
+ * renderable: their text is a paragraph about the subject, not a dhikr, so a card drawn from one
+ * would carry an article instead of a dhikr. Kept here rather than deleted so the writing is not
+ * lost; move an entry up when its dhikr phrase has been written against its reference.
+ */
+export const CURATED_ADHKAR_TOPICS: CuratedVideoSource[] = [
   { id: "curated-adhkar-post-prayer", category: "adhkar", title: "التسبيح والتحميد والتكبير بعد الصلاة", text: "يمكن تحويل ذكر ما بعد الصلاة إلى مقطع صوتي تعليمي يذكّر المستخدم بالتسبيح والتحميد والتكبير بعد الفريضة. المرجع يذكر صيغاً وعدداً محدداً، لذلك لا ينبغي دمج صيغ مختلفة في بطاقة واحدة دون بيان الرواية.", sourceLabel: "صحيح البخاري 843 — كتاب الأذان", sourceUrl: `${SUNNAH}/bukhari:843` },
   { id: "curated-adhkar-two-light-words", category: "adhkar", title: "كلمتان خفيفتان على اللسان", text: "سبحان الله وبحمده، سبحان الله العظيم: ذكر قصير يصلح لمقطع لا يتجاوز دقيقة، مع شرح أن الحديث وصف الكلمتين بفضائل عظيمة. الأفضل إبقاء الفيديو على النص الثابت وعدم إضافة أرقام أو نتائج لم ترد في المصدر.", sourceLabel: "رياض الصالحين 1408 — متفق عليه", sourceUrl: `${SUNNAH}/riyadussalihin/15/3` },
   { id: "curated-adhkar-istighfar", category: "adhkar", title: "الاستغفار والتوبة", text: "مادة قصيرة عن ملازمة الاستغفار والتوبة، مع التفريق بين نصوص الاستغفار الثابتة وبين الأدعية العامة التي يصوغها المستخدم لنفسه. يمكن جعل الفيديو تذكيراً عملياً لا فتوى ولا وعداً بنتيجة محددة.", sourceLabel: "رياض الصالحين — كتاب الاستغفار", sourceUrl: `${SUNNAH}/riyadussalihin/19` },
@@ -105,6 +135,37 @@ export const CURATED_VIDEO_SOURCES: CuratedVideoSource[] = [...CURATED_STORY_SOU
 
 export function listCuratedVideoSources(category: VideoSourceCategory | "other") {
   return CURATED_VIDEO_SOURCES.filter(item => item.category === category);
+}
+
+/**
+ * Pick an adhkar source for a slot, honouring when the dhikr is said.
+ *
+ * The rotation alone is time-blind, which is how a morning request (adhkar-morning:11) came to
+ * carry an entry whose text opened "من أذكار المساء". A slot with no eligible source fails
+ * rather than falling back to whatever is first in the pool.
+ */
+export function pickAdhkarSlotIndex(
+  // Typed loosely on purpose: callers pass either the DB rows (VideoSource) or the curated
+  // entries, and only the optional timeOfDay is read here. A structural parameter type made the
+  // union of those two arrays fail to assign at the call site.
+  pool: readonly unknown[],
+  day: number,
+  slot: number,
+  timeOfDay: "morning" | "evening" | "general",
+): number {
+  const eligible = pool
+    .map((item, index) => ({ item: item as { timeOfDay?: "morning" | "evening" | "any" }, index }))
+    .filter(({ item }) => {
+      const when = item.timeOfDay ?? "any";
+      return when === "any" || timeOfDay === "general" || when === timeOfDay;
+    });
+  if (!eligible.length) {
+    throw new Error(
+      "No adhkar source is eligible for a " + timeOfDay + " slot. Add one with timeOfDay " +
+        timeOfDay + " (or \"any\") before seeding; do not fall back to an unrelated dhikr.",
+    );
+  }
+  return eligible[(day * 16 + slot) % eligible.length].index;
 }
 
 export function resolveCuratedVideoSource(id: string) {
