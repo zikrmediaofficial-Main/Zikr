@@ -7,7 +7,7 @@ import { getVideoBySlug } from '@/features/videos/services/videos';
 import { VideoLikeButton } from '@/features/videos/components/video-like-button';
 import { pageMetadata } from '@/lib/site';
 import { RelatedContent } from "@/components/content/related-content";
-import { VideoRightsDisclosure } from "@/components/video/video-rights-disclosure";
+import { VideoRightsDisclosure, readVideoRecitation } from "@/components/video/video-rights-disclosure";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 
 export const dynamic = 'force-dynamic';
@@ -173,7 +173,7 @@ export default async function VideoDetailPage({ params }: VideoDetailPageProps) 
           ) : null}
         </DetailCard>
 
-        <VideoRightsDisclosure tone="light" />
+        <VideoRightsDisclosure tone="light" recitation={readVideoRecitation(video.metadata)} />
         <RelatedContent type="video" slug={video.slug} isEnglish={false} tone="light" />
       </div>
     </DetailShell>

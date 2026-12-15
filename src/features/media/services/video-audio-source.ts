@@ -54,27 +54,21 @@ export function parseAdminNarrationAssetUrl(
   }
 }
 
-export function isCanonicalQuranAyahAudioUrl(
-  value: unknown,
-  baseUrl: string,
-  surahId: unknown,
-  ayahNumber: unknown,
-): value is string {
-  if (typeof value !== "string" || !value.trim()) return false;
-  const surah = Number(surahId);
-  const ayah = Number(ayahNumber);
-  if (!Number.isInteger(surah) || surah < 1 || surah > 114 || !Number.isInteger(ayah) || ayah < 1) return false;
-  try {
-    const base = new URL(baseUrl);
-    if (base.protocol !== "https:" || base.username || base.password || base.search || base.hash) return false;
-    const normalizedBase = base.toString().replace(/\/$/, "");
-    const expected = `${normalizedBase}/${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`;
-    const actual = new URL(value.trim());
-    return actual.toString() === new URL(expected).toString();
-  } catch {
-    return false;
-  }
+/** The surah id a bundled chapter URL names, or null when the value is not one. */
+export function bundledSurahFromAudioUrl(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const match = /^bundled-quran:\/\/surah\/(\d{3})$/.exec(value.trim());
+  if (!match) return null;
+  const surahId = Number(match[1]);
+  return Number.isInteger(surahId) && surahId >= 1 && surahId <= 114 ? surahId : null;
 }
+
+/**
+ * A quran render may only use the bundled CC0 chapter file. Per-ayah CDN audio is gone: the
+ * rights record rejects that source, so a row that still carries a CDN URL is not a source of
+ * audio for a render, it is a row that has to be rewritten. Resolving it here would put the
+ * rejected recording back into a film under a credit that names a different reciter.
+ */
 
 export type ResolvedVideoAudioSource =
   | { kind: "quran"; url: string }
@@ -86,15 +80,22 @@ export function resolveVideoAudioSource(input: {
   audioSource: unknown;
   audioMediaAssetId: unknown;
   cloudinaryCloudName?: string | null;
-  quranAudioBaseUrl: string;
   surahId: unknown;
   ayahNumber: unknown;
 }): ResolvedVideoAudioSource | null {
   if (input.category === "quran") {
     if (input.audioSource === "human_recording") return null;
-    return isCanonicalQuranAyahAudioUrl(input.audioUrl, input.quranAudioBaseUrl, input.surahId, input.ayahNumber)
-      ? { kind: "quran", url: input.audioUrl.trim() }
-      : null;
+    // A bundled chapter file is canonical for its own surah, and for nothing else. The URL
+    // shape is checked here rather than imported from the videos feature so this media
+    // helper keeps no dependency on it.
+    const bundledSurahId = bundledSurahFromAudioUrl(input.audioUrl);
+    if (bundledSurahId !== null && bundledSurahId === Number(input.surahId)) {
+      return { kind: "quran", url: String(input.audioUrl).trim() };
+    }
+    // Nothing else resolves. A per-ayah CDN URL used to be accepted here as canonical, which is
+    // how a rejected source could still reach a render; the bundled file in the checkout is now
+    // the only way quran audio enters one.
+    return null;
   }
   if (input.audioSource !== "human_recording") return null;
   const parsed = parseAdminNarrationAssetUrl(input.audioUrl, input.cloudinaryCloudName);
