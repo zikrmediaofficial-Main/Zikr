@@ -1,0 +1,142 @@
+{
+  "zones": [
+    {
+      "id": "books",
+      "title": "رف الكتب",
+      "titleEn": "Book shelf",
+      "icon": "📚"
+    },
+    {
+      "id": "lights",
+      "title": "ركن الإضاءة",
+      "titleEn": "Lighting corner",
+      "icon": "💡"
+    },
+    {
+      "id": "soft",
+      "title": "سلة اللعب الهادئ",
+      "titleEn": "Quiet play basket",
+      "icon": "🧺"
+    },
+    {
+      "id": "green",
+      "title": "ركن النباتات",
+      "titleEn": "Plant corner",
+      "icon": "🌿"
+    }
+  ],
+  "items": [
+    {
+      "id": "book1",
+      "name": "كتاب",
+      "nameEn": "Book",
+      "icon": "📘",
+      "target": "books"
+    },
+    {
+      "id": "book2",
+      "name": "دفتر",
+      "nameEn": "Notebook",
+      "icon": "📓",
+      "target": "books"
+    },
+    {
+      "id": "book3",
+      "name": "قصة",
+      "nameEn": "Storybook",
+      "icon": "📗",
+      "target": "books"
+    },
+    {
+      "id": "book4",
+      "name": "مصحف تعليمي",
+      "nameEn": "Quran learning book",
+      "icon": "📕",
+      "target": "books"
+    },
+    {
+      "id": "lamp1",
+      "name": "مصباح",
+      "nameEn": "Lamp",
+      "icon": "🪔",
+      "target": "lights"
+    },
+    {
+      "id": "lamp2",
+      "name": "فانوس",
+      "nameEn": "Lantern",
+      "icon": "🏮",
+      "target": "lights"
+    },
+    {
+      "id": "lamp3",
+      "name": "ضوء",
+      "nameEn": "Light",
+      "icon": "💡",
+      "target": "lights"
+    },
+    {
+      "id": "lamp4",
+      "name": "مصباح صغير",
+      "nameEn": "Small lamp",
+      "icon": "🔆",
+      "target": "lights"
+    },
+    {
+      "id": "pillow",
+      "name": "وسادة",
+      "nameEn": "Pillow",
+      "icon": "🟣",
+      "target": "soft"
+    },
+    {
+      "id": "ball",
+      "name": "كرة",
+      "nameEn": "Ball",
+      "icon": "⚽",
+      "target": "soft"
+    },
+    {
+      "id": "toy",
+      "name": "لعبة",
+      "nameEn": "Toy",
+      "icon": "🧸",
+      "target": "soft"
+    },
+    {
+      "id": "mat",
+      "name": "حصيرة",
+      "nameEn": "Mat",
+      "icon": "🟩",
+      "target": "soft"
+    },
+    {
+      "id": "plant",
+      "name": "نبتة",
+      "nameEn": "Plant",
+      "icon": "🌿",
+      "target": "green"
+    },
+    {
+      "id": "plant2",
+      "name": "شتلة",
+      "nameEn": "Seedling",
+      "icon": "🌱",
+      "target": "green"
+    },
+    {
+      "id": "flower",
+      "name": "زهرة",
+      "nameEn": "Flower",
+      "icon": "🌷",
+      "target": "green"
+    },
+    {
+      "id": "tree",
+      "name": "غصن",
+      "nameEn": "Branch",
+      "icon": "🌳",
+      "target": "green"
+    }
+  ]
+}

@@ -17,6 +17,7 @@ const PLAYABLE = new Map([
   ["zikr-quiz", "quiz"],
   ["verse-puzzle", "puzzle"],
   ["wudu-challenge", "wudu"],
+  ["mosque-cleanup", "cleanup"],
 ]);
 
 function backHeader(title, sub, extra = "") {
@@ -572,6 +573,96 @@ export async function wuduScreen(nav, params) {
         pool.splice(Number(button.dataset.step), 1);
         placed.push(step);
         if (placed.length === steps.length) done = true;
+      } else {
+        mistakes += 1;
+      }
+      draw();
+    });
+  };
+
+  deal();
+  return node;
+}
+
+
+// ------------------------------------------------------------ mosque cleanup
+//
+// Put sixteen everyday things into the four places they belong. The items and the
+// zones are the web's own CLEANUP_ITEMS and CLEANUP_ZONES from
+// src/features/kids/components/games/kids-values-coloring.tsx, lifted by
+// scripts/build-kids-cleanup.mjs; the app sorts the same sixteen things into the
+// same four corners. A wrong corner is counted and the item stays where it was.
+
+export async function cleanupScreen(nav, params) {
+  const games = await load("kids/games.json");
+  const game = games.find((item) => item.slug === (params.slug || "mosque-cleanup"));
+  const { zones, items } = await load("kids/cleanup.json");
+
+  let tray = [];
+  let placed = {};
+  let selected = null;
+  let mistakes = 0;
+
+  const node = el(`<section><div id="head"></div><div id="body"></div></section>`);
+  const head = node.querySelector("#head");
+  const body = node.querySelector("#body");
+
+  const deal = () => {
+    tray = shuffle(items);
+    placed = {};
+    selected = null;
+    mistakes = 0;
+    draw();
+  };
+
+  const draw = () => {
+    const done = Object.keys(placed).length;
+    head.innerHTML = backHeader(pick(game, "titleAr", "titleEn"), t("kids"), `<span class="medallion">${num(done)}/${num(items.length)}</span>`);
+    head.querySelector("[data-back]").addEventListener("click", () => nav.back());
+    if (done === items.length) {
+      body.innerHTML = `<div class="card gold">
+        <p class="eyebrow">${t("cleanupDone")}</p>
+        <p class="lead" style="margin:0 0 var(--s3)">${t("cleanupDoneBody")}</p>
+        <p class="meta">${t("wuduMistakes").replace("{n}", num(mistakes))}</p>
+        <button class="btn block" style="margin-top:var(--s4)" data-again>${t("restart")}</button>
+      </div>`;
+      body.querySelector("[data-again]").addEventListener("click", deal);
+      return;
+    }
+    body.innerHTML = `
+      <p class="meta">${t("cleanupHint")}</p>
+      <div class="chips" style="flex-wrap:wrap;gap:var(--s2)" id="tray">${tray
+        .map(
+          (item, i) =>
+            `<button class="puzzle-word${selected === item.id ? " is-selected" : ""}" data-item="${i}">${item.icon} ${escape(pick(item, "name", "nameEn"))}</button>`,
+        )
+        .join("")}</div>
+      <div class="list" id="zones" style="margin-top:var(--s4)">${zones
+        .map((zone) => {
+          const inZone = Object.entries(placed).filter(([, target]) => target === zone.id);
+          return `<button class="list-row" data-zone="${zone.id}">
+            <span class="num">${zone.icon}</span>
+            <span class="grow"><span class="title">${escape(pick(zone, "title", "titleEn"))}</span>
+            <span class="sub">${inZone.length ? inZone.map(([id]) => escape(pick(items.find((item) => item.id === id) || {}, "name", "nameEn"))).join(" · ") : t("cleanupEmptyZone")}</span></span>
+          </button>`;
+        })
+        .join("")}</div>
+      ${mistakes ? `<p class="meta" style="margin-top:var(--s3)">${t("wuduMistakes").replace("{n}", num(mistakes))}</p>` : ""}`;
+
+    body.querySelector("#tray").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-item]");
+      if (!button) return;
+      selected = tray[Number(button.dataset.item)].id;
+      draw();
+    });
+    body.querySelector("#zones").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-zone]");
+      if (!button || !selected) return;
+      const item = tray.find((row) => row.id === selected);
+      if (item.target === button.dataset.zone) {
+        placed[item.id] = item.target;
+        tray = tray.filter((row) => row.id !== item.id);
+        selected = null;
       } else {
         mistakes += 1;
       }

@@ -325,6 +325,8 @@ bytes["kids-levels"] = write(
 bytes["kids-memory-pairs"] = write("kids/memory-pairs.json", JSON.parse(readFileSync("content/kids/memory-pairs.json", "utf8")));
 // Written by scripts/build-kids-wudu-steps.mjs from the web's own wudu_steps.
 bytes["kids-wudu-steps"] = write("kids/wudu-steps.json", JSON.parse(readFileSync("content/kids/wudu-steps.json", "utf8")));
+// Written by scripts/build-kids-cleanup.mjs from the web's own CLEANUP_ITEMS/ZONES.
+bytes["kids-cleanup"] = write("kids/cleanup.json", JSON.parse(readFileSync("content/kids/cleanup.json", "utf8")));
 
 // --- Search ---------------------------------------------------------------
 // One index for the whole pack, built here rather than assembled on the phone:

@@ -772,6 +772,12 @@ a {
   line-height: 2;
 }
 
+.puzzle-word.is-selected {
+  border-color: var(--gold);
+  background: var(--gold-wash);
+  color: var(--gold);
+}
+
 .wudu-step {
   display: flex;
   gap: var(--s3);
@@ -795,7 +801,13 @@ a {
 }
 
 .card.plain .puzzle-word,
-.card.paper .wudu-step {
+.card.paper .puzzle-word.is-selected {
+  border-color: var(--gold);
+  background: var(--gold-wash);
+  color: var(--gold);
+}
+
+.wudu-step {
   display: flex;
   gap: var(--s3);
   align-items: flex-start;
