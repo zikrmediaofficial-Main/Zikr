@@ -55,6 +55,41 @@ assert.deepEqual(missing, [], `the plan runs files that do not exist: ${missing.
 const labels = plan().map((entry) => entry.label);
 assert.equal(new Set(labels).size, labels.length, "the plan runs something twice");
 
+// The rules above compare the plan against the files the runner's own two patterns match. That
+// is a closed loop: a test-shaped file the pattern does not match is invisible to both sides, so
+// the guard would report coverage it never measured. This rule closes it from outside - it looks
+// for test-shaped names anywhere under scripts/ and asks whether anything runs them, whatever
+// their extension and wherever they sit.
+//
+// Both cases were empty on 2026-12-15 (0 spec-style files, 0 test files in a subdirectory). That
+// is the cheapest moment to add the rule: a latent hole closed while it is empty costs nothing,
+// and closed later it costs an argument about whether the files matter.
+const TEST_SHAPED =
+  /(\.test\.(ts|tsx|mjs|js|cjs|mts|cts)|\.spec\.(ts|tsx|mjs|js|cjs|mts|cts)|_test\.py|_spec\.py)$/;
+
+function walk(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return entry.name === "node_modules" ? [] : walk(path);
+    return TEST_SHAPED.test(entry.name) ? [path] : [];
+  });
+}
+
+const runNowhere = walk(join(root, "scripts")).filter((path) => {
+  const relativePath = path.slice(root.length).replace(/^\//, "");
+  const inTestsDir = relativePath.startsWith("scripts/tests/");
+  const name = relativePath.slice("scripts/tests/".length);
+  if (inTestsDir && !name.includes("/")) return !planned.has(name) && !(name in SKIP);
+  // Outside the directory the runner reads, nothing plans it at all.
+  return true;
+});
+
+assert.deepEqual(
+  runNowhere,
+  [],
+  `these look like tests and nothing runs them: ${runNowhere.join(", ")}`,
+);
+
 console.log(
   `test-chain-coverage: ${onDisk.length} test files on disk, ${planned.size} run, ${Object.keys(SKIP).length} skipped with a reason`,
 );
