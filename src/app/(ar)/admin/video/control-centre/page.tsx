@@ -76,7 +76,7 @@ export default async function AdminVideoControlCentrePage() {
                 </div>
                 {/* The day the slot next runs comes first: «06:30» on its own does not say whether that is
                     tonight or tomorrow, and on a schedule that is half of what the time means. */}
-                <p className="mt-2 text-xs text-brand-cream/60">{slot.dayLabelAr} · {slot.daysLabel} · {slot.platforms.join(" · ")}</p>
+                <p className="mt-2 text-xs text-brand-cream/60">{slot.dayLineAr} · {slot.platforms.join(" · ")}</p>
                 <p className="mt-1 text-xs text-brand-cream/60">يبدأ التوليد {slot.generationStartLabel}</p>
                 {!slot.enabled ? <p className="mt-2 text-xs text-ink-faint">هذا الوقت متوقف.</p> : null}
                 {slot.state.reasonAr ? <p className="mt-2 text-sm leading-7">{slot.state.reasonAr}</p> : null}
@@ -192,6 +192,7 @@ export default async function AdminVideoControlCentrePage() {
                     minuteOfDay: slot.minuteOfDay,
                     daysLabel: slot.daysLabel,
                     dayLabelAr: slot.dayLabelAr,
+                    dayLineAr: slot.dayLineAr,
                     platforms: slot.platforms,
                     enabled: slot.enabled,
                   })),

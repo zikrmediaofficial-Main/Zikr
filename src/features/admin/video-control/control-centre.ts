@@ -33,6 +33,9 @@ export type SlotView = {
   generationStartLabel: string;
   /** Which day this slot next runs, in Cairo time: «اليوم», «غدًا», or the weekday name. */
   dayLabelAr: string;
+  /** The day label and the weekday list as one line, with the repetition dropped: a Friday-only slot read
+   *  «الجمعة · الجمعة», which is the page saying the same thing twice and looking unsure about it. */
+  dayLineAr: string;
   /** Days ahead of today for that run (0 = today), so the list can be ordered by what happens next. */
   dayOffset: number;
   state: SlotState;
@@ -315,6 +318,10 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
             state: slotState(rows, skip),
             skip,
             dayLabelAr: next.labelAr,
+            dayLineAr: (() => {
+              const weekdays = daysLabel(slot.days_of_week ?? []);
+              return weekdays === next.labelAr ? next.labelAr : `${next.labelAr} · ${weekdays}`;
+            })(),
             dayOffset: next.offset,
           };
         })
