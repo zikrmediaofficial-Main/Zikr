@@ -19,6 +19,13 @@
  *
  * Making it a guard needs the reading-area scoping first, and then the candidates measured the
  * way the /sections hero was: rect, computed colour, screenshot, crop, ratio.
+ *
+ * WHAT THE NUMBER IS NOT. This decides "dark surface" from class tokens - bg-[#0..., a
+ * linear-gradient containing #0..., bg-black/ - and never samples a pixel. So the baseline count
+ * is the number of elements whose classes look dark under gold, not the number of measured
+ * contrast failures. Quoting it as "N contrast failures" is wrong in the same way a sweep
+ * reporting 1.49:1 on an element it never rendered was wrong. It is a triage list with a ratchet
+ * on it, and every entry in it still owes a pixel.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";

@@ -1,0 +1,1 @@
+NOTE: this is a list of elements whose CLASSES look dark under gold, produced by a static JSX scan that never samples a pixel. It is not a list of measured contrast failures. Each entry still owes a pixel; the count is a triage list with a ratchet, not a measurement.
