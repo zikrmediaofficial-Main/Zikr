@@ -1142,6 +1142,12 @@ function resolvePage(pathname: string, locale: 'ar' | 'en' = 'ar'): Page | null 
   if (exact) return EXISTING_DEDICATED_GUIDE_ROUTES.has(path) ? null : exact;
   if (STATIC_KIDS_GUIDE_ROUTES.has(path)) return null;
 
+  // A shelf listing is not an article page. `/library/shelf/<shelf>` used to fall
+  // through to the `/library` detail guide, so a page that lists articles carried
+  // the article page's "read the article, then come back to its references"
+  // guidance. The shelf has its own content; the guide belongs to the detail route.
+  if (path.startsWith('/library/shelf')) return null;
+
   const detailPrefix = Object.keys(DETAIL_CONTENT)
     .filter((prefix) => path.startsWith(prefix + '/'))
     .sort((a, b) => b.length - a.length)[0];
@@ -1158,7 +1164,7 @@ export function ContentExpansion({ pathname, locale = 'ar' }: { pathname: string
 
   return (
     <section
-      className="cv-auto border-y border-brand-gold/10 bg-[#071a13]/55 px-3 py-12 sm:px-4 sm:py-16"
+      className="cv-auto on-dark border-y border-brand-gold/10 bg-[#071a13] px-3 py-12 sm:px-4 sm:py-16"
       dir={isEnglishContent ? 'ltr' : 'rtl'}
       lang={isEnglishContent ? 'en' : 'ar'}
       aria-labelledby="content-expansion-title"
