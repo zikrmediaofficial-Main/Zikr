@@ -27,6 +27,7 @@ import { getFacebookPageCredentials } from "@/features/social/services/facebook-
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { assertPublishRowsAgree, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
+import { inspectRecitationSource } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
@@ -385,14 +386,31 @@ async function getApprovedVideoQueueItemIds(
     const approvedIds = new Set<string>();
     for (const item of videoItems) {
       if (!item.content_id || !item.video_url) continue;
-      if (isVideoQueueItemApprovedForPublishing({
+      const request = requestsById.get(item.content_id) ?? null;
+      if (!isVideoQueueItemApprovedForPublishing({
         contentType: item.content_type,
         contentId: item.content_id,
         queuedVideoUrl: item.video_url,
-        request: requestsById.get(item.content_id) ?? null,
+        request,
       })) {
-        approvedIds.add(item.id);
+        continue;
       }
+      // The recitation gate sits here, at the place the queue takes a row, because the builder-side
+      // gate in scripts/clay-series/recitation is not on this path: films built outside it reached
+      // the queue, and two of them were blocked by the reciter's rights holder.
+      const recitationContent = request?.content;
+      const recitation = inspectRecitationSource({
+        contentType: item.content_type,
+        content:
+          recitationContent && typeof recitationContent === "object" && !Array.isArray(recitationContent)
+            ? (recitationContent as Record<string, unknown>)
+            : null,
+      });
+      if (!recitation.ok) {
+        console.warn(`[social-publishing] holding film ${item.id}: ${recitation.reason}`);
+        continue;
+      }
+      approvedIds.add(item.id);
     }
     return approvedIds;
   } catch (error) {

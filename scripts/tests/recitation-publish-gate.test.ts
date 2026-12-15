@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  APPROVED_RECITATION_SOURCE_IDS,
+  inspectRecitationSource,
+  isFilmContentType,
+} from "../../src/features/videos/services/recitation-approval";
+
+// The list the module reads is the file the builder gate reads. If someone adds a source to one
+// and not the other, the two gates disagree about what is allowed, which is worse than one gate.
+const fileSources = JSON.parse(
+  readFileSync("scripts/clay-series/recitation/approved-sources.json", "utf8"),
+) as { sources?: Array<{ id?: string }> };
+const fileIds = (fileSources.sources ?? [])
+  .map((entry) => entry.id)
+  .filter((id): id is string => typeof id === "string" && id.length > 0)
+  .sort();
+assert.deepEqual(
+  [...APPROVED_RECITATION_SOURCE_IDS].sort(),
+  fileIds,
+  "the publish gate must read the same approved list the builder gate reads",
+);
+assert.equal(
+  fileIds.length,
+  0,
+  "the approved list is empty until the owner chooses a source; if that changed, the publish gate now allows those ids",
+);
+
+// A film that names an approved source may publish. Nothing is approved yet, so the proof is that
+// an arbitrary id is refused while the shape itself is accepted.
+assert.deepEqual(
+  inspectRecitationSource({ contentType: "clay_video", content: { recitationSourceId: "not-approved" } }),
+  {
+    ok: false,
+    reason:
+      "the film's recitation source 'not-approved' is not in the approved list " +
+      "(scripts/clay-series/recitation/approved-sources.json)",
+  },
+  "a source that is not on the list must be refused, naming the id",
+);
+
+// The failure that shipped two blocked episodes: a film that says nothing about its recitation.
+const silent = inspectRecitationSource({
+  contentType: "clay_video",
+  content: { handmadeFilm: true, sourceType: "clay" },
+});
+assert.equal(silent.ok, false, "a film that declares no recitation source must be refused");
+assert.match(
+  silent.ok === false ? silent.reason : "",
+  /declares no recitation source/,
+  "the refusal must say why, not just that it refused",
+);
+assert.equal(
+  inspectRecitationSource({ contentType: "clay_video", content: null }).ok,
+  false,
+  "a film with no content snapshot at all is cannot-tell, and cannot-tell refuses",
+);
+
+// A film that genuinely carries no recitation says so, and that is an answer.
+assert.deepEqual(
+  inspectRecitationSource({ contentType: "clay_video", content: { hasRecitation: false } }),
+  { ok: true },
+  "a film that declares it carries no recitation may publish",
+);
+
+// Every other content type is untouched: this gate is about films we assemble ourselves, and the
+// licensed recitation path keeps its own approval.
+for (const contentType of ["quran_video", "hadith_video", "dua_video", "article"]) {
+  assert.deepEqual(
+    inspectRecitationSource({ contentType, content: {} }),
+    { ok: true },
+    contentType + " must not be caught by the film recitation gate",
+  );
+}
+
+assert.equal(isFilmContentType("clay_video"), true);
+assert.equal(isFilmContentType("clay_video "), true, "content types are compared trimmed");
+assert.equal(isFilmContentType("quran_video"), false);
+assert.equal(isFilmContentType(null), false);
+
+// The gate has to be on the publish path, not only available to it.
+const publishing = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+assert.ok(
+  publishing.includes("inspectRecitationSource("),
+  "the queue selection must ask the recitation gate before approving a film",
+);
+assert.match(
+  publishing,
+  /if \(!recitation\.ok\) \{\s*console\.warn[\s\S]{0,160}continue;/,
+  "a refused film must be held, not published with a warning",
+);
+
+console.log("recitation publish gate: ok");
