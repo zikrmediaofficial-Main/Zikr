@@ -28,7 +28,11 @@ export default async function ArticlesPage() {
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
   const [articles, categories] = await Promise.all([
-    getArticles(undefined, 100, locale),
+    // Every published article, not the first hundred: the page renders this list, and a chip
+    // counts this list, so a truncated fetch would make a shelf of sixty report the twelve that
+    // happened to arrive. The catalogue holds 175 entries and is read from disk, so the ceiling
+    // here is the fetch cap rather than a page size.
+    getArticles(undefined, 1000, locale),
     getArticleCategories(),
   ]);
 
