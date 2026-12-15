@@ -100,13 +100,23 @@ jobs:
 
       - name: Decide whether this is the second failure in a row
         id: streak
+        env:
+          # Without a token `gh api` exits 4, the step fails, and the monitor goes red while every
+          # probe above it passed: a health check that reports its own bookkeeping as an outage is
+          # how a real outage gets ignored.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           # The previous completed run of this workflow is the whole state. No variable, no
           # database: if it also failed, this one is the second, and two in a row is the
           # threshold. A blip fails once and says nothing.
-          previous=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/site-health.yml/runs?per_page=10" \
-            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .status == \"completed\")][0].conclusion // \"none\"")
+          if ! previous=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/site-health.yml/runs?per_page=10" \
+            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .status == \"completed\")][0].conclusion // \"none\""); then
+            # Unreadable is its own state, not "not a second failure": the two used to collapse
+            # into the same empty value, so an API error silently suppressed the alert.
+            previous="unknown"
+            echo "::warning::Could not read the previous run, so this run cannot tell a blip from an outage."
+          fi
           echo "previous completed run: $previous" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
 
