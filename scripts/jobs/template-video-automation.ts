@@ -4086,6 +4086,18 @@ async function registerGeneratedVideoOnSite(
     throwIfVideoLeaseAborted(signal);
     return supabaseServerAdminRequest<T>(path, { ...(init ?? {}), ...(signal ? { signal } : {}) });
   };
+  // A QA request exists to be read, not published. The background job renders and publishes in
+  // the same pass, so no queue-row hold can catch it in time. The refusal belongs at the top of
+  // this function, before the catalog row is written: stopping at the queue left an unpublished
+  // draft `videos` row behind on 2026-12-15, which is a row nobody asked for even though it never
+  // went live. The marker goes into the request content in memory as well as onto the row, because
+  // the completion patch writes this object back and would otherwise erase it - measured on the
+  // same day: the guard patched `sitePublishSkipped` and the completed row came back without it.
+  if (request.content.qaOnly === true) {
+    console.log(`[template-video] QA request ${request.id}: not registered for the site.`);
+    request.content = { ...request.content, sitePublishSkipped: "qa_only" };
+    return { videoId: "", published: false, queued: false };
+  }
   const slug = "zikr-" + request.id.toLowerCase().replace(/[^a-z0-9-]/g, "");
   const existingRows = await adminRequest<Array<{
     id: string;
@@ -4357,26 +4369,6 @@ async function registerGeneratedVideoOnSite(
   // Layl videos remain unpublished and outside the site-publication queue until a
   // human explicitly approves them from the Admin video review flow.
   if (request.content.workflow === "layl-program" && request.content.programId === LAYL_PROGRAM_ID) {
-    return { videoId, published: false, queued: false };
-  }
-
-  // A QA request exists to be read, not published. The background job renders and publishes in
-  // the same pass, so no queue-row hold can catch it in time: the only place a test request can
-  // be stopped is here, before the queue row exists. The flag lives on the request content, the
-  // seeder never sets it, and the row records why it was skipped so a later reader sees a test
-  // rather than a hole.
-  if (request.content.qaOnly === true) {
-    console.log(`[template-video] QA request ${request.id}: not queued for site publication.`);
-    await adminRequest("/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(request.id), {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({
-        content: {
-          ...request.content,
-          sitePublishSkipped: "qa_only",
-        },
-      }),
-    });
     return { videoId, published: false, queued: false };
   }
 
