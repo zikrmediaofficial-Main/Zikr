@@ -46,7 +46,7 @@ import { reciterCodeFromAudioUrl } from "../../src/features/social/services/qura
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
-import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
+import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
@@ -3989,8 +3989,9 @@ const assPath = temp + "/captions.ass";
     // layer, not footage, so the burned-in text screen ignores exactly it and nothing else.
     // Every other render keeps the full provider screen with no exclusion.
     const captionBand = isLaylProgram ? resolveCaptionBandRatio(composition) : null;
-    const provenance = renderProvenance(request);
-    const textScreen = textScreenFor(provenance);
+    // A clip that has been screened and cleared does not get re-litigated by the negative screen on
+    // every render; an unscreened or flagged one still does. See clip-library-text-screen-trust.
+    const textScreen = await textScreenForRender(request);
     const ownCaptionBand = textScreen === "own-caption-positive" ? resolveCaptionBandRatio(composition) : null;
     const videoTechnicalQa = await createVideoTechnicalQaSnapshot(
       outputPath,
@@ -5522,8 +5523,7 @@ export async function revalidateLegacyRendersWithP08(
       await writeFile(filePath, bytes);
       // A stored film is screened the way the render that made it was screened, and which screen
       // that is comes from whose footage it is rather than from this pass deciding again.
-      const provenance = renderProvenance(row);
-      const textScreen = textScreenFor(provenance);
+      const textScreen = await textScreenForRender(row);
       const recordedBands = captionBandFromContent(row.content);
       const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
         visualMode: "provider",
