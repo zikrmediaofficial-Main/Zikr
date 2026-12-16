@@ -186,6 +186,17 @@ jobs:
           fi
           echo "SOCIAL_PUBLISH_YOUTUBE_ENABLED=$youtube_ready" >> "$GITHUB_ENV"
 
+          # A database row saying we once had permission is not permission. On 2026-12-16 the
+          # stored refresh token had been expired or revoked for hours while the check above
+          # still reported ready, so every run went green and nothing published. Ask Google, and
+          # fail this run when it refuses: a loud red is the only thing that gets fixed.
+          if [[ "$youtube_ready" == "true" ]]; then
+            if ! node scripts/jobs/youtube-readiness.mjs; then
+              echo "::error::YouTube publishing is requested and the stored credential is unusable - see the youtube-readiness line above. Re-authorise at /admin/social/youtube/connect. Failing this run rather than skipping YouTube silently."
+              exit 1
+            fi
+          fi
+
           {
             echo "### Social publishing readiness"
             echo "- Cloudinary credentials ready for provider publishing and media cleanup: $cloudinary_ready"
