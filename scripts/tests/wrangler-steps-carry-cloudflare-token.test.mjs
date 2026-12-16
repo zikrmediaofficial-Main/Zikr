@@ -29,7 +29,13 @@ for (const name of readdirSync(DIR).filter((file) => file.endsWith(".yml") || fi
   }
   for (const [jobName, job] of Object.entries(workflow.jobs ?? {})) {
     for (const step of job.steps ?? []) {
-      if (typeof step.run !== "string" || !CALLS_WRANGLER.test(step.run)) continue;
+      if (typeof step.run !== "string") continue;
+      // Two ways a step needs the token: it calls wrangler, or it reads the variable itself. The
+      // second is how the deploy's "Assert the public worker serves this commit" step died on
+      // 09b31e0d with "CLOUDFLARE_API_TOKEN: unbound variable" after a merge dropped its env.
+      const callsWrangler = CALLS_WRANGLER.test(step.run);
+      const readsToken = /\$\{?CLOUDFLARE_(API_TOKEN|ACCOUNT_ID)/.test(step.run);
+      if (!callsWrangler && !readsToken) continue;
       stepsChecked += 1;
       if (!HAS_TOKEN(step.env) && !HAS_TOKEN(job.env)) {
         offenders.push(`${path} :: ${jobName} :: ${step.name ?? "(unnamed step)"}`);

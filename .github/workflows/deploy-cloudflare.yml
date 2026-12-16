@@ -1063,6 +1063,11 @@ jobs:
       - name: Assert the public worker serves this commit
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          # The guard below reads both of these, and a merge removed them: on 09b31e0d the step
+          # died with "CLOUDFLARE_API_TOKEN: unbound variable" at line 2, after the deploy had
+          # already shipped, so a deploy that worked reported failure.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
