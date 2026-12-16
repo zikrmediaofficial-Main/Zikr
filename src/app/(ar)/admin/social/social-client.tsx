@@ -239,6 +239,7 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       authorization_denied: "تم إلغاء تفويض Facebook. لن يتم تشغيل النشر قبل ربط الصفحة.",
       state_mismatch: "انتهت جلسة الربط لأسباب أمنية. ابدأ الربط من جديد.",
       page_not_found: "الحساب الذي تم تفويضه لا يدير صفحة Facebook المحددة في إعدادات ZIKR.",
+      no_pages_visible: "الحساب الذي تم تفويضه لا يدير أي صفحة Facebook. سجّل الدخول بالحساب الذي يملك صفحة ذكر ثم أعد الربط.",
       page_selection_required: "Meta أعادت أكثر من صفحة يديرها الحساب؛ لم نختر صفحة تلقائيًا. اضبط FACEBOOK_PAGE_ID على معرّف صفحة Zikr الصحيح ثم أعد الربط.",
       page_lookup_incomplete: "لم تكتمل قراءة صفحات Facebook ضمن الحد الآمن للصفحات. لم يتم حفظ الاعتماد؛ أعد المحاولة أو تحقق من FACEBOOK_PAGE_ID.",
       page_validation_failed: "تعذر التحقق من صفحة Facebook المختارة. لم يتم حفظ الاعتماد.",
@@ -248,7 +249,13 @@ export default function AdminSocialClient({ canPublish, canReviewVideos = false 
       app_secret_invalid: "رفضت Meta السرّ الخاص بالتطبيق (App Secret): «Error validating client secret». السرّ المحفوظ في بيئة التشغيل لا يطابق التطبيق 4638497193056423. صحّح FACEBOOK_APP_SECRET على عامل zikr-admin ثم أعد الربط؛ لا علاقة للأمر بعنوان العودة أو بالصلاحيات.",
       oauth_failed: "فشل تفويض Facebook. تحقق من إعدادات تطبيق Meta وحاول مرة أخرى.",
     };
-    const facebookNotice = facebookMessages[facebookStatus] || "تعذر استكمال ربط Facebook.";
+    const seenPages = query.get("pages");
+    const seenPageList = query.get("page_list");
+    const baseNotice = facebookMessages[facebookStatus] || "تعذر استكمال ربط Facebook.";
+    // Name the Pages the token could see, so the next step is obvious: switch account, or fix the id.
+    const facebookNotice = facebookStatus === "page_not_found" && seenPages
+      ? `${baseNotice} الحساب يرى ${seenPages} صفحة: ${(seenPageList || "").split("|").filter(Boolean).map((entry) => entry.replace("~", " — ")).join("، ")}.`
+      : baseNotice;
     setFacebookQueryStatus(facebookStatus);
     setFacebookQueryMessage(facebookNotice);
     setError(facebookNotice);

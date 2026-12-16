@@ -229,7 +229,17 @@ export async function GET(request: NextRequest) {
       if (!configuredPageId && pageLookup.multiplePages) {
         return redirectResult("page_selection_required");
       }
-      return redirectResult("page_not_found");
+      // Say what the lookup actually saw. "This account manages no Pages" and "this account manages
+      // three Pages, none of them the one in your settings" are different problems, and until now both
+      // answered page_not_found - so the person reading it could not tell whether to change accounts or
+      // change the configured id. Ids and names only: never a token, never a permission list.
+      const seen = pageLookup.seen ?? [];
+      const summary = seen.slice(0, 10).map((entry) => `${entry.id}~${(entry.name ?? "").slice(0, 40)}`).join("|");
+      console.warn(
+        `[facebook-connect] page_not_found: configured=${configuredPageId || "(unset)"} pages_visible=${seen.length} [${summary || "none"}]`,
+      );
+      if (!seen.length) return redirectResult("no_pages_visible");
+      return redirectResult("page_not_found", { pages: String(seen.length), page_list: summary });
     }
     const selectedPage = pageLookup.page;
     if (!selectedPage.id || !selectedPage.access_token) return redirectResult("page_validation_failed");
