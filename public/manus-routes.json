@@ -187,6 +187,9 @@
       "path": "/admin/video/clips"
     },
     {
+      "path": "/admin/video/control-centre"
+    },
+    {
       "path": "/admin/video/performance"
     },
     {
@@ -194,6 +197,9 @@
     },
     {
       "path": "/admin/video/requests"
+    },
+    {
+      "path": "/admin/video/requests/:id"
     },
     {
       "path": "/admin/video/studio"

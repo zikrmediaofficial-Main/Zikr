@@ -60,6 +60,7 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
     icon: "clapperboard",
     hrefs: [
       "/admin/video",
+      "/admin/video/control-centre",
       "/admin/video/requests",
       "/admin/video/studio",
       "/admin/video/studio/curated",

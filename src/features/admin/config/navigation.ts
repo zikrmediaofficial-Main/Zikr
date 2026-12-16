@@ -63,6 +63,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationGroup[] = [
     icon: "clapperboard",
     items: [
       { href: "/admin/video", label: "مركز الفيديو والإنتاج", permission: "video.manage", icon: "clapperboard" },
+      { href: "/admin/video/control-centre", label: "مركز التحكم بالنشر", permission: "video.manage", icon: "gauge" },
       { href: "/admin/video/requests", label: "طلبات الفيديو والطابور", permission: "video.manage", icon: "list-todo" },
       { href: "/admin/video/studio", label: "استوديو الفيديو", permission: "video.manage", icon: "wand-sparkles" },
       { href: "/admin/video/studio/curated", label: "المحتوى الموثق للفيديو", permission: "video.manage", icon: "badge-check" },

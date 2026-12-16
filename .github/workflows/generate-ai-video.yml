@@ -17,6 +17,11 @@ on:
         required: false
         default: "false"
         type: string
+      publish_slot_id:
+        description: "The publish slot this run is preparing. Set by the publish-slot scheduler so every row it creates can be traced to the publish time it was made for."
+        required: false
+        default: ""
+        type: string
       alert_self_test:
         description: "Send one forced alert through every configured channel and stop (proof run, no generation)"
         required: false
@@ -108,6 +113,7 @@ jobs:
       # A quarter of the 50/day target: the worker runs in four windows, and the
       # batch must not cap a window below what the daily target allows.
       AUTO_VIDEO_BATCH_SIZE: ${{ inputs.batch_size || '13' }}
+      PUBLISH_SLOT_ID: ${{ inputs.publish_slot_id || '' }}
       DAILY_VIDEO_TARGET: "50"
       DAILY_VIDEO_PROGRAM: "quran-adhkar-series"
       QURAN_SERIES_START_DATE: "2026-12-04"

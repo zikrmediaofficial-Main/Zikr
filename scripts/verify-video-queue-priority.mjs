@@ -91,8 +91,17 @@ assert(
   "pending/retry claims recheck the selected row version and retry due time atomically",
 );
 assert(
-  queue.includes("buildProcessingVideoRequestLeaseFilter(request.id, claimUpdatedAt)"),
+  // The release is fenced by the row version and by the master the claim returned. It used to pass only the
+  // timestamp, which made the filter assume the row was empty - the same assumption that discarded renders.
+  queue.includes("buildProcessingVideoRequestLeaseFilter(request.id, claimUpdatedAt, claimVideoUrl)"),
   "pause-lock release cannot overwrite a request changed after the worker claim",
+);
+assert(
+  // The lease starts from the master the claim returned, resolved by the same function the release uses.
+  // Starting it at null made every post-render write demand a NULL the row never had.
+  /let\s+leaseVideoUrl\s*:\s*string\s*\|\s*null\s*=\s*resolveClaimedLeaseVideoUrl\(claimed\[0\]\.video_url\)\s*;/.test(queue) &&
+    queue.includes("buildProcessingVideoRequestLeaseFilter(request.id, claimUpdatedAt, claimVideoUrl)"),
+  "the processing lease starts from the master the claimed row already holds, not from an empty row",
 );
 assert(
   queue.includes("pause-lock release lost ownership") && queue.includes("skipped += 1;"),

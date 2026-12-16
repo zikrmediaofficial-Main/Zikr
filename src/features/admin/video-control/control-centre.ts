@@ -1,0 +1,391 @@
+import { createAdminClient } from "@/lib/supabase/server";
+import {
+  deriveLeadFromSettingRows,
+  generationStartForSlot,
+  LEAD_MEASUREMENT_WINDOW,
+  type PublishLead,
+} from "@/features/videos/services/publish-lead";
+import { slotState, type SlotRow, type SlotSkip, type SlotState } from "@/features/videos/services/slot-state";
+
+/**
+ * The control centre's numbers, gathered in one place so the screen holds no rules.
+ *
+ * Every section carries its own state. A table that cannot be read is `unreadable` with the reason, and a
+ * table that is simply empty is `empty` - because "no slots configured" and "the slots table did not answer"
+ * look the same as a list, and a screen that shows the first when it means the second tells the owner their
+ * schedule is gone. The slots table is also not applied to production yet, which is exactly the case that
+ * has to read as "not set up" rather than as zero of something.
+ */
+
+export type Section<T> =
+  | { state: "ok"; value: T }
+  | { state: "empty"; noteAr: string }
+  | { state: "unreadable"; reasonAr: string };
+
+export type SlotView = {
+  id: string;
+  minuteOfDay: number;
+  timeLabel: string;
+  daysLabel: string;
+  enabled: boolean;
+  platforms: string[];
+  /** When generation must start for this slot, from the derived lead. */
+  generationStartLabel: string;
+  /** Which day this slot next runs, in Cairo time: «اليوم», «غدًا», or the weekday name. */
+  dayLabelAr: string;
+  /** The day label and the weekday list as one line, with the repetition dropped: a Friday-only slot read
+   *  «الجمعة · الجمعة», which is the page saying the same thing twice and looking unsure about it. */
+  dayLineAr: string;
+  /** Days ahead of today for that run (0 = today), so the list can be ordered by what happens next. */
+  dayOffset: number;
+  state: SlotState;
+  skip: SlotSkip | null;
+};
+
+export type SwitchView = {
+  key: string;
+  labelAr: string;
+  value: boolean | number | null;
+  lastChangeAr: string;
+  sourceAr: string;
+};
+
+/** Each term as an equation with its units, so "3.5 × 60" cannot be read as one render of 210 seconds. */
+function termEquationAr(term: { key: "renders" | "repair" | "margin"; minutes: number }, terms: { rendersPerSlot: number; renderP90Seconds: number; repairDelayMinutes: number; marginMinutes: number }): string {
+  const p90 = Math.max(60, Math.round(terms.renderP90Seconds || 0));
+  if (term.key === "renders") {
+    return `${terms.rendersPerSlot} فيديو × ${p90} ثانية = ${Math.round(term.minutes * 10) / 10} دقيقة`;
+  }
+  if (term.key === "repair") {
+    return `انتظار ${Math.round(terms.repairDelayMinutes)} دقيقة + إعادة توليد ${p90} ثانية = ${Math.round(term.minutes * 10) / 10} دقيقة`;
+  }
+  return `${Math.round(terms.marginMinutes)} دقيقة هامش ثابت`;
+}
+
+export type ControlCentre = {
+  switches: Section<SwitchView[]>;
+  slots: Section<SlotView[]>;
+  lead: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string> }>;
+  counts: Section<Array<{ labelAr: string; value: number; sourceAr: string }>>;
+  schedulerNoteAr: string;
+};
+
+/**
+ * What a switch says on the screen. Extracted and tested because a control that shows "off" while it is on is
+ * the most dangerous thing a control centre can render: the owner presses it to turn publishing on and turns
+ * it off. The mapping is asserted for a known true, a known false and a missing row.
+ */
+export function switchLabelAr(value: boolean | number | null): string {
+  // His words, not ours: he says «افتحه» and «النشر ميتقفلش», so the two states are «مفتوح» and «مقفول».
+  // «مفعّل» is the vocabulary of the schema, and a control he has to translate in his head is one he will
+  // not trust.
+  if (value === true) return "مفتوح";
+  if (value === false) return "مقفول";
+  if (typeof value === "number") return String(value);
+  return "غير مضبوط";
+}
+
+const WEEKDAYS_AR = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+
+function clockLabel(minuteOfDay: number): string {
+  const hours = Math.floor(minuteOfDay / 60);
+  const minutes = minuteOfDay % 60;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+function daysLabel(days: readonly number[]): string {
+  if (days.length === 7) return "كل يوم";
+  return days.map((day) => WEEKDAYS_AR[day] ?? String(day)).join(" · ");
+}
+
+const CAIRO_TZ = "Africa/Cairo";
+
+/**
+ * The clock the schedule runs on, not the clock the server happens to be in.
+ *
+ * Vercel renders in UTC and the slots are Cairo wall-clock minutes, so a page that asked the server for the
+ * hour would put every slot on the wrong side of midnight for three hours a night.
+ */
+function cairoNow(now: Date): { weekday: number; minuteOfDay: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CAIRO_TZ,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(value("weekday"));
+  // Some engines answer "24" at midnight when hour12 is false.
+  const hour = Number(value("hour")) % 24;
+  const minute = Number(value("minute"));
+  return {
+    weekday: weekday < 0 ? 0 : weekday,
+    minuteOfDay: (Number.isFinite(hour) ? hour : 0) * 60 + (Number.isFinite(minute) ? minute : 0),
+  };
+}
+
+/**
+ * When a slot next runs, said as a day rather than as an offset.
+ *
+ * A slot at 06:30 seen at 18:30 is tomorrow's run, and nothing else on the card said so: the days label
+ * describes which weekdays a slot uses, not whether the next one is tonight or tomorrow. The weekday list is
+ * honoured, so a Friday-only slot is never called «غدًا» on a Wednesday.
+ */
+export function nextOccurrence(
+  minuteOfDay: number,
+  days: readonly number[],
+  now: Date,
+): { offset: number; labelAr: string } {
+  const { weekday, minuteOfDay: nowMinute } = cairoNow(now);
+  const allowed = days.length ? days : [0, 1, 2, 3, 4, 5, 6];
+  for (let offset = 0; offset <= 7; offset += 1) {
+    const day = (weekday + offset) % 7;
+    if (!allowed.includes(day)) continue;
+    // A time that has already passed today runs tomorrow, not in the past.
+    if (offset === 0 && minuteOfDay <= nowMinute) continue;
+    if (offset === 0) return { offset, labelAr: "اليوم" };
+    if (offset === 1) return { offset, labelAr: "غدًا" };
+    return { offset, labelAr: WEEKDAYS_AR[day] ?? `بعد ${offset} أيام` };
+  }
+  return { offset: 7, labelAr: "لا يوم قادم" };
+}
+
+function message(error: { message: string } | null): string {
+  return error?.message ?? "خطأ غير معروف";
+}
+
+/** How a switch reads: the value, when it last changed, and where the number comes from. */
+function switchFromSetting(
+  key: string,
+  labelAr: string,
+  row: { value: unknown } | undefined,
+  version: { created_at: string | null; reason: string | null } | undefined,
+): SwitchView {
+  const raw = row?.value;
+  const value = typeof raw === "boolean" || typeof raw === "number" ? raw : raw == null ? null : String(raw);
+  return {
+    key,
+    labelAr,
+    value: value as boolean | number | null,
+    lastChangeAr: version?.created_at
+      ? `${version.created_at}${version.reason ? ` — ${version.reason}` : ""}`
+      : "لا يوجد تغيير مسجّل",
+    sourceAr: `admin_settings.${key}`,
+  };
+}
+
+export async function loadControlCentre(now = new Date()): Promise<ControlCentre> {
+  const supabase = createAdminClient();
+
+  // Four reads, which is the ceiling a page view is allowed. The slots carry their own queue rows and their
+  // own skips through the foreign keys, so the per-slot detail costs nothing extra; the queue is read once
+  // for the counts and the p90.
+  const [settingsRead, versionsRead, slotsRead, queueRead] = await Promise.all([
+    supabase.from("admin_settings").select("key,value").in("key", [
+      "video_automation_enabled",
+      "video_automation_auto_publish",
+      "video_automation_daily_target",
+      "video_automation_lead_margin_minutes",
+      // The lead's other two terms and its stored fallback. The scheduler reads the same keys, so the
+      // screen and the tick cannot derive different leads from the same database.
+      "video_automation_batch_size",
+      "video_automation_repair_delay_minutes",
+      "video_automation_render_p90_seconds",
+    ])
+      // Seven keys, and the bound says so: a settings read that could return the table is how a page view
+      // starts costing more every time someone adds a setting.
+      .limit(12),
+    supabase
+      .from("admin_setting_versions")
+      .select("setting_key,created_at,reason")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("video_publish_slots")
+      .select("id,minute_of_day,days_of_week,platforms,enabled,video_generation_requests(status,video_url),video_branch_skips(branch,reason_ar,created_at)")
+      .order("minute_of_day", { ascending: true })
+      // A schedule is a handful of times, not a table that grows: the bound is the shape of the thing.
+      .limit(48),
+    supabase
+      .from("video_generation_requests")
+      .select("status,video_url,publish_slot_id,render_duration_ms")
+      // The counts and the p90 are read from the recent queue rather than the whole history: a page that
+      // scanned every request ever made would get slower every day and say the same thing.
+      .order("created_at", { ascending: false })
+      .limit(2000),
+  ]);
+
+  // ---- switches -------------------------------------------------------------------------------
+  let switches: Section<SwitchView[]>;
+  if (settingsRead.error) {
+    switches = { state: "unreadable", reasonAr: `تعذر قراءة مفاتيح التشغيل: ${message(settingsRead.error)}` };
+  } else {
+    const rows = (settingsRead.data ?? []) as Array<{ key: string; value: unknown }>;
+    const versions = versionsRead.error
+      ? []
+      : ((versionsRead.data ?? []) as Array<{ setting_key: string; created_at: string | null; reason: string | null }>);
+    const latest = (key: string) => versions.find((version) => version.setting_key === key);
+    const pick = (key: string) => rows.find((row) => row.key === key);
+    switches = {
+      state: "ok",
+      value: [
+        switchFromSetting("video_automation_enabled", "التشغيل الآلي", pick("video_automation_enabled"), latest("video_automation_enabled")),
+        switchFromSetting("video_automation_auto_publish", "النشر التلقائي", pick("video_automation_auto_publish"), latest("video_automation_auto_publish")),
+        switchFromSetting("video_automation_daily_target", "الهدف اليومي", pick("video_automation_daily_target"), latest("video_automation_daily_target")),
+        switchFromSetting(
+          "video_automation_lead_margin_minutes",
+          "هامش القرار (دقائق)",
+          pick("video_automation_lead_margin_minutes"),
+          latest("video_automation_lead_margin_minutes"),
+        ),
+      ],
+    };
+  }
+
+  // ---- derived lead ---------------------------------------------------------------------------
+  // The p90 comes from the queue's own render_duration_ms, because a lead built on a remembered number is a
+  // guess wearing a unit. With no measurements yet the lead says so instead of implying it measured.
+  // The derivation itself is shared with the scheduler: the screen prints the start time the tick acts on.
+  const queueRows = queueRead.error
+    ? []
+    : ((queueRead.data ?? []) as Array<{ render_duration_ms?: number | string | null }>);
+  const lead = deriveLeadFromSettingRows({
+    settings: (settingsRead.data ?? []) as Array<{ key: string; value: unknown }>,
+    renderDurationsMs: queueRows.map((row) => row.render_duration_ms),
+  });
+  const leadSourceAr = lead.measuredP90Seconds
+    ? `p90 من ${Math.min(queueRows.length, LEAD_MEASUREMENT_WINDOW)} قياسًا في الطابور`
+    : "لا قياسات في الطابور بعد، فالمستخدم التقدير المخزَّن ثم الحد الأدنى ٦٠ ثانية";
+
+  // ---- slots ----------------------------------------------------------------------------------
+  let slots: Section<SlotView[]>;
+  if (slotsRead.error) {
+    const missingTable = /does not exist|schema cache|not find the table/i.test(slotsRead.error.message);
+    slots = {
+      state: missingTable ? "empty" : "unreadable",
+      ...(missingTable
+        ? { noteAr: "جدول أوقات النشر غير مُطبَّق على قاعدة البيانات بعد، فلا توجد أوقات محفوظة تُعرض." }
+        : { reasonAr: `تعذر قراءة أوقات النشر: ${slotsRead.error.message}` }),
+    } as Section<SlotView[]>;
+  } else {
+    const slotRows = (slotsRead.data ?? []) as Array<{
+      id: string;
+      minute_of_day: number;
+      days_of_week: number[];
+      platforms: string[];
+      enabled: boolean;
+    }>;
+    if (!slotRows.length) {
+      // Two facts, both true: the table exists and holds nothing, and this page cannot add a row. The
+      // sentence used to say «أضف وقتًا ليبدأ الجدول بالعمل» while the panel only renders an editor for a
+      // slot that already exists, so it instructed an action the page does not offer.
+      slots = {
+        state: "empty",
+        noteAr:
+          "جدول أوقات النشر موجود على قاعدة البيانات وفارغ: لا وقت نشر محفوظ. هذه الصفحة تعدّل وقتًا محفوظًا فقط، ولا تضيف وقتًا جديدًا بعد.",
+      };
+    } else {
+      slots = {
+        state: "ok",
+        value: ((slotsRead.data ?? []) as Array<{
+          id: string;
+          minute_of_day: number;
+          days_of_week: number[];
+          platforms: string[];
+          enabled: boolean;
+          video_generation_requests?: Array<{ status: string | null; video_url: string | null }>;
+          video_branch_skips?: Array<{ branch: string; reason_ar: string; created_at: string }>;
+        }>).map((slot) => {
+          const rows: SlotRow[] = (slot.video_generation_requests ?? []).map((row) => ({
+            status: row.status,
+            videoUrl: row.video_url ?? null,
+          }));
+          // A skip belongs to the slot it was recorded against, and the embed returns only that slot's.
+          const skipRow = [...(slot.video_branch_skips ?? [])].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
+          const skip: SlotSkip | null = skipRow
+            ? { branch: skipRow.branch, reasonAr: skipRow.reason_ar, createdAt: skipRow.created_at }
+            : null;
+          const next = nextOccurrence(slot.minute_of_day, slot.days_of_week ?? [], now);
+          return {
+            id: slot.id,
+            minuteOfDay: slot.minute_of_day,
+            timeLabel: clockLabel(slot.minute_of_day),
+            daysLabel: daysLabel(slot.days_of_week ?? []),
+            enabled: slot.enabled,
+            platforms: slot.platforms ?? [],
+            generationStartLabel: clockLabel(generationStartForSlot(slot.minute_of_day, lead.minutes)),
+            state: slotState(rows, skip),
+            skip,
+            dayLabelAr: next.labelAr,
+            dayLineAr: (() => {
+              const weekdays = daysLabel(slot.days_of_week ?? []);
+              return weekdays === next.labelAr ? next.labelAr : `${next.labelAr} · ${weekdays}`;
+            })(),
+            dayOffset: next.offset,
+          };
+        })
+          // Ordered by the next run rather than by the clock alone: at 18:30 the 06:30 slot is tomorrow's,
+          // and a list that read 06:30, 13:00, 17:30, 21:30 would put tomorrow's first run above tonight's
+          // with no day on the cards to explain it. The read asks for minute_of_day ascending; this sort is
+          // what makes the order hold even when that ask does not survive a proxy, an embed or a test double.
+          .sort((a, b) => a.dayOffset - b.dayOffset || a.minuteOfDay - b.minuteOfDay),
+      };
+    }
+  }
+
+  // ---- lead, with the next slot it serves ------------------------------------------------------
+  // The list is already in the order things happen, so the nearest enabled slot is the first one.
+  const nextSlot = slots.state === "ok" ? slots.value.find((slot) => slot.enabled) : undefined;
+  const leadSection: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string> }> = {
+    state: "ok",
+    value: {
+      ...lead,
+      measuredAr: leadSourceAr,
+      equationsAr: Object.fromEntries(
+        lead.terms.map((term) => [
+          term.key,
+          // The equation printed beside each term is built from the same inputs the term was, so the
+          // arithmetic on the screen is the arithmetic the tick used.
+          termEquationAr(term, {
+            rendersPerSlot: lead.settings.batchSize,
+            renderP90Seconds: lead.usedP90Seconds,
+            repairDelayMinutes: lead.settings.repairDelayMinutes,
+            marginMinutes: lead.settings.marginMinutes,
+          }),
+        ]),
+      ),
+      nextSlotAr: nextSlot
+        ? `أقرب وقت: ${nextSlot.dayLabelAr} ${nextSlot.timeLabel} — يبدأ التوليد ${nextSlot.generationStartLabel}`
+        : "لا يوجد وقت نشر مفعّل، فلا موعد يشتق منه",
+    },
+  };
+
+  // ---- counts, each from its own table --------------------------------------------------------
+  const counts: Array<{ labelAr: string; value: number; sourceAr: string }> = [];
+  if (!queueRead.error) {
+    const statuses = ((queueRead.data ?? []) as Array<{ status: string | null }>).map((row) => String(row.status ?? ""));
+    const byStatus = (name: string) => statuses.filter((status) => status === name).length;
+    counts.push({ labelAr: "في الطابور", value: byStatus("pending") + byStatus("processing") + byStatus("retry_wait"), sourceAr: "video_generation_requests" });
+    counts.push({ labelAr: "فشل", value: byStatus("failed"), sourceAr: "video_generation_requests" });
+  }
+  // The skips count comes from the slots' own embed rather than a fifth read; a slot's skip is what the card
+  // shows anyway, and counting them here keeps the number tied to the same rows the screen is describing.
+  const skipCount = slots.state === "ok" ? slots.value.filter((slot) => slot.skip).length : 0;
+  if (slots.state === "ok") {
+    counts.push({ labelAr: "أوقات لها تخطٍّ مسجّل", value: skipCount, sourceAr: "video_branch_skips (ضمن أوقات النشر)" });
+  }
+
+  return {
+    switches,
+    slots,
+    lead: leadSection,
+    counts: counts.length
+      ? { state: "ok", value: counts }
+      : { state: "unreadable", reasonAr: "لم تُقرأ أي طاولة عدّ، فلا توجد أرقام تُعرض." },
+    // The scheduler's own switch is a repository variable, not a database row. Saying so is the honest
+    // thing: a screen that showed a green light for a variable it cannot read would be inventing one.
+    schedulerNoteAr:
+      "مفتاح المجدول (VIDEO_PUBLISH_SCHEDULER_ENABLED) متغيّر في المستودع ولا يُقرأ من هذه الصفحة. ما تراه أعلاه هو حال الطاولات، لا حال ذلك المتغيّر.",
+  };
+}
