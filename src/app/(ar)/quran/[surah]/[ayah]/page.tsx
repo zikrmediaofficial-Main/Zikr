@@ -5,7 +5,8 @@ import { notFound } from 'next/navigation';
 import { BookmarkButton } from '@/features/quran/components/bookmark-button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Container } from '@/components/ui/container';
-import { getAyahFromDb, getSurahMetaFromDb, getTafsirRecordFromDb } from '@/features/quran/services/quran-server';
+import { getAyahFromDb, getEnglishTafsirFromDb, getSurahMetaFromDb, getTafsirRecordFromDb } from '@/features/quran/services/quran-server';
+import { EnglishTafsir, englishTafsirIsPublishable } from '@/features/quran/components/tafsir-english';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft } from 'lucide-react';
 import { ShareButton } from '@/components/ui/share-button';
@@ -65,10 +66,11 @@ export default async function AyahPage({ params }: AyahPageProps) {
 
   if (surahId === null || surahId > 114 || ayahId === null) return notFound();
 
-  const [dbSurahMeta, dbAyah, dbTafsirRecord] = await Promise.all([
+  const [dbSurahMeta, dbAyah, dbTafsirRecord, englishTafsir] = await Promise.all([
     getSurahMetaFromDb(surahId, locale),
     getAyahFromDb(surahId, ayahId, locale),
-    getTafsirRecordFromDb(surahId, ayahId)
+    getTafsirRecordFromDb(surahId, ayahId),
+    isEnglish ? getEnglishTafsirFromDb(surahId, ayahId).catch(() => null) : Promise.resolve(null),
   ]);
 
   const surahMeta = dbSurahMeta;
@@ -140,9 +142,17 @@ export default async function AyahPage({ params }: AyahPageProps) {
         <h2 className="text-2xl font-bold text-brand-gold border-r-4 border-brand-gold pr-4">{t(isEnglish ? "en" : "ar", "quran.page.tafsir")}</h2>
         <Card>
           <CardContent className="p-8">
-            {tafsir ? (
+            {isEnglish ? (
+              englishTafsirIsPublishable(englishTafsir) ? (
+                <EnglishTafsir record={englishTafsir} />
+              ) : (
+                <p role="status" className="text-center text-muted-foreground italic">
+                  {t("en", "quran.page.no-english-tafsir-is-recorded-for-this-ver")}
+                </p>
+              )
+            ) : tafsir ? (
               <>
-                <p className="text-xl leading-relaxed text-right arabic-muted" dir={isEnglish ? "ltr" : "rtl"}>
+                <p className="text-xl leading-relaxed text-right arabic-muted" dir="rtl">
                   {tafsir}
                 </p>
                 <div className="mt-6 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted-foreground" dir="rtl">
@@ -156,7 +166,7 @@ export default async function AyahPage({ params }: AyahPageProps) {
                 </div>
               </>
             ) : (
-              <p role="status" className="text-center text-muted-foreground italic">{t(isEnglish ? "en" : "ar", "quran.page.no-english-tafsir-is-recorded-for-this-ver")}</p>
+              <p role="status" className="text-center text-muted-foreground italic">{t("ar", "quran.page.no-english-tafsir-is-recorded-for-this-ver")}</p>
             )}
           </CardContent>
         </Card>

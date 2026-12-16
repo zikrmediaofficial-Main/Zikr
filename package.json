@@ -93,6 +93,7 @@
     "translate:articles:en": "tsx scripts/translate-published-articles-en.ts",
     "sync:hadith:en": "tsx scripts/sync-hadith-english.ts",
     "sync:quran:en": "tsx scripts/sync-quran-english.ts",
+    "sync:quran-tafsir:en": "tsx scripts/sync-quran-tafsir-english.ts",
     "video:contract:check": "tsx scripts/tests/video-contract.test.ts",
     "schema:contract:check": "tsx scripts/tests/schema-contract.test.ts",
     "ci:architecture:check": "node scripts/verify-ci-architecture.mjs",
