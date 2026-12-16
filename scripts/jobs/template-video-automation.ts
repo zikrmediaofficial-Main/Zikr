@@ -5468,7 +5468,9 @@ export async function recoverPendingVideoSocialQueueEnqueues(
     if (!claimed?.id) continue;
     let leaseUpdatedAt = claimed.updated_at?.trim();
     if (!leaseUpdatedAt) throw new VideoSocialQueueLeaseLostError(request.id);
-    let leaseContent = claimed.content ?? claimContent;
+    // The claim's own shape does not carry the attempt counter, so the lease body is typed as what it
+    // is - the row's content record - rather than the narrower literal the claim happened to write.
+    let leaseContent: Record<string, unknown> = claimed.content ?? claimContent;
 
     const patchWithLease = async (patch: Record<string, unknown>) => {
       const leaseFilter = buildVideoSocialQueueRecoveryLeaseFilter(
