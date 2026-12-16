@@ -233,6 +233,32 @@ function isReadyForAutomatedKidsApproval(content: unknown): boolean {
     requiredChecks.every((key) => qaChecks?.[key] === true && review[key] === true);
 }
 
+/**
+ * What the render did about keeping its scene.
+ *
+ * Read off the request's own content, written by the worker at completion. Without it the queue shows
+ * a finished video and says nothing about the shelf, so "nothing was generated" and "the save failed"
+ * both read as an empty library.
+ */
+function readSceneCapture(content: unknown): { label: string; tone: string } | null {
+  if (!content || typeof content !== "object" || Array.isArray(content)) return null;
+  const record = (content as Record<string, unknown>).sceneCapture;
+  if (!record || typeof record !== "object" || Array.isArray(record)) return null;
+  const entry = record as Record<string, unknown>;
+  const outcome = typeof entry.outcome === "string" ? entry.outcome : "";
+  const reason = typeof entry.reason === "string" ? entry.reason : "";
+  const provider = typeof entry.provider === "string" ? entry.provider : "";
+  if (outcome === "stored") return { label: "المشهد محفوظ في المكتبة", tone: "text-emerald-300" };
+  if (outcome === "failed") return { label: "حفظ المشهد فشل" + (reason ? ": " + reason : ""), tone: "text-red-300" };
+  if (outcome === "skipped") {
+    return {
+      label: "لا مشهد محفوظ" + (provider ? " — " + provider : "") + (reason ? ": " + reason : ""),
+      tone: "text-brand-cream/45",
+    };
+  }
+  return null;
+}
+
 function isKidsVideoContent(content: unknown): boolean {
   return isKidsVideoContentMarker(content);
 }
@@ -968,6 +994,10 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                     <span>الفئة: {request.category}</span>
                     <span>{formatAdminDateTime(request.created_at, { locale: "ar-EG-u-nu-latn" })}</span>
                     {request.stale_processing && <span className="text-amber-300">متوقف: تجاوز مهلة العامل</span>}
+                    {(() => {
+                      const scene = readSceneCapture(request.content);
+                      return scene ? <span className={scene.tone}>{scene.label}</span> : null;
+                    })()}
                     {request.video_url && <a href={request.video_url} target="_blank" rel="noopener noreferrer" className="text-brand-gold hover:underline">فتح الفيديو</a>}
                     {/* The record page takes the video's id or the request's: this list only holds the second,
                         and a page nobody can reach from here is a page nobody reads. */}
