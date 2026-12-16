@@ -2096,8 +2096,17 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
  * (2026-12-02 owner instruction). The order is fixed so a batch always produces
  * Quran, Hadith, Dua, Adhkar, a verified story and a kids episode.
  */
-/** How many times the social handoff may fail before the row stops being retried. */
+/**
+ * How many times the social handoff may fail before the row stops being retried.
+ *
+ * A transient failure - a fetch that timed out, a provider that answered 5xx - deserves a few tries.
+ * A deterministic one does not: "spawn ffmpeg ENOENT" cannot become true on the same runner, and a
+ * render whose caption font was substituted will draw the same boxes every time. Those stop after
+ * one attempt, with the reason recorded once, instead of spending five attempts on a gate that
+ * cannot pass.
+ */
 const SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS = 5;
+const SOCIAL_QUEUE_ENQUEUE_DETERMINISTIC = /ENOENT|ENOTFOUND|not found|drew boxes|substitut/i;
 
 export const ALL_TYPE_VIDEO_MODES = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series"
   ? [0, 3, 0, 3] as const
@@ -5543,7 +5552,8 @@ export async function recoverPendingVideoSocialQueueEnqueues(
       // the recovery queries select, says once why it stopped, and goes quiet - recoverable by an
       // admin retry, not by a cron.
       const attempts = Number(leaseContent.socialQueueEnqueueAttempts ?? 0) + 1;
-      const gaveUp = attempts >= SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS;
+      const attemptLimit = SOCIAL_QUEUE_ENQUEUE_DETERMINISTIC.test(message) ? 1 : SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS;
+      const gaveUp = attempts >= attemptLimit;
       try {
         await patchWithLease({
           content: {
@@ -5553,7 +5563,7 @@ export async function recoverPendingVideoSocialQueueEnqueues(
             socialQueueEnqueueLastError: message.slice(0, 500),
           },
           error_message: gaveUp
-            ? `Social queue handoff gave up after ${attempts} attempts`
+            ? `Social queue handoff gave up after ${attempts} attempt${attempts === 1 ? "" : "s"}`
             : "Social queue enqueue pending",
           error_details: message.slice(0, 2000),
         });
@@ -5569,7 +5579,7 @@ export async function recoverPendingVideoSocialQueueEnqueues(
       if (gaveUp) {
         console.error(`[template-video] Social queue handoff stopped for ${request.id} after ${attempts} attempts; an admin retry is required:`, message);
       } else {
-        console.error(`[template-video] Social queue handoff remains pending for ${request.id} (attempt ${attempts}/${SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS}):`, message);
+        console.error(`[template-video] Social queue handoff remains pending for ${request.id} (attempt ${attempts}/${attemptLimit}):`, message);
       }
     }
   }
