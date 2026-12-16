@@ -1,0 +1,4 @@
+{
+  "$comment": "A failed post-deploy load check blocks deploys of any commit that contains it, because a rollback cannot undo a commit on main. A fixing commit clears it here with a reason, so the fix is deployable by construction and a silent skip is impossible. An entry without a reason clears nothing.",
+  "clears": []
+}

@@ -36,8 +36,11 @@ concurrency:
   # The queue is kept short by the freshness job below instead: a run whose head is no longer main's
   # tip skips its gate and its deploy, so a burst of merges becomes one real deploy and a set of
   # cheap no-ops rather than fourteen queued deploys of older and older commits.
-  group: deploy-cloudflare-${{ github.ref }}
-  cancel-in-progress: false
+  #
+  # The production mutation lock is on the deploy job, not here: only a job that writes to
+  # production takes it. postdeploy-load-check.yml takes the same group for its rollback job and
+  # nothing else, so a deploy and a rollback can never interleave while a read-only sweep runs
+  # unblocked. Do not rename the group and do not add a second one - the lock is the shared name.
 
 jobs:
   # A queued run whose head is no longer main's tip would deploy an older commit over newer work.
@@ -50,7 +53,42 @@ jobs:
     timeout-minutes: 3
     outputs:
       stale: ${{ steps.tip.outputs.stale }}
+      blocked: ${{ steps.known_bad.outputs.blocked }}
     steps:
+      # A post-deploy load check that failed and rolled both Workers back leaves its commit on main,
+      # and nothing reverts a commit. This refuses to deploy anything containing that commit until a
+      # later commit clears it in docs/release/load-check-clear.json with a reason, so a fix is
+      # deployable by construction and a silent skip is impossible.
+      - id: known_bad
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          bad=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow postdeploy-load-check.yml \
+                  --status failure --limit 1 --json headSha --jq '.[0].headSha // ""' 2>/dev/null || echo "")
+          if [ -z "$bad" ]; then
+            echo "No failed post-deploy load check on record."
+            echo "blocked=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cleared=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main >/dev/null 2>&1; echo "")
+          # The clearing record lives in the tree, so read it from the tip rather than trusting a variable.
+          tip=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          record=$(gh api "repos/${GITHUB_REPOSITORY}/contents/docs/release/load-check-clear.json?ref=${tip}" \
+                     --jq '.content' 2>/dev/null | base64 -d 2>/dev/null || echo '{"clears":[]}')
+          if echo "$record" | jq -e --arg sha "$bad" '.clears[]? | select(.sha == $sha and (.reason // "") != "")' >/dev/null 2>&1; then
+            echo "::notice::${bad:0:8} failed its load check and has been cleared in docs/release/load-check-clear.json. Deploying."
+            echo "blocked=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${bad}...${GITHUB_SHA}" --jq '.status' 2>/dev/null || echo "unknown")
+          if [ "$status" = "ahead" ] || [ "$status" = "identical" ]; then
+            echo "::error::Refusing to deploy ${GITHUB_SHA:0:8}: it contains ${bad:0:8}, whose post-deploy load check failed and rolled both Workers back. Revert it, fix it, or clear it in docs/release/load-check-clear.json with a reason."
+            echo "blocked=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "The newest failed load check (${bad:0:8}) is not an ancestor of ${GITHUB_SHA:0:8}."
+          echo "blocked=false" >> "$GITHUB_OUTPUT"
       - id: tip
         run: |
           set -euo pipefail
@@ -75,7 +113,7 @@ jobs:
   # The full Quality Gate still runs as its own workflow.
   gate:
     needs: freshness
-    if: needs.freshness.outputs.stale != 'true'
+    if: needs.freshness.outputs.stale != 'true' && needs.freshness.outputs.blocked != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -108,7 +146,12 @@ jobs:
 
   deploy:
     needs: [freshness, gate]
-    if: needs.freshness.outputs.stale != 'true'
+    if: needs.freshness.outputs.stale != 'true' && needs.freshness.outputs.blocked != 'true'
+    # The production mutation lock. postdeploy-load-check.yml's rollback job takes the same group,
+    # so the two can never write to production at once. A sweep is a read and does not take it.
+    concurrency:
+      group: zikr-production-mutation
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # No job-level env: a secret at this level reaches every step in the job, including the
@@ -1278,6 +1321,42 @@ jobs:
             console.log("no image URL goes through /_next/image");
           '
 
+      # The post-deploy check pins its target, and until 2026-12-13 nothing recorded one: a check
+      # for deploy A could finish after deploy B went live and roll back B. This writes the pair the
+      # deploy actually left serving, as an artifact on this run, which the check reads and the
+      # rollback path treats as the only target it is allowed to touch. A deploy that cannot say
+      # which versions it left is a deploy nothing can verify later, so this fails rather than
+      # warns - the site is already live either way, and the failure is the record of that.
+      - name: Record the Worker versions this deploy left serving
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/deploy-versions
+          read_version() {
+            name="$1"
+            npx wrangler deployments status --name "$name" --json 2>/dev/null \
+              | jq -r 'if type=="array" then (.[0].versions[0].version_id // .[0].version_id) else (.versions[0].version_id // .version_id) end // empty'
+          }
+          public_version=$(read_version zikr)
+          admin_version=$(read_version zikr-admin)
+          if [ -z "$public_version" ] || [ -z "$admin_version" ]; then
+            echo "::error::Could not read the Worker version ids this deploy left (public='${public_version}' admin='${admin_version}'). The post-deploy check cannot pin its target without them."
+            exit 1
+          fi
+          jq -n --arg sha "$GITHUB_SHA" --arg pub "$public_version" --arg adm "$admin_version" \
+                --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{sha: $sha, publicVersionId: $pub, adminVersionId: $adm, recordedAt: $at}' \
+            > /tmp/deploy-versions/deploy-versions.json
+          cat /tmp/deploy-versions/deploy-versions.json
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: deploy-versions
+          path: /tmp/deploy-versions/deploy-versions.json
+          retention-days: 30
       - name: Post-deploy load check
         if: success()
         env:
