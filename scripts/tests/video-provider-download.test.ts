@@ -5,49 +5,11 @@ import {
   MAX_PROVIDER_VIDEO_BYTES,
   readBoundedMediaResponse,
 } from "../../src/features/videos/providers/media-response";
-import { resolveFreeVideoProviderDownloadUrl } from "../../src/features/videos/providers/free-api-provider";
 
-const endpoint = "https://api.video.example/generate";
-
+// The free_api provider was removed on 2026-12-16: it needed an endpoint this deployment
+// never had and had produced nothing. Its URL allowlist went with it, so the checks below
+// cover what remains - the shared bounded download boundary.
 assert.equal(MAX_PROVIDER_VIDEO_BYTES, 50 * 1024 * 1024);
-assert.equal(
-  resolveFreeVideoProviderDownloadUrl("https://api.video.example/files/clip.mp4", endpoint),
-  "https://api.video.example/files/clip.mp4",
-  "the configured provider origin is trusted by default",
-);
-assert.equal(
-  resolveFreeVideoProviderDownloadUrl(
-    "https://cdn.video.example/files/clip.mp4?signature=abc",
-    endpoint,
-    "cdn.video.example",
-  ),
-  "https://cdn.video.example/files/clip.mp4?signature=abc",
-  "an explicitly configured CDN host may serve signed media URLs",
-);
-for (const url of [
-  "http://api.video.example/files/clip.mp4",
-  "https://attacker.example/files/clip.mp4",
-  "https://user:secret@api.video.example/files/clip.mp4",
-  "https://api.video.example:8443/files/clip.mp4",
-  "https://api.video.example/files/clip.mp4#fragment",
-  "https://localhost/files/clip.mp4",
-]) {
-  assert.equal(
-    resolveFreeVideoProviderDownloadUrl(url, endpoint),
-    null,
-    `untrusted provider media URL must be rejected: ${url}`,
-  );
-}
-assert.equal(
-  resolveFreeVideoProviderDownloadUrl("https://media.internal.local/files/clip.mp4", "https://media.internal.local/generate"),
-  "https://media.internal.local/files/clip.mp4",
-  "the explicitly configured provider origin remains usable for private deployments",
-);
-assert.equal(
-  resolveFreeVideoProviderDownloadUrl("https://cdn.video.example/clip.mp4", "http://api.video.example/generate", "cdn.video.example"),
-  null,
-  "the provider endpoint itself must be HTTPS",
-);
 
 const exactResponse = new Response(new Uint8Array([1, 2, 3, 4]), {
   headers: { "content-length": "4" },
@@ -98,19 +60,11 @@ await assert.rejects(
 );
 
 const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
-const comfy = readFileSync("src/features/videos/providers/comfyui-provider.ts", "utf8");
-const freeApi = readFileSync("src/features/videos/providers/free-api-provider.ts", "utf8");
 const videoFactoryVerifier = readFileSync("scripts/verify-video-factory.mjs", "utf8");
 assert.match(videoFactoryVerifier, /if \(!template\.includes\("readBoundedMediaResponse"\)/);
 const hfWorker = readFileSync("scripts/jobs/hf-space-video.py", "utf8");
-assert.match(worker, /resolveFreeVideoProviderDownloadUrl/);
 assert.match(worker, /readBoundedMediaResponse/);
 assert.match(worker, /redirect: "error"/);
-assert.match(comfy, /readBoundedMediaResponse/);
-assert.match(comfy, /readBoundedMediaResponse\(queued, 64 \* 1024\)/);
-assert.match(comfy, /readBoundedMediaResponse\(history, 2 \* 1024 \* 1024\)/);
-assert.match(comfy, /redirect: "error"/);
-assert.match(freeApi, /FREE_VIDEO_PROVIDER_ALLOWED_HOSTS/);
 assert.match(hfWorker, /MAX_VIDEO_BYTES = 50 \* 1024 \* 1024/);
 assert.match(hfWorker, /def build_wan_predict_arguments/);
 assert.match(hfWorker, /def build_wan_extended_predict_arguments/);

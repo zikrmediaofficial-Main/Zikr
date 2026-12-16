@@ -7,8 +7,6 @@ const val = (key: string) => wf.match(new RegExp("^\\s+" + key + ': "?([^"\\n]+)
 assert.equal(val("VIDEO_AI_ENABLED"), String(f.aiEnabled));
 assert.equal(val("HF_WAN_VIDEO_ENABLED"), String(f.hfWanEnabled));
 assert.equal(val("CLIP_LIBRARY_ENABLED"), String(f.clipLibraryEnabled));
-assert.equal(val("FREE_VIDEO_PROVIDER_ENABLED"), String(f.freeVideoProviderEnabled));
-assert.equal(val("COMFYUI_ENABLED"), String(f.comfyUiEnabled));
 assert.equal(val("VIDEO_AUTOMATION_DRY_RUN"), String(f.dryRun));
 assert.equal(val("VIDEO_DAILY_LIMIT"), String(f.dailyLimit));
 assert.equal(val("VIDEO_PROVIDER_ORDER"), f.order.join(","));

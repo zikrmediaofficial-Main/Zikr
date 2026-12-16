@@ -1,7 +1,5 @@
 import { ClipLibraryVideoProvider } from "./clip-library-provider";
 import type { ClipLibraryStore } from "./clip-library";
-import { ComfyUIVideoProvider } from "./comfyui-provider";
-import { FreeApiVideoProvider } from "./free-api-provider";
 import { HuggingFaceSpaceVideoProvider } from "./hf-space-provider";
 import {
   getVideoEngineConfig,
@@ -21,8 +19,6 @@ import { TemplateVideoProvider } from "./template-provider";
  * kept accepting them.
  */
 export const SCENE_PROVIDER_FACTORIES: Record<string, (env: NodeJS.ProcessEnv) => VideoProvider> = {
-  comfyui: env => new ComfyUIVideoProvider(env.COMFYUI_BASE_URL),
-  free_api: () => new FreeApiVideoProvider(),
 };
 
 /** Names of the providers the router can actually route to and that produce their own scene. */
@@ -67,8 +63,6 @@ export function createVideoProviderRouter(
         // Unknown/custom endpoints may have separate billing, so they require explicit opt-in.
         const isCustomFreeSpace = config.customSpaces.some((entry) => entry.name === name);
         if (config.freeOnly && !["template", "clip_library"].includes(name) && !isCustomFreeSpace) continue;
-        if (name === "comfyui" && !config.comfyUiEnabled) continue;
-        if (name === "free_api" && !config.freeApiEnabled) continue;
         if (name === "clip_library" && !config.clipLibraryEnabled) continue;
         // The clip library serves finished manual clips and calls no AI service, so the AI switch does not gate it.
         if (!config.aiEnabled && name !== "template" && name !== "clip_library") continue;

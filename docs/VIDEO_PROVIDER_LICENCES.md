@@ -38,3 +38,14 @@ even a working token bought two clips a day. A provider that reserves quota and 
 waste, which is why the flags were off in the first place. Any provider wired from here on carries
 a budget pre-flight in the path before the call: a call is refused when the day's GPU time is
 spent, not accepted and then failed.
+
+## Removed, 2026-12-16
+
+- **comfyui** — needed a GPU host and a workflow JSON this deployment has neither of, and had
+  produced nothing. Its adapter, its flags and its secret-registry entries are gone.
+- **free_api** — needed an endpoint it was never given, and had produced nothing. Its adapter,
+  its allowlist and its flags are gone.
+- **hf_ltx_fast** — see above: licence never read.
+
+What remains that can produce a clip: `template` (FFmpeg) and `clip_library`. `hf_wan` is
+licensed and proved but not yet wired into the router.

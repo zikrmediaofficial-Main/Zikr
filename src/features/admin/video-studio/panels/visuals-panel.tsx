@@ -10,8 +10,6 @@ import { WORKER_VIDEO_FLAGS } from "@/features/videos/providers/worker-flags";
 import { ProviderHealthSection } from "@/features/videos/components/provider-health-section";
 
 const PROVIDER_LABELS: Partial<Record<VideoProviderName, string>> = {
-  comfyui: "ComfyUI",
-  free_api: "Free API",
   template: "FFmpeg Template",
   clip_library: "مكتبة المقاطع المعتمدة",
   hf_custom_1: "Hugging Face · Custom Space 1",
@@ -41,8 +39,6 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
   // never do.
   const workerEnabled: Record<string, boolean> = {
     clip_library: WORKER_VIDEO_FLAGS.clipLibraryEnabled,
-    comfyui: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.comfyUiEnabled,
-    free_api: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.freeVideoProviderEnabled,
     template: true,
   };
   // A provider that cannot run is not listed. ComfyUI needs a GPU host this
@@ -93,7 +89,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
         <p className="mt-1 text-xs leading-6 text-brand-cream/50">المشغّل الذي يولّد الفيديوهات يعمل على GitHub Actions وله إعداداته الخاصة، وقد تختلف عن بيئة الموقع أعلاه.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
           <p>توليد AI: <b className={WORKER_VIDEO_FLAGS.aiEnabled ? "text-emerald-300" : "text-amber-200"}>{WORKER_VIDEO_FLAGS.aiEnabled ? "مفعّل" : "متوقف"}</b></p>
-          <p>المجاني فقط: <b className="text-brand-cream">{WORKER_VIDEO_FLAGS.freeVideoProviderEnabled ? "يوجد مزود خارجي" : "مفروض"}</b></p>
+          <p>المجاني فقط: <b className="text-brand-cream">"مفروض"</b></p>
         </div>
         {/* The worker's own order still names hf_wan, which the router cannot reach; the panel
             shows what the router will actually try, so the line and the cards agree. */}
