@@ -1,4 +1,5 @@
 import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
+import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
 import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
@@ -24,8 +25,11 @@ import { containsKidsPersonalDataSolicitation } from "../../src/features/social/
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
-import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
-import { assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
+import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
+import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
+import { assertNotEditorialAdhkarSource, dropEditorialAdhkarSources } from "../../src/features/videos/services/adhkar-source-eligibility";
+import { adhkarCardCaption, assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
 import { buildKidsSeriesEpisode, validateCanonicalKidsEpisodeSnapshot, validateGeneratedKidsEpisode } from "../../src/features/videos/data/kids-story-factory";
 import { buildKidsVideoProductionManifest, validateKidsVideoProductionManifest, buildKidsCharacterSceneSvg, type KidsVideoProductionManifest } from "../../src/features/videos/services/kids-video-production";
@@ -40,7 +44,7 @@ import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArab
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
-import { buildGeneratedSceneRecord, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
+import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
@@ -60,6 +64,7 @@ import { validateHadyEpisodeForProduction, type HadyEpisode } from "../../src/fe
 import {
   buildContentPublishQueueRecoveryFilter,
   buildProcessingVideoRequestLeaseFilter,
+  assertMasterWriteCarriesContent,
   buildUnpublishedVideoCatalogUpdateFilter,
   buildStaleVideoRequestRecoveryFilter,
   buildVideoRequestClaimFilter,
@@ -103,7 +108,12 @@ import { resolveFreeVideoProviderDownloadUrl } from "../../src/features/videos/p
 import { assertCloudinaryVideoUrl } from "../../src/features/videos/services/video-media-url";
 import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVideoCaptionTrack, VIDEO_AUDIO_POLICY_VERSION } from "../../src/features/videos/services/video-audio-policy";
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
+import { pickUnusedReminder } from "../../src/features/videos/services/reminder-pool";
+import { checkNarrationText } from "../../src/features/videos/services/narration-source";
+import { resolveCuratedNarration, type ResolveReaders } from "../../src/features/videos/services/curated-source-resolution";
 import { assertQueueMasterMatches, queueMasterMismatch } from "../../src/features/videos/services/video-publish-approval";
+import { planNextStoryEpisode, type PublishedState, type StoryVerse } from "../../src/features/videos/services/story-series";
+import type { VideoSourceCategory } from "../../src/features/videos/services/video-sources";
 import {
   createQaSnapshot,
   isVideoMediaFactsValid,
@@ -123,7 +133,7 @@ import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/f
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
 import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
-import { resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
+import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
 import { isoWeekKey, resolveNextScheduledLaylEpisode } from "../../src/features/videos/services/layl-program-schedule";
@@ -222,6 +232,224 @@ function getAiAttemptsPerRunLimit() {
 }
 let aiAttemptsUsed = 0;
 
+/**
+ * The publish slot this run is preparing, when the scheduler dispatched it for one.
+ *
+ * A dispatch carries the slot id so the queue row can say which publish time it was made for; without
+ * it the control centre could only guess a slot's state from timestamps. A run started by anything else
+ * (a manual dispatch, the backstop cron) has no slot, and an empty value is left off the body rather
+ * than written as null, so the column keeps meaning "made for a slot".
+ */
+const PUBLISH_SLOT_ID = (process.env.PUBLISH_SLOT_ID ?? "").trim();
+const PUBLISH_SLOT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Which reminder texts have already become a video.
+ *
+ * Read rather than remembered: the pool is small, the rows are the record, and a cache would drift the
+ * first time someone deleted or re-ran one. Returns an empty set on a read failure so a transient error
+ * costs a possible duplicate attempt (which the content hash still refuses) instead of stopping the run.
+ */
+async function usedReminderTexts(): Promise<Set<string>> {
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ text?: string | null }>>(
+      "/rest/v1/video_generation_requests?select=content->>textAr&content->>type=eq.general_reminder&limit=500",
+      { method: "GET" },
+    );
+    return new Set((rows ?? []).map((row) => row.text).filter((text): text is string => typeof text === "string" && text.length > 0));
+  } catch (error) {
+    console.warn("[template-video] Could not read used reminder texts; falling back to the rotation offset:", error instanceof Error ? error.message : error);
+    return new Set();
+  }
+}
+
+/**
+ * The corpus readers the curated resolver needs. Each reads one row by reference, so a curated entry can
+ * be narrated from the corpus instead of from a copy of the text that drifts.
+ */
+const curatedReaders: ResolveReaders = {
+  // The bundled adhkar corpus, read the same way the card text is: by category and a distinctive
+  // phrase. It throws when the phrase is gone, and a throw here is a refusal with a reason, not a
+  // crash - the caller names the entry and moves on.
+  corpus: async (category, includes) => {
+    try {
+      const item = resolveAdhkarCorpusItem({ category: category as never, includes });
+      return {
+        text: item.text,
+        sourceLabel: item.source ?? null,
+        sourceUrl: item.sourceUrl ?? null,
+        rowId: `${category}:${includes}`,
+      };
+    } catch {
+      return null;
+    }
+  },
+  hadith: async (id) => {
+    const rows = await supabaseServerAdminRequest<Array<{ text_ar: string | null; ref: string | null; grade_ar: string | null }>>(
+      `/rest/v1/hadiths?id=eq.${encodeURIComponent(id)}&select=text_ar,ref,grade_ar&limit=1`,
+      { method: "GET" },
+    );
+    const row = rows?.[0];
+    return row && typeof row.text_ar === "string" ? { text: row.text_ar, ref: row.ref, grade: row.grade_ar } : null;
+  },
+  quran: async (surah, ayah) => {
+    const rows = await supabaseServerAdminRequest<Array<{ text_ar: string | null }>>(
+      `/rest/v1/quran_ayahs?surah_id=eq.${surah}&ayah_number=eq.${ayah}&select=text_ar&limit=1`,
+      { method: "GET" },
+    );
+    const row = rows?.[0];
+    return row && typeof row.text_ar === "string" ? { text: row.text_ar } : null;
+  },
+  quranRange: async (surah, fromAyah, toAyah) => {
+    const rows = await supabaseServerAdminRequest<Array<{ ayah_number: number | null; text_ar: string | null }>>(
+      `/rest/v1/quran_ayahs?surah_id=eq.${surah}&ayah_number=gte.${fromAyah}&ayah_number=lte.${toAyah}&select=ayah_number,text_ar&order=ayah_number.asc`,
+      { method: "GET" },
+    );
+    if (!Array.isArray(rows)) return null;
+    const texts = rows
+      .filter((row) => typeof row.text_ar === "string" && row.text_ar.trim().length > 0)
+      .map((row) => (row.text_ar as string).trim());
+    if (!texts.length) return null;
+    return { text: texts.join(" "), ayahCount: texts.length };
+  },
+  dua: async (id) => {
+    const rows = await supabaseServerAdminRequest<Array<{ text_ar: string | null; source_ar: string | null; slug: string | null }>>(
+      `/rest/v1/duas?id=eq.${encodeURIComponent(id)}&select=text_ar,source_ar,slug&limit=1`,
+      { method: "GET" },
+    );
+    const row = rows?.[0];
+    if (!row || typeof row.text_ar !== "string") return null;
+    return {
+      text: row.text_ar,
+      sourceUrl: row.slug ? `${siteUrl()}/dua/${row.slug}` : null,
+      sourceLabel: row.source_ar,
+    };
+  },
+};
+
+/**
+ * Turn curated entries into narratable sources by resolving each one against the corpus.
+ *
+ * An entry that cannot resolve is dropped and named in the log. That is deliberate: narrating a brief is
+ * worse than a quiet slot, and a silent drop is worse than both because nobody can fix what nobody sees.
+ */
+async function narratableCuratedSources(category: VideoSourceCategory | "other") {
+  const entries = listCuratedVideoSources(category);
+  const usable: Array<{ id: string; title: string; text: string; sourceUrl: string; sourceLabel: string; grade?: string | null; sourceId?: string; additionalSources?: Array<{ label: string; url: string }> }> = [];
+  const refused: Array<{ id: string; reasonAr: string }> = [];
+  for (const entry of entries) {
+    const resolved = await resolveCuratedNarration({ id: entry.id, sourceRef: entry.sourceRef, sourceUrl: entry.sourceUrl, corpus: entry.corpus }, curatedReaders);
+    if (!resolved.ok) {
+      // The third accepted form, and the one #705/#706 use: an entry that carries the dhikr itself
+      // needs no reference. The render-time guard is what decides - it refuses a production brief by
+      // name - so an inline text it accepts is the card text, and an entry with no text at all is
+      // still refused with the resolver's reason.
+      const inline = typeof entry.text === "string" ? entry.text.trim() : "";
+      if (inline) {
+        try {
+          assertAdhkarCardText(inline, `curated:${entry.id}`);
+        } catch (error) {
+          refused.push({ id: entry.id, reasonAr: error instanceof Error ? error.message : String(error) });
+          continue;
+        }
+        usable.push({
+          id: entry.id,
+          title: entry.title,
+          text: inline,
+          sourceUrl: entry.sourceUrl ?? "",
+          sourceLabel: entry.sourceLabel ?? "",
+          additionalSources: entry.additionalSources,
+        });
+        continue;
+      }
+      refused.push({ id: entry.id, reasonAr: resolved.reasonAr });
+      continue;
+    }
+    usable.push({
+      id: entry.id,
+      title: entry.title,
+      text: resolved.narration.text,
+      sourceUrl: resolved.narration.sourceUrl,
+      sourceLabel: resolved.narration.sourceLabel,
+      grade: resolved.narration.grade ?? undefined,
+      sourceId: resolved.narration.sourceRowId,
+      additionalSources: entry.additionalSources,
+    });
+  }
+  if (refused.length) {
+    console.warn(
+      `[template-video] ${refused.length} curated ${category} entr(ies) have no usable corpus reference and were refused: ` +
+        refused.map((item) => `${item.id} (${item.reasonAr})`).join(" | "),
+    );
+  }
+  return { usable, refused };
+}
+
+/**
+ * Which episodes of this story actually published, read from the published rows themselves.
+ *
+ * A failed read throws rather than returning "nothing published": an empty answer and an unreadable one
+ * look the same as a list, and the first episode must start at the span's first verse while a series
+ * halfway through must not restart. Rows that carry no span are a refusal for the same reason - the record
+ * says something published but not what it covered.
+ */
+async function publishedStoryEpisodes(curatedSourceId: string): Promise<PublishedState> {
+  const rows = await supabaseServerAdminRequest<Array<{ metadata: Record<string, unknown> | null }>>(
+    `/rest/v1/videos?select=metadata&published=eq.true&metadata->>curatedSourceId=eq.${encodeURIComponent(curatedSourceId)}&limit=500`,
+    { method: "GET" },
+  );
+  const episodes = (rows ?? [])
+    .map((row) => ({
+      fromAyah: Number(row.metadata?.seriesSpanFrom),
+      toAyah: Number(row.metadata?.seriesSpanTo),
+      episode: Number.isInteger(Number(row.metadata?.seriesEpisode)) ? Number(row.metadata?.seriesEpisode) : null,
+    }))
+    .filter((episode) => Number.isInteger(episode.fromAyah) && Number.isInteger(episode.toAyah));
+  if ((rows ?? []).length > 0 && episodes.length === 0) {
+    throw new Error(
+      `${rows.length} published video(s) for ${curatedSourceId} record no verse span, so the series cursor cannot be derived from them.`,
+    );
+  }
+  return { state: "published", episodes };
+}
+
+/** The verses of a span, in mushaf order, for planning one episode. */
+async function quranVersesFor(surah: number, fromAyah: number, toAyah: number): Promise<StoryVerse[]> {
+  const rows = await supabaseServerAdminRequest<Array<{ ayah_number: number | null; text_ar: string | null }>>(
+    `/rest/v1/quran_ayahs?surah_id=eq.${surah}&ayah_number=gte.${fromAyah}&ayah_number=lte.${toAyah}&select=ayah_number,text_ar&order=ayah_number.asc`,
+    { method: "GET" },
+  );
+  return (rows ?? [])
+    .filter((row) => Number.isInteger(row.ayah_number) && typeof row.text_ar === "string" && row.text_ar.trim().length > 0)
+    .map((row) => ({ ayah: Number(row.ayah_number), text: String(row.text_ar) }));
+}
+
+/**
+ * Write why a branch skipped a slot. Quiet on any screen the owner reads, loud in the record: a branch
+ * that skips for a week should be a query, not a mystery discovered by noticing nothing was made.
+ */
+async function recordBranchSkip(input: { branch: string; automationKey: string; reasonAr: string; refusedIds: string[] }): Promise<void> {
+  try {
+    await supabaseServerAdminRequest("/rest/v1/video_branch_skips", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({
+        branch: input.branch,
+        automation_key: input.automationKey,
+        reason_ar: input.reasonAr,
+        refused_ids: input.refusedIds,
+        ...(PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? { publish_slot_id: PUBLISH_SLOT_ID } : {}),
+      }),
+    });
+  } catch (error) {
+    console.warn("[template-video] Could not record the skipped branch:", error instanceof Error ? error.message : error);
+  }
+}
+
+function publishSlotStamp(): { publish_slot_id?: string } {
+  return PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? { publish_slot_id: PUBLISH_SLOT_ID } : {};
+}
+
 function videoRetryDelayMinutes(attempt: number, requestId: string) {
   const seed = [...requestId].reduce((sum, character) => sum + character.charCodeAt(0), 0);
   return Math.min(240, 2 ** Math.min(Math.max(0, attempt - 1), 7) * 5 + (seed % 7));
@@ -304,9 +532,26 @@ async function captureGeneratedScene(input: {
         rights_reviewed_at: new Date().toISOString(),
       }),
     });
+    input.request.content = {
+      ...(input.request.content ?? {}),
+      sceneCapture: {
+        outcome: "stored",
+        topic: record.topic,
+        mood: record.mood,
+        public_id: uploaded.publicId,
+        at: new Date().toISOString(),
+      },
+    };
     console.log("[video-worker] Scene captured: " + record.topic + "/" + record.mood + " (" + record.duration_seconds + "s)");
   } catch (error) {
-    console.warn("[video-worker] Scene capture failed and was ignored: " + (error instanceof Error ? error.message : String(error)));
+    // Still not fatal - a render that succeeded must not be failed by the shelf - but no longer silent:
+    // the reason lands on the request row, where the queue shows it instead of only the job log.
+    const reason = error instanceof Error ? error.message : String(error);
+    input.request.content = {
+      ...(input.request.content ?? {}),
+      sceneCapture: { outcome: "failed", reason: reason.slice(0, 300), at: new Date().toISOString() },
+    };
+    console.warn("[video-worker] Scene capture failed: " + reason);
   }
 }
 
@@ -445,9 +690,16 @@ type QuranRow = {
 
 type HadithRow = {
   id: string;
+  book_id?: string | null;
   hadith_number: string | null;
   text_ar: string;
   grade_ar: string | null;
+  /**
+   * A human label ("صحيح مسلم — hadith-api (عن sunnah.com)") in every one of the 36,370 published rows,
+   * never a path. It is safe to show and unsafe to build a URL from: https://sunnah.com/<ref> resolves to
+   * nothing, and on a site whose promise is that the hadith are sourced, a citation that does not resolve
+   * is worse than no citation. Build links from book_id and hadith_number instead.
+   */
   ref: string | null;
 };
 
@@ -1369,7 +1621,7 @@ function isBundledQuranAudio(content: Record<string, unknown>): boolean {
 
 async function getHadithRow(index: number): Promise<HadithRow> {
   const rows = await supabaseServerAdminRequest<HadithRow[]>(
-    "/rest/v1/hadiths?select=id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&order=created_at.asc&limit=500",
+    "/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&order=created_at.asc&limit=500",
   );
   const eligible = (rows ?? []).filter((row) => row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim());
   if (!eligible.length) throw new Error("No short published hadith with a recorded grade is available.");
@@ -1399,7 +1651,7 @@ async function getFridayHadithRow(fallbackIndex: number): Promise<HadithRow> {
   // so scanning only the oldest rows never reached them and the whole run failed.
   const fridayFilter = encodeURIComponent("(text_ar.ilike.*الجمعة*,text_ar.ilike.*جمعة*)");
   const rows = await supabaseServerAdminRequest<HadithRow[]>(
-    `/rest/v1/hadiths?select=id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
+    `/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
   );
   const eligible = (rows ?? []).filter((row) =>
     row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim() &&
@@ -1587,6 +1839,7 @@ async function seedWeeklyLaylEpisodeRequest(now: Date): Promise<number> {
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({
         ...payload,
+        ...publishSlotStamp(),
         content_hash: contentHash,
         source_hash: sourceHashValue,
         provider: "template",
@@ -1709,6 +1962,7 @@ async function seedWeeklyHadyEpisodeRequest(now: Date): Promise<number> {
         description: episode.descriptionAr,
         category: "other",
         content: { ...content, contentHash, sourceHash: sourceHashValue, templateVersion: VIDEO_TEMPLATE_VERSION },
+        ...publishSlotStamp(),
         duration: 120,
         status: "pending",
         automation_key: automationKey,
@@ -1812,6 +2066,7 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
           ...payload,
+          ...publishSlotStamp(),
           content_hash: contentHash,
           source_hash: sourceHashValue,
           provider: "template",
@@ -1879,6 +2134,9 @@ export async function seedAutomatedVideoRequests(
   const day = resolveSeriesDayIndex(now, quotaWindow.dayIndex);
   const fridayProgramEnabled = seriesProgramEnabled && isCairoFriday(now);
   let created = seriesProgramEnabled ? 0 : await seedWeeklyLaylEpisodeRequest(now);
+  // Rows refused because the text is a note about the video rather than content for it. Counted and
+  // printed so a silent pool of briefs shows up as a number instead of as nothing being made.
+  let refusedAsBrief = 0;
   if (!seriesProgramEnabled) created += await seedWeeklyHadyEpisodeRequest(now);
 
   // Daily quota keys and inventory are scoped to the resolved Cairo local day so UTC
@@ -2015,7 +2273,10 @@ export async function seedAutomatedVideoRequests(
       key = fridayProgramEnabled ? `friday-hadith:${cairoDateKeyFor(now)}` : `hadith:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
       const row = fridayProgramEnabled ? await getFridayHadithRow(day * 16 + slot) : await getHadithRow(day * 16 + slot);
-      const sourceUrl = row.ref ? `https://sunnah.com/${encodeURIComponent(row.ref)}` : "https://sunnah.com";
+      // Every published hadith row carries a human label in `ref`, not a path, so a sunnah.com URL built
+      // from it resolves to nothing. The site's own book page always resolves, and the number stays in the
+      // label so the reader can find the hadith there.
+      const sourceUrl = row.book_id ? `${siteUrl()}/hadith/${row.book_id}` : `${siteUrl()}/hadith`;
       payload = {
         title: fridayProgramEnabled ? "حديث الجمعة — فضل يوم الجمعة" : `حديث اليوم — رقم ${row.hadith_number || "مرجعي"}`,
         description: fridayProgramEnabled ? "حديث موثق مرتبط بيوم الجمعة مع درجته ومرجعه." : "فيديو آلي لحديث منشور في مكتبة ذِكر مع نص الحديث ودرجته ومرجع البحث.",
@@ -2077,14 +2338,45 @@ export async function seedAutomatedVideoRequests(
       key = seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
       const sources = await listVideoSources("adhkar");
-      // Resolve first, then pick: a corpus-backed entry takes its text and its time of day from
-      // the corpus, so the slot filter runs on what will actually be drawn.
-      const pool = (sources.length ? sources : listCuratedVideoSources("adhkar")).map((entry) => resolveAdhkarEntry(entry));
-      if (!pool.length) throw new Error("No verified adhkar sources are available.");
-      const row = pool[pickAdhkarSlotIndex(pool, day, slot, adhkarType)];
-      // The card draws row.text. If that is a sentence about the video rather than the dhikr,
-      // fail here, where the request is still a row and nothing has been drawn.
-      assertAdhkarCardText(String(row.text ?? ""), key);
+      // Both mechanisms are kept here on purpose, and neither is folded into the other.
+      //
+      // #705/#706: a corpus-backed entry is resolved to the dhikr itself, the editorial topics are
+      // refused by name before anything is drawn, and the card text is asserted at the last moment
+      // before it becomes a payload.
+      // #542: the text comes from a reference, and a pool with nothing narratable in it is a
+      // recorded branch skip rather than an exception, so one empty branch cannot stop the run.
+      //
+      // The order is resolve -> refuse editorial -> pick -> assert, and the empty-pool case is the
+      // skip. An entry reaches this point only if it resolved through a reference (sourceRef) or a
+      // corpus pointer, which is what narratableCuratedSources now accepts.
+      const curated = sources.length ? null : await narratableCuratedSources("adhkar");
+      const pool: Array<{
+        id?: unknown;
+        text?: unknown;
+        title?: string;
+        sourceUrl?: string;
+        sourceLabel?: string;
+        grade?: string | null;
+        additionalSources?: Array<{ label: string; url: string }>;
+      }> = sources.length
+        ? dropEditorialAdhkarSources(sources.map((entry) => resolveAdhkarEntry(entry)), ADHKAR_EDITORIAL_BRIEFS, key)
+        : dropEditorialAdhkarSources(curated!.usable, ADHKAR_EDITORIAL_BRIEFS, key);
+      if (!pool.length) {
+        await recordBranchSkip({
+          branch: "adhkar",
+          automationKey: key,
+          reasonAr: curated && curated.refused.length
+            ? "لا يوجد محتوى صالح لهذه الفتحة: كل مصادر الأذكار المتاحة بلا مرجع في المكتبة."
+            : "لا يوجد محتوى صالح لهذه الفتحة: مكتبة المصادر فارغة لهذا الفرع.",
+          refusedIds: curated ? curated.refused.map((item) => item.id) : [],
+        });
+        console.warn(`[template-video] No narratable adhkar sources for ${key}; skipping this slot rather than narrating a note.`);
+        continue;
+      }
+      const row = pool[pickAdhkarSlotIndex(pool as never, day, slot, adhkarType)];
+      // The card draws row.text. If that is a sentence about the video rather than the dhikr, fail
+      // here, where the request is still a row and nothing has been drawn.
+      assertAdhkarCardText(String((row as { text?: unknown }).text ?? ""), key);
       payload = {
         title: row.title,
         description: "فيديو آلي لذكر مأثور مع المصدر والدرجة المسجلة في مكتبة ذِكر.",
@@ -2099,6 +2391,7 @@ export async function seedAutomatedVideoRequests(
           sourceUrl: row.sourceUrl,
           sourceLabel: row.sourceLabel,
           textAr: row.text,
+          countAr: Number((row as { count?: number }).count ?? 1),
           gradeAr: row.grade,
           additionalSources: row.additionalSources ?? [],
           publicPath: "/adhkar",
@@ -2116,12 +2409,51 @@ export async function seedAutomatedVideoRequests(
       key = `story:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
       const sources = await listVideoSources("story");
-      const sourcePool = sources.length ? sources : listCuratedVideoSources("story");
+      // A curated story entry's `text` is a production brief, and narrating it is the defect that put
+      // eleven briefs on the adhkar branch. So a curated entry is only usable once it points at the span
+      // of the surah it tells; anything else is refused by name and recorded as a skip for this branch.
+      const curatedStories = sources.length ? null : await narratableCuratedSources("story");
+      if (curatedStories?.refused.length) {
+        await recordBranchSkip({
+          branch: "story",
+          automationKey: key,
+          reasonAr: `${curatedStories.refused.length} مدخل قصة لا يشير إلى نطاق آيات في المصحف، فلا يوجد نص يُقرأ بدل الموجز.`,
+          refusedIds: curatedStories.refused.map((item) => item.id),
+        });
+      }
+      const sourcePool = sources.length ? sources : (curatedStories?.usable ?? []);
       const pool = filterGeneralStorySources([...sourcePool]);
       if (!pool.length) throw new Error("No verified story sources are available.");
       const row = pool[(day * 16 + slot) % pool.length];
+      // A story that points at a span is told as a series: the episode is the contiguous run of verses that
+      // fits this slot, starting after whatever already published. An entry with no span keeps narrating
+      // what it has, and the refusal above already named it.
+      const storyEntry = resolveCuratedVideoSource(row.id);
+      const spanRef = storyEntry?.sourceRef?.kind === "quran-range" ? storyEntry.sourceRef : null;
+      let storyEpisode: { text: string; title: string; from: number; to: number; number: number } | null = null;
+      if (spanRef) {
+        const published = await publishedStoryEpisodes(row.id);
+        const verses = await quranVersesFor(spanRef.surah, spanRef.fromAyah, spanRef.toAyah);
+        const plan = planNextStoryEpisode({
+          span: { surah: spanRef.surah, fromAyah: spanRef.fromAyah, toAyah: spanRef.toAyah },
+          published,
+          verses,
+          targetSeconds: TARGET_VIDEO_SECONDS,
+        });
+        if (!plan.ok) {
+          await recordBranchSkip({ branch: "story", automationKey: key, reasonAr: plan.reasonAr, refusedIds: [row.id] });
+          continue;
+        }
+        storyEpisode = {
+          text: plan.episode.text,
+          title: `${row.title} — ${plan.episode.caption}`,
+          from: plan.episode.fromAyah,
+          to: plan.episode.toAyah,
+          number: plan.episodeNumber,
+        };
+      }
       payload = {
-        title: row.title,
+        title: storyEpisode?.title ?? row.title,
         description: "قصة موثقة في مكتبة ذِكر مع إحالة إلى مصدرها الأساسي.",
         category: "story",
         content: {
@@ -2129,13 +2461,16 @@ export async function seedAutomatedVideoRequests(
           type: "story",
           audience: "general",
           sourceType: "story",
+          ...(storyEpisode
+            ? { seriesSpanFrom: storyEpisode.from, seriesSpanTo: storyEpisode.to, seriesEpisode: storyEpisode.number }
+            : {}),
           ...(typeof row.id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.id)
             ? { sourceId: row.id }
             : { curatedSourceId: row.id }),
           sourceUrl: row.sourceUrl,
           sourceLabel: row.sourceLabel,
           additionalSources: row.additionalSources ?? [],
-          textAr: row.text,
+          textAr: storyEpisode?.text ?? row.text,
           publicPath: "/stories",
           automationKey: key,
           aiMode: "source_locked",
@@ -2213,7 +2548,18 @@ export async function seedAutomatedVideoRequests(
       ];
       key = `other:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) continue;
-      const textAr = reminders[(day * 16 + slot) % reminders.length];
+      // The pool is six texts and one is made per slot per day, so it runs out. Taking the rotation
+      // offset blindly used to hand the unique content hash a text it had already seen, and the guard
+      // refused the row - which is a slot with no video rather than a slot with a different one.
+      const usedReminders = await usedReminderTexts();
+      const picked = pickUnusedReminder(reminders, day * 16 + slot, usedReminders);
+      if (!picked) {
+        console.warn(
+          `[template-video] Reminder pool exhausted (${reminders.length} texts all used); ${key} is left without a video rather than repeating one.`,
+        );
+        continue;
+      }
+      const textAr = picked.text;
       payload = {
         title: "رسالة اليوم — خطوة صغيرة ثابتة",
         description: "رسالة تحريرية أصلية من ذِكر، غير منسوبة إلى آية أو حديث.",
@@ -2238,6 +2584,14 @@ export async function seedAutomatedVideoRequests(
 
     const content = payload.content as Record<string, unknown>;
     const text = typeof content.textAr === "string" ? content.textAr : "";
+    // Eleven published adhkar videos narrated a production brief because the source's text field held a
+    // description of the video. No branch may narrate a note, so the check sits here, before a row exists.
+    const narrationVerdict = checkNarrationText(text);
+    if (narrationVerdict.brief) {
+      refusedAsBrief += 1;
+      console.warn(`[template-video] Refusing ${key}: ${narrationVerdict.reasonAr}`);
+      continue;
+    }
     if (!templateCatalog.candidates.length) {
       throw new Error("No active Template Studio catalogue was loaded; refusing to seed a daily automated request.");
     }
@@ -2266,6 +2620,7 @@ export async function seedAutomatedVideoRequests(
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
           ...payload,
+          ...publishSlotStamp(),
           content_hash: contentHash,
           source_hash: sourceHashValue,
           provider: "template",
@@ -2281,6 +2636,11 @@ export async function seedAutomatedVideoRequests(
     }
   }
 
+  if (refusedAsBrief > 0) {
+    console.warn(
+      `[template-video] ${refusedAsBrief} source(s) refused because their text describes the video instead of being its content. Those slots were left empty on purpose: narrating a note is worse than a quiet slot.`,
+    );
+  }
   return created;
 }
 export function contentText(request: GeneratedRequest) {
@@ -2320,11 +2680,8 @@ export type AiVideoPlanOptions = {
 };
 
 /** NFC plus invisible bidi and zero-width marks removed, for exact text comparison. */
-function comparableSourceText(value: string) {
-  return value
-    .normalize("NFC")
-    .replace(/[\uFEFF\u200B-\u200D\u200E\u200F\u2060\u2066-\u2069\u202A-\u202E]/g, "");
-}
+// comparableSourceText now lives in video-source-text-gate so the gate and the re-validation pass
+// compare the same way: NFC, no zero-width characters, no Arabic diacritics.
 
 export async function generateAiVideoPlan(
   request: GeneratedRequest,
@@ -2583,6 +2940,16 @@ export async function validateSourceContent(request: GeneratedRequest) {
       String(content.textAr ?? content.text ?? ""),
       String(request.automation_key ?? request.id ?? "adhkar request"),
     );
+    // Third gate, on the data: a request written straight into the table can still carry one of
+    // the editorial topics, and those are known by id and by text rather than by phrasing.
+    assertNotEditorialAdhkarSource(
+      {
+        id: typeof content.curatedSourceId === "string" ? content.curatedSourceId : content.sourceId,
+        text: String(content.textAr ?? content.text ?? ""),
+      },
+      ADHKAR_EDITORIAL_BRIEFS,
+      String(request.automation_key ?? request.id ?? "adhkar request"),
+    );
   }
   if (["quran", "hadith", "dua", "adhkar", "story"].includes(request.category)) {
     let sourceId =
@@ -2599,7 +2966,10 @@ export async function validateSourceContent(request: GeneratedRequest) {
     if (!sourceId) throw new Error(`${request.category} video rejected: a selected, published source is required.`);
     const source = (await resolveVideoSource(request.category, sourceId)) ?? resolveCuratedVideoSource(sourceId);
     if (!source || source.category !== request.category) throw new Error(`${request.category} video rejected: source is missing, unpublished, unreferenced, or has no recorded grade.`);
-    if (comparableSourceText(text) !== comparableSourceText(source.text)) throw new Error(`${request.category} video rejected: narration does not exactly match the current published source text.`);
+    // The comparison target comes from resolveComparableSourceText, which resolves a corpus-backed
+    // curated entry to its dhikr. Comparing against the entry's own `text` compared against "" for
+    // every adhkar entry after the corpus conversion, and a gate against "" rejects correct work.
+    if (!narrationMatchesSourceText(text, resolveComparableSourceText(source))) throw new Error(`${request.category} video rejected: narration does not exactly match the current published source text.`);
     const isCanonicalKidsSeriesSource =
       source.category === "story" &&
       "audience" in source &&
@@ -2825,7 +3195,15 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
   throwIfVideoLeaseAborted(signal);
   assertKidsStoryContract(request);
   const kidsProductionManifest = resolveKidsProductionManifest(request);
-  const text = contentText(request);
+  // The card body is not the narration. For adhkar the headline is the dhikr and the card carries
+  // the count and the reference, so the middle of the video adds something instead of repeating
+  // the top. Everything else draws the narration itself.
+  const text = request.category === "adhkar"
+    ? adhkarCardCaption({
+      count: Number(request.content?.countAr ?? request.content?.count ?? 1),
+      reference: typeof request.content?.sourceLabel === "string" ? request.content.sourceLabel : "",
+    })
+    : contentText(request);
   const sourceUrl = contentSourceUrl(request);
   const [width, height] = requestedVideoShape(request).split("x").map(Number);
   if (!width || !height) throw new Error("Invalid video resolution.");
@@ -4123,6 +4501,18 @@ async function registerGeneratedVideoOnSite(
     throwIfVideoLeaseAborted(signal);
     return supabaseServerAdminRequest<T>(path, { ...(init ?? {}), ...(signal ? { signal } : {}) });
   };
+  // A QA request exists to be read, not published. The background job renders and publishes in
+  // the same pass, so no queue-row hold can catch it in time. The refusal belongs at the top of
+  // this function, before the catalog row is written: stopping at the queue left an unpublished
+  // draft `videos` row behind on 2026-12-15, which is a row nobody asked for even though it never
+  // went live. The marker goes into the request content in memory as well as onto the row, because
+  // the completion patch writes this object back and would otherwise erase it - measured on the
+  // same day: the guard patched `sitePublishSkipped` and the completed row came back without it.
+  if (request.content.qaOnly === true) {
+    console.log(`[template-video] QA request ${request.id}: not registered for the site.`);
+    request.content = { ...request.content, sitePublishSkipped: "qa_only" };
+    return { videoId: "", published: false, queued: false };
+  }
   const slug = "zikr-" + request.id.toLowerCase().replace(/[^a-z0-9-]/g, "");
   const existingRows = await adminRequest<Array<{
     id: string;
@@ -4260,6 +4650,14 @@ async function registerGeneratedVideoOnSite(
     sourceUrl: typeof request.content.sourceUrl === "string" ? request.content.sourceUrl : null,
     sourceLabel: typeof request.content.sourceLabel === "string" ? request.content.sourceLabel : null,
     sourceType: typeof request.content.sourceType === "string" ? request.content.sourceType : request.category,
+    // Which curated entry made this video, and which verses of the story it covered. The series cursor is
+    // derived from these on the published rows rather than kept in a counter: a counter can move without a
+    // publish, and the way it drifts is by making the same episode forever. Recorded here so the record
+    // exists from the first episode onward instead of only for videos made after the change.
+    curatedSourceId: typeof request.content.curatedSourceId === "string" ? request.content.curatedSourceId : null,
+    seriesSpanFrom: Number.isInteger(Number(request.content.seriesSpanFrom)) ? Number(request.content.seriesSpanFrom) : null,
+    seriesSpanTo: Number.isInteger(Number(request.content.seriesSpanTo)) ? Number(request.content.seriesSpanTo) : null,
+    seriesEpisode: Number.isInteger(Number(request.content.seriesEpisode)) ? Number(request.content.seriesEpisode) : null,
     // The reciter the audio URL names, derived from the file that was fetched, never from the
     // request's reciterCode: that field can name a man who is not on the recording. Null means the
     // audio came from outside the reciter registry, which the caption reports as an unnamed
@@ -4394,26 +4792,6 @@ async function registerGeneratedVideoOnSite(
   // Layl videos remain unpublished and outside the site-publication queue until a
   // human explicitly approves them from the Admin video review flow.
   if (request.content.workflow === "layl-program" && request.content.programId === LAYL_PROGRAM_ID) {
-    return { videoId, published: false, queued: false };
-  }
-
-  // A QA request exists to be read, not published. The background job renders and publishes in
-  // the same pass, so no queue-row hold can catch it in time: the only place a test request can
-  // be stopped is here, before the queue row exists. The flag lives on the request content, the
-  // seeder never sets it, and the row records why it was skipped so a later reader sees a test
-  // rather than a hole.
-  if (request.content.qaOnly === true) {
-    console.log(`[template-video] QA request ${request.id}: not queued for site publication.`);
-    await adminRequest("/rest/v1/video_generation_requests?id=eq." + encodeURIComponent(request.id), {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({
-        content: {
-          ...request.content,
-          sitePublishSkipped: "qa_only",
-        },
-      }),
-    });
     return { videoId, published: false, queued: false };
   }
 
@@ -4750,6 +5128,11 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
       // caption can name any of the ten reciters with nothing able to tell.
       audioUrl: typeof content.audioUrl === "string" ? content.audioUrl : null,
       reciter: typeof content.reciterAudioCode === "string" ? content.reciterAudioCode : null,
+      // The recitation gate reads these on the row as well as on the request: the source the film
+      // was cut to, and the chapters it actually recites. Without them a film that names a source
+      // cannot be checked against that source's band, and the gate holds it.
+      recitationSourceId: typeof content.recitationSourceId === "string" ? content.recitationSourceId : null,
+      recitationChapters: Array.isArray(content.recitationChapters) ? content.recitationChapters : null,
     },
     automation_key: queueAutomationKey,
   });
@@ -5214,6 +5597,53 @@ export async function revalidateLegacyRendersWithP08(
 }
 
 
+/**
+ * Give a claimed row back when a throw escapes the row loop.
+ *
+ * Two throws can escape it: a claim that came back without a row version, and a lease write that
+ * failed for a reason other than losing the lease. Both used to leave the row in processing until
+ * the next run's stale pass, thirty minutes later. The release is best effort and never replaces the
+ * original error: if it cannot write, the stale pass still recovers the row.
+ */
+async function releaseClaimedRowAfterUnrecoverableThrow(
+  request: { id: string; generation_attempts?: number | null },
+  leaseUpdatedAt: string | null,
+  leaseVideoUrl: string | null,
+  error: unknown,
+): Promise<void> {
+  const attempts = (request.generation_attempts ?? 0) + 1;
+  const terminal = attempts >= engineConfig().maxRetries;
+  try {
+    const result = await releaseClaimedRowAfterThrow({
+      requestId: request.id,
+      leaseUpdatedAt,
+      leaseVideoUrl,
+      attempts,
+      terminal,
+      nextRetryAt: terminal ? null : new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000).toISOString(),
+      message: error instanceof Error ? error.message : String(error),
+      patch: (filter, body) => supabaseServerAdminRequest<Array<{ id: string }>>(
+        `/rest/v1/video_generation_requests?${filter}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify(body),
+        },
+      ),
+    });
+    if (result.released) {
+      console.warn(
+        `[template-video] Released claim ${request.id} after a throw: status=${result.status} attempts=${attempts}` +
+          (result.blind ? " (blind filter: the claim returned no row version)" : ""),
+      );
+    } else {
+      console.warn(`[template-video] Could not release claim ${request.id} after a throw (${result.why}); the stale pass will recover it.`);
+    }
+  } catch (releaseError) {
+    console.error(`[template-video] Release after a throw failed for ${request.id}; the stale pass will recover it:`, releaseError);
+  }
+}
+
 /** A claim slower than this is worth a warning: it means the row was contended, not that the plan is bad. */
 const CLAIM_SLOW_MS = 1500;
 export async function claimVideoRequestRow(requestId: string, claimFilter: string, nextUpdatedAt: string, observe: ObserveClaim) {
@@ -5301,7 +5731,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
     console.info("[template-video] Social queue handoff recovery:", JSON.stringify(socialQueueRecovery));
   }
   const stale = await supabaseServerAdminRequest<Array<{ id: string; generation_attempts?: number | null; updated_at?: string | null }>>(
-    `/rest/v1/video_generation_requests?status=eq.processing&updated_at=lt.${encodeURIComponent(staleBefore)}&video_url=is.null&select=id,generation_attempts,updated_at&limit=50`,
+    `/rest/v1/video_generation_requests?status=eq.processing&updated_at=lt.${encodeURIComponent(staleBefore)}&select=id,generation_attempts,updated_at,video_url&limit=50`,
   );
   for (const request of stale ?? []) {
     const recoveryFilter = buildStaleVideoRequestRecoveryFilter(request.id, request.updated_at, staleBefore);
@@ -5380,9 +5810,16 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
     }
     if (!claimed?.[0]) continue;
     const claimUpdatedAt = claimed[0].updated_at?.trim();
-    if (!claimUpdatedAt) throw new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);
+    if (!claimUpdatedAt) {
+      const missingLease = new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);
+      await releaseClaimedRowAfterUnrecoverableThrow(request, null, null, missingLease);
+      throw missingLease;
+    }
+    // The row's own master at claim time, resolved by the same function the lease itself starts from, so the
+    // pause-lock release and the post-claim writes cannot disagree about what the row holds.
+    const claimVideoUrl = resolveClaimedLeaseVideoUrl(claimed[0].video_url);
     if (await isVideoGenerationPaused()) {
-      const releaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, claimUpdatedAt);
+      const releaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, claimUpdatedAt, claimVideoUrl);
       if (!releaseFilter) throw new Error(`Could not build the release lease for video request ${request.id}.`);
       const restored = await supabaseServerAdminRequest<Array<{ id: string }>>(
         `/rest/v1/video_generation_requests?${releaseFilter}`,
@@ -5421,6 +5858,15 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
     }
     let lastHeartbeatRenewalAt: number | null = null;
     const patchProcessingRequestWithLease = createSerializedLeaseMutation(async (patch: Record<string, unknown>) => {
+      // A write that replaces the master must carry the content that describes it. Two fields drifting
+      // apart is how a row ends up naming a file while its review describes another, and the publish gate
+      // then refuses a file nobody reviewed while the record looks reviewed.
+      assertMasterWriteCarriesContent({
+        requestId: request.id,
+        nextVideoUrl: typeof patch.video_url === "string" ? patch.video_url : null,
+        currentVideoUrl: leaseVideoUrl,
+        patchHasContent: Object.prototype.hasOwnProperty.call(patch, "content"),
+      });
       const leaseFilter = buildProcessingVideoRequestLeaseFilter(request.id, leaseUpdatedAt, leaseVideoUrl);
       if (!leaseFilter) throw new VideoRequestLeaseLostError(request.id);
       const expectedUpdatedAt = leaseUpdatedAt;
@@ -5687,6 +6133,9 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
         await patchProcessingRequestWithLease({
           status: "cancelled",
           video_url: rendered.videoUrl,
+          // The row is about to point at a different file, so it carries the verdict built for that file.
+          // Without this the row kept a review of the old master while its URL named the new one.
+          content: request.content,
           scene: rendered.scene,
           render_duration_ms: rendered.renderDurationMs,
           generation_attempts: attempts,
@@ -5713,13 +6162,33 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       // Persist the generated media pointer and a handoff marker before the
       // optional social enqueue. The processing row protects the asset from
       // purge until the queue reference is durable or the handoff is recovered.
+      // Which kind of empty this render leaves the shelf in. The provider that ran is recorded with the
+      // reason it made nothing to keep, so a quiet shelf reads as "nothing generated" rather than as a
+      // shelf nobody can find, and a failed write reads as a failure.
+      const renderProvider = typeof request.content?.aiProvider === "string" ? request.content.aiProvider : "template";
+      if (!isSceneCaptureRecorded(request.content)) {
+        request.content = {
+          ...request.content,
+          sceneCapture: {
+            outcome: "skipped",
+            provider: renderProvider,
+            reason: sceneCaptureSkipReason(renderProvider),
+            at: new Date().toISOString(),
+          },
+        };
+      }
       request.content = {
         ...bindRenderAssetsToContent(request.content),
         socialQueueEnqueueStatus: "processing",
         socialQueueEnqueueLastError: null,
         stageTimingsMs: stageTimer.snapshot(),
       };
+      // The column holds what the file is, not what was asked for: see
+      // measuredRequestDurationSeconds. The intention moves to content.requestedDurationSeconds
+      // so a later reader can still see what the request wanted.
+      const requestedDurationSeconds = Number(request.duration);
       const completedMediaFields = {
+        duration: measuredRequestDurationSeconds(rendered.durationSeconds),
         video_url: rendered.videoUrl,
         scene: rendered.scene,
         render_duration_ms: rendered.renderDurationMs,
@@ -5790,6 +6259,10 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
 
       request.content = {
         ...request.content,
+        requestedDurationSeconds:
+          Number.isFinite(requestedDurationSeconds) && requestedDurationSeconds > 0
+            ? requestedDurationSeconds
+            : null,
         socialQueueEnqueueStatus: socialQueueResult,
         socialQueueEnqueueLastError: null,
       };
@@ -5842,6 +6315,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           console.warn(`[template-video] Did not overwrite a newer queue owner after failure for ${request.id}.`);
           continue;
         }
+        await releaseClaimedRowAfterUnrecoverableThrow(request, leaseUpdatedAt, leaseVideoUrl, leaseError);
         throw leaseError;
       }
       console.error(`[template-video] Failed ${request.id}: ${message}`);
