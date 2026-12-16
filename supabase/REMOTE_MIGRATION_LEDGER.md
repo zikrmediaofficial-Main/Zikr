@@ -776,3 +776,43 @@ three of those resolve on inspection:
   (20261216235900). "Apply everything above the last applied version" would have reported success on all
   thirty-three. Any future check must be version-independent, and a batch of migrations must be applied by
   ID with a `to_regclass` read after each, never by range. A range is a claim; `to_regclass` is a reading.
+
+
+## Reconciliation — 2026-12-15: 20261216120000 recorded, not applied
+
+| Version | State before | What was done | Why |
+|---|---|---|---|
+| `20261216120000_arabic_search_hamza_fold.sql` | Present in the repository, **absent** from `supabase_migrations.schema_migrations`, effect live in production. | Recorded as applied on 2026-12-15 by inserting `(version, name)` only, the same shape as its sibling `20261216235900 [backfilled 2026-12-14]`. The file was **not** run. | The file's rewrite is every stored vector in `public` in one transaction, which is the work that timed out on this instance. The same effect was produced by a batched repair run outside the migration path on 2026-12-14 between 08:36:25Z and 09:44:35Z: 27 batches across 10 tables, recorded in `public.search_vector_repair_log`. |
+
+The recorded row's name is the record: `arabic_search_hamza_fold [backfilled 2026-12-15 by batch repair
+2026-12-14 08:36-09:44Z, 27 batches/10 tables, search_vector_repair_log]`. A row reconstructed after the
+fact has to be distinguishable from one written when its file ran, or the table trades one false record for
+another.
+
+Verified in production on 2026-12-15, through the index rather than the helper, on `public.quran_ayahs`:
+`searchable_normalized @@ normalize_arabic_search_text('ءَادَمَ')` returns 15 rows and the same for
+`'آدم'`, so both spellings reach one corpus and the rebuilt vectors are in the index.
+
+The file carries a header saying it must never be dispatched on this instance and should be dispatched on a
+fresh one, where a single-transaction rewrite of a small corpus is what it was written for.
+
+Two workflows could send it to production, and only one of them was being looked at:
+`apply-corpus-narrative-migrations.yml` and `apply-library-search-migration.yml`. Both now refuse to apply
+anything on a blank input, and the second no longer lists the file at all. The list of every dispatcher, what
+it can apply and what a blank input does lives in `docs/db/MIGRATION_DISPATCHERS.md`, and
+`scripts/tests/migration-dispatch-guard.test.mjs` fails when a dispatcher is missing from it or when this
+version reappears in any list.
+
+### The other direction: 20261212010000
+
+`20261212010000 scene_library_capture` was recorded in production on 2026-12-12 and had no file in the
+repository, which is the same disagreement pointing the other way. It was not spurious: the branch that
+carried it, `feat/scene-library-capture`, had its pull request (#110) closed without merging, so the change
+reached the database and never reached `main`. Verified in production on 2026-12-15 - `video_clip_library`
+carries `origin`, `mood`, `topic`, `has_burned_text`, `visual_theme`, `content_hash` and
+`source_request_id`, the three indexes exist, and the table holds 29 rows - and the file is in the
+repository from that branch unchanged. The row was right; the repository was missing half the pair.
+
+Left as they were: the five video publish-slot migrations (`20261214020000`, `20261214020500`,
+`20261214021000`, `20261214021500`, `20261214022000`) are pending by design until their branch merges, and
+`20261212010000` is recorded with no file in the repository.
