@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { requireAdminStepUp } from "@/features/admin/services/security";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
@@ -215,6 +215,9 @@ export async function saveKidsContentAction(formData: FormData) {
   revalidatePath("/admin/kids");
   revalidatePath("/sitemap.xml");
   revalidatePath("/sitemap-index.xml");
+  // The sitemap entries are cached under this tag; without it a publish would leave the sitemap
+  // serving the previous list until the next deploy.
+  revalidateTag("sitemap", "max");
   revalidatePath("/sitemap-content/[id]", "page");
 
   if (auditError) {
@@ -339,6 +342,9 @@ export async function reviewKidsStoryAgeSuitabilityAction(formData: FormData) {
   revalidatePath(`/kids/${current.slug}`);
   revalidatePath("/sitemap.xml");
   revalidatePath("/sitemap-index.xml");
+  // The sitemap entries are cached under this tag; without it a publish would leave the sitemap
+  // serving the previous list until the next deploy.
+  revalidateTag("sitemap", "max");
   revalidatePath("/sitemap-content/[id]", "page");
 
   if (auditError) {
