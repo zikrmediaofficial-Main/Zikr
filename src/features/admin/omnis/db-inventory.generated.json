@@ -1,6 +1,6 @@
 {
- "migrationCount": 516,
- "latestMigration": "20261212093500_drop_small_table_search_indexes",
+ "migrationCount": 513,
+ "latestMigration": "20261212010100_video_generation_has_script",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -840,12 +840,6 @@
    ]
   },
   {
-   "path": "/api/admin/social/tiktok/connect",
-   "methods": [
-    "GET"
-   ]
-  },
-  {
    "path": "/api/admin/social/written",
    "methods": [
     "GET",
@@ -1251,19 +1245,6 @@
    "path": "/api/site-settings",
    "methods": [
     "GET"
-   ]
-  },
-  {
-   "path": "/api/social/tiktok/callback",
-   "methods": [
-    "GET"
-   ]
-  },
-  {
-   "path": "/api/social/tiktok/webhook",
-   "methods": [
-    "GET",
-    "POST"
    ]
   },
   {
