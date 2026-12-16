@@ -7,6 +7,7 @@ import { verifySignedOAuthState } from "@/features/social/services/oauth-state";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { saveFacebookPageCredential, saveFacebookPublicProfile } from "@/features/social/services/facebook-credentials";
 import { getServerEnv } from "@/lib/env";
+import { recordCheck } from "@/features/admin/services/secret-vault";
 import {
   findFacebookPageAcrossPages,
   hasFacebookInsightsPermission,
@@ -155,8 +156,22 @@ export async function GET(request: NextRequest) {
     const shortTokenResult = await graphGet<MetaTokenResponse>(shortTokenUrl);
     const shortToken = shortTokenResult.data.access_token;
     if (!shortTokenResult.ok || !shortToken) {
+      // A code exchange is the only proof that this app id and secret belong together, so its answer
+      // is recorded against the stored secret. Before this, the panel showed four configured-looking
+      // rows with last_check_ok null: nobody had ever confirmed the pair, and a wrong secret read
+      // exactly like a right one until someone pressed connect.
+      await recordCheck(
+        "FACEBOOK_APP_SECRET",
+        false,
+        `Meta rejected the code exchange (${exchangeFailureStatus(shortTokenResult.data.error)}): ${shortTokenResult.data.error?.message ?? "no message returned"}`,
+      );
       return redirectResult(exchangeFailureStatus(shortTokenResult.data.error));
     }
+    await recordCheck(
+      "FACEBOOK_APP_SECRET",
+      true,
+      "Verified by a real code exchange with Meta; the app id and secret belong together.",
+    );
 
     const longTokenUrl = new URL(base + "/oauth/access_token");
     longTokenUrl.searchParams.set("grant_type", "fb_exchange_token");
