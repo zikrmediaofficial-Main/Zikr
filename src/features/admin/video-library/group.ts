@@ -25,6 +25,8 @@ export type EpisodeRow = {
   seriesTitle?: string | null;
   episodeNumber?: number | null;
   seasonNumber?: number | null;
+  /** The kids factory's own sequence number; the only stable key for "the next one" there. */
+  factorySequence?: number | null;
 };
 
 export type EpisodeRequest = {
@@ -66,6 +68,7 @@ export function toEpisode(request: EpisodeRequest): EpisodeRow | null {
     // read "0 episodes" beside eight written scripts.
     episodeNumber: readNumber(content.episodeNumber) ?? readNumber(content.week),
     seasonNumber: readNumber(content.seasonNumber),
+    factorySequence: readNumber(content.factorySequence),
   };
 }
 

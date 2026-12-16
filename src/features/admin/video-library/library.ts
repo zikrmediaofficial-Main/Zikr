@@ -61,6 +61,9 @@ export type ProgrammeShelf = {
    * ends up with two episode fours and no way to tell which one the scheduler advances from.
    */
   nextEpisodeRequest: { id: string; status: string; episodeNumber: number } | null;
+  /** Kids only: the highest factory sequence produced, and whether the next one already exists. */
+  latestFactorySequence: number | null;
+  nextKidsRequest: { id: string; status: string; sequence: number } | null;
 };
 
 export type VideoLibrary = {
@@ -177,6 +180,13 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
           episode.episodeNumber === null ? highest : Math.max(highest ?? 0, episode.episodeNumber),
         null,
       );
+      const latestSequence = grouped.byProgramme[programme.key].reduce<number | null>(
+        (highest, episode) =>
+          episode.factorySequence === null || episode.factorySequence === undefined
+            ? highest
+            : Math.max(highest ?? 0, episode.factorySequence),
+        null,
+      );
       return {
         key: programme.key,
         labelAr: programme.labelAr,
@@ -184,6 +194,15 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
         episodes: grouped.byProgramme[programme.key].slice(0, 3),
         total: grouped.byProgramme[programme.key].length,
         latestEpisodeNumber: latest,
+        latestFactorySequence: latestSequence,
+        nextKidsRequest: (() => {
+          const found = grouped.byProgramme[programme.key].find(
+            (episode) => episode.factorySequence === (latestSequence ?? 0) + 1,
+          );
+          return found && found.factorySequence !== null
+            ? { id: found.id, status: found.status, sequence: found.factorySequence }
+            : null;
+        })(),
         nextEpisodeRequest: (() => {
           const found = grouped.byProgramme[programme.key].find(
             (episode) => episode.episodeNumber === (latest ?? 0) + 1,

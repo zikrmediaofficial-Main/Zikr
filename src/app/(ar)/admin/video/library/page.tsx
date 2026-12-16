@@ -13,6 +13,7 @@ import { HADY_EPISODES, HADY_REVIEW } from "@/features/videos/data/hady-episodes
 import { loadVideoLibrary, type Section } from "@/features/admin/video-library/library";
 import { UseAsClipButton } from "@/features/admin/video-library/use-as-clip-button";
 import { NextLaylEpisodeButton } from "@/features/admin/video-library/next-layl-episode-button";
+import { NextKidsEpisodeButton } from "@/features/admin/video-library/next-kids-episode-button";
 
 export const dynamic = "force-dynamic";
 
@@ -213,6 +214,12 @@ export default async function VideoLibraryPage() {
                   <span className="text-xs text-brand-cream/50">{shelf.total} حلقة</span>
                 </div>
                 <p className="mt-1 text-[11px] leading-6 text-brand-cream/45">{shelf.descriptionAr}</p>
+                {shelf.key === "kids-series" ? (
+                  <NextKidsEpisodeButton
+                    latestSequence={shelf.latestFactorySequence}
+                    existingRequest={shelf.nextKidsRequest}
+                  />
+                ) : null}
                 {shelf.key === "hady-program" ? (() => {
                   const lastWeek = HADY_EPISODES[HADY_EPISODES.length - 1]?.week ?? 0;
                   const latestWeek = shelf.latestEpisodeNumber ?? 0;
