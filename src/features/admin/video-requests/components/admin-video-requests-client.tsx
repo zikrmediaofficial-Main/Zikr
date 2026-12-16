@@ -113,12 +113,13 @@ function VideoTechnicalQaPanel({ content, errorText }: { content: unknown; error
         </section>
       );
     }
-    return (
-      <section className="mt-5 rounded-2xl border border-amber-300/15 bg-amber-300/5 p-4">
-        <h3 className="font-semibold text-amber-100">فحص P08</h3>
-        <p className="mt-2 text-sm leading-6 text-brand-cream/60">لا يوجد تقرير P08 لهذا الطلب؛ قد يكون رندرًا قديمًا سبق دمج بوابة الفحص الفني.</p>
-      </section>
-    );
+    // A check that did not exist when the record was made cannot be missing from it.
+    // The gate throws before any render state is written, so a render made after it has
+    // either a report or a rejection; "neither" therefore means the record predates the
+    // gate. Saying "no P08 report" over such a record tells a reader that something is
+    // missing when nothing is, on finished work - so this panel is not rendered at all.
+    // The rejection and report branches above are the only cases with something to say.
+    return null;
   }
   const approved = qa.status === "passed" && qa.passed;
   return (
