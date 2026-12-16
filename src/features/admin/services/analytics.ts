@@ -1,7 +1,7 @@
 import "server-only";
 import { formatAdminDate } from "@/features/admin/lib/format-date";
 
-import { partialSources } from "./analytics-completeness";
+import { ANALYTICS_ROW_LIMITS, isTruncated, partialSources } from "./analytics-completeness";
 import { unstable_cache } from "next/cache";
 import { supabaseServerAdminCount, supabaseServerAdminRequest } from "@/lib/supabase/server";
 
@@ -16,9 +16,14 @@ export type AdminAnalytics = {
   stats: Record<string, number | null>;
   topArticles: TopArticle[];
   topArticlesAvailable: boolean;
+  /** Published articles in the catalogue, so an empty list can say which fact is true. */
+  publishedArticlesCount: number | null;
   userCount: number | null;
   activeUsers: number | null;
+  /** Rows returned by the latest-500 page-view sample. Never larger than 500. */
   dashboardVisits: number | null;
+  /** Exact page views in the window, from the count-only read. Null when that read failed. */
+  dashboardVisitsTotal: number | null;
   activityByDay: Array<{ label: string; count: number }>;
   routeViews: Array<{ route: string; views: number }>;
   templatePerformance: TemplatePerformance[];
@@ -26,6 +31,12 @@ export type AdminAnalytics = {
   unavailable: string[];
   /** Sources whose query hit its row limit, so their numbers are lower bounds. */
   partial: string[];
+  /** Which sampled sources came back at their row limit, so their counts are floors. */
+  truncated: {
+    pageViews: boolean;
+    auditEvents: boolean;
+    videoRequests: boolean;
+  };
   /** Exact totals for the sampled sources, when the count query succeeds. */
   sampleTotals: {
     pageViews: number | null;
@@ -153,10 +164,11 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
 
   // Review finding P3: exact totals alongside the sampled indicator reads, so a
   // partial source can be read as "latest N of M" instead of only a lower bound.
-  const [pageViewsTotal, auditEventsTotal, videoRequestsTotal] = await Promise.all([
+  const [pageViewsTotal, auditEventsTotal, videoRequestsTotal, publishedArticlesTotal] = await Promise.all([
     viewsRes.ok ? safeFilteredCount("admin_page_views", { column: "viewed_at", value: periodStart, op: "gte" }) : null,
     auditRes.ok ? safeFilteredCount("admin_audit_events", { column: "created_at", value: periodStart, op: "gte" }) : null,
     templateRes.ok ? safeFilteredCount("video_generation_requests", { column: "scene", op: "notNull" }) : null,
+    safeFilteredCount("articles", { column: "published", value: "true", op: "eq" }),
   ]);
 
   const unavailable: string[] = [];
@@ -252,9 +264,11 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
     ) as Record<string, number | null>,
     topArticles: topArticlesResult.rows,
     topArticlesAvailable: topArticlesResult.available,
+    publishedArticlesCount: publishedArticlesTotal,
     userCount,
     activeUsers,
     dashboardVisits: viewsRes.ok ? recentViews.length : null,
+    dashboardVisitsTotal: viewsRes.ok ? pageViewsTotal : null,
     activityByDay: [...dayMap.entries()]
       .sort((a, b) => a[0] - b[0])
       .map(([key, count]) => ({
@@ -276,6 +290,11 @@ async function loadAdminAnalytics(rangeDays: AnalyticsRange): Promise<AdminAnaly
       auditEvents: { ok: auditRes.ok, count: auditRes.rows.length },
       videoRequests: { ok: templateRes.ok, count: templateRes.rows.length },
     }),
+    truncated: {
+      pageViews: viewsRes.ok && isTruncated(viewsRes.rows.length, ANALYTICS_ROW_LIMITS.pageViews),
+      auditEvents: auditRes.ok && isTruncated(auditRes.rows.length, ANALYTICS_ROW_LIMITS.auditEvents),
+      videoRequests: templateRes.ok && isTruncated(templateRes.rows.length, ANALYTICS_ROW_LIMITS.videoRequests),
+    },
     sampleTotals: {
       pageViews: pageViewsTotal,
       auditEvents: auditEventsTotal,
