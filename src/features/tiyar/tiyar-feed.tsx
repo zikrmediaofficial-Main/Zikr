@@ -286,17 +286,25 @@ export function TiyarFeed({
               {/* The figure is 200 KB and sits far down the feed, so it is not requested
                   until its own card is on screen, the same rule the scene art follows. */}
               {item.kind === "recitation" && inView[item.id] && !imageFailed[item.id] && (
-                <Image
-                  className="card__pose"
-                  src={item.pose}
-                  alt=""
-                  aria-hidden="true"
-                  width={512}
-                  height={512}
-                  unoptimized
-                  loading="lazy"
-                  onError={() => setImageFailed((prev) => ({ ...prev, [item.id]: true }))}
-                />
+                /* The figure is one 512 still in three formats: AVIF at about 13 KB, WebP at
+                   about 26, and the PNG it was drawn as as the fallback. next/image cannot
+                   negotiate formats, so this is the picture shape verify-adsense-readiness
+                   allows and the one the scene art already uses. Same dimensions, no resizing. */
+                <picture className="card__pose-picture">
+                  <source type="image/avif" srcSet={item.pose.replace(/\.png$/, ".avif")} />
+                  <source type="image/webp" srcSet={item.pose.replace(/\.png$/, ".webp")} />
+                  <img
+                    className="card__pose"
+                    src={item.pose}
+                    alt=""
+                    aria-hidden="true"
+                    width={512}
+                    height={512}
+                    loading="lazy"
+                    decoding="async"
+                    onError={() => setImageFailed((prev) => ({ ...prev, [item.id]: true }))}
+                  />
+                </picture>
               )}
               {item.kind === "recitation" && imageFailed[item.id] && (
                 <div className="card__pose card__pose--failed" aria-hidden="true">
