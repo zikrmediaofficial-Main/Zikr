@@ -93,7 +93,12 @@ candidates.push("src/app/en");
 // survives still imports a dropped candidate. A reference only counts when the
 // referencing file itself survives, so the English tree's imports of the Arabic
 // pages do not keep those pages alive.
-const allFiles = walk("src");
+// `next build` type checks everything tsconfig includes, and that is src plus
+// scripts/**/*.ts. A test that imports a page therefore fails the build with TS2307 when the
+// page has been pruned out from under it - which is what stopped the 2026-12-16 deploy at the
+// admin build. Tests are not in the bundle, so the honest answer is to let a surviving script
+// keep a route alive, exactly as the verifiers already do for offline-library.
+const allFiles = [...walk("src"), ...walk("scripts")];
 const graph = new Map(allFiles.map((file) => [file, importsOf(file)]));
 const kept = new Map();
 let removed = new Set(candidates);
