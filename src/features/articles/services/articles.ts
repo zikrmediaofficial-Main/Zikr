@@ -7,19 +7,50 @@ import { shouldSuppressOfflineFallback } from "@/lib/data/publication-visibility
 import { getPublicEnv } from "@/lib/env";
 import { normalizedText } from "@/lib/content-quality";
 import type { ArticleCategory, Article } from "@/features/articles/types/articles";
-import { staticArticles, type StaticArticle } from "@/features/articles/data/articles";
+import type { StaticArticle } from "@/features/articles/data/articles";
 import { readArticleFiles, findArticleFileBySlug } from "@/lib/content/articles-files";
 import { adsenseEditorialArticles } from "@/features/articles/data/adsense-editorial";
 import { resolveCanonicalPublished } from "@/lib/data/content-merge";
-import { extendedEditorialArticles } from "@/features/articles/data/extended-editorial";
 import { articleAuthorFor } from "@/features/articles/services/article-byline";
-import { longformEditorialArticles } from "@/features/articles/data/longform-editorial";
 import { applyCatalogue, applyCatalogueToArticle } from "@/features/articles/services/article-catalogue-data";
 import type { Locale } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
 
 const MIN_PUBLIC_ARTICLE_CHARS = 1800;
+
+/**
+ * The three editorial content modules are large literal arrays. Importing them at module scope
+ * builds every one of those arrays on the Worker's first request, whether or not the request
+ * touches an article. They are loaded here instead, once, on the first call that actually needs
+ * them, and the promise is cached so concurrent callers share one load.
+ */
+type EditorialContent = {
+  base: StaticArticle[];
+  extended: StaticArticle[];
+  longform: StaticArticle[];
+};
+
+let editorialContentPromise: Promise<EditorialContent> | null = null;
+
+function loadEditorialContent(): Promise<EditorialContent> {
+  if (!editorialContentPromise) {
+    editorialContentPromise = Promise.all([
+      import("@/features/articles/data/articles"),
+      import("@/features/articles/data/extended-editorial"),
+      import("@/features/articles/data/longform-editorial"),
+    ]).then(([base, extended, longform]) => ({
+      base: base.staticArticles,
+      extended: extended.extendedEditorialArticles,
+      longform: longform.longformEditorialArticles,
+    }));
+    editorialContentPromise.catch(() => {
+      editorialContentPromise = null;
+    });
+  }
+  return editorialContentPromise;
+}
+
 
 const FALLBACK_CATEGORIES: ArticleCategory[] = [
   { id: "aqeedah", nameAr: "العقيدة", nameEn: "Aqeedah", slug: "aqeedah", icon: undefined },
@@ -173,9 +204,10 @@ async function getFileArticles(locale: Locale, categoryId?: string): Promise<Art
  * repository FILE in this position under notInDatabase; this list it cannot see, which is why the
  * exception is written down here.
  */
-function withLongformArticles(articles: Article[], locale: Locale, categoryId?: string): Article[] {
+async function withLongformArticles(articles: Article[], locale: Locale, categoryId?: string): Promise<Article[]> {
+  const { longform } = await loadEditorialContent();
   const known = new Set(articles.map((article) => article.slug));
-  const extras = longformEditorialArticles
+  const extras = longform
     .map((article) => mapStaticArticle(article, locale))
     .map((article) => applyCatalogueToArticle(article))
     .filter(
@@ -189,7 +221,7 @@ function withLongformArticles(articles: Article[], locale: Locale, categoryId?: 
   return [...extras, ...articles];
 }
 
-export function getBundledLongformArticles(locale: Locale): Article[] {
+export async function getBundledLongformArticles(locale: Locale): Promise<Article[]> {
   return withLongformArticles([], locale);
 }
 
@@ -222,10 +254,11 @@ async function loadOfflineArticles(locale: Locale): Promise<Article[]> {
   }
 }
 
-function getFallbackArticles(locale: Locale): Article[] {
+async function getFallbackArticles(locale: Locale): Promise<Article[]> {
+  const { base, extended, longform } = await loadEditorialContent();
   return Array.from(
     new Map(
-      [...staticArticles, ...adsenseEditorialArticles, ...extendedEditorialArticles, ...longformEditorialArticles]
+      [...base, ...adsenseEditorialArticles, ...extended, ...longform]
         .map((article) => mapStaticArticle(article, locale))
         .filter(
           (article) =>
@@ -282,7 +315,7 @@ async function getArticlesFromSource(categoryId?: string, limit = 100, locale?: 
     try {
       const fromFiles = await getFileArticles(activeLocale, categoryId);
       if (fromFiles.length > 0) {
-        return withLongformArticles(fromFiles, activeLocale, categoryId).slice(0, safeLimit);
+        return (await withLongformArticles(fromFiles, activeLocale, categoryId)).slice(0, safeLimit);
       }
     } catch (error) {
       console.error("[articles] File catalogue unavailable:", error);
@@ -306,8 +339,8 @@ async function getArticlesFromSource(categoryId?: string, limit = 100, locale?: 
       if (rows.length === 0) {
         // A successful empty published query is authoritative. Do not resurrect
         // stale database snapshots; retain only bundled editorial fallbacks.
-        const staticFallback = withLongformArticles(
-          getFallbackArticles(activeLocale).filter(
+        const staticFallback = await withLongformArticles(
+          (await getFallbackArticles(activeLocale)).filter(
             article => !categoryId || categoryId === "all" || article.categoryId === categoryId,
           ),
           activeLocale,
@@ -333,7 +366,7 @@ async function getArticlesFromSource(categoryId?: string, limit = 100, locale?: 
 
       const canonicalArticles = resolveCanonicalPublished(
         rows.map((row) => mapRow(row, activeLocale)),
-        [...offlineArticles, ...getFallbackArticles(activeLocale)],
+        [...offlineArticles, ...(await getFallbackArticles(activeLocale))],
       ).filter(
         (article) =>
           article.title &&
@@ -341,7 +374,7 @@ async function getArticlesFromSource(categoryId?: string, limit = 100, locale?: 
           (!categoryId || categoryId === "all" || article.categoryId === categoryId),
       );
 
-      return withLongformArticles(canonicalArticles, activeLocale, categoryId).slice(0, safeLimit);
+      return (await withLongformArticles(canonicalArticles, activeLocale, categoryId)).slice(0, safeLimit);
     } catch (error) {
       if (!isUnavailableArticlesTable(error)) {
         console.error("[articles] Failed to fetch published articles:", error);
@@ -349,7 +382,7 @@ async function getArticlesFromSource(categoryId?: string, limit = 100, locale?: 
     }
   }
 
-  let offline = getFallbackArticles(activeLocale);
+  let offline = await getFallbackArticles(activeLocale);
   try {
     const localArticles = await loadOfflineArticles(activeLocale);
     if (localArticles.length > 0) offline = localArticles;
@@ -361,7 +394,7 @@ async function getArticlesFromSource(categoryId?: string, limit = 100, locale?: 
     ? offline.filter(article => article.categoryId === categoryId)
     : offline;
 
-  return withLongformArticles(fallback, activeLocale, categoryId).slice(0, safeLimit);
+  return (await withLongformArticles(fallback, activeLocale, categoryId)).slice(0, safeLimit);
 }
 
 export async function searchArticles(query: string, locale: Locale = "ar"): Promise<Article[]> {
@@ -380,7 +413,7 @@ export async function searchArticles(query: string, locale: Locale = "ar"): Prom
         .filter((article) => article.title && normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS);
       if (matches.length) {
         const matchedSlugs = new Set(matches.map((article) => article.slug));
-        const candidates = withLongformArticles(matches, locale).filter((article) =>
+        const candidates = (await withLongformArticles(matches, locale)).filter((article) =>
           [article.title, article.summary ?? "", article.content ?? "", ...(article.tags ?? [])]
             .some((value) => normalizeArabicSearchText(value).includes(normalizedQuery)),
         );
@@ -474,7 +507,7 @@ export async function getArticleBySlug(slug: string, locale?: Locale): Promise<A
           console.error("[articles] Offline article catalogue unavailable:", error);
         }
         if (!hasOfflineFallback) {
-          hasOfflineFallback = getFallbackArticles(contentLocale).some(article => article.slug === safeSlug && isSubstantialPublicArticle(article));
+          hasOfflineFallback = (await getFallbackArticles(contentLocale)).some(article => article.slug === safeSlug && isSubstantialPublicArticle(article));
         }
         if (hasOfflineFallback) break;
       }
@@ -496,7 +529,7 @@ export async function getArticleBySlug(slug: string, locale?: Locale): Promise<A
   }
 
   for (const contentLocale of activeLocale === "en" ? ["en", "ar"] as const : ["ar"] as const) {
-    const fallbackMatch = getFallbackArticles(contentLocale).find(article => article.slug === safeSlug);
+    const fallbackMatch = (await getFallbackArticles(contentLocale)).find(article => article.slug === safeSlug);
     if (fallbackMatch && isSubstantialPublicArticle(fallbackMatch)) return fallbackMatch;
   }
 
