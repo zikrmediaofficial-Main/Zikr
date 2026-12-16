@@ -114,10 +114,10 @@ jobs:
       AUTO_VIDEO_URGENT: ${{ inputs.urgent || 'false' }}
       VIDEO_DAILY_LIMIT: "24"
       VIDEO_AUTOMATION_DRY_RUN: "false"
-      VIDEO_AI_ENABLED: "false"
+      VIDEO_AI_ENABLED: "true"
       VIDEO_AI_ATTEMPTS_PER_RUN: "4"
       VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"
-      HF_WAN_VIDEO_ENABLED: "false"
+      HF_WAN_VIDEO_ENABLED: "true"
       HF_VIDEO_PROVIDER_TIMEOUT_MS: "150000"
       VIDEO_WORKER_BATCH_SIZE: "2"
       HF_WAN_SPACE: "zerogpu-aoti/wan2-2-fp8da-aoti-faster"
