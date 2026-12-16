@@ -5,6 +5,7 @@ import { CREATOR_TIKTOK_SCOPES } from "@/features/social/services/creator-tiktok
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// resource-gate: cost requests=1 bytes=2000 one session read, no database write on this request: it mints a state nonce and redirects to TikTok
 
 /**
  * A creator connecting their own TikTok account.

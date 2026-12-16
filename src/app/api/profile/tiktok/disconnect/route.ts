@@ -4,6 +4,7 @@ import { deleteCreatorTikTokAccount } from "@/features/social/services/creator-t
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// resource-gate: cost requests=1 bytes=2000 one session read and one delete of the caller's own row
 
 /**
  * Disconnect the signed-in creator's own TikTok account.
