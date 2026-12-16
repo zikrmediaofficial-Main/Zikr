@@ -7,13 +7,15 @@ name: prerender-guard-broken-build
 # proves the guard refuses a build, and a guard that passes everything passes silently, so the
 # evidence has to be a run that fails when it should.
 #
-# Weekly and on demand rather than per pull request: it compiles the whole app twice and nothing it
-# checks can change between two builds of the same commit.
+# The other half - that the guard passes a healthy tree - is not built here. The deploy already
+# builds the app, already extracts the prerendered pages onto the asset layer, and already runs
+# the guard on the result before it uploads, so a healthy build is checked on every real deploy.
+# A second build of the same commit proved nothing that step does not.
 #
-#   intact  the catalog renders, /quran is extracted as a file, the guard exits 0.
-#   broken  the catalog's data read returns nothing, which is the state a failed corpus read and an
-#           unreachable database produce together. The page is still extracted, and the guard must
-#           exit 1 naming the marker it found.
+# So this job carries one leg: the catalogue's data read returns nothing, the page is still
+# extracted carrying its empty state, and the guard must exit 1 naming the marker and the file.
+# It only changes when the guard, the marker config or the fixture changes, which is what the
+# path filter below matches.
 #
 # Why the break is at the read seam and not a renamed public/quran/mushaf-hafs.json: removing the
 # corpus trips the prebuild's offline-content verification, so the build would stop before any page
@@ -26,8 +28,7 @@ on:
     - cron: "17 4 * * 1"
   workflow_dispatch:
   # The merge that adds this job is its own first run, so the evidence does not wait for a Monday
-  # or for somebody to remember to dispatch it. Scoped to the files it actually guards: a full
-  # build twice is too expensive to attach to every push.
+  # or for somebody to remember to dispatch it. Scoped to the files it actually guards.
   push:
     branches: [main]
     paths:
@@ -43,47 +44,6 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
-  intact:
-    name: intact tree - the guard passes
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build
-        env:
-          NODE_OPTIONS: --max-old-space-size=7168
-          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
-        run: pnpm cf:build
-      - name: Put the prerendered pages on the asset layer
-        run: node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/extract-intact.json
-      - name: The catalog is a file, and it does not carry its empty state
-        run: |
-          set -euo pipefail
-          # Without this the leg passes for the wrong reason: a timed route is never extracted, so
-          # there would be nothing to refuse and the guard would exit 0 having checked nothing.
-          if [ ! -f .open-next/assets/quran.html ]; then
-            echo "::error::/quran was not extracted as a file. Its timer is back on, so this leg proves nothing."
-            node -e 'const r=require("/tmp/extract-intact.json"); console.log(JSON.stringify({written:r.written, skippedTimed:r.skippedTimedSample, refused:r.refusedServerActionSample}, null, 2))'
-            exit 1
-          fi
-          node scripts/verify-prerendered-content.mjs --root .open-next
-          {
-            echo "### Intact build"
-            echo ""
-            echo "- /quran extracted as a file: yes"
-            echo "- guard: passed, no empty state in the published page"
-          } >> "$GITHUB_STEP_SUMMARY"
-
   broken:
     name: broken data read - the guard refuses
     runs-on: ubuntu-latest
