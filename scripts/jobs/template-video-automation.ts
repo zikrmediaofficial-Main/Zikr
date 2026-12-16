@@ -338,6 +338,28 @@ async function narratableCuratedSources(category: VideoSourceCategory | "other")
   for (const entry of entries) {
     const resolved = await resolveCuratedNarration({ id: entry.id, sourceRef: entry.sourceRef, sourceUrl: entry.sourceUrl, corpus: entry.corpus }, curatedReaders);
     if (!resolved.ok) {
+      // The third accepted form, and the one #705/#706 use: an entry that carries the dhikr itself
+      // needs no reference. The render-time guard is what decides - it refuses a production brief by
+      // name - so an inline text it accepts is the card text, and an entry with no text at all is
+      // still refused with the resolver's reason.
+      const inline = typeof entry.text === "string" ? entry.text.trim() : "";
+      if (inline) {
+        try {
+          assertAdhkarCardText(inline, `curated:${entry.id}`);
+        } catch (error) {
+          refused.push({ id: entry.id, reasonAr: error instanceof Error ? error.message : String(error) });
+          continue;
+        }
+        usable.push({
+          id: entry.id,
+          title: entry.title,
+          text: inline,
+          sourceUrl: entry.sourceUrl ?? "",
+          sourceLabel: entry.sourceLabel ?? "",
+          additionalSources: entry.additionalSources,
+        });
+        continue;
+      }
       refused.push({ id: entry.id, reasonAr: resolved.reasonAr });
       continue;
     }

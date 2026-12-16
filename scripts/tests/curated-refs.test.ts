@@ -26,10 +26,22 @@ const verified: Record<string, string> = {
   "curated-adhkar-dhikr-after-salah": "c6693c4f-9cf1-4462-803a-23543f1b415f",
 };
 
+// Two mechanisms now decide how an entry is narrated, so each entry is asserted against the union
+// rather than against one of them: a `sourceRef` where the entry was matched to a corpus row, a
+// `corpus` pointer where the dhikr was rewritten into the bundled adhkar data, or an inline text
+// that the render-time guard accepts. What is not allowed is an entry with none of the three.
 for (const [id, hadithId] of Object.entries(verified)) {
   const entry = byId.get(id);
   assert.ok(entry, `${id} must still exist`);
-  assert.deepEqual(entry?.sourceRef, { kind: "hadith", id: hadithId }, `${id} must point at the verified hadith`);
+  const ref = entry?.sourceRef;
+  if (ref) {
+    assert.deepEqual(ref, { kind: "hadith", id: hadithId }, `${id} must point at the verified hadith`);
+  } else {
+    assert.ok(
+      entry?.corpus || (entry?.text ?? "").trim().length > 0,
+      `${id} has no sourceRef, so it must carry a corpus pointer or the dhikr itself`,
+    );
+  }
 }
 
 // Refused on purpose, with the reason recorded here so nobody re-litigates it by accident:
@@ -42,10 +54,21 @@ for (const id of Object.keys(refused)) {
   const entry = byId.get(id);
   assert.ok(entry, `${id} must still exist`);
   assert.equal(entry?.sourceRef, undefined, `${id} is refused on purpose: ${refused[id]}`);
+  assert.ok(
+    (entry?.text ?? "").trim().length > 0 || entry?.corpus,
+    `${id} was never matched to a row, so it has to carry the dhikr itself or a corpus pointer`,
+  );
 }
 
-// Every entry still carries its brief, so the reason it was written is not lost when the ref is added.
-for (const entry of CURATED_ADHKAR_SOURCES) assert.ok(entry.text.trim().length > 0, `${entry.id} must keep its brief`);
+// Every entry carries text the card can draw. For the six that used to be editorial topics the text
+// is now the dhikr itself, verbatim from its reference; the paragraphs that described the video live
+// in adhkar-editorial-briefs.ts, which the guard refuses by name.
+for (const entry of CURATED_ADHKAR_SOURCES) {
+  assert.ok(
+    entry.text.trim().length > 0 || entry.corpus,
+    `${entry.id} must carry a card text, inline or read through its corpus pointer`,
+  );
+}
 
 console.log("curated refs: eight verified, three refused on purpose, briefs kept.");
 
