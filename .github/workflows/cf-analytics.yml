@@ -61,6 +61,11 @@ jobs:
           curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
             --data-binary @/tmp/cpu.json -o /tmp/cpu-out.json
+          # A GraphQL errors array with no data reads exactly like an empty result. Fail on it.
+          if jq -e '.errors != null and (.errors | length) > 0' /tmp/cpu-out.json > /dev/null; then
+            echo "::error::the GraphQL API refused this query: $(jq -r '.errors[0].message' /tmp/cpu-out.json)"
+            exit 1
+          fi
           jq . /tmp/cpu-out.json
           echo "--- cpu rows ---"
           jq -r '.data.viewer.accounts[0].workersInvocationsAdaptive[]? | "\(.dimensions.datetime) requests=\(.sum.requests) errors=\(.sum.errors) cpuP50=\(.quantiles.cpuTimeP50) cpuP99=\(.quantiles.cpuTimeP99)"' /tmp/cpu-out.json
@@ -83,6 +88,11 @@ jobs:
           curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
             --data-binary @/tmp/outcomes.json -o /tmp/outcomes-out.json
+          # A GraphQL errors array with no data reads exactly like an empty result. Fail on it.
+          if jq -e '.errors != null and (.errors | length) > 0' /tmp/outcomes-out.json > /dev/null; then
+            echo "::error::the GraphQL API refused this query: $(jq -r '.errors[0].message' /tmp/outcomes-out.json)"
+            exit 1
+          fi
           jq . /tmp/outcomes-out.json > /tmp/outcomes-pretty.json
           head -60 /tmp/outcomes-pretty.json
           echo "--- outcome rows ---"
@@ -105,6 +115,11 @@ jobs:
           curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
             --data-binary @/tmp/routecpu.json -o /tmp/routecpu-out.json
+          # A GraphQL errors array with no data reads exactly like an empty result. Fail on it.
+          if jq -e '.errors != null and (.errors | length) > 0' /tmp/routecpu-out.json > /dev/null; then
+            echo "::error::the GraphQL API refused this query: $(jq -r '.errors[0].message' /tmp/routecpu-out.json)"
+            exit 1
+          fi
           jq . /tmp/routecpu-out.json > /tmp/routecpu-pretty.json
           head -40 /tmp/routecpu-pretty.json
           # httpRequestsAdaptiveGroups has no cpuTime: the field is refused by name, which is the
@@ -133,6 +148,11 @@ jobs:
             --data-binary @/tmp/http.json -o /tmp/http-out.json
           # Print a bounded slice to a file first: piping jq into head closes the pipe, jq dies on
           # SIGPIPE, and pipefail then fails the step after the query had already answered.
+          # A GraphQL errors array with no data reads exactly like an empty result. Fail on it.
+          if jq -e '.errors != null and (.errors | length) > 0' /tmp/http-out.json > /dev/null; then
+            echo "::error::the GraphQL API refused this query: $(jq -r '.errors[0].message' /tmp/http-out.json)"
+            exit 1
+          fi
           jq . /tmp/http-out.json > /tmp/http-pretty.json
           head -60 /tmp/http-pretty.json
           echo "--- path rows ---"
