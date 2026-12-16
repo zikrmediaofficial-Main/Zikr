@@ -321,6 +321,13 @@ jobs:
           rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
           printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
           sed -i 's#"scripts/\*\*/\*.ts",##' tsconfig.json
+          # The shelf on every article comes from the database, baked here so the page stays
+          # static and the database stays the only place a shelf is ever set. It runs after the
+          # admin tree is pruned because the catalogue it reads is the public one. This is also
+          # the step that compares the generated catalogue against the database's own counts and
+          # fails the deploy when they differ. ARTICLE_CATALOGUE_PUBLISHED_STATE=database here is
+          # the flip; unset, the row's published state is measured but the files still decide.
+          ARTICLE_CATALOGUE_STRICT=1 node scripts/bake-article-catalogue.mjs
           pnpm cf:build
           node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
 
