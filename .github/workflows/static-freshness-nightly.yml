@@ -26,6 +26,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+          # v5 turns the package-manager cache on by default, reads pnpm from package.json's
+          # packageManager field, and fails here when pnpm is not installed yet. These jobs
+          # install nothing, so there is nothing to cache.
+          package-manager-cache: false
       - name: Compare every published page with its source row
         env:
           # The canonical hostname challenges scripted clients, so the request this check

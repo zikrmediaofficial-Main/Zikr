@@ -55,6 +55,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+          # v5 turns the package-manager cache on by default, reads pnpm from package.json's
+          # packageManager field, and fails here when pnpm is not installed yet. These jobs
+          # install nothing, so there is nothing to cache.
+          package-manager-cache: false
 
       - name: Require the retention contract to pass before touching an asset
         run: npx --yes tsx scripts/tests/video-master-retention.test.ts

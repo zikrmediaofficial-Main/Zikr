@@ -131,6 +131,12 @@ jobs:
       - name: Workflow script paths exist
         run: node scripts/verify-workflow-script-paths.mjs
 
+      # setup-node v5 turns the package-manager cache on by default and then looks for pnpm
+      # before anything has installed it, so the job dies in setup-node and every step after
+      # it is skipped. Three scheduled workflows have been failing on every fire that way.
+      - name: Workflow setup-node steps can find pnpm
+        run: node scripts/verify-workflow-setup-node.mjs
+
 
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash
