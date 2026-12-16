@@ -83,3 +83,21 @@ const REQUIRED_NAMES = [
 export function missingRequiredSecretNames(env: Record<string, string | undefined>): string[] {
   return missingSecretNames(env, REQUIRED_NAMES);
 }
+
+/**
+ * Which required names the runtime can actually resolve.
+ *
+ * The environment is no longer the only place a value can live: the admin vault
+ * holds a stored copy and wins over the environment. Asking `process.env` about
+ * a key the vault holds reports it missing and tells the owner his own site is
+ * unconfigured when it is configured, so this asks the resolver, which is the
+ * same path the code that uses the value takes.
+ */
+export async function missingRequiredSecretNamesResolved(): Promise<string[]> {
+  const { getSecretValue } = await import("@/lib/secrets/secret-resolver");
+  const missing: string[] = [];
+  for (const name of REQUIRED_NAMES) {
+    if (!(await getSecretValue(name))) missing.push(name);
+  }
+  return missing;
+}
