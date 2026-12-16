@@ -150,9 +150,17 @@ const anonKey = process.env.SMOKE_SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_S
 
 let cookie = null;
 if (!email || !password || !supabaseUrl || !anonKey) {
-  notes.push(
-    "signed-in checks skipped: SMOKE_TEST_EMAIL / SMOKE_TEST_PASSWORD (and the Supabase url + anon key) are not set for this run",
-  );
+  // Not a note. On 2026-12-16 this smoke reported "signed-in checks skipped" and then
+  // "post-deploy smoke passed" on the same run, so a step named "signed out + signed in" had never
+  // signed anyone in, and a 1102 on /auth/callback had no automated coverage at all. A check that
+  // cannot run its signed-in half must not report the run as passed.
+  const missing = [
+    !email && "SMOKE_TEST_EMAIL",
+    !password && "SMOKE_TEST_PASSWORD",
+    !supabaseUrl && "SMOKE_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_URL",
+    !anonKey && "SMOKE_SUPABASE_ANON_KEY or NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  ].filter(Boolean);
+  fail(`signed-in checks cannot run: ${missing.join(", ")} not set. The step is named for a signed-in sweep, so an unset credential fails it rather than passing it.`);
 } else {
   const tokenRes = await fetch(`${supabaseUrl.replace(/\/$/, "")}/auth/v1/token?grant_type=password`, {
     method: "POST",
