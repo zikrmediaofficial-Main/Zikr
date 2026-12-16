@@ -1,0 +1,88 @@
+name: cf-analytics
+
+# Manual only, read-only, no deploy path. Two questions that kept being answered with "we would need
+# a zone token":
+#
+#   1. what a Worker invocation costs in CPU, per script, as a quantile rather than a guess;
+#   2. whether a burst of /_next/static requests returned 4xx in a given minute, which is the one
+#      open question about the /editorial-policy error boundary on 2026-12-15 around 15:35 Cairo.
+#
+# It uses the CLOUDFLARE_API_TOKEN the deploy already holds and the zone id the repository already
+# carries as a variable, so nothing new is needed. The GraphQL API answers both datasets; if a
+# dataset or field is not available on this plan, the raw response is printed rather than swallowed.
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "Start of the window, ISO 8601 UTC (default: 24 hours before now)"
+        required: false
+        type: string
+        default: ""
+      until:
+        description: "End of the window, ISO 8601 UTC (default: now)"
+        required: false
+        type: string
+        default: ""
+      script:
+        description: "Worker script name for the CPU query"
+        required: false
+        type: string
+        default: "zikr"
+      path_prefix:
+        description: "Request path prefix for the 4xx query"
+        required: false
+        type: string
+        default: "/_next/static"
+
+permissions:
+  contents: read
+
+jobs:
+  query:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Worker CPU quantiles
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          set -euo pipefail
+          since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
+          until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          echo "window $since .. $until, script $SCRIPT"
+          jq -n --arg acct "$CLOUDFLARE_ACCOUNT_ID" --arg since "$since" --arg until "$until" --arg script "$SCRIPT" '{
+            query: "query($acct:String!,$since:Time!,$until:Time!,$script:String!){viewer{accounts(filter:{accountTag:$acct}){workersInvocationsAdaptive(limit:100,filter:{datetime_geq:$since,datetime_leq:$until,scriptName:$script}){sum{requests errors subrequests}quantiles{cpuTimeP50 cpuTimeP99}dimensions{scriptName datetime}}}}}",
+            variables: {acct:$acct, since:$since, until:$until, script:$script}
+          }' > /tmp/cpu.json
+          curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data-binary @/tmp/cpu.json -o /tmp/cpu-out.json
+          jq . /tmp/cpu-out.json
+          echo "--- cpu rows ---"
+          jq -r '.data.viewer.accounts[0].workersInvocationsAdaptive[]? | "\(.dimensions.datetime) requests=\(.sum.requests) errors=\(.sum.errors) cpuP50=\(.quantiles.cpuTimeP50) cpuP99=\(.quantiles.cpuTimeP99)"' /tmp/cpu-out.json
+
+      - name: Requests by status for a path prefix
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+          PREFIX: ${{ inputs.path_prefix }}
+        run: |
+          set -euo pipefail
+          since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
+          until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          jq -n --arg zone "$ZONE_ID" --arg since "$since" --arg until "$until" --arg prefix "$PREFIX" '{
+            query: "query($zone:String!,$since:Time!,$until:Time!,$prefix:String!){viewer{zones(filter:{zoneTag:$zone}){httpRequestsAdaptiveGroups(limit:200,filter:{datetime_geq:$since,datetime_leq:$until,clientRequestPath_like:$prefix},orderBy:[count_DESC]){count dimensions{clientRequestPath edgeResponseStatus datetime}}}}}",
+            variables: {zone:$zone, since:$since, until:$until, prefix:$prefix}
+          }' > /tmp/http.json
+          curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data-binary @/tmp/http.json -o /tmp/http-out.json
+          jq . /tmp/http-out.json | head -60
+          echo "--- path rows ---"
+          jq -r '.data.viewer.zones[0].httpRequestsAdaptiveGroups[]? | "\(.dimensions.datetime) \(.dimensions.edgeResponseStatus) \(.count) \(.dimensions.clientRequestPath)"' /tmp/http-out.json
