@@ -107,7 +107,7 @@
         "ayah_range_note": "Not printed: the bundled recording is continuous from ayah one, so the ayah the fade lands on is unknowable. See docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md",
         "licence": "CC0 1.0",
         "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "peak_dbfs": -22.0,
+        "peak_dbfs": -22,
         "mix_note": "full length, ducked 3 dB under text scenes",
         "source": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
         "credit_line_ar": "تلاوة عاقب عزيز، سورة الفاتحة",
@@ -118,8 +118,20 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "الرئيسية، ثم بطاقة المزايا، ثم صفحة المصحف.",
-      "status": "pending-upload",
-      "cloudinary": null
+      "status": "ready",
+      "cloudinary": {
+        "video": {
+          "public_id": "zikr-promo-overview",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423704/zikr-promo-overview.mp4",
+          "bytes": 1295609
+        },
+        "silent": {
+          "public_id": "zikr-promo-overview-silent",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423706/zikr-promo-overview-silent.mp4",
+          "bytes": 871321
+        }
+      },
+      "uploaded_at": "2026-12-16T12:21:43.764Z"
     },
     {
       "id": "promo-mushaf",
@@ -145,7 +157,7 @@
         "ayah_range_note": "Not printed: the bundled recording is continuous from ayah one, so the ayah the fade lands on is unknowable. See docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md",
         "licence": "CC0 1.0",
         "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "peak_dbfs": -22.0,
+        "peak_dbfs": -22,
         "mix_note": "full length, ducked 3 dB under text scenes",
         "source": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
         "credit_line_ar": "تلاوة عاقب عزيز، سورة الرحمن",
@@ -156,8 +168,20 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "آية الرحمن، ثم صفحة المصحف، ثم بطاقة المزايا.",
-      "status": "pending-upload",
-      "cloudinary": null
+      "status": "ready",
+      "cloudinary": {
+        "video": {
+          "public_id": "zikr-promo-mushaf",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423707/zikr-promo-mushaf.mp4",
+          "bytes": 1084910
+        },
+        "silent": {
+          "public_id": "zikr-promo-mushaf-silent",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423708/zikr-promo-mushaf-silent.mp4",
+          "bytes": 699039
+        }
+      },
+      "uploaded_at": "2026-12-16T12:21:43.764Z"
     },
     {
       "id": "promo-kids",
@@ -183,7 +207,7 @@
         "ayah_range_note": "Not printed: the bundled recording is continuous from ayah one, so the ayah the fade lands on is unknowable. See docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md",
         "licence": "CC0 1.0",
         "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "peak_dbfs": -22.0,
+        "peak_dbfs": -22,
         "mix_note": "full length, ducked 3 dB under text scenes",
         "source": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
         "credit_line_ar": "تلاوة عاقب عزيز، سورة الكوثر",
@@ -194,8 +218,20 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "عالم الأطفال، ثم صفحة الألعاب مع المستوى والنجوم، ثم بطاقة النهاية.",
-      "status": "pending-upload",
-      "cloudinary": null
+      "status": "ready",
+      "cloudinary": {
+        "video": {
+          "public_id": "zikr-promo-kids",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423709/zikr-promo-kids.mp4",
+          "bytes": 1092979
+        },
+        "silent": {
+          "public_id": "zikr-promo-kids-silent",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423710/zikr-promo-kids-silent.mp4",
+          "bytes": 741728
+        }
+      },
+      "uploaded_at": "2026-12-16T12:21:43.764Z"
     },
     {
       "id": "promo-tafsir",
@@ -221,7 +257,7 @@
         "ayah_range_note": "Not printed: the bundled recording is continuous from ayah one, so the ayah the fade lands on is unknowable. See docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md",
         "licence": "CC0 1.0",
         "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "peak_dbfs": -22.0,
+        "peak_dbfs": -22,
         "mix_note": "full length, ducked 3 dB under text scenes",
         "source": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
         "credit_line_ar": "تلاوة عاقب عزيز، سورة الزمر",
@@ -232,8 +268,20 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "آية تنزيل الكتاب، ثم صفحة التفسير، ثم بطاقة المزايا.",
-      "status": "pending-upload",
-      "cloudinary": null
+      "status": "ready",
+      "cloudinary": {
+        "video": {
+          "public_id": "zikr-promo-tafsir",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423711/zikr-promo-tafsir.mp4",
+          "bytes": 1041816
+        },
+        "silent": {
+          "public_id": "zikr-promo-tafsir-silent",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423712/zikr-promo-tafsir-silent.mp4",
+          "bytes": 678799
+        }
+      },
+      "uploaded_at": "2026-12-16T12:21:43.764Z"
     },
     {
       "id": "promo-adhkar",
@@ -259,7 +307,7 @@
         "ayah_range_note": "Not printed: the bundled recording is continuous from ayah one, so the ayah the fade lands on is unknowable. See docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md",
         "licence": "CC0 1.0",
         "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "peak_dbfs": -22.0,
+        "peak_dbfs": -22,
         "mix_note": "full length, ducked 3 dB under text scenes",
         "source": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
         "credit_line_ar": "تلاوة عاقب عزيز، سورة الناس",
@@ -270,8 +318,20 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "الأذكار، ثم صفحة الأذكار، ثم بطاقة المزايا.",
-      "status": "pending-upload",
-      "cloudinary": null
+      "status": "ready",
+      "cloudinary": {
+        "video": {
+          "public_id": "zikr-promo-adhkar",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423713/zikr-promo-adhkar.mp4",
+          "bytes": 989611
+        },
+        "silent": {
+          "public_id": "zikr-promo-adhkar-silent",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423714/zikr-promo-adhkar-silent.mp4",
+          "bytes": 595919
+        }
+      },
+      "uploaded_at": "2026-12-16T12:21:43.764Z"
     },
     {
       "id": "promo-hadith",
@@ -297,7 +357,7 @@
         "ayah_range_note": "Not printed: the bundled recording is continuous from ayah one, so the ayah the fade lands on is unknowable. See docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md",
         "licence": "CC0 1.0",
         "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "peak_dbfs": -22.0,
+        "peak_dbfs": -22,
         "mix_note": "full length, ducked 3 dB under text scenes",
         "source": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
         "credit_line_ar": "تلاوة عاقب عزيز، سورة الأحزاب",
@@ -308,8 +368,20 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "صفحة الأحاديث، ثم بطاقة المزايا، ثم بطاقة النهاية.",
-      "status": "pending-upload",
-      "cloudinary": null
+      "status": "ready",
+      "cloudinary": {
+        "video": {
+          "public_id": "zikr-promo-hadith",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423715/zikr-promo-hadith.mp4",
+          "bytes": 780971
+        },
+        "silent": {
+          "public_id": "zikr-promo-hadith-silent",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423716/zikr-promo-hadith-silent.mp4",
+          "bytes": 433938
+        }
+      },
+      "uploaded_at": "2026-12-16T12:21:43.764Z"
     },
     {
       "id": "promo-videos",
@@ -319,7 +391,7 @@
       "file": "zikr-promo-videos.mp4",
       "silent_file": "zikr-promo-videos-silent.mp4",
       "has_silent_master": true,
-      "duration_seconds": 17.0,
+      "duration_seconds": 17,
       "width": 720,
       "height": 1280,
       "fps": 30,
@@ -335,7 +407,7 @@
         "ayah_range_note": "Not printed: the bundled recording is continuous from ayah one, so the ayah the fade lands on is unknowable. See docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md",
         "licence": "CC0 1.0",
         "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "peak_dbfs": -22.0,
+        "peak_dbfs": -22,
         "mix_note": "full length, ducked 3 dB under text scenes",
         "source": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
         "credit_line_ar": "تلاوة عاقب عزيز، سورة العصر",
@@ -346,8 +418,20 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "الفيديوهات، ثم صفحة الفيديوهات، ثم بطاقة المزايا.",
-      "status": "pending-upload",
-      "cloudinary": null
+      "status": "ready",
+      "cloudinary": {
+        "video": {
+          "public_id": "zikr-promo-videos",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423717/zikr-promo-videos.mp4",
+          "bytes": 1014039
+        },
+        "silent": {
+          "public_id": "zikr-promo-videos-silent",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423718/zikr-promo-videos-silent.mp4",
+          "bytes": 660594
+        }
+      },
+      "uploaded_at": "2026-12-16T12:21:43.764Z"
     },
     {
       "id": "promo-articles",
@@ -373,7 +457,7 @@
         "ayah_range_note": "Not printed: the bundled recording is continuous from ayah one, so the ayah the fade lands on is unknowable. See docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md",
         "licence": "CC0 1.0",
         "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "peak_dbfs": -22.0,
+        "peak_dbfs": -22,
         "mix_note": "full length, ducked 3 dB under text scenes",
         "source": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
         "credit_line_ar": "تلاوة عاقب عزيز، سورة العلق",
@@ -384,9 +468,21 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "آية اقرأ، ثم صفحة المقالات، ثم بطاقة المزايا.",
-      "status": "pending-upload",
+      "status": "ready",
       "capture_note": "The library index renders grey placeholder covers on every card, so the scene films a real article page instead.",
-      "cloudinary": null
+      "cloudinary": {
+        "video": {
+          "public_id": "zikr-promo-articles",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423719/zikr-promo-articles.mp4",
+          "bytes": 1152653
+        },
+        "silent": {
+          "public_id": "zikr-promo-articles-silent",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423720/zikr-promo-articles-silent.mp4",
+          "bytes": 782625
+        }
+      },
+      "uploaded_at": "2026-12-16T12:21:43.764Z"
     },
     {
       "id": "promo-app",
@@ -412,7 +508,7 @@
         "ayah_range_note": "Not printed: the bundled recording is continuous from ayah one, so the ayah the fade lands on is unknowable. See docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md",
         "licence": "CC0 1.0",
         "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "peak_dbfs": -22.0,
+        "peak_dbfs": -22,
         "mix_note": "full length, ducked 3 dB under text scenes",
         "source": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
         "credit_line_ar": "تلاوة عاقب عزيز، سورة الإخلاص",
@@ -423,9 +519,21 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "واجهة الرئيسية داخل إطار الهاتف، ثم بطاقة المزايا.",
-      "status": "pending-upload",
+      "status": "ready",
       "capture_note": "Mobile web app at 390px inside a phone frame. No captures exist from the installed APK, so nothing claims a store listing.",
-      "cloudinary": null
+      "cloudinary": {
+        "video": {
+          "public_id": "zikr-promo-app",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423721/zikr-promo-app.mp4",
+          "bytes": 1022332
+        },
+        "silent": {
+          "public_id": "zikr-promo-app-silent",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423722/zikr-promo-app-silent.mp4",
+          "bytes": 629793
+        }
+      },
+      "uploaded_at": "2026-12-16T12:21:43.764Z"
     },
     {
       "id": "promo-ramadan",
@@ -451,7 +559,7 @@
         "ayah_range_note": "Not printed: the bundled recording is continuous from ayah one, so the ayah the fade lands on is unknowable. See docs/promos/PROMO_RECITATION_CREDIT_RULE_2026-12-15.md",
         "licence": "CC0 1.0",
         "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "peak_dbfs": -22.0,
+        "peak_dbfs": -22,
         "mix_note": "full length, ducked 3 dB under text scenes",
         "source": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
         "credit_line_ar": "تلاوة عاقب عزيز، سورة القدر",
@@ -462,15 +570,28 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "آية القدر، ثم رمضان، ثم خطة الختمة، ثم بطاقة النهاية.",
-      "status": "pending-upload",
+      "status": "ready",
       "capture_note": "Films the countdown with per-governorate prayer times and the 30-juz khatma plan. The last-ten-nights and tawasih blocks were not verified, so they are not in the cut.",
-      "cloudinary": null
+      "cloudinary": {
+        "video": {
+          "public_id": "zikr-promo-ramadan",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423723/zikr-promo-ramadan.mp4",
+          "bytes": 1263121
+        },
+        "silent": {
+          "public_id": "zikr-promo-ramadan-silent",
+          "secure_url": "https://res.cloudinary.com/dcuveyab9/video/upload/v1797423724/zikr-promo-ramadan-silent.mp4",
+          "bytes": 793442
+        }
+      },
+      "uploaded_at": "2026-12-16T12:21:43.764Z"
     }
   ],
   "status_summary": {
-    "ready": 0,
-    "pending-upload": 10,
+    "ready": 10,
+    "pending-upload": 0,
     "upload-failed": 0
   },
-  "assets_root_note": "public_id is zikr-promo-<slug> and zikr-promo-<slug>-silent; the delivery URL for each is in items[].cloudinary, written by the upload step."
+  "assets_root_note": "public_id is zikr-promo-<slug> and zikr-promo-<slug>-silent; the delivery URL for each is in items[].cloudinary, written by the upload step.",
+  "uploaded_at": "2026-12-16T12:21:43.764Z"
 }
