@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BookmarkButton } from '@/features/quran/components/bookmark-button';
 import { DetailCard, DetailShell } from '@/features/sections/components/detail-shell';
-import { getHadithByNumber } from '@/features/hadith/services/hadith';
+import { getHadithByNumber, getHadithPrerenderTargets } from '@/features/hadith/services/hadith';
 import { resolveHadithDisplay } from '@/features/hadith/types/hadith';
 import { ShareButton } from '@/components/ui/share-button';
 import { LocaleLink as Link } from "@/components/layout/locale-link";
@@ -12,6 +12,7 @@ import { getHadithBook } from '@/features/hadith/services/hadith';
 import { getRequestLocale } from '@/lib/i18n/server';
 import { parsePositiveIntegerRouteSegment } from '@/lib/route-params';
 import { HadithSourceNote } from "@/features/hadith/components/hadith-source-note";
+import { readFailureMark, skipPrerenderWhenReadFailed } from "@/lib/data/prerender-safety";
 
 // A number the corpus does not hold must answer 404, and the check has to happen in
 // generateMetadata rather than in the page body.
@@ -28,6 +29,28 @@ import { HadithSourceNote } from "@/features/hadith/components/hadith-source-not
 // guard (no-time-based-revalidate): it turns the route into ISR, so every view becomes a Worker
 // invocation at 12.58 ms p50 CPU against the 10 ms free ceiling. The route stays prerendered or
 // dynamic on demand and the deploy and tags carry the change.
+
+/**
+ * The first thousand hadith pages are prerendered, so they are answered from the asset layer instead
+ * of being rendered by the Worker on every cache miss.
+ *
+ * Measured on 2026-12-16: /library answers a cache-busted request with `x-nextjs-cache: HIT`, which
+ * means the prerender cache served it; the hadith detail page had no such header, which means the
+ * Worker rendered it. Both looked the same at the edge, because Cloudflare cached the Worker's answer.
+ * Under crawl load every one of those cache misses is an invocation, which is the ceiling this is for.
+ *
+ * The same failure rule as the other prerendered routes: if the read failed, prerender nothing and let
+ * the route render on demand rather than baking an empty state into the asset layer.
+ */
+async function generateStaticParamsUnsafe(): Promise<{ book: string; id: string }[]> {
+  return getHadithPrerenderTargets();
+}
+
+export async function generateStaticParams() {
+  const mark = readFailureMark();
+  const params = await generateStaticParamsUnsafe();
+  return skipPrerenderWhenReadFailed("/hadith/[book]/[id]", mark, params);
+}
 
 interface HadithDetailPageProps {
   params: Promise<{ book: string; id: string }>;

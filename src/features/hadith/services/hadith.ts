@@ -565,3 +565,28 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
 // will do. cache() scopes the memoization to a single request and never across them.
 export const getHadithBook = cache(getHadithBookImpl);
 export const getHadithByNumber = cache(getHadithByNumberImpl);
+
+/**
+ * The hadith pages a build will prerender, in the same window the sitemap covers.
+ *
+ * One thousand, not the 36,370 published rows: the REST layer caps a response at 1,000 anyway, and
+ * the point of the first step is to move pages that already have a sitemap URL off the Worker rather
+ * than to add URLs. Widening is a separate decision that needs the build cost and the crawl numbers.
+ */
+export const HADITH_PRERENDER_LIMIT = 1000;
+
+export type HadithPrerenderTarget = { book: string; id: string };
+
+export async function getHadithPrerenderTargets(
+  limit: number = HADITH_PRERENDER_LIMIT,
+): Promise<HadithPrerenderTarget[]> {
+  // Ordered by id, the primary key: the same thousand rows come back on every fetch, so a build's
+  // prerender set is stable and the query stays on the index.
+  const rows = await supabaseServerAnonRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
+    `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&order=id.asc&limit=${limit}`,
+  ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
+  return rows
+    .filter((row) => row.hadith_books?.slug && row.hadith_number)
+    .map((row) => ({ book: row.hadith_books!.slug, id: String(row.hadith_number) }));
+}
+
