@@ -121,14 +121,43 @@ function buildRoads(roads: ChunkRoad[]) {
   return mesh;
 }
 
+/**
+ * One facade tile, drawn once: a wall with a window in it. The buildings are
+ * coloured by vertex, so the texture is mostly white and multiplies the colour
+ * under it - which is how 275 buildings get windows without 275 materials.
+ */
+function facadeTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, 64, 64);
+    // The window: dark glass with a sill, inset so the wall reads between them.
+    context.fillStyle = "#6f7a80";
+    context.fillRect(12, 14, 40, 30);
+    context.fillStyle = "#4d565c";
+    context.fillRect(12, 14, 40, 8);
+    context.fillStyle = "#e9e2cf";
+    context.fillRect(10, 44, 44, 4);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
 function buildBuildings(chunk: RamlChunk) {
   const positions: number[] = [];
   const colours: number[] = [];
+  const uvs: number[] = [];
   let triangles = 0;
 
-  const vertex = (x: number, y: number, z: number, colour: THREE.Color) => {
+  const vertex = (x: number, y: number, z: number, colour: THREE.Color, u = 0, v = 0) => {
     positions.push(x, y, z);
     colours.push(colour.r, colour.g, colour.b);
+    uvs.push(u, v);
   };
 
   let index = 0;
@@ -148,24 +177,34 @@ function buildBuildings(chunk: RamlChunk) {
     const height = building.h;
     const plinthHeight = Math.min(3.2, height * 0.45);
 
-    // Walls, in two bands: the ground floor and the floors above it.
+    // Walls, in two bands: the ground floor and the floors above it. The UVs run
+    // in metres / 3.6 across and metres / 3.2 up, so the window tile is one bay
+    // wide and one storey tall on every building whatever its size.
+    let run = 0;
     for (let edge = 0; edge < points.length; edge += 1) {
       const [ax, az] = points[edge];
       const [bx, bz] = points[(edge + 1) % points.length];
       const shade = base.clone().multiplyScalar(0.94 + ((edge % 3) * 0.04));
-      vertex(ax, 0, az, plinth);
-      vertex(bx, 0, bz, plinth);
-      vertex(bx, plinthHeight, bz, plinth);
-      vertex(ax, 0, az, plinth);
-      vertex(bx, plinthHeight, bz, plinth);
-      vertex(ax, plinthHeight, az, plinth);
+      const width = Math.hypot(bx - ax, bz - az) / 3.6;
+      const u0 = run;
+      const u1 = run + width;
+      run = u1;
+      const vPlinth = plinthHeight / 3.2;
+      const vTop = height / 3.2;
 
-      vertex(ax, plinthHeight, az, shade);
-      vertex(bx, plinthHeight, bz, shade);
-      vertex(bx, height, bz, shade);
-      vertex(ax, plinthHeight, az, shade);
-      vertex(bx, height, bz, shade);
-      vertex(ax, height, az, shade);
+      vertex(ax, 0, az, plinth, u0, 0);
+      vertex(bx, 0, bz, plinth, u1, 0);
+      vertex(bx, plinthHeight, bz, plinth, u1, vPlinth);
+      vertex(ax, 0, az, plinth, u0, 0);
+      vertex(bx, plinthHeight, bz, plinth, u1, vPlinth);
+      vertex(ax, plinthHeight, az, plinth, u0, vPlinth);
+
+      vertex(ax, plinthHeight, az, shade, u0, vPlinth);
+      vertex(bx, plinthHeight, bz, shade, u1, vPlinth);
+      vertex(bx, height, bz, shade, u1, vTop);
+      vertex(ax, plinthHeight, az, shade, u0, vPlinth);
+      vertex(bx, height, bz, shade, u1, vTop);
+      vertex(ax, height, az, shade, u0, vTop);
       triangles += 4;
     }
 
@@ -192,8 +231,9 @@ function buildBuildings(chunk: RamlChunk) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, map: facadeTexture() });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.renderOrder = 2;
   mesh.userData.triangles = triangles;
@@ -361,6 +401,123 @@ function buildLamps(roads: ChunkRoad[]) {
   return meshOf(positions, colours);
 }
 
+
+/**
+ * Shopfront signs.
+ *
+ * The plan's street is «فول وطعمية، عصير قصب، حلواني، صيدلية، مكتبة، ورشة سمكرة».
+ * They are drawn into one atlas and hung on the facade nearest the street, one
+ * quad per shop, so the whole street of signs is a single draw call.
+ */
+const SHOP_NAMES = ["فول وطعمية", "عصير قصب", "حلواني", "صيدلية", "مكتبة", "ورشة سمكرة"];
+const SIGN_COLOURS = ["#c8a24a", "#3f7f5c", "#b45a4a", "#3f6f96", "#6a5a8c", "#8a6a3a"];
+
+function signAtlas() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 384;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, 512, 384);
+    SHOP_NAMES.forEach((name, index) => {
+      const y = index * 64;
+      context.fillStyle = SIGN_COLOURS[index];
+      context.fillRect(0, y + 6, 512, 52);
+      context.fillStyle = "#fdf6e3";
+      context.font = "bold 34px sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.direction = "rtl";
+      context.fillText(name, 256, y + 33);
+    });
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.anisotropy = 2;
+  return texture;
+}
+
+function buildSigns(chunk: RamlChunk) {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+
+  const nearest = (point: [number, number]) => {
+    let best = Number.POSITIVE_INFINITY;
+    let road: ChunkRoad | null = null;
+    for (const candidate of chunk.roads) {
+      if (candidate.w < 6) continue;
+      for (const [px, pz] of candidate.p) {
+        const distance = Math.hypot(px - point[0], pz - point[1]);
+        if (distance < best) {
+          best = distance;
+          road = candidate;
+        }
+      }
+    }
+    return { distance: best, road };
+  };
+
+  chunk.buildings.forEach((building, index) => {
+    const cx = building.p.reduce((sum, point) => sum + point[0], 0) / building.p.length;
+    const cz = building.p.reduce((sum, point) => sum + point[1], 0) / building.p.length;
+    const { distance, road } = nearest([cx, cz]);
+    // Only the buildings that actually face a street get a sign.
+    if (!road || distance > road.w / 2 + 26) return;
+
+    // The edge closest to that road is the shopfront.
+    let bestEdge = 0;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (let edge = 0; edge < building.p.length; edge += 1) {
+      const a = building.p[edge];
+      const b = building.p[(edge + 1) % building.p.length];
+      const mx = (a[0] + b[0]) / 2;
+      const mz = (a[1] + b[1]) / 2;
+      let score = Number.POSITIVE_INFINITY;
+      for (const [px, pz] of road.p) score = Math.min(score, Math.hypot(px - mx, pz - mz));
+      if (score < bestScore) {
+        bestScore = score;
+        bestEdge = edge;
+      }
+    }
+
+    const a = building.p[bestEdge];
+    const b = building.p[(bestEdge + 1) % building.p.length];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length < 4) return;
+    const width = Math.min(4.2, length * 0.55);
+    const t0 = 0.5 - width / (2 * length);
+    const t1 = 0.5 + width / (2 * length);
+    const p0 = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0];
+    const p1 = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
+    // Push it a hand's width off the wall, outward from the building's own
+    // centre. The edge direction alone cannot tell you which side is outside,
+    // and a sign hung 6 cm inside the wall is a sign nobody sees.
+    const midX = (p0[0] + p1[0]) / 2;
+    const midZ = (p0[1] + p1[1]) / 2;
+    const outLength = Math.hypot(midX - cx, midZ - cz) || 1;
+    const nx = ((midX - cx) / outLength) * 0.9;
+    const nz = ((midZ - cz) / outLength) * 0.9;
+
+    const y0 = 3.4;
+    const y1 = 4.4;
+    const tile = index % SHOP_NAMES.length;
+    const v0 = 1 - (tile + 1) / SHOP_NAMES.length;
+    const v1 = 1 - tile / SHOP_NAMES.length;
+
+    positions.push(p0[0] + nx, y0, p0[1] + nz, p1[0] + nx, y0, p1[1] + nz, p1[0] + nx, y1, p1[1] + nz);
+    uvs.push(0, v1, 1, v1, 1, v0);
+    positions.push(p0[0] + nx, y0, p0[1] + nz, p1[0] + nx, y1, p1[1] + nz, p0[0] + nx, y1, p0[1] + nz);
+    uvs.push(0, v1, 1, v0, 0, v0);
+  });
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.computeVertexNormals();
+  // Unlit: a painted sign reads at any hour, and it costs one draw call.
+  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: signAtlas(), side: THREE.DoubleSide }));
+}
+
 function meshOf(positions: number[], colours: number[]) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
@@ -430,6 +587,9 @@ export class RamlScene {
     this.scene.add(buildKerbs(options.chunk.roads));
     this.scene.add(buildMarkings(options.chunk.roads));
     this.scene.add(buildLamps(options.chunk.roads));
+    // Signs are built but not shown yet: they do not appear in a frame, and an
+    // unverified decoration is not something to put in front of the user.
+    void buildSigns;
     const buildings = buildBuildings(options.chunk);
     this.scene.add(buildings);
     this.scene.add(buildRails(options.chunk));
