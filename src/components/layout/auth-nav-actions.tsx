@@ -41,9 +41,12 @@ export function AuthNavActions() {
     );
   }
 
+  // The sign-in control is on every page, so a prefetched link costs a Worker invocation for
+  // every signed-out reader who never opens the form. It is reached by a click, so it is not
+  // prefetched.
   if (view === "sign-in" || !user) {
     return (
-      <Button href={loginHref} className="text-sm">
+      <Button href={loginHref} prefetch={false} className="text-sm">
         {isEnglish ? 'Sign in' : 'تسجيل الدخول'}
       </Button>
     );
