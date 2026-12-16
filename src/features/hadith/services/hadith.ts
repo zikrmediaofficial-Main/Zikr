@@ -1,5 +1,4 @@
 import "server-only";
-import { recordHadithReadAttempt, recordHadithSnapshotFallback } from "./hadith-fallback-health";
 
 import { cache } from "react";
 
@@ -22,17 +21,6 @@ import type { PaginationMeta } from "@/lib/types/common";
 
 const HADITH_API_BASE =
   getServerEnv().HADITH_API_BASE_URL || "https://ummahapi.com/api/hadith";
-
-/**
- * The external hadith API is a fallback, never the source of truth, so it gets one bounded
- * attempt. safeApiFetch defaults to a 10s timeout with two retries - up to 30 seconds on a
- * request path - and this is the only branch on the hadith routes that can run that long.
- * On 15 Dec the family produced 53 edge 504s and 31 client-closed 499s in the 09:00-10:00Z
- * hour while every cached page answered in single-digit milliseconds, and the ladder is the
- * explanation that fits: the database read fails under pressure, and the fallback then waits
- * on a second network hop that nobody bounded.
- */
-const EXTERNAL_FALLBACK_BUDGET = { timeout: 5000, retries: 0 } as const;
 
 const loadOfflineHadithSnapshot = createOfflineHadithSnapshotLoader(async () => {
   const [books, hadiths] = await Promise.all([
@@ -58,8 +46,6 @@ type DbHadith = {
   ref: string | null;
   grade_ar?: string | null;
   grade_en?: string | null;
-  /** Present when the query asked for it; a search result needs it to build its own link. */
-  hadith_books?: { slug: string } | null;
 };
 
 
@@ -125,17 +111,10 @@ function mapDbHadithBook(book: DbHadithBook, locale: Locale = "ar"): HadithBook 
   };
 }
 
-// The second parameter is `string | number` on purpose. Callers that have the collection slug pass
-// it; callers that hand this straight to Array.map pass nothing, and map hands the index in as the
-// second argument. A signature of `string` alone makes `rows.map(mapDbHadith)` a type error, and
-// silently taking that index as a slug would put `/hadith/0/12` in a search result. Only a
-// non-empty string is a slug here; anything else means "this row did not come with its book".
-function mapDbHadith(hadith: DbHadith, bookSlug?: string | number): Hadith {
+function mapDbHadith(hadith: DbHadith): Hadith {
   const english = hadith.text_en?.trim() || undefined;
-  const slug = typeof bookSlug === "string" && bookSlug.trim() ? bookSlug : undefined;
   return {
     number: Number.parseInt(hadith.hadith_number, 10),
-    ...(slug ? { bookSlug: slug } : {}),
     arab: hadith.text_ar,
     english,
     contentLocale: english ? "en" : "ar",
@@ -188,55 +167,17 @@ async function getOfflineHadithBookPage(
     const from = (safePage - 1) * safeLimit;
     const data = result.rows.slice(from, from + safeLimit).map(row => mapDbHadith(row));
     if (!data.length) return null;
-    // Counted where it happens: a fallback that fires silently will fire forever.
-    recordHadithSnapshotFallback(slug, "database read failed; served the bundled snapshot");
     return {
       name: resolveHadithBookName(result.book.name_ar, result.book.name_en, locale),
       slug,
       total: result.rows.length,
       pagination: makePagination(safePage, safeLimit, result.rows.length),
-      // The bundled snapshot holds a fraction of each book (180 of Abu Dawud's 5,272), so its
-      // row count is a property of the copy, not of the book. Marked so the header does not
-      // print it as the total.
-      fromSnapshot: true,
       data,
     };
   } catch (error) {
     console.error("[hadith-service] Offline hadith page unavailable:", error);
     return null;
   }
-}
-
-/**
- * The bundled snapshot holds a fraction of each book, so a page past its end has nothing to
- * serve from it. Reaching the external API for that page is what put a 30-second ladder on the
- * request path, so a book the snapshot knows about never goes out to the network: the last page
- * the copy holds is served instead, and the response is already flagged `fromSnapshot` so the
- * header states the copy rather than the book's total.
- *
- * Returns null only when the snapshot has never heard of the book, which is the one case where
- * the external API is the only remaining source.
- */
-async function getOfflineHadithBookPageForFallback(
-  slug: string,
-  page: number,
-  limit: number,
-  locale: Locale,
-): Promise<HadithResponse<Hadith[]> | null> {
-  const exact = await getOfflineHadithBookPage(slug, page, limit, locale);
-  if (exact) return exact;
-
-  const snapshot = await loadOfflineHadithSnapshot().catch(() => null);
-  if (!snapshot) return null;
-  const result = getOfflineHadithRowsForBook(snapshot, slug);
-  if (!result) return null;
-
-  const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit) || 20));
-  const safePage = Math.max(1, Math.trunc(page) || 1);
-  const lastPage = Math.max(1, Math.ceil(result.rows.length / safeLimit));
-  if (lastPage === safePage) return null;
-
-  return getOfflineHadithBookPage(slug, lastPage, limit, locale);
 }
 
 async function getOfflineHadithByNumber(
@@ -303,7 +244,6 @@ function mapUmmahHadith(hadith: UmmahHadith): Hadith | null {
 async function getUmmahBooks(locale: Locale = "ar"): Promise<HadithBook[]> {
   const { data, error } = await safeApiFetch<UmmahBooksResponse>(
     `${HADITH_API_BASE.replace(/\/$/, "")}/collections`,
-    EXTERNAL_FALLBACK_BUDGET,
   );
   if (error || !data?.success) return [];
 
@@ -324,7 +264,6 @@ async function getUmmahBook(
   });
   const { data, error } = await safeApiFetch<UmmahCollectionResponse>(
     `${HADITH_API_BASE.replace(/\/$/, "")}/${encodeURIComponent(slug)}?${params.toString()}`,
-    EXTERNAL_FALLBACK_BUDGET,
   );
   const collection = data?.data;
   if (error || !data?.success || !collection) return null;
@@ -359,7 +298,6 @@ async function getUmmahHadithByNumber(
 ): Promise<Hadith | null> {
   const { data, error } = await safeApiFetch<UmmahSingleResponse>(
     `${HADITH_API_BASE.replace(/\/$/, "")}/${encodeURIComponent(book)}/${number}`,
-    EXTERNAL_FALLBACK_BUDGET,
   );
   if (error || !data?.success) return null;
   return data.data ? mapUmmahHadith(data.data) : null;
@@ -395,12 +333,11 @@ async function getHadithBookImpl(
   const clean = slug.trim();
   if (!clean) return null;
 
-  recordHadithReadAttempt();
   const dbBooks = await readSupabase<DbHadithBook[]>(
     `/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count,coverage_note&slug=eq.${encodeURIComponent(clean)}&limit=1`,
   );
   if (dbBooks === null) {
-    const offline = await getOfflineHadithBookPageForFallback(clean, page, limit, locale);
+    const offline = await getOfflineHadithBookPage(clean, page, limit, locale);
     if (offline) return offline;
   }
   if (dbBooks?.[0]) {
@@ -417,7 +354,7 @@ async function getHadithBookImpl(
     };
 
     if (!shouldFallbackToExternalHadith(dbHadiths)) {
-      const mappedData = dbHadiths.map((hadith) => mapDbHadith(hadith, clean));
+      const mappedData = dbHadiths.map(mapDbHadith);
       let remoteByNumber = new Map<number, Hadith>();
       if (locale === "en" && mappedData.some((hadith) => !hadith.english?.trim())) {
         const remoteLocalized = await getUmmahBook(clean, page, limit, "en");
@@ -440,11 +377,9 @@ async function getHadithBookImpl(
       };
     }
 
-    const offline = await getOfflineHadithBookPageForFallback(clean, page, limit, locale);
+    const offline = await getOfflineHadithBookPage(clean, page, limit, locale);
     if (offline) return offline;
 
-    // No snapshot for this book at all: the external API is the only source left, and it gets
-    // one bounded attempt rather than a ladder.
     const remoteLocalized = await getUmmahBook(clean, page, limit, locale);
     if (remoteLocalized) return remoteLocalized;
   }
@@ -472,7 +407,7 @@ async function getHadithByNumberImpl(
     );
     if (!shouldFallbackToExternalHadith(dbHadiths)) {
       if (!dbHadiths[0]) return null;
-      const mapped = mapDbHadith(dbHadiths[0], book);
+      const mapped = mapDbHadith(dbHadiths[0]);
       if (locale === "en" && !mapped.english?.trim()) {
         const remote = await getUmmahHadithByNumber(book, number, "en");
         if (remote?.english?.trim()) {
@@ -488,27 +423,36 @@ async function getHadithByNumberImpl(
   return getUmmahHadithByNumber(book, number, locale);
 }
 
-export async function searchHadith(query: string, locale: Locale = "ar"): Promise<Hadith[]> {
+/**
+ * Which corpus answered a hadith search.
+ *
+ * `snapshot` means the live table did not answer and the bundled offline snapshot did. The
+ * reader has to be told: the snapshot holds a fraction of the published rows, so an answer
+ * from it is partial, and a partial answer presented as a full one is worse than a busy
+ * message. The search surface carries this through to the response and renders it.
+ */
+export type HadithSearchSource = "database" | "snapshot";
+
+export async function searchHadithWithSource(
+  query: string,
+  locale: Locale = "ar",
+): Promise<{ rows: Hadith[]; source: HadithSearchSource }> {
   const q = query.trim();
   if (!q) return [];
 
   const safeQuery = normalizeArabicSearchText(q).slice(0, 100);
   if (!safeQuery) return [];
-  recordHadithReadAttempt();
   const dbHadiths = await readSupabase<DbHadith[]>(
-    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en,hadith_books(slug)&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
+    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
   );
   if (!shouldFallbackToExternalHadith(dbHadiths)) {
     // A successful empty DB result is authoritative: do not query the external
     // catalogue or stale offline snapshot, which could re-expose hidden content.
-    return dbHadiths.map(mapDbHadith);
+    return { rows: dbHadiths.map(mapDbHadith), source: "database" };
   }
 
   const offlineMatches = await searchOfflineHadith(q);
-  if (offlineMatches.length > 0) {
-    recordHadithSnapshotFallback("search", "database read failed; answered from the bundled snapshot");
-    return offlineMatches;
-  }
+  if (offlineMatches.length > 0) return { rows: offlineMatches, source: "snapshot" };
 
   const books = await getHadithBooks(locale);
   const seedBooks = books.slice(0, 3);
@@ -516,16 +460,31 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
   const collections = await Promise.all(
     seedBooks.map(book => getHadithBook(book.id, 1, 50, locale)),
   );
-  return collections
-    .flatMap((collection, index) =>
-      (collection?.data ?? []).map((item) => ({ ...item, bookSlug: seedBooks[index]?.slug ?? seedBooks[index]?.id })),
-    )
-    .filter((item) => {
-      const haystack = locale === "en" ? item.english : item.arab;
-      return Boolean(
-        haystack && normalizeArabicSearchText(haystack).includes(normalizedQuery),
-      ) || item.id?.toLowerCase().includes(q.toLowerCase());
-    });
+  return {
+    rows: collections
+      .flatMap(collection => collection?.data ?? [])
+      .filter((item) => {
+        const haystack = locale === "en" ? item.english : item.arab;
+        return Boolean(
+          haystack && normalizeArabicSearchText(haystack).includes(normalizedQuery),
+        ) || item.id?.toLowerCase().includes(q.toLowerCase());
+      }),
+    source: "snapshot",
+  };
+}
+
+/** How many hadiths the bundled snapshot actually holds, for telling a reader how partial an answer is. */
+export async function offlineHadithSnapshotRowCount(): Promise<number | null> {
+  try {
+    const snapshot = await loadOfflineHadithSnapshot();
+    return snapshot.hadiths.length;
+  } catch {
+    return null;
+  }
+}
+
+export async function searchHadith(query: string, locale: Locale = "ar"): Promise<Hadith[]> {
+  return (await searchHadithWithSource(query, locale)).rows;
 }
 
 // generateMetadata and the page body ask for the same book and hadith, so without
