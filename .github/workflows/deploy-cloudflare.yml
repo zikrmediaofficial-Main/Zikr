@@ -41,6 +41,8 @@ concurrency:
   # production takes it. postdeploy-load-check.yml takes the same group for its rollback job and
   # nothing else, so a deploy and a rollback can never interleave while a read-only sweep runs
   # unblocked. Do not rename the group and do not add a second one - the lock is the shared name.
+  group: deploy-cloudflare-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   # A queued run whose head is no longer main's tip would deploy an older commit over newer work.
@@ -1163,33 +1165,7 @@ jobs:
       # cf-cache-status. Writing the same html out at the route path lets the asset
       # layer answer it without invoking the Worker. Reported, not asserted, because
       # how many routes the build pre-populates is a property of the build.
-      - name: Put the prerendered pages on the asset layer
-        id: prerender-assets
-        if: success()
-        run: |
-          set -euo pipefail
-          node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender-assets.json
-          node -e '
-            const report = require("/tmp/prerender-assets.json");
-            const lines = [
-              "### Prerendered pages on the asset layer",
-              "",
-              `- page cache entries: ${report.pageEntries}`,
-              `- files written: ${report.filesWritten}`,
-              `- assets files: ${report.assetsFilesBefore} -> ${report.assetsFilesAfter}`,
-              `- failed: ${report.failed.length}`,
-            ];
-            for (const line of lines) console.log(line);
-            if (process.env.GITHUB_STEP_SUMMARY) require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
-            if (report.failed.length) console.log("::warning::some prerendered pages could not be written: " + report.failed.map((f) => f.routePath).join(", "));
-          '
 
-      # The reference the net compares against. It used to be the committed
-      # scripts/contrast-baseline.json, which nothing updates: it was measured on 2026-12-11 and
-      # every deploy since was judged against those numbers. The newest artifact is a measurement
-      # of a build that actually shipped, so it is the honest reference; the committed file stays
-      # as the fallback for the case where the artifact is missing or unreadable, because a net
-      # with no reference at all would have to either pass everything or fail everything.
       - name: Newest contrast baseline
         id: baseline
         if: success()
