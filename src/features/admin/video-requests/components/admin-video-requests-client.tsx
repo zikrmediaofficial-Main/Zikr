@@ -462,6 +462,8 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
   });
   const reviewEligibleIds = new Set(reviewEligibleVisible.map((request) => request.id));
   const selectedReviewVisibleCount = reviewEligibleVisible.filter((request) => selectedReviewIds.has(request.id)).length;
+  const hiddenSelectedCount = Math.max(0, selectedIds.size - selectedVisibleCount);
+  const hiddenReviewSelectedCount = Math.max(0, selectedReviewIds.size - selectedReviewVisibleCount);
 
   useEffect(() => {
     if (selectAllReviewRef.current) {
@@ -475,9 +477,15 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
   }, [eligibleVisible.length, selectedVisibleCount]);
 
   function applyFilter(nextFilter: QueueFilter) {
+    // A filter changes what you are looking at; it must not throw away what you picked.
+    // It used to clear both selections here, so tapping a status tile looked like the
+    // action had run and been reset: the options closed, the selection vanished, and no
+    // request was ever sent. Selections now survive a filter change, and anything that is
+    // selected but no longer visible is counted and said out loud below the tiles.
+    // Both destructive paths already intersect with the visible lists before acting
+    // (deleteSelected line ~501, approveSelectedForPublishing line ~649), so a selection
+    // that is out of sight can never be executed by accident.
     setFilter(nextFilter);
-    setSelectedIds(new Set());
-    setSelectedReviewIds(new Set());
     // Keep the filter in the URL so the current view survives a refresh and can
     // be sent to someone. history.replaceState avoids a server round trip and a
     // re-render of the list the user is already looking at.
@@ -864,7 +872,8 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       {message && <div role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-brand-cream/85">{message}</div>}
 
       <section id="queue" className="grid grid-cols-2 gap-3 md:grid-cols-6 scroll-mt-24">
-        <button type="button" onClick={() => applyFilter("review")} className={`rounded-2xl border p-4 text-right transition ${filter === "review" ? "border-brand-gold/40 bg-brand-gold/10" : "border-brand-gold/10 bg-black/15"}`}>
+        <button type="button" aria-pressed={filter === "review"} onClick={() => applyFilter("review")} className={`rounded-2xl border p-4 text-right transition ${filter === "review" ? "border-brand-gold/40 bg-brand-gold/10" : "border-brand-gold/10 bg-black/15"}`}>
+          <span className="block text-[10px] uppercase tracking-widest text-brand-cream/30">فلتر</span>
           <span className="text-xs text-brand-cream/45">مراجعة المتوقفة</span>
           <span className="mt-1 block text-2xl font-bold text-brand-gold">{counts.review}</span>
         </button>
@@ -872,14 +881,24 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
           <button
             key={status}
             type="button"
+            aria-pressed={filter === status}
             onClick={() => applyFilter(status)}
             className={`rounded-2xl border p-4 text-right transition ${filter === status ? "border-brand-gold/40 bg-brand-gold/10" : "border-brand-gold/10 bg-black/15"}`}
           >
+            <span className="block text-[10px] uppercase tracking-widest text-brand-cream/30">فلتر</span>
             <span className="text-xs text-brand-cream/45">{status === "all" ? "إجمالي" : STATUS_LABELS[status]}</span>
             <span className="mt-1 block text-2xl font-bold text-brand-gold">{counts[status]}</span>
           </button>
         ))}
       </section>
+
+      {(hiddenSelectedCount > 0 || hiddenReviewSelectedCount > 0) && (
+        <p role="status" className="text-xs leading-6 text-amber-200/85">
+          {hiddenSelectedCount > 0 && <>محدَّد خارج الفلتر للحذف: {hiddenSelectedCount}. </>}
+          {hiddenReviewSelectedCount > 0 && <>محدَّد خارج الفلتر للمراجعة: {hiddenReviewSelectedCount}. </>}
+          التحديد محفوظ؛ لا يُنفَّذ على ما لا تراه.
+        </p>
+      )}
 
       {reviewEligibleVisible.length > 0 && (
         <Card className="space-y-4 border-sky-400/20 p-4">
