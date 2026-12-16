@@ -61,6 +61,14 @@ export type FacebookPageLookup<T> = {
   multiplePages: boolean;
   complete: boolean;
   pagesFetched: number;
+  /**
+   * Every Page the token could see, as id and name only.
+   *
+   * A lookup that finds nothing used to be indistinguishable from a lookup that saw nothing: both
+   * answered "page not found", and the person reading it could not tell "you do not manage that Page"
+   * from "this account manages no Pages at all". These two fields are what lets the screen say which.
+   */
+  seen?: Array<{ id: string; name?: string }>;
   error?: FacebookPageListError;
 };
 
@@ -103,6 +111,13 @@ export async function findFacebookPageAcrossPages<T extends { id?: string }>(
   const pages = new Map<string, T>();
   const seenCursors = new Set<string>();
   let after: string | undefined;
+  const seenPages = () => [...pages.values()].map((page) => {
+    const record = page as { id?: unknown; name?: unknown };
+    return {
+      id: typeof record.id === "string" ? record.id : "",
+      ...(typeof record.name === "string" ? { name: record.name } : {}),
+    };
+  }).filter((entry) => entry.id);
 
   for (let pageIndex = 0; pageIndex < pageLimit; pageIndex += 1) {
     const response = await fetchPage(after);
@@ -111,6 +126,7 @@ export async function findFacebookPageAcrossPages<T extends { id?: string }>(
         page: null,
         multiplePages: false,
         complete: false,
+        seen: seenPages(),
         pagesFetched: pageIndex + 1,
         error: response.error,
       };
@@ -126,6 +142,7 @@ export async function findFacebookPageAcrossPages<T extends { id?: string }>(
           page,
           multiplePages: false,
           complete: true,
+          seen: seenPages(),
           pagesFetched: pageIndex + 1,
         };
       }
@@ -136,6 +153,7 @@ export async function findFacebookPageAcrossPages<T extends { id?: string }>(
         page: null,
         multiplePages: true,
         complete: true,
+        seen: seenPages(),
         pagesFetched: pageIndex + 1,
       };
     }
@@ -146,6 +164,7 @@ export async function findFacebookPageAcrossPages<T extends { id?: string }>(
         page: !configured && pages.size === 1 ? [...pages.values()][0] : null,
         multiplePages: pages.size > 1,
         complete: true,
+        seen: seenPages(),
         pagesFetched: pageIndex + 1,
       };
     }
@@ -154,6 +173,7 @@ export async function findFacebookPageAcrossPages<T extends { id?: string }>(
         page: null,
         multiplePages: !configured && pages.size > 1,
         complete: false,
+        seen: seenPages(),
         pagesFetched: pageIndex + 1,
       };
     }
@@ -165,6 +185,7 @@ export async function findFacebookPageAcrossPages<T extends { id?: string }>(
     page: null,
     multiplePages: !configured && pages.size > 1,
     complete: false,
+    seen: seenPages(),
     pagesFetched: pageLimit,
   };
 }
