@@ -32,6 +32,22 @@ const TARGETS = [
   // cannot be triggered by the publisher finishing, because a stall is the publisher
   // not running at all. Hourly here, from the scheduler that does not go missing.
   { workflow: "publish-stall-guard.yml", everyMinutes: 60 },
+  /**
+   * The video worker, which had no fallback at all.
+   *
+   * Its own cron is `17 3,9,15,21 * * *`, and GitHub drops those fires: on 2026-12-15 the
+   * 15:17Z slot did not fire and 21:17Z never appeared, and the one that did arrive came
+   * 97 minutes late. Nothing replaced it, because this Worker did not list it - so the
+   * four-a-day cadence rested entirely on the scheduler that goes missing.
+   *
+   * Slots rather than an interval, because an interval counts from whenever the Worker
+   * started and would drift across the day. `slotsUtc` plus a window just after the
+   * scheduled minute is the same stateless idea the interval targets use - one boundary
+   * per slot satisfies it, so a slot cannot dispatch twice: the window is one boundary
+   * wide on purpose. A Worker fire that misses its boundary misses that slot, exactly as
+   * the interval targets do, rather than firing the workflow a second time in the hour.
+   */
+  { workflow: "generate-ai-video.yml", slotsUtc: [3, 9, 15, 21], slotMinuteOfHour: 17, slotWindowMinutes: 5 },
 ];
 
 async function dispatch(env, workflow) {
@@ -56,14 +72,40 @@ async function dispatch(env, workflow) {
   return workflow;
 }
 
+/**
+ * Which targets this boundary should dispatch.
+ *
+ * Two shapes, one rule: a target fires at most once per boundary and never needs stored state.
+ * - everyMinutes: fire on every Nth five-minute boundary, counted from the epoch.
+ * - slotsUtc: fire in the listed UTC hours, on the boundary that falls in the window just
+ *   after the scheduled minute. Only one five-minute boundary fits a window that short, so
+ *   the slot cannot dispatch twice however often the Worker fires.
+ */
+export function dueTargets(boundary) {
+  const epochMinutes = Math.floor(boundary.getTime() / 60_000);
+  return TARGETS.filter((target) => {
+    if (Array.isArray(target.slotsUtc)) {
+      const hour = boundary.getUTCHours();
+      const minuteOfHour = boundary.getUTCMinutes();
+      const window = target.slotWindowMinutes ?? 5;
+      return (
+        target.slotsUtc.includes(hour) &&
+        minuteOfHour >= target.slotMinuteOfHour &&
+        minuteOfHour < target.slotMinuteOfHour + window
+      );
+    }
+    return target.everyMinutes <= 5 || epochMinutes % (target.everyMinutes / 5) === 0;
+  });
+}
+
+export const CRON_TRIGGER_TARGETS = TARGETS;
+
 const worker = {
   async scheduled(event, env, ctx) {
     // event.scheduledTime is the boundary this fire belongs to, so a target with a ten-minute
     // cadence runs on every other boundary rather than on every fire.
-    const minute = Math.floor((event.scheduledTime ?? Date.now()) / 60_000);
-    const due = TARGETS.filter(
-      (target) => target.everyMinutes <= 5 || minute % (target.everyMinutes / 5) === 0,
-    );
+    const boundary = new Date(event.scheduledTime ?? Date.now());
+    const due = dueTargets(boundary);
     ctx.waitUntil(
       Promise.allSettled(due.map((target) => dispatch(env, target.workflow))).then((results) => {
         for (const result of results) {
