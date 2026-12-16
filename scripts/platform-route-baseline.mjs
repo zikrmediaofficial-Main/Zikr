@@ -24,7 +24,9 @@
 // The newest two are the video control centre's slot pages and their English mirror.
 // The newest two are the English request and recovery pages, so the sign-in surface exists in
 // both trees rather than only in Arabic.
-export const EXPECTED_PLATFORM_PAGES = 248;
+// The newest one is /admin/video/library, the page the owner asked for by name: campaigns, generated
+// backgrounds and programme episodes with publish, use and next-episode actions.
+export const EXPECTED_PLATFORM_PAGES = 249;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
