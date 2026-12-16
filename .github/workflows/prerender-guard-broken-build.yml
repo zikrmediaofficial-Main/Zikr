@@ -1,0 +1,154 @@
+name: prerender-guard-broken-build
+
+# Evidence about the instrument, not about a change.
+#
+# scripts/verify-prerendered-content.mjs exists so a timeless page cannot bake a wrong state and
+# stay wrong until the next deploy. Its unit test proves the guard refuses a fixture. Only a build
+# proves the guard refuses a build, and a guard that passes everything passes silently, so the
+# evidence has to be a run that fails when it should.
+#
+# Weekly and on demand rather than per pull request: it compiles the whole app twice and nothing it
+# checks can change between two builds of the same commit.
+#
+#   intact  the catalog renders, /quran is extracted as a file, the guard exits 0.
+#   broken  the catalog's data read returns nothing, which is the state a failed corpus read and an
+#           unreachable database produce together. The page is still extracted, and the guard must
+#           exit 1 naming the marker it found.
+#
+# Why the break is at the read seam and not a renamed public/quran/mushaf-hafs.json: removing the
+# corpus trips the prebuild's offline-content verification, so the build would stop before any page
+# was prerendered and the guard would never run. A leg that cannot reach the guard proves nothing.
+# The fixture patch keeps the component's own empty branch, so the marker the guard matches is the
+# marker the page really renders, and it is applied here and nowhere else.
+on:
+  schedule:
+    # Mondays, 04:17 UTC. Off the hour so it does not queue behind every other scheduled job.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+  # The merge that adds this job is its own first run, so the evidence does not wait for a Monday
+  # or for somebody to remember to dispatch it. Scoped to the files it actually guards: a full
+  # build twice is too expensive to attach to every push.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/prerender-guard-broken-build.yml"
+      - ".github/fixtures/force-empty-quran-catalog.patch"
+      - "scripts/verify-prerendered-content.mjs"
+      - "config/prerendered-content-markers.json"
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  intact:
+    name: intact tree - the guard passes
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
+        run: pnpm cf:build
+      - name: Put the prerendered pages on the asset layer
+        run: node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/extract-intact.json
+      - name: The catalog is a file, and it does not carry its empty state
+        run: |
+          set -euo pipefail
+          # Without this the leg passes for the wrong reason: a timed route is never extracted, so
+          # there would be nothing to refuse and the guard would exit 0 having checked nothing.
+          if [ ! -f .open-next/assets/quran.html ]; then
+            echo "::error::/quran was not extracted as a file. Its timer is back on, so this leg proves nothing."
+            node -e 'const r=require("/tmp/extract-intact.json"); console.log(JSON.stringify({written:r.written, skippedTimed:r.skippedTimedSample, refused:r.refusedServerActionSample}, null, 2))'
+            exit 1
+          fi
+          node scripts/verify-prerendered-content.mjs --root .open-next
+          {
+            echo "### Intact build"
+            echo ""
+            echo "- /quran extracted as a file: yes"
+            echo "- guard: passed, no empty state in the published page"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  broken:
+    name: broken data read - the guard refuses
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Apply the fixture that makes the catalog's data read return nothing
+        run: |
+          set -euo pipefail
+          # A fixture that quietly stops applying is the same defect as a marker that can no
+          # longer appear: the leg would still be green while testing nothing. So this is a hard
+          # failure with its own message, not a skip.
+          if ! git apply --check .github/fixtures/force-empty-quran-catalog.patch; then
+            echo "::error::the fixture no longer applies to src/features/quran/components/quran-catalog-page.tsx, so this leg is testing nothing. Update .github/fixtures/force-empty-quran-catalog.patch to break the catalog's data read again."
+            exit 1
+          fi
+          git apply .github/fixtures/force-empty-quran-catalog.patch
+      - name: Build with the fixture
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
+          ZIKR_FIXTURE_EMPTY_CATALOG: "1"
+        run: pnpm cf:build
+      - name: Put the prerendered pages on the asset layer
+        run: node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/extract-broken.json
+      - name: The guard must refuse this build, and name what it found
+        run: |
+          set -euo pipefail
+          if [ ! -f .open-next/assets/quran.html ]; then
+            echo "::error::the broken page was never extracted, so the guard had nothing to refuse and this leg proves nothing."
+            node -e 'const r=require("/tmp/extract-broken.json"); console.log(JSON.stringify({written:r.written, skippedTimed:r.skippedTimedSample, refused:r.refusedServerActionSample, failed:r.failed}, null, 2))'
+            exit 1
+          fi
+          set +e
+          out=$(node scripts/verify-prerendered-content.mjs --root .open-next 2>&1)
+          code=$?
+          set -e
+          printf '%s\n' "$out"
+          echo "$out" > /tmp/guard-broken.log
+          if [ "$code" -eq 0 ]; then
+            echo "::error::the guard passed a page that baked its empty state. This is the rot this job exists to catch."
+            exit 1
+          fi
+          grep -q 'empty catalog' /tmp/guard-broken.log || { echo "::error::the guard refused but did not name the marker it found"; exit 1; }
+          grep -q 'quran.html' /tmp/guard-broken.log || { echo "::error::the guard refused but did not name the file it found"; exit 1; }
+          # The step summary needs repository access to read. This line is the evidence the run
+          # exists for, so it goes out as a run annotation too, where anyone can see it.
+          echo "::notice title=Prerender guard refusal::$(grep -m1 'FAIL' /tmp/guard-broken.log)"
+          {
+            echo "### Broken build"
+            echo ""
+            echo "- /quran extracted as a file: yes, carrying its empty state"
+            echo "- guard: refused the deploy, exit $code"
+            echo ""
+            echo '```'
+            grep -E 'FAIL|refusing' /tmp/guard-broken.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
