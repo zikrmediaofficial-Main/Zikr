@@ -22,8 +22,13 @@ assert.ok(
 // captions were read as burned-in lettering and every captioned film failed its own gate.
 // Which screen applies comes from whose footage it is, decided once in renderProvenance, and the
 // positive caption assertion for our own art is what keeps the screen meaningful on our output.
+// The invariant is that the screen is decided by whose footage it is, not by this pass choosing for
+// itself. Two shapes satisfy it today: resolving the provenance here, or asking the shared resolver
+// that also consults a clip's stored text-screen verdict. Pinning either call by name is how this
+// assertion broke when the second shape was introduced, so it accepts both and names the property.
 assert.ok(
-  block.includes("renderProvenance(row)") && block.includes("textScreenFor(provenance)"),
+  block.includes("textScreenForRender(row)") ||
+    (block.includes("renderProvenance(row)") && block.includes("textScreenFor(provenance)")),
   "the stored film is screened by the provenance rule rather than by this pass deciding again",
 );
 assert.ok(

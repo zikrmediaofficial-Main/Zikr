@@ -3,12 +3,13 @@
  *
  * This exists because a video went public with notdef Arabic on 2026-12-13 and there was no
  * way to inspect or withdraw it except by hand in the YouTube Studio. Reading is the default;
- * the only mutation it can perform is `private`, because private is reversible and delete is
- * not. It will not delete a video.
+ * the only mutations it can perform are `private` and `unlisted`, both reversible, and both
+ * named explicitly by the caller. It will not delete a video.
  *
  * Usage:
  *   tsx scripts/jobs/youtube-video-privacy.ts --ids=YWGLWNqouIY
  *   tsx scripts/jobs/youtube-video-privacy.ts --ids=YWGLWNqouIY --set-private
+ *   tsx scripts/jobs/youtube-video-privacy.ts --ids=YWGLWNqouIY --set-unlisted
  *
  * Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (or the NEXT_PUBLIC_/service-role pair the other
  * workers use), YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET. The refresh token is read from
@@ -141,6 +142,10 @@ function describe(item: VideoItem): string {
 
 async function main(): Promise<void> {
   const setPrivate = arg("set-private") !== null;
+  const setUnlisted = arg("set-unlisted") !== null;
+  // One mutation, named explicitly: the caller says which status it wants and nothing else
+  // can be reached from here. `delete` is still not a thing this script can do.
+  const targetStatus = setUnlisted ? "unlisted" : setPrivate ? "private" : null;
   const since = arg("since");
   const token = await accessToken();
   const auth = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
@@ -168,24 +173,24 @@ async function main(): Promise<void> {
   for (const item of before) console.log(describe(item));
   if (before.length === 0) console.log("no items returned for the given ids");
 
-  if (!setPrivate) return;
+  if (!targetStatus) return;
 
   for (const item of before) {
-    if (item.status?.privacyStatus === "private") {
-      console.log(JSON.stringify({ id: item.id, action: "already private" }));
+    if (item.status?.privacyStatus === targetStatus) {
+      console.log(JSON.stringify({ id: item.id, action: `already ${targetStatus}` }));
       continue;
     }
     const updated = await fetch(`${API}/videos?part=status`, {
       method: "PUT",
       headers: auth,
-      body: JSON.stringify({ id: item.id, status: { privacyStatus: "private" } }),
+      body: JSON.stringify({ id: item.id, status: { privacyStatus: targetStatus } }),
     });
     const result = (await updated.json()) as VideoItem & { error?: { message?: string } };
     if (!updated.ok) throw new Error(`videos.update failed for ${item.id}: ${result.error?.message ?? updated.status}`);
     console.log(
       JSON.stringify({
         id: item.id,
-        action: "set private",
+        action: `set ${targetStatus}`,
         previous: item.status?.privacyStatus ?? null,
         now: result.status?.privacyStatus ?? null,
       }),
