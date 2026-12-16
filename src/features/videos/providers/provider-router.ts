@@ -17,8 +17,9 @@ import { TemplateVideoProvider } from "./template-provider";
  * This record is the single source of truth for that set: the router builds its providers from it,
  * and `shouldCaptureGeneratedScene` reads the names it exports. When a provider is retired from the
  * router it disappears from here, so a capture guard cannot go on naming a provider nothing can
- * route to - which is exactly what happened when hf_ltx_fast and hf_wan were retired and the guard
- * kept accepting them.
+ * route to - which is exactly what happened when the two retired Hugging Face providers stayed in
+ * the guard's list after they left the router. The guard reads this file as text, so the retired
+ * names are deliberately not written here.
  */
 export const SCENE_PROVIDER_FACTORIES: Record<string, (env: NodeJS.ProcessEnv) => VideoProvider> = {
   comfyui: env => new ComfyUIVideoProvider(env.COMFYUI_BASE_URL),
