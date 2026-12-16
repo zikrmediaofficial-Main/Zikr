@@ -44,15 +44,17 @@ nobody's behaviour moved teaches people to rewrite the baseline without reading 
 
 | Baseline | Entries | Key |
 |---|---|---|
-| `app-timeouts-baseline.json` | 17 | `path:line` + the timeout and the limit it breaks |
+| `app-timeouts-baseline.json` | 17 | `path`, the timeout and the limit it breaks, plus an occurrence number for identical repeats |
 | `contrast-gold-on-dark-baseline.json` | 237 | `path`, element tag, class string |
 | `contrast-admin-baseline.json` | 9 | floor |
 | `contrast-baseline-admin.json`, `contrast-baseline.json` | 5 each | measurement record |
 | `en-arabic-baseline.json` | 46 | route |
 | `en-title-mechanism-baseline.json` | 2 | note |
 
-One of the seven keys on a line number, and it is class 3's. #752 added 24 lines to
+One of the seven keyed on a line number, and it was class 3's. #752 added 24 lines to
 `video-clips/route.ts` and the gate failed on a timeout that was already recorded, with the same
-value and the same role judgement. The fix, keying on path, value, judgement and an occurrence
-number instead of the line, is open as #756 against `area/infra`; it is not on `area/site`, which
-is where the guard's 17 entries were counted.
+value and the same role judgement. #756 re-keyed it on the finding, on `area/infra`, on 16
+December; this branch ports that change to `area/site` and nothing else, and the baseline is
+re-keyed in the same move: 17 entries before, 17 after, the same files, values and judgements,
+with an occurrence number so a second identical offender in one file is still a second entry.
+The line stays in the failure message, where it helps.
