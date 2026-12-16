@@ -125,6 +125,12 @@ jobs:
       - name: On-dark panel guard (also runs in the deploy job)
         run: node scripts/verify-on-dark-panels.mjs
 
+      # A workflow that names a script nobody wrote dies on its first fire, and it dies the
+      # same colour as one reporting a real problem. site-health sat red for thirty
+      # consecutive fires on a missing module before anyone opened the list.
+      - name: Workflow script paths exist
+        run: node scripts/verify-workflow-script-paths.mjs
+
 
       - name: Verify Kids result trigger against PostgreSQL 17
         shell: bash
