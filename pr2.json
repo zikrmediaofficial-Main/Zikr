@@ -1,0 +1,6 @@
+{
+  "title": "docs(db): what a migration ledger row proves, and the limits of the effect audit",
+  "head": "chore/ledger-evidence-audit",
+  "base": "main",
+  "body": "Documentation only, no schema or data change.\n\nAdds to `supabase/REMOTE_MIGRATION_LEDGER.md`: the function caveat (a row for a function records present, body unverified - a stale body is invisible to every check in this repo, which is exactly where the hamza-fold defect lives), the ordering finding (all 33 versions with a missing object sit below the highest applied version, so \"apply everything above the last applied\" would pass all 33), and the effect audit with its two limits (it covers 170 of 576 files; the 406 data-only files are the class that produced the seven missing content migrations and the audit cannot see them).\n\nAlso records the three targeted results: idx_quran_surahs_number is correctly skipped by design, social_publish_queue_automation_key_unique is superseded by a later unique index under a different name, and idx_kids_achievements_user_id is the one open index, explained by a table recreation rather than a missing migration."
+}
