@@ -51,11 +51,14 @@ function Unavailable({ section }: { section: Extract<Section<unknown>, { state: 
 // clear: a line that always says "no lock" is a line people stop reading.
 function PurgeLeaseNote({ section }: { section: Section<PurgeLease> }) {
   if (section.state !== "ok") {
+    // "empty" cannot happen for this section (an absent lock row reads as clear), but the type allows it, and a
+    // note that rendered nothing in that case would be a page silently dropping a state it was handed.
+    const unreadable = section.state === "unreadable";
     return (
-      <div className="rounded-2xl border border-red-400/25 bg-red-400/5 p-5">
+      <div className={`rounded-2xl border p-5 ${unreadable ? "border-red-400/25 bg-red-400/5" : "border-brand-gold/15 bg-black/15"}`}>
         <p className="text-xs text-ink-faint">قفل التنظيف</p>
-        <p className="mt-2 text-sm leading-7 text-brand-cream/60">{section.reasonAr}</p>
-        <p className="mt-2 text-[11px] text-red-200/70">هذه الحالة غير معروفة، وتُعامل كقفل حتى تُقرأ.</p>
+        <p className="mt-2 text-sm leading-7 text-brand-cream/60">{unreadable ? section.reasonAr : section.noteAr}</p>
+        {unreadable ? <p className="mt-2 text-[11px] text-red-200/70">هذه الحالة غير معروفة، وتُعامل كقفل حتى تُقرأ.</p> : null}
       </div>
     );
   }
