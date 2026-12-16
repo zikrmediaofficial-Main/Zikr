@@ -12,10 +12,10 @@ import {
   KIDS_LEVEL_COUNT,
   getKidsLevelMeta,
 } from "../../src/lib/games/kids-level-system";
-import { getZikrRunnerRules } from "../../src/lib/games/zikr-runner";
+import { getZikrRunnerRules, getZikrRunnerLevels } from "../../src/lib/games/zikr-runner";
 import { getZikrRoadRules } from "../../src/lib/games/zikr-road";
-import { getZikrJumpRules } from "../../src/lib/games/zikr-jump";
-import { getHilalFlyRules } from "../../src/lib/games/hilal-fly";
+import { getZikrJumpRules, getZikrJumpLevels } from "../../src/lib/games/zikr-jump";
+import { getHilalFlyRules, getHilalFlyLevels } from "../../src/lib/games/hilal-fly";
 import { getVersePuzzleReference } from "../../src/lib/games/verse-puzzle";
 import { getGoodDeedsRules } from "../../src/lib/games/good-deeds";
 import { getMosqueCleanupRules } from "../../src/lib/games/mosque-cleanup";
@@ -23,6 +23,7 @@ import {
   getZikrColoringRules,
   getZikrColoringSheetIndex,
 } from "../../src/lib/games/zikr-coloring";
+import { getGameLevelCount } from "../../src/lib/games/level-counts";
 import { normalizeKidsGameSearch } from "../../src/lib/games/search";
 import { gameKeyAction } from "../../src/lib/games/gameplay-helpers";
 import {
@@ -492,17 +493,103 @@ for (const difficulty of ["easy", "normal", "hard"] as const) {
   const cleanup = getMosqueCleanupRules(difficulty);
   const coloring = getZikrColoringRules(difficulty);
 
-  assert.ok(
-    runner.levelCount >= 20 && runner.speed > 0 && runner.goalDistance > 0
-  );
-  assert.ok(road.levelCount >= 20 && road.speed > 0 && road.goalDistance > 0);
-  assert.ok(jump.levelCount >= 20 && jump.jumpVelocity > 0 && jump.gravity > 0);
-  assert.ok(hilal.levelCount >= 20 && hilal.speed > 0 && hilal.gapHeight > 0);
-  assert.ok(
-    deeds.levelCount >= 20 && deeds.sceneCount >= 3 && deeds.rewardPerScene > 0
-  );
-  assert.ok(cleanup.levelCount >= 20 && cleanup.itemCount >= 5);
-  assert.ok(coloring.levelCount >= 20 && coloring.regionTarget >= 6);
+  // The floor of twenty was replaced by the property it stood in for: a game may
+  // advertise only the levels it actually has, and each of those has to be a distinct
+  // authored thing. The floor caused the padding it was meant to prevent - a game with
+  // twelve real levels was told it owed twenty and given thirty copies of one road.
+  const authored: {
+    game: string;
+    advertised: number;
+    levels: unknown[] | null;
+    sane: boolean;
+  }[] = [
+    {
+      game: "zikr-runner",
+      advertised: runner.levelCount,
+      levels: getZikrRunnerLevels(difficulty),
+      sane: runner.speed > 0 && runner.goalDistance > 0,
+    },
+    {
+      game: "zikr-road",
+      advertised: road.levelCount,
+      levels: null,
+      sane: road.speed > 0 && road.goalDistance > 0,
+    },
+    {
+      game: "zikr-jump",
+      advertised: jump.levelCount,
+      levels: getZikrJumpLevels(difficulty),
+      sane: jump.jumpVelocity > 0 && jump.gravity > 0,
+    },
+    {
+      game: "hilal-fly",
+      advertised: hilal.levelCount,
+      levels: getHilalFlyLevels(difficulty),
+      sane: hilal.speed > 0 && hilal.gapHeight > 0,
+    },
+    {
+      game: "good-deeds",
+      advertised: deeds.levelCount,
+      levels: null,
+      sane: deeds.sceneCount >= 3 && deeds.rewardPerScene > 0,
+    },
+    {
+      game: "mosque-cleanup",
+      advertised: cleanup.levelCount,
+      levels: null,
+      sane: cleanup.itemCount >= 5,
+    },
+    {
+      game: "zikr-coloring",
+      advertised: coloring.levelCount,
+      levels: null,
+      sane: coloring.regionTarget >= 6,
+    },
+  ];
+
+  for (const entry of authored) {
+    assert.ok(entry.sane, `${entry.game} must keep a playable rule set`);
+    assert.ok(entry.advertised > 0, `${entry.game} must advertise at least one level`);
+
+    const catalogue = getGameLevelCount(entry.game);
+
+    if (entry.levels) {
+      assert.equal(
+        entry.advertised,
+        entry.levels.length,
+        `${entry.game} advertises ${entry.advertised} levels and defines ${entry.levels.length}`,
+      );
+      assert.equal(
+        new Set(entry.levels.map(level => JSON.stringify(level))).size,
+        entry.levels.length,
+        `${entry.game} must not repeat a level: each one has to be a distinct authored thing`,
+      );
+    }
+
+    if (catalogue !== null) {
+      assert.equal(
+        entry.advertised,
+        catalogue,
+        `${entry.game} advertises ${entry.advertised} levels and its catalogue holds ${catalogue}`,
+      );
+    } else {
+      // No catalogue and no level list of its own: the levels it can actually present are
+      // the named metas the kids level system gives it, so that is the number it may state.
+      const metas = Array.from({ length: KIDS_LEVEL_COUNT }, (_, index) =>
+        getKidsLevelMeta(entry.game as GameId, difficulty, index),
+      );
+      assert.equal(
+        entry.advertised,
+        metas.length,
+        `${entry.game} advertises ${entry.advertised} levels and can name ${metas.length}`,
+      );
+      assert.equal(
+        new Set(metas.map(meta => meta.titleAr)).size,
+        metas.length,
+        `${entry.game} must not present two levels under one name`,
+      );
+    }
+  }
 }
 
 assert.equal(
