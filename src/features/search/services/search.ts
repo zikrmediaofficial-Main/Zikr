@@ -307,7 +307,7 @@ export async function searchPage(
     const indexedResults = indexed.results;
     const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
     const knownHrefs = new Set(indexedResults.map((item) => item.href));
-    const bundledArticles = getBundledLongformArticles("ar")
+    const bundledArticles = (await getBundledLongformArticles("ar"))
       .filter((article) => {
         const matches = [
           article.title,
