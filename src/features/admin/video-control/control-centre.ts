@@ -48,8 +48,10 @@ export type SwitchView = {
   value: boolean | number | null;
   /** When the switch last moved, on the Cairo clock, in words. Empty when no version row exists. */
   lastChangeAtAr: string;
-  /** Why it moved, as recorded on the version row. Empty when there is no row or no reason. */
-  lastChangeReasonAr: string;
+  /** What kind of change it was, from the version row's own `operation`. */
+  lastChangeOperationAr: string;
+  /** Who made it, resolved to a name when the row carries an actor. */
+  lastChangeActorAr: string;
   sourceAr: string;
 };
 
@@ -185,12 +187,47 @@ export function cairoStampAr(iso: string | null | undefined): string {
   return `${date}، ${time} بتوقيت القاهرة`;
 }
 
+/**
+ * What kind of change a version row records.
+ *
+ * The table's own word is `operation`, and the rows that exist today are almost all `baseline`: the value was
+ * seeded, nobody changed it. Rendering that as nothing at all is how a screen ends up saying "no recorded
+ * change" over eleven recorded rows, so each kind is named, and an unknown one is printed as itself rather
+ * than swallowed.
+ */
+export function versionOperationAr(operation: string | null | undefined): string {
+  const value = (operation ?? "").trim().toLowerCase();
+  if (!value) return "تغيير بلا نوع مسجّل";
+  if (value === "baseline") return "تغيير أساسي";
+  if (value === "update" || value === "updated" || value === "set") return "تحديث";
+  if (value === "revert" || value === "reverted" || value === "rollback") return "رجوع";
+  if (value === "delete" || value === "deleted") return "حذف";
+  if (value === "create" || value === "created" || value === "insert") return "إنشاء";
+  return (operation ?? "").trim();
+}
+
+/**
+ * Who made a change, as far as the row knows.
+ *
+ * The column is `actor_user_id` and it is null on every baseline row, because a seed has no author. A screen
+ * that invented a name there would be worse than one that says so; a screen that showed nothing would be
+ * claiming nothing happened. So: the name when one resolves, the id when only the id exists, and otherwise
+ * the plain sentence.
+ */
+export function versionActorAr(name: string | null | undefined, id: string | null | undefined): string {
+  const clean = (name ?? "").trim();
+  if (clean) return clean;
+  if (id) return `مستخدم ${id.slice(0, 8)}`;
+  return "بلا فاعل مسجّل";
+}
+
 /** How a switch reads: the value, when it last changed, and where the number comes from. */
 function switchFromSetting(
   key: string,
   labelAr: string,
   row: { value: unknown } | undefined,
-  version: { created_at: string | null; reason: string | null } | undefined,
+  version: { created_at: string | null; operation: string | null; actor_user_id: string | null } | undefined,
+  actorNames: Map<string, string>,
 ): SwitchView {
   const raw = row?.value;
   const value = typeof raw === "boolean" || typeof raw === "number" ? raw : raw == null ? null : String(raw);
@@ -199,7 +236,10 @@ function switchFromSetting(
     labelAr,
     value: value as boolean | number | null,
     lastChangeAtAr: cairoStampAr(version?.created_at),
-    lastChangeReasonAr: version?.reason ?? "",
+    lastChangeOperationAr: version ? versionOperationAr(version.operation) : "",
+    lastChangeActorAr: version
+      ? versionActorAr(version.actor_user_id ? actorNames.get(version.actor_user_id) : null, version.actor_user_id)
+      : "",
     sourceAr: `admin_settings.${key}`,
   };
 }
@@ -227,7 +267,9 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       .limit(12),
     supabase
       .from("admin_setting_versions")
-      .select("setting_key,created_at,reason")
+      // The real columns. It read `reason`, which this table has never had: PostgREST answered 42703, the
+      // failed read became an empty list, and every switch rendered «لا يوجد تغيير مسجّل» over eleven rows.
+      .select("setting_key,created_at,operation,actor_user_id")
       .order("created_at", { ascending: false })
       .limit(50),
     supabase
@@ -253,20 +295,39 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
     const rows = (settingsRead.data ?? []) as Array<{ key: string; value: unknown }>;
     const versions = versionsRead.error
       ? []
-      : ((versionsRead.data ?? []) as Array<{ setting_key: string; created_at: string | null; reason: string | null }>);
+      : ((versionsRead.data ?? []) as Array<{
+          setting_key: string;
+          created_at: string | null;
+          operation: string | null;
+          actor_user_id: string | null;
+        }>);
     const latest = (key: string) => versions.find((version) => version.setting_key === key);
     const pick = (key: string) => rows.find((row) => row.key === key);
+    // One extra read, and only when a row actually names an actor to resolve. There is no foreign key from
+    // actor_user_id to profiles, so PostgREST cannot embed the name; the alternative was showing an id where
+    // the owner asked for a person. This page is behind admin auth, so no crawler turns it into invocations,
+    // and on today's rows every actor is null, so the read never happens.
+    const actorIds = [...new Set(versions.map((version) => version.actor_user_id).filter((id): id is string => Boolean(id)))];
+    const actorNames = new Map<string, string>();
+    if (actorIds.length) {
+      const people = await supabase.from("profiles").select("id,display_name,email").in("id", actorIds.slice(0, 12));
+      for (const person of (people.data ?? []) as Array<{ id: string; display_name: string | null; email: string | null }>) {
+        const name = (person.display_name ?? "").trim() || (person.email ?? "").trim();
+        if (name) actorNames.set(person.id, name);
+      }
+    }
     switches = {
       state: "ok",
       value: [
-        switchFromSetting("video_automation_enabled", "التشغيل الآلي", pick("video_automation_enabled"), latest("video_automation_enabled")),
-        switchFromSetting("video_automation_auto_publish", "النشر التلقائي", pick("video_automation_auto_publish"), latest("video_automation_auto_publish")),
-        switchFromSetting("video_automation_daily_target", "الهدف اليومي", pick("video_automation_daily_target"), latest("video_automation_daily_target")),
+        switchFromSetting("video_automation_enabled", "التشغيل الآلي", pick("video_automation_enabled"), latest("video_automation_enabled"), actorNames),
+        switchFromSetting("video_automation_auto_publish", "النشر التلقائي", pick("video_automation_auto_publish"), latest("video_automation_auto_publish"), actorNames),
+        switchFromSetting("video_automation_daily_target", "الهدف اليومي", pick("video_automation_daily_target"), latest("video_automation_daily_target"), actorNames),
         switchFromSetting(
           "video_automation_lead_margin_minutes",
           "هامش القرار (دقائق)",
           pick("video_automation_lead_margin_minutes"),
           latest("video_automation_lead_margin_minutes"),
+          actorNames,
         ),
       ],
     };
