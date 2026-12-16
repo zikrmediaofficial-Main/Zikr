@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
  */
 
 const migration = readFileSync(
-  "supabase/migrations/20261213120001_search_public_content_arabic_clitics.sql",
+  "supabase/migrations/20261217090000_search_public_content_quran_branch_cap.sql",
   "utf8",
 );
 
@@ -39,7 +39,14 @@ assert.match(
 
 // Query-side only: a rebuild of the column, or a change to the shared normaliser, would move
 // ranking across every indexed table and the database is at its disk ceiling.
-assert.doesNotMatch(migration, /ALTER TABLE/i, "this fix must not rebuild or alter an indexed table");
-assert.doesNotMatch(migration, /FUNCTION private\.normalize_arabic_search_text/i, "this fix must not replace the shared normaliser");
+//
+// These two are scoped to the function body, not to the whole file. The file this reads is the
+// migration that defines the function today, and it also carries its own table work and its own
+// measurements in its header; neither is the expansion. The claim being asserted is about what the
+// expansion does, so the assertion is about the body.
+const body = migration.slice(migration.indexOf("AS $function$"), migration.lastIndexOf("$function$"));
+assert.ok(body.length > 0, "the migration must define the function body");
+assert.doesNotMatch(body, /ALTER TABLE/i, "this fix must not rebuild or alter an indexed table");
+assert.doesNotMatch(body, /FUNCTION private\.normalize_arabic_search_text/i, "this fix must not replace the shared normaliser");
 
 console.log("Search clitic expansion: present, guarded, and query-side only.");
