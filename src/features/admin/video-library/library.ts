@@ -26,6 +26,9 @@ export type CampaignFilm = {
   status: string;
   videoUrl: string | null;
   silentUrl: string | null;
+  publicId: string | null;
+  width: number;
+  height: number;
   /** The generation request that owns the file, once the upload step has written it. */
   requestId: string | null;
 };
@@ -64,10 +67,12 @@ type ManifestItem = {
   title_ar: string;
   section: string;
   duration_seconds: number;
+  width: number;
+  height: number;
   status: string;
   request_id?: string | null;
   cloudinary?: {
-    video?: { secure_url?: string } | null;
+    video?: { secure_url?: string; public_id?: string } | null;
     silent?: { secure_url?: string } | null;
   } | null;
 };
@@ -82,6 +87,9 @@ function campaignsFromManifest(): Section<CampaignFilm[]> {
     status: item.status,
     videoUrl: item.cloudinary?.video?.secure_url ?? null,
     silentUrl: item.cloudinary?.silent?.secure_url ?? null,
+    publicId: item.cloudinary?.video?.public_id ?? null,
+    width: item.width,
+    height: item.height,
     requestId: typeof item.request_id === "string" && item.request_id ? item.request_id : null,
   }));
   if (!films.length) return { state: "empty", noteAr: "المانيفست لا يحمل أي فيلم." };

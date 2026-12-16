@@ -10,6 +10,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { loadVideoLibrary, type Section } from "@/features/admin/video-library/library";
+import { UseAsClipButton } from "@/features/admin/video-library/use-as-clip-button";
 
 export const dynamic = "force-dynamic";
 
@@ -147,6 +148,14 @@ export default async function VideoLibraryPage() {
                       النسخة الصامتة
                     </a>
                   ) : null}
+                  <UseAsClipButton
+                    title={film.titleAr}
+                    publicId={film.publicId}
+                    silentUrl={film.silentUrl}
+                    width={film.width}
+                    height={film.height}
+                    durationSeconds={film.durationSeconds}
+                  />
                 </div>
               </article>
             ))}
