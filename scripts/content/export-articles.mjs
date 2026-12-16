@@ -49,6 +49,53 @@ function articleFile(row) {
 const articles = await fetchAll('articles', ARTICLE_FIELDS.join(','));
 const library = await fetchAll('content_library', 'id,slug,title_ar,body_ar,published');
 
+/**
+ * `published` is a decision, not a snapshot value, and this script copies it with everything else.
+ *
+ * On 2026-12-15 the rows published 28 articles their files hold unpublished and 11 more their
+ * metadata holds, so running this to refresh one category id would have written published:true for
+ * all 175 rows and put 39 articles live - the flip, executed by a script, without the switch and
+ * without the holds. A command whose name says "export" must not publish.
+ *
+ * So it stops when the row and the file disagree about `published`, names them, and asks for
+ * --allow-published-changes when that is really what someone means.
+ */
+const ALLOW_PUBLISHED_CHANGES = process.argv.includes('--allow-published-changes');
+const isTrue = (value) => value === true || String(value ?? '').toLowerCase() === 'true';
+
+if (!ALLOW_PUBLISHED_CHANGES) {
+  const publishedMismatches = [];
+  for (const row of articles) {
+    const slug = String(row.slug ?? '').trim();
+    if (!slug) continue;
+    let existing = null;
+    try {
+      existing = JSON.parse(await readFile(path.join(OUT_DIR, `${slug}.json`), 'utf8'));
+    } catch {
+      existing = null;
+    }
+    if (!existing && isTrue(row.published)) {
+      // No file yet and the row publishes it: writing the file publishes the article, because the
+      // page renders files. Eleven rows are in this position and held by their metadata.
+      publishedMismatches.push({ slug, file: null, row: true });
+      continue;
+    }
+    if (existing && isTrue(existing.published) !== isTrue(row.published)) {
+      publishedMismatches.push({ slug, file: isTrue(existing.published), row: isTrue(row.published) });
+    }
+  }
+  if (publishedMismatches.length > 0) {
+    const sample = publishedMismatches.slice(0, 10).map((m) => `${m.slug} (${m.file === null ? 'no file yet' : `file ${m.file}`}, row ${m.row})`).join('; ');
+    console.error(
+      `[export-articles] refusing: ${publishedMismatches.length} article(s) disagree with their row about published - ${sample}${publishedMismatches.length > 10 ? ` and ${publishedMismatches.length - 10} more` : ''}.`,
+    );
+    console.error(
+      '[export-articles] copying those would publish or unpublish them, which is not what an export means. Re-run with --allow-published-changes if that is the intent, and say so where the run is recorded.',
+    );
+    process.exit(1);
+  }
+}
+
 await mkdir(OUT_DIR, { recursive: true });
 
 const index = [];
