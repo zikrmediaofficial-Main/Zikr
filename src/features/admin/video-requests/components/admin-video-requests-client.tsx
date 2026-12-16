@@ -400,8 +400,10 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
   const load = useCallback(async (targetPage = 0) => {
     const safePage = Number.isFinite(targetPage) && targetPage > 0 ? Math.floor(targetPage) : 0;
     setLoading(true);
-    setSelectedIds(new Set());
-    setSelectedReviewIds(new Set());
+    // A refresh must not discard work any more than a filter may. The selections survive a
+    // reload; anything they refer to that is no longer visible is counted under the filter
+    // tiles, and both destructive paths intersect with the visible lists before acting, so a
+    // stale id can never be executed. Only an actual destructive action clears a selection.
     setError("");
     try {
       const response = await fetch(`/api/admin/videos?limit=${PAGE_SIZE}&offset=${safePage * PAGE_SIZE}`, { cache: "no-store" });
@@ -827,7 +829,20 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
           <a href="#voices" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">الأصوات</a>
           <span className="mx-1 h-6 w-px bg-brand-gold/10" aria-hidden="true" />
           <Link href="/admin/video/studio" className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">استوديو الإنشاء</Link>
-          <Link href="/admin/video/review" className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">المراجعة والاعتماد</Link>
+          {/* This used to be <Link href="/admin/video/review">المراجعة والاعتماد</Link>, and
+              /admin/video/review does not exist: the owner pressed a control named like the
+              action he wanted and got a page-not-found, which on a phone reads as a button
+              that does nothing. The review queue is a view of this page, so it is a filter
+              here, and it is named for the place rather than for the act - «المراجعة». The
+              act is the approve button inside, and it says so. */}
+          <button
+            type="button"
+            aria-pressed={filter === "review"}
+            onClick={() => applyFilter("review")}
+            className={`rounded-xl border px-4 py-2 text-sm ${filter === "review" ? "border-brand-gold/40 bg-brand-gold/10 font-semibold text-brand-gold" : "border-brand-gold/10 text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold"}`}
+          >
+            المراجعة
+          </button>
           <Link href="/admin/social" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">النشر الاجتماعي</Link>
           <Link href="/admin/automation" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">التشغيل الآلي</Link>
         </div>
@@ -841,9 +856,17 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
         <div className="flex flex-wrap gap-2">
           <Link href="/admin/video/studio" className="rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold hover:bg-brand-gold/20">استوديو إنشاء الفيديو</Link>
           <Link href="/admin/social" className="rounded-xl border border-emerald-400/20 px-4 py-2 text-sm font-semibold text-brand-cream/85 hover:bg-emerald-400/10">مركز النشر</Link>
-          <Link href={reviewOnly ? "/admin/video/requests" : "/admin/video/review"} className="rounded-xl border border-amber-400/20 px-4 py-2 text-sm font-semibold text-brand-cream/85 hover:bg-amber-400/10">
-            {reviewOnly ? "كل طلبات الفيديو" : "طلبات تحتاج مراجعة"}
-          </Link>
+          {/* The other link to /admin/video/review, which does not exist. This one is the
+              header control a person reaches first, so it was the likeliest press: it
+              navigated to a page-not-found and sent nothing. It filters this page instead. */}
+          <button
+            type="button"
+            aria-pressed={filter === "review"}
+            onClick={() => applyFilter(filter === "review" ? "all" : "review")}
+            className="rounded-xl border border-amber-400/20 px-4 py-2 text-sm font-semibold text-brand-cream/85 hover:bg-amber-400/10"
+          >
+            {filter === "review" ? "كل طلبات الفيديو" : "طلبات تحتاج مراجعة"}
+          </button>
           <Button variant="outline" onClick={() => void load()} disabled={loading}>تحديث</Button>
         </div>
       </header>
