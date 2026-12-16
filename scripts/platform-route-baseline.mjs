@@ -43,7 +43,9 @@ export const EXPECTED_PLATFORM_PAGES = 248;
 // bookmark now call instead of a Server Action: a page carrying an action cannot be published as
 // a static file, and /mushaf and /quran were the only content pages the deploy refused for it.
 // The newest three are the video publish-slot APIs the control centre dispatches through.
-export const EXPECTED_PLATFORM_APIS = 105;
+// The two added on 2026-12-16 are /api/profile/tiktok/connect and /api/profile/tiktok/disconnect,
+// the creator's own TikTok link, which needs a route rather than a Server Action for the same reason.
+export const EXPECTED_PLATFORM_APIS = 107;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

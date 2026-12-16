@@ -7,6 +7,7 @@
  * drift make matching rot within a month and a wrong reuse is worse than a new scene.
  */
 
+import { ROUTED_SCENE_PROVIDERS } from "@/features/videos/providers/provider-router";
 import { createHash } from "node:crypto";
 
 import { VIDEO_TEMPLATE_ASSETS, type VideoTemplateAsset } from "./template-config";
@@ -67,8 +68,10 @@ export type GeneratedSceneRecord = {
  * generated scene would duplicate it and misstate its provenance as ours outright.
  */
 export function shouldCaptureGeneratedScene(provider: string): boolean {
-  return provider === "hf_ltx_fast" || provider === "hf_wan" || provider === "comfyui" || provider === "free_api" ||
-    /^hf_custom_[1-5]$/.test(provider);
+  // Read the router rather than restate it: hf_ltx_fast and hf_wan are retired and no longer routed,
+  // and a guard that still accepted them claimed to capture scenes nothing would produce. The custom
+  // Spaces are routed by name pattern, not by the factories map.
+  return ROUTED_SCENE_PROVIDERS.includes(provider) || /^hf_custom_[1-5]$/.test(provider);
 }
 
 /** A theme tag is only a tag when it comes from the closed vocabulary the renderer draws from. */

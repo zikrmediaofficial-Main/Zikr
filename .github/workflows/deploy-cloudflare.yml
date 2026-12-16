@@ -210,14 +210,31 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # The rollback reads the last-good-deployment artifact, which needs actions: read, and the
+    # record step below uploads one. Everything else in this job talks to Cloudflare with its
+    # own token, so nothing here needs write access to the repository.
+    permissions:
+      contents: read
+      actions: read
     # No job-level env: a secret at this level reaches every step in the job, including the
     # ones that never make a request. ZIKR_CI_SMOKE_TOKEN is set on the steps that do.
     steps:
+      # The moment this job started, so the record step can refuse a deployment that predates it.
+      - name: Run started
+        id: runstart
+        run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
         with:
           # The contrast net below needs the previous commit to know which pages this
           # deploy touched.
           fetch-depth: 2
+
+      - name: Require Cloudflare credentials before building or deploying
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash scripts/require-cloudflare-deploy-env.sh
 
       - uses: pnpm/action-setup@v6
 
@@ -694,8 +711,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "Cloudflare secrets are not set; skipping the admin worker."
-            exit 0
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
           fi
           set -o pipefail
           npx wrangler deploy -c wrangler.admin.jsonc --tag "$GITHUB_SHA" --message "deploy ${GITHUB_SHA:0:12}" 2>&1 | tee /tmp/wrangler-admin.log
@@ -770,8 +787,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "Cloudflare secrets are not set; skipping the admin service-role key."
-            exit 0
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
           fi
           if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then
             echo "::error::SUPABASE_SERVICE_ROLE_KEY is not set, so every admin page would fail its reads."
@@ -827,8 +844,8 @@ jobs:
           ADMIN_HEALTH_TOKEN: ${{ secrets.ADMIN_HEALTH_TOKEN }}
         run: |
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
-            echo "Cloudflare secrets are not set; nothing was deployed, so nothing to probe."
-            exit 0
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
           fi
           # A missing secret must fail here, by name, instead of sending an empty header and
           # reading the 404 as a broken Worker. This is the check the old bypass plumbing
@@ -890,8 +907,8 @@ jobs:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "Cloudflare secrets are not set; nothing was deployed, so nothing to prove."
-            exit 0
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
           fi
           if [ ! -d "$RUNNER_TEMP/admin-next" ]; then
             echo "::error::the admin build's client assets were not kept, so the panel cannot be proved"
@@ -912,8 +929,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "Cloudflare secrets are not set; skipping the assistant key."
-            exit 0
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
           fi
           if [ -z "$GEMINI_API_KEY" ]; then
             echo "::error::GEMINI_API_KEY is not set, so the assistant can only answer from sources."
@@ -947,8 +964,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "Cloudflare secrets are not set; skipping the YouTube feed key."
-            exit 0
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
           fi
           # A missing key is a content gap, not a broken deploy: the app code and the
           # deploy itself are unaffected, so this warns and continues. Failing here
@@ -995,8 +1012,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "Cloudflare secrets are not set; skipping the admin mirror."
-            exit 0
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
           fi
           rm -f /tmp/mirror-*.json
           if [ -n "${GEMINI_API_KEY:-}" ]; then
@@ -1046,13 +1063,11 @@ jobs:
       - name: Assert the public worker serves this commit
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "Cloudflare secrets are not set; nothing was deployed to assert."
-            exit 0
+            echo "::error::Required Cloudflare credentials are missing from this step."
+            exit 1
           fi
           # A quota page is not evidence about which commit is deployed. When the account is
           # over its daily Worker allowance, Cloudflare answers with error 1027: HTTP 429 and an
@@ -1248,8 +1263,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
+          fallback_to_committed() {
+            local reason="$1" age
+            age=$(node -e '
+              const b = require("./scripts/contrast-baseline.json");
+              const days = (Date.now() - Date.parse(b.measuredAt)) / 86400000;
+              console.log(Number.isFinite(days) && days >= 0 ? days.toFixed(1) + " days" : "unknown age");
+            ' 2>/dev/null || echo "unknown age")
+            echo "path=scripts/contrast-baseline.json" >> "$GITHUB_OUTPUT"
+            echo "::warning::CONTRAST BASELINE FALLBACK: $reason. Using the committed measurement ($age old); changed pages may be unmeasured. The sweep count is not a count of pages judged against a current baseline."
+            echo "**Contrast baseline fallback:** $reason. Committed measurement: $age old; changed pages may be unmeasured." >> "$GITHUB_STEP_SUMMARY"
+          }
           row=$(gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts?name=contrast-baseline&per_page=1" \
-            --jq '.artifacts[0] | "\(.id) \(.created_at)"' 2>/dev/null || true)
+            --jq '.artifacts[0] // empty | "\(.id) \(.created_at)"' 2>/dev/null || true)
           id=${row%% *}
           created=${row#* }
           if [ -z "$id" ] || [ "$id" = "$row" ]; then
@@ -1275,9 +1301,7 @@ jobs:
               echo "::warning::The contrast reference is ${hours}h old. Pages whose element counts moved since it was measured come back unmeasured rather than judged, so this net judges less than its page count suggests."
             fi
           else
-            echo "::warning::Baseline artifact $id could not be read; the net falls back to the committed file."
-            age=$(node -e 'const b = JSON.parse(require("node:fs").readFileSync("scripts/contrast-baseline.json", "utf8")); const h = (Date.now() - Date.parse(b.measuredAt)) / 3600000; console.log(Math.round(h * 10) / 10)' 2>/dev/null || echo "unknown")
-            echo "::warning::The committed reference was measured ${age}h ago. Pages whose element counts moved since then come back unmeasured rather than judged."
+            fallback_to_committed "Contrast-baseline artifact $id could not be read"
           fi
 
       # The instrument before the measurement, on every deploy. The net's numbers decide whether
@@ -1466,6 +1490,34 @@ jobs:
           SWEEP_BASELINE=scripts/contrast-baseline-admin.json \
             SWEEP_PREVIEW_JSON=/tmp/admin-contrast.json node scripts/contrast-gate.mjs
 
+      # The public sweep never walked the panel, so the surface that broke tonight had no
+      # automated colour check. Admin pages are measured with the same floor and the same
+      # sampling against their own baseline, so an admin-only regression fails here and cannot
+      # be read as a public one. The session is the one thing this step cannot invent.
+      - name: Contrast sweep on the admin surface
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_CONTRAST_COOKIE: ${{ secrets.ADMIN_CONTRAST_COOKIE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ADMIN_CONTRAST_COOKIE:-}" ]; then
+            echo "::notice::ADMIN_CONTRAST_COOKIE is not set, so the admin surface is unmeasured on this deploy. It is not a pass."
+            exit 0
+          fi
+          admin_pages=$(node -e 'process.stdout.write(require("./scripts/contrast-admin-pages.json").pages.join(","))')
+          SWEEP_BASE_URL=https://zikr.mediaofficial.workers.dev \
+            SWEEP_PAGES="$admin_pages" \
+            SWEEP_SESSION_COOKIE="$ADMIN_CONTRAST_COOKIE" \
+            SWEEP_JSON_OUT=/tmp/admin-contrast.json \
+            node scripts/contrast-sweep.mjs || true
+          if [ ! -f /tmp/admin-contrast.json ]; then
+            echo "::error::The admin sweep produced no measurements; the panel is unmeasured, not clean."
+            exit 1
+          fi
+          SWEEP_BASELINE=scripts/contrast-baseline-admin.json \
+            SWEEP_PREVIEW_JSON=/tmp/admin-contrast.json node scripts/contrast-gate.mjs
+
       # A deploy that cannot serve its own routes, or that regresses a page it touched, is
       # rolled back on the spot, without waiting for a human: the previous version is still in
       # Cloudflare. This step has to come after both checks: a step cannot read the outcome of
@@ -1476,6 +1528,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Both Workers or neither. The admin Worker serves /admin from a build whose client
           # chunks live in the public Worker's asset set, so rolling back one and leaving the
@@ -1657,6 +1710,65 @@ jobs:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: node scripts/postdeploy-smoke.mjs "$SMOKE_BASE_URL"
 
+      # The commit assertion above passed at 10:39Z on a Worker whose search returned an empty
+      # array for every query in both languages, and nothing in this pipeline noticed. A commit
+      # is the right question about the code and the wrong question about the database: on
+      # 2026-12-13 the route was repaired by a migration while the Worker stayed on the same
+      # commit, so /api/health was telling the truth and search was telling a different truth.
+      #
+      # So there are two checks here, not one. The commit answers "which code is serving"; the
+      # search answers "does the thing work". Neither substitutes for the other, and both are a
+      # single request.
+      - name: Post-deploy search answers
+        env:
+          SMOKE_BASE_URL: https://zikrmediaofficial.dpdns.org
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # A word with a known non-empty result set in Arabic, chosen because it is an ordinary
+          # reader's word rather than a fixture. 2 bytes is the failure this exists for: the route
+          # answers 200 with an empty array when a branch throws or when a source times out.
+          fail=0
+          for query in "%D8%A7%D9%84%D8%B5%D8%A8%D8%B1" "%D8%A7%D9%84%D9%88%D8%B3%D9%88%D8%B3%D8%A9"; do
+            for attempt in 1 2 3 4 5; do
+              : > /tmp/search.json
+              code=$(curl -sS -m 30 -o /tmp/search.json -w '%{http_code}' \
+                -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" \
+                "$SMOKE_BASE_URL/api/search?q=$query&lang=ar") || code=000
+              if [ "$code" = "429" ] || grep -qiE 'error code:[[:space:]]*1027|<title>[^<]*1027' /tmp/search.json; then
+                echo "::error::Post-deploy search was not verified: HTTP $code or Cloudflare error 1027 for q=$query. The deployment was not rolled back by this check." | tee -a "$GITHUB_STEP_SUMMARY"
+                exit 1
+              fi
+              rows=$(jq 'if type == "array" then length else -1 end' /tmp/search.json 2>/dev/null || echo -1)
+              if [ "$code" = "200" ] && [ "${rows:-0}" -gt 0 ]; then break; fi
+              sleep 5
+            done
+            bytes=$(wc -c < /tmp/search.json | tr -d ' ')
+            echo "search q=$query -> http $code, $bytes bytes, ${rows:-?} rows" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$code" != "200" ] || [ "${rows:-0}" -le 0 ]; then
+              echo "::error::search returned no results for q=$query (http $code, $bytes bytes). A route that answers 200 with an empty array is the failure this check exists for; see the 2026-12-13 incident."
+              fail=1
+            fi
+          done
+
+          # Which corpus answered the hadith half. The bundled snapshot labels its rows
+          # "hadith-<book name> — Open-Hadith-Data"; a row from the hadiths table carries the row's
+          # own uuid. On 2026-12-13 the site was quietly serving the 2,964-row snapshot while the
+          # table held 36,370 published hadiths, and every gate was green because nothing asked
+          # which one answered. This asks.
+          hadith_id=$(jq -r 'if type == "array" then ([.[] | select(.type == "hadith") | .id] | first // "") else "" end' /tmp/search.json 2>/dev/null || true)
+          echo "hadith result id: ${hadith_id:-<none>}" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$hadith_id" in
+            "")
+              echo "::warning::No hadith result in the search response, so the corpus could not be identified. This is a warning rather than a failure because a word can legitimately have none."
+              ;;
+            hadith-*)
+              echo "::error::the hadith results come from the bundled snapshot (id '${hadith_id}'), not from the hadiths table. The table holds the published corpus; the snapshot is a stale subset."
+              fail=1
+              ;;
+          esac
+          exit "$fail"
+
       # Records the real free-tier numbers on the release that just shipped, from
       # Cloudflare's own analytics and from the database itself, next to the startup
       # CPU figure. It is a report, never a gate: the blocking guard lives in
@@ -1679,6 +1791,38 @@ jobs:
           if ! node scripts/free-tier-budget.mjs --usage /tmp/free-tier-usage.json --format table --fail-on critical; then
             echo "::warning::A free-tier metric is critical on this release; the blocking guard is in release-finalization.yml."
           fi
+
+      # What a rollback needs, written down while everything is green.
+      #
+      # The artifact records the deployment both Workers are serving at the end of a run that
+      # passed every gate: deployment id, version id and commit. A later run that fails reads the
+      # newest one and deploys those version ids, which is the only way to be sure a rollback
+      # lands on a different build than the one that just failed.
+      - name: Record the last good deployment
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node scripts/last-good-deployment.mjs record --out /tmp/last-good-deployment.json \
+            --after "${{ steps.runstart.outputs.at }}"
+          {
+            echo ""
+            echo "**Last good deployment** — both Workers, recorded from the deployments API after every gate passed:"
+            echo ""
+            echo '```json'
+            cat /tmp/last-good-deployment.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the last good deployment
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: last-good-deployment
+          path: /tmp/last-good-deployment.json
+          retention-days: 90
 
       - name: Upload build output
         if: success()

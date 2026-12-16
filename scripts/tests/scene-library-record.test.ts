@@ -80,8 +80,18 @@ assert.equal(seeded?.source_request_id, null);
 
 // Only a provider that made the clip may store it. The clip library already holds its clips as
 // rows, so capturing one of its results would duplicate it and call it ours.
-for (const provider of ["hf_ltx_fast", "hf_wan", "comfyui", "free_api", "hf_custom_1", "hf_custom_5"]) {
+// The list is the router's, not a copy of it: hf_ltx_fast and hf_wan are retired and no longer
+// routed, so a capture for them would record a scene nothing produced (#665's guard test asserts
+// the same thing from the other side).
+for (const provider of ["comfyui", "free_api", "hf_custom_1", "hf_custom_5"]) {
   assert.equal(shouldCaptureGeneratedScene(provider), true, provider + " generates new scenes");
+}
+for (const provider of ["hf_ltx_fast", "hf_wan"]) {
+  assert.equal(
+    shouldCaptureGeneratedScene(provider),
+    false,
+    provider + " is retired from the router, so nothing may be captured for it",
+  );
 }
 for (const provider of ["clip_library", "template", "google-gemini", "hf_custom_6", ""]) {
   assert.equal(shouldCaptureGeneratedScene(provider), false, provider + " does not produce a new scene");

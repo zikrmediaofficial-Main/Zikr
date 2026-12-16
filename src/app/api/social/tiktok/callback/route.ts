@@ -6,11 +6,12 @@ import {
   verifyState,
 } from "@/features/social/services/tiktok-oauth";
 import { parseTikTokScopeList, saveTikTokCredential } from "@/features/social/services/tiktok-oauth-credentials";
+import { saveCreatorTikTokCredential } from "@/features/social/services/creator-tiktok-credentials";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function page(input: { ok: boolean; title: string; lines: string[] }): NextResponse {
+function page(input: { ok: boolean; title: string; lines: string[]; back?: { href: string; label: string } }): NextResponse {
   const color = input.ok ? "#0a332b" : "#3a1212";
   const accent = input.ok ? "#c7a86b" : "#e9b4b4";
   const body = input.lines.map((line) => `<p>${line}</p>`).join("");
@@ -21,7 +22,7 @@ function page(input: { ok: boolean; title: string; lines: string[] }): NextRespo
       `<div style="font-size:0.8rem;letter-spacing:0.2em;color:${accent};text-transform:uppercase">ZIKR · TikTok</div>` +
       `<h1 style="margin:0.75rem 0 1rem;font-size:1.6rem;color:${accent}">${input.title}</h1>` +
       `<div style="line-height:2;color:#f3efe6">${body}</div>` +
-      `<p style="margin-top:2rem"><a href="/admin/social" style="color:${accent}">العودة إلى لوحة النشر</a></p>` +
+      `<p style="margin-top:2rem"><a href="${input.back?.href ?? "/admin/social"}" style="color:${accent}">${input.back?.label ?? "العودة إلى لوحة النشر"}</a></p>` +
       `</main></body></html>`,
     { status: input.ok ? 200 : 400, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
   );
@@ -60,7 +61,12 @@ export async function GET(request: Request) {
   // The admin id rode inside the signed nonce, so this route records the person
   // who started the flow without needing an admin session of its own.
   const nonce = (state ?? "").slice(0, (state ?? "").lastIndexOf("."));
-  const connectedBy = nonce.split(".")[0] ?? "";
+  const stateParts = nonce.split(".");
+  // A creator flow signs "creator.<user id>.<nonce>"; an admin flow signs
+  // "<admin id>.<nonce>". Which store the credential belongs in is decided here,
+  // from the signed state, and never from a query parameter.
+  const isCreatorFlow = stateParts[0] === "creator";
+  const connectedBy = (isCreatorFlow ? stateParts[1] : stateParts[0]) ?? "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(connectedBy)) {
     return page({
       ok: false,
@@ -90,6 +96,35 @@ export async function GET(request: Request) {
 
   const scopes = parseTikTokScopeList(tokens.scope);
   const displayName = await fetchTikTokDisplayName(tokens.access_token);
+
+  if (isCreatorFlow) {
+    try {
+      await saveCreatorTikTokCredential(connectedBy, {
+        refreshToken: tokens.refresh_token,
+        accountId: tokens.open_id,
+        accountName: displayName,
+        grantedScopes: scopes,
+      });
+    } catch (saveError) {
+      return page({
+        ok: false,
+        title: "لم يُحفظ الربط",
+        lines: [saveError instanceof Error ? saveError.message : "خطأ غير معروف أثناء الحفظ."],
+        back: { href: "/profile", label: "العودة إلى الملف الشخصي" },
+      });
+    }
+    return page({
+      ok: true,
+      title: "تم ربط حسابك على TikTok",
+      lines: [
+        `الحساب: ${displayName ?? tokens.open_id}`,
+        `الصلاحيات الممنوحة: ${scopes.join(", ") || "غير معلنة"}`,
+        "الحساب مربوط بحسابك أنت وحده، ولا يراه أو ينشر عليه أحد غيرك.",
+      ],
+      back: { href: "/profile", label: "العودة إلى الملف الشخصي" },
+    });
+  }
+
   try {
     await saveTikTokCredential(
       { refreshToken: tokens.refresh_token, openId: tokens.open_id, displayName, grantedScopes: scopes },
