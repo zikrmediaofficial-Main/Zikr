@@ -411,3 +411,83 @@ the state that lost #635 and the kids-games change on 15 December.
 | #73 | ca607749 | test(contrast): measure the admin surface separately, without the sess |
 | #68 | 3adb4f0a | fix(prophets): raise the card tint so the gold text clears the floor |
 
+
+## How a branch works here (2026-12-16)
+
+Six long-lived area branches, each holding the work for one part of the app. A change lands on
+the branch for the part it belongs to; a new branch per change is what left 25 names behind
+today that nobody could account for.
+
+| branch | what lives in it |
+| --- | --- |
+| `area/site` | the pages: homepage, search, hadith, quran, prophets, library, kids - and the content data itself |
+| `area/feed` | tiyar |
+| `area/studio` | video generation, promo, the publish queue |
+| `area/admin` | the admin surfaces and the control centre |
+| `area/brand` | the mark, the art, identity, avatars |
+| `area/infra` | deploy, workflows, guards, CI, and the native shell (android, ios, capacitor, push) |
+
+Two branches were deleted on 2026-12-16 for reasons worth keeping in the log:
+
+- `test/thumbnail-default-negative` was a negative fixture: it flipped the thumbnail scope to
+  "all" and stripped steps out of `quality-gate.yml` to prove the new guard fires. Its content was
+  deliberately wrong and must never be read later as a fix. It was removed for being correct.
+- `feat/home-rebuild` was a four-day-old revert of the homepage, deleted rather than merged.
+
+Content data lives in `area/site`, and that is a rule, not a folder: the studio renders what the
+site serves, so a studio change that edits the rows looks local and is not. It goes through site
+first.
+
+Kids is inside site and is the largest thing there. It splits out the day site needs a rebase per
+merge because two streams are in it, not before.
+
+### Seven things that are true here and are not true of git in general
+
+1. **A branch name is not evidence of what it holds.** `test/thumbnail-default-negative` sounds
+   like a test and is a negative fixture whose whole content is a reverted guard.
+   `feat/home-rebuild` was 581 lines and would have reverted main. Read the diff against main
+   before deciding, every time.
+
+2. **Ancestry cannot answer "merged".** Every merge to main is a squash, so the branch commit is
+   never an ancestor of main and `git merge-base --is-ancestor` says every branch is unmerged.
+   Use the PR that carried it.
+
+3. **A fetch without `--prune` shows deleted branches as live.** The repository deletes a head
+   branch when its PR merges. On 2026-12-16 a stale tracking list said 44 branches when the remote
+   had 19. Check `gh api repos/{owner}/{repo}/branches` or fetch with `--prune` before counting.
+
+4. **An area branch reaches main only through a pull request, never a direct push - and an area
+   branch is written to the same way.** Which lane covers what: a push to a branch runs the
+   insurance job only - workflow syntax, db inventory, lint and type-check - while a pull request
+   runs the full suite. So a change merged locally into an area branch and pushed gets lint and
+   types and nothing else; the same change arriving as a PR into the area gets everything. On
+   2026-12-16 the adhkar render driver arrived by direct push, so the first run that saw its
+   content-model break was a later PR against a base nobody had tested.
+
+   The rule is the route, not a workflow line: adding the suite to pushes on `area/*` would run it
+   twice for every area change, because a PR merged into an area produces a push event to that
+   branch - the duplication `quality-gate.yml` already refuses at a cost of 590 runs and 2,727
+   minutes in the repository's first three days.
+
+5. **A whole-file checkout from an old branch is a revert with a merge's clothes on.** `git checkout
+   <branch> -- <file>` takes the file, not the change. On 2026-12-16 that brought 532 lines of an
+   older `template-video-automation.ts` into an area branch and deleted main's QA-only refusal
+   ordering; the gate caught it because the test pins a property - the refusal must come before the
+   catalog row is touched - rather than a wording. Take the hunk, not the file.
+
+6. **A branch whose diff is mostly deletions against main is a revert, not a change.** `feat/home-rebuild`
+   was 581 lines and would have un-shipped three merges: it deleted main's home title,
+   `HomeEssentials`, `HomePersonal`, the card-grammar module, the catalog anchor and the prefetch
+   comment, and put back an older `HomeHeroArt`. 511 lines deleted, 184 added. Line count said it
+   carried work main lacked; the diff said it carried work main had already replaced. Read the
+   direction of the diff, not its size.
+
+7. **A rebase before each merge is the price, not a broken gate.** Area branches fall behind, the
+   gate fails on the generated baselines (db inventory, route inventory) until they are rebased,
+   and that is the check working. An area merge that fails its post-deploy load check is bisected,
+   not excused: clearing a failed batch in `docs/release/load-check-clear.json` is not a route.
+
+Merge an area branch when it has something coherent, not when it is finished: main becomes one
+squash commit per area merge, so a batch that holds a week of work is a batch that cannot be
+bisected. Merging and deleting are one step - `gh pr merge --squash --delete-branch` - so a
+finished branch cannot be left behind.
