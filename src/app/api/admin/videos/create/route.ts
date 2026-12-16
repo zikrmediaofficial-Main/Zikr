@@ -6,6 +6,10 @@ import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
+import { assertAdhkarCardText } from "@/features/videos/services/adhkar-card-text";
+import { assertNotEditorialAdhkarSource } from "@/features/videos/services/adhkar-source-eligibility";
+import { ADHKAR_EDITORIAL_BRIEFS } from "@/features/videos/data/adhkar-editorial-briefs";
+import { resolveComparableSourceText } from "@/features/videos/services/video-source-text-gate";
 import { resolveVideoSource } from "@/features/videos/services/video-sources";
 import { resolveCuratedVideoSource } from "@/features/videos/data/curated-content";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
@@ -183,7 +187,34 @@ export async function POST(request: NextRequest) {
           { status: 422 }
         );
       }
-      narration = source.text;
+      // The seed resolves a corpus-backed adhkar entry to the dhikr itself and refuses an editorial
+      // brief before a row exists (dropEditorialAdhkarSources, assertAdhkarCardText). This route is
+      // the other door to the same table and did neither: on 2026-12-16 it wrote an adhkar request
+      // whose card text was the source's brief or empty, and the worker refused it at render time
+      // after the operator had been told the request was created. Both doors now call the same
+      // functions, so they cannot disagree about what the card will draw.
+      let sourceText: string = source.text ?? "";
+      if (category === "adhkar") {
+        try {
+          assertNotEditorialAdhkarSource(
+            { id: source.id, text: source.text },
+            ADHKAR_EDITORIAL_BRIEFS,
+            "هذا المصدر",
+          );
+          sourceText = resolveComparableSourceText(source);
+          assertAdhkarCardText(sourceText, String(source.id ?? "adhkar request"));
+        } catch (error) {
+          return NextResponse.json(
+            {
+              error:
+                "لا يمكن إنشاء فيديو أذكار من هذا المصدر: " +
+                (error instanceof Error ? error.message : String(error)),
+            },
+            { status: 422 }
+          );
+        }
+      }
+      narration = sourceText;
       content = {
         ...content,
         type: category,
@@ -191,9 +222,9 @@ export async function POST(request: NextRequest) {
         sourceId: source.id,
         sourceUrl: source.sourceUrl,
         sourceLabel: source.sourceLabel,
-        textAr: source.text,
-        text: source.text,
-        prompt: source.text,
+        textAr: sourceText,
+        text: sourceText,
+        prompt: sourceText,
         aiMode: "source_locked",
         sourceVerifiedAtRequest: true,
         audience: source.audience ?? "general",
