@@ -307,14 +307,27 @@ try {
   const shots = mkdtempSync(join(tmpdir(), "zikr-smoke-"));
 
   for (const route of routes) {
+    // CDP reports a redirect as requestWillBeSent carrying redirectResponse, and fires
+    // responseReceived only for the final hop. Matching the response URL against the route asked
+    // for therefore cannot match a route that redirects: /memorization 308s to /wird/memorization,
+    // the only Document response carries the final URL, and on 2026-12-16 this check sat silent for
+    // its full thirty seconds and reported "no document response within 30s" for a page that
+    // answered 200 in 2.3s. Follow the chain, and always name where it landed.
     let documentStatus = 0;
+    let documentUrl = "";
+    const redirects = [];
     const stopListening = cdp.onEvent((message) => {
+      const params = message.params;
+      if (message.method === "Network.requestWillBeSent" && params?.redirectResponse) {
+        redirects.push(`${params.redirectResponse.status} ${params.redirectResponse.url}`);
+      }
       if (
         message.method === "Network.responseReceived" &&
-        message.params?.type === "Document" &&
-        message.params?.response?.url?.startsWith(BASE + route)
+        params?.type === "Document" &&
+        params?.response?.url?.startsWith(BASE)
       ) {
-        documentStatus = message.params.response.status;
+        documentStatus = params.response.status;
+        documentUrl = params.response.url;
       }
     });
     await cdp.send("Page.navigate", { url: BASE + route });
@@ -322,8 +335,23 @@ try {
     stopListening();
     await sleep(route === "/" ? 9000 : 5000);
 
-    if (documentStatus !== 200) {
-      fail(`${route} answered ${documentStatus === 0 ? "no document response within 30s" : documentStatus} in the browser`);
+    const landed = documentUrl ? documentUrl.slice(BASE.length) || "/" : "";
+    if (documentStatus === 0) {
+      // Still a failure. A chain that never resolves is not acceptable, and following redirects
+      // must not turn "nothing arrived" into "anything arrived".
+      fail(
+        `${route} answered no document response within 30s in the browser${
+          redirects.length ? ` (redirects seen: ${redirects.join(" -> ")})` : ""
+        }`,
+      );
+    } else if (documentStatus !== 200) {
+      fail(`${route} landed on ${landed} and answered ${documentStatus} in the browser`);
+    } else if (landed.startsWith("/auth")) {
+      // The one redirect outcome that is a real defect on a signed-in sweep: the session was not
+      // accepted and the reader was bounced to sign-in.
+      fail(`${route} landed on ${landed} at 200, which is the sign-in page: the signed-in session was not accepted`);
+    } else if (landed !== route) {
+      ok(`${route} redirected to ${landed} and that page answered 200`);
     }
 
     const measured = await cdp.send("Runtime.evaluate", {
