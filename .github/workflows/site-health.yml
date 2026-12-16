@@ -224,6 +224,11 @@ jobs:
 
       - name: Close the health issue on a green check
         if: steps.probe.outputs.verdict == 'ok'
+        env:
+          # gh api exits 4 without a token, and this step ran on every healthy check: the probes
+          # answered ok, the decision said "both probes answered normally", and the run still went
+          # red here. Six runs in a row were red on a healthy site because of it.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -uo pipefail
           open=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100" \
