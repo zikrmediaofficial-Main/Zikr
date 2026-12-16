@@ -190,6 +190,9 @@
       "path": "/admin/video/control-centre"
     },
     {
+      "path": "/admin/video/library"
+    },
+    {
       "path": "/admin/video/performance"
     },
     {
