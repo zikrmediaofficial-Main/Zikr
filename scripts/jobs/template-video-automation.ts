@@ -42,7 +42,7 @@ import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArab
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
-import { buildGeneratedSceneRecord, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
+import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
@@ -530,9 +530,26 @@ async function captureGeneratedScene(input: {
         rights_reviewed_at: new Date().toISOString(),
       }),
     });
+    input.request.content = {
+      ...(input.request.content ?? {}),
+      sceneCapture: {
+        outcome: "stored",
+        topic: record.topic,
+        mood: record.mood,
+        public_id: uploaded.publicId,
+        at: new Date().toISOString(),
+      },
+    };
     console.log("[video-worker] Scene captured: " + record.topic + "/" + record.mood + " (" + record.duration_seconds + "s)");
   } catch (error) {
-    console.warn("[video-worker] Scene capture failed and was ignored: " + (error instanceof Error ? error.message : String(error)));
+    // Still not fatal - a render that succeeded must not be failed by the shelf - but no longer silent:
+    // the reason lands on the request row, where the queue shows it instead of only the job log.
+    const reason = error instanceof Error ? error.message : String(error);
+    input.request.content = {
+      ...(input.request.content ?? {}),
+      sceneCapture: { outcome: "failed", reason: reason.slice(0, 300), at: new Date().toISOString() },
+    };
+    console.warn("[video-worker] Scene capture failed: " + reason);
   }
 }
 
@@ -6092,6 +6109,21 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
       // Persist the generated media pointer and a handoff marker before the
       // optional social enqueue. The processing row protects the asset from
       // purge until the queue reference is durable or the handoff is recovered.
+      // Which kind of empty this render leaves the shelf in. The provider that ran is recorded with the
+      // reason it made nothing to keep, so a quiet shelf reads as "nothing generated" rather than as a
+      // shelf nobody can find, and a failed write reads as a failure.
+      const renderProvider = typeof request.content?.aiProvider === "string" ? request.content.aiProvider : "template";
+      if (!isSceneCaptureRecorded(request.content)) {
+        request.content = {
+          ...request.content,
+          sceneCapture: {
+            outcome: "skipped",
+            provider: renderProvider,
+            reason: sceneCaptureSkipReason(renderProvider),
+            at: new Date().toISOString(),
+          },
+        };
+      }
       request.content = {
         ...bindRenderAssetsToContent(request.content),
         socialQueueEnqueueStatus: "processing",
