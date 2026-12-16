@@ -227,6 +227,22 @@ if (!(await acquireLock())) process.exit(3);
 process.on("exit", releaseLock);
 process.on("SIGINT", () => { releaseLock(); process.exit(130); });
 
+// The admin surface is behind a session, and this is the one place a session enters the sweep.
+// Everything else about the run is identical, so an admin page is measured with the same floor and
+// the same pixel sampling as a public one. Without a session the panel answers with its login page,
+// which measures as a handful of clean elements - so a caller that asks for admin pages without a
+// cookie is refused rather than quietly measuring the login screen and calling the panel clean.
+// The refusal happens before the browser is launched: it is a question about the request, not about
+// the page, and it must be answerable without Chromium.
+const SESSION_COOKIE = (process.env.SWEEP_SESSION_COOKIE ?? "").trim();
+const ADMIN_PAGES = (process.env.SWEEP_ADMIN_PAGES ?? "").trim().length > 0;
+if (ADMIN_PAGES && !SESSION_COOKIE) {
+  console.error(
+    "[contrast] admin pages were requested but SWEEP_SESSION_COOKIE is empty; refusing to measure a login page and call it the panel",
+  );
+  process.exit(2);
+}
+
 const browser = await chromium.launch();
 // axe-core refuses a page created straight off the browser, and a context is what a session
 // cookie needs anyway, so the sweep opens one context and one page inside it.
@@ -235,6 +251,16 @@ const context = await browser.newContext({
   deviceScaleFactor: 1,
   ...(Object.keys(HEADERS).length ? { extraHTTPHeaders: HEADERS } : {}),
 });
+if (SESSION_COOKIE) {
+  const url = new URL(BASE);
+  const cookies = SESSION_COOKIE.split(";")
+    .map((pair) => {
+      const index = pair.indexOf("=");
+      return { name: pair.slice(0, index).trim(), value: pair.slice(index + 1).trim(), domain: url.hostname, path: "/" };
+    })
+    .filter((cookie) => cookie.name);
+  await context.addCookies(cookies);
+}
 let page = await context.newPage();
 const ATTEMPTS = 4;
 const SLOW_ATTEMPTS = 2;
