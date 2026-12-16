@@ -21,9 +21,10 @@ on:
   # this guard exists for is the one case that trigger cannot see. So the reliable
   # trigger is the Cloudflare cron trigger Worker (workers/cron-trigger), which already
   # dispatches the publisher and the watchdog on a schedule that does not go missing.
-  # This cron stays as the backstop for the day the Worker is the thing that is down.
-  schedule:
-    - cron: "23 * * * *"
+  # The cron this branch added here is not kept: scheduler-consolidation asserts that the
+  # watchdog is the only scheduler and that this file carries no cron, and that assertion is
+  # main's decision, not something a fold gets to overwrite. The reasoning above still explains
+  # why the workflow_dispatch trigger must not depend on the publisher.
   workflow_dispatch:
     inputs:
       grace_minutes:
