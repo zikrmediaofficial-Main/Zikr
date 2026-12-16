@@ -1152,6 +1152,12 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
               <h2 className="text-xl font-bold text-brand-gold">تفاصيل عملية التوليد</h2>
               <Button variant="outline" onClick={() => setDetails(null)}>إغلاق</Button>
             </div>
+            {/* A refusal inside this dialog used to land in the page-level banner at the top of
+                the screen, behind a fixed z-50 scrim: every failure - 403, 500, validation, a
+                redirect that did not fire - looked exactly like a press that did nothing. The
+                dialog reports its own outcome now, at the top, where the person already is. */}
+            {error && <div role="alert" className="mt-4 whitespace-pre-wrap break-words rounded-xl border border-red-500/25 bg-red-500/10 p-4 text-sm text-brand-cream/85">{error}</div>}
+            {message && <div role="status" className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-4 text-sm text-brand-cream/85">{message}</div>}
             <dl className="mt-5 grid gap-4 sm:grid-cols-2 text-sm">
               <div><dt className="text-ink-faint">المعرف</dt><dd className="mt-1 break-all font-mono text-brand-cream/75">{details.id}</dd></div>
               <div><dt className="text-ink-faint">الحالة</dt><dd className="mt-1 text-brand-cream/75">{details.status}</dd></div>
@@ -1161,16 +1167,10 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
               <div><dt className="text-ink-faint">آخر تحديث</dt><dd className="mt-1 text-brand-cream/75">{formatAdminDateTime(details.updated_at, { locale: "ar-EG-u-nu-latn" })}</dd></div>
             </dl>
             <VideoTechnicalQaPanel content={details.content} errorText={details.error_details ?? details.error_message ?? null} />
-            {details.video_url && (
-              <div className="mt-5 space-y-3">
-                <video controls preload="metadata" src={details.video_url} className="max-h-[55vh] w-full rounded-xl border border-brand-gold/15 bg-black" aria-label="معاينة الفيديو قبل النشر">
-                  المتصفح لا يدعم تشغيل الفيديو.
-                </video>
-                <a href={details.video_url} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-xl border border-emerald-500/20 px-4 py-2 text-sm text-emerald-300">فتح ملف الفيديو</a>
-              </div>
-            )}
             {details.status === "completed" && details.video_url && (
               <section className="mt-6 space-y-4 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-5">
+                {/* Above the player on purpose: the checks are a requirement, and a requirement
+                    below a video inside a max-h-[90vh] scroll box is one a phone never reaches. */}
                 {isContentApproved(details.content) ? (
                   <div role="status" className="font-semibold text-emerald-200">
                     {isKidsVideoContent(details.content)
@@ -1218,6 +1218,14 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                   </>
                 )}
               </section>
+            )}
+            {details.video_url && (
+              <div className="mt-5 space-y-3">
+                <video controls preload="metadata" src={details.video_url} className="max-h-[55vh] w-full rounded-xl border border-brand-gold/15 bg-black" aria-label="معاينة الفيديو قبل النشر">
+                  المتصفح لا يدعم تشغيل الفيديو.
+                </video>
+                <a href={details.video_url} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-xl border border-emerald-500/20 px-4 py-2 text-sm text-emerald-300">فتح ملف الفيديو</a>
+              </div>
             )}
             {details.content !== null && details.content !== undefined ? <pre className="mt-5 overflow-auto rounded-xl border border-brand-gold/10 bg-black/30 p-4 text-xs text-brand-cream/55">{JSON.stringify(details.content, null, 2)}</pre> : null}
           </Card>
