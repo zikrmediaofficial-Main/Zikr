@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
+import QuranSituationMatcher from "./quran-situation-matcher";
 import QuranVersePicker, {
   type QuranVerseSelection,
 } from "@/features/admin/video-studio/components/quran-verse-picker";
@@ -33,9 +34,14 @@ import { VIDEO_AUTOMATION_PROGRAMS } from "@/features/videos/services/video-auto
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 import {
   quranAyahLabel,
+  recommendedPick,
   type QuranCollection,
   type QuranCollectionPick,
 } from "@/features/videos/data/curated-quran-collections";
+import {
+  deriveRequestText,
+  type QuranCollectionMatch,
+} from "@/features/videos/data/quran-collection-match";
 
 type Category = "quran" | "hadith" | "story" | "dua" | "adhkar" | "other";
 type Format = "horizontal" | "vertical";
@@ -727,14 +733,35 @@ export default function AdminVideoStudioClient({
             ? `تم تحميل ${quranAyahLabel(pick)} من مجموعة «${collection.title}».`
             : `تم تحميل ${quranAyahLabel({ surahId, ayahNumber })} من المصحف.`
         );
+        return true;
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "تعذر تحميل الآية من المصدر.");
+        return false;
       } finally {
         setQuranLoadingRef(null);
         setSourceLoading(false);
       }
     },
     [selectSource]
+  );
+
+  /**
+   * One action: a situation goes in, and what comes out is the verse loaded from the mushaf,
+   * a title and description derived from the pick's curated reason, and the review step - where
+   * the operator still presses send. Nothing is created here, and nothing about the verse is
+   * written: the reference is the collection's own curated pick.
+   */
+  const applySituationMatch = useCallback(
+    async (match: QuranCollectionMatch) => {
+      const pick = match.pick ?? recommendedPick(match.collection);
+      const loaded = await loadQuranAyah(pick.surahId, pick.ayahNumber, match.collection, pick);
+      if (!loaded) return;
+      const text = deriveRequestText(match);
+      setTitle(text.title);
+      setDescription(text.description);
+      setStep("send");
+    },
+    [loadQuranAyah]
   );
 
   function chooseAudio(file: File | null) {
@@ -1297,6 +1324,11 @@ export default function AdminVideoStudioClient({
                       واحدة وتبيّن لماذا تناسب المقام، وتختار غيرها إن أردت.
                     </p>
                   </div>
+                  <QuranSituationMatcher
+                    disabled={sourceLoading || loading}
+                    onApply={applySituationMatch}
+                  />
+
                   <QuranVersePicker
                     selected={quranSelection}
                     loadingRef={quranLoadingRef}
@@ -1378,6 +1410,17 @@ export default function AdminVideoStudioClient({
                       </div>
                     )}
                   </div>
+                </div>
+              )}
+
+              {(category === "hadith" || category === "dua") && (
+                <div
+                  className="rounded-xl border px-3 py-2 text-[11px] leading-6"
+                  style={{ borderColor: "var(--s-line-strong)", background: "var(--s-panel-sunk)", color: "var(--s-ink-soft)" }}
+                >
+                  الاختيار بالموقف غير متاح للحديث والدعاء بعد. المحتوى الموثق منهما قليل جدًا — حديثان
+                  ودعاءان — وأي مطابق على هذا العدد سيجيب دائمًا ويكون مخطئًا في الغالب. اختر الآن من
+                  المحتوى المنشور، والمطابقة بالموقف تأتي بعد أن يكبر المحتوى.
                 </div>
               )}
 
