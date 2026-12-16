@@ -175,12 +175,13 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
     const grouped = groupByProgramme(episodeRead);
     ungrouped = grouped.ungrouped;
     const shelves: ProgrammeShelf[] = PROGRAMMES.map((programme) => {
-      const latest = grouped.byProgramme[programme.key].reduce<number | null>(
+      const episodes = grouped.byProgramme[programme.key] ?? [];
+      const latest = episodes.reduce<number | null>(
         (highest, episode) =>
-          episode.episodeNumber === null ? highest : Math.max(highest ?? 0, episode.episodeNumber),
+          episode.episodeNumber == null ? highest : Math.max(highest ?? 0, episode.episodeNumber),
         null,
       );
-      const latestSequence = grouped.byProgramme[programme.key].reduce<number | null>(
+      const latestSequence = episodes.reduce<number | null>(
         (highest, episode) =>
           episode.factorySequence === null || episode.factorySequence === undefined
             ? highest
@@ -191,12 +192,12 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
         key: programme.key,
         labelAr: programme.labelAr,
         descriptionAr: programme.descriptionAr,
-        episodes: grouped.byProgramme[programme.key].slice(0, 3),
-        total: grouped.byProgramme[programme.key].length,
+        episodes: episodes.slice(0, 3),
+        total: episodes.length,
         latestEpisodeNumber: latest,
         latestFactorySequence: latestSequence,
         nextKidsRequest: (() => {
-          const found = grouped.byProgramme[programme.key].find(
+          const found = episodes.find(
             (episode) => episode.factorySequence === (latestSequence ?? 0) + 1,
           );
           return found && found.factorySequence !== null
@@ -204,7 +205,7 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
             : null;
         })(),
         nextEpisodeRequest: (() => {
-          const found = grouped.byProgramme[programme.key].find(
+          const found = episodes.find(
             (episode) => episode.episodeNumber === (latest ?? 0) + 1,
           );
           return found && found.episodeNumber !== null
