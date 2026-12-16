@@ -20,7 +20,7 @@ export default async function VideoPipelinePage() {
   let exactTotal: number | null = null;
   try {
     [rows, exactTotal] = await Promise.all([
-      supabaseServerAdminRequest<VideoRow[]>("/rest/v1/video_generation_requests?select=id,title,status,content,video_url,thumbnail_url,youtube_id,facebook_id,published_at,error_message,generation_attempts,next_retry_at,created_at&order=created_at.desc&limit=200", { method: "GET" }),
+      supabaseServerAdminRequest<VideoRow[]>("/rest/v1/video_generation_requests?select=id,title,status,has_script,video_url,thumbnail_url,youtube_id,facebook_id,published_at,error_message,generation_attempts,next_retry_at,created_at&order=created_at.desc&limit=200", { method: "GET" }),
       supabaseServerAdminCount("video_generation_requests").catch(() => null),
     ]);
   } catch {

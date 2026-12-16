@@ -79,7 +79,7 @@ jobs:
       # offline snapshot and copied into the bundle by the Capacitor sync below.
       # Without this step the app would ship without the Quran and hadith data.
       - name: Build the in-app data pack
-        run: node scripts/build-app-pack.mjs
+        run: node scripts/build-app-pack.mjs --require-fresh
 
       - name: Sync the mobile shell and native plugins into the Android project
         # copy is not enough: the Gradle build evaluates capacitor.build.gradle, which reads
@@ -119,6 +119,19 @@ jobs:
             extra+=("-PversionNameOverride=$VERSION_NAME")
           fi
           ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease "${extra[@]}"
+
+      - name: Verify the pack inside the APK and record the artifact size
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)"
+          test -s "$apk"
+          unzip -p "$apk" assets/public/data/meta.json | cmp - mobile-shell/data/meta.json
+          {
+            echo "Pack: $(jq -r .version mobile-shell/data/meta.json)"
+            echo "APK bytes: $(stat -c '%s' "$apk")"
+            jq '{totalBytes, prophets, battles, articles}' mobile-shell/data/meta.json
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Verify the signing certificate against the pin
         shell: bash

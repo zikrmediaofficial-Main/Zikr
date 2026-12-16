@@ -14,6 +14,7 @@ import { resolveCanonicalPublished } from "@/lib/data/content-merge";
 import { extendedEditorialArticles } from "@/features/articles/data/extended-editorial";
 import { articleAuthorFor } from "@/features/articles/services/article-byline";
 import { longformEditorialArticles } from "@/features/articles/data/longform-editorial";
+import { applyCatalogue, applyCatalogueToArticle } from "@/features/articles/services/article-catalogue-data";
 import type { Locale } from "@/lib/i18n";
 import { getRequestLocale } from "@/lib/i18n/server";
 import { normalizeArabicSearchText } from "@/lib/search/arabic-normalization";
@@ -142,6 +143,10 @@ async function getFileArticles(locale: Locale, categoryId?: string): Promise<Art
   const rows = await readArticleFiles();
   const articles = rows
     .map((row) => fileArticleToArticle(row, locale))
+    // The database's shelf and published state are applied before anything is filtered, so an
+    // article the rows publish is listed even when its file says otherwise, and one the rows
+    // unpublish is not, and a shelf filter matches the shelf a reader will see.
+    .map((article) => applyCatalogueToArticle(article))
     .filter((article) =>
       article.published &&
       normalizedText(article.content).length >= MIN_PUBLIC_ARTICLE_CHARS &&
@@ -159,11 +164,20 @@ async function getFileArticles(locale: Locale, categoryId?: string): Promise<Art
  * Long-form editorial articles ship with the application so the public catalogue always contains
  * in-depth, referenced reading even when the database is empty or a content export is outdated.
  * They are listed first and never duplicate a database article with the same slug.
+ *
+ * THE ONE DOCUMENTED EXCEPTION to "the database is the single source of the catalogue": these live
+ * in src/features/articles/data, not in public.articles, so the generated catalogue in
+ * content/article-catalogue.json does not cover them and no row can change them. The page is
+ * therefore a union of the rows (plus the exported row bundle) and this list until these become
+ * rows - a known state, not a defect to rediscover. scripts/bake-article-catalogue.mjs reports any
+ * repository FILE in this position under notInDatabase; this list it cannot see, which is why the
+ * exception is written down here.
  */
 function withLongformArticles(articles: Article[], locale: Locale, categoryId?: string): Article[] {
   const known = new Set(articles.map((article) => article.slug));
   const extras = longformEditorialArticles
     .map((article) => mapStaticArticle(article, locale))
+    .map((article) => applyCatalogueToArticle(article))
     .filter(
       (article) =>
         article.slug &&
@@ -251,7 +265,16 @@ export async function getArticleCategories(): Promise<ArticleCategory[]> {
   return FALLBACK_CATEGORIES;
 }
 
+/**
+ * The catalogue the app renders, with the database's shelf - and, when the build's catalogue says
+ * the database decides, its published state - applied to every article this build knows about.
+ * See article-catalogue-data.ts and scripts/bake-article-catalogue.mjs.
+ */
 export async function getArticles(categoryId?: string, limit = 100, locale?: Locale): Promise<Article[]> {
+  return applyCatalogue(await getArticlesFromSource(categoryId, limit, locale));
+}
+
+async function getArticlesFromSource(categoryId?: string, limit = 100, locale?: Locale): Promise<Article[]> {
   const safeLimit = Math.max(1, Math.min(1000, Math.trunc(limit)));
   const activeLocale = locale ?? await getRequestLocale();
 
@@ -350,7 +373,7 @@ export async function searchArticles(query: string, locale: Locale = "ar"): Prom
     try {
       const rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
         `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&order=created_at.desc&limit=6`,
-        { timeoutMs: 5000, retries: 0, cache: "no-store" },
+        { timeoutMs: 2_500, retries: 0, cache: "no-store" },
       );
       const matches = rows
         .map((row) => mapRow(row, locale))
@@ -420,7 +443,7 @@ export async function getArticleBySlug(slug: string, locale?: Locale): Promise<A
     try {
       rows = await supabaseServerAnonRequest<Array<Record<string, unknown>>>(
         `/rest/v1/articles?select=id,title,title_ar,title_en,slug,summary,summary_ar,summary_en,content,content_ar,content_en,author,featured_image_url,views,published,category_id,tags,metadata,created_at&slug=eq.${encodeURIComponent(safeSlug)}&published=eq.true&limit=1`,
-        { timeoutMs: 5000, retries: 0, cache: "force-cache", next: { tags: ["public-articles"] } },
+        { timeoutMs: 2_500, retries: 0, cache: "force-cache", next: { tags: ["public-articles"] } },
       );
     } catch (error) {
       databaseLookupFailed = true;

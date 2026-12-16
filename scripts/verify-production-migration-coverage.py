@@ -50,13 +50,13 @@ def shipped_versions() -> "list[str] | None":
     return sorted(versions)
 
 
-def local_versions() -> "list[str]":
-    versions = set()
+def local_versions() -> "dict[str, list[str]]":
+    versions = {}
     for path in glob.glob(MIGRATIONS):
         match = re.match(r"^(\d{14})_", os.path.basename(path))
         if match:
-            versions.add(match.group(1))
-    return sorted(versions)
+            versions.setdefault(match.group(1), []).append(os.path.basename(path))
+    return dict(sorted(versions.items()))
 
 
 def applied_versions() -> "set[str]":
@@ -91,7 +91,7 @@ def main() -> int:
     if missing:
         print(
             "::error title=Production is missing migrations this release ships::"
-            + ", ".join(missing)
+            + ", ".join(name for version in missing for name in sorted(local[version]))
             + " — the Supabase GitHub integration has not applied them yet. Re-run the release once it has, or apply them deliberately.",
             file=sys.stderr,
         )

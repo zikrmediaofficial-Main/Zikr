@@ -57,6 +57,20 @@ function uniqueRoutes(routes: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
  * English lives on real /en paths, so every Arabic entry gets an English twin and
  * both carry ar/en/x-default alternates. Arabic URLs are unchanged.
  */
+/**
+ * Routes with no English page.
+ *
+ * The /en URL for these redirects to the Arabic page, so the sitemap lists the Arabic URL
+ * only and does not advertise an English alternate that leads somewhere else.
+ */
+const ARABIC_ONLY_PREFIXES = ["/stories", "/lessons"];
+
+function isArabicOnlyPath(path: string): boolean {
+  return ARABIC_ONLY_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
+}
+
 function withEnglishAlternates(routes: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
   const baseUrl = siteConfig.url.replace(/\/$/, "");
   const entries: MetadataRoute.Sitemap = [];
@@ -68,6 +82,14 @@ function withEnglishAlternates(routes: MetadataRoute.Sitemap): MetadataRoute.Sit
       continue;
     }
     const arabicUrl = `${baseUrl}${path === "/" ? "" : path}`;
+    if (isArabicOnlyPath(path.replace(/\/$/, "") || "/")) {
+      entries.push({
+        ...entry,
+        url: arabicUrl,
+        alternates: { ...entry.alternates, languages: { ar: arabicUrl, "x-default": arabicUrl } },
+      });
+      continue;
+    }
     const englishPath = localizePath(path, "en");
     const englishUrl = `${baseUrl}${englishPath}`;
     const languages = { ar: arabicUrl, en: englishUrl, "x-default": arabicUrl };

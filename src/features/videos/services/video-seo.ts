@@ -1,3 +1,5 @@
+import { normalise } from "@/features/quran/utils/quran-tokenise.mjs";
+
 /**
  * Discoverability helpers for YouTube metadata. Pure and deterministic.
  * Only generic topic words are added; nothing here touches source text,
@@ -72,7 +74,14 @@ const SEO_TITLE_LIMIT = 100;
 /** Surah name, ayah number and the first words of the ayah, copied verbatim. No topic is invented. */
 export function buildQuranVideoTitle(input: { surahName: string; surahId: number; ayahNumber: number; ayahText: string }): string {
   const base = `آية اليوم — ${input.surahName} ${input.surahId}:${input.ayahNumber}`;
-  const words = input.ayahText.replace(/\s+/gu, " ").trim().split(" ").filter(Boolean);
+  // The head is the first words of the ayah, and a Quranic mark on its own is not a word: taking
+  // it as one published a title whose head ended on a bare pause mark, and made five words into
+  // four words and a mark. The rule for what counts as a mark is the shared one.
+  const words = input.ayahText
+    .replace(/\s+/gu, " ")
+    .trim()
+    .split(" ")
+    .filter(token => Boolean(token) && normalise(token) !== "");
   if (words.length === 0) return base;
   const head = words.slice(0, 5).join(" ") + (words.length > 5 ? "…" : "");
   const withHead = `${base} | ${head}`;

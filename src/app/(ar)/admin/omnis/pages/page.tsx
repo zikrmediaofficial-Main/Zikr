@@ -8,7 +8,7 @@ import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { PageBlocksView } from "@/features/site-content/components/page-blocks-view";
 import { blocksToText, isCustomPagesEnabled } from "@/features/site-content/pages/page-blocks";
-import { getCustomPage, listCustomPages, listPageVersions, type CustomPage, type CustomPageVersion } from "@/features/site-content/pages/page-store";
+import { getCustomPage, getPageVersionBlocks, listCustomPages, listPageVersions, type CustomPage, type CustomPageVersionMeta } from "@/features/site-content/pages/page-store";
 import {
   createCustomPageAction,
   publishCustomPageVersionAction,
@@ -35,7 +35,7 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
   // has no versions" - and an admin reading that would publish a fresh one over a
   // history that does exist. null now means unknown, and the screen says so.
   let versionsUnavailable = false;
-  const versions: CustomPageVersion[] = selected
+  const versions: CustomPageVersionMeta[] = selected
     ? await listPageVersions(selected.id).catch((cause) => {
         console.error("[admin/omnis/pages] version history read failed:", cause);
         versionsUnavailable = true;
@@ -43,6 +43,9 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
       })
     : [];
   const latest = versions[0];
+  // The list carries numbers and timestamps only; the blocks are read for the one version that
+  // opens, which is the latest here.
+  const latestBlocks = selected && latest ? await getPageVersionBlocks(selected.id, latest.version) : [];
   const published = selected?.published_version != null ? versions.find((v) => v.version === selected.published_version) : undefined;
 
   return (
@@ -92,12 +95,12 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
               <form action={saveCustomPageVersionAction} className="space-y-2">
                 <input type="hidden" name="id" value={selected.id} />
                 <label className="block text-xs text-brand-cream/50">المحتوى (آخر نسخة: {latest.version}). الصيغة: ## عنوان، &gt; ملاحظة، - [نص](رابط)، ![وصف](رابط Cloudinary)، [[نص الزر|رابط]]، وأي نص آخر فقرة. افصل المكوّنات بسطر فارغ.</label>
-                <textarea name="content" defaultValue={blocksToText(latest.blocks)} rows={14} required className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 font-mono text-xs" />
+                <textarea name="content" defaultValue={blocksToText(latestBlocks)} rows={14} required className="w-full rounded-lg border border-brand-gold/15 bg-black/30 px-3 py-2 font-mono text-xs" />
                 <button type="submit" className="rounded-xl border border-brand-gold/30 bg-brand-gold/10 px-4 py-2 text-sm font-semibold text-brand-gold">حفظ كنسخة جديدة</button>
               </form>
 
               <AdminCard title="معاينة آخر نسخة (غير منشورة)" className="space-y-2">
-                <PageBlocksView blocks={latest.blocks} />
+                <PageBlocksView blocks={latestBlocks} />
               </AdminCard>
 
               <section aria-label="النسخ" className="space-y-2">

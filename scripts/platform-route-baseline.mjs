@@ -17,7 +17,8 @@
 // itself, so a hand-added route shows up as a red gate, not a warning.
 // The two added are /library/shelf/[shelf] and its English mirror: the shelf page a chip
 // or an article opens into.
-export const EXPECTED_PLATFORM_PAGES = 242;
+// The newest two are /onboarding and its English mirror, the four-step screen after sign-up.
+export const EXPECTED_PLATFORM_PAGES = 244;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
@@ -31,7 +32,7 @@ export const EXPECTED_PLATFORM_PAGES = 242;
 // The newest is /api/quran/reading-progress, the GET/POST/DELETE the Quran catalogue and mushaf
 // bookmark now call instead of a Server Action: a page carrying an action cannot be published as
 // a static file, and /mushaf and /quran were the only content pages the deploy refused for it.
-export const EXPECTED_PLATFORM_APIS = 101;
+export const EXPECTED_PLATFORM_APIS = 102;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

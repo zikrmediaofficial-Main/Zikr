@@ -34,8 +34,23 @@ const CONTENT_ROUTES = [
   '/sections',
 ];
 
+// The commit this bundle is built from, inlined at build time instead of written to the Worker
+// as a secret after the deploy.
+//
+// /api/health reads it to answer "which code is serving". As a secret it answered a different
+// question: on 2026-12-14 the deploy wrote the secret at 16:29:08, which creates a new version,
+// and the rollback at 16:36:10 restored an earlier version of the same build whose binding still
+// carried 54ed6db3. The site served bc9349b2 and /api/health said 54ed6db3, permanently, not for
+// thirteen minutes. Inlined, the value is part of the code: it cannot disagree with what runs,
+// and a rollback restores the commit that build was made from.
+const buildCommit =
+  process.env.ZIKR_COMMIT_SHA || process.env.GITHUB_SHA || '';
+
 const nextConfig: NextConfig = {
   env: {
+    // Omitted when empty so an unconfigured build falls through to whatever the runtime
+    // provides rather than inlining an empty string over it.
+    ...(buildCommit ? { ZIKR_COMMIT_SHA: buildCommit } : {}),
     NEXT_PUBLIC_SUPABASE_URL:
       process.env.NEXT_PUBLIC_SUPABASE_URL || '',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',

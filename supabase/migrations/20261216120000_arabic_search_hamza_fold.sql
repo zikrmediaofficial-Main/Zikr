@@ -1,3 +1,29 @@
+-- DO NOT DISPATCH THIS MIGRATION ON THIS INSTANCE.
+--
+-- Read from supabase_migrations.schema_migrations on 2026-12-15: there is no row for 20261216120000, so
+-- this file is pending, and its effect is live in production anyway. The rewrite below is one
+-- transaction over every stored vector in public - the work that timed out on this instance - so
+-- dispatching it now would re-run it against a database that has already been repaired.
+--
+-- What replaced it: a batched repair run outside the migration path on 2026-12-14, from 08:36:25Z to
+-- 09:44:35Z, 27 batches across 10 tables, recorded in public.search_vector_repair_log. The function and
+-- the tag trigger are applied by 20261216120001_article_tags_dual_fold_trigger.sql, which IS recorded,
+-- and so is the log table itself (20261216140000).
+--
+-- Measured in production on 2026-12-15, through the index rather than the helper, on public.quran_ayahs:
+--   @@ normalize_arabic_search_text('ءَادَمَ')  -> 15 rows
+--   @@ normalize_arabic_search_text('آدم')      -> 15 rows
+-- Both spellings reach the same corpus, so the rebuilt vectors are in the index and this file has
+-- nothing left to do here.
+--
+-- On a fresh instance, dispatch it: a single-transaction rewrite of a small corpus is what it was
+-- written for. On this instance it must stay unapplied, and this header is the record of that decision
+-- rather than a lane's memory.
+--
+-- Who can dispatch it: docs/db/MIGRATION_DISPATCHERS.md lists every workflow in this repository that can
+-- send a migration to production, what each one can apply, and what a blank input does. This file is in
+-- none of their lists, and scripts/tests/migration-dispatch-guard.test.mjs fails if it reappears in one.
+
 -- Search could not match a Uthmani spelling against the ordinary one on any word that
 -- carries a standalone hamza, and because this function is the tsvector source the gap
 -- was in the index, not only in a helper:

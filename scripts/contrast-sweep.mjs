@@ -253,6 +253,9 @@ const emptyPages = [];
 // Routes that answer with something other than a document: named in the report, never failed.
 const nonHtmlPages = [];
 const unmeasured = [];
+// A declared error-state fixture that did not render its state. Separate from unmeasured: the
+// page was read, it was just the wrong page.
+const fixtureMisses = [];
 const perPage = [];
 
 let lastFetch = null;
@@ -676,10 +679,16 @@ for (const target of SWEEP_TARGETS) {
     // This says out loud which of the two happened, in the deploy log, until the pass has been seen
     // working once and can be made a hard assertion.
     const alerts = await page.locator('[role="alert"]').count().catch(() => 0);
-    console.log(
-      `[contrast] ${path}: refused ${refuse}, page showed ${alerts} alert element(s)` +
-        (alerts === 0 ? " - the error state did not render, so this pass measured the healthy page" : ""),
-    );
+    if (alerts === 0) {
+      // Seen working on 2026-12-14: the 404 refusal rendered two alert elements and the pass
+      // measured 105 elements of the error state. A fixture that cannot force its state measures
+      // the healthy page twice and reports it as a clean error state, which is worse than no
+      // fixture, so this is a failure rather than a line in the log.
+      fixtureMisses.push(path);
+      console.error(`[contrast] ${path}: refused ${refuse} and the page showed no alert element - the error state did not render, so this pass measured the healthy page and proves nothing.`);
+    } else {
+      console.log(`[contrast] ${path}: refused ${refuse}, page showed ${alerts} alert element(s)`);
+    }
     await page.unroute(refuse);
   }
 
@@ -723,6 +732,9 @@ if (nonHtmlPages.length > 0) {
   console.log(`[contrast] not HTML, not measured: ${nonHtmlPages.map((entry) => `${entry.path} (${entry.contentType ?? "no content type"})`).join(", ")}`);
 }
 if (emptyPages.length > 0) problems.push(`no measurable text on ${emptyPages.join(", ")}`);
+if (fixtureMisses.length > 0) {
+  problems.push(`the error-state fixture rendered nothing to measure on ${fixtureMisses.join(", ")}: the page was read, but it was the healthy one`);
+}
 if (failures > 0) problems.push(`${failures} of ${measured} measured elements are below ${FLOOR}:1`);
 if (unmeasured.length > 0) {
   console.warn(`[contrast] unmeasured, recorded and not fatal on its own: ${unmeasured.map((entry) => entry.path).join(", ")}`);

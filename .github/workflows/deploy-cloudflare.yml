@@ -15,8 +15,12 @@ on:
   # main through a pull request, and main is the one ref that both deploys and is
   # gated by the Quality Gate and the CI mirror, so the deployed tree and the
   # reviewed tree cannot drift apart. main is protected and requires both gates.
-  push:
-    branches: [main]
+  # HELD ON PURPOSE, 2026-12-16: the owner asked that merging stop deploying until he
+  # says the word. The push trigger is removed rather than the workflow deleted, so the
+  # history and settings survive and restoring it is one line. A dispatch still deploys:
+  # this stops accidents, it does not disable the pipeline.
+  # push:
+  #   branches: [main]
 
 permissions:
   contents: read
@@ -32,6 +36,11 @@ concurrency:
   # The queue is kept short by the freshness job below instead: a run whose head is no longer main's
   # tip skips its gate and its deploy, so a burst of merges becomes one real deploy and a set of
   # cheap no-ops rather than fourteen queued deploys of older and older commits.
+  #
+  # The production mutation lock is on the deploy job, not here: only a job that writes to
+  # production takes it. postdeploy-load-check.yml takes the same group for its rollback job and
+  # nothing else, so a deploy and a rollback can never interleave while a read-only sweep runs
+  # unblocked. Do not rename the group and do not add a second one - the lock is the shared name.
   group: deploy-cloudflare-${{ github.ref }}
   cancel-in-progress: false
 
@@ -46,7 +55,42 @@ jobs:
     timeout-minutes: 3
     outputs:
       stale: ${{ steps.tip.outputs.stale }}
+      blocked: ${{ steps.known_bad.outputs.blocked }}
     steps:
+      # A post-deploy load check that failed and rolled both Workers back leaves its commit on main,
+      # and nothing reverts a commit. This refuses to deploy anything containing that commit until a
+      # later commit clears it in docs/release/load-check-clear.json with a reason, so a fix is
+      # deployable by construction and a silent skip is impossible.
+      - id: known_bad
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          bad=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow postdeploy-load-check.yml \
+                  --status failure --limit 1 --json headSha --jq '.[0].headSha // ""' 2>/dev/null || echo "")
+          if [ -z "$bad" ]; then
+            echo "No failed post-deploy load check on record."
+            echo "blocked=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cleared=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main >/dev/null 2>&1; echo "")
+          # The clearing record lives in the tree, so read it from the tip rather than trusting a variable.
+          tip=$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)
+          record=$(gh api "repos/${GITHUB_REPOSITORY}/contents/docs/release/load-check-clear.json?ref=${tip}" \
+                     --jq '.content' 2>/dev/null | base64 -d 2>/dev/null || echo '{"clears":[]}')
+          if echo "$record" | jq -e --arg sha "$bad" '.clears[]? | select(.sha == $sha and (.reason // "") != "")' >/dev/null 2>&1; then
+            echo "::notice::${bad:0:8} failed its load check and has been cleared in docs/release/load-check-clear.json. Deploying."
+            echo "blocked=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${bad}...${GITHUB_SHA}" --jq '.status' 2>/dev/null || echo "unknown")
+          if [ "$status" = "ahead" ] || [ "$status" = "identical" ]; then
+            echo "::error::Refusing to deploy ${GITHUB_SHA:0:8}: it contains ${bad:0:8}, whose post-deploy load check failed and rolled both Workers back. Revert it, fix it, or clear it in docs/release/load-check-clear.json with a reason."
+            echo "blocked=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "The newest failed load check (${bad:0:8}) is not an ancestor of ${GITHUB_SHA:0:8}."
+          echo "blocked=false" >> "$GITHUB_OUTPUT"
       - id: tip
         run: |
           set -euo pipefail
@@ -71,7 +115,7 @@ jobs:
   # The full Quality Gate still runs as its own workflow.
   gate:
     needs: freshness
-    if: needs.freshness.outputs.stale != 'true'
+    if: needs.freshness.outputs.stale != 'true' && needs.freshness.outputs.blocked != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -104,7 +148,12 @@ jobs:
 
   deploy:
     needs: [freshness, gate]
-    if: needs.freshness.outputs.stale != 'true'
+    if: needs.freshness.outputs.stale != 'true' && needs.freshness.outputs.blocked != 'true'
+    # The production mutation lock. postdeploy-load-check.yml's rollback job takes the same group,
+    # so the two can never write to production at once. A sweep is a read and does not take it.
+    concurrency:
+      group: zikr-production-mutation
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # No job-level env: a secret at this level reaches every step in the job, including the
@@ -274,6 +323,13 @@ jobs:
           rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
           printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
           sed -i 's#"scripts/\*\*/\*.ts",##' tsconfig.json
+          # The shelf on every article comes from the database, baked here so the page stays
+          # static and the database stays the only place a shelf is ever set. It runs after the
+          # admin tree is pruned because the catalogue it reads is the public one. This is also
+          # the step that compares the generated catalogue against the database's own counts and
+          # fails the deploy when they differ. ARTICLE_CATALOGUE_PUBLISHED_STATE=database here is
+          # the flip; unset, the row's published state is measured but the files still decide.
+          ARTICLE_CATALOGUE_STRICT=1 node scripts/bake-article-catalogue.mjs
           pnpm cf:build
           node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -428,10 +484,46 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The only way a deploy that ships nothing may report success. It is a repository
+          # variable rather than a secret so it is visible, and it has to be set to the exact
+          # word, so nobody turns it on by accident. Everything below this step's guard assumed
+          # the secrets were present because this step had passed; that assumption was doing the
+          # work of a check.
+          ALLOW_BUILD_ONLY_DEPLOY: ${{ vars.ZIKR_ALLOW_BUILD_ONLY_DEPLOY }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "Cloudflare secrets are not set yet; the build above is the only gate."
-            exit 0
+            # A flag that is safe the day it is introduced becomes the new silent default in three
+            # months, so this one names a date and a reason, expires on that date, and cannot be set
+            # more than a week ahead: ZIKR_ALLOW_BUILD_ONLY_DEPLOY=build-only:<YYYY-MM-DD>:<why>.
+            reason="${ALLOW_BUILD_ONLY_DEPLOY:-}"
+            if [ -n "$reason" ]; then
+              case "$reason" in
+                build-only:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]:?*) ;;
+                *)
+                  echo "::error::ZIKR_ALLOW_BUILD_ONLY_DEPLOY must read build-only:<YYYY-MM-DD>:<why>. It reads '${reason}'."
+                  exit 1
+                  ;;
+              esac
+              until_date="${reason#build-only:}"
+              until_date="${until_date%%:*}"
+              if ! until_epoch=$(date -u -d "$until_date" +%s 2>/dev/null); then
+                echo "::error::ZIKR_ALLOW_BUILD_ONLY_DEPLOY carries '${until_date}', which is not a date."
+                exit 1
+              fi
+              now_epoch=$(date -u +%s)
+              if [ "$until_epoch" -lt "$now_epoch" ]; then
+                echo "::error::ZIKR_ALLOW_BUILD_ONLY_DEPLOY expired on ${until_date}. A build-only window that outlives its date is the silent default it exists to prevent; remove it or set a new one deliberately."
+                exit 1
+              fi
+              if [ "$until_epoch" -gt $((now_epoch + 7 * 86400)) ]; then
+                echo "::error::ZIKR_ALLOW_BUILD_ONLY_DEPLOY may not run more than seven days ahead; ${until_date} is further than that."
+                exit 1
+              fi
+              echo "::warning::Cloudflare secrets are absent and a build-only window is open until ${until_date}: ${reason#build-only:*:}. This run builds and verifies but deploys nothing."
+              exit 0
+            fi
+            echo "::error::Cloudflare secrets are missing, so this deploy would ship nothing and report success. Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, or open a deliberate build-only window with ZIKR_ALLOW_BUILD_ONLY_DEPLOY=build-only:<YYYY-MM-DD>:<why>."
+            exit 1
           fi
 
           # Record the version each Worker is serving now, before anything is uploaded, so a
@@ -544,6 +636,45 @@ jobs:
             node scripts/remove-admin-routes.mjs
             exit 1
           fi
+
+      # Nothing deployed this Worker. It was wrangler'd by hand, which means a change to its
+      # source could merge and never reach production: the repository would say the scheduled
+      # workflows have a reliable trigger while production kept the cron GitHub drops. That is
+      # the shape of a record that looks complete and is not, so it is deployed from here now.
+      - name: Deploy the cron-trigger worker
+        id: cron-trigger
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare secrets are not set; the cron-trigger worker was not deployed."
+            exit 0
+          fi
+          set -o pipefail
+          npx wrangler deploy -c workers/cron-trigger/wrangler.jsonc --tag "$GITHUB_SHA" --message "deploy ${GITHUB_SHA:0:12}" 2>&1 | tee /tmp/wrangler-cron.log
+          if ! grep -q "zikr-cron-trigger" /tmp/wrangler-cron.log; then
+            echo "::error::wrangler did not report a deploy of zikr-cron-trigger; see the log above"
+            exit 1
+          fi
+
+      # The step above can skip itself when the Cloudflare secrets are absent, and a skipped
+      # deploy of a Worker whose source changed is the failure this whole step exists to catch.
+      # So: if this commit touched the Worker, the deploy step must have succeeded.
+      - name: The cron-trigger worker changed, so it must have been deployed
+        if: always()
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD~1 HEAD -- workers/cron-trigger; then
+            echo "No change under workers/cron-trigger in this commit."
+            exit 0
+          fi
+          outcome="${{ steps.cron-trigger.outcome }}"
+          if [ "$outcome" != "success" ]; then
+            echo "::error::workers/cron-trigger changed in this commit but the Worker was not deployed (step outcome: ${outcome}). The repository would claim a reliable trigger for the scheduled workflows while production kept the dropped cron."
+            exit 1
+          fi
+          echo "workers/cron-trigger changed and the Worker was deployed." | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The admin Worker serves every /admin* page, and those pages read through the
       # service-role REST helper because RLS is what stops a public read. Without the key
@@ -908,8 +1039,12 @@ jobs:
               code=$(curl -sS -m 30 -o /tmp/search.json -w '%{http_code}'                 -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" \
                 "$SMOKE_BASE_URL/api/search?q=$query&lang=ar" || echo "000")
               if [ "$code" = "429" ] || grep -q "1027" /tmp/search.json 2>/dev/null; then
-                echo "::warning::Search was not verified: Cloudflare answered with error 1027 (daily Worker allowance)."
-                exit 0
+                # A 1027 is the account's daily Worker allowance, not our Worker, so the deploy
+                # itself is fine and this step is not part of the rollback condition. But the
+                # check did not happen, and "did not happen" is not "passed": the run goes red so
+                # a green deploy always means search was actually verified.
+                echo "::error::Search could not be verified for q=$query: Cloudflare answered with error 1027 (daily Worker allowance). The check did not run, so this deploy cannot be called search-verified."
+                exit 1
               fi
               rows=$(jq 'if type == "array" then length else -1 end' /tmp/search.json 2>/dev/null || echo -1)
               if [ "$code" = "200" ] && [ "${rows:-0}" -gt 0 ]; then break; fi
@@ -982,12 +1117,55 @@ jobs:
           GUARD_BASE_URL: https://zikrmediaofficial.dpdns.org
         run: node scripts/postdeploy-guard.mjs "$GUARD_BASE_URL"
 
-      # The reference the net compares against. It used to be the committed
-      # scripts/contrast-baseline.json, which nothing updates: it was measured on 2026-12-11 and
-      # every deploy since was judged against those numbers. The newest artifact is a measurement
-      # of a build that actually shipped, so it is the honest reference; the committed file stays
-      # as the fallback for the case where the artifact is missing or unreadable, because a net
-      # with no reference at all would have to either pass everything or fail everything.
+      # Every gate above asks whether the Worker is up. None of them asked whether search answers.
+      # On 2026-12-13 the deploy of dc80b79 passed the commit assertion at 10:39Z and from that
+      # minute every /api/search call returned an empty array: the index RPC was timing out as
+      # anon, and the route's failed-index branch answers empty rather than loading the corpus.
+      # A search outage shipped behind a green run, and the first thing that noticed was a person.
+      # This asks, with a word the index has rows for, and an empty array fails the run.
+      #
+      # It runs after the warm step on purpose: a cold isolate legitimately takes seconds here,
+      # and a gate that fails on cold is a gate that gets re-run until it passes.
+      - name: Assert search answers with results
+        if: success()
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # الصبر: 27 rows in the index, and one of the words a reader actually types.
+          query=$(printf '%s' 'الصبر' | jq -sRr @uri)
+          rows=""
+          for attempt in 1 2 3; do
+            code=$(curl -sS -m 30 -o /tmp/search-probe.json -w '%{http_code}' \
+              -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" \
+              "https://zikrmediaofficial.dpdns.org/api/search?q=$query" || echo "000")
+            if [ "$code" != "200" ]; then
+              echo "attempt $attempt: HTTP $code"
+              sleep 5
+              continue
+            fi
+            rows=$(jq -r 'if type == "array" then length else -1 end' /tmp/search-probe.json 2>/dev/null || echo -1)
+            echo "attempt $attempt: ${rows:-?} rows"
+            if [ "${rows:-0}" -gt 0 ] 2>/dev/null; then break; fi
+            sleep 5
+          done
+          echo "search for الصبر returned ${rows:-?} rows" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! [ "${rows:-0}" -gt 0 ] 2>/dev/null; then
+            echo "::error::/api/search answered with no rows for a word the index has rows for. Search is not serving results, whatever the health endpoint says."
+            head -c 400 /tmp/search-probe.json 2>/dev/null || true
+            exit 1
+          fi
+
+      # The preview measures a branch; this measures what actually shipped, on the pages
+      # this commit touched, and rolls the deploy back when one of them regressed. It is the
+      # net for the case where preview and production disagree, which is the case that bit
+      # us on 2026-12-11.
+      # The build prerenders pages into incremental-cache entries, which only the
+      # Worker can read: every page view is then a billed invocation with no
+      # cf-cache-status. Writing the same html out at the route path lets the asset
+      # layer answer it without invoking the Worker. Reported, not asserted, because
+      # how many routes the build pre-populates is a property of the build.
+
       - name: Newest contrast baseline
         id: baseline
         if: success()
@@ -1001,7 +1179,12 @@ jobs:
           id=${row%% *}
           created=${row#* }
           if [ -z "$id" ] || [ "$id" = "$row" ]; then
-            echo "::warning::No contrast-baseline artifact; the net falls back to the committed file, which is older than the site."
+            age=$(node -e 'const b = JSON.parse(require("node:fs").readFileSync("scripts/contrast-baseline.json", "utf8")); const d = (Date.now() - Date.parse(b.measuredAt)) / 86400000; console.log(Math.round(d * 10) / 10)' 2>/dev/null || echo "unknown")
+            echo "::warning::No contrast-baseline artifact. The net falls back to the committed reference, measured ${age} day(s) ago; pages whose element counts moved since then come back unmeasured rather than judged, so a green net here judges less than its page count suggests."
+            {
+              echo ""
+              echo "**Contrast reference is the committed file**, measured ${age} day(s) ago. No fresh baseline artifact was available."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/baseline.zip 2>/dev/null \
@@ -1056,6 +1239,7 @@ jobs:
             pages="/en,/en/kids,/en/sections,/en/hadith,/en/videos,/en/quran,/en/prophets,/en/ramadan"
           fi
           echo "In scope: $pages"
+          printf '%s\n' "$pages" > /tmp/contrast-scope.txt
           npx playwright install --with-deps chromium >/dev/null 2>&1 || true
           # The public domain answers a GitHub runner with a Bot Fight Mode challenge, which is
           # four text elements. A sweep there measured the challenge on all sixteen pages and
@@ -1135,16 +1319,30 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -f /tmp/deployed-contrast.json ]; then
-            echo "No deployed sweep artifact; the step above already failed for that reason."
-            exit 0
+            if [ -f /tmp/contrast-scope-empty ]; then
+              echo "::notice::No page was in scope for this commit, so the contrast net had nothing to assert. That is not a clean measurement."
+              exit 0
+            fi
+            echo "::error::The deployed sweep wrote no artifact and no scope decision explains it. The net cannot vouch for anything it did not measure."
+            exit 1
           fi
           node -e '
+            const fs = require("node:fs");
             const report = require("/tmp/deployed-contrast.json");
             const pages = (report.pages ?? []).length;
             const judged = (report.pages ?? []).filter((page) => !page.unmeasured).length;
-            console.log(`contrast net: ${judged} of ${pages} page(s) judged`);
-            if (pages === 0) {
-              console.error("::warning::The contrast net was given no page to judge. This deploy is contrast-unmeasured.");
+            const elements = (report.pages ?? []).reduce((total, page) => total + (page.elements ?? 0), 0);
+            const scope = (() => {
+              try { return fs.readFileSync("/tmp/contrast-scope.txt", "utf8").trim() || "none"; }
+              catch { return "unknown"; }
+            })();
+            // One line, so a green deploy says what it measured instead of that it measured. This
+            // is the line a person reads in three weeks when asking whether the gate has ever
+            // caught anything.
+            const line = `contrast net: ${judged} of ${pages} page(s) judged, ${elements} element(s) measured, scope ${scope}, artifact /tmp/deployed-contrast.json`;
+            console.log(line);
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n### Contrast net\n\n- ${line}\n`);
             }
             if (pages > 0 && judged === 0) {
               console.error("::error::The contrast net judged no page at all: every page was refused or unread. A deploy cannot be called contrast-clean on a sweep that measured nothing.");
@@ -1165,6 +1363,34 @@ jobs:
           path: /tmp/deployed-contrast.json
           if-no-files-found: ignore
           retention-days: 14
+
+      # The public sweep never walked the panel, so the surface that broke tonight had no
+      # automated colour check. Admin pages are measured with the same floor and the same
+      # sampling against their own baseline, so an admin-only regression fails here and cannot
+      # be read as a public one. The session is the one thing this step cannot invent.
+      - name: Contrast sweep on the admin surface
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_CONTRAST_COOKIE: ${{ secrets.ADMIN_CONTRAST_COOKIE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ADMIN_CONTRAST_COOKIE:-}" ]; then
+            echo "::notice::ADMIN_CONTRAST_COOKIE is not set, so the admin surface is unmeasured on this deploy. It is not a pass."
+            exit 0
+          fi
+          admin_pages=$(node -e 'process.stdout.write(require("./scripts/contrast-admin-pages.json").pages.join(","))')
+          SWEEP_BASE_URL=https://zikr.mediaofficial.workers.dev \
+            SWEEP_PAGES="$admin_pages" \
+            SWEEP_SESSION_COOKIE="$ADMIN_CONTRAST_COOKIE" \
+            SWEEP_JSON_OUT=/tmp/admin-contrast.json \
+            node scripts/contrast-sweep.mjs || true
+          if [ ! -f /tmp/admin-contrast.json ]; then
+            echo "::error::The admin sweep produced no measurements; the panel is unmeasured, not clean."
+            exit 1
+          fi
+          SWEEP_BASELINE=scripts/contrast-baseline-admin.json \
+            SWEEP_PREVIEW_JSON=/tmp/admin-contrast.json node scripts/contrast-gate.mjs
 
       # A deploy that cannot serve its own routes, or that regresses a page it touched, is
       # rolled back on the spot, without waiting for a human: the previous version is still in
@@ -1274,6 +1500,42 @@ jobs:
             console.log("no image URL goes through /_next/image");
           '
 
+      # The post-deploy check pins its target, and until 2026-12-13 nothing recorded one: a check
+      # for deploy A could finish after deploy B went live and roll back B. This writes the pair the
+      # deploy actually left serving, as an artifact on this run, which the check reads and the
+      # rollback path treats as the only target it is allowed to touch. A deploy that cannot say
+      # which versions it left is a deploy nothing can verify later, so this fails rather than
+      # warns - the site is already live either way, and the failure is the record of that.
+      - name: Record the Worker versions this deploy left serving
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/deploy-versions
+          read_version() {
+            name="$1"
+            npx wrangler deployments status --name "$name" --json 2>/dev/null \
+              | jq -r 'if type=="array" then (.[0].versions[0].version_id // .[0].version_id) else (.versions[0].version_id // .version_id) end // empty'
+          }
+          public_version=$(read_version zikr)
+          admin_version=$(read_version zikr-admin)
+          if [ -z "$public_version" ] || [ -z "$admin_version" ]; then
+            echo "::error::Could not read the Worker version ids this deploy left (public='${public_version}' admin='${admin_version}'). The post-deploy check cannot pin its target without them."
+            exit 1
+          fi
+          jq -n --arg sha "$GITHUB_SHA" --arg pub "$public_version" --arg adm "$admin_version" \
+                --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{sha: $sha, publicVersionId: $pub, adminVersionId: $adm, recordedAt: $at}' \
+            > /tmp/deploy-versions/deploy-versions.json
+          cat /tmp/deploy-versions/deploy-versions.json
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: deploy-versions
+          path: /tmp/deploy-versions/deploy-versions.json
+          retention-days: 30
       - name: Post-deploy load check
         if: success()
         env:

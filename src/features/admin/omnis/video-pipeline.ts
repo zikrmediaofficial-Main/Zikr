@@ -1,5 +1,5 @@
 /** OMNIS P07-02: one pipeline view over a video request: script, render, thumbnail, publish. Pure. */
-export type VideoRow = { id: string; title: string; status: string; content: unknown; video_url: string | null; thumbnail_url: string | null; youtube_id: string | null; facebook_id: string | null; published_at: string | null; error_message: string | null; generation_attempts: number | null; next_retry_at: string | null; created_at: string };
+export type VideoRow = { id: string; title: string; status: string; has_script: boolean | null; video_url: string | null; thumbnail_url: string | null; youtube_id: string | null; facebook_id: string | null; published_at: string | null; error_message: string | null; generation_attempts: number | null; next_retry_at: string | null; created_at: string };
 export type StageKey = "script" | "render" | "thumbnail" | "publish";
 export type StageState = "done" | "pending" | "blocked";
 export type PipelineView = { id: string; title: string; stages: Record<StageKey, StageState>; blocker: string | null; stuckStage: StageKey | null };
@@ -16,7 +16,7 @@ const filled = (v: unknown): boolean => {
 
 export function pipelineFor(row: VideoRow): PipelineView {
   const done: Record<StageKey, boolean> = {
-    script: filled(row.content),
+    script: row.has_script === true,
     render: filled(row.video_url),
     thumbnail: filled(row.thumbnail_url),
     publish: Boolean(row.published_at || filled(row.youtube_id) || filled(row.facebook_id)),

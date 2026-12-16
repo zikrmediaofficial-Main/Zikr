@@ -1,0 +1,862 @@
+{
+  "generatedAt": "2026-12-15T14:35:03.202Z",
+  "source": "public.articles + public.article_categories",
+  "publishedState": "file",
+  "database": {
+    "published": 175,
+    "byShelf": {
+      "duas-adhkar": 28,
+      "fiqh": 19,
+      "hadith": 7,
+      "history": 30,
+      "manhaj": 5,
+      "quran": 23,
+      "tazkiyah": 62,
+      "usrah": 1
+    },
+    "unshelved": 0
+  },
+  "catalogue": {
+    "published": 175,
+    "byShelf": {
+      "tazkiyah": 62,
+      "history": 30,
+      "duas-adhkar": 28,
+      "manhaj": 5,
+      "fiqh": 19,
+      "quran": 23,
+      "hadith": 7,
+      "usrah": 1
+    },
+    "unshelved": 0
+  },
+  "files": {
+    "published": 123,
+    "unpublished": 28,
+    "databasePublishedHeldByFile": 28,
+    "databasePublishedWithoutFile": 24,
+    "filePublishedUnpublishedInDatabase": 0,
+    "filePublishedNotInDatabase": 0
+  },
+  "holds": [
+    {
+      "slug": "zikr-article-deep-10",
+      "reason": "near-duplicate: 81% of its body overlaps the live zikr-auto-522303436f1b37ff2cc740af; held for a merge or a rewrite, not deleted"
+    },
+    {
+      "slug": "zikr-auto-79762481ef21f258dd46a197",
+      "reason": "near-duplicate across batches: 40% of its body overlaps dhikr-work-and-responsibility; held for a merge rather than deleted"
+    }
+  ],
+  "heldByRowMetadata": [
+    {
+      "slug": "battles-reading-method",
+      "reason": "the row's metadata carries a hold"
+    },
+    {
+      "slug": "companions-source-method",
+      "reason": "the row's metadata carries a hold"
+    },
+    {
+      "slug": "daily-adhkar-plan",
+      "reason": "the row's metadata carries a hold"
+    },
+    {
+      "slug": "dua-types-and-sources",
+      "reason": "the row's metadata carries a hold"
+    },
+    {
+      "slug": "faith-and-evidence",
+      "reason": "the row's metadata carries a hold"
+    },
+    {
+      "slug": "planning-around-prayer",
+      "reason": "the row's metadata carries a hold"
+    },
+    {
+      "slug": "quran-reading-context",
+      "reason": "the row's metadata carries a hold"
+    },
+    {
+      "slug": "repentance-and-rights",
+      "reason": "the row's metadata carries a hold"
+    },
+    {
+      "slug": "seerah-reading-method",
+      "reason": "the row's metadata carries a hold"
+    },
+    {
+      "slug": "wudu-learning-guide",
+      "reason": "the row's metadata carries a hold"
+    },
+    {
+      "slug": "zakat-before-calculator",
+      "reason": "the row's metadata carries a hold"
+    }
+  ],
+  "wouldPublish": [
+    "dhikr-and-prayer-remembrance",
+    "dhikr-gratitude-practical-life",
+    "dhikr-quiet-heart-not-cure",
+    "dhikr-virtue-quran-meaning",
+    "dhikr-work-and-responsibility",
+    "morning-evening-adhkar-source",
+    "quran-verses-dhikr-reflection",
+    "verify-dhikr-virtues",
+    "zikr-article-deep-01",
+    "zikr-article-deep-02",
+    "zikr-article-deep-03",
+    "zikr-article-deep-04",
+    "zikr-article-deep-05",
+    "zikr-article-deep-06",
+    "zikr-article-deep-07",
+    "zikr-article-deep-08",
+    "zikr-article-deep-09",
+    "zikr-article-deep-11",
+    "zikr-article-deep-12",
+    "zikr-article-expansion-04",
+    "zikr-article-expansion-06",
+    "zikr-article-expansion-07",
+    "zikr-article-expansion-08",
+    "zikr-article-expansion-10",
+    "zikr-article-expansion-11",
+    "zikr-article-expansion-13",
+    "zikr-article-expansion-17"
+  ],
+  "heldOutOfTheFlip": [
+    "zikr-article-deep-10"
+  ],
+  "wouldUnpublish": [],
+  "unreachable": {
+    "count": 24,
+    "slugs": [
+      "battles-reading-method",
+      "companions-source-method",
+      "daily-adhkar-plan",
+      "dua-types-and-sources",
+      "faith-and-evidence",
+      "planning-around-prayer",
+      "quran-reading-context",
+      "repentance-and-rights",
+      "seerah-reading-method",
+      "wudu-learning-guide",
+      "zakat-before-calculator",
+      "zikr-auto-0e6373c26f5d44a0c43d1a1a",
+      "zikr-auto-24a8a2d029cbf6f12e477985",
+      "zikr-auto-2710767b667b9fa19abffe67",
+      "zikr-auto-581720b3ed096b6e36de3b81",
+      "zikr-auto-5b85ad21ab06bc9af9db15e9",
+      "zikr-auto-667fdc4c78e0ed67a246b4c6",
+      "zikr-auto-6d6b4e18b7a98778acb1fa90",
+      "zikr-auto-79762481ef21f258dd46a197",
+      "zikr-auto-b305dc7ab2c46137c4cffced",
+      "zikr-auto-e8601809129599e50401761d",
+      "zikr-auto-ec93b36728e077f1528c95ee",
+      "zikr-auto-f12c1151ea72d63255a25570",
+      "zikr-auto-fbdc6bab8708130068cfcbdf"
+    ]
+  },
+  "notInDatabase": [],
+  "articles": {
+    "adhkar-number-and-meaning": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "battles-reading-method": {
+      "shelf": "history",
+      "published": true
+    },
+    "building-a-daily-dua-practice": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "companions-source-method": {
+      "shelf": "history",
+      "published": true
+    },
+    "daily-adhkar-plan": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "dhikr-and-prayer-remembrance": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "dhikr-gratitude-practical-life": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "dhikr-quiet-heart-not-cure": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "dhikr-virtue-quran-meaning": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "dhikr-work-and-responsibility": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "digital-discipline-and-worship": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "dua-types-and-sources": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "faith-and-evidence": {
+      "shelf": "manhaj",
+      "published": true
+    },
+    "family-spiritual-routine": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "how-to-read-hadith-carefully": {
+      "shelf": "history",
+      "published": true
+    },
+    "islamic-history-reading": {
+      "shelf": "history",
+      "published": true
+    },
+    "morning-evening-adhkar-source": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "plan-day-around-prayer": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "planning-around-prayer": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "quran-reading-context": {
+      "shelf": "quran",
+      "published": true
+    },
+    "quran-reading-in-context": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "quran-verses-dhikr-reflection": {
+      "shelf": "quran",
+      "published": true
+    },
+    "repentance-and-rights": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "seerah-reading-method": {
+      "shelf": "history",
+      "published": true
+    },
+    "seerah-study-method": {
+      "shelf": "history",
+      "published": true
+    },
+    "tajweed-beginners-priority": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "understanding-digital-qibla": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "verify-dhikr-virtues": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "verify-religious-information-before-sharing": {
+      "shelf": "history",
+      "published": true
+    },
+    "wudu-learning-guide": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zakat-before-calculator": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zakat-digital-guidance": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-article-deep-01": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-article-deep-02": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-article-deep-03": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-article-deep-04": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-article-deep-05": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-deep-06": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-deep-07": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-article-deep-08": {
+      "shelf": "hadith",
+      "published": true
+    },
+    "zikr-article-deep-09": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-article-deep-10": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-article-deep-11": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-article-deep-12": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-01": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-02": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-03": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-04": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-05": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-06": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-07": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-08": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-09": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-10": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-11": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-12": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-13": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-14": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-15": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-16": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-17": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-18": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-19": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-article-expansion-20": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-auto-0646328d817a042f15993fbf": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-0b06d06e79c6e0276fed73fa": {
+      "shelf": "hadith",
+      "published": true
+    },
+    "zikr-auto-0e6373c26f5d44a0c43d1a1a": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-103e0bf8eb1f5ff36dc7866e": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-13ad54dc7c7136a6cb2beb9e": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-197a6bfc926acf551294114f": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-1dab9833208336cbb4211132": {
+      "shelf": "hadith",
+      "published": true
+    },
+    "zikr-auto-22f0caa27fc168cda193fdc3": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-24a8a2d029cbf6f12e477985": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-25e1740df9535869c59c83df": {
+      "shelf": "hadith",
+      "published": true
+    },
+    "zikr-auto-26c059e97a3c47d5475707e2": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-2710767b667b9fa19abffe67": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-2c2d1f8ea11b7f58e26ae15c": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-auto-34db294f974a9aaf7ff51636": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-39579f6ac0d54aeff74b17de": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-39eee58a5e2b6edf41fb0a0e": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-3ab3576d5ffd24ffee6694c9": {
+      "shelf": "hadith",
+      "published": true
+    },
+    "zikr-auto-3b59fcb62c92f0c83c404b89": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-48cb8391b2e17f4b3dda7402": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-494fd58eb03b882e3cd8fdbc": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-auto-522303436f1b37ff2cc740af": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-581720b3ed096b6e36de3b81": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-5b85ad21ab06bc9af9db15e9": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-6146570bac2bc454fbffb5a7": {
+      "shelf": "manhaj",
+      "published": true
+    },
+    "zikr-auto-620a5bae21b4704689fb0b19": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-auto-667fdc4c78e0ed67a246b4c6": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-6794a4fdcd6ec3f3c902ab99": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-6d6b4e18b7a98778acb1fa90": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-73fe6c274d6c5f7a56fc9353": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-auto-759a2ed16d1f6dd32d5ca1cd": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-auto-79762481ef21f258dd46a197": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-83c7e33076bf7e216c965218": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-857602efa2cec944808ab4f4": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-874afff49706c32343f13dc1": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-8de32a34608a3c2fc161aa80": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-8e387c44cedffa22a42fce1a": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-93c91ba0b4857beada3aebc3": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-9c84fce3668705920193b343": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-9f38e5357937f7d87637eeff": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-a0181984ef219d0012b3bd69": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-a6ea3cac8a6c647582c4aeb5": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-a80b8da97500e643b39c4c22": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-b305dc7ab2c46137c4cffced": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-b80591e4d128cec09a3e9929": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-bae1588a6ea95ab7ec743ecd": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-bc2a6c13e0231eaf1cdd8cac": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-beb42df7c56adc0459f76163": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-c06821384f194d4966ea0d43": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-c0df6e1e05201f1a5eb8ef0e": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-c3702e860b29759f8040ef55": {
+      "shelf": "hadith",
+      "published": true
+    },
+    "zikr-auto-d4ac7210896df73d4fc04847": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-d71eb346cc646aeb23b04562": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-da7b89a7ad787f0c8b79a7eb": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-dee9b64a2d30077b4af1b6e0": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-e8601809129599e50401761d": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-auto-ea03d713229ee95ffe5573ce": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-eb3b31cee29b8aab7c92f2a8": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-eb6047d600f6eb26a86c4abd": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-ec93b36728e077f1528c95ee": {
+      "shelf": "usrah",
+      "published": true
+    },
+    "zikr-auto-ef79776d5857a29e64408b3c": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-auto-f12c1151ea72d63255a25570": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-f3d05628d5e7054e174fca44": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-f4777b50deb65b55b28bf6bb": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-f994c43ec2957e0914aaa6a6": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-fb7ee50486b818aed928bdb8": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-auto-fbdc6bab8708130068cfcbdf": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-auto-ff354721e3147646c47fd326": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-deep-editorial-01": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-deep-editorial-02": {
+      "shelf": "manhaj",
+      "published": true
+    },
+    "zikr-deep-editorial-03": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-deep-editorial-04": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-deep-editorial-05": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-deep-editorial-06": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-deep-editorial-07": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-deep-editorial-08": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-deep-editorial-09": {
+      "shelf": "manhaj",
+      "published": true
+    },
+    "zikr-deep-editorial-10": {
+      "shelf": "hadith",
+      "published": true
+    },
+    "zikr-deep-editorial-11": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-deep-editorial-12": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-deep-editorial-13": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-01": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-02": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-guide-03": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-04": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-05": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-guide-06": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-07": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-08": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-guide-09": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-guide-10": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-11": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-12": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-13": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-14": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-15": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-16": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-17": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-18": {
+      "shelf": "duas-adhkar",
+      "published": true
+    },
+    "zikr-guide-19": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-20": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-guide-21": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-22": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-23": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-24": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-guide-25": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-longform-dhikr-work-balance-20261121": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-longform-fiqh-study-method-20261121": {
+      "shelf": "fiqh",
+      "published": true
+    },
+    "zikr-longform-good-habits-20261121": {
+      "shelf": "tazkiyah",
+      "published": true
+    },
+    "zikr-longform-quran-context-20261121": {
+      "shelf": "quran",
+      "published": true
+    },
+    "zikr-longform-seerah-source-method-20261121": {
+      "shelf": "history",
+      "published": true
+    },
+    "zikr-longform-verify-religious-claims-20261121": {
+      "shelf": "manhaj",
+      "published": true
+    }
+  }
+}

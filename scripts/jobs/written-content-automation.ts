@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { asWrittenRecord, findPublishedWrittenOverlap, type PublishedWrittenArticle } from "../../src/features/social/services/written-content";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { buildWrittenArticleBackfillCreatedAtFilter, buildWrittenBackfillQueuePayload, countUniqueWrittenContentReservations, buildWrittenPost, buildWrittenSocialQueuePayload, chooseWrittenSourceKind, shouldBackfillKidsWrittenPost, scheduleKidsBackfillWithinUtcDay, containsKidsPersonalDataSolicitation, createWrittenAutomationKey, createWrittenSocialAutomationKey, isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isKidsWrittenSourceReservation, isSafeWrittenBackfillSource, normalizeWrittenCategory, validateWrittenArticleBody, validateWrittenPostDraft, type CurrentKidsStory, type WrittenContentSource, type WrittenPostDraft } from "../../src/features/social/services/written-content";
+import { getFacebookPageConnectionHealth } from "../../src/features/social/services/facebook-credentials";
+import { writtenPostTargetPlatforms, buildWrittenArticleBackfillCreatedAtFilter, buildWrittenBackfillQueuePayload, countUniqueWrittenContentReservations, buildWrittenPost, buildWrittenSocialQueuePayload, chooseWrittenSourceKind, shouldBackfillKidsWrittenPost, scheduleKidsBackfillWithinUtcDay, containsKidsPersonalDataSolicitation, createWrittenAutomationKey, createWrittenSocialAutomationKey, isEligibleKidsWrittenPostForPublishing, isKidsWrittenPostCandidate, isKidsWrittenSourceReservation, isSafeWrittenBackfillSource, normalizeWrittenCategory, validateWrittenArticleBody, validateWrittenPostDraft, type CurrentKidsStory, type WrittenContentSource, type WrittenPostDraft } from "../../src/features/social/services/written-content";
 
 type Row = Record<string, unknown>;
 const str=(v:unknown)=>typeof v==="string"?v.trim():"";
@@ -25,6 +26,25 @@ async function readRequired<T extends Row>(path:string):Promise<T[]> {
  if(!Array.isArray(data)) throw new Error("Required queue read returned invalid data.");
  return data;
 }
+/**
+ * The platforms a written post may be queued for, resolved from the connection
+ * that will actually publish it. An unreadable connection yields nothing rather
+ * than a row that cannot publish.
+ */
+async function resolveWrittenPostTargets():Promise<string[]> {
+ try {
+  const health=await getFacebookPageConnectionHealth();
+  const targets=writtenPostTargetPlatforms({facebook:health.facebookConnectionStatus==="connected"});
+  if(!targets.length){
+   console.warn("[written-content] nothing queued for Facebook:",health.facebookConnectionMessage||health.facebookConnectionStatus);
+  }
+  return targets;
+ } catch(error){
+  console.warn("[written-content] could not read the Facebook connection; nothing will be queued for it",error instanceof Error?error.message:String(error));
+  return [];
+ }
+}
+
 async function loadSources(includeKids = false):Promise<WrittenContentSource[]>{
  const ayahOffset=Math.floor(Math.random()*5900);
  const hadithOffset=Math.floor(Math.random()*1450);
@@ -298,8 +318,10 @@ async function enqueue(source: WrittenContentSource, draft: WrittenPostDraft) {
   "/rest/v1/social_publish_queue?automation_key=eq."+encodeURIComponent(socialAutomationKey)+"&select=id,status&limit=1",
  );
  if(!socialRows[0]){
+  const targetPlatforms=await resolveWrittenPostTargets();
+  if(!targetPlatforms.length)return {status:"blocked",id:articleId};
   const socialPayload=buildWrittenSocialQueuePayload(
-   source,draft,articleId,socialAutomationKey,nowIso,socialScheduledAt,
+   source,draft,articleId,socialAutomationKey,nowIso,targetPlatforms,socialScheduledAt,
   );
   await supabaseServerAdminRequest("/rest/v1/social_publish_queue",{
    method:"POST",
@@ -311,6 +333,11 @@ async function enqueue(source: WrittenContentSource, draft: WrittenPostDraft) {
  return {status:"duplicate",id:articleId};
 }
 async function enqueueExistingWrittenArticlesForFacebook(limit=100,allowKids=false) {
+ const targetPlatforms=await resolveWrittenPostTargets();
+ if(!targetPlatforms.length){
+  console.warn("[written-content] written-post backfill skipped: no target platform is connected, so no row was created.");
+  return 0;
+ }
  const cutoffValue=process.env.SOCIAL_PUBLISH_AFTER?.trim()||"2026-11-06T20:00:00Z";
  const cutoff=new Date(cutoffValue);
  if(!Number.isFinite(cutoff.getTime()))throw new Error("Invalid SOCIAL_PUBLISH_AFTER cutoff for written-post backfill.");
@@ -411,7 +438,7 @@ async function enqueueExistingWrittenArticlesForFacebook(limit=100,allowKids=fal
      sourceTitle:liveKidsStory?liveKidsStory.title_ar:sourceTitle,
      sourceReference,
      ageGroup:sourceType==="kids_story"?(liveKidsStory?.age_group??null):ageGroup,
-     originalCreatedAt,automationKey,now:nowIso,scheduledAt,
+     originalCreatedAt,automationKey,now:nowIso,targetPlatforms,scheduledAt,
     });
    } catch (error) {
     console.warn("[written-content] skipped invalid written-post backfill", articleId, error instanceof Error ? error.message : String(error));

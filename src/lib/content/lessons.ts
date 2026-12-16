@@ -46,7 +46,10 @@ export type Lesson = {
 export type LessonTrack = {
   track: string;
   title: string;
+  /** The track in English. Optional so an unreviewed track falls back to its Arabic. */
+  titleEn?: string;
   subtitle: string;
+  subtitleEn?: string;
   status?: string;
   source?: { name: string; note?: string };
   units?: { id: string; title: string; order: number; lessons: string[] }[];

@@ -228,6 +228,23 @@ jobs:
           fi
           echo "SOCIAL_PUBLISH_YOUTUBE_ENABLED=$youtube_ready" >> "$GITHUB_ENV"
 
+          # A database row saying we once had permission is not permission. On 2026-12-16 the
+          # stored refresh token had been expired or revoked for hours while the check above
+          # still reported ready, so every run went green and nothing published.
+          #
+          # Ask Google, and record the answer rather than failing here: a dead YouTube connector
+          # must not stop Facebook and TikTok from draining. The queue publishes, the YouTube
+          # failures are recorded on their own rows as they always are, and the last step of this
+          # job fails the run so the dead connector cannot be missed.
+          if [[ "${YOUTUBE_PUBLISHING_REQUESTED,,}" != "true" ]]; then
+            echo "YOUTUBE_CREDENTIAL_READY=not_required" >> "$GITHUB_ENV"
+          elif [[ "$youtube_ready" == "true" ]] && node scripts/jobs/youtube-readiness.mjs; then
+            echo "YOUTUBE_CREDENTIAL_READY=true" >> "$GITHUB_ENV"
+          else
+            echo "YOUTUBE_CREDENTIAL_READY=false" >> "$GITHUB_ENV"
+            echo "::warning::The stored YouTube credential cannot obtain an access token. YouTube uploads will fail per row and this run will end red; Facebook and TikTok are unaffected."
+          fi
+
           {
             echo "### Social publishing readiness"
             echo "- Cloudinary credentials ready for provider publishing and media cleanup: $cloudinary_ready"
@@ -294,3 +311,12 @@ jobs:
         run: |
           echo "Social worker finished. Only rows created on/after ${SOCIAL_PUBLISH_AFTER} are eligible."
           echo "General and Kids videos require a current source-locked automated QA snapshot; Kids videos also require child-safety checks and complete series metadata."
+
+      - name: Fail the run when the YouTube credential is unusable
+        # Loud and non-blocking. The queue has drained, Facebook and TikTok published normally,
+        # and every YouTube row recorded its own failure - and the run still ends red, because a
+        # green run with a dead connector is what let this hide for a night.
+        if: always() && env.YOUTUBE_CREDENTIAL_READY == 'false'
+        run: |
+          echo "::error::The stored YouTube credential cannot obtain an access token (invalid_grant means expired or revoked). Facebook and TikTok were unaffected and the queue drained; YouTube rows recorded their own failures. Re-authorise at /admin/social/youtube/connect."
+          exit 1

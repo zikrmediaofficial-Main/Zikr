@@ -55,6 +55,11 @@ jobs:
           # or fall back to the last commit, and a gate measuring the wrong range is worse than none.
           fetch-depth: 0
 
+      - name: Validate all GitHub Actions workflows
+        shell: bash
+        run: bash scripts/verify-workflow-syntax.sh
+        timeout-minutes: 3
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
@@ -458,6 +463,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Validate all GitHub Actions workflows
+        shell: bash
+        run: bash scripts/verify-workflow-syntax.sh
+        timeout-minutes: 3
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6

@@ -88,10 +88,15 @@ export default async function DuaDetailPage({
   const title = isEnglish ? dua.titleEn : dua.titleAr;
   const body = isEnglish ? dua.textEn : dua.textAr;
 
+  const occasion = isEnglish ? dua.occasionEn : dua.occasionAr;
+  const source = isEnglish ? dua.sourceEn : dua.sourceAr;
+  const benefits = isEnglish ? dua.benefitsEn : dua.benefitsAr;
+  const isComposition = dua.isComposition === true;
+
   const facts = [
     isEnglish ? "Supplication" : "دعاء مأثور",
-    ...(!isEnglish && dua.occasionAr ? [dua.occasionAr] : []),
-    ...(!isEnglish && dua.sourceAr ? [isEnglish ? "With source" : "بمصدره"] : []),
+    ...(occasion ? [occasion] : []),
+    ...(source ? [isEnglish ? "With source" : "بمصدره"] : []),
   ];
 
   return (
@@ -130,41 +135,62 @@ export default async function DuaDetailPage({
           </p>
         </DetailCard>
 
-        {!isEnglish && (dua.occasionAr || dua.sourceAr || dua.benefitsAr) && (
-          <section className="space-y-4">
-            {dua.occasionAr ? (
-              <DetailCard className="space-y-2">
-                <h2 className="text-lg font-bold text-[#8a6828]">المناسبة</h2>
-                <p className="leading-8 text-brand-emeraldDeep/85">{dua.occasionAr}</p>
-              </DetailCard>
-            ) : null}
-            {dua.sourceAr ? (
-              <DetailCard className="space-y-2">
-                <h2 className="text-lg font-bold text-[#8a6828]">المصدر</h2>
-                <p className="leading-8 text-brand-emeraldDeep/85">
-                  {dua.sourceUrl ? (
-                    <a
-                      href={dua.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#8a6828] underline decoration-brand-gold/40 underline-offset-4"
-                    >
-                      {dua.sourceAr}
-                    </a>
-                  ) : (
-                    dua.sourceAr
-                  )}
-                </p>
-              </DetailCard>
-            ) : null}
-            {dua.benefitsAr ? (
-              <DetailCard className="space-y-2">
-                <h2 className="text-lg font-bold text-[#8a6828]">الفوائد</h2>
-                <p className="leading-8 text-brand-emeraldDeep/85">{dua.benefitsAr}</p>
-              </DetailCard>
-            ) : null}
-          </section>
-        )}
+        {isComposition ? (
+          <aside
+            className="rounded-2xl border-2 border-amber-600/50 bg-amber-50 p-4 text-sm leading-7 text-[#6b3f00]"
+            role="note"
+            dir={isEnglish ? "ltr" : "rtl"}
+          >
+            <strong className="block text-base font-bold">
+              {isEnglish
+                ? "Composed wording, not a transmitted supplication"
+                : "صياغة تحريرية، وليست دعاءً مأثورًا"}
+            </strong>
+            {isEnglish
+              ? "The ZIKR team wrote this wording. It is not reported from the Prophet ﷺ and it has no chain of transmission."
+              : "هذا النص من صياغة فريق ذِكر، وليس مرويًا عن النبي ﷺ ولا له إسناد."}
+          </aside>
+        ) : null}
+
+        <section className="space-y-4">
+          {occasion ? (
+            <DetailCard className="space-y-2">
+              <h2 className="text-lg font-bold text-[#8a6828]">{isEnglish ? "Occasion" : "المناسبة"}</h2>
+              <p className="leading-8 text-brand-emeraldDeep/85">{occasion}</p>
+            </DetailCard>
+          ) : null}
+          <DetailCard className="space-y-2">
+            <h2 className="text-lg font-bold text-[#8a6828]">{isEnglish ? "Source" : "المصدر"}</h2>
+            {source ? (
+              <p className="leading-8 text-brand-emeraldDeep/85">
+                {dua.sourceUrl ? (
+                  <a
+                    href={dua.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#8a6828] underline decoration-brand-gold/40 underline-offset-4"
+                  >
+                    {source}
+                  </a>
+                ) : (
+                  source
+                )}
+              </p>
+            ) : (
+              <p className="leading-8 text-brand-emeraldDeep/70">
+                {isEnglish
+                  ? "No source is recorded for this supplication."
+                  : "لم يُسجَّل لهذا الدعاء مصدر بعد."}
+              </p>
+            )}
+          </DetailCard>
+          {benefits ? (
+            <DetailCard className="space-y-2">
+              <h2 className="text-lg font-bold text-[#8a6828]">{isEnglish ? "Benefits" : "الفوائد"}</h2>
+              <p className="leading-8 text-brand-emeraldDeep/85">{benefits}</p>
+            </DetailCard>
+          ) : null}
+        </section>
 
         {!isEnglish && guide && (
           <section className="space-y-4">
@@ -193,6 +219,16 @@ export default async function DuaDetailPage({
             dir="rtl"
           >
             قال رسول الله ﷺ: «الدعاء هو العبادة».
+          </p>
+          <p className="text-center text-xs text-brand-emeraldDeep/60">
+            <a
+              href="https://sunnah.com/tirmidhi:3372"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-brand-gold/40 underline-offset-4"
+            >
+              {isEnglish ? "Jami` at-Tirmidhi 3372" : "جامع الترمذي ٣٣٧٢"}
+            </a>
           </p>
           {isEnglish ? (
             <p className="text-center text-xs text-brand-emeraldDeep/60">Narrated in the Sunnah; the Arabic text is shown as narrated.</p>

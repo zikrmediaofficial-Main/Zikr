@@ -3,7 +3,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { ChevronLeft } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { resolveIcon } from "@/components/ui/icon-registry";
-import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
+import { SITE_CATALOG, catalogItemsForLocale, getCatalogItemKey } from "@/lib/navigation/catalog";
 import { getSectionDisplayOrder, getSectionVisibility } from "@/features/site-content/services/site-content";
 import Image from "next/image";
 
@@ -47,7 +47,7 @@ export async function SectionLanding({
   const group = SITE_CATALOG.find((candidate) => candidate.id === groupId);
   if (!group) return null;
 
-  const items = group.items
+  const items = catalogItemsForLocale(group, isEnglish ? "en" : "ar")
     .filter((item) => visibility[getCatalogItemKey(item.href)] !== false)
     .sort(
       (a, b) =>

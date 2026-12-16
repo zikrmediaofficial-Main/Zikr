@@ -18,6 +18,7 @@ import {
   type PrayerKey,
 } from "@/features/prayer/services/prayer-marks";
 import { registerPrayerPushSubscription } from "@/lib/push-subscription";
+import { readPrayerSettings } from "@/features/prayer/services/prayer-settings";
 
 const LABELS: Record<PrayerKey, { ar: string; en: string }> = {
   fajr: { ar: "الفجر", en: "Fajr" },
@@ -32,7 +33,6 @@ function ar(value: number): string {
   return String(value).replace(/\d/g, (digit) => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]);
 }
 
-const REMINDER_LEAD_MINUTES = 15;
 
 type ReminderState =
   | { status: "idle" }
@@ -104,10 +104,13 @@ export function PrayerTracker({ timeZone }: { timeZone?: string }) {
   const enableReminder = useCallback(async () => {
     setReminder({ status: "working" });
     try {
+      // Register with the lead time the reader actually chose in the settings
+      // hub, so the background reminder and the on-device alarm agree.
+      const savedLead = readPrayerSettings().leadMinutes;
       const result = await registerPrayerPushSubscription({
         enabledPrayers: Object.fromEntries(PRAYER_KEYS.map((prayer) => [prayer, true])),
         reminderOffsets: Object.fromEntries(
-          PRAYER_KEYS.map((prayer) => [prayer, REMINDER_LEAD_MINUTES]),
+          PRAYER_KEYS.map((prayer) => [prayer, savedLead[prayer] ?? 0]),
         ),
       });
       if (result.status === "unsupported") {
@@ -274,16 +277,16 @@ export function PrayerTracker({ timeZone }: { timeZone?: string }) {
         </div>
         <p className="mt-1 text-sm text-ink-muted">
           {t(
-            `نذكّرك قبل كل صلاة بـ ${ar(REMINDER_LEAD_MINUTES)} دقيقة، بهدوء وبدون تكرار. تقدر تعدّل المدة أو توقفه في أي وقت.`,
-            `One quiet reminder ${REMINDER_LEAD_MINUTES} minutes before each prayer, no repeats. You can change the lead time or turn it off whenever you like.`,
+            "نذكّرك عند كل صلاة، بهدوء وبدون تكرار. وقت التنبيه لكل صلاة — في وقتها أو قبلها — بتظبطه من الإعدادات.",
+            "One quiet reminder at each prayer, no repeats. Whether it fires on time or earlier is set per prayer in the settings.",
           )}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {reminder.status === "enabled" ? (
             <span className="text-sm font-medium text-brand-emeraldDeep">
               {t(
-                `التذكير مفعّل: ${ar(REMINDER_LEAD_MINUTES)} دقيقة قبل كل صلاة`,
-                `Reminder on: ${REMINDER_LEAD_MINUTES} minutes before each prayer`,
+                "التذكير مفعّل — التوقيت زي ما ظبطته لكل صلاة",
+                "Reminder on, at the time you set for each prayer",
               )}
             </span>
           ) : (

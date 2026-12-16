@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { migrationInventory } from './lib/android-pack-freshness.mjs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { assertCanonicalSupabaseProjectUrl } from './lib/canonical-supabase-project.mjs';
@@ -31,6 +33,19 @@ if (process.argv.includes('--required') && !serviceRoleKey) {
 }
 
 const supabaseUrl = assertCanonicalSupabaseProjectUrl(rawSupabaseUrl);
+
+// Migration IDs are labels, not dates; the repo contains future-stamped IDs.
+// Only an export following an actual production coverage check can attest this.
+const required = process.argv.includes('--required');
+const migrations = required ? migrationInventory() : undefined;
+if (migrations) {
+  const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
+  execFileSync('python3', ['scripts/verify-production-migration-coverage.py'], {
+    env: { ...process.env, EXPECTED_PROJECT_REF: projectRef },
+    stdio: 'inherit',
+  });
+}
+
 
 // The kids catalog declares its audience as an age band (age_group) while some
 // rows leave the numeric age_min/age_max null. Normalize the bounds from the
@@ -91,7 +106,7 @@ const datasets = [
   ['duas', 'duas', 'select=*', 'published=eq.true', 'order=created_at.asc,id.asc'],
   ['kids', 'kids_content', 'select=*', 'published=eq.true', 'is_active=eq.true', 'order=created_at.asc,id.asc'],
   ['companions', 'companions', 'select=*', 'published=eq.true', 'order=order_num.asc,id.asc'],
-  ['stories', 'stories', 'select=id,slug,title,content,mood,category,created_at,updated_at,published,metadata,summary,is_approved', 'published=eq.true', 'is_approved=eq.true', 'order=created_at.desc,id.asc'],
+  ['stories', 'stories', 'select=id,slug,title,content,mood,category,created_at,updated_at,published,metadata,summary,is_approved', 'published=eq.true', 'is_approved=eq.true', 'user_id=is.null', 'order=created_at.desc,id.asc'],
   ['article_categories', 'article_categories', 'select=*', 'published=eq.true', 'is_active=eq.true', 'order=slug.asc,id.asc'],
   ['companion_stories', 'companion_stories', 'select=*', 'order=companion_id.asc,order_num.asc,id.asc'],
   ['scholars', 'scholars', 'select=*', 'published=eq.true', 'order=name_ar.asc,id.asc'],
@@ -238,6 +253,7 @@ const stamp = generatedAt.replace(/[-:.TZ]/g, '').slice(0, 14);
 const manifest = {
   version: `${stamp.slice(0, 8)}-${stamp}`,
   generatedAt,
+  ...(migrations ? { migrations } : {}),
   source: 'Zikr Supabase public-content snapshot; the exporter retains the last validated tafsir corpus only if live quran_tafsir falls below its safety floor',
   licenseNote: 'Quran and hadith records retain source attribution. Editorial records are Zikr content. External audio remains a reference unless the file is explicitly packaged locally.',
   staleDatasets: exported.filter((item) => item.stale).map((item) => item.dataset),

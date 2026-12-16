@@ -18,13 +18,13 @@ import { getYouTubePublishingConnectionHealth } from "@/features/social/services
 import { getYouTubeUploadRefreshToken, readStoredYouTubeDeleteScope } from "@/features/social/services/youtube-oauth-credentials";
 import { clearTikTokConnection, readTikTokConnection } from "@/features/social/services/tiktok-connection";
 import { unblockYouTubeAuthBlockedQueue } from "@/features/social/services/youtube-queue-recovery";
+import { emptyCounters, publishablePlatformAnalytics } from "@/features/social/services/social-analytics-buckets";
 import { getFacebookPageAudienceSnapshot } from "@/features/social/services/facebook-reels-insights";
 import { getTrafficRevenueSnapshot } from "@/features/admin/services/traffic-revenue";
 import { inspectVideoQueueItemExternalApproval, isVideoContentType, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { buildKidsCatalogDeletionSyncPatch } from "@/features/social/services/kids-social-catalog-reconciliation";
 import { deleteSocialPlatformPost, type SocialDeletionPlatform } from "@/features/social/services/social-deletion";
 import { claimSocialQueuePlatformDeletion, patchSocialQueueMetadataWithCas } from "@/features/social/services/social-queue-metadata";
-import { planFacebookClaim } from "@/features/social/services/facebook-claim";
 import { hasSocialPlatformResultLedger, isSocialPlatformDeliveryActive, isSocialPlatformDeletionCurrent } from "@/features/social/services/social-deletion-visibility";
 import { LOCAL_SOCIAL_QUEUE_DELETE_BATCH_LIMIT, getLocalSocialQueueDeletionBlockers, getManualReconciliationPlatforms, getRetryableSocialPlatforms, isAuthBlocked, normalizeSocialPlatformResults, parseRequestedSocialPlatforms, type SocialPlatform } from "@/features/social/services/platform-availability";
 
@@ -75,15 +75,6 @@ type QueueItem = {
 };
 
 const retryableStatuses = new Set(["failed", "partial"]);
-
-type FacebookClaimRow = {
-  id: string;
-  content_type: string;
-  title: string | null;
-  target_platforms: string[] | null;
-  status: string;
-  metadata: Record<string, unknown> | null;
-};
 
 function successfulPlatforms(
   metadata: Record<string, unknown> | null | undefined,
@@ -379,7 +370,7 @@ export async function GET() {
     const numberValue = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
     const add = (target: Record<string, number>, key: string, value: unknown) => { const count = numberValue(value); if (count !== null) target[key] = (target[key] ?? 0) + count; };
     const publishedPosts = rows.filter(item => item.published_at && (item.status === "published" || successfulPlatforms(item.metadata, item.published_at).size > 0));
-    const platformAnalytics = { youtube: { posts: 0, views: 0, likes: 0, comments: 0, shares: 0 }, facebook: { posts: 0, views: 0, likes: 0, comments: 0, shares: 0 }, facebook_reels: { posts: 0, views: 0, likes: 0, comments: 0, shares: 0 } };
+    const platformCounters: Record<string, { posts: number; views: number; likes: number; comments: number; shares: number }> = { youtube: emptyCounters(), facebook: emptyCounters(), facebook_reels: emptyCounters() };
     const recentPosts = publishedPosts.flatMap(item => {
       const insights = item.metadata?.platformInsights && typeof item.metadata.platformInsights === "object" && !Array.isArray(item.metadata.platformInsights) ? item.metadata.platformInsights as Record<string, unknown> : {};
       const hasResultLedger = hasSocialPlatformResultLedger(item.metadata);
@@ -400,13 +391,19 @@ export async function GET() {
         const views = numberValue(nested.views) ?? numberValue(nested.fb_reels_total_plays) ?? numberValue(nested.blue_reels_play_count);
         const comments = numberValue(nested.comments) ?? numberValue(actions.comments);
         const shares = numberValue(nested.shares) ?? numberValue(actions.shares);
-        const bucket = platformAnalytics[platform as keyof typeof platformAnalytics];
+        const bucket = platformCounters[platform];
         if (!bucket) return [];
         bucket.posts += 1; add(bucket,"views",views); add(bucket,"likes",likes); add(bucket,"comments",comments); add(bucket,"shares",shares);
         return [{ id:item.id,title:item.title,contentType:item.content_type,platform,publishedAt:item.published_at ?? item.created_at,remoteId:typeof delivery.remoteId==="string"?delivery.remoteId:null,url:typeof delivery.url==="string"?delivery.url:null,views,likes,comments,shares,metricsCapturedAt:typeof metric.capturedAt==="string"?metric.capturedAt:null,metricsStatus:typeof metric.status==="string"?metric.status:(Object.keys(metric).length?"available":"awaiting_sync") }];
       });
     }).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).slice(0,100);
     const youtubeAnalytics = trafficSnapshot.youtubeAnalytics;
+    const facebookConnected = facebookHealth.facebookConnectionStatus === "connected";
+    const platformAnalytics = publishablePlatformAnalytics(platformCounters, {
+      youtube: youtubeUploadReady || youtubeHealth.status === "connected",
+      facebook: facebookConnected,
+      facebook_reels: facebookConnected,
+    });
     const socialAnalytics = { platform:platformAnalytics, audience: { youtube:{status:youtubeHealth.status,channelName:youtubeHealth.channelName,subscribers:youtubeHealth.subscribers,totalViews:youtubeHealth.totalViews,videoCount:youtubeHealth.videoCount,subscribersGained:youtubeAnalytics.subscribersGained,subscribersLost:youtubeAnalytics.subscribersLost,views28d:youtubeAnalytics.views,likes28d:youtubeAnalytics.likes,comments28d:youtubeAnalytics.comments,shares28d:youtubeAnalytics.shares,watchMinutes28d:youtubeAnalytics.estimatedMinutesWatched}, facebook:{status:facebookAudience.status,pageName:facebookAudience.pageName,followers:facebookAudience.followers,pageLikes:facebookAudience.likes} }, posts:recentPosts,capturedAt:new Date().toISOString() };
     const oldestQueuedAt =
       rows
@@ -452,12 +449,8 @@ export async function GET() {
           tiktokDisplayName: tiktokConnection.displayName,
           tiktokOpenId: tiktokConnection.openId,
           tiktokConnectedAt: tiktokConnection.connectedAt,
-          tiktokLastVerifiedAt: tiktokConnection.lastVerifiedAt,
           tiktokGrantedScopes: tiktokConnection.grantedScopes,
           tiktokMissingScopes: tiktokConnection.missingScopes,
-          tiktokPublishReady: tiktokConnection.publishReady,
-          tiktokMissingPublishScopes: tiktokConnection.missingPublishScopes,
-          tiktokPublishMessage: tiktokConnection.publishMessage,
           tiktokConnectionMessage: tiktokConnection.message,
         },
         automation: {
@@ -514,7 +507,7 @@ export async function POST(request: NextRequest) {
       }
     }
     const confirmedNoRemotePublication = body.confirmedNoRemotePublication === true;
-    if (["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue", "disconnect_tiktok", "claim_facebook"].includes(action)) {
+    if (["retry", "retry_all_failed", "run_worker", "publish_now", "delete_published", "adopt_server_facebook_token", "release_auth_blocked_queue", "disconnect_tiktok"].includes(action)) {
       const executionAuth = await requireAdminStepUpApi("social.publish", "/admin/social");
       if (!executionAuth.ok) {
         return NextResponse.json(
@@ -743,93 +736,6 @@ export async function POST(request: NextRequest) {
     if (ids.length > 200) {
       return NextResponse.json({ error: "يمكن تنفيذ الإجراء على 200 عنصر كحد أقصى في المرة الواحدة." }, { status: 400 });
     }
-    if (action === "claim_facebook") {
-      // Repair for rows that published to YouTube and never asked Facebook. It
-      // adds the Facebook surface to the row that already published, so the film
-      // is not uploaded to YouTube a second time, and it refuses any row that
-      // already has a live Facebook result rather than risking a duplicate reel.
-      if (ids.length === 0) {
-        return NextResponse.json(
-          { error: "no_rows_selected" },
-          { status: 400, headers: { "Cache-Control": "no-store" } },
-        );
-      }
-      const rows = await supabaseServerAdminRequest<FacebookClaimRow[]>(
-        "/rest/v1/social_publish_queue?id=in.(" + ids.map(id => encodeURIComponent(id)).join(",") +
-          ")&select=id,content_type,title,target_platforms,status,metadata&limit=100",
-      );
-      const claimed: Array<{ id: string; platform: string; title: string | null }> = [];
-      const refused: Array<{ id: string; reason: string; detail?: string }> = [];
-      const failed: Array<{ id: string; reason: string }> = [];
-      const seen = new Set((rows ?? []).map(row => row.id));
-      for (const id of ids) if (!seen.has(id)) refused.push({ id, reason: "row_not_found" });
-      for (const row of rows ?? []) {
-        const plan = planFacebookClaim({
-          contentType: row.content_type,
-          metadata: row.metadata ?? null,
-          targetPlatforms: row.target_platforms ?? [],
-        });
-        if (!plan.ok) {
-          refused.push({ id: row.id, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) });
-          continue;
-        }
-        const now = new Date().toISOString();
-        try {
-          await supabaseServerAdminRequest("/rest/v1/social_publish_queue?id=eq." + encodeURIComponent(row.id), {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
-            body: JSON.stringify({
-              target_platforms: plan.targets,
-              status: "queued",
-              scheduled_at: now,
-              error_message: null,
-              metadata: {
-                ...(row.metadata ?? {}),
-                facebookClaim: {
-                  at: now,
-                  platform: plan.platform,
-                  addedFrom: row.target_platforms ?? [],
-                  addedTo: plan.targets,
-                },
-                nextRetryAt: null,
-                unavailablePlatforms: [],
-                authBlocked: false,
-              },
-            }),
-          });
-          claimed.push({ id: row.id, platform: plan.platform, title: row.title });
-        } catch (error) {
-          console.error("[api/admin/social] facebook claim update failed:", error);
-          failed.push({ id: row.id, reason: "queue_update_failed" });
-        }
-      }
-      let workerDispatched = false;
-      if (claimed.length > 0) {
-        try {
-          await triggerSocialWorker();
-          workerDispatched = true;
-        } catch (error) {
-          console.error("[api/admin/social] facebook claim rows were saved but immediate worker dispatch failed:", error);
-        }
-      }
-      const auditRecorded = await recordSocialAuditEvent({
-        action: "social.facebook.claim",
-        permission: "social.publish",
-        resourceType: "social_publish_queue",
-        metadata: {
-          requested: ids.length,
-          claimed: claimed.map(row => row.id),
-          refused: refused.map(row => row.id + ":" + row.reason),
-          failed: failed.map(row => row.id),
-          workerDispatched,
-        },
-      });
-      return NextResponse.json(
-        { ok: failed.length === 0, claimed, refused, failed, workerDispatched, auditRecorded },
-        { headers: { "Cache-Control": "no-store" } },
-      );
-    }
-
     if (["retry", "retry_all_failed", "delete", "delete_failed", "publish_now", "delete_published"].includes(action) && ids.length === 0)
       return NextResponse.json(
         { error: "حدد عملية فاشلة أولًا." },

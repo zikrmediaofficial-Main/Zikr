@@ -279,12 +279,42 @@ export function buildWrittenArticleBackfillCreatedAtFilter(cutoff: string): stri
 }
 
 
+export const WRITTEN_POST_TARGET_PLATFORM = "facebook";
+
+/**
+ * A written post has exactly one target: the Facebook page.
+ *
+ * It is queued only while that page's connection is authenticated. A row queued
+ * for a platform that cannot publish is not content, it is a failure the owner
+ * has to read and clean up, and on 12 December every written post queued that way
+ * was doomed before it was written.
+ */
+export function writtenPostTargetPlatforms(connected: { facebook: boolean }): string[] {
+ return connected.facebook ? [WRITTEN_POST_TARGET_PLATFORM] : [];
+}
+
+/** Refuse to build a written-post row with no target, naming the platform and why. */
+export function assertWrittenPostTargets(targets: readonly string[]): string[] {
+ const clean = targets
+  .filter((value): value is string => typeof value === "string")
+  .map(value => value.trim())
+  .filter(Boolean);
+ if (!clean.length) {
+  throw new Error(
+   "A written post was not queued: " + WRITTEN_POST_TARGET_PLATFORM +
+   " is its only target and the page connection is not authenticated. Connect the page, then queue it.",
+  );
+ }
+ return clean;
+}
+
 export function buildWrittenSocialQueuePayload(
  source: WrittenContentSource,
  draft: WrittenPostDraft,
  articleId: string,
  automationKey: string,
  now: string,
+ targetPlatforms: readonly string[],
  scheduledAt: string = now,
 ) {
  const post = buildWrittenPost(source, draft);
@@ -295,7 +325,7 @@ export function buildWrittenSocialQueuePayload(
   body: post.body,
   image_url: null,
   video_url: null,
-  target_platforms: ["facebook"],
+  target_platforms: assertWrittenPostTargets(targetPlatforms),
   status: "queued",
   scheduled_at: scheduledAt,
   published_at: null,
@@ -340,6 +370,7 @@ export function buildWrittenBackfillQueuePayload(input: {
  originalCreatedAt?: string | null;
  automationKey: string;
  now: string;
+ targetPlatforms: readonly string[];
  scheduledAt: string;
 }) {
  const normalizedSourceType = typeof input.sourceType === "string"
@@ -362,7 +393,7 @@ export function buildWrittenBackfillQueuePayload(input: {
   body: input.body,
   image_url: null,
   video_url: null,
-  target_platforms: ["facebook"],
+  target_platforms: assertWrittenPostTargets(input.targetPlatforms),
   status: "queued",
   scheduled_at: input.scheduledAt,
   published_at: null,

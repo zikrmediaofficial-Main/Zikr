@@ -7,6 +7,7 @@ import {
 } from "@/lib/supabase/server";
 
 import type { DuaCategory, Dua } from "@/features/dua/types/dua";
+import { sourceUrlFromReference } from "@/features/dua/services/dua-source-url";
 import { resolveCanonicalPublished } from "@/lib/data/content-merge";
 import { getDatabasePublicationState, getDatabasePublicationStates } from "@/lib/data/publication-visibility";
 import { shouldSuppressOfflineFallback } from "@/lib/data/publication-visibility-contract";
@@ -54,6 +55,18 @@ async function loadOfflineDuas(): Promise<Dua[]> {
   return offlineDuas;
 }
 
+function readMetadataFlag(metadata: unknown, key: string): boolean | undefined {
+  if (!metadata || typeof metadata !== "object") return undefined;
+  const value = (metadata as Record<string, unknown>)[key];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+function readMetadataString(metadata: unknown, key: string): string | undefined {
+  if (!metadata || typeof metadata !== "object") return undefined;
+  const value = (metadata as Record<string, unknown>)[key];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
 function mapDuaRow(row: DuaRow): Dua {
   return {
     id: String(row.id ?? ""),
@@ -67,11 +80,28 @@ function mapDuaRow(row: DuaRow): Dua {
     textEn: typeof row.text_en === "string" ? row.text_en : undefined,
     occasionAr:
       typeof row.occasion_ar === "string" ? row.occasion_ar : undefined,
+    occasionEn:
+      typeof row.occasion_en === "string" && row.occasion_en.trim()
+        ? row.occasion_en
+        : undefined,
     sourceAr:
       typeof row.source_ar === "string" ? row.source_ar : undefined,
-    sourceUrl: VERIFIED_DUA_SOURCE_URLS[String(row.slug ?? "")],
+    sourceEn:
+      typeof row.source_en === "string" && row.source_en.trim()
+        ? row.source_en
+        : undefined,
+    sourceUrl:
+      VERIFIED_DUA_SOURCE_URLS[String(row.slug ?? "")] ??
+      sourceUrlFromReference(readMetadataString(row.metadata, "reference")),
     benefitsAr:
       typeof row.benefits_ar === "string" ? row.benefits_ar : undefined,
+    benefitsEn:
+      typeof row.benefits_en === "string" && row.benefits_en.trim()
+        ? row.benefits_en
+        : undefined,
+    isComposition: readMetadataFlag(row.metadata, "composition") === true,
+    isTransmitted: readMetadataFlag(row.metadata, "transmitted") === true,
+    reference: readMetadataString(row.metadata, "reference"),
     categoryId:
       typeof row.category_id === "string" ? row.category_id : undefined,
     published: row.published === true,
@@ -146,7 +176,7 @@ export async function getDuas(
   if (!isSupabaseConfigured()) return fallback.slice(0, safeLimit);
 
   let query =
-    "/rest/v1/duas?select=id,title_ar,title_en,slug,text_ar,text_en,occasion_ar,source_ar,benefits_ar,category_id,published&published=eq.true";
+    "/rest/v1/duas?select=id,title_ar,title_en,slug,text_ar,text_en,occasion_ar,occasion_en,source_ar,source_en,benefits_ar,benefits_en,metadata,category_id,published&published=eq.true";
 
   if (categoryId && categoryId !== "all") {
     query += `&category_id=eq.${encodeURIComponent(categoryId)}`;
@@ -197,7 +227,7 @@ export async function searchDuas(query: string, locale: Locale = "ar"): Promise<
   if (isSupabaseConfigured()) {
     try {
       const rows = await supabaseServerAnonRequest<DuaRow[]>(
-        `/rest/v1/duas?select=id,title_ar,title_en,slug,text_ar,text_en,occasion_ar,source_ar,benefits_ar,category_id,published&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
+        `/rest/v1/duas?select=id,title_ar,title_en,slug,text_ar,text_en,occasion_ar,occasion_en,source_ar,source_en,benefits_ar,benefits_en,metadata,category_id,published&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(normalizedQuery)}&limit=6`,
         { timeoutMs: 5000, retries: 0, cache: "no-store" },
       );
       const matches = rows.map(mapDuaRow).filter((dua) =>
@@ -264,7 +294,7 @@ export async function getDuaBySlug(slug: string, locale?: Locale): Promise<Dua |
   const safeSlug = encodeURIComponent(cleanSlug);
   let databaseLookupFailed = false;
   const rows = await supabaseServerAnonRequest<DuaRow[]>(
-    `/rest/v1/duas?select=id,title_ar,title_en,slug,text_ar,text_en,occasion_ar,source_ar,benefits_ar,category_id,published&slug=eq.${safeSlug}&published=eq.true&limit=1`,
+    `/rest/v1/duas?select=id,title_ar,title_en,slug,text_ar,text_en,occasion_ar,occasion_en,source_ar,source_en,benefits_ar,benefits_en,metadata,category_id,published&slug=eq.${safeSlug}&published=eq.true&limit=1`,
     { timeoutMs: 5000, retries: 0, cache: "no-store" },
   ).catch(error => {
     databaseLookupFailed = true;

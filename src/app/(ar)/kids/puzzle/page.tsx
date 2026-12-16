@@ -10,15 +10,50 @@ import { useLanguage } from "@/components/layout/language-provider";
 type Puzzle = {
   id: string;
   title: string;
+  titleEn: string;
+  question: string;
+  questionEn: string;
+  /** The pieces and the answer must be the same language: the check compares them. */
+  pieces: string[];
+  piecesEn: string[];
+  answer: string[];
+  answerEn: string[];
+  hint: string;
+  hintEn: string;
+};
+
+type PuzzleView = {
+  id: string;
+  title: string;
   question: string;
   pieces: string[];
   answer: string[];
   hint: string;
 };
 
-const PUZZLES: Puzzle[] = [
+/** One puzzle in the language of the page, so the pieces and the answer always match. */
+function puzzleFor(puzzle: Puzzle, english: boolean): PuzzleView {
+  if (!english) {
+    return { id: puzzle.id, title: puzzle.title, question: puzzle.question, pieces: puzzle.pieces, answer: puzzle.answer, hint: puzzle.hint };
+  }
+  return {
+    id: puzzle.id,
+    title: puzzle.titleEn,
+    question: puzzle.questionEn,
+    pieces: puzzle.piecesEn,
+    answer: puzzle.answerEn,
+    hint: puzzle.hintEn,
+  };
+}
+
+export const PUZZLES: Puzzle[] = [
   {
     id: 'p1',
+    titleEn: "Order the pillars of Islam",
+    questionEn: "Put the five pillars of Islam in the right order",
+    piecesEn: ["Fasting", "The shahadah", "Hajj", "Prayer", "Zakat"],
+    answerEn: ["The shahadah", "Prayer", "Zakat", "Fasting", "Hajj"],
+    hintEn: "It begins with \"I bear witness that there is no god but Allah\"",
     title: 'رتّب أركان الإسلام',
     question: 'رتّب أركان الإسلام الخمسة بالترتيب الصحيح',
     pieces: ['الصوم', 'الشهادتان', 'الحج', 'الصلاة', 'الزكاة'],
@@ -27,6 +62,11 @@ const PUZZLES: Puzzle[] = [
   },
   {
     id: 'p2',
+    titleEn: "Order the steps of wudu",
+    questionEn: "Put the steps of wudu in the right order",
+    piecesEn: ["Washing the feet", "Washing the hands", "Wiping the head", "The intention", "Washing the face"],
+    answerEn: ["The intention", "Washing the hands", "Washing the face", "Wiping the head", "Washing the feet"],
+    hintEn: "It begins with the intention in the heart",
     title: 'رتّب خطوات الوضوء',
     question: 'رتّب خطوات الوضوء بالترتيب الصحيح',
     pieces: ['غسل القدمين', 'غسل اليدين', 'مسح الرأس', 'النية', 'غسل الوجه'],
@@ -35,6 +75,11 @@ const PUZZLES: Puzzle[] = [
   },
   {
     id: 'p3',
+    titleEn: "Order the rightly-guided caliphs",
+    questionEn: "Put the rightly-guided caliphs in the right order",
+    piecesEn: ["Uthman ibn Affan", "Ali ibn Abi Talib", "Abu Bakr al-Siddiq", "Umar ibn al-Khattab"],
+    answerEn: ["Abu Bakr al-Siddiq", "Umar ibn al-Khattab", "Uthman ibn Affan", "Ali ibn Abi Talib"],
+    hintEn: "The first caliph after the Prophet \ufdfa is al-Siddiq",
     title: 'رتّب الخلفاء الراشدين',
     question: 'رتّب الخلفاء الراشدين بالترتيب الزمني الصحيح',
     pieces: ['عثمان بن عفان', 'علي بن أبي طالب', 'أبو بكر الصديق', 'عمر بن الخطاب'],
@@ -43,6 +88,11 @@ const PUZZLES: Puzzle[] = [
   },
   {
     id: 'p4',
+    titleEn: "Order the prayers",
+    questionEn: "Put the five prayers in order, from Fajr to Isha",
+    piecesEn: ["Maghrib", "Fajr", "Isha", "Asr", "Dhuhr"],
+    answerEn: ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"],
+    hintEn: "The first prayer comes at the break of dawn",
     title: 'رتّب الصلوات',
     question: 'رتّب الصلوات الخمس من الفجر إلى العشاء',
     pieces: ['المغرب', 'الفجر', 'العشاء', 'العصر', 'الظهر'],
@@ -51,6 +101,11 @@ const PUZZLES: Puzzle[] = [
   },
   {
     id: 'p5',
+    titleEn: "Order the prophets of Allah",
+    questionEn: "Put these prophets in the right order",
+    piecesEn: ["Musa, peace be upon him", "Adam, peace be upon him", "Muhammad \ufdfa", "Ibrahim, peace be upon him", "Nuh, peace be upon him"],
+    answerEn: ["Adam, peace be upon him", "Nuh, peace be upon him", "Ibrahim, peace be upon him", "Musa, peace be upon him", "Muhammad \ufdfa"],
+    hintEn: "The first prophet is the father of mankind",
     title: 'رتّب أنبياء الله',
     question: 'رتّب هؤلاء الأنبياء بالترتيب الزمني الصحيح',
     pieces: ['موسى عليه السلام', 'آدم عليه السلام', 'محمد ﷺ', 'إبراهيم عليه السلام', 'نوح عليه السلام'],
@@ -70,20 +125,21 @@ function shuffle<T>(arr: T[]): T[] {
 
 export default function PuzzlePage() {
   const { isEnglish } = useLanguage();
+  const puzzles = PUZZLES.map((puzzle) => puzzleFor(puzzle, isEnglish));
   const t = (ar: string, en: string) => (isEnglish ? en : ar);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [pieces, setPieces] = useState<string[]>(() => shuffle(PUZZLES[0].pieces));
+  const [pieces, setPieces] = useState<string[]>(() => shuffle(puzzles[0].pieces));
   const [selected, setSelected] = useState<string[]>([]);
   const [result, setResult] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [score, setScore] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const [dragOver, setDragOver] = useState<number | null>(null);
 
-  const puzzle = PUZZLES[currentIndex];
+  const puzzle = puzzles[currentIndex];
 
   const loadPuzzle = useCallback((index: number) => {
     setCurrentIndex(index);
-    setPieces(shuffle(PUZZLES[index].pieces));
+    setPieces(shuffle(puzzles[index].pieces));
     setSelected([]);
     setResult('idle');
     setShowHint(false);
@@ -114,7 +170,7 @@ export default function PuzzlePage() {
     setShowHint(false);
   }
 
-  const isCompleted = currentIndex === PUZZLES.length - 1 && result === 'correct';
+  const isCompleted = currentIndex === puzzles.length - 1 && result === 'correct';
 
   return (
     <Container className="py-12 space-y-8 max-w-2xl">
@@ -130,14 +186,14 @@ export default function PuzzlePage() {
         <h1 className="text-3xl font-bold text-brand-gold">{t("لعبة الترتيب الإسلامية", "The Islamic ordering game")}</h1>
         <p className="text-brand-cream/60">{t("رتّب العناصر بالترتيب الصحيح", "Put the pieces in the right order")}</p>
         <div className="flex items-center justify-center gap-4">
-          <span className="text-brand-gold font-bold text-lg">{score} / {PUZZLES.length}</span>
+          <span className="text-brand-gold font-bold text-lg">{score} / {puzzles.length}</span>
           <span className="text-brand-cream/40 text-sm">{t("نقاط", "points")}</span>
         </div>
       </div>
 
       {/* Puzzle selector */}
       <div className="flex gap-2 flex-wrap justify-center">
-        {PUZZLES.map((p, i) => (
+        {puzzles.map((p, i) => (
           <button
             key={p.id}
             onClick={() => loadPuzzle(i)}
@@ -284,15 +340,15 @@ export default function PuzzlePage() {
         <Card className="text-center space-y-4 bg-brand-gold/10 border-brand-gold/40 p-8">
           <p className="text-4xl text-brand-gold font-bold">مبروك!</p>
           <p className="text-brand-cream/80">أكملت جميع الألغاز بنجاح!</p>
-          <p className="text-2xl font-bold text-brand-gold">{score} / {PUZZLES.length} نقطة</p>
+          <p className="text-2xl font-bold text-brand-gold">{score} / {puzzles.length} نقطة</p>
           <Button onClick={() => { setScore(0); loadPuzzle(0); }}>العب مرة أخرى</Button>
         </Card>
       )}
 
       <Card className="text-center space-y-2 bg-black/10">
-        <p className="text-brand-cream/60 text-sm">تحسّن كل يوم بلعبة جديدة واختبار معلوماتك الإسلامية</p>
+        <p className="text-brand-cream/60 text-sm">{t("تحسّن كل يوم بلعبة جديدة واختبار معلوماتك الإسلامية", "A new game every day, and a check on what you know about Islam")}</p>
         <Link href="/kids" className="text-brand-gold/70 hover:text-brand-gold text-sm underline underline-offset-2 transition-colors">
-          العودة لقسم الأطفال
+          {t("العودة لقسم الأطفال", "Back to the kids section")}
         </Link>
       </Card>
     </Container>

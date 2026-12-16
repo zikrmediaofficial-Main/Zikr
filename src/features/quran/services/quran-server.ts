@@ -31,24 +31,29 @@ const quranDbRequest = async <T>(
   revalidateSeconds: number = 86400,
 ): Promise<T> => {
   const options = {
-    timeoutMs: 15_000,
     retries: 1,
     cache: "force-cache" as const,
     next: { revalidate: revalidateSeconds },
   };
+  // The wait follows the role, and it is written at the call so it is read next to the role it
+  // belongs to: the service-role read runs with a 120s statement_timeout and can afford 15s,
+  // while the public fallback runs as `anon` with 3s. Waiting 15s on that path can only end in a
+  // client timeout that hides the error the database actually raised.
+  const SERVICE_TIMEOUT_MS = 15_000;
+  const PUBLIC_TIMEOUT_MS = 2_500;
 
   if (!getServerEnv().SUPABASE_SERVICE_ROLE_KEY) {
-    return supabaseServerAnonRequest<T>(publicFallbackPath, options);
+    return supabaseServerAnonRequest<T>(publicFallbackPath, { ...options, timeoutMs: PUBLIC_TIMEOUT_MS });
   }
 
   try {
-    return await supabaseServerAdminRequest<T>(path, options);
+    return await supabaseServerAdminRequest<T>(path, { ...options, timeoutMs: SERVICE_TIMEOUT_MS });
   } catch (adminError) {
     console.warn(
       "[quran-server] admin read unavailable; trying public read:",
       adminError instanceof Error ? adminError.message : "unknown error",
     );
-    return supabaseServerAnonRequest<T>(publicFallbackPath, options);
+    return supabaseServerAnonRequest<T>(publicFallbackPath, { ...options, timeoutMs: PUBLIC_TIMEOUT_MS });
   }
 };
 

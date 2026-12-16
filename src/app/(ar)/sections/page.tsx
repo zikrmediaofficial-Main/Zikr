@@ -3,7 +3,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";
-import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
+import { SITE_CATALOG, getCatalogItemKey, isArabicOnlyHref } from "@/lib/navigation/catalog";
 import { getSectionVisibility, getSectionDisplayOrder } from "@/features/site-content/services/site-content";
 import { getRequestLocale } from "@/lib/i18n/server";
 
@@ -49,6 +49,7 @@ export default async function SectionsPage({
       items: group.items
         .filter((item) =>
           visibility[getCatalogItemKey(item.href)] !== false &&
+          !(isEnglish && isArabicOnlyHref(item.href)) &&
           (!normalizedQuery || [
             item.ar,
             item.en,

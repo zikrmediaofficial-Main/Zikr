@@ -38,7 +38,7 @@ export const WATCHDOG_TARGETS = Object.freeze([
   { workflow: "publish-stall-guard.yml", name: "Publish stall guard", maxGapMinutes: 65 },
   { workflow: "expand-held-articles.yml", name: "Held article expander", maxGapMinutes: 26 * 60 },
   { workflow: "english-content-sync.yml", name: "English content sync", maxGapMinutes: 26 * 60 },
-  { workflow: "refresh-offline-content.yml", name: "Offline content snapshot", maxGapMinutes: 26 * 60 },
+  // Offline content refresh is manual while production migration lineage is reconciled.
   { workflow: "storage-retention.yml", name: "Storage retention", maxGapMinutes: 26 * 60 },
   { workflow: "sync-social-insights.yml", name: "Social insights sync", maxGapMinutes: 26 * 60 },
   { workflow: "supabase-production-health.yml", name: "Supabase production health", maxGapMinutes: 26 * 60 },

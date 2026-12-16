@@ -572,7 +572,11 @@ if (!writtenWorker.includes('"articles"') ||
     !writtenWorker.includes("createWrittenSocialAutomationKey") ||
     !writtenWorker.includes("enqueueExistingWrittenArticlesForFacebook") ||
     !writtenPostService.includes('content_type: "written_post"') ||
-    !writtenPostService.includes('target_platforms: ["facebook"]')) {
+    // The target list may be written literally or through the validator that refuses an empty
+    // queue and names the page connection as the reason. Both keep a written post Facebook-only.
+    !(writtenPostService.includes('target_platforms: ["facebook"]') ||
+      (writtenPostService.includes("target_platforms: assertWrittenPostTargets(") &&
+       writtenPostService.includes("WRITTEN_POST_TARGET_PLATFORM")))) {
   failures.push("written-content factory must preserve the internal article queue and idempotently enqueue a Facebook-only text post");
 }
 if (!videoCatalog.includes("metadata.generatedVideoUrl") ||

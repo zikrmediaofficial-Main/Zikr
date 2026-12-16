@@ -732,3 +732,87 @@ one of them working, and the ledger's job is to say what is true rather than wha
 The lesson worth keeping from this pair, and the reason both rows read the way they do: a migration can be
 correct, applied, recorded and verified in the database and still change nothing a reader sees, because the
 reader is served by something else. The measurement that matters is the one taken where the reader is.
+## What a ledger row proves, 2026-12-14
+
+The fourteen rows above were written only after checking the effect each file produces. Two findings from the
+same pass change how every other row in this file should be read.
+
+**A row can mean "someone wrote the row".** 20261216120001 carries the name
+`article_tags_dual_fold_trigger [backfilled 2026-12-14]` and its SQL never ran:
+`pg_get_functiondef('private.refresh_article_tags_search_vector()')` does not contain
+`normalize_arabic_search_text_mapped`. Backfilled rows are a claim about the database that nobody verified.
+They are not used for the fourteen above, and a backfilled row found in this table should be treated as
+unproven until its effect is read back.
+
+**A row for a function is weaker than a row for a table.** An object existing proves nothing about what it
+does. `CREATE OR REPLACE FUNCTION` always leaves an object behind, so an existence check cannot detect a
+stale body, and a stale body is invisible in every check this repository runs today. It is not academic:
+`quran_ayahs.searchable_normalized` answers 0 rows for «الكتاب» while `searchable_normalized_mapped`
+answers 151, because the normaliser was replaced without rebuilding the vectors it feeds. The rule that
+follows: a function row records **present, body unverified**, and only a behaviour test against that
+function promotes it to verified. A table or index row can be verified by existence; a function row cannot.
+
+### An effect audit of every versioned file, 2026-12-14
+
+608 catalog objects (CREATE TABLE / VIEW / FUNCTION / INDEX / TYPE targets) were parsed out of 170 of the
+576 migration files, compared against one read of the live catalog (520 relations, 73 functions, 260 types
+in `public`, `private`, `storage`). 100 objects were absent across 33 versions. Filtering out objects a
+later migration drops by name, and objects whose owning table has been retired, left four candidates, and
+three of those resolve on inspection:
+
+| Version | Object | Resolution |
+|---|---|---|
+| 20260630000015 | `idx_quran_surahs_number` on `quran_surahs` | Correctly skipped. `quran_surahs` has no `number` column; the file says so in its own comment and wraps each `CREATE INDEX` in `EXCEPTION WHEN undefined_table OR undefined_column` so a missing column skips that index rather than aborting the file |
+| 20260817220127 | `social_publish_queue_automation_key_unique` | Superseded. `20260929045633` creates `idx_social_publish_queue_automation_key` as a UNIQUE index on the same column, so the dedup guarantee is intact under a different name |
+| 20260929070000 | `idx_kids_achievements_user_id` on `kids_achievements` | Open, one index. The table exists, the index does not, and no migration drops it by name; the table's primary key is named `kids_achievements_pkey1`, which suggests the table was recreated at some point and took its secondary index with it. Not worth a migration on its own |
+
+### Two limits of that audit, recorded so the green result is not over-read
+
+- **It covers only the files that create a catalog object.** 406 of the 576 files are data and `ALTER`-only
+  and have nothing for an existence check to look for. That is the class that actually hurt us: the seven
+  genuinely-missing content migrations were all data migrations, and this audit cannot see them. A pass here
+  does not mean the ledger is complete, only that the schema objects are present.
+- **Every one of the 33 versions with a missing object was below the highest applied version**
+  (20261216235900). "Apply everything above the last applied version" would have reported success on all
+  thirty-three. Any future check must be version-independent, and a batch of migrations must be applied by
+  ID with a `to_regclass` read after each, never by range. A range is a claim; `to_regclass` is a reading.
+
+
+## Reconciliation — 2026-12-15: 20261216120000 recorded, not applied
+
+| Version | State before | What was done | Why |
+|---|---|---|---|
+| `20261216120000_arabic_search_hamza_fold.sql` | Present in the repository, **absent** from `supabase_migrations.schema_migrations`, effect live in production. | Recorded as applied on 2026-12-15 by inserting `(version, name)` only, the same shape as its sibling `20261216235900 [backfilled 2026-12-14]`. The file was **not** run. | The file's rewrite is every stored vector in `public` in one transaction, which is the work that timed out on this instance. The same effect was produced by a batched repair run outside the migration path on 2026-12-14 between 08:36:25Z and 09:44:35Z: 27 batches across 10 tables, recorded in `public.search_vector_repair_log`. |
+
+The recorded row's name is the record: `arabic_search_hamza_fold [backfilled 2026-12-15 by batch repair
+2026-12-14 08:36-09:44Z, 27 batches/10 tables, search_vector_repair_log]`. A row reconstructed after the
+fact has to be distinguishable from one written when its file ran, or the table trades one false record for
+another.
+
+Verified in production on 2026-12-15, through the index rather than the helper, on `public.quran_ayahs`:
+`searchable_normalized @@ normalize_arabic_search_text('ءَادَمَ')` returns 15 rows and the same for
+`'آدم'`, so both spellings reach one corpus and the rebuilt vectors are in the index.
+
+The file carries a header saying it must never be dispatched on this instance and should be dispatched on a
+fresh one, where a single-transaction rewrite of a small corpus is what it was written for.
+
+Two workflows could send it to production, and only one of them was being looked at:
+`apply-corpus-narrative-migrations.yml` and `apply-library-search-migration.yml`. Both now refuse to apply
+anything on a blank input, and the second no longer lists the file at all. The list of every dispatcher, what
+it can apply and what a blank input does lives in `docs/db/MIGRATION_DISPATCHERS.md`, and
+`scripts/tests/migration-dispatch-guard.test.mjs` fails when a dispatcher is missing from it or when this
+version reappears in any list.
+
+### The other direction: 20261212010000
+
+`20261212010000 scene_library_capture` was recorded in production on 2026-12-12 and had no file in the
+repository, which is the same disagreement pointing the other way. It was not spurious: the branch that
+carried it, `feat/scene-library-capture`, had its pull request (#110) closed without merging, so the change
+reached the database and never reached `main`. Verified in production on 2026-12-15 - `video_clip_library`
+carries `origin`, `mood`, `topic`, `has_burned_text`, `visual_theme`, `content_hash` and
+`source_request_id`, the three indexes exist, and the table holds 29 rows - and the file is in the
+repository from that branch unchanged. The row was right; the repository was missing half the pair.
+
+Left as they were: the five video publish-slot migrations (`20261214020000`, `20261214020500`,
+`20261214021000`, `20261214021500`, `20261214022000`) are pending by design until their branch merges, and
+`20261212010000` is recorded with no file in the repository.
