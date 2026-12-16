@@ -25,6 +25,11 @@ on:
         required: false
         default: "no"
         type: string
+      readiness_only:
+        description: "Only ask Google whether the stored credential still works, then stop (proof run, no listing, no changes)"
+        required: false
+        default: "no"
+        type: string
 
 permissions:
   contents: read
@@ -35,6 +40,7 @@ concurrency:
 
 jobs:
   privacy:
+    if: ${{ github.event.inputs.readiness_only != 'yes' }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 10
@@ -82,3 +88,31 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
         run: |
           pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}" --set-private
+
+  # The same question the publisher now asks before it claims to be ready: can the stored
+  # credential obtain an access token and read the channel? It goes red on a refusal, which is
+  # the point - the old gate read our own database row and could not fail.
+  readiness:
+    if: ${{ github.event.inputs.readiness_only == 'yes' }}
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Ask Google whether the stored credential still works
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          node scripts/jobs/youtube-readiness.mjs

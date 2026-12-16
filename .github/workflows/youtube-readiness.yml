@@ -1,0 +1,49 @@
+name: YouTube Credential Readiness
+
+# One question, asked of Google rather than of our own database: can the stored YouTube
+# credential obtain an access token and read the channel right now?
+#
+# It exists because the publisher's readiness gate read the database row and reported ready
+# while the refresh token had been expired or revoked for hours (2026-12-16). A green check
+# that cannot fail is worse than no check, so this one goes red on the first real refusal.
+#
+# Dispatchable on any branch so a change to the check can be proven against a known-bad
+# credential before it is merged. It reads only; it never changes a video, a status or a token.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Once a day, early: a dead credential should be a morning fact, not a discovery at midnight.
+    - cron: "23 5 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-youtube-readiness
+  cancel-in-progress: false
+
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Ask Google whether the stored credential still works
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          node scripts/jobs/youtube-readiness.mjs
