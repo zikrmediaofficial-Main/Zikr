@@ -18,18 +18,22 @@ const fnStart = job.indexOf("async function registerGeneratedVideoOnSite(");
 assert.ok(fnStart > 0, "registerGeneratedVideoOnSite must exist");
 const siteBody = job.slice(fnStart, job.indexOf("async function queueSocialItems("));
 const guardAt = siteBody.indexOf("request.content.qaOnly === true");
-const insertAt = siteBody.indexOf('"/rest/v1/content_publish_queue?content_table=eq.videos&content_id=eq."');
 assert.ok(guardAt > 0, "the site publisher must refuse a QA-only request");
-assert.ok(insertAt > guardAt, "the QA-only refusal must come before the queue row is created");
 
-// The refusal must say why on the row, so a later reader sees a test and not a hole.
+const catalogReadAt = siteBody.indexOf('"/rest/v1/videos?slug=eq."');
+assert.ok(catalogReadAt > guardAt, "the refusal must come before the video catalog row is touched");
 assert.ok(
-  siteBody.includes('sitePublishSkipped: "qa_only"'),
-  "a skipped QA publish must be recorded on the request as qa_only",
+  siteBody.indexOf('"/rest/v1/content_publish_queue?content_table=eq.videos&content_id=eq."') > guardAt,
+  "and before the queue row is created",
 );
 assert.ok(
-  siteBody.slice(guardAt, insertAt).includes("return { videoId, published: false, queued: false }"),
-  "the QA-only path must return unpublished without falling through to the queue",
+  siteBody.slice(guardAt, catalogReadAt).includes('return { videoId: "", published: false, queued: false }'),
+  "the QA-only path must return unpublished without falling through to registration",
+);
+
+assert.ok(
+  siteBody.slice(guardAt, catalogReadAt).includes('request.content = { ...request.content, sitePublishSkipped: "qa_only" }'),
+  "the skip reason must be carried in the request content, or the completion patch overwrites it",
 );
 
 // The social leg is removed by the same flag, before any admin call.
