@@ -687,6 +687,42 @@ jobs:
             exit 1
           done
 
+      # The prerender cache reaches the uploaded assets only inside the deploy command: the
+      # CLI's populate step copies .open-next/cache into .open-next/assets/cdn-cgi/_next_cache
+      # immediately before wrangler uploads, and it picks that copy by switching on the
+      # incremental cache's name. A count taken before Deploy therefore reads the build's own
+      # cache and can never see the uploaded one, which is why the composition report above
+      # cannot answer the question. This runs after the upload and before the public build is
+      # thrown away for the admin deploy, so its two numbers describe what the asset layer
+      # actually received. Read only: it prints and warns, and it never fails the release.
+      - name: Does the prerender cache reach the deployed assets?
+        if: always()
+        run: |
+          set -uo pipefail
+          {
+            echo "### prerender cache, after the upload"
+            node --input-type=module -e '
+              try {
+                const m = await import("@opennextjs/cloudflare/overrides/incremental-cache/static-assets-incremental-cache");
+                console.log("expected cache name: " + m.NAME + ", directory " + m.CACHE_DIR);
+              } catch (error) {
+                console.log("expected cache name: unreadable (" + (error?.message ?? error) + ")");
+              }
+            ' 2>&1
+            build_files=$(find .open-next/cache -type f 2>/dev/null | wc -l)
+            asset_files=$(find .open-next/assets/cdn-cgi/_next_cache -type f 2>/dev/null | wc -l)
+            echo "cache files in the build:            $build_files"
+            echo "cache files in the uploaded assets:  $asset_files"
+            echo "assets total: $(du -sh .open-next/assets 2>/dev/null | cut -f1)"
+            echo "cache build ids under the assets:"
+            find .open-next/assets/cdn-cgi/_next_cache -mindepth 1 -maxdepth 1 -type d 2>/dev/null | head -5
+            if [ "$asset_files" -eq 0 ]; then
+              echo "::warning::No prerender cache files are inside .open-next/assets after the deploy. The asset layer can only answer routes whose entry it has, so every prerendered page would be rendered on the Worker."
+            elif [ "$build_files" -gt 0 ] && [ "$asset_files" -lt "$build_files" ]; then
+              echo "::warning::The build holds $build_files cache files and the assets hold $asset_files. The copy is partial, not absent."
+            fi
+          } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
       # The check that was missing when this broke: /admin answers 307 whether or not the
       # panel can load its stylesheet, so the deploy looked healthy while the page rendered
       # unstyled. Fetch the admin build's own stylesheets from the public Worker and require
