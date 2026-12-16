@@ -4,7 +4,7 @@
 // than the branch-only module it was written against, so what it proves is what runs.
 import assert from "node:assert/strict";
 
-import approvedSourcesFile from "../../scripts/clay-series/recitation/approved-sources.json" with { type: "json" };
+import approvedSourcesFileJson from "../../scripts/clay-series/recitation/approved-sources.json" with { type: "json" };
 import {
   APPROVED_RECITATION_CHAPTERS,
   APPROVED_RECITATION_SOURCE_IDS,
@@ -19,9 +19,8 @@ assert.ok(approved.length > 0, "the approved-sources register must name at least
 
 // The register is one file, and the module reads that file. A test that restated the ids would pass
 // while the gate read something else.
-const fromFile = ((approvedSourcesFile as { sources?: { id: string }[] }).sources ?? (approvedSourcesFile as { id: string }[]))
-  .map((entry) => String(entry.id).trim())
-  .sort();
+const register = approvedSourcesFileJson as unknown as { sources: { id: string }[] };
+const fromFile = register.sources.map((entry) => String(entry.id).trim()).sort();
 assert.deepEqual([...APPROVED_RECITATION_SOURCE_IDS].sort(), fromFile, "the approved ids must be the register's ids");
 
 // 1. An unapproved source is refused. This is the whole point: Alafasy's performance is not covered
