@@ -1,7 +1,7 @@
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
-import { CURATED_ADHKAR_SOURCES, CURATED_ADHKAR_TOPICS, CURATED_GENERAL_MESSAGES, CURATED_KIDS_STORY_SOURCES, CURATED_STORY_SOURCES, type CuratedVideoSource } from "@/features/videos/data/curated-content";
+import { CURATED_ADHKAR_SOURCES, CURATED_GENERAL_MESSAGES, CURATED_KIDS_STORY_SOURCES, CURATED_STORY_SOURCES, type CuratedVideoSource } from "@/features/videos/data/curated-content";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 
 export const dynamic = "force-dynamic";
@@ -67,7 +67,6 @@ export default async function CuratedVideoLibraryPage() {
       <Section title="قصص موثقة" description="قصص من القرآن والسنة بصياغة تحريرية مختصرة، مع روابط المصدر الأساسي والمصادر الإضافية عند الحاجة." items={CURATED_STORY_SOURCES} />
       <Section title={`سلاسل قصص الأطفال — ${CURATED_KIDS_STORY_SOURCES.length} حلقة`} description="أربع سلاسل أصلية قابلة للاستكمال التلقائي بموسم جديد. كل حلقة لها رقم، هدف تربوي، فئة عمرية، ونسخة صوتية ودليل بصري مناسب للأطفال." items={CURATED_KIDS_STORY_SOURCES} />
       <Section title="الأذكار" description="أذكار مختارة مع المرجع والعدد عند وروده، ومنع خلط الفضائل أو الأعداد بين الروايات. النص هنا هو الذكر نفسه، وهو ما يُرسم على البطاقة." items={CURATED_ADHKAR_SOURCES} />
-      <Section title="موضوعات أذكار — غير قابلة للرسم حتى تُكتب صيغة الذكر" description="مادة تحريرية عن الأذكار لا صيغة ذكر فيها. لا تُولّد منها بطاقة: يُكتب الذكر من مرجعه أولاً ثم يُنقل إلى القائمة أعلاه." items={CURATED_ADHKAR_TOPICS} />
       <Section title="رسائل عامة" description="رسائل توعوية قابلة للتحويل إلى فيديو، لكنها لا تُنسب إلى القرآن أو الحديث ولا تُعرض كفتوى." items={CURATED_GENERAL_MESSAGES} />
     </Container>
   );
