@@ -1,0 +1,77 @@
+name: hadith-text-guard
+
+# Every hadith page must carry its own hadith text in the document a reader without JavaScript gets.
+#
+# The defect: on 2026-12-16 the Arabic hadith detail route streamed its content, so the page was the
+# site's chrome and none of the hadith - correct in every browser, empty to a crawler. It was found by
+# fetching a page and counting, and the first instrument written for it was wrong twice: it floored on
+# a character count a short hadith page can never reach, and it searched for حدثنا while the text
+# carries tashkeel as حَدَّثَنَا.
+#
+# So this runs against a build it makes itself, never against production: a measurement that depends
+# on production being healthy is a measurement you cannot trust on the day it matters. It is weekly and
+# on demand rather than per pull request, because 1,010 pages is not a per-push cost.
+on:
+  schedule:
+    - cron: "23 3 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zikr-hadith-text-guard
+  cancel-in-progress: false
+
+jobs:
+  hadith-text:
+    name: Every hadith page carries its text
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        env:
+          NODE_OPTIONS: --max-old-space-size=7168
+        run: pnpm build
+      - name: Serve the build and audit every hadith page
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm start > /tmp/next-start.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -sf -o /dev/null http://127.0.0.1:3000/api/health; then break; fi
+            if [ "$attempt" = 60 ]; then
+              echo "::error::the built app did not answer /api/health within 120s"
+              tail -40 /tmp/next-start.log
+              exit 1
+            fi
+            sleep 2
+          done
+          set +e
+          node scripts/audit-hadith-text.mjs http://127.0.0.1:3000 2>&1 | tee /tmp/audit.log
+          code=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "### hadith text guard"
+            echo ""
+            echo '```'
+            tail -40 /tmp/audit.log
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          exit "$code"
