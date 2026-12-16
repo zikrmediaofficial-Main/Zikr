@@ -6,7 +6,12 @@ export type AdminDataReadProbe = {
   ok: boolean;
   rows: number;
   ms: number;
-  code: "ok" | "no_rows" | "read_failed";
+  /**
+   * Which read failed, by name. A red deploy that says "the admin cannot read" without saying
+   * which half costs an hour: `admin_settings` is the service-role key, `admin_role_assignments`
+   * is the guard every admin page runs before it renders anything.
+   */
+  code: "ok" | "no_rows" | "read_failed" | "assignment_read_failed";
   detail?: string;
 };
 
@@ -26,19 +31,22 @@ export type AdminDataReadProbe = {
  */
 export async function probeAdminDataRead(): Promise<AdminDataReadProbe> {
   const started = Date.now();
+  let count = 0;
   try {
     const rows = await supabaseServerAdminRequest<Array<{ key: string }>>(
       "/rest/v1/admin_settings?select=key&limit=1",
       { method: "GET" },
     );
-    const count = Array.isArray(rows) ? rows.length : 0;
-    return {
-      ok: count > 0,
-      rows: count,
-      ms: Date.now() - started,
-      code: count > 0 ? "ok" : "no_rows",
-      ...(count > 0 ? {} : { detail: "the settings table answered with no rows, so a read cannot be confirmed" }),
-    };
+    count = Array.isArray(rows) ? rows.length : 0;
+    if (count === 0) {
+      return {
+        ok: false,
+        rows: 0,
+        ms: Date.now() - started,
+        code: "no_rows",
+        detail: "the settings table answered with no rows, so a read cannot be confirmed",
+      };
+    }
   } catch (error) {
     return {
       ok: false,
@@ -48,4 +56,32 @@ export async function probeAdminDataRead(): Promise<AdminDataReadProbe> {
       detail: error instanceof Error ? error.message : String(error),
     };
   }
+
+  // The second read, because the first one is not the whole guard. On 2026-12-15 a deploy passed
+  // the settings probe while every admin page redirected to
+  // /access-unavailable?reason=assignment_lookup_failed: getAdminAccess looks up the caller's
+  // delegated role in `admin_role_assignments`, and when that query errors every admin page turns
+  // it into the unavailable page. An empty table is legitimate - most deployments have no
+  // delegated roles - so the signal is the error, never the count.
+  try {
+    await supabaseServerAdminRequest<Array<{ role: string }>>(
+      "/rest/v1/admin_role_assignments?select=role&limit=1",
+      { method: "GET" },
+    );
+  } catch (error) {
+    return {
+      ok: false,
+      rows: 0,
+      ms: Date.now() - started,
+      code: "assignment_read_failed",
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  }
+
+  return {
+    ok: true,
+    rows: count,
+    ms: Date.now() - started,
+    code: "ok",
+  };
 }
