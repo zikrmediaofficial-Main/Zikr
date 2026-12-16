@@ -67,7 +67,9 @@ export async function loginAction(formData: FormData): Promise<AuthActionResult>
 export async function registerAction(formData: FormData): Promise<AuthActionResult> {
   const email = String(formData.get('email') || '').trim().toLowerCase();
   const password = String(formData.get('password') || '');
-  const next = safeNext(formData.get('next'));
+  // A brand-new account starts with the short setup sequence, unless the person
+  // arrived from a link that named where they wanted to land.
+  const next = safeNext(formData.get('next') || '/onboarding');
 
   if (!isValidEmail(email)) {
     return { ok: false, message: 'أدخل بريداً إلكترونياً صحيحاً.' };
