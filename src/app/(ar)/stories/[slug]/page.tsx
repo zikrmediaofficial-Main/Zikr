@@ -8,6 +8,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/site";
 import { PUBLIC_CONTENT_THRESHOLDS } from "@/lib/content-quality";
+import { readFailureMark, skipPrerenderWhenReadFailed } from "@/lib/data/prerender-safety";
+
 
 interface StoryPageProps {
   params: Promise<{ slug: string }>;
@@ -19,7 +21,7 @@ function hasSubstantialStoryContent(story: { content?: string }): boolean {
   return (story.content?.trim().length ?? 0) >= MIN_PUBLIC_STORY_CHARS;
 }
 
-export async function generateStaticParams() {
+async function generateStaticParamsUnsafe() {
   const stories = await getStories();
   return stories
     .filter((story) => story.slug)
@@ -121,4 +123,19 @@ export default async function StoryPage({ params }: StoryPageProps) {
       </div>
     </DetailShell>
   );
+}
+
+/**
+ * Pages whose published read failed are not prerendered.
+ *
+ * The build renders ~1,750 pages and each one reads published content. When that read fails, the
+ * service falls back to repo data, and prerendering the page freezes that fallback into the static
+ * output where no page check can tell it apart from the published record. On 2026-12-13 that
+ * happened 384 times in one build. Returning no params instead makes the first request render the
+ * page at the Worker, which reaches the database.
+ */
+export async function generateStaticParams() {
+  const mark = readFailureMark();
+  const params = await generateStaticParamsUnsafe();
+  return skipPrerenderWhenReadFailed("/stories/[slug]", mark, params);
 }
