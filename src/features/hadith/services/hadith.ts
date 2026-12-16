@@ -122,6 +122,7 @@ function mapDbHadithBook(book: DbHadithBook, locale: Locale = "ar"): HadithBook 
     nameAr: book.name_ar,
     nameEn: book.name_en,
     available: book.hadith_count ?? 0,
+    coverageNote: book.coverage_note?.trim() || undefined,
   };
 }
 
@@ -367,7 +368,7 @@ async function getUmmahHadithByNumber(
 
 export async function getHadithBooks(locale: Locale = "ar"): Promise<HadithBook[]> {
   const dbBooks = await readSupabase<DbHadithBook[]>(
-    "/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count&order=slug.asc",
+    "/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count,coverage_note&order=slug.asc",
   );
   if (dbBooks?.length) return dbBooks.map((book) => mapDbHadithBook(book, locale));
 

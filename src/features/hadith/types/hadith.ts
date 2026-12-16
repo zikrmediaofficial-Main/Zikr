@@ -7,6 +7,8 @@ export interface HadithBook {
   nameAr?: string;
   nameEn?: string;
   available: number;
+  /** Set when the open source holds only part of the collection. */
+  coverageNote?: string;
 }
 
 export interface Hadith {

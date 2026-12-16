@@ -128,7 +128,7 @@ export const messages = {
   "hadith.page.hadith-collections": { ar: "كتب الحديث", en: "Hadith collections" },
   "hadith.page.collections-listed-in-the-index": { ar: "كتب مدرجة في الفهرس", en: "collections listed in the index" },
   "hadith.page.the-index-is-currently-unavailable": { ar: "الفهرس غير متاح حاليًا", en: "The index is currently unavailable" },
-  "hadith.page.the-collection-count-recorded-in-the-catal": { ar: "العدد المسجل للكتاب في مصدر الفهرس.", en: "The collection count recorded in the catalog source." },
+  "hadith.page.this-collection-is-only-partly-available": { ar: "هذا الكتاب يعرض جزءاً من الأحاديث المتاحة في مصدرنا المفتوح، ولم تكتمل المجموعة بعد.", en: "This collection is only partly available in our open source; the set is not complete yet." },
   "hadith.page.browse-hadith": { ar: "تصفح الأحاديث", en: "Browse Hadith" },
   "hadith.page.unable-to-load-the-collection-index-please": { ar: "تعذر تحميل فهرس الكتب الآن. حاول فتح الصفحة مرة أخرى.", en: "Unable to load the collection index. Please try again." },
   "hadith.page.search-the-content": { ar: "ابحث في المحتوى", en: "Search the content" },
