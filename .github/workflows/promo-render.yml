@@ -1,0 +1,145 @@
+name: promo-render
+
+# Dispatch only. Renders one promo from tools/promo-renderer, verifies its scene
+# cuts, and puts the result on Cloudinary through the same script the library
+# upload uses - then commits the manifest that upload returned.
+#
+# The films are build outputs. They go to Cloudinary and into a run artifact, not
+# into the tree: public/promos keeps the covers, and the manifest carries the
+# delivery URLs. That is why this workflow commits the manifest and nothing else.
+#
+# One slug per run, because the upload script's --only takes one and a batch that
+# half-succeeds is the failure this pair of workflows exists to prevent.
+
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: One slug from src/features/promos/data/promo-library.json (overview, mushaf, kids, tafsir, adhkar, hadith, videos, articles, app, ramadan)
+        required: true
+        type: string
+      upload:
+        description: Upload to Cloudinary and commit the manifest
+        required: true
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promo-render-${{ inputs.slug }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Render, verify the cuts, upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout the dispatched branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install ffmpeg, the fonts, and Pillow
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-dejavu-core
+          # The ten films were rendered with Pillow 12.3.0. Pinning it keeps a
+          # re-render comparable to the reference instead of merely similar.
+          python3 -m pip install --upgrade "pillow==12.3.0"
+
+      - name: Every font the renderer names must exist before it renders
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          for f in \
+            /usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf \
+            /usr/share/fonts/truetype/noto/NotoSansArabic-Medium.ttf \
+            /usr/share/fonts/truetype/noto/NotoSansArabic-SemiBold.ttf \
+            /usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf \
+            /usr/share/fonts/truetype/noto/NotoKufiArabic-Medium.ttf \
+            /usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf \
+            /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf \
+            /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
+            public/fonts/AmiriQuran-Regular.ttf \
+            public/fonts/Amiri-Regular.ttf ; do
+            if [ ! -f "$f" ]; then
+              echo "::error::missing font: $f"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::a font the renderer names is not installed. Check what fonts-noto-core carries on this image before vendoring anything."
+            exit 1
+          fi
+          echo "all ten font files present"
+
+      - name: Render into a temp directory, then read the cuts back
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/promos"
+          mkdir -p "$out"
+          PROMO_OUT_DIR="$out" python3 tools/promo-renderer/cut.py "${{ inputs.slug }}"
+          python3 tools/promo-renderer/check_cuts.py "$out" | tee "$RUNNER_TEMP/cuts.txt"
+          {
+            echo "### scene cuts, ${{ inputs.slug }}"
+            echo ""
+            echo '```'
+            cat "$RUNNER_TEMP/cuts.txt"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          if grep -q CROSSFADE "$RUNNER_TEMP/cuts.txt"; then
+            echo "::error::a cut reads as a crossfade rather than a dip to the scene's own ground"
+            exit 1
+          fi
+          ls -l "$out"
+
+      - name: Keep the rendered files even if the upload fails
+        uses: actions/upload-artifact@v5
+        with:
+          name: promo-${{ inputs.slug }}
+          path: ${{ runner.temp }}/promos/*.mp4
+          retention-days: 7
+
+      - name: Upload to Cloudinary and write the manifest
+        if: inputs.upload == 'true'
+        shell: bash
+        env:
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+        run: |
+          set -euo pipefail
+          node scripts/upload-promo-library.mjs --source-dir "$RUNNER_TEMP/promos" --only "${{ inputs.slug }}"
+          if git diff --quiet -- src/features/promos/data/promo-library.json; then
+            echo "::error::the upload reported success but the manifest did not change. Either this slug was already uploaded or the write did not happen; both need a person to look."
+            exit 1
+          fi
+          git config user.name "zikr-promo-render"
+          git config user.email "promo-render@zikrmediaofficial.dpdns.org"
+          git add src/features/promos/data/promo-library.json
+          git commit -m "chore(promos): ${{ inputs.slug }} re-rendered and uploaded"
+          git push origin "HEAD:${{ github.ref_name }}"
+          sha=$(git rev-parse HEAD)
+          {
+            echo "### manifest committed"
+            echo ""
+            echo "- commit: \`$sha\`"
+            echo "- branch: \`${{ github.ref_name }}\`"
+            echo "- run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          echo "manifest committed as $sha on ${{ github.ref_name }}"
