@@ -14,7 +14,7 @@ ZIKR has one authoritative execution owner per production workload. Quran audio 
 | Quran audio playback | External HTTPS audio URLs via `quran_audio.audio_url` | On demand | No Supabase Storage dependency; no bulk MP3 import job is permitted. |
 | Repository verification | GitHub Actions `ZIKR Quality Gate` | Pull requests and `main` | `pnpm verify:pr` on PRs; full `pnpm verify` (including mobile, SEO, lint, types, and production build) on `main`. |
 | Production smoke | GitHub Actions `ZIKR Production Release` | Manual post-deploy verification | Public HTTP checks for home, robots, and sitemap. |
-| Public offline-content snapshot | GitHub Actions `refresh-offline-content.yml` | Daily + manual dispatch | One validated public-data export per day; ordinary Vercel builds use the committed snapshot and do not bulk-read Supabase. |
+| Public offline-content snapshot | GitHub Actions `refresh-offline-content.yml` | Manual dispatch only during migration reconciliation | Export only after production migration coverage is confirmed. Ordinary web builds use the committed snapshot. |
 | Security audit | CircleCI `security-audit` | Manual pipeline parameter | No production publishing credentials required. |
 
 ## Scheduler ownership

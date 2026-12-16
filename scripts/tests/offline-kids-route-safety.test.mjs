@@ -217,8 +217,8 @@ const hydrateBody = offlinePackSource.slice(hydrateStart);
 assert.match(hydrateBody, /isOfflineRouteInventoryComplete\(routeInventory, completion\.cachedRoutes\)/,
   "hydration must refresh when its cached route inventory contains stale extra routes");
 
-const offlineWorkflow = readFileSync(".github/workflows/refresh-offline-content.yml", "utf8");
-assert.ok(offlineWorkflow.includes('"scripts/lib/offline-kids-route-safety.mjs"'),
-  "changes to Kids route revocation policy must trigger a fresh offline snapshot workflow");
+assert.match(readFileSync("scripts/export-offline-content.mjs", "utf8"),
+  /from '\.\/lib\/offline-kids-route-safety\.mjs'/,
+  "the manually refreshed offline snapshot must use the Kids route revocation policy");
 
 console.log("Offline Kids route revocation contracts passed.");

@@ -13,13 +13,16 @@ const cronWorkflows = [
   "publish-site-content.yml",
   "expand-held-articles.yml",
   "english-content-sync.yml",
-  "refresh-offline-content.yml",
   "storage-retention.yml",
   "sync-social-insights.yml",
   "supabase-production-health.yml",
   "audit-video-media.yml",
 ];
 const watched = new Set(WATCHDOG_TARGETS.map((target) => target.workflow));
+const offlineWorkflow = readFileSync(".github/workflows/refresh-offline-content.yml", "utf8");
+const offlineTriggers = offlineWorkflow.match(/^on:\n([\s\S]*?)(?=^\S)/m)?.[1]?.trim();
+assert.equal(offlineTriggers, "workflow_dispatch:", "the snapshot must remain manual until production migration lineage is verified");
+assert.ok(!watched.has("refresh-offline-content.yml"), "the watchdog must not dispatch a deliberately manual offline snapshot");
 const publisherTarget = WATCHDOG_TARGETS.find((target) => target.workflow === "publish-social.yml");
 // The window was eight minutes while this watchdog also ran every five. Measured on 2026-12-13,
 // that pair started the publisher 958 times in eighty hours and cost 1,212 minutes: a five-minute
