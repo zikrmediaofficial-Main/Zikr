@@ -1,0 +1,8 @@
+# Dependabot version updates are switched off.
+#
+# Switched off on 2026-12-16: version-update pull requests were arriving faster than
+# they could be reviewed, and each one had to be re-run against a moving main. Security
+# alerts stay on, so a vulnerable dependency still appears in the Security tab and in
+# Dependabot alerts; this file only stops the scheduled version bumps.
+version: 2
+updates: []
