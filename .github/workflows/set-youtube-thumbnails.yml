@@ -7,12 +7,17 @@ on:
   workflow_dispatch:
     inputs:
       video_id:
-        description: "One YouTube video id. Empty means every published row that has a cover."
+        description: "YouTube video IDs, separated by spaces or commas. Blank selects nothing."
         required: false
         default: ""
         type: string
       cover_url:
-        description: "Cover for that one video. Empty means take the cover from the queue row."
+        description: "Optional HTTPS cover for one named video. Blank uses the named videos’ catalog covers."
+        required: false
+        default: ""
+        type: string
+      bulk_confirm:
+        description: "Type ALL to update every eligible generated cover, up to 500 catalog rows. Leave video IDs and cover URL blank."
         required: false
         default: ""
         type: string
@@ -26,6 +31,7 @@ concurrency:
 
 jobs:
   covers:
+    if: github.ref == 'refs/heads/main' && (inputs.video_id != '' || inputs.cover_url != '' || inputs.bulk_confirm != '')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
@@ -48,10 +54,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-        run: |
-          set -euo pipefail
-          if [ -n "${{ inputs.video_id }}" ]; then
-            npx tsx scripts/jobs/set-youtube-thumbnails.ts --video-id "${{ inputs.video_id }}" --cover "${{ inputs.cover_url }}"
-          else
-            npx tsx scripts/jobs/set-youtube-thumbnails.ts --missing
-          fi
+          THUMBNAIL_VIDEO_IDS: ${{ inputs.video_id }}
+          THUMBNAIL_COVER_URL: ${{ inputs.cover_url }}
+          THUMBNAIL_BULK_CONFIRM: ${{ inputs.bulk_confirm }}
+        run: pnpm exec tsx scripts/jobs/set-youtube-thumbnails.ts
