@@ -26,6 +26,8 @@ export type CampaignFilm = {
   status: string;
   videoUrl: string | null;
   silentUrl: string | null;
+  /** The generation request that owns the file, once the upload step has written it. */
+  requestId: string | null;
 };
 
 export type GeneratedScene = {
@@ -63,6 +65,7 @@ type ManifestItem = {
   section: string;
   duration_seconds: number;
   status: string;
+  request_id?: string | null;
   cloudinary?: {
     video?: { secure_url?: string } | null;
     silent?: { secure_url?: string } | null;
@@ -79,6 +82,7 @@ function campaignsFromManifest(): Section<CampaignFilm[]> {
     status: item.status,
     videoUrl: item.cloudinary?.video?.secure_url ?? null,
     silentUrl: item.cloudinary?.silent?.secure_url ?? null,
+    requestId: typeof item.request_id === "string" && item.request_id ? item.request_id : null,
   }));
   if (!films.length) return { state: "empty", noteAr: "المانيفست لا يحمل أي فيلم." };
   return { state: "ok", value: films };

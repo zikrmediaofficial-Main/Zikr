@@ -24,11 +24,22 @@ export const metadata: Metadata = { title: "مكتبة الفيديو | الأد
  * a json column. This page is the map. It reads; it does not yet publish from here.
  */
 
-const STATUS_LABEL: Record<string, string> = {
-  ready: "جاهز",
-  "pending-upload": "بانتظار الرفع",
-  "upload-failed": "فشل الرفع",
-};
+/**
+ * What state a campaign film is actually in.
+ *
+ * «مش مرفوع» and «مرفوع بس السجل مش مكتوب» are different failures with different fixes, and one label
+ * for both is how a page comes to look broken on the day the files are demonstrably on Cloudinary.
+ * The state is read from what exists - the delivery URL and the request row - not from a status word.
+ */
+function campaignState(film: { status: string; videoUrl: string | null; requestId: string | null }): {
+  label: string;
+  tone: string;
+} {
+  if (film.videoUrl && film.requestId) return { label: "جاهز للنشر", tone: "border-emerald-400/30 text-emerald-200" };
+  if (film.videoUrl) return { label: "الملف مرفوع — سجل الطلب غير مكتوب", tone: "border-amber-300/30 text-amber-200" };
+  if (film.status === "upload-failed") return { label: "فشل الرفع", tone: "border-red-400/30 text-red-200" };
+  return { label: "لم يُرفع بعد", tone: "border-brand-gold/25 text-brand-cream/60" };
+}
 
 function Unavailable({ section }: { section: Extract<Section<unknown>, { state: "empty" | "unreadable" }> }) {
   const empty = section.state === "empty";
@@ -75,7 +86,9 @@ export default async function VideoLibraryPage() {
 
   const campaignCount = library.campaigns.state === "ok" ? library.campaigns.value.length : 0;
   const readyCampaigns =
-    library.campaigns.state === "ok" ? library.campaigns.value.filter((film) => film.status === "ready").length : 0;
+    library.campaigns.state === "ok"
+      ? library.campaigns.value.filter((film) => film.videoUrl && film.requestId).length
+      : 0;
   const sceneCount = library.scenes.state === "ok" ? library.scenes.value.length : 0;
   const programmeTotal =
     library.programmes.state === "ok"
@@ -114,16 +127,8 @@ export default async function VideoLibraryPage() {
               <article key={film.slug} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="font-bold text-brand-cream">{film.titleAr}</h3>
-                  <span
-                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${
-                      film.status === "ready"
-                        ? "border-emerald-400/30 text-emerald-200"
-                        : film.status === "upload-failed"
-                          ? "border-red-400/30 text-red-200"
-                          : "border-amber-300/30 text-amber-200"
-                    }`}
-                  >
-                    {STATUS_LABEL[film.status] ?? film.status}
+                  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${campaignState(film).tone}`}>
+                    {campaignState(film).label}
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] text-ink-faint" dir="ltr">
