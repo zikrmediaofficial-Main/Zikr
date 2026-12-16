@@ -13,6 +13,12 @@ name: postdeploy-load-check
 # requests. The pauses stay. Inside the deploy job they held that job's concurrency group, so
 # every commit behind it waited and the site fell a batch behind main on every merge.
 #
+# Two failures on 2026-12-16 shaped the record step, and both are decisions in
+# scripts/postdeploy-record-versions.mjs rather than shell here: the versions were written to the
+# output file as pretty-printed JSON, which GitHub rejects, and a run whose deploy job never ran
+# failed the check for having nothing to judge, which then blocked the next deploy. A refused
+# deploy must not manufacture the failure that refuses the next one.
+#
 # The race this is built around: a check for deploy A can finish after deploy B has gone live. An
 # unpinned rollback then rolls back B - a deploy nobody judged - and can split the public and admin
 # Workers. So the check pins its target from the triggering run's `deploy-versions` artifact, reads
@@ -35,7 +41,9 @@ jobs:
   load-check:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     outputs:
-      pin_state: ${{ steps.pin.outputs.state }}
+      # A run that deployed nothing reports not-deployed, so the rollback job cannot mistake an
+      # absent pin for a pinned target, and nothing downstream reads this as a judgement.
+      pin_state: ${{ steps.record.outputs.state == 'not-deployed' && 'not-deployed' || steps.pin.outputs.state }}
       expected: ${{ steps.record.outputs.expected }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -60,16 +68,21 @@ jobs:
           run_id="${{ github.event.workflow_run.id }}"
           artifact=$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts" \
                        --jq '.artifacts[] | select(.name=="deploy-versions") | .archive_download_url' 2>/dev/null | head -1)
-          if [ -z "$artifact" ]; then
-            echo "::error::Deploy run ${run_id} recorded no deploy-versions artifact, so this check has no target to judge."
-            exit 1
+          if [ -n "$artifact" ]; then
+            curl -sSL -H "Authorization: Bearer $GH_TOKEN" "$artifact" -o /tmp/pin/deploy-versions.zip
+            unzip -o -q /tmp/pin/deploy-versions.zip -d /tmp/pin
+            cat /tmp/pin/deploy-versions.json
           fi
-          curl -sSL -H "Authorization: Bearer $GH_TOKEN" "$artifact" -o /tmp/pin/deploy-versions.zip
-          unzip -o -q /tmp/pin/deploy-versions.zip -d /tmp/pin
-          cat /tmp/pin/deploy-versions.json
-          echo "expected=$(cat /tmp/pin/deploy-versions.json)" >> "$GITHUB_OUTPUT"
+          # Whether an absent artifact is a defect depends on whether the run deployed anything, so
+          # the decision lives in a script a test can exercise rather than in this shell.
+          gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" > /tmp/pin/jobs.json
+          node scripts/postdeploy-record-versions.mjs \
+            --versions /tmp/pin/deploy-versions.json \
+            --jobs /tmp/pin/jobs.json \
+            --github-output "$GITHUB_OUTPUT"
 
       - name: Read what the site serves now
+        if: steps.record.outputs.state == 'pinned'
         run: |
           set -euo pipefail
           commit=$(curl -sS -H "x-zikr-ci-smoke: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}" \
@@ -85,6 +98,7 @@ jobs:
 
       - name: Decide whether this check may judge anything
         id: pin
+        if: steps.record.outputs.state == 'pinned'
         run: |
           node scripts/postdeploy-pin.mjs --expected /tmp/pin/deploy-versions.json --live /tmp/pin/live.json \
             --github-output "$GITHUB_OUTPUT"
