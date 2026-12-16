@@ -3054,11 +3054,9 @@ const assPath = temp + "/captions.ass";
     const ttsRate = audioPolicy.ttsRate;
     const ttsPitch = audioPolicy.ttsPitch;
 
+    // LTX is gone: its licence was never read, so a row hint naming it cannot select a provider.
     const preferredProvider =
-      request.content.aiProviderHint === "hf_ltx_fast" ||
-      request.content.aiProviderHint === "hf_wan"
-        ? (request.content.aiProviderHint as "hf_ltx_fast" | "hf_wan")
-        : undefined;
+      request.content.aiProviderHint === "hf_wan" ? ("hf_wan" as const) : undefined;
     const clipLibraryEnabled = engineConfig().clipLibraryEnabled;
     const preferredClipId =
       typeof request.content?.preferredClipId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(request.content.preferredClipId)

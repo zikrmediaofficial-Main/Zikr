@@ -11,12 +11,11 @@ export const WORKER_VIDEO_FLAGS = {
   // day. A provider that reserves quota and returns nothing is the waste the
   // owner ruled out; the clip library and the FFmpeg renderer carry production.
   aiEnabled: false,
-  hfLtxFastEnabled: false,
   hfWanEnabled: false,
   clipLibraryEnabled: true,
   freeVideoProviderEnabled: false,
   comfyUiEnabled: false,
   dryRun: false,
   dailyLimit: 24,
-  order: ["hf_ltx_fast", "hf_wan", "clip_library", "template"],
+  order: ["hf_wan", "clip_library", "template"],
 } as const;

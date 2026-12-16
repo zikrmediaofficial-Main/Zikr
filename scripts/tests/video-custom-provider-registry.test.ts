@@ -32,7 +32,7 @@ assert.equal(parseCustomVideoSpaces(JSON.stringify(Array.from({ length: 8 }, (_,
 
 const config = getVideoEngineConfig({ ...process.env,
   VIDEO_FREE_ONLY: "true",
-  VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template",
+  VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template",
   CLIP_LIBRARY_ENABLED: "true",
   HF_VIDEO_CUSTOM_SPACES: JSON.stringify([{ space: "example/wan-free", variant: "wan2_2_fast_extended", enabled: true }]),
 });
@@ -53,14 +53,13 @@ const scheduledFreeProviderConfig = getVideoEngineConfig({
   VIDEO_FREE_ONLY: "true",
   VIDEO_AI_ENABLED: "true",
   HF_WAN_VIDEO_ENABLED: "true",
-  HF_LTX_FAST_VIDEO_ENABLED: "true",
   VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template",
   CLIP_LIBRARY_ENABLED: "true", 
 });
 assert.equal(scheduledFreeProviderConfig.freeOnly, true);
-assert.equal(scheduledFreeProviderConfig.hfLtxFastEnabled, true);
 assert.equal(scheduledFreeProviderConfig.hfWanEnabled, true);
-assert.ok(scheduledFreeProviderConfig.order.includes("hf_ltx_fast"));
+// LTX was removed on 2026-12-16: an unread licence is not a provider.
+assert.equal((scheduledFreeProviderConfig.order as readonly string[]).includes("hf_ltx_fast"), false);
 assert.ok(scheduledFreeProviderConfig.order.includes("hf_wan"));
 assert.ok(scheduledFreeProviderConfig.order.includes("clip_library"));
 assert.ok(scheduledFreeProviderConfig.order.includes("template"));

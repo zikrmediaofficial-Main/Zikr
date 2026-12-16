@@ -95,10 +95,10 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
           <p>توليد AI: <b className={WORKER_VIDEO_FLAGS.aiEnabled ? "text-emerald-300" : "text-amber-200"}>{WORKER_VIDEO_FLAGS.aiEnabled ? "مفعّل" : "متوقف"}</b></p>
           <p>المجاني فقط: <b className="text-brand-cream">{WORKER_VIDEO_FLAGS.freeVideoProviderEnabled ? "يوجد مزود خارجي" : "مفروض"}</b></p>
         </div>
-        {/* The worker's own order still names the two retired providers; the panel
+        {/* The worker's own order still names hf_wan, which the router cannot reach; the panel
             shows what the router will actually try, so the line and the cards agree. */}
         <p className="mt-2 text-xs text-brand-cream/45">
-          الترتيب: {WORKER_VIDEO_FLAGS.order.filter((name) => name !== "hf_ltx_fast" && name !== "hf_wan").join(" ← ")} · الحد اليومي {WORKER_VIDEO_FLAGS.dailyLimit}
+          الترتيب: {WORKER_VIDEO_FLAGS.order.filter((name) => name !== "hf_wan").join(" ← ")} · الحد اليومي {WORKER_VIDEO_FLAGS.dailyLimit}
         </p>
       </section>
 

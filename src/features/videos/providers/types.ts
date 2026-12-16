@@ -4,7 +4,6 @@ export type VideoProviderName =
   | "free_api"
   | "clip_library"
   | "hf_wan"
-  | "hf_ltx_fast"
   | "hf_custom_1"
   | "hf_custom_2"
   | "hf_custom_3"
@@ -78,7 +77,6 @@ export type VideoEngineConfig = {
   freeApiEnabled: boolean;
   clipLibraryEnabled: boolean;
   hfWanEnabled: boolean;
-  hfLtxFastEnabled: boolean;
   customSpaces: Array<{ name: Extract<VideoProviderName, `hf_custom_${number}`>; space: string; variant: HuggingFaceVideoVariant }>;
   dailyLimit: number;
   maxRetries: number;
@@ -91,7 +89,6 @@ export type VideoEngineConfig = {
 };
 
 const PROVIDERS: VideoProviderName[] = [
-  "hf_ltx_fast",
   "hf_wan",
   "comfyui",
   "free_api",
@@ -139,10 +136,10 @@ export function isVideoAiPlanningEnabled(env = process.env): boolean {
 export function getVideoEngineConfig(env = process.env): VideoEngineConfig {
   const customSpaces = parseCustomVideoSpaces(env.HF_VIDEO_CUSTOM_SPACES);
   const availableProviders = new Set<VideoProviderName>([
-    "hf_ltx_fast", "hf_wan", "comfyui", "free_api", "clip_library", "template",
+    "hf_wan", "comfyui", "free_api", "clip_library", "template",
     ...customSpaces.map((entry) => entry.name),
   ]);
-  const order = (env.VIDEO_PROVIDER_ORDER ?? "hf_ltx_fast,hf_wan,comfyui,free_api")
+  const order = (env.VIDEO_PROVIDER_ORDER ?? "hf_wan,comfyui,free_api")
     .split(",")
     .map((value) => value.trim() as VideoProviderName)
     .filter(
@@ -151,7 +148,7 @@ export function getVideoEngineConfig(env = process.env): VideoEngineConfig {
     );
 
   const customProviderNames = customSpaces.map((entry) => entry.name);
-  const configuredOrder = (order.length ? order : ["hf_ltx_fast", "hf_wan", "comfyui", "free_api"] as VideoProviderName[])
+  const configuredOrder = (order.length ? order : ["hf_wan", "comfyui", "free_api"] as VideoProviderName[])
     .filter((name) => !customProviderNames.includes(name as typeof customProviderNames[number]));
   const fallbackIndex = configuredOrder.findIndex((name) => name === "clip_library" || name === "template");
   const insertionIndex = fallbackIndex < 0 ? configuredOrder.length : fallbackIndex;
@@ -166,7 +163,6 @@ export function getVideoEngineConfig(env = process.env): VideoEngineConfig {
     freeApiEnabled: bool(env.FREE_VIDEO_PROVIDER_ENABLED, false),
     clipLibraryEnabled: bool(env.CLIP_LIBRARY_ENABLED, false),
     hfWanEnabled: bool(env.HF_WAN_VIDEO_ENABLED, false),
-    hfLtxFastEnabled: bool(env.HF_LTX_FAST_VIDEO_ENABLED, false),
     customSpaces,
     dailyLimit: Math.max(1, Number(env.VIDEO_DAILY_LIMIT ?? 10) || 10),
     maxRetries: Math.min(8, Math.max(1, Number(env.VIDEO_MAX_RETRIES ?? 3) || 3)),
