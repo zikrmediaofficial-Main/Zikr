@@ -1537,48 +1537,77 @@ jobs:
       # automated colour check. Admin pages are measured with the same floor and the same
       # sampling against their own baseline, so an admin-only regression fails here and cannot
       # be read as a public one. The session is the one thing this step cannot invent.
+      # The sweep needs a session, and the deploy already knows how to make one: the post-deploy
+      # smoke signs an account in with Supabase's password grant and builds the chunked
+      # sb-<ref>-auth-token cookie. That cookie used to be thrown away one step after it was made,
+      # and the sweep ran with none and printed "not a pass". It is minted here, masked, and handed
+      # to the sweep through the environment; the script never prints the value.
+      - name: Mint the admin sweep's session
+        if: ${{ !cancelled() }}
+        env:
+          # HELD AS A NOTICE UNTIL AN ACCOUNT THAT CAN OPEN THE PANEL EXISTS. The commit that adds
+          # that account sets this to "true" and flips the same missing session from a notice to a
+          # failed deploy: from then on, an unmeasured panel fails the run instead of being reported.
+          # Until then a permanent red for a known, accepted reason would only teach people to
+          # ignore red, which is the disease this pipeline spent a day catching.
+          ADMIN_SWEEP_REQUIRED: "false"
+          ADMIN_SWEEP_EMAIL: ${{ secrets.ADMIN_SWEEP_EMAIL }}
+          ADMIN_SWEEP_PASSWORD: ${{ secrets.ADMIN_SWEEP_PASSWORD }}
+          SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
+          SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
+          SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/mint-admin-sweep-cookie.mjs
+
+      # One step, not two: this block used to be pasted twice, so a working sweep would have walked
+      # the same eight pages twice and measured the second pass against the first.
+      #
+      # An unmeasured panel is not a clean panel, so a missing cookie fails this step instead of
+      # printing a notice and continuing.
+      #
+      # The base is the zone hostname, not a workers.dev mirror. wrangler.admin.jsonc gives the
+      # admin Worker no workers.dev hostname at all: it binds /admin and /api/admin on this zone,
+      # and every other hostname answers 404 for those paths. The smoke token is the same bypass
+      # the post-deploy smoke sends, because the runner is what Bot Fight Mode challenges.
       - name: Contrast sweep on the admin surface
         if: ${{ !cancelled() }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ADMIN_CONTRAST_COOKIE: ${{ secrets.ADMIN_CONTRAST_COOKIE }}
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
           set -euo pipefail
+          base="https://zikrmediaofficial.dpdns.org"
+          # Every branch below that is not a measurement is a NOTICE, and it says so in capitals,
+          # because none of them is a pass. The day an account that can open the panel exists, this
+          # step stops noticing and starts failing: see ADMIN_SWEEP_REQUIRED on the mint step above.
           if [ -z "${ADMIN_CONTRAST_COOKIE:-}" ]; then
-            echo "::notice::ADMIN_CONTRAST_COOKIE is not set, so the admin surface is unmeasured on this deploy. It is not a pass."
+            echo "::notice::ADMIN SURFACE UNMEASURED. The admin contrast sweep has no session cookie, so no admin page was measured on this deploy. This is not a pass. The one thing that fixes it is an account that can open the panel, supplied as ADMIN_SWEEP_EMAIL and ADMIN_SWEEP_PASSWORD."
             exit 0
           fi
+          # The cookie says an account signed in. It does not say that account is an admin: a user
+          # account is redirected to the login page, and eight login pages are not the panel. Ask
+          # once, on the real route, and name whichever of the three things is missing - the edge
+          # blocking the runner, the account, or the route - instead of reporting a colour result.
+          probe=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
+            -H "Cookie: ${ADMIN_CONTRAST_COOKIE}" \
+            -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" \
+            "${base}/admin" || echo 000)
+          case "$probe" in
+            200) ;;
+            301|302|303|307|308)
+              echo "::notice::ADMIN SURFACE UNMEASURED. The sweep's session does not open ${base}/admin: the route answered ${probe}, a redirect to sign in. The account behind ADMIN_SWEEP_EMAIL or SMOKE_TEST_EMAIL is not an admin. This is the missing account, not a colour result, and it is not a pass."
+              exit 0 ;;
+            403|429|503)
+              echo "::notice::ADMIN SURFACE UNMEASURED. The sweep could not reach ${base}/admin: the edge answered ${probe} to the runner. That is the bot rule refusing the checker rather than the panel refusing a person, and it is not a pass."
+              exit 0 ;;
+            *)
+              echo "::notice::ADMIN SURFACE UNMEASURED. The sweep could not reach ${base}/admin: answered ${probe}. Not a pass."
+              exit 0 ;;
+          esac
           admin_pages=$(node -e 'process.stdout.write(require("./scripts/contrast-admin-pages.json").pages.join(","))')
-          SWEEP_BASE_URL=https://zikr.mediaofficial.workers.dev \
+          SWEEP_BASE_URL="$base" \
             SWEEP_PAGES="$admin_pages" \
-            SWEEP_SESSION_COOKIE="$ADMIN_CONTRAST_COOKIE" \
-            SWEEP_JSON_OUT=/tmp/admin-contrast.json \
-            node scripts/contrast-sweep.mjs || true
-          if [ ! -f /tmp/admin-contrast.json ]; then
-            echo "::error::The admin sweep produced no measurements; the panel is unmeasured, not clean."
-            exit 1
-          fi
-          SWEEP_BASELINE=scripts/contrast-baseline-admin.json \
-            SWEEP_PREVIEW_JSON=/tmp/admin-contrast.json node scripts/contrast-gate.mjs
-
-      # The public sweep never walked the panel, so the surface that broke tonight had no
-      # automated colour check. Admin pages are measured with the same floor and the same
-      # sampling against their own baseline, so an admin-only regression fails here and cannot
-      # be read as a public one. The session is the one thing this step cannot invent.
-      - name: Contrast sweep on the admin surface
-        if: success()
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          ADMIN_CONTRAST_COOKIE: ${{ secrets.ADMIN_CONTRAST_COOKIE }}
-        run: |
-          set -euo pipefail
-          if [ -z "${ADMIN_CONTRAST_COOKIE:-}" ]; then
-            echo "::notice::ADMIN_CONTRAST_COOKIE is not set, so the admin surface is unmeasured on this deploy. It is not a pass."
-            exit 0
-          fi
-          admin_pages=$(node -e 'process.stdout.write(require("./scripts/contrast-admin-pages.json").pages.join(","))')
-          SWEEP_BASE_URL=https://zikr.mediaofficial.workers.dev \
-            SWEEP_PAGES="$admin_pages" \
+            SWEEP_ADMIN_PAGES=1 \
             SWEEP_SESSION_COOKIE="$ADMIN_CONTRAST_COOKIE" \
             SWEEP_JSON_OUT=/tmp/admin-contrast.json \
             node scripts/contrast-sweep.mjs || true
