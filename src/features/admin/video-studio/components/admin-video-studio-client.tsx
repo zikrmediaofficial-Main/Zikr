@@ -355,7 +355,10 @@ export default function AdminVideoStudioClient({
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/admin/video-clips", { cache: "no-store" })
+    // Ask for the approved shelf, ordered the way the worker chooses, instead of filtering the
+    // newest hundred rows in the browser: the filter used to run on a window the generated scenes
+    // filled, so approved clips fell out of the answer without anything saying so.
+    fetch("/api/admin/video-clips?status=approved&order=least-used", { cache: "no-store" })
       .then(res => (res.ok ? res.json() : { clips: [] }))
       .then(data => {
         if (alive && Array.isArray(data.clips))
