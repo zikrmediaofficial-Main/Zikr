@@ -227,12 +227,27 @@ assert.ok(
 // requests with 200 in the same twenty minutes and 18 of the 20 429s came from the runner
 // itself. It printed p95 == slowest at 25,119ms on both commits, which is the probe's own
 // ceiling and not a latency. A check that fails every deploy cannot report a real failure.
+// The verdicts moved into a classifier module so every check that asks the site can share them.
+// The contract follows the fact rather than the file it used to live in: the load check must still
+// get its answer from a shared classifier, and that classifier must still give the zone's own rate
+// limiter a class of its own. Naming the file here would fail on a rename and pass on a check that
+// stopped classifying at all.
+const loadCheckClassifier = /import\s*\{[^}]+\}\s*from\s*"\.\/lib\/([\w-]+)\.mjs"/.exec(loadCheck);
 assert.ok(
-  loadCheck.includes("RATE_LIMIT_MARKERS"),
-  "the load check must name our own rate limiter's answer as a throttle, not as the edge answering",
+  loadCheckClassifier,
+  "the load check must take its verdicts from a shared classifier module, not decide them inline",
+);
+const classifierSource = readFileSync(`scripts/lib/${loadCheckClassifier[1]}.mjs`, "utf8");
+assert.ok(
+  loadCheck.includes("classify("),
+  "the load check must classify what came back before it calls anything a failure",
 );
 assert.ok(
-  loadCheck.includes('"throttled"'),
+  classifierSource.includes("RATE_LIMIT_MARKERS"),
+  "the classifier must name our own rate limiter's answer as a throttle, not as the edge answering",
+);
+assert.ok(
+  classifierSource.includes('"throttled"'),
   "a 429 from the zone limiter is its own class: neither the site failing nor a pass",
 );
 assert.match(
