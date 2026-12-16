@@ -171,7 +171,7 @@ export default async function AdminVideoControlCentrePage() {
                   {item.lastChangeAtAr ? (
                     <>
                       <bdi>{item.lastChangeAtAr}</bdi>
-                      {item.lastChangeReasonAr ? ` — ${item.lastChangeReasonAr}` : ""}
+                      {` — ${item.lastChangeOperationAr} — ${item.lastChangeActorAr}`}
                     </>
                   ) : (
                     "لا يوجد تغيير مسجّل"
