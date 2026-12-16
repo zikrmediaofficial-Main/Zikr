@@ -185,42 +185,58 @@ jobs:
           else
             echo "note: no scriptName key offered; this is account-wide, and zikr-admin shares the account"
           fi
-          jq -n --argjson from "$from_ms" --argjson to "$to_ms" \
-                --arg cpu "$cpu_key" --arg url "$url_key" --argjson filters "$filters" '{
-            queryId: "zikr-route-cpu",
-            timeframe: {from:$from, to:$to},
-            view: "calculations",
-            ignoreSeries: true,
-            limit: 40,
-            parameters: {
-              datasets: [],
-              filters: $filters,
-              calculations: [
-                {operator:"count", alias:"invocations"},
-                {operator:"p50", alias:"cpu_p50_ms", key:$cpu, keyType:"number"},
-                {operator:"p99", alias:"cpu_p99_ms", key:$cpu, keyType:"number"}
-              ],
-              groupBys: [{type:"string", value:$url}],
-              orderBy: {value:"invocations", order:"desc"}
-            }
-          }' > /tmp/telemetry.json
-          code=$(curl -sS -o /tmp/telemetry-out.json -w '%{http_code}' -X POST "$base/query" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
-            --data-binary @/tmp/telemetry.json)
-          echo "--- telemetry query (HTTP $code) ---"
-          head -c 6000 /tmp/telemetry-out.json; echo
-          if [ "$code" != "200" ]; then
-            echo "::error::the telemetry query answered HTTP $code; the body above says why."
+          # Which calculation operators this query schema accepts is not documented anywhere this
+          # step can read: "p50" was refused on 2026-12-16 with `invalid_union ... discriminator:
+          # operator, No matching discriminator` (run 49838879572). So the step asks in order and
+          # keeps the first operator set that answers, printing which one did. If none answers, it
+          # says CPU-by-route is not available from this endpoint instead of printing a zero.
+          try_ops() {
+            local label="$1" calcs="$2"
+            jq -n --argjson from "$from_ms" --argjson to "$to_ms" \
+                  --arg url "$url_key" --argjson filters "$filters" --argjson calcs "$calcs" '{
+              queryId: "zikr-route-cpu",
+              timeframe: {from:$from, to:$to},
+              view: "calculations",
+              ignoreSeries: true,
+              limit: 40,
+              parameters: {
+                datasets: [],
+                filters: $filters,
+                calculations: $calcs,
+                groupBys: [{type:"string", value:$url}],
+                orderBy: {value:"invocations", order:"desc"}
+              }
+            }' > /tmp/telemetry.json
+            code=$(curl -sS -o /tmp/telemetry-out.json -w '%{http_code}' -X POST "$base/query" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+              --data-binary @/tmp/telemetry.json)
+            echo "--- telemetry query with $label (HTTP $code) ---"
+            head -c 1500 /tmp/telemetry-out.json; echo
+            [ "$code" = "200" ] && ! jq -e '.success == false' /tmp/telemetry-out.json > /dev/null 2>&1
+          }
+
+          calcs_avg=$(jq -cn --arg cpu "$cpu_key" '[{operator:"count",alias:"invocations"},{operator:"avg",alias:"cpu_avg_ms",key:$cpu,keyType:"number"}]')
+          calcs_median=$(jq -cn --arg cpu "$cpu_key" '[{operator:"count",alias:"invocations"},{operator:"median",alias:"cpu_median_ms",key:$cpu,keyType:"number"}]')
+          calcs_p50=$(jq -cn --arg cpu "$cpu_key" '[{operator:"count",alias:"invocations"},{operator:"p50",alias:"cpu_p50_ms",key:$cpu,keyType:"number"},{operator:"p99",alias:"cpu_p99_ms",key:$cpu,keyType:"number"}]')
+          calcs_count=$(jq -cn '[{operator:"count",alias:"invocations"}]')
+
+          used=""
+          if try_ops "avg" "$calcs_avg"; then used="avg"; 
+          elif try_ops "median" "$calcs_median"; then used="median"
+          elif try_ops "p50 and p99" "$calcs_p50"; then used="p50"
+          elif try_ops "count only" "$calcs_count"; then used="count"
+          else
+            echo "::error::the telemetry query refused every calculation operator this step tried (avg, median, p50/p99, count). The bodies above are the evidence; this is not a no-data answer."
             exit 1
           fi
-          if jq -e '.success == false' /tmp/telemetry-out.json > /dev/null; then
-            echo "::error::the telemetry query reported success=false: $(jq -c '.errors' /tmp/telemetry-out.json)"
-            exit 1
+          echo "CPU calculation this endpoint answered with: $used"
+          if [ "$used" = "count" ]; then
+            echo "CPU by route: not available from Workers Observability either - it answered the count of invocations and refused every CPU operator tried. This step reports request counts per route and no CPU number."
           fi
           echo "--- per-route rows ---"
           jq -r '(.result.run.calculations // .result.calculations // []) as $rows
                  | if ($rows | length) == 0 then "no rows extracted - the raw body above is the evidence" else
-                   ($rows[] | "\(.groupBy // .group // .key // "?") invocations=\(.invocations // .count) cpuP50=\(.cpu_p50_ms) cpuP99=\(.cpu_p99_ms)") end' /tmp/telemetry-out.json
+                   ($rows[] | "\(.groupBy // .group // .key // "?") invocations=\(.invocations // .count) cpu_avg=\(.cpu_avg_ms // "n/a") cpu_median=\(.cpu_median_ms // "n/a") cpuP50=\(.cpu_p50_ms // "n/a") cpuP99=\(.cpu_p99_ms // "n/a")") end' /tmp/telemetry-out.json
 
       - name: Requests by status for a path prefix
         env:
