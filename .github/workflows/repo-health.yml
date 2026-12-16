@@ -29,9 +29,6 @@ jobs:
   health:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GITHUB_REPOSITORY: ${{ github.repository }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -52,4 +49,9 @@ jobs:
         run: pnpm install --frozen-lockfile --prod=false
 
       - name: Report
+        # The token is scoped to the one step that reads it: a job-level GH_TOKEN is visible
+        # to every step in the job, including the third-party setup actions above.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: pnpm exec tsx scripts/jobs/repo-health-report.ts
