@@ -12,7 +12,16 @@
     "death": "الوفاة",
     "virtues": "الفضائل والمناقب",
     "weak_reports": "روايات ضعيفة",
-    "contested": "موضع خلاف"
+    "contested": "موضع خلاف",
+    "place_time": "المكان والزمان",
+    "lineage_before": "النسب والحياة قبل",
+    "events": "الأحداث",
+    "lessons": "الدروس",
+    "sources": "المصادر",
+    "battle": "الغزوة",
+    "outcome": "النتيجة",
+    "preparation": "التحضير",
+    "turning-point": "نقطة التحول"
   },
   "en": {
     "story": "Story",
@@ -27,6 +36,15 @@
     "death": "Death",
     "virtues": "Virtues",
     "weak_reports": "Weak reports",
-    "contested": "Contested point"
+    "contested": "Contested point",
+    "place_time": "Place and time",
+    "lineage_before": "Lineage and life before",
+    "events": "Events",
+    "lessons": "Lessons",
+    "sources": "Sources",
+    "battle": "The battle",
+    "outcome": "Outcome",
+    "preparation": "Preparation",
+    "turning-point": "Turning point"
   }
 }
