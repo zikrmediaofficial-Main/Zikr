@@ -923,7 +923,11 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
         </p>
       )}
 
-      {reviewEligibleVisible.length > 0 && (
+      {/* The review section used to disappear entirely when no visible row was eligible, which
+          leaves a person looking at a page that offers no review and no reason - and pressing a
+          control named «المراجعة» then produces nothing at all. It is always drawn now, and when
+          there is nothing to review it says so in one line instead of rendering blank. */}
+      {(
         <Card className="space-y-4 border-sky-400/20 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -968,6 +972,11 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
               </label>
             ))}
           </div>
+          {reviewEligibleVisible.length === 0 && (
+            <p role="status" className="rounded-xl border border-brand-gold/10 bg-black/15 p-3 text-xs leading-6 text-brand-cream/60">
+              لا يوجد في هذه الصفحة فيديو مكتمل ينتظر مراجعة بشرية. الفيديو المعتمد يظهر في سجل المكتبة، وفيديو الأطفال يُعتمد آليًا بعد فحوصه.
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-brand-cream/45">المحدد للمراجعة: {selectedReviewVisibleCount}</span>
             <Button
