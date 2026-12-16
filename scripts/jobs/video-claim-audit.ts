@@ -8,9 +8,30 @@ export type ClaimObservation = {
   outcome: "lease_returned" | "no_lease_returned" | "request_error";
 };
 export type ObserveClaim = (observation: ClaimObservation) => void;
+/**
+ * How the run ended.
+ *
+ * "threw" used to mean two different things: a run that died mid-flight, and a run that finished
+ * every claimed row and then failed on purpose because those rows failed. Both were stored as
+ * "threw", so a reader of video_automation_runs saw seven claims and the word "threw" and had no
+ * way to tell abandoned work from work that was recorded row by row. That ambiguity is why the
+ * 2026-12-16 runs looked like they had left seven rows behind.
+ */
+export type VideoClaimRunOutcome = "returned" | "failed_after_finishing" | "threw";
+
+/** Raised when every row finished and the run still fails on purpose. */
+export class RunFailedAfterFinishingError extends Error {
+  readonly failures: number;
+  constructor(failures: number, message: string) {
+    super(message);
+    this.name = "RunFailedAfterFinishingError";
+    this.failures = failures;
+  }
+}
+
 export type VideoClaimAudit = {
   runId: string;
-  runOutcome: "returned" | "threw";
+  runOutcome: VideoClaimRunOutcome;
   attempts: number;
   retries: number;
   claims: ClaimObservation[];
@@ -79,6 +100,11 @@ export async function runWithVideoClaimAudit<T>(runId: string, work: (observe: O
     });
     runOutcome = "returned";
     return result;
+  } catch (error) {
+    // A run that finished every row and then failed on purpose is not a run that died mid-flight.
+    // The row says which, so nobody has to infer it from a log again.
+    runOutcome = error instanceof RunFailedAfterFinishingError ? "failed_after_finishing" : "threw";
+    throw error;
   } finally {
     try {
       await persist({

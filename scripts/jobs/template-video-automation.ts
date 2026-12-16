@@ -1,4 +1,5 @@
 import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
+import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
 import { createStageTimer } from "../../src/features/videos/services/stage-timings";
 import { resolveWorkerDailyTarget } from "../../src/features/videos/config/daily-target";
@@ -5595,6 +5596,53 @@ export async function revalidateLegacyRendersWithP08(
 }
 
 
+/**
+ * Give a claimed row back when a throw escapes the row loop.
+ *
+ * Two throws can escape it: a claim that came back without a row version, and a lease write that
+ * failed for a reason other than losing the lease. Both used to leave the row in processing until
+ * the next run's stale pass, thirty minutes later. The release is best effort and never replaces the
+ * original error: if it cannot write, the stale pass still recovers the row.
+ */
+async function releaseClaimedRowAfterUnrecoverableThrow(
+  request: { id: string; generation_attempts?: number | null },
+  leaseUpdatedAt: string | null,
+  leaseVideoUrl: string | null,
+  error: unknown,
+): Promise<void> {
+  const attempts = (request.generation_attempts ?? 0) + 1;
+  const terminal = attempts >= engineConfig().maxRetries;
+  try {
+    const result = await releaseClaimedRowAfterThrow({
+      requestId: request.id,
+      leaseUpdatedAt,
+      leaseVideoUrl,
+      attempts,
+      terminal,
+      nextRetryAt: terminal ? null : new Date(Date.now() + videoRetryDelayMinutes(attempts, request.id) * 60_000).toISOString(),
+      message: error instanceof Error ? error.message : String(error),
+      patch: (filter, body) => supabaseServerAdminRequest<Array<{ id: string }>>(
+        `/rest/v1/video_generation_requests?${filter}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify(body),
+        },
+      ),
+    });
+    if (result.released) {
+      console.warn(
+        `[template-video] Released claim ${request.id} after a throw: status=${result.status} attempts=${attempts}` +
+          (result.blind ? " (blind filter: the claim returned no row version)" : ""),
+      );
+    } else {
+      console.warn(`[template-video] Could not release claim ${request.id} after a throw (${result.why}); the stale pass will recover it.`);
+    }
+  } catch (releaseError) {
+    console.error(`[template-video] Release after a throw failed for ${request.id}; the stale pass will recover it:`, releaseError);
+  }
+}
+
 /** A claim slower than this is worth a warning: it means the row was contended, not that the plan is bad. */
 const CLAIM_SLOW_MS = 1500;
 export async function claimVideoRequestRow(requestId: string, claimFilter: string, nextUpdatedAt: string, observe: ObserveClaim) {
@@ -5761,7 +5809,11 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
     }
     if (!claimed?.[0]) continue;
     const claimUpdatedAt = claimed[0].updated_at?.trim();
-    if (!claimUpdatedAt) throw new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);
+    if (!claimUpdatedAt) {
+      const missingLease = new Error(`Claimed video request ${request.id} did not return an updated_at lease.`);
+      await releaseClaimedRowAfterUnrecoverableThrow(request, null, null, missingLease);
+      throw missingLease;
+    }
     // The row's own master at claim time, resolved by the same function the lease itself starts from, so the
     // pause-lock release and the post-claim writes cannot disagree about what the row holds.
     const claimVideoUrl = resolveClaimedLeaseVideoUrl(claimed[0].video_url);
@@ -6262,6 +6314,7 @@ export async function processTemplateVideoQueue(limit = BATCH_SIZE, priorityDay:
           console.warn(`[template-video] Did not overwrite a newer queue owner after failure for ${request.id}.`);
           continue;
         }
+        await releaseClaimedRowAfterUnrecoverableThrow(request, leaseUpdatedAt, leaseVideoUrl, leaseError);
         throw leaseError;
       }
       console.error(`[template-video] Failed ${request.id}: ${message}`);

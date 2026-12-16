@@ -1,4 +1,4 @@
-import { persistVideoAutomationAudit, runWithVideoClaimAudit, videoClaimRunId, type ObserveClaim, type VideoClaimAudit } from "./jobs/video-claim-audit";
+import { persistVideoAutomationAudit, RunFailedAfterFinishingError, runWithVideoClaimAudit, videoClaimRunId, type ObserveClaim, type VideoClaimAudit } from "./jobs/video-claim-audit";
 import { MAX_VIDEO_DAILY_TARGET, effectiveVideoDailyTarget, effectiveVideoDailyTargetForDay } from "../src/features/videos/config/daily-target";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -551,7 +551,12 @@ async function runJobs(summary: RunAuditSummary, videoSettings: VideoAutomationS
     );
   }
   if (outcome.shouldFailRun) {
-    throw new Error(`Background jobs completed with ${outcome.fatalFailureCount} fatal failure(s); per-item video failures remain recorded in the run audit.`);
+    // Every claimed row has already been written back by this point: this throw is the run's own
+    // verdict on rows that failed, not an abandoned claim. It carries that meaning into the audit.
+    throw new RunFailedAfterFinishingError(
+      outcome.fatalFailureCount,
+      `Background jobs completed with ${outcome.fatalFailureCount} fatal failure(s); per-item video failures remain recorded in the run audit.`,
+    );
   }
 }
 
