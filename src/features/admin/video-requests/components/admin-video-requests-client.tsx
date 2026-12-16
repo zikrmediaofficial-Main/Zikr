@@ -682,6 +682,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
         const data = await response.json().catch(() => ({}));
         if (!response.ok && data.error === "step_up_required" && redirectToAdminStepUp(data.nextPath)) return;
         if (!response.ok) throw new Error(data.error || "تعذر اعتماد الفيديو.");
+        if (data?.ok !== true) throw new Error("رد الخادم لم يؤكد الاعتماد.");
         approved.push(item.title);
       } catch (cause) {
         failures.push(`${item.title}: ${cause instanceof Error ? cause.message : "تعذر الاعتماد"}`);
@@ -748,6 +749,22 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       const responseData = await response.json().catch(() => ({}));
       if (!response.ok && responseData.error === "step_up_required" && redirectToAdminStepUp(responseData.nextPath)) return;
       if (!response.ok) throw new Error(responseData.error || "تعذر اعتماد الفيديو للنشر.");
+      // A 2xx is not an acceptance. The body has to say ok, and the record has to read back as
+      // approved, or the dialog stays open and says which of the two failed - because "the
+      // server accepted" and "the record changed" are different events and this screen used
+      // to close as if they were the same one.
+      if (responseData?.ok !== true) {
+        setError("رد الخادم لم يؤكد الاعتماد. لم يتغير شيء؛ أعد المحاولة وأبلغ عن هذا النص.");
+        await load();
+        return;
+      }
+      const verification = await fetch(`/api/admin/videos/${encodeURIComponent(details.id)}`, { cache: "no-store" });
+      const verifiedRow = await verification.json().catch(() => ({}));
+      if (!verification.ok || !isContentApproved(verifiedRow?.content)) {
+        setError("أكد الخادم استلام الاعتماد، لكن السجل ما زال يُقرأ غير معتمد. لم تُغلق النافذة؛ أعد تحميل الصفحة وأبلغ عن هذا النص.");
+        await load();
+        return;
+      }
       setMessage("تم تسجيل مراجعة الفيديو العام. سيُعاد فحص المصدر والوسائط قبل أي نشر مجدول؛ فيديوهات الأطفال تعتمد آليًا فقط.");
       setDetails(null); await load();
     } catch (cause) {
