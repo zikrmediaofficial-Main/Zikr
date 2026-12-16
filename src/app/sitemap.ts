@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { unstable_cache } from "next/cache";
 import { getAllScholars } from "@/features/scholars/services/scholars";
 import { getHadithBooks } from "@/features/hadith/services/hadith";
 import { getStories } from "@/features/stories/services/stories";
@@ -100,7 +101,20 @@ function withEnglishAlternates(routes: MetadataRoute.Sitemap): MetadataRoute.Sit
   return uniqueRoutes(entries);
 }
 
-export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
+/**
+ * The entries, built once and cached, because building them is what a crawler was paying for.
+ *
+ * Measured on the served build 2026-12-16: /sitemap.xml took 4.01 s of wall time for 1.46 MB and the
+ * content shard 1.72 s for 483 KB, on a route that rebuilt 3,020 entries with about thirteen database
+ * reads on every request - and three concurrent requests were enough to take it to a Cloudflare 1102,
+ * Worker CPU exceeded. A crawler asks in parallel by nature.
+ *
+ * No time-based revalidate, for the reason written down in site-content.ts: a fetch-level revalidate
+ * turns the route into ISR, which is generated on demand rather than prerendered. These entries change
+ * when content is published, and the publish paths already revalidate the sitemap paths; the tag below
+ * is what makes the cache follow them.
+ */
+async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = siteConfigRoutes().map(appRoute => route(appRoute.path === "/" ? "" : appRoute.path, {
     changeFrequency: appRoute.sitemap.changeFrequency,
     priority: appRoute.sitemap.priority,
@@ -189,6 +203,10 @@ export async function getSitemapShardCount(): Promise<number> {
   const entries = await getSitemapEntries();
   return getSitemapShardCountForEntryCount(entries.length);
 }
+
+export const getSitemapEntries = unstable_cache(buildSitemapEntries, ["sitemap-entries-v1"], {
+  tags: ["sitemap"],
+});
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return getSitemapShard(await getSitemapEntries(), 0);
