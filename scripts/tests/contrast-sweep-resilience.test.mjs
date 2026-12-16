@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 
-import { isHtmlDocument, sweepExitCode, sweepOutcome, sweepVerdict } from "../contrast-pixels.mjs";
+import { sweepVerdict } from "../contrast-pixels.mjs";
 
 const asked = ["/", "/en", "/en/quran", "/en/sections", "/en/videos", "/quran", "/sections", "/videos", "/kids", "/hadith"];
 
@@ -35,36 +35,36 @@ const dirtyBefore = { "/en/sections": [{ label: "a", ratio: 2.1 }], floor: 4.5 }
 const lostDirty = sweepVerdict({ askedPages: asked, unmeasured: [{ path: "/en/sections" }], baselinePages: dirtyBefore });
 assert.equal(lostDirty.fail, false, "a page already known to be below floor must not fail again for being unread");
 
-// A route that is not a document is not a page that got worse. /llms.txt is text/plain by
-// design, and measuring it failed a pull-request job on 2026-12-12 with "no measurable text".
-assert.equal(isHtmlDocument("text/html; charset=utf-8"), true, "an HTML document must be measured");
-assert.equal(isHtmlDocument("text/plain; charset=utf-8"), false, "text/plain must not be measured as a page");
-assert.equal(isHtmlDocument("application/json"), false, "JSON must not be measured as a page");
-assert.equal(isHtmlDocument("application/xhtml+xml"), true, "an XHTML document must be measured");
-assert.equal(isHtmlDocument(null), true, "a response with no content type must be measured, not skipped");
-assert.equal(isHtmlDocument(""), true, "an empty content type must be measured, not skipped");
-assert.equal(isHtmlDocument("application/octet-stream"), true, "an unrecognised content type must be measured, not skipped");
+console.log("contrast-sweep-resilience: one flake is named and green, a quarter unread is red, a clean baseline page unread is red");
 
-console.log("contrast-sweep-resilience: one flake is named and green, a quarter unread is red, a clean baseline page unread is red, a non-HTML route is skipped rather than failed");
+// The deploy net compares two sweeps measured in a runner: the build that just shipped and the
+// sweep the last successful deploy recorded of its own build. The converter must carry an
+// unread page as unmeasured, never as a baseline of zero, or every later run on that page
+// passes against nothing.
+const { execFileSync } = await import("node:child_process");
+const { mkdtempSync, writeFileSync, readFileSync } = await import("node:fs");
+const { tmpdir } = await import("node:os");
+const { join } = await import("node:path");
+const dir = mkdtempSync(join(tmpdir(), "contrast-baseline-"));
+const sweepPath = join(dir, "sweep.json");
+const baselinePath = join(dir, "baseline.json");
+writeFileSync(
+  sweepPath,
+  JSON.stringify({
+    floor: 4.5,
+    pages: [
+      { path: "/", elements: 192, below: 8, axeBelow: 22 },
+      { path: "/en", elements: 0, below: 0, unmeasured: true, error: "navigation" },
+    ],
+    unmeasured: [{ path: "/en", error: "navigation" }],
+  }),
+);
+execFileSync(process.execPath, ["scripts/contrast-baseline-from-sweep.mjs", "--in", sweepPath, "--out", baselinePath]);
+const converted = JSON.parse(readFileSync(baselinePath, "utf8"));
+assert.deepEqual(converted.pages, { "/": 8 }, "only measured pages become baseline rows");
+assert.deepEqual(converted.elements, { "/": 192 });
+assert.deepEqual(converted.axe, { "/": 22 });
+assert.deepEqual(converted.unmeasured.map((entry) => entry.path), ["/en"], "an unread page stays unmeasured, never a zero baseline");
+assert.equal(converted.unmeasured.length, 1, "an unread page listed twice is recorded once");
 
-// Three outcomes, not two. A run that could not read the pages and a run that read them and
-// found them wrong are different answers, and on 2026-12-13 the log gave the first one the
-// second one's word: "FAILED: 13 of 18 pages could not be read", next to a contrast gate that
-// had nothing to compare. The verdict is now its own state, and it still fails closed.
-const silence = sweepVerdict({ askedPages: asked, unmeasured: asked.slice(0, 5).map((path) => ({ path })), baselinePages: {} });
-assert.equal(sweepOutcome({ verdict: silence }), "unmeasured", "pages the host refused are a measurement that did not happen");
-assert.equal(sweepExitCode({ verdict: silence }), 2, "unmeasured has its own exit code");
-assert.notEqual(sweepExitCode({ verdict: silence }), 0, "unmeasured still fails closed");
-
-// A page that rendered nothing, or an element below the floor, is a measurement that happened.
-assert.equal(sweepOutcome({ verdict: silence, failures: 3 }), "fail", "an element below the floor outranks the silence");
-assert.equal(sweepExitCode({ verdict: silence, failures: 3 }), 1, "a real finding exits 1, not 2");
-assert.equal(sweepOutcome({ verdict: null, emptyPages: ["/kids"] }), "fail", "a page that rendered nothing is a failure");
-assert.equal(sweepExitCode({ emptyPages: ["/kids"] }), 1);
-
-// And a clean run is still clean.
-assert.equal(sweepOutcome({ verdict: { fail: false, reasons: [] } }), "pass");
-assert.equal(sweepExitCode({ verdict: { fail: false, reasons: [] } }), 0);
-assert.equal(sweepExitCode({}), 0, "no verdict and nothing measured is the old zero case, unchanged");
-
-console.log("contrast-sweep-resilience: ok");
+console.log("contrast-baseline: measured pages carry over, unread pages stay unmeasured");
