@@ -19,7 +19,10 @@ export class SupabaseClipLibraryStore implements ClipLibraryStore {
   async listApproved(): Promise<ClipLibraryRow[]> {
     const rows = await supabaseServerAdminRequest<unknown[]>(
       "/rest/v1/video_clip_library?select=" + encodeURIComponent(CLIP_LIBRARY_SELECT) +
-        "&status=eq.approved&order=times_used.asc,created_at.asc,id.asc&limit=100",
+        // Fail closed at the pool: a clip a person has not cleared through the text screen is not
+        // selectable. A newly approved clip waits one screen cycle rather than rejecting a render for
+        // its texture, which is the defect the screen's own negative mode caused on our own footage.
+        "&status=eq.approved&text_screen_verdict=eq.clean&order=times_used.asc,created_at.asc,id.asc&limit=100",
       { method: "GET", timeoutMs: 12000, retries: 1 },
     );
     if (!Array.isArray(rows)) throw new Error("Supabase clip library returned an invalid row list.");

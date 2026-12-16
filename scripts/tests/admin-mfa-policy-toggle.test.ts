@@ -82,7 +82,7 @@ assert.match(
 );
 assert.match(
   actions,
-  /if \(key === "video_automation_enabled"\)[\s\S]*?isVideoPurgeLockResponseActive\(purgeRows\)/,
+  /if \(key === "video_automation_enabled"\)[\s\S]*?purgeLeaseBlocksGeneration\(lease\)/,
   "the video-generation lock must remain enforced while writes use the registry",
 );
 

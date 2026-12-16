@@ -319,6 +319,14 @@ export const SECRET_REGISTRY: SecretDefinition[] = [
     testable: true,
   },
   {
+    key: "FACEBOOK_LOGIN_CONFIG_ID",
+    label: "معرّف تكوين تسجيل الدخول لفيسبوك",
+    group: "social",
+    description: "تطبيق Meta من نوع Business يسجّل الدخول عبر تكوين مسمّى: يُرسل هذا المعرّف كـ config_id بدلًا من scope، وهو ما يمنح التطبيق أصول الصفحة. بدونه تُمنح الصلاحيات وحدها ولا تعود أي صفحة.",
+    required: false,
+    testable: false,
+  },
+  {
     key: "GITHUB_TOKEN",
     label: "توكن جيتهاب",
     group: "publishing",

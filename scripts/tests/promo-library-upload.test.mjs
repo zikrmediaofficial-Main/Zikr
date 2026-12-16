@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseUsage, checkBalance, planBatch, mergeUploads } from "../upload-promo-library.mjs";
+import { parseUsage, checkBalance, planBatch, mergeUploads, requestRowPayload } from "../upload-promo-library.mjs";
 
 // The ceiling is the owner's money. Three shapes have to behave: a readable balance that has room,
 // a readable balance that does not, and a response this script cannot read at all - which must refuse
@@ -43,15 +43,48 @@ const uploaded = [
   { slug: "a", kind: "video", publicId: "zikr-promo-a", secureUrl: "https://res.cloudinary.com/x/video/upload/v1/zikr-promo-a.mp4", bytes: 10 },
   { slug: "a", kind: "silent", publicId: "zikr-promo-a-silent", secureUrl: "https://res.cloudinary.com/x/video/upload/v1/zikr-promo-a-silent.mp4", bytes: 4 },
 ];
-const merged = mergeUploads(manifest, uploaded, "b", "2026-12-16T00:00:00.000Z");
-const a = merged.items.find((item) => item.slug === "a");
-const b = merged.items.find((item) => item.slug === "b");
+const withoutRow = mergeUploads(manifest, uploaded, "b", "2026-12-16T00:00:00.000Z");
+const noRowA = withoutRow.items.find((item) => item.slug === "a");
+assert.equal(noRowA.status, "uploaded-no-record", "a file with no request row is not ready: the publish path has nothing to reference");
+
+const withRow = mergeUploads(
+  manifest,
+  uploaded.map((entry) => (entry.kind === "video" ? { ...entry, requestId: "req-1", manifestSha256: "abc" } : entry)),
+  "b",
+  "2026-12-16T00:00:00.000Z",
+);
+const a = withRow.items.find((item) => item.slug === "a");
+const b = withRow.items.find((item) => item.slug === "b");
 assert.equal(a.status, "ready");
+assert.equal(a.request_id, "req-1");
+assert.equal(a.manifest_sha256, "abc");
 assert.equal(a.cloudinary.video.public_id, "zikr-promo-a");
 assert.equal(a.cloudinary.silent.public_id, "zikr-promo-a-silent");
 assert.equal(b.cloudinary, null, "an item that did not upload must carry no URL at all");
 assert.equal(b.status, "upload-failed");
-assert.deepEqual(merged.status_summary, { ready: 1, "pending-upload": 0, "upload-failed": 1 });
+assert.deepEqual(withRow.status_summary, { ready: 1, "pending-upload": 0, "upload-failed": 1 });
 assert.equal(manifest.items[0].status, "pending-upload", "the input manifest is not mutated");
+
+// The row a film gets says only what the run knows. A duration or template version invented here would
+// be read downstream as a measurement, and content_hash means something else in that table.
+const payload = requestRowPayload(
+  { slug: "a", title_ar: "نظرة عامة", section: "home", duration_seconds: 20.6, width: 720, height: 1280, fps: 30, file: "a.mp4", shows: "الرئيسية" },
+  { secureUrl: "https://res.cloudinary.com/x/video/upload/v1/zikr-promo-a.mp4" },
+  "deadbeef",
+  "abc1234",
+  "promo-library-v1",
+);
+assert.equal(payload.category, "other");
+assert.equal(payload.status, "completed");
+assert.equal(payload.provider, "promo-renderer");
+assert.equal(payload.content.workflow, "promo-campaign");
+assert.equal(payload.content.rendererCommit, "abc1234");
+assert.equal(payload.content.manifestSha256, "deadbeef");
+assert.match(payload.content.renderRecord, /Not produced by the video pipeline/);
+for (const absent of ["render_duration_ms", "template_version", "source_hash", "content_hash"]) {
+  assert.equal(absent in payload, false, absent + " must not be written: it was never measured");
+}
+assert.equal("render_duration_ms" in payload.content, false);
+assert.equal("template_version" in payload.content, false);
 
 console.log("promo-library-upload: the balance is read before the batch, and the manifest carries only what the upload returned");

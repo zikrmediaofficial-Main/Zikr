@@ -65,6 +65,7 @@ export const ADMIN_SIDEBAR_LAYOUT: readonly AdminSidebarSection[] = [
       "/admin/video/studio",
       "/admin/video/studio/curated",
       "/admin/video/clips",
+      "/admin/video/library",
       "/admin/video/templates",
       "/admin/video/qa",
       "/admin/video/performance",

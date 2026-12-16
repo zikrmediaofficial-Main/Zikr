@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { getSecretValue } from "@/lib/secrets/secret-resolver";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
@@ -91,9 +92,12 @@ export async function POST(request: NextRequest) {
       return jsonError("محتوى الملف لا يطابق صيغة الصوت المعلنة.", 415);
     }
 
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
-    const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
-    const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+    // Resolved, not read from the environment: a value rotated on the admin
+    // screen lives in the vault, and asking process.env for it would answer 503
+    // about storage that is configured.
+    const cloudName = (await getSecretValue("CLOUDINARY_CLOUD_NAME"))?.trim();
+    const apiKey = (await getSecretValue("CLOUDINARY_API_KEY"))?.trim();
+    const apiSecret = (await getSecretValue("CLOUDINARY_API_SECRET"))?.trim();
     if (!cloudName || !apiKey || !apiSecret) {
       return jsonError("تخزين التسجيلات غير مهيأ على الخادم.", 503);
     }

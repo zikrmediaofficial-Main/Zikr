@@ -118,7 +118,7 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "الرئيسية، ثم بطاقة المزايا، ثم صفحة المصحف.",
-      "status": "ready",
+      "status": "uploaded-no-record",
       "cloudinary": {
         "video": {
           "public_id": "zikr-promo-overview",
@@ -131,7 +131,8 @@
           "bytes": 871321
         }
       },
-      "uploaded_at": "2026-12-16T12:21:43.764Z"
+      "uploaded_at": "2026-12-16T12:21:43.764Z",
+      "request_id": null
     },
     {
       "id": "promo-mushaf",
@@ -168,7 +169,7 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "آية الرحمن، ثم صفحة المصحف، ثم بطاقة المزايا.",
-      "status": "ready",
+      "status": "uploaded-no-record",
       "cloudinary": {
         "video": {
           "public_id": "zikr-promo-mushaf",
@@ -181,7 +182,8 @@
           "bytes": 699039
         }
       },
-      "uploaded_at": "2026-12-16T12:21:43.764Z"
+      "uploaded_at": "2026-12-16T12:21:43.764Z",
+      "request_id": null
     },
     {
       "id": "promo-kids",
@@ -218,7 +220,7 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "عالم الأطفال، ثم صفحة الألعاب مع المستوى والنجوم، ثم بطاقة النهاية.",
-      "status": "ready",
+      "status": "uploaded-no-record",
       "cloudinary": {
         "video": {
           "public_id": "zikr-promo-kids",
@@ -231,7 +233,8 @@
           "bytes": 741728
         }
       },
-      "uploaded_at": "2026-12-16T12:21:43.764Z"
+      "uploaded_at": "2026-12-16T12:21:43.764Z",
+      "request_id": null
     },
     {
       "id": "promo-tafsir",
@@ -268,7 +271,7 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "آية تنزيل الكتاب، ثم صفحة التفسير، ثم بطاقة المزايا.",
-      "status": "ready",
+      "status": "uploaded-no-record",
       "cloudinary": {
         "video": {
           "public_id": "zikr-promo-tafsir",
@@ -281,7 +284,8 @@
           "bytes": 678799
         }
       },
-      "uploaded_at": "2026-12-16T12:21:43.764Z"
+      "uploaded_at": "2026-12-16T12:21:43.764Z",
+      "request_id": null
     },
     {
       "id": "promo-adhkar",
@@ -318,7 +322,7 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "الأذكار، ثم صفحة الأذكار، ثم بطاقة المزايا.",
-      "status": "ready",
+      "status": "uploaded-no-record",
       "cloudinary": {
         "video": {
           "public_id": "zikr-promo-adhkar",
@@ -331,7 +335,8 @@
           "bytes": 595919
         }
       },
-      "uploaded_at": "2026-12-16T12:21:43.764Z"
+      "uploaded_at": "2026-12-16T12:21:43.764Z",
+      "request_id": null
     },
     {
       "id": "promo-hadith",
@@ -368,7 +373,7 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "صفحة الأحاديث، ثم بطاقة المزايا، ثم بطاقة النهاية.",
-      "status": "ready",
+      "status": "uploaded-no-record",
       "cloudinary": {
         "video": {
           "public_id": "zikr-promo-hadith",
@@ -381,7 +386,8 @@
           "bytes": 433938
         }
       },
-      "uploaded_at": "2026-12-16T12:21:43.764Z"
+      "uploaded_at": "2026-12-16T12:21:43.764Z",
+      "request_id": null
     },
     {
       "id": "promo-videos",
@@ -418,7 +424,7 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "الفيديوهات، ثم صفحة الفيديوهات، ثم بطاقة المزايا.",
-      "status": "ready",
+      "status": "uploaded-no-record",
       "cloudinary": {
         "video": {
           "public_id": "zikr-promo-videos",
@@ -431,7 +437,8 @@
           "bytes": 660594
         }
       },
-      "uploaded_at": "2026-12-16T12:21:43.764Z"
+      "uploaded_at": "2026-12-16T12:21:43.764Z",
+      "request_id": null
     },
     {
       "id": "promo-articles",
@@ -468,7 +475,7 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "آية اقرأ، ثم صفحة المقالات، ثم بطاقة المزايا.",
-      "status": "ready",
+      "status": "uploaded-no-record",
       "capture_note": "The library index renders grey placeholder covers on every card, so the scene films a real article page instead.",
       "cloudinary": {
         "video": {
@@ -482,7 +489,8 @@
           "bytes": 782625
         }
       },
-      "uploaded_at": "2026-12-16T12:21:43.764Z"
+      "uploaded_at": "2026-12-16T12:21:43.764Z",
+      "request_id": null
     },
     {
       "id": "promo-app",
@@ -519,7 +527,7 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "واجهة الرئيسية داخل إطار الهاتف، ثم بطاقة المزايا.",
-      "status": "ready",
+      "status": "uploaded-no-record",
       "capture_note": "Mobile web app at 390px inside a phone frame. No captures exist from the installed APK, so nothing claims a store listing.",
       "cloudinary": {
         "video": {
@@ -533,7 +541,8 @@
           "bytes": 629793
         }
       },
-      "uploaded_at": "2026-12-16T12:21:43.764Z"
+      "uploaded_at": "2026-12-16T12:21:43.764Z",
+      "request_id": null
     },
     {
       "id": "promo-ramadan",
@@ -570,7 +579,7 @@
         "filmable_note": "Promo-only: a film recites the whole chapter and this one runs past MAX_AUTO_VIDEO_SECONDS (60), so the worker would refuse it at render time. See PROMO_ONLY_QURAN_AUDIO in src/features/videos/services/bundled-quran-audio.ts"
       },
       "shows": "آية القدر، ثم رمضان، ثم خطة الختمة، ثم بطاقة النهاية.",
-      "status": "ready",
+      "status": "uploaded-no-record",
       "capture_note": "Films the countdown with per-governorate prayer times and the 30-juz khatma plan. The last-ten-nights and tawasih blocks were not verified, so they are not in the cut.",
       "cloudinary": {
         "video": {
@@ -584,12 +593,14 @@
           "bytes": 793442
         }
       },
-      "uploaded_at": "2026-12-16T12:21:43.764Z"
+      "uploaded_at": "2026-12-16T12:21:43.764Z",
+      "request_id": null
     }
   ],
   "status_summary": {
-    "ready": 10,
+    "ready": 0,
     "pending-upload": 0,
+    "uploaded-no-record": 10,
     "upload-failed": 0
   },
   "assets_root_note": "public_id is zikr-promo-<slug> and zikr-promo-<slug>-silent; the delivery URL for each is in items[].cloudinary, written by the upload step.",

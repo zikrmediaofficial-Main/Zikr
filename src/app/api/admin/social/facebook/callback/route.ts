@@ -7,6 +7,7 @@ import { verifySignedOAuthState } from "@/features/social/services/oauth-state";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { saveFacebookPageCredential, saveFacebookPublicProfile } from "@/features/social/services/facebook-credentials";
 import { getServerEnv } from "@/lib/env";
+import { recordCheck } from "@/features/admin/services/secret-vault";
 import {
   findFacebookPageAcrossPages,
   hasFacebookInsightsPermission,
@@ -155,8 +156,22 @@ export async function GET(request: NextRequest) {
     const shortTokenResult = await graphGet<MetaTokenResponse>(shortTokenUrl);
     const shortToken = shortTokenResult.data.access_token;
     if (!shortTokenResult.ok || !shortToken) {
+      // A code exchange is the only proof that this app id and secret belong together, so its answer
+      // is recorded against the stored secret. Before this, the panel showed four configured-looking
+      // rows with last_check_ok null: nobody had ever confirmed the pair, and a wrong secret read
+      // exactly like a right one until someone pressed connect.
+      await recordCheck(
+        "FACEBOOK_APP_SECRET",
+        false,
+        `Meta rejected the code exchange (${exchangeFailureStatus(shortTokenResult.data.error)}): ${shortTokenResult.data.error?.message ?? "no message returned"}`,
+      );
       return redirectResult(exchangeFailureStatus(shortTokenResult.data.error));
     }
+    await recordCheck(
+      "FACEBOOK_APP_SECRET",
+      true,
+      "Verified by a real code exchange with Meta; the app id and secret belong together.",
+    );
 
     const longTokenUrl = new URL(base + "/oauth/access_token");
     longTokenUrl.searchParams.set("grant_type", "fb_exchange_token");
@@ -214,7 +229,17 @@ export async function GET(request: NextRequest) {
       if (!configuredPageId && pageLookup.multiplePages) {
         return redirectResult("page_selection_required");
       }
-      return redirectResult("page_not_found");
+      // Say what the lookup actually saw. "This account manages no Pages" and "this account manages
+      // three Pages, none of them the one in your settings" are different problems, and until now both
+      // answered page_not_found - so the person reading it could not tell whether to change accounts or
+      // change the configured id. Ids and names only: never a token, never a permission list.
+      const seen = pageLookup.seen ?? [];
+      const summary = seen.slice(0, 10).map((entry) => `${entry.id}~${(entry.name ?? "").slice(0, 40)}`).join("|");
+      console.warn(
+        `[facebook-connect] page_not_found: configured=${configuredPageId || "(unset)"} pages_visible=${seen.length} [${summary || "none"}]`,
+      );
+      if (!seen.length) return redirectResult("no_pages_visible");
+      return redirectResult("page_not_found", { pages: String(seen.length), page_list: summary });
     }
     const selectedPage = pageLookup.page;
     if (!selectedPage.id || !selectedPage.access_token) return redirectResult("page_validation_failed");

@@ -114,6 +114,7 @@ const rawEnv: Record<string, string | undefined> = {
   // ── Facebook ──────────────────────────────────────────────────────────────
   FACEBOOK_APP_ID: pick("FACEBOOK_APP_ID"),
   FACEBOOK_APP_SECRET: pick("FACEBOOK_APP_SECRET"),
+  FACEBOOK_LOGIN_CONFIG_ID: pick("FACEBOOK_LOGIN_CONFIG_ID"),
   FACEBOOK_PAGE_ACCESS_TOKEN: pick("FACEBOOK_PAGE_ACCESS_TOKEN"),
   FACEBOOK_PAGE_ID: pick("FACEBOOK_PAGE_ID"),
   SOCIAL_PUBLISH_FACEBOOK_ENABLED: pick("SOCIAL_PUBLISH_FACEBOOK_ENABLED"),
@@ -199,6 +200,7 @@ export function getServerEnv() {
     YOUTUBE_REFRESH_TOKEN: validatedEnv.YOUTUBE_REFRESH_TOKEN || "",
     FACEBOOK_APP_ID: validatedEnv.FACEBOOK_APP_ID || "",
     FACEBOOK_APP_SECRET: validatedEnv.FACEBOOK_APP_SECRET || "",
+    FACEBOOK_LOGIN_CONFIG_ID: validatedEnv.FACEBOOK_LOGIN_CONFIG_ID || "",
     FACEBOOK_PAGE_ACCESS_TOKEN: validatedEnv.FACEBOOK_PAGE_ACCESS_TOKEN || "",
     FACEBOOK_PAGE_ID: validatedEnv.FACEBOOK_PAGE_ID || "",
     SOCIAL_PUBLISH_FACEBOOK_ENABLED: validatedEnv.SOCIAL_PUBLISH_FACEBOOK_ENABLED || "false",

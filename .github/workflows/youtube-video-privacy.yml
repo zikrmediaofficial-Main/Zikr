@@ -30,6 +30,11 @@ on:
         required: false
         default: "no"
         type: string
+      set_unlisted:
+        description: "Set the listed videos to unlisted, so old links keep working (type exactly: yes)"
+        required: false
+        default: "no"
+        type: string
 
 permissions:
   contents: read
@@ -88,6 +93,18 @@ jobs:
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
         run: |
           pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}" --set-private
+
+      # Unlisted rather than private, for the videos whose links are already out: withdrawing one to
+      # private breaks every link that pointed at it, which is a different decision from taking it
+      # out of the channel's listings.
+      - name: Set unlisted
+        if: ${{ inputs.set_unlisted == 'yes' }}
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+        run: |
+          pnpm exec tsx scripts/jobs/youtube-video-privacy.ts --ids="${{ inputs.ids }}" --set-unlisted
 
   # The same question the publisher now asks before it claims to be ready: can the stored
   # credential obtain an access token and read the channel? It goes red on a refusal, which is

@@ -46,9 +46,9 @@ import { reciterCodeFromAudioUrl } from "../../src/features/social/services/qura
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
-import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
+import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
-import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
+import { VIDEO_PUBLISH_SLOTS, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
   resolvePromotionalVideoScheduledAt,
@@ -76,7 +76,8 @@ import { mergePublishedCatalogRefresh } from "../../src/features/videos/services
 import { buildVideoFilmSpec } from "../../src/features/videos/services/video-film-spec";
 import { createSerializedLeaseMutation, getVideoRequestLeaseHeartbeatIntervalMs, withVideoRequestLeaseHeartbeat } from "../../src/features/videos/services/video-lease-heartbeat";
 import { getVideoEngineConfig } from "../../src/features/videos/providers/types";
-import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../../src/features/videos/services/background-job-settings";
+import { isVideoAutomationEnabled } from "../../src/features/videos/services/background-job-settings";
+import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
 import { getServerEnv } from "../../src/lib/env";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, videoTemplateAssetPath, videoTemplateScene, type VideoTemplateAudience, type VideoTemplateAsset } from "../../src/features/videos/services/template-config";
 import { parseVideoCompositionOverrides } from "../../src/features/videos/services/video-composition";
@@ -163,12 +164,14 @@ function videoOperationSignal(signal: AbortSignal | undefined, timeoutMs: number
 
 async function isVideoGenerationPaused(signal?: AbortSignal): Promise<boolean> {
   try {
-    const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown }>>(
-      "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_purge_in_progress)&select=key,value",
+    const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown; updated_at?: string; description?: string }>>(
+      "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_purge_in_progress)&select=key,value,updated_at,description",
       signal ? { signal } : undefined,
     );
     const settings = Object.fromEntries((rows ?? []).map(row => [row.key, row.value]));
-    return isVideoPurgeInProgress(settings.video_purge_in_progress) || !isVideoAutomationEnabled(settings.video_automation_enabled);
+    const lease = readPurgeLease((rows ?? []).filter(row => row.key === "video_purge_in_progress"));
+    if (lease.state !== "clear") console.log("[video-worker] " + describePurgeLease(lease));
+    return purgeLeaseBlocksGeneration(lease) || !isVideoAutomationEnabled(settings.video_automation_enabled);
   } catch (error) {
     throwIfVideoLeaseAborted(signal);
     console.error("[video-worker] Could not verify the production video-generation lock:", error);
@@ -1424,7 +1427,7 @@ function assTimestamp(seconds: number) {
     String(wholeSeconds).padStart(2, "0") + "." + String(centiseconds).padStart(2, "0");
 }
 
-function makeAss(
+export function makeAss(
   text: string,
   title: string,
   sourceUrl: string,
@@ -2108,13 +2111,15 @@ function isCairoFriday(value: Date): boolean {
   return new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(value) === "Fri";
 }
 
+/** The publish moments the programme schedule can express in one Cairo day. */
+const PROGRAM_PUBLISH_SLOTS = [[8, 0], [6, 30], [20, 0], [18, 0]] as const;
+const FRIDAY_PROGRAM_PUBLISH_SLOTS = [[8, 0], [11, 30], [13, 30], [16, 0]] as const;
+
 function programScheduledAtForSlot(slot: number, friday = false): string {
   const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
   const date = formatter.format(new Date());
   const [year, month, day] = date.split("-").map(Number);
-  const times = friday
-    ? ([[8, 0], [11, 30], [13, 30], [16, 0]] as const)
-    : ([[8, 0], [6, 30], [20, 0], [18, 0]] as const);
+  const times = friday ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS;
   const [hour, minute] = times[slot] ?? times[0];
   // Cairo is UTC+02:00 in the configured production schedule; the publisher still validates the slot.
   return new Date(Date.UTC(year, month - 1, day, hour - 2, minute)).toISOString();
@@ -2190,8 +2195,21 @@ export async function seedAutomatedVideoRequests(
   // An all-types batch is defined by type coverage, so it seeds one request per
   // type and is not paced down to the rotating short-form ceiling. Dedupe keys
   // still prevent a second request for the same type on the same day.
+  // The publish schedule, not the daily target, is the real ceiling on an all-types batch:
+  // programScheduledAtForSlot can name exactly PROGRAM_PUBLISH_SLOTS moments in a Cairo day, and the
+  // publisher's own VIDEO_PUBLISH_SLOTS names the same four. A target above that many slots is not
+  // expressible - a row seeded for a fifth slot would carry a publish time the schedule cannot name.
+  // So the seed is capped here and the mismatch is printed, instead of a number in the admin reading
+  // as if it ran while nothing can publish at the times it implies.
+  const expressiblePublishSlots = Math.min(PROGRAM_PUBLISH_SLOTS.length, VIDEO_PUBLISH_SLOTS.length);
+  const seedBudget = Math.max(0, dailyTarget - alreadySeededToday);
+  if (allTypes && dailyTarget > expressiblePublishSlots) {
+    console.log(
+      `[video-worker] Daily target ${dailyTarget} exceeds the ${expressiblePublishSlots} publish slots the schedule can express; seeding at most ${expressiblePublishSlots} per Cairo day.`,
+    );
+  }
   const allowed = allTypes
-    ? ALL_TYPE_VIDEO_MODES.length
+    ? Math.max(0, Math.min(ALL_TYPE_VIDEO_MODES.length, remainingRunBatch, remainingDailyQuota, seedBudget, expressiblePublishSlots))
     : Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance);
   // An empty catalogue here means the Cairo day's quota is already spent, so no
   // template selection was loaded. Seed nothing instead of failing the run: a
@@ -2201,6 +2219,10 @@ export async function seedAutomatedVideoRequests(
   for (let i = 0; i < allowed; i += 1) {
     if (await isVideoGenerationPaused()) break;
     const slot = dailyQuota.nextSlot + i;
+    // The quota ordinal drifts as the day fills (it is the highest automation-key suffix + 1), so it
+    // must not be used to name a publish moment: past the schedule's length it silently fell back to
+    // 08:00. An all-types batch seeds in schedule order, so the batch index is the slot it publishes in.
+    const publishSlot = allTypes ? i : slot;
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
     const mode = allTypes
       ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : ALL_TYPE_VIDEO_MODES[i])
@@ -2262,8 +2284,8 @@ export async function seedAutomatedVideoRequests(
           aiProviderHint,
           voiceProfile: "quran_reciter",
           ...(fridayProgramEnabled
-            ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true }
-            : seriesProgram ? { programScheduledAt: programScheduledAtForSlot(slot), seriesOrdinal: quranOrdinal } : {}),
+            ? { programScheduledAt: programScheduledAtForSlot(publishSlot, true), fridayProgram: true }
+            : seriesProgram ? { programScheduledAt: programScheduledAtForSlot(publishSlot), seriesOrdinal: quranOrdinal } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -2295,7 +2317,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
-          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true } : {}),
+          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(publishSlot, true), fridayProgram: true } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -2326,7 +2348,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "documentary_male_msa",
-          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true } : {}),
+          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(publishSlot, true), fridayProgram: true } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -2399,7 +2421,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
-          ...(seriesProgram ? { adhkarType, programScheduledAt: programScheduledAtForSlot(slot) } : {}),
+          ...(seriesProgram ? { adhkarType, programScheduledAt: programScheduledAtForSlot(publishSlot) } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -3989,8 +4011,9 @@ const assPath = temp + "/captions.ass";
     // layer, not footage, so the burned-in text screen ignores exactly it and nothing else.
     // Every other render keeps the full provider screen with no exclusion.
     const captionBand = isLaylProgram ? resolveCaptionBandRatio(composition) : null;
-    const provenance = renderProvenance(request);
-    const textScreen = textScreenFor(provenance);
+    // A clip that has been screened and cleared does not get re-litigated by the negative screen on
+    // every render; an unscreened or flagged one still does. See clip-library-text-screen-trust.
+    const textScreen = await textScreenForRender(request);
     const ownCaptionBand = textScreen === "own-caption-positive" ? resolveCaptionBandRatio(composition) : null;
     const videoTechnicalQa = await createVideoTechnicalQaSnapshot(
       outputPath,
@@ -5522,8 +5545,7 @@ export async function revalidateLegacyRendersWithP08(
       await writeFile(filePath, bytes);
       // A stored film is screened the way the render that made it was screened, and which screen
       // that is comes from whose footage it is rather than from this pass deciding again.
-      const provenance = renderProvenance(row);
-      const textScreen = textScreenFor(provenance);
+      const textScreen = await textScreenForRender(row);
       const recordedBands = captionBandFromContent(row.content);
       const snapshot = await createVideoTechnicalQaSnapshot(filePath, row.id, temp, undefined, {
         visualMode: "provider",

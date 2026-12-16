@@ -1,7 +1,7 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { inspectVideoQueueItemApproval } from "../../src/features/videos/services/video-publish-approval";
 import { resolveVideoMediaUrl } from "../../src/features/videos/services/video-media-contract";
-import { isVideoPurgeLockResponseActive } from "../../src/features/videos/services/background-job-settings";
+import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 
 type QueueItem = { id: string; content_table: string; content_id: string; scheduled_at: string; updated_at: string };
@@ -10,10 +10,12 @@ const CONTENT_TABLES = new Set(["articles", "stories", "competitions", "memoriza
 
 async function isVideoPurgeInProgress(): Promise<boolean> {
   try {
-    const rows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
-      "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value&limit=1",
+    const rows = await supabaseServerAdminRequest<Array<{ value: unknown; updated_at?: string; description?: string }>>(
+      "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value,updated_at,description&limit=1",
     );
-    return isVideoPurgeLockResponseActive(rows);
+    const lease = readPurgeLease(rows);
+    if (lease.state !== "clear") console.log("[content-publishing] " + describePurgeLease(lease));
+    return purgeLeaseBlocksGeneration(lease);
   } catch (error) {
     console.error("[content-publishing] Could not verify the video purge lock; holding video publication.", error);
     return true;

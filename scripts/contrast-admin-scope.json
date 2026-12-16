@@ -389,6 +389,22 @@
       ]
     },
     {
+      "href": "/admin/video/library",
+      "section": "الإنتاج",
+      "label": "مكتبة الفيديو",
+      "theme": "light",
+      "captured": false,
+      "state": "uncaptured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
       "href": "/admin/video/templates",
       "section": "الإنتاج",
       "label": "استوديو القوالب",

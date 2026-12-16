@@ -1,6 +1,6 @@
 import { WORKER_VIDEO_FLAGS } from "@/features/videos/providers/worker-flags";
 import {
-  missingRequiredSecretNames,
+  missingRequiredSecretNamesResolved,
   summarizeProviderHealth,
   type ProviderRequestRow,
 } from "@/features/videos/services/provider-health";
@@ -24,7 +24,7 @@ async function readRecentRequests(): Promise<{ rows: ProviderRequestRow[]; ok: b
 export async function ProviderHealthSection() {
   const { rows, ok } = await readRecentRequests();
   const health = summarizeProviderHealth(rows);
-  const missing = missingRequiredSecretNames(process.env);
+  const missing = await missingRequiredSecretNamesResolved();
   const enabled: Record<string, boolean> = {
     template: true,
     clip_library: WORKER_VIDEO_FLAGS.clipLibraryEnabled,
@@ -51,9 +51,9 @@ export async function ProviderHealthSection() {
       <section className="rounded-2xl border border-brand-gold/10 p-5 text-sm text-brand-cream/70">
         <h2 className="mb-2 font-semibold text-brand-gold">اكتمال الأسرار</h2>
         {missing.length ? (
-          <p>ناقص في بيئة الموقع الحالية: {missing.join("، ")} (قد تكون موجودة في بيئة GitHub Actions فقط).</p>
+          <p>غير متاح للتشغيل: {missing.join("، ")} — لا في الخزنة المشفرة ولا في بيئة الموقع.</p>
         ) : (
-          <p>كل الأسماء المطلوبة موجودة في بيئة الموقع.</p>
+          <p>كل الأسماء المطلوبة متاحة للتشغيل.</p>
         )}
       </section>
 
