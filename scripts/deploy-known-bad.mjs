@@ -62,8 +62,14 @@ const ROLLED_BACK = new Set(["success", "failure"]);
  * The sha a run judged, from its title, when the title names one.
  *
  * `run-name: load check <sha>` in postdeploy-load-check.yml is written from the triggering deploy
- * run's head_sha, which is the commit the check actually swept. A title that names no full sha
- * leaves the caller on headSha and says so, rather than pretending the two are the same.
+ * run's head_sha, which is the commit the check actually swept.
+ *
+ * A title that names no sha blocks nothing. Falling back to the run's own head is the defect this
+ * exists to fix: it substitutes main's tip for the commit that was judged, silently, and that is how
+ * ce5254fa refused every deploy of main for an afternoon. The asymmetry decides it - a wrong block
+ * costs a deploy and has cost us one; a missed block costs one bad deploy that the post-deploy load
+ * check catches again on its next run, because it runs after every deploy regardless. Unknown means
+ * unknown, and it is said loudly rather than acted on.
  */
 function judgedSha(run) {
   const match = /\b[0-9a-f]{40}\b/i.exec(run.displayTitle ?? "");
@@ -71,14 +77,19 @@ function judgedSha(run) {
 }
 const skipped = [];
 
-const fellBack = [];
+const unknown = [];
 
 for (const run of runs) {
   const id = run.databaseId;
   const judged = judgedSha(run);
-  const sha = judged ?? run.headSha ?? "";
-  if (!id || !sha) continue;
-  if (!judged) fellBack.push(`${sha.slice(0, 8)} (run ${id}: its title names no sha, so the run's own head is used)`);
+  if (!id) continue;
+  if (!judged) {
+    // No sha in the title: the commit this run judged is unknown, and a guess here is what blocked
+    // main on a docs commit. Say so and keep looking for a run that knows.
+    unknown.push(`run ${id} (head ${(run.headSha ?? "unknown").slice(0, 8)}): its title names no sha, so the commit it judged is unknown and nothing is blocked on it`);
+    continue;
+  }
+  const sha = judged;
   const jobs = readJson(join(jobsDir, `jobs-${id}.json`));
   if (jobs === null) {
     // Cannot see the run's jobs, so cannot claim it rolled back. Say so and keep looking.
@@ -94,14 +105,17 @@ for (const run of runs) {
   if (skipped.length > 0) {
     console.log(`::notice::Not treating these as rolled-back commits: ${skipped.join("; ")}.`);
   }
-  if (fellBack.length > 0) {
-    console.log(`::notice::${fellBack.join("; ")}.`);
+  if (unknown.length > 0) {
+    console.log(`::warning::${unknown.join("; ")}.`);
   }
   record(sha);
   console.log(`Failed load check ${sha.slice(0, 8)} rolled the Workers back (run ${id}), so it can block a deploy.`);
   process.exit(0);
 }
 
+if (unknown.length > 0) {
+  console.log(`::warning::A failed load check names no judged commit, so nothing is blocked on it: ${unknown.join("; ")}.`);
+}
 if (skipped.length > 0) {
   console.log(`::notice::No failed load check rolled anything back: ${skipped.join("; ")}.`);
 }

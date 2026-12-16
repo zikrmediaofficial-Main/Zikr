@@ -46,7 +46,7 @@ const rollbackSkipped = { jobs: [{ name: "load-check", conclusion: "failure" }, 
 // Newest failure rolled nothing back; an older one did. The older one is the only candidate.
 {
   const result = run({
-    runs: [{ databaseId: 2, headSha: B }, { databaseId: 1, headSha: A }],
+    runs: [{ databaseId: 2, headSha: B, displayTitle: `load check ${B}` }, { databaseId: 1, headSha: A, displayTitle: `load check ${A}` }],
     jobs: { 2: rollbackSkipped, 1: rolledBack },
   });
   assert.equal(result.status, 0);
@@ -57,7 +57,7 @@ const rollbackSkipped = { jobs: [{ name: "load-check", conclusion: "failure" }, 
 // Every failure rolled nothing back: nothing blocks, and each one is named with its reason.
 {
   const result = run({
-    runs: [{ databaseId: 3, headSha: C }, { databaseId: 2, headSha: B }],
+    runs: [{ databaseId: 3, headSha: C, displayTitle: `load check ${C}` }, { databaseId: 2, headSha: B, displayTitle: `load check ${B}` }],
     jobs: { 3: rollbackSkipped, 2: rollbackSkipped },
   });
   assert.equal(result.status, 0);
@@ -68,7 +68,7 @@ const rollbackSkipped = { jobs: [{ name: "load-check", conclusion: "failure" }, 
 // The newest failure did roll back: it blocks.
 {
   const result = run({
-    runs: [{ databaseId: 4, headSha: C }, { databaseId: 1, headSha: A }],
+    runs: [{ databaseId: 4, headSha: C, displayTitle: `load check ${C}` }, { databaseId: 1, headSha: A, displayTitle: `load check ${A}` }],
     jobs: { 4: rolledBack, 1: rolledBack },
   });
   assert.equal(result.sha, C, "the newest rolled-back failure is the one that blocks");
@@ -77,7 +77,7 @@ const rollbackSkipped = { jobs: [{ name: "load-check", conclusion: "failure" }, 
 // A failure whose jobs cannot be read cannot be claimed to have rolled back.
 {
   const result = run({
-    runs: [{ databaseId: 5, headSha: C }, { databaseId: 1, headSha: A }],
+    runs: [{ databaseId: 5, headSha: C, displayTitle: `load check ${C}` }, { databaseId: 1, headSha: A, displayTitle: `load check ${A}` }],
     jobs: { 1: rolledBack },
   });
   assert.equal(result.sha, A, "an unreadable run must not block, and the readable one still does");
@@ -86,7 +86,7 @@ const rollbackSkipped = { jobs: [{ name: "load-check", conclusion: "failure" }, 
 // A failed rollback still counts: the Workers may be split, which is worse, not better.
 {
   const result = run({
-    runs: [{ databaseId: 6, headSha: B }],
+    runs: [{ databaseId: 6, headSha: B, displayTitle: `load check ${B}` }],
     jobs: { 6: { jobs: [{ name: "rollback", conclusion: "failure" }] } },
   });
   assert.equal(result.sha, B, "a rollback that ran and failed must still block the commit");
@@ -103,19 +103,31 @@ const rollbackSkipped = { jobs: [{ name: "load-check", conclusion: "failure" }, 
   });
   assert.equal(result.status, 0);
   assert.equal(result.sha, B, "the judged sha must block, not the run's own head");
-  assert.doesNotMatch(result.output, /names no sha/, "a titled run needs no fallback notice");
+  assert.doesNotMatch(result.output, /names no sha/, "a titled run says nothing about an unknown sha");
 }
 
-// A run whose title names no sha falls back to its head, and says so rather than implying the two
-// are the same thing.
+// A run whose title names no sha blocks nothing: the commit it judged is unknown, and substituting
+// its head is how ce5254fa refused every deploy of main. Loud, and not acted on.
 {
   const result = run({
     runs: [{ databaseId: 8, headSha: A, displayTitle: "load check" }],
     jobs: { 8: rolledBack },
   });
   assert.equal(result.status, 0);
-  assert.equal(result.sha, A);
-  assert.match(result.output, /names no sha, so the run's own head is used/);
+  assert.equal(result.sha, "", "an unknown judged sha must block nothing, not fall back to the head");
+  assert.match(result.output, /::warning::/, "it must be loud");
+  assert.match(result.output, /its title names no sha, so the commit it judged is unknown/);
+}
+
+// An older run that does know still blocks, even with an unknown one ahead of it.
+{
+  const result = run({
+    runs: [{ databaseId: 9, headSha: A, displayTitle: "load check" }, { databaseId: 10, headSha: C, displayTitle: `load check ${B}` }],
+    jobs: { 9: rolledBack, 10: rolledBack },
+  });
+  assert.equal(result.status, 0);
+  assert.equal(result.sha, B);
+  assert.match(result.output, /::warning::/);
 }
 
 console.log("Deploy known-bad gate check passed.");
