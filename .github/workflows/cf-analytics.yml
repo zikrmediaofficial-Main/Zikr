@@ -29,10 +29,10 @@ on:
         type: string
         default: "zikr"
       path_prefix:
-        description: "Request path prefix for the 4xx query"
+        description: "Request path prefix for the status query. `_like` needs wildcards: /_next/static alone matches one exact path and returns nothing."
         required: false
         type: string
-        default: "/_next/static"
+        default: "/_next/static%"
 
 permissions:
   contents: read
@@ -83,6 +83,9 @@ jobs:
           curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
             --data-binary @/tmp/http.json -o /tmp/http-out.json
-          jq . /tmp/http-out.json | head -60
+          # Print a bounded slice to a file first: piping jq into head closes the pipe, jq dies on
+          # SIGPIPE, and pipefail then fails the step after the query had already answered.
+          jq . /tmp/http-out.json > /tmp/http-pretty.json
+          head -60 /tmp/http-pretty.json
           echo "--- path rows ---"
           jq -r '.data.viewer.zones[0].httpRequestsAdaptiveGroups[]? | "\(.dimensions.datetime) \(.dimensions.edgeResponseStatus) \(.count) \(.dimensions.clientRequestPath)"' /tmp/http-out.json
