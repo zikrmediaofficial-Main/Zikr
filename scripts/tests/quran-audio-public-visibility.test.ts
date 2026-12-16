@@ -36,8 +36,11 @@ assert.ok(
   quranServer.includes("publicFallbackPath: string = path"),
   "Quran server reads must support a separately scoped anonymous fallback projection",
 );
+// The path is the guarantee: every anonymous call reads publicFallbackPath, never `path`. The
+// options object is not pinned here, because the wait now follows the role and is written at the
+// call - pinning the literal would fail on a change that makes the fallback more correct.
 assert.ok(
-  quranServer.includes("supabaseServerAnonRequest<T>(publicFallbackPath, options)"),
+  /supabaseServerAnonRequest<T>\(\s*publicFallbackPath\s*,/.test(quranServer),
   "anonymous fallbacks must use the public projection rather than the service-role query",
 );
 assert.ok(
