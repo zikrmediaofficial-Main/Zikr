@@ -1,5 +1,5 @@
 import { getServerEnv } from "@/lib/env";
-import { fetchPublicVideoMetrics } from "@/features/social/services/youtube-public-metrics";
+import { fetchPublicVideoMetrics, isNotPubliclyPlayable } from "@/features/social/services/youtube-public-metrics";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { requireSocialQueueRows } from "@/features/social/services/social-queue-selection";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
@@ -28,10 +28,18 @@ type InsightUpsert = {
   queue_id: string;
   platform: "youtube";
   video_id: string;
-  metrics: { views: number | null; likes: number | null; comments: number | null };
+  metrics: {
+    views: number | null;
+    likes: number | null;
+    comments: number | null;
+    /** Set only on a row written because the video stopped being publicly playable. */
+    unavailable?: string;
+  };
   captured_at: string;
   source: "youtube-data-api-v3" | "youtube-public-page";
   scope: "public-statistics";
+  /** "unavailable" marks a capture that records why there is no number; null clears it. */
+  status: "unavailable" | null;
   updated_at: string;
 };
 
@@ -41,6 +49,12 @@ export type YoutubePostInsightsSyncResult = {
   fetched: number;
   updated: number;
   failed: number;
+  /**
+   * Videos that answered "not available to a signed-out reader". This is a fact about
+   * those videos, not a provider outage, so it does not fail the run - unless every
+   * candidate answers that way, which is a fault and is raised instead.
+   */
+  unplayable: number;
 };
 
 const INSIGHTS_REFRESH_MS = 6 * 60 * 60 * 1000;
@@ -202,15 +216,44 @@ async function syncYoutubeInsightsFromPublicPages(limit: number): Promise<Youtub
   const { candidates, nextCursor } = scan;
   if (candidates.length === 0) {
     await writeSocialInsightsScanCursor("youtube", nextCursor);
-    return { configured: true, candidates: 0, fetched: 0, updated: 0, failed: 0 };
+    return { configured: true, candidates: 0, fetched: 0, updated: 0, failed: 0, unplayable: 0 };
   }
 
   const capturedAt = new Date().toISOString();
   const upserts: InsightUpsert[] = [];
   let failed = 0;
+  let unplayable = 0;
   for (const candidate of candidates) {
     try {
       const metrics = await fetchPublicVideoMetrics(candidate.videoId);
+      if (metrics.views === null && isNotPubliclyPlayable(metrics.playability)) {
+        // The page answered and the video is not available to a signed-out reader:
+        // private, removed, age-restricted or members-only. That is a fact about the
+        // video, not a provider outage, so it is recorded and skipped rather than
+        // counted as a failure - otherwise one unavailable video fails the whole run
+        // every six hours and hides a real outage behind a known one.
+        unplayable += 1;
+        upserts.push({
+          queue_id: candidate.queueId,
+          platform: "youtube",
+          video_id: candidate.videoId,
+          metrics: {
+            views: null,
+            likes: null,
+            comments: null,
+            unavailable: "not-publicly-playable:" + (metrics.playability ?? "unknown"),
+          },
+          captured_at: capturedAt,
+          source: "youtube-public-page",
+          scope: "public-statistics",
+          status: "unavailable",
+          updated_at: capturedAt,
+        });
+        console.error(
+          "[youtube-insights] " + candidate.videoId + " is not publicly playable (" + metrics.playability + "); recorded as unavailable rather than counted as a failure.",
+        );
+        continue;
+      }
       // A row is only written when the page actually printed a count. Writing a null
       // row would look collected to every reader downstream.
       if (metrics.views === null) {
@@ -226,12 +269,19 @@ async function syncYoutubeInsightsFromPublicPages(limit: number): Promise<Youtub
         captured_at: capturedAt,
         source: "youtube-public-page",
         scope: "public-statistics",
+        status: null,
         updated_at: capturedAt,
       });
     } catch (error) {
       failed += 1;
       console.error("[youtube-insights] public page read failed for " + candidate.videoId + ":", error instanceof Error ? error.message : error);
     }
+  }
+
+  if (candidates.length > 0 && unplayable === candidates.length) {
+    throw new Error(
+      "Every YouTube post in this batch answered as not publicly playable (" + unplayable + " of " + candidates.length + "). One video changing is a video; all of them is the read, so this run fails rather than recording the whole channel as unavailable.",
+    );
   }
 
   if (upserts.length > 0) {
@@ -242,7 +292,7 @@ async function syncYoutubeInsightsFromPublicPages(limit: number): Promise<Youtub
     });
   }
   await writeSocialInsightsScanCursor("youtube", nextCursor);
-  return { configured: true, candidates: candidates.length, fetched: upserts.length, updated: upserts.length, failed };
+  return { configured: true, candidates: candidates.length, fetched: upserts.length, updated: upserts.length, failed, unplayable };
 }
 
 export async function syncYoutubePublishedPostInsights(
@@ -256,7 +306,7 @@ export async function syncYoutubePublishedPostInsights(
   const { candidates, nextCursor } = scan;
   if (candidates.length === 0) {
     await writeSocialInsightsScanCursor("youtube", nextCursor);
-    return { configured: true, candidates: 0, fetched: 0, updated: 0, failed: 0 };
+    return { configured: true, candidates: 0, fetched: 0, updated: 0, failed: 0, unplayable: 0 };
   }
 
   let fetched = 0;
@@ -302,6 +352,7 @@ export async function syncYoutubePublishedPostInsights(
         captured_at: capturedAt,
         source: "youtube-data-api-v3",
         scope: "public-statistics",
+        status: null,
         updated_at: capturedAt,
       });
     }
@@ -323,5 +374,5 @@ export async function syncYoutubePublishedPostInsights(
   }
 
   await writeSocialInsightsScanCursor("youtube", nextCursor);
-  return { configured: true, candidates: candidates.length, fetched, updated, failed: 0 };
+  return { configured: true, candidates: candidates.length, fetched, updated, failed: 0, unplayable: 0 };
 }
