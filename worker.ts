@@ -15,6 +15,7 @@
 // @ts-ignore -- .open-next/worker.js is build output and is absent when types are checked
 import openNextWorker from "./.open-next/worker.js";
 import { isAllowedHost, parseAllowedHosts } from "./src/lib/host-guard";
+import { cacheablePublicPath, carriesReaderIdentity } from "./src/lib/worker-cache-policy";
 
 const NOT_FOUND = () =>
   new Response("Not found", {
@@ -23,42 +24,41 @@ const NOT_FOUND = () =>
   });
 
 /**
- * The two detail routes are the expensive ones and they are the ones a scraper asks for
+ * The public detail routes are the expensive ones and they are the ones a scraper asks for
  * repeatedly: 1,245 requests to /hadith/* in half an hour, `cacheStatus: none` on every
  * single one, and 36,370 hadith pages behind them. Nothing on this zone can cache a Worker
  * response — the request is routed to the Worker before any zone cache rule applies — so
  * the cache has to live here, in front of the render.
  *
  * Measured before this: a detail render costs 0.2 to 0.36 s per database read, two or three
- * reads per page, plus the module graph; a cache hit costs a lookup. The request allowance
- * is not the constraint (19,640 of 100,000 that day), the CPU line is, and this converts
- * the constraint we have into the one we do not.
+ * reads per page, plus the module graph; a cache hit costs a lookup.
+ *
+ * Extended 2026-12-16 from the four hadith/dua prefixes to the public detail and hub routes
+ * that the Supabase egress measurement showed being re-rendered 30-100 times an hour each:
+ * every video, companion, prophet, dua and library page render was issuing its database
+ * reads again on every request, because the incremental cache below Next is read-only
+ * static assets and cannot store anything at runtime. See the egress measurement in
+ * docs/RESOURCE_RULES.md.
  */
-const CACHEABLE_ROOTS = ["/hadith/", "/en/hadith/", "/dua/", "/en/dua/"];
 const CACHE_TTL_SECONDS = 86400;
 
 /**
- * The routes worth caching: /hadith/<book>/<number> and /hadith/<book> and /dua/<slug>, in
- * both trees. The collection pages came in on measurement rather than on assumption: eight
- * hadith paths, the first of each collection among them, answered 503 on every probe, and
- * /hadith/bukhari was still landing in the analytics "none" bucket after the detail routes
- * started hitting. A collection page is the same shape of work as a detail page — a database
- * read and a long list — and its content is stable per locale.
- *
- * Anything deeper than two segments is not covered: /hadith/<book>/<number>/<anything> is
- * not a route this app serves and has no business in a cache.
+ * The cache key carries a version token, so every entry can be retired at once by changing
+ * one value. A 24-hour entry that cannot be purged is wrong in a way nobody reports: the
+ * page is simply stale and the reader assumes the site is. Publishing bumps the token; the
+ * TTL is the backstop, not the mechanism.
  */
-function cacheableDetailPath(pathname: string): boolean {
-  for (const root of CACHEABLE_ROOTS) {
-    if (!pathname.startsWith(root)) continue;
-    const rest = pathname.slice(root.length).split("/").filter(Boolean);
-    if (root.includes("hadith")) {
-      if (rest.length === 1 || rest.length === 2) return true;
-    } else if (rest.length === 1) {
-      return true;
-    }
-  }
-  return false;
+function cacheVersion(env: Record<string, unknown>): string {
+  const raw = env.CACHE_VERSION;
+  return typeof raw === "string" && /^[A-Za-z0-9._-]{1,32}$/.test(raw) ? raw : "1";
+}
+
+function cacheKeyFor(url: URL, version: string): Request {
+  // The version rides as a query parameter on the key only. The request handed to the app
+  // is untouched, so nothing about the render changes.
+  const keyed = new URL(url.toString());
+  keyed.searchParams.set("__cv", version);
+  return new Request(keyed.toString(), { method: "GET" });
 }
 
 function withCacheHeader(response: Response, state: "hit" | "miss" | "store-failed"): Response {
@@ -80,7 +80,8 @@ function withCacheHeader(response: Response, state: "hit" | "miss" | "store-fail
  * `private, no-store` on these pages is the framework's default, not a statement that the
  * page differs per reader. So the test asks the question that actually matters: is there
  * anything here that ties this response to one reader? A cookie it sets, or a `Vary` that
- * names Cookie. Two positive answers and nothing else.
+ * names Cookie. Two positive answers and nothing else. The request-side check in
+ * carriesReaderIdentity() covers the other direction.
  *
  * The 503 rule is separate and stays: a failure must never be handed to the next reader.
  */
@@ -101,16 +102,17 @@ function forStorage(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-async function serveDetailWithCache(
+async function servePublicWithCache(
   request: Request,
   url: URL,
   env: Record<string, unknown>,
   ctx: ExecutionContext,
 ): Promise<Response> {
   const cache = caches.default;
-  // The key is the full URL: the English tree is a different pathname and the query string
-  // is part of what renders, so neither can be dropped without serving the wrong HTML.
-  const key = new Request(url.toString(), { method: "GET" });
+  // The key is the full URL plus the version token: the English tree is a different
+  // pathname and the query string is part of what renders, so neither can be dropped
+  // without serving the wrong HTML.
+  const key = cacheKeyFor(url, cacheVersion(env));
   const handler = (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch;
 
   try {
@@ -135,15 +137,87 @@ async function serveDetailWithCache(
   return withCacheHeader(response, "miss");
 }
 
+/**
+ * Purge: POST a list of paths and every cached entry for them is deleted.
+ *
+ * This is the other half of a TTL. Publishing a video or editing a companion changes one
+ * page now and the rest of the cache stays valid, so a prefix purge is the wrong shape and
+ * an exact-path purge is the right one. The route is refused unless CACHE_PURGE_SECRET is
+ * set and the caller presents it; an unset secret disables the endpoint rather than
+ * defaulting it open.
+ */
+const PURGE_PATH = "/api/internal/cache/purge";
+
+function secretsMatch(provided: string, expected: string): boolean {
+  if (!provided || !expected || provided.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < provided.length; i += 1) diff |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+function jsonResponse(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+async function handlePurge(
+  request: Request,
+  url: URL,
+  env: Record<string, unknown>,
+): Promise<Response> {
+  const secret = typeof env.CACHE_PURGE_SECRET === "string" ? env.CACHE_PURGE_SECRET : "";
+  if (!secret) return jsonResponse({ error: "purge is not configured" }, 404);
+  if (request.method !== "POST") return jsonResponse({ error: "method not allowed" }, 405);
+  if (!secretsMatch(request.headers.get("x-zikr-cache-purge") ?? "", secret)) {
+    return jsonResponse({ error: "forbidden" }, 403);
+  }
+
+  let payload: unknown = null;
+  try {
+    payload = await request.json();
+  } catch {
+    return jsonResponse({ error: "body must be JSON" }, 400);
+  }
+  const paths = (payload as { paths?: unknown } | null)?.paths;
+  if (!Array.isArray(paths) || paths.length === 0 || paths.length > 200) {
+    return jsonResponse({ error: "body must be { paths: string[] } with 1-200 entries" }, 400);
+  }
+
+  const cache = caches.default;
+  const version = cacheVersion(env);
+  let purged = 0;
+  for (const entry of paths) {
+    if (typeof entry !== "string" || !entry.startsWith("/")) continue;
+    if (!cacheablePublicPath(entry.split("?")[0] ?? entry)) continue;
+    const target = new URL(entry, url.origin);
+    try {
+      if (await cache.delete(cacheKeyFor(target, version))) purged += 1;
+    } catch {
+      // A failed delete is reported in the count, never as a failed purge.
+    }
+  }
+  return jsonResponse({ purged, requested: paths.length, version }, 200);
+}
+
 export default {
   async fetch(request: Request, env: Record<string, unknown>, ctx: ExecutionContext) {
     const url = new URL(request.url);
     const allowed = parseAllowedHosts(env.ALLOWED_HOSTS as string | undefined);
     if (!isAllowedHost(url.hostname, allowed)) return NOT_FOUND();
-    // Two independent reasons a reader-specific page cannot be stored: it has to be one of
-    // the four detail prefixes to be considered at all, and then it has to pass storable().
-    if (request.method === "GET" && cacheableDetailPath(url.pathname)) {
-      return serveDetailWithCache(request, url, env, ctx);
+
+    if (url.pathname === PURGE_PATH) return handlePurge(request, url, env);
+
+    // Three independent reasons a reader-specific page cannot be stored: it has to be a
+    // public route from the allowlist, the request must carry no reader identity, and the
+    // response must pass storable().
+    if (
+      request.method === "GET" &&
+      cacheablePublicPath(url.pathname) &&
+      !carriesReaderIdentity(request)
+    ) {
+      return servePublicWithCache(request, url, env, ctx);
     }
     return (openNextWorker as { fetch: ExportedHandlerFetchHandler }).fetch(request, env, ctx);
   },

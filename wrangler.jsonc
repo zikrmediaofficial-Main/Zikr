@@ -39,7 +39,13 @@
     // so a workers.dev or pages.dev mirror of the site cannot be crawled. See worker.ts.
     "ALLOWED_HOSTS": "zikrmediaofficial.dpdns.org,preview.zikrmediaofficial.dpdns.org",
     "NEXT_PUBLIC_SITE_URL": "https://zikrmediaofficial.dpdns.org",
-    "SUPABASE_URL": "https://zqtssvlvmkzeeyqghqfk.supabase.co"
+    "SUPABASE_URL": "https://zqtssvlvmkzeeyqghqfk.supabase.co",
+    // Cache version token for the Worker-side public page cache (worker.ts). Every cached
+    // entry's key carries it, so changing this one value retires the whole cache at the
+    // next deploy. Publishing normally purges by path through /api/internal/cache/purge
+    // instead, which needs CACHE_PURGE_SECRET set as a secret; until that secret exists the
+    // purge route answers 404 and the 24h TTL is the only expiry.
+    "CACHE_VERSION": "1"
   },
   "observability": {
     "enabled": true
