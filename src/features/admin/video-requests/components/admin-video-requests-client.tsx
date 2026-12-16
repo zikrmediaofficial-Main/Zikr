@@ -829,20 +829,6 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
           <a href="#voices" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">الأصوات</a>
           <span className="mx-1 h-6 w-px bg-brand-gold/10" aria-hidden="true" />
           <Link href="/admin/video/studio" className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10">استوديو الإنشاء</Link>
-          {/* This used to be <Link href="/admin/video/review">المراجعة والاعتماد</Link>, and
-              /admin/video/review does not exist: the owner pressed a control named like the
-              action he wanted and got a page-not-found, which on a phone reads as a button
-              that does nothing. The review queue is a view of this page, so it is a filter
-              here, and it is named for the place rather than for the act - «المراجعة». The
-              act is the approve button inside, and it says so. */}
-          <button
-            type="button"
-            aria-pressed={filter === "review"}
-            onClick={() => applyFilter("review")}
-            className={`rounded-xl border px-4 py-2 text-sm ${filter === "review" ? "border-brand-gold/40 bg-brand-gold/10 font-semibold text-brand-gold" : "border-brand-gold/10 text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold"}`}
-          >
-            المراجعة
-          </button>
           <Link href="/admin/social" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">النشر الاجتماعي</Link>
           <Link href="/admin/automation" className="rounded-xl border border-brand-gold/10 px-4 py-2 text-sm text-brand-cream/65 hover:border-brand-gold/25 hover:text-brand-gold">التشغيل الآلي</Link>
         </div>
