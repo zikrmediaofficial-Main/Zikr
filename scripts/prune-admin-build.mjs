@@ -19,12 +19,22 @@
  * build fail type checking with TS7031). So a route survives when any file that
  * survives imports something inside it, and the run says which file kept it.
  *
+ * The test suite goes too. `tsconfig.json` type checks every TypeScript file under scripts, so
+ * the admin build compiles the tests, and a test that imports a public page cannot resolve it
+ * once that page is pruned. On 2026-12-16 `scripts/tests/kids-puzzle-english.test.ts` imported
+ * `src/app/(ar)/kids/puzzle/page`, the deploy failed at the OpenNext build with TS2307, and
+ * nothing shipped: the cron-trigger Worker change in that commit never reached production.
+ * Tests are never part of the Worker's bundle and are never run there, so the admin build does
+ * not need them. Keeping the page instead would put a public route back into the admin bundle
+ * to satisfy a file that is not in it.
+ *
  * Run this before the admin build, deploy the admin Worker, then restore the
  * tree with `git checkout -- .` before the public build.
  *
  * Usage: node scripts/prune-admin-build.mjs [--dry-run]
  */
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { dirname, join, relative, resolve } from "node:path";
 
 const dryRun = process.argv.includes("--dry-run");
@@ -77,59 +87,74 @@ function inside(target, dir) {
   return target === dir || target.startsWith(`${dir}/`);
 }
 
-const candidates = [];
-for (const name of readdirSync(join("src", "app", "(ar)"))) {
-  if (KEEP_ROUTES.has(name) || KEEP_BUILD_INPUTS.has(name)) continue;
-  candidates.push(`src/app/(ar)/${name}`);
-}
-for (const name of readdirSync(join("src", "app", "api"))) {
-  if (KEEP_API.has(name)) continue;
-  candidates.push(`src/app/api/${name}`);
-}
-// The English tree is a public surface; the admin panel has no English routes.
-candidates.push("src/app/en");
+export function planPrune() {
+  const candidates = [];
+  for (const name of readdirSync(join("src", "app", "(ar)"))) {
+    if (KEEP_ROUTES.has(name) || KEEP_BUILD_INPUTS.has(name)) continue;
+    candidates.push(`src/app/(ar)/${name}`);
+  }
+  for (const name of readdirSync(join("src", "app", "api"))) {
+    if (KEEP_API.has(name)) continue;
+    candidates.push(`src/app/api/${name}`);
+  }
+  // The English tree is a public surface; the admin panel has no English routes.
+  candidates.push("src/app/en");
 
-// Resolve the import graph once, then drop candidates until nothing that
-// survives still imports a dropped candidate. A reference only counts when the
-// referencing file itself survives, so the English tree's imports of the Arabic
-// pages do not keep those pages alive.
-const allFiles = walk("src");
-const graph = new Map(allFiles.map((file) => [file, importsOf(file)]));
-const kept = new Map();
-let removed = new Set(candidates);
-for (;;) {
-  const survivors = allFiles.filter((file) => !candidates.some((dir) => inside(file, dir) && removed.has(dir)));
-  const referenced = new Map();
-  for (const file of survivors) {
-    for (const target of graph.get(file) ?? []) {
-      for (const dir of removed) {
-        if (inside(target, dir) && !referenced.has(dir)) referenced.set(dir, file);
+  // Resolve the import graph once, then drop candidates until nothing that
+  // survives still imports a dropped candidate. A reference only counts when the
+  // referencing file itself survives, so the English tree's imports of the Arabic
+  // pages do not keep those pages alive.
+  const allFiles = walk("src");
+  const graph = new Map(allFiles.map((file) => [file, importsOf(file)]));
+  const kept = new Map();
+  const removed = new Set(candidates);
+  for (;;) {
+    const survivors = allFiles.filter((file) => !candidates.some((dir) => inside(file, dir) && removed.has(dir)));
+    const referenced = new Map();
+    for (const file of survivors) {
+      for (const target of graph.get(file) ?? []) {
+        for (const dir of removed) {
+          if (inside(target, dir) && !referenced.has(dir)) referenced.set(dir, file);
+        }
       }
     }
+    if (referenced.size === 0) break;
+    for (const [dir, file] of referenced) {
+      removed.delete(dir);
+      kept.set(dir, file);
+    }
   }
-  if (referenced.size === 0) break;
-  for (const [dir, file] of referenced) {
-    removed.delete(dir);
-    kept.set(dir, file);
+  return { removed: [...removed], kept };
+}
+
+/** Directories the build type checks but the Worker never serves or runs. */
+export const NOT_IN_THE_BUNDLE = ["scripts/tests"];
+
+function main() {
+  const { removed, kept } = planPrune();
+  const removedPaths = removed;
+  if (!dryRun) {
+    for (const path of removedPaths) rmSync(path, { recursive: true, force: true });
+    for (const path of NOT_IN_THE_BUNDLE) rmSync(path, { recursive: true, force: true });
+  }
+
+  // Fail loudly rather than pruning nothing: if the app router moved, this guard
+  // stops the deploy instead of shipping the full bundle again.
+  for (const required of [join("src", "app", "(ar)", "admin"), join("src", "app", "api", "admin")]) {
+    if (!existsSync(required)) {
+      throw new Error(`prune-admin-build: ${required} is missing; the app layout changed and this prune is stale`);
+    }
+  }
+
+  console.log(`prune-admin-build: removed ${removedPaths.length} paths${dryRun ? " (dry run)" : ""}`);
+  for (const path of removedPaths.sort()) console.log(`  - ${path}`);
+  console.log(`prune-admin-build: removed from the admin build, not part of the bundle: ${NOT_IN_THE_BUNDLE.join(", ")}${dryRun ? " (dry run)" : ""}`);
+  if (kept.size > 0) {
+    console.log(`prune-admin-build: kept ${kept.size} public paths that surviving code imports`);
+    for (const [path, file] of [...kept].sort()) console.log(`  + ${path} (imported by ${file})`);
   }
 }
 
-const removedPaths = [...removed];
-if (!dryRun) {
-  for (const path of removedPaths) rmSync(path, { recursive: true, force: true });
-}
-
-// Fail loudly rather than pruning nothing: if the app router moved, this guard
-// stops the deploy instead of shipping the full bundle again.
-for (const required of [join("src", "app", "(ar)", "admin"), join("src", "app", "api", "admin")]) {
-  if (!existsSync(required)) {
-    throw new Error(`prune-admin-build: ${required} is missing; the app layout changed and this prune is stale`);
-  }
-}
-
-console.log(`prune-admin-build: removed ${removedPaths.length} paths${dryRun ? " (dry run)" : ""}`);
-for (const path of removedPaths.sort()) console.log(`  - ${path}`);
-if (kept.size > 0) {
-  console.log(`prune-admin-build: kept ${kept.size} public paths that surviving code imports`);
-  for (const [path, file] of [...kept].sort()) console.log(`  + ${path} (imported by ${file})`);
-}
+const invokedDirectly =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (invokedDirectly) main();
