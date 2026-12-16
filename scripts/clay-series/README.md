@@ -37,10 +37,32 @@ The marks live in `assets/` in the repository, but `mark_film.py` reads them fro
 
 ## Recitation
 
-`recitation/gate.py` refuses any film that needs recitation until an approved source exists.
-`recitation/approved-sources.json` is empty on purpose: until a source is chosen, the committed
-copy builds only the episodes that carry no recitation. Editing a builder cannot widen that, by
+`recitation/gate.py` refuses any film that needs recitation until an approved source exists, and
+`recitation/approved-sources.json` is the list it reads. Editing a builder cannot widen that, by
 design.
+
+**What you may cut to, as of 2026-12-15.** One source is approved:
+
+| | |
+|---|---|
+| Reciter | Aaqib Azeez (عاقب عزيز) |
+| Licence | CC0 1.0, a worldwide waiver, commercial use included |
+| Usable chapters | **1-2, 4-7, 33-66, 68-114** |
+| Not usable | **3, 8-32, 67** (excluded for tajweed: he states in writing that these are being re-recorded) and **28** (no recording) |
+| Source page | https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez |
+
+So before you choose verses for a film, check the chapter. A film that recites هود (11),
+العنكبوت (29) or any other chapter in 8-32 has no approved recording to cut to, whatever the
+episode is about, and it will not build. That is why بدر (3, 8) and يونس (21) are held, and why
+نوح, whose verses are 71, 11 and 29, cannot use this source either.
+
+The gate refuses those chapters itself — they are listed as `missing_chapters` in the approved
+file — and the builder writes the chapters it actually recites to `<film>.recitation.json` beside
+the output, so the queue row can carry them and the publish gate can check the same band.
+
+Every field in the approved list cites its evidence. The decisions, and the sources that were
+considered and rejected with the reason for each, are in
+`docs/audio/RECITATION_RIGHTS_RECORD_2026-12-12.md`. Read that before proposing a new reciter.
 
 ## The manifests
 

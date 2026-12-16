@@ -13,7 +13,7 @@ Episode JSON:
 Narration wavs are read from NARR_DIR (default /tmp/ep/narr) as narr-NN.wav.
 Verse audio comes from VERSE_SOURCE (everyayah | project_cdn), see verse_file().
 """
-import json, os, subprocess, sys, pathlib
+import hashlib, json, os, subprocess, sys, pathlib
 
 FF = "/opt/instinct/media/bin/ffmpeg"
 FP = "/opt/instinct/media/bin/ffprobe"
@@ -84,8 +84,46 @@ def gate_check(spec):
     if needs_recitation(spec):
         source, units = RECITATION_GATE.resolve(spec)
         _GATE.update(done=True, source=source, units=units)
+        write_recitation_sidecar(spec, source)
     else:
         _GATE.update(done=True, source=None, units={})
+
+
+def film_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def write_recitation_sidecar(spec, source, film=None):
+    """The source and the chapters, next to the film, so the queue row can carry them.
+
+    The publish gate checks the chapters against the approved band; the queue row is what reaches
+    it, so the answer has to leave this build as a file rather than living only in this process.
+    """
+    if not source:
+        return
+    out = spec.get("out")
+    if not out:
+        return
+    info = (spec.get("audio_source") or {}).get("resolved") or {}
+    path = pathlib.Path(out).with_suffix(".recitation.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "source_id": source["id"],
+        "chapters": info.get("chapters", []),
+        "reciter": source["name"],
+        "licence": source["licence"],
+    }
+    # The hash is what ties this sidecar to this film. Without it a re-render that overwrites the
+    # video and leaves the sidecar behind hands the new film the old declaration, and the publish
+    # gate would pass it on a claim that was true of a different file.
+    if film is not None and pathlib.Path(film).exists():
+        payload["sha256"] = film_sha256(film)
+        payload["film"] = pathlib.Path(film).name
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def credit_line(spec):
@@ -268,6 +306,8 @@ def stage_final(spec):
         stale.unlink()
     run([sys.executable, str(mark), str(raw), str(final), series_ar, "chunks"])
     run([sys.executable, str(mark), str(raw), str(final), series_ar, "finish"])
+    if _GATE["source"] is not None:
+        write_recitation_sidecar(spec, _GATE["source"], film=final)
     print("WROTE %s  %.2f MB  %.2fs  (marked: %s)" % (final, final.stat().st_size / 1e6, dur(final), series_ar))
 
 

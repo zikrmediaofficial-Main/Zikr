@@ -27,6 +27,7 @@ import { getFacebookPageCredentials } from "@/features/social/services/facebook-
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { assertPublishRowsAgree, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
+import { checkFilmRecitation } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
 import { shouldRestorePurgedPublishedVideo } from "@/features/videos/services/video-media-contract";
@@ -154,6 +155,21 @@ async function markQueueItem(
   return !expectedLease || (Array.isArray(updated) && updated.length > 0);
 }
 
+async function hasFilmRecitationApproval(item: SocialPublishQueueItem, request: VideoPublishRequestSnapshot | null): Promise<boolean> {
+  if (item.content_type !== "clay_video") return true;
+  const content = request?.content;
+  const verdict = await checkFilmRecitation({
+    contentType: item.content_type,
+    content: content && typeof content === "object" && !Array.isArray(content)
+      ? content as Record<string, unknown> : null,
+    metadata: item.metadata ?? null,
+    storageUrl: getServerEnv().SUPABASE_URL,
+    videoUrl: item.video_url,
+  });
+  if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
+  return verdict.ok;
+}
+
 async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promise<boolean> {
   if (item.metadata?.sourceMediaMissing === true) return false;
   if (!isVideoContentType(item.content_type)) return true;
@@ -161,7 +177,7 @@ async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promi
   const manual = await verifyManualEpisodeApproval(item.metadata ?? null, item.video_url);
   if (manual.ok) {
     console.log("[social-publishing] Handmade episode approved for publishing by", manual.approval.approver, "at", manual.approval.approvedAt, "item", item.id);
-    return true;
+    return hasFilmRecitationApproval(item, null);
   }
   if (item.metadata?.manualEpisodeApproval !== undefined) {
     console.error("[social-publishing] Manual episode approval rejected:", manual.ok ? "ok" : manual.reason, "item", item.id);
@@ -175,7 +191,7 @@ async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promi
       contentId: item.content_id,
       queuedVideoUrl: item.video_url,
       request: rows?.[0] ?? null,
-    });
+    }) && await hasFilmRecitationApproval(item, rows?.[0] ?? null);
   } catch (error) {
     console.error("[social-publishing] Video approval lookup failed; holding video item:", item.id, error);
     return false;
@@ -385,14 +401,17 @@ async function getApprovedVideoQueueItemIds(
     const approvedIds = new Set<string>();
     for (const item of videoItems) {
       if (!item.content_id || !item.video_url) continue;
-      if (isVideoQueueItemApprovedForPublishing({
+      const request = requestsById.get(item.content_id) ?? null;
+      if (!isVideoQueueItemApprovedForPublishing({
         contentType: item.content_type,
         contentId: item.content_id,
         queuedVideoUrl: item.video_url,
-        request: requestsById.get(item.content_id) ?? null,
+        request,
       })) {
-        approvedIds.add(item.id);
+        continue;
       }
+      if (!(await hasFilmRecitationApproval(item, request))) continue;
+      approvedIds.add(item.id);
     }
     return approvedIds;
   } catch (error) {
