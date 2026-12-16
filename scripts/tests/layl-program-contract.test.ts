@@ -146,7 +146,13 @@ const studio = readFileSync("src/app/(ar)/admin/video/studio/page.tsx", "utf8");
 assert.ok(panel.includes("/api/admin/videos/create"), "Layl must submit into the existing production queue");
 assert.ok(panel.includes("/api/admin/video-generation"), "Layl must read its actual production queue");
 assert.ok(panel.includes("/video/templates/layl.svg"), "the admin panel must preview the actual Layl cartoon presenter");
-assert.ok(panel.includes("visualBackground: activeEpisode.visualBackground"), "the admin panel must send the selected episode's visual background");
+// The request body moved into one shared builder in patch 6, so the panel no longer builds the
+// object itself. The property is still enforced where it now lives: the builder must send the
+// selected episode's visual background, and the panel must go through that builder rather than
+// building its own object - which is how two screens start sending different requests.
+const laylSchedule = readFileSync("src/features/videos/services/layl-program-schedule.ts", "utf8");
+assert.ok(laylSchedule.includes("visualBackground: episode.visualBackground"), "the shared Layl request builder must send the selected episode's visual background");
+assert.ok(panel.includes("buildLaylEpisodeRequestBody(activeEpisode, narration)"), "the admin panel must build its request through the shared builder, not its own object");
 assert.ok(studio.includes("<LaylProgramPanel />"), "the Layl program panel must be mounted in the site/mobile admin studio");
 assert.ok(studio.includes('label: "ليل"'), "Layl must be a tab in the studio panel row, not a collapsed section");
 for (const [label, component] of [
