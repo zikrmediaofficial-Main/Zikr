@@ -48,6 +48,16 @@ jobs:
       SITE: https://zikrmediaofficial.dpdns.org
       ISSUE_PREFIX: "SITE DOWN:"
     steps:
+      # The decision is a tested module, not inline bash, so this job has to have the repository.
+      # Without a checkout the import of scripts/site-health-decision.mjs fails with
+      # ERR_MODULE_NOT_FOUND, the step exits before it can decide anything, and the monitor cannot
+      # report the site down while the probe step stays green. The monitor needs no write access:
+      # contents: read above is enough for this, and the alert step uses its own token.
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - name: Probe the site
         id: probe
         run: |
