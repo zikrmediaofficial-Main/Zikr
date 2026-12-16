@@ -7,9 +7,9 @@ where it actually runs: a fixed defect with no guard is the next occurrence wait
 |---|---|---|---|---|
 | 1 | An assertion can pass while the thing it checks never ran (empty sweep scope, identical fixtures, exit-0 branches) | partly | yes | `scripts/tests/contrast-sweep-exit-code.test.mjs`, `contrast-pages.test.mjs`, `test-chain-coverage.test.mjs` — Quality Gate, every push and PR |
 | 2 | An instrument reports a clean state it never measured (counter wired to a different path; cached feed fetch; a sweep sampling an unpainted backdrop) | partly (#594 adds the denominator to the hadith counter) | partly | `scripts/tests/instrument-reports-its-denominator.test.ts` — Quality Gate. The sweep side is open on #512 |
-| 3 | An app timeout sits above the layer that enforces one (12 s guard over an 8 s statement_timeout) | yes | yes, as a ratchet | `scripts/tests/app-timeouts-below-role-limits.test.mjs` + `scripts/app-timeouts-baseline.json` (20 recorded) — Quality Gate |
+| 3 | An app timeout sits above the layer that enforces one (12 s guard over an 8 s statement_timeout) | yes | yes, as a ratchet | `scripts/tests/app-timeouts-below-role-limits.test.mjs` + `scripts/app-timeouts-baseline.json` (17 recorded on 16 Dec, out of 50 timeouts the scan finds) — Quality Gate |
 | 4 | A condition recorded in data that no writer reads (`needs_source_review: true`, published anyway) | yes (#553) | yes | DB trigger `videos_refuse_unreviewed_promotion`, every INSERT/UPDATE |
-| 5 | A surface paints itself dark without declaring it (`.on-dark` contract) | yes for both measured (#510, #547) | partial | `media-badge-scrim.test.mjs` (badge only) and `contrast-gold-on-dark-census.mjs --check` with a 242-entry baseline — both in Quality Gate |
+| 5 | A surface paints itself dark without declaring it (`.on-dark` contract) | yes for both measured (#510, #547) | partial | `media-badge-scrim.test.mjs` (badge only) and `contrast-gold-on-dark-census.mjs --check` with a 237-entry baseline (16 Dec) — both in Quality Gate |
 | 6 | A silent fallback presented as a complete answer (snapshot rows, truncated totals) | partly (#543 merged, #583 open) | no | — |
 | 7 | A pointer to content that no longer exists (9 dead YouTube ids, 404 detail pages) | yes (#551) | yes, once merged | `.github/workflows/youtube-availability.yml`, daily 06:23 UTC — the workflow file is on #593 and only registers from the default branch |
 | 8 | Derived data left stale when its definition changes (tsvector after the fold) | yes (recompute 2026-12-14) | no | — |
@@ -33,6 +33,26 @@ in conversation stays wrong where anyone else reads it, so the correction lives 
 
 ## What the numbers mean
 
-A baseline that nobody shrinks becomes a permanent exemption. Both ratchets — 20 app timeouts and
-242 gold-on-dark elements — carry a shrink target on the daily 10:00 defect wake, and a flat week
+A baseline that nobody shrinks becomes a permanent exemption. Both ratchets — 17 app timeouts and
+237 gold-on-dark elements, both counted on 16 Dec — carry a shrink target on the daily 10:00 defect wake, and a flat week
 is a finding rather than a quiet week.
+
+## Sweep of the baselines, 16 December
+
+Every baseline file in `scripts/` was read for the key it stores, because a key that moves when
+nobody's behaviour moved teaches people to rewrite the baseline without reading it:
+
+| Baseline | Entries | Key |
+|---|---|---|
+| `app-timeouts-baseline.json` | 17 | `path:line` + the timeout and the limit it breaks |
+| `contrast-gold-on-dark-baseline.json` | 237 | `path`, element tag, class string |
+| `contrast-admin-baseline.json` | 9 | floor |
+| `contrast-baseline-admin.json`, `contrast-baseline.json` | 5 each | measurement record |
+| `en-arabic-baseline.json` | 46 | route |
+| `en-title-mechanism-baseline.json` | 2 | note |
+
+One of the seven keys on a line number, and it is class 3's. #752 added 24 lines to
+`video-clips/route.ts` and the gate failed on a timeout that was already recorded, with the same
+value and the same role judgement. The fix, keying on path, value, judgement and an occurrence
+number instead of the line, is open as #756 against `area/infra`; it is not on `area/site`, which
+is where the guard's 17 entries were counted.
