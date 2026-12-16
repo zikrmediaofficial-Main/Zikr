@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PurgeGeneratedVideosControl } from "@/features/admin/components/purge-generated-videos-control";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
+import { VideoApprovalPanel } from "@/features/admin/video-requests/components/video-approval-panel";
 import type { VideoGenerationRequest } from "@/features/videos/services/video-automation";
 import { prepareGeneratedVideoContentForDeletion } from "@/features/videos/services/video-request-deletion";
 import { parseTechnicalQaRejection } from "@/features/videos/services/video-technical-qa-report";
@@ -392,9 +393,6 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [details, setDetails] = useState<VideoGenerationRequest | null>(null);
-  const [approvalChecks, setApprovalChecks] = useState<Record<ApprovalCheckKey, boolean>>({
-    sourceVerified: false, audioReviewed: false, visualsReviewed: false, captionsReviewed: false, rightsReviewed: false,
-  });
 
   const PAGE_SIZE = 200;
   const load = useCallback(async (targetPage = 0) => {
@@ -731,7 +729,6 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
       const response = await fetch(`/api/admin/videos/${encodeURIComponent(id)}`, { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "تعذر تحميل التفاصيل.");
-      setApprovalChecks({ sourceVerified: false, audioReviewed: false, visualsReviewed: false, captionsReviewed: false, rightsReviewed: false });
       setDetails(data);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "تعذر تحميل التفاصيل.");
@@ -740,81 +737,9 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
     }
   }
 
-  async function approveForPublishing() {
-    if (!details) return;
-    const missingChecks = APPROVAL_CHECKS.filter((check) => !approvalChecks[check.key]);
-    if (missingChecks.length > 0) {
-      // A refusal that says nothing is indistinguishable from a broken button: this reached the
-      // owner as "the approval does not respond" when the real answer was five unticked boxes.
-      setError("لم يُسجَّل الاعتماد: لم تُعلَّم هذه الفحوص بعد — " + missingChecks.map((check) => check.short).join("، ") + ".");
-      setMessage("");
-      return;
-    }
-    setBusyId(details.id); setError(""); setMessage("");
-    try {
-      const response = await fetch("/api/admin/video-generation", {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: details.id, action: "approve_publish", qaChecklist: approvalChecks }),
-      });
-      const responseData = await response.json().catch(() => ({}));
-      if (!response.ok && responseData.error === "step_up_required" && redirectToAdminStepUp(responseData.nextPath)) return;
-      if (!response.ok) throw new Error(responseData.error || "تعذر اعتماد الفيديو للنشر.");
-      // A 2xx is not an acceptance. The body has to say ok, and the record has to read back as
-      // approved, or the dialog stays open and says which of the two failed - because "the
-      // server accepted" and "the record changed" are different events and this screen used
-      // to close as if they were the same one.
-      if (responseData?.ok !== true) {
-        setError("رد الخادم لم يؤكد الاعتماد. لم يتغير شيء؛ أعد المحاولة وأبلغ عن هذا النص.");
-        await load();
-        return;
-      }
-      const verification = await fetch(`/api/admin/videos/${encodeURIComponent(details.id)}`, { cache: "no-store" });
-      const verifiedRow = await verification.json().catch(() => ({}));
-      if (!verification.ok || !isContentApproved(verifiedRow?.content)) {
-        setError("أكد الخادم استلام الاعتماد، لكن السجل ما زال يُقرأ غير معتمد. لم تُغلق النافذة؛ أعد تحميل الصفحة وأبلغ عن هذا النص.");
-        await load();
-        return;
-      }
-      setMessage("تم تسجيل مراجعة الفيديو العام. سيُعاد فحص المصدر والوسائط قبل أي نشر مجدول؛ فيديوهات الأطفال تعتمد آليًا فقط.");
-      setDetails(null); await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "تعذر اعتماد الفيديو للنشر.");
-    } finally { setBusyId(null); }
-  }
 
-  // Owner override: the owner presses this himself for one request the automated
-  // checks stopped. The confirm names exactly what will be skipped and the reason
-  // is recorded with the approval in the audit log.
-  async function ownerApproveOverride() {
-    if (!details) return;
-    const skipped = APPROVAL_CHECKS.filter((check) => !approvalChecks[check.key]).map((check) => check.label);
-    const kidsSkipped = details.content && typeof details.content === "object" && !Array.isArray(details.content)
-      ? (details.content as Record<string, unknown>).audience === "kids"
-      : false;
-    const warning = [
-      "اعتماد المالك اليدوي: الفحص التلقائي مش هيحكم على الفيديو ده.",
-      skipped.length ? `الفحوص التي ستُتخطى: ${skipped.join("، ")}.` : "كل الفحوص المعلَّمة مكتملة، لكن الاعتماد هيتم يدويًا منك.",
-      kidsSkipped ? "تنبيه: الفيديو ده محتوى أطفال، وفحص أمان الأطفال التلقائي مش هيوقف النشر بعد الاعتماد اليدوي." : "",
-      "العملية هتتسجل باسمك في سجل الإدارة. تكمل؟",
-    ].filter(Boolean).join("\n");
-    if (!window.confirm(warning)) return;
-    const reason = window.prompt("اكتب سبب الاعتماد اليدوي (هيتسجل في السجل):", "");
-    if (!reason || reason.trim().length < 3) return;
-    setBusyId(details.id); setError(""); setMessage("");
-    try {
-      const response = await fetch("/api/admin/video-generation", {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: details.id, action: "owner_approve", confirm: true, reason: reason.trim() }),
-      });
-      const responseData = await response.json().catch(() => ({}));
-      if (!response.ok && responseData.error === "step_up_required" && redirectToAdminStepUp(responseData.nextPath)) return;
-      if (!response.ok) throw new Error(responseData.error || "تعذر الاعتماد اليدوي.");
-      setMessage("تم الاعتماد اليدوي من المالك وتسجيله في سجل الإدارة. سيُنشر الفيديو في أول موعد متاح.");
-      setDetails(null); await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "تعذر الاعتماد اليدوي.");
-    } finally { setBusyId(null); }
-  }
+
+
 
   return (
     <Container className="space-y-7 py-10 text-right" dir="rtl">
@@ -1237,38 +1162,10 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                   </div>
                 ) : (
                   <>
-                    <h3 className="text-lg font-bold text-brand-gold">مراجعة واعتماد الفيديو العام</h3>
-                    <p className="text-sm leading-6 text-brand-cream/60">شاهد الفيديو كاملًا واستمع إلى الصوت، ثم استكمل الفحوص اللازمة قبل تسجيل الاعتماد.</p>
-                    <div className="space-y-3">
-                      {APPROVAL_CHECKS.map((check) => (
-                        <label key={check.key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-brand-gold/10 bg-black/15 p-3 text-sm leading-6 text-brand-cream/80">
-                          <input type="checkbox" checked={approvalChecks[check.key]} onChange={(event) => setApprovalChecks((current) => ({ ...current, [check.key]: event.target.checked }))} className="mt-1 h-4 w-4 accent-amber-300" />
-                          <span>{check.label}</span>
-                        </label>
-                      ))}
-                    </div>
-                    {(() => {
-                      const progress = approvalProgress(approvalChecks);
-                      return (
-                        <p role="status" className="text-xs leading-6 text-brand-cream/70">
-                          <span className={progress.missing.length ? "font-semibold text-amber-200/90" : "font-semibold text-emerald-200/90"}>
-                            {progress.done} من {progress.total}
-                          </span>
-                          {progress.missing.length
-                            ? " — الزر معطّل حتى تُعلَّم الفحوص الخمسة. لم يتبقَّ: " + progress.missing.join("، ") + "."
-                            : " — الفحوص الخمسة مكتملة؛ الاعتماد جاهز للتسجيل."}
-                        </p>
-                      );
-                    })()}
-                    <Button variant="primary" disabled={busyId === details.id || APPROVAL_CHECKS.some((check) => !approvalChecks[check.key])} onClick={() => void approveForPublishing()}>
-                      {busyId === details.id ? "جاري تسجيل الاعتماد…" : "اعتماد الفيديو للنشر"}
-                    </Button>
-                    <div className="mt-4 rounded-xl border border-red-400/25 bg-red-500/10 p-4">
-                      <p className="text-xs leading-5 text-red-200/80">اعتماد المالك اليدوي يتخطى الفحوص الآلية لهذا الفيديو فقط، وبيتسجل باسمك في سجل الإدارة. استخدمه لما تكون راجعت الفيديو بنفسك.</p>
-                      <Button variant="outline" disabled={busyId === details.id} onClick={() => void ownerApproveOverride()}>
-                        {busyId === details.id ? "جاري الاعتماد اليدوي…" : "اعتماد المالك (يدوي)"}
-                      </Button>
-                    </div>
+                    {/* One implementation of the approval flow, shared with the video's own page.
+                        The block this replaces was the second copy, and two copies of one flow
+                        drift until someone presses the one that is behind. */}
+                    <VideoApprovalPanel requestId={details.id} />
                   </>
                 )}
               </section>

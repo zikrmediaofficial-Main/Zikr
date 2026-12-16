@@ -74,6 +74,42 @@ export function VideoApprovalPanel({ requestId }: { requestId: string }) {
     }
   }
 
+  // The owner override skips the automated checks for one video and records why. It lives
+  // here because this is where the checks live: it needs to know which ones are unticked,
+  // and a second copy of that state is how the two flows drifted apart in the first place.
+  async function ownerOverride() {
+    if (busy) return;
+    const skipped = CHECKS.filter((check) => !checks[check.key]).map((check) => check.label);
+    const warning = [
+      'اعتماد المالك اليدوي: الفحص التلقائي مش هيحكم على الفيديو ده.',
+      skipped.length ? 'الفحوص التي ستُتخطى: ' + skipped.join('، ') + '.' : 'كل الفحوص المعلَّمة مكتملة، لكن الاعتماد هيتم يدويًا منك.',
+      'العملية هتتسجل باسمك في سجل الإدارة. تكمل؟',
+    ].join('\n');
+    if (!window.confirm(warning)) return;
+    const reason = window.prompt('اكتب سبب الاعتماد اليدوي (هيتسجل في السجل):', '');
+    if (!reason || reason.trim().length < 3) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch('/api/admin/video-generation', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: requestId, action: 'owner_approve', confirm: true, reason: reason.trim() }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok && data?.error === 'step_up_required' && redirectToAdminStepUp(data?.nextPath)) return;
+      if (!response.ok) throw new Error(data?.error || 'تعذر الاعتماد اليدوي.');
+      if (data?.ok !== true) throw new Error('رد الخادم لم يؤكد الاعتماد اليدوي. لم يتغير شيء.');
+      setMessage('تم الاعتماد اليدوي من المالك وتسجيله في سجل الإدارة.');
+      setChecks(EMPTY);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'تعذر الاعتماد اليدوي.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="space-y-4 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-5">
       <div>
@@ -102,6 +138,12 @@ export function VideoApprovalPanel({ requestId }: { requestId: string }) {
       <Button variant="primary" disabled={busy || missing.length > 0} onClick={() => void approve()}>
         {busy ? 'جاري تسجيل الاعتماد…' : 'اعتماد الفيديو للنشر'}
       </Button>
+      <div className="rounded-xl border border-red-400/25 bg-red-500/10 p-4">
+        <p className="text-xs leading-5 text-red-200/80">اعتماد المالك اليدوي يتخطى الفحوص الآلية لهذا الفيديو فقط، وبيتسجل باسمك في سجل الإدارة. استخدمه لما تكون راجعت الفيديو بنفسك.</p>
+        <Button variant="outline" disabled={busy} onClick={() => void ownerOverride()}>
+          {busy ? 'جاري الاعتماد اليدوي…' : 'اعتماد المالك (يدوي)'}
+        </Button>
+      </div>
     </section>
   );
 }
