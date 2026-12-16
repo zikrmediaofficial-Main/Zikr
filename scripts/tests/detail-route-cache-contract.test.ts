@@ -1,0 +1,198 @@
+// The Worker entry caches the public content routes, and it caches them carefully.
+//
+// Measured on 2026-12-12: 1,245 requests to /hadith/* in half an hour, `cacheStatus: none`
+// on every one of them — no zone rule can cache a Worker response on this zone, because the
+// request is routed to the Worker first — 36,370 hadith pages behind them, and a render that
+// costs two or three database reads. The cache lives in the Worker entry for that reason.
+//
+// Two halves. The allowlist and the reader-identity test are exercised by calling them, in
+// `src/lib/worker-cache-policy.ts`, because the question "which paths may be cached" is
+// answered by the function and not by reading it. The storage rules around them — success
+// only, a clone, a fire-and-forget put — cannot run without a Worker runtime, so those stay
+// assertions about the entry's source.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  CACHEABLE_DETAIL_ROOTS,
+  CACHEABLE_HUBS,
+  cacheablePublicPath,
+  carriesReaderIdentity,
+} from "../../src/lib/worker-cache-policy";
+
+const source = readFileSync("worker.ts", "utf8");
+
+// ── The admitted set, enumerated ─────────────────────────────────────────────
+// A literal list on purpose: a new hub or root has to be added here as well, so widening
+// the cache is a change someone reads rather than a one-word edit in the policy.
+
+assert.deepEqual(
+  [...CACHEABLE_HUBS].sort(),
+  [
+    "/companions", "/dua", "/duas", "/en/companions", "/en/dua", "/en/duas",
+    "/en/hadith", "/en/library", "/en/prophets", "/en/videos",
+    "/hadith", "/library", "/prophets", "/videos",
+  ],
+  "the hub set must be exactly these fourteen, in both trees",
+);
+
+assert.deepEqual(
+  CACHEABLE_DETAIL_ROOTS.map((entry) => [entry.root, entry.maxDepth]),
+  [
+    ["/hadith/", 2], ["/en/hadith/", 2],
+    ["/dua/", 1], ["/en/dua/", 1],
+    ["/videos/", 1], ["/en/videos/", 1],
+    ["/companions/", 1], ["/en/companions/", 1],
+    ["/prophets/", 1], ["/en/prophets/", 1],
+    ["/library/", 2], ["/en/library/", 2],
+    ["/duas/", 1], ["/en/duas/", 1],
+  ],
+  "the detail roots and their depths must be exactly these",
+);
+
+// Every hub is admitted, and the trailing-slash form of it is admitted too.
+for (const hub of CACHEABLE_HUBS) {
+  assert.equal(cacheablePublicPath(hub), true, `${hub} is a public hub and must be cacheable`);
+  assert.equal(cacheablePublicPath(`${hub}/`), true, `${hub}/ must normalise to the hub`);
+}
+
+// Every root is admitted at every depth it declares, in both trees.
+for (const { root, maxDepth } of CACHEABLE_DETAIL_ROOTS) {
+  for (let depth = 1; depth <= maxDepth; depth += 1) {
+    const path = root + Array.from({ length: depth }, (_, i) => `seg${i + 1}`).join("/");
+    assert.equal(cacheablePublicPath(path), true, `${path} is within ${root} at depth ${depth}`);
+  }
+}
+
+// Named cases, so the shapes that matter are visible rather than implied.
+for (const path of [
+  "/hadith/bukhari",
+  "/hadith/bukhari/1",
+  "/en/hadith/muslim/42",
+  "/dua/athkar-sabah",
+  "/library/fiqh/zakat",
+  "/videos/scene-one",
+  "/prophets/nuh",
+]) {
+  assert.equal(cacheablePublicPath(path), true, `${path} must be cacheable`);
+}
+
+// ── The refused set, one case per class ──────────────────────────────────────
+
+for (const path of ["/", "/admin", "/admin/video", "/api/health", "/auth/login", "/profile", "/wishlist", "/hadithx/1"]) {
+  assert.equal(cacheablePublicPath(path), false, `${path} is outside every root and must never be cached`);
+}
+
+assert.equal(
+  cacheablePublicPath("/library/a/b/c"),
+  false,
+  "a third segment under /library/ is not a route this app serves and must be refused",
+);
+assert.equal(
+  cacheablePublicPath("/hadith/bukhari/1/extra"),
+  false,
+  "a third segment under /hadith/ must be refused",
+);
+assert.equal(
+  cacheablePublicPath("/videos/a/b"),
+  false,
+  "/videos/ takes one slug, so a second segment must be refused",
+);
+
+// There is no "root with no slug is refused" case to assert, and pretending otherwise would
+// be an assertion that passes for the wrong reason: every detail root's bare form is also a
+// hub, and normalisePath trims the slash, so /hadith/ IS /hadith and is admitted on purpose.
+// What must be refused is a bare root that is not a hub, and there are none; the equivalent
+// negative is the depth cases above.
+for (const root of ["/hadith/", "/dua/", "/videos/", "/library/", "/companions/"]) {
+  assert.equal(
+    cacheablePublicPath(root),
+    true,
+    `${root} normalises to the hub and must be admitted; if that ever stops being true, the hub list and the root list have drifted apart`,
+  );
+}
+
+assert.equal(
+  cacheablePublicPath("/en/library/a/b/c"),
+  false,
+  "the English tree gets the same depth limit as the Arabic one",
+);
+
+// ── The reader-identity test ─────────────────────────────────────────────────
+
+const withHeaders = (headers: Record<string, string>) => new Request("https://zikr.test/hadith/bukhari/1", { headers });
+
+assert.equal(carriesReaderIdentity(withHeaders({})), false, "a bare request carries no identity");
+assert.equal(
+  carriesReaderIdentity(withHeaders({ authorization: "Bearer token" })),
+  true,
+  "an authorization header means the request may render for a signed-in reader",
+);
+assert.equal(
+  carriesReaderIdentity(withHeaders({ cookie: "sb-abc-auth-token=xyz" })),
+  true,
+  "a Supabase session cookie means the same",
+);
+assert.equal(
+  carriesReaderIdentity(withHeaders({ cookie: "__session=xyz" })),
+  true,
+  "so does the legacy session cookie",
+);
+assert.equal(
+  carriesReaderIdentity(withHeaders({ cookie: "theme=dark; lang=en" })),
+  false,
+  "a cookie that is not a session cookie does not make the request reader-specific",
+);
+
+// ── The storage rules, which need the entry's source ─────────────────────────
+
+assert.ok(
+  source.includes("caches.default"),
+  "the cache must be the Worker Cache API: a zone cache rule cannot see a request that is already routed to the Worker",
+);
+assert.ok(
+  source.includes("response.status !== 200"),
+  "only a success may be stored: the 503 on these routes carries private, no-store and must never be served to the next reader",
+);
+assert.ok(
+  source.includes("set-cookie"),
+  "a response that sets a cookie belongs to one reader and must not be stored",
+);
+assert.ok(
+  source.includes('=== "cookie"') && source.includes("vary"),
+  "a Vary that names Cookie ties the response to one reader and must not be stored",
+);
+assert.ok(
+  !source.includes("no-store") || !source.includes('control.includes("no-store")'),
+  "the storage test must not read the app's own cache-control: Next writes private, no-store on every dynamic route, so testing it makes the cache inert while looking careful",
+);
+assert.ok(
+  source.includes("cacheablePublicPath(url.pathname)"),
+  "the allowlist must stay the outer gate: a page that is never considered cannot be stored whatever the identity test says",
+);
+assert.ok(
+  source.includes("carriesReaderIdentity(request)"),
+  "the identity test must be consulted on the request, before the cache is read",
+);
+assert.ok(
+  source.includes("storable("),
+  "the identity test must be a separate gate after the allowlist, not folded into it",
+);
+assert.ok(
+  source.includes("waitUntil") && source.includes(".catch("),
+  "the store must be fire-and-forget and failure-tolerant: a refused put must not turn a working render into an error",
+);
+assert.ok(
+  source.includes("response.clone()"),
+  "the body is read once: the stored copy must be a clone, or the reader gets an empty page",
+);
+assert.ok(
+  source.includes("x-zikr-cache"),
+  "a cache hit and a miss must be distinguishable in the response, so the next measurement can prove the cache works rather than assume it",
+);
+assert.ok(
+  source.includes("url.toString()"),
+  "the key must carry the locale and the query string: the English tree and a filtered render are different pages",
+);
+
+console.log("detail-route-cache-contract: the allowlist admits exactly the public routes, refuses the rest, and no reader-specific request is cached");
