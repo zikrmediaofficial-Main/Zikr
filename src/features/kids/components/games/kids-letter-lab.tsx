@@ -1,7 +1,5 @@
 "use client";
-import { LetterPlate } from "./letter-lab/letter-plate";
-import { ChoiceTile, type TileState } from "./letter-lab/choice-tile";
-import { LessonRibbon } from "./letter-lab/lesson-ribbon";
+import { LetterFlasks, getLetterTheme, letterColors } from "./letter-scene";
 import { useEffect, useMemo, useState } from "react";
 import { useManagedTimeouts } from "@/features/kids/components/games/use-managed-timeouts";
 import { useLanguage } from "@/components/layout/language-provider";
@@ -11,9 +9,11 @@ import type { WorldHud } from "@/features/kids/components/games/world-game-stage
 import {
   GameToast,
   KidsGameHeader,
+  KidsGameHud,
   KidsGameStage,
   KidsProgress,
 } from "@/features/kids/components/games/kids-game-kit";
+import { getKidsLevelMeta } from "@/lib/games/kids-level-system";
 import {
   getLetterLabChoices,
   getLetterLabLevel,
@@ -126,6 +126,7 @@ export function KidsLetterLabGame({
   const [lessonStart, setLessonStart] = useState(readLessonStart);
   const levelIndex = Math.min(LETTER_LAB_LEVEL_COUNT - 1, lessonStart + round);
   const level = getLetterLabLevel(levelIndex);
+  const meta = getKidsLevelMeta("letter-lab", difficulty, levelIndex);
   const pressure = getLevelPressure("letter-lab", difficulty, levelIndex);
   const glimpseMs = Math.max(400, Math.round((pressure.allowance ?? 2) * 1000));
   const target = level.letter;
@@ -239,108 +240,104 @@ export function KidsLetterLabGame({
     }, 420);
   };
 
-  // The lesson this run belongs to, and the seven letters in it.
-  const lessonIndex = Math.floor(lessonStart / LESSON_SIZE);
-  const lessonCount = Math.ceil(LETTER_LAB_LEVEL_COUNT / LESSON_SIZE);
-  const lessonLetters = Array.from({ length: LESSON_SIZE }, (_, i) =>
-    getLetterLabLevel(Math.min(LETTER_LAB_LEVEL_COUNT - 1, lessonStart + i)).letter
-  );
-  const tileState = (letter: string): TileState => {
-    if (letter === target && (locked || revealed)) return "correct";
-    if (revealed && letter !== target) return "dimmed";
-    return "idle";
-  };
-
   return (
     <KidsGameStage
       theme="library"
       ariaLabel={isEnglish ? "Arabic letter lab" : "مختبر الحروف العربية"}
     >
       <KidsGameHeader
-        eyebrow={isEnglish ? "LETTER LAB" : "مختبر الحروف"}
-        title={isEnglish ? level.titleEn : level.titleAr}
+        eyebrow="LETTER LAB"
+        title={isEnglish ? "Arabic Letter Lab" : "مختبر الحروف"}
         description={isEnglish ? level.objectiveEn : level.objectiveAr}
         right={
-          <div className="hidden w-56 sm:block">
+          <div className="hidden w-52 sm:block">
             <KidsProgress
-              value={((round + 1) / LESSON_SIZE) * 100}
+              value={(round / LESSON_SIZE) * 100}
               label={
                 isEnglish
-                  ? "Letter " + (round + 1) + " of " + LESSON_SIZE
-                  : "الحرف " + (round + 1) + " من " + LESSON_SIZE
+                  ? `Round ${round + 1}/${LESSON_SIZE}`
+                  : `الجولة ${round + 1}/${LESSON_SIZE}`
               }
             />
           </div>
         }
       />
-
-      <div className="mx-auto mt-4 w-full max-w-2xl px-4 sm:px-6">
-        <LessonRibbon
-          letters={lessonLetters}
-          current={round}
-          lessonIndex={lessonIndex}
-          lessonCount={lessonCount}
-          labels={{ lesson: isEnglish ? "Lesson" : "المجموعة", of: isEnglish ? "of" : "من" }}
+      <div className="px-4 sm:px-6">
+        <KidsGameHud
+          items={[
+            {
+              label: isEnglish ? "Score" : "النقاط",
+              value: score,
+              tone: "text-brand-gold",
+            },
+            {
+              label: isEnglish ? "Round" : "الجولة",
+              value: `${round}/${LESSON_SIZE}`,
+              tone: "text-brand-emerald",
+            },
+            {
+              label: isEnglish ? "Mistakes" : "الأخطاء",
+              value: mistakes,
+              tone: "text-rose-100",
+            },
+            {
+              label: isEnglish ? "Accuracy" : "الدقة",
+              value: `${round + mistakes ? Math.round((round / (round + mistakes)) * 100) : 100}%`,
+              tone: "text-sky-200",
+            },
+            {
+              label: isEnglish ? "Level" : "المستوى",
+              value: round + 1,
+              tone: "text-violet-200",
+            },
+          ]}
         />
       </div>
-
-      <div
-        className="mx-4 mt-5 rounded-[1.75rem] border p-5 text-center sm:mx-6 sm:p-7"
-        style={{ borderColor: "rgba(255,255,255,0.10)", background: "rgba(0,0,0,0.22)" }}
-      >
-        <p className="text-xs font-bold uppercase tracking-[0.18em]" style={{ color: "#5fd1a6" }}>
+      <div className="mx-4 mt-5 rounded-[2rem] border border-white/10 bg-black/20 p-5 text-center sm:mx-6 sm:p-8">
+        <p className="text-sm font-bold text-brand-emerald">
           {isEnglish ? "Find this letter" : "اعثر على هذا الحرف"}
         </p>
-
-        <div className="mt-4">
-          <LetterPlate
-            letter={target}
-            hidden={targetHidden}
-            label={
-              targetHidden
-                ? isEnglish ? "The letter is hidden now" : "الحرف مخفي الآن"
-                : (isEnglish ? "Target letter " : "الحرف المطلوب ") + target
-            }
-            hint={
-              targetHidden
-                ? isEnglish ? "Hidden. Choose it from memory." : "اختفى. اختره من ذاكرتك."
-                : isEnglish ? "Remember it before it hides." : "احفظه قبل أن يختفي."
-            }
-          />
-        </div>
-
-        <p className="mx-auto mt-3 max-w-md text-xs leading-6" style={{ color: "rgba(246,239,221,0.70)" }}>
-          {isEnglish ? level.cueEn : level.cueAr}
-        </p>
-
-        {/* auto-fit rather than one row of five: at 390 a five-column row gives each tile
-            57px, which is below the 64px floor this game sets for a child's finger, so the
-            row wraps to 3 + 2 instead of shrinking. */}
         <div
-          className="mx-auto mt-6 grid max-w-xl gap-3"
-          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(76px, 1fr))" }}
-          role="group"
-          aria-label={isEnglish ? "Letter choices" : "اختيارات الحروف"}
+          className={"mx-auto mt-4 grid h-32 w-32 place-items-center rounded-[2rem] border-4 text-7xl font-black shadow-lg transition " + (targetHidden ? "border-white/15 bg-white/[0.04] text-brand-cream/25" : "text-white")}
+          style={targetHidden ? undefined : { background: letterColors(getLetterTheme(round)).tile, borderColor: letterColors(getLetterTheme(round)).ring }}
+          aria-label={targetHidden ? (isEnglish ? "The letter is hidden now" : "الحرف مخفي الآن") : (isEnglish ? "Target letter " : "الحرف المطلوب ") + target}
         >
+          {targetHidden ? "؟" : target}
+        </div>
+        <p className="mt-2 text-xs font-bold text-brand-cream/45" aria-live="polite">
+          {targetHidden
+            ? (isEnglish ? "Hidden. Choose it from memory." : "اختفى. اختره من ذاكرتك.")
+            : (isEnglish ? "Remember it before it hides." : "احفظه قبل أن يختفي.")}
+        </p>
+        <LetterFlasks theme={getLetterTheme(round)} total={LESSON_SIZE} round={round} />
+        <p className="mt-4 text-sm leading-7 text-brand-cream/65">
+          {isEnglish
+            ? "The letter appears for a moment. Watch it, then find it among the cards."
+            : "يظهر الحرف لحظة، ثم يختفي. انظر إليه جيدًا ثم اعثر عليه بين البطاقات."}
+        </p>
+        <div className="mx-auto mt-6 grid max-w-xl gap-3 sm:grid-cols-5">
           {choices.map(letter => (
-            <ChoiceTile
+            <button
               key={letter}
-              letter={letter}
-              state={tileState(letter)}
+              type="button"
+              onClick={() => choose(letter)}
               disabled={paused || locked || completed}
-              onChoose={() => choose(letter)}
-              ariaLabel={(isEnglish ? "Choose letter " : "اختيار الحرف ") + letter}
-            />
+              onKeyDown={event => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  choose(letter);
+                }
+              }}
+              className={`grid min-h-20 place-items-center rounded-2xl border text-4xl font-black transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold ${letter === target && (locked || revealed) ? "border-brand-emerald bg-brand-emerald/20 text-brand-emerald" : "border-white/10 bg-white/[.04] text-brand-cream hover:-translate-y-1 hover:border-brand-gold/50"}`}
+              aria-label={
+                (isEnglish ? "Choose letter " : "اختيار الحرف ") + letter
+              }
+            >
+              {letter}
+            </button>
           ))}
         </div>
-
-        <p className="mt-4 text-xs" style={{ color: "rgba(246,239,221,0.70)" }}>
-          {isEnglish
-            ? "The letter appears for a moment, then hides. Find it among the cards."
-            : "يظهر الحرف لحظة ثم يختفي. اعثر عليه بين البطاقات."}
-        </p>
       </div>
-
       <GameToast tone={completed ? "emerald" : "gold"}>{feedback}</GameToast>
     </KidsGameStage>
   );
