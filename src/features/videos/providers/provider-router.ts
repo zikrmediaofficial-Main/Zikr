@@ -11,6 +11,23 @@ import {
 } from "./types";
 import { TemplateVideoProvider } from "./template-provider";
 
+/**
+ * The providers that make a scene of their own, as opposed to composing clips that already exist.
+ *
+ * This record is the single source of truth for that set: the router builds its providers from it,
+ * and `shouldCaptureGeneratedScene` reads the names it exports. When a provider is retired from the
+ * router it disappears from here, so a capture guard cannot go on naming a provider nothing can
+ * route to - which is exactly what happened when hf_ltx_fast and hf_wan were retired and the guard
+ * kept accepting them.
+ */
+export const SCENE_PROVIDER_FACTORIES: Record<string, (env: NodeJS.ProcessEnv) => VideoProvider> = {
+  comfyui: env => new ComfyUIVideoProvider(env.COMFYUI_BASE_URL),
+  free_api: () => new FreeApiVideoProvider(),
+};
+
+/** Names of the providers the router can actually route to and that produce their own scene. */
+export const ROUTED_SCENE_PROVIDERS: readonly string[] = Object.keys(SCENE_PROVIDER_FACTORIES);
+
 export function createVideoProviderRouter(
   templateRenderer: (
     input: VideoGenerationInput,
@@ -21,8 +38,7 @@ export function createVideoProviderRouter(
   const config = getVideoEngineConfig(env);
   const providers: Partial<Record<string, VideoProvider>> = {
     template: new TemplateVideoProvider(templateRenderer),
-    comfyui: new ComfyUIVideoProvider(env.COMFYUI_BASE_URL),
-    free_api: new FreeApiVideoProvider(),
+    ...Object.fromEntries(Object.entries(SCENE_PROVIDER_FACTORIES).map(([name, build]) => [name, build(env)])),
     clip_library: new ClipLibraryVideoProvider(options.clipStore ?? null, config.clipLibraryEnabled),
     ...Object.fromEntries(config.customSpaces.map((entry) => [
       entry.name,
