@@ -801,7 +801,7 @@ test("social worker fails closed on malformed video-purge lock responses", () =>
   assert.equal(isVideoPurgeLockResponseActive({ value: false }), true);
   assert.equal(isVideoPurgeLockResponseActive([{ value: false }, { value: false }]), true);
   assert.ok(
-    socialWorkerSource.includes("isVideoPurgeLockResponseActive(rows)") &&
+    socialWorkerSource.includes("purgeLeaseBlocksGeneration(lease)") &&
       !socialWorkerSource.includes("rows?.[0]?.value"),
     "the publisher must validate the complete PostgREST response before treating the purge lock as absent",
   );

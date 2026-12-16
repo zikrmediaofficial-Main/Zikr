@@ -10,6 +10,7 @@ import { createAdminClient, supabaseServerAdminRequest } from "@/lib/supabase/se
 import { getConfirmedYoutubeFallbackId, shouldKeepPublishedVideoAfterMediaPurge, wasPublishedBeforeMediaPurge } from "@/features/videos/services/video-media-contract";
 import { isGeneratedCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { isVideoAutomationEnabled } from "@/features/videos/services/background-job-settings";
+import { PURGE_LEASE_MINUTES, describePurgeLease, readPurgeLease } from "@/features/videos/services/video-purge-lease";
 import { findGeneratedVideoReferences, findUnmanagedGeneratedVideoReferences } from "@/features/videos/services/video-media-reference-audit";
 
 export const dynamic = "force-dynamic";
@@ -311,7 +312,9 @@ async function deleteAutomatedStorageObjects(paths: string[]): Promise<number> {
 
 const PURGE_LOCK_DESCRIPTION = "Temporary lock preventing internal video generation while ZIKR-owned generated media is being purged.";
 
-async function acquirePurgeLock(token: string): Promise<boolean> {
+type PurgeLockResult = { ok: boolean; state: string; refusal: string | null };
+
+async function acquirePurgeLock(token: string): Promise<PurgeLockResult> {
   const description = `${PURGE_LOCK_DESCRIPTION} ${token}`;
   const updated = await supabaseServerAdminRequest<Array<{ key: string }>>(
     "/rest/v1/admin_settings?key=eq.video_purge_in_progress&value=eq.false&select=key",
@@ -321,7 +324,7 @@ async function acquirePurgeLock(token: string): Promise<boolean> {
       body: JSON.stringify({ value: true, description, updated_at: new Date().toISOString() }),
     },
   );
-  if ((updated ?? []).length > 0) return true;
+  if ((updated ?? []).length > 0) return { ok: true, state: "acquired", refusal: null };
 
   // If the row does not exist, insert it without overwriting a concurrent
   // request. The unique key plus ignore-duplicates makes this a compare-and-set.
@@ -338,7 +341,44 @@ async function acquirePurgeLock(token: string): Promise<boolean> {
       }),
     },
   );
-  return (inserted ?? []).length > 0;
+  if ((inserted ?? []).length > 0) return { ok: true, state: "acquired", refusal: null };
+
+  // The row exists and is true. If that lease is older than PURGE_LEASE_MINUTES, the purge
+  // that wrote it is gone - the old code returned false here, so one crash between acquire
+  // and release blocked every future purge for ever. Take it over with a compare-and-set on
+  // the exact row version we observed: a live holder's timestamp has moved, so it keeps its
+  // lease, and the takeover logs the age it replaced.
+  const held = await supabaseServerAdminRequest<Array<{ value: unknown; updated_at?: string; description?: string }>>(
+    "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value,updated_at,description&limit=1",
+  );
+  const lease = readPurgeLease(held);
+  if (lease.state !== "expired" || !held?.[0]?.updated_at) {
+    console.warn(`[video-purge] purge lock not acquired: ${describePurgeLease(lease)}`);
+    const refusal = lease.state === "unreadable"
+      ? "قفل التنظيف غير قابل للقراءة: الصف تالف أو مكرر أو بلا تاريخ. لم يبدأ أي حذف؛ أصلح صف القفل أولًا."
+      : `قفل التنظيف ممسوك منذ ${lease.ageMinutes} دقيقة (الحد ${PURGE_LEASE_MINUTES} دقيقة). لم يبدأ أي حذف؛ أعد المحاولة بعد انتهاء التنظيف الجاري.`;
+    return { ok: false, state: lease.state, refusal };
+  }
+  const previousUpdatedAt = held[0].updated_at;
+  const previousDescription = typeof held[0].description === "string" ? held[0].description : "";
+  const takeover = await supabaseServerAdminRequest<Array<{ key: string }>>(
+    `/rest/v1/admin_settings?key=eq.video_purge_in_progress&value=eq.true&updated_at=eq.${encodeURIComponent(previousUpdatedAt)}&description=eq.${encodeURIComponent(previousDescription)}&select=key`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({ value: true, description, updated_at: new Date().toISOString() }),
+    },
+  );
+  if ((takeover ?? []).length > 0) {
+    console.warn(`[video-purge] took over an expired purge lease: ${describePurgeLease(lease)}; now held by token ${token}`);
+    return { ok: true, state: "took-over-expired", refusal: null };
+  }
+  console.warn("[video-purge] purge lock takeover lost a race with another writer; this purge did not start");
+  return {
+    ok: false,
+    state: "race",
+    refusal: "انتهت مهلة قفل التنظيف وكسبها كاتب آخر في اللحظة نفسها. لم يبدأ أي حذف؛ أعد المحاولة.",
+  };
 }
 
 async function releasePurgeLock(token: string): Promise<void> {
@@ -454,10 +494,15 @@ export async function POST(request: NextRequest) {
 
     const cloudinary = includeFiles ? cloudinaryConfig() : null;
     const lockToken = randomUUID();
-    const lockAcquired = await acquirePurgeLock(lockToken);
-    if (!lockAcquired) {
+    const lock = await acquirePurgeLock(lockToken);
+    if (!lock.ok) {
       return NextResponse.json(
-        { error: "يوجد تنظيف آخر قيد التنفيذ. لم يبدأ أي حذف؛ أعد المحاولة بعد انتهائه.", deletionStarted: false, retryRequired: true },
+        {
+          error: lock.refusal ?? "يوجد تنظيف آخر قيد التنفيذ. لم يبدأ أي حذف؛ أعد المحاولة بعد انتهائه.",
+          lockState: lock.state,
+          deletionStarted: false,
+          retryRequired: true,
+        },
         { status: 409, headers: { "Cache-Control": "no-store" } },
       );
     }
