@@ -44,13 +44,21 @@ const warn = (message) => console.log(`::warning::${message}`);
 const note = (message) => console.log(message);
 const normalise = (name) => name.replace(/[*\-]/g, "").replace(/\s+/g, " ").trim();
 
-function stepsOf(source) {
+export function stepsOf(source) {
   const workflow = parse(source);
   const steps = [];
   for (const [jobName, job] of Object.entries(workflow.jobs ?? {})) {
     for (const step of job.steps ?? []) {
       if (typeof step.name !== "string") continue; // a `uses:` step with no name carries no identity
-      steps.push({ job: jobName, name: step.name, conditional: step.if !== undefined });
+      // A step inside a job that carries its own `if:` cannot run on a run that skips the job, so it
+      // is conditional in the same sense a step with its own `if:` is. Without this, the guard-proof
+      // job - which only runs for a non-main dispatch - made its step look unconditional and failed
+      // every pull request the moment a successful deploy landed in the sample (2026-12-16).
+      steps.push({
+        job: jobName,
+        name: step.name,
+        conditional: step.if !== undefined || job.if !== undefined,
+      });
     }
   }
   return steps;
