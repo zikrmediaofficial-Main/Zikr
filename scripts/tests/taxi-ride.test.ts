@@ -28,7 +28,10 @@ test("the taxi HUD reads the ride plan and shows the actual settled fare", () =>
   const dir = "src/features/kids/components/games/taxi/";
   const hud = readFileSync(dir + "alexandria-taxi-3d.tsx", "utf8");
   const engine = readFileSync(dir + "taxi-ride-engine.ts", "utf8");
-  assert.match(hud, /num\(district\.index \+ 1\).*num\(plan\.stageCount\)/);
+  // The stage shown is progress through the ride, derived from the plan (rideStage over the
+  // distance against plan.goalDistance), not the district the rider happens to be inside: a
+  // district index only changes when a boundary is crossed, so it stalls on the HUD between them.
+  assert.match(hud, /num\(rideStage\(hud\.distance \/ plan\.goalDistance, plan\) \+ 1\).*num\(plan\.stageCount\)/);
   assert.match(engine, /this\.lastNetFare = settled\.net/);
   assert.match(hud, /fare\.lastNet < 0.*num\(Math\.abs\(fare\.lastNet\)\)/);
 });
