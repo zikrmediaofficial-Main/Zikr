@@ -8,7 +8,7 @@ import { AdminCard } from "@/features/admin/components/ui/admin-card";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { PageBlocksView } from "@/features/site-content/components/page-blocks-view";
 import { blocksToText, isCustomPagesEnabled } from "@/features/site-content/pages/page-blocks";
-import { getCustomPage, listCustomPages, listPageVersions, type CustomPage, type CustomPageVersion } from "@/features/site-content/pages/page-store";
+import { getCustomPage, listCustomPages, listPageVersions, type CustomPage, type CustomPageVersionMeta } from "@/features/site-content/pages/page-store";
 import {
   createCustomPageAction,
   publishCustomPageVersionAction,
@@ -35,7 +35,7 @@ export default async function OmnisPagesPage({ searchParams }: { searchParams: P
   // has no versions" - and an admin reading that would publish a fresh one over a
   // history that does exist. null now means unknown, and the screen says so.
   let versionsUnavailable = false;
-  const versions: CustomPageVersion[] = selected
+  const versions: CustomPageVersionMeta[] = selected
     ? await listPageVersions(selected.id).catch((cause) => {
         console.error("[admin/omnis/pages] version history read failed:", cause);
         versionsUnavailable = true;
