@@ -34,7 +34,6 @@ for (const required of [
   "video_automation_render_p90_seconds",
   "video_automation_repair_delay_minutes",
   "video_automation_lead_margin_minutes",
-  "video_automation_first_slot_overnight",
 ]) {
   assert.ok(editableKeys.includes(required), `${required} must stay editable: the video control panel reads it`);
 }

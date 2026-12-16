@@ -444,13 +444,14 @@ export type AdminSearchResult = {
   updated_at: string;
 };
 
-async function searchAdminVideoRows(pattern: string, role: AdminRole): Promise<Array<Record<string, unknown>>> {
+async function searchAdminVideoRows(pattern: string, role: AdminRole, limit = 10): Promise<Array<Record<string, unknown>>> {
   const basePath =
     "/rest/v1/videos?select=id,title,slug,published,updated_at,metadata,category_id&or=(title.ilike." +
     pattern +
     ",description.ilike." +
     pattern +
-    ")&order=updated_at.desc&limit=10";
+    ")&order=updated_at.desc&limit=" +
+    String(limit);
 
   if (hasAdminPermission(role, "kids.manage")) {
     const rows = await supabaseServerAdminRequest<unknown>(basePath, { method: "GET" });
@@ -490,7 +491,7 @@ async function searchAdminVideoRows(pattern: string, role: AdminRole): Promise<A
   }
   return [...uniqueRows.values()]
     .filter((row) => canSearchAdminVideoRow(row, role, kidsCategoryIds))
-    .slice(0, 10);
+    .slice(0, limit);
 }
 
 export async function searchAdminContent(query: string, role: AdminRole): Promise<{
@@ -499,14 +500,20 @@ export async function searchAdminContent(query: string, role: AdminRole): Promis
 }> {
   const term = query.trim();
   if (!term) return { items: [], unavailableSources: [] };
+  // The limit is the setting the settings screen offers, clamped to the range the registry states.
+  // Until now the screen offered it and every query here said limit=10, so changing it changed
+  // nothing at all.
+  const adminSettings = await getAdminSettings().catch(() => ({}) as Record<string, unknown>);
+  const configuredLimit = Number(adminSettings.search_result_limit);
+  const limit = Number.isFinite(configuredLimit) ? Math.max(10, Math.min(100, Math.trunc(configuredLimit))) : 10;
   const pattern = encodeURIComponent(`%${term}%`);
   const sourcePaths: Record<AdminSearchSourceKey, readonly [string, string]> = {
-    articles: ["مقال", "/rest/v1/articles?select=id,title,slug,published,updated_at&or=(title.ilike." + pattern + ",content.ilike." + pattern + ")&order=updated_at.desc&limit=10"],
-    stories: ["قصة", "/rest/v1/stories?select=id,title,slug,published,updated_at&or=(title.ilike." + pattern + ",content.ilike." + pattern + ")&order=updated_at.desc&limit=10"],
-    videos: ["فيديو", "/rest/v1/videos?select=id,title,slug,published,updated_at,metadata,category_id&or=(title.ilike." + pattern + ",description.ilike." + pattern + ")&order=updated_at.desc&limit=10"],
-    hadiths: ["حديث", "/rest/v1/hadiths?select=id,text_ar,grade_ar,published,updated_at&or=(text_ar.ilike." + pattern + ",grade_ar.ilike." + pattern + ")&order=updated_at.desc&limit=10"],
-    duas: ["دعاء", "/rest/v1/duas?select=id,title_ar,text_ar,published,updated_at&or=(title_ar.ilike." + pattern + ",text_ar.ilike." + pattern + ")&order=updated_at.desc&limit=10"],
-    content_library: ["مكتبة", "/rest/v1/content_library?select=id,title_ar,title_en,slug,published,updated_at&or=(title_ar.ilike." + pattern + ",title_en.ilike." + pattern + ",body_ar.ilike." + pattern + ")&order=updated_at.desc&limit=10"],
+    articles: ["مقال", "/rest/v1/articles?select=id,title,slug,published,updated_at&or=(title.ilike." + pattern + ",content.ilike." + pattern + ")&order=updated_at.desc&limit=" + String(limit)],
+    stories: ["قصة", "/rest/v1/stories?select=id,title,slug,published,updated_at&or=(title.ilike." + pattern + ",content.ilike." + pattern + ")&order=updated_at.desc&limit=" + String(limit)],
+    videos: ["فيديو", "/rest/v1/videos?select=id,title,slug,published,updated_at,metadata,category_id&or=(title.ilike." + pattern + ",description.ilike." + pattern + ")&order=updated_at.desc&limit=" + String(limit)],
+    hadiths: ["حديث", "/rest/v1/hadiths?select=id,text_ar,grade_ar,published,updated_at&or=(text_ar.ilike." + pattern + ",grade_ar.ilike." + pattern + ")&order=updated_at.desc&limit=" + String(limit)],
+    duas: ["دعاء", "/rest/v1/duas?select=id,title_ar,text_ar,published,updated_at&or=(title_ar.ilike." + pattern + ",text_ar.ilike." + pattern + ")&order=updated_at.desc&limit=" + String(limit)],
+    content_library: ["مكتبة", "/rest/v1/content_library?select=id,title_ar,title_en,slug,published,updated_at&or=(title_ar.ilike." + pattern + ",title_en.ilike." + pattern + ",body_ar.ilike." + pattern + ")&order=updated_at.desc&limit=" + String(limit)],
   };
   const requests = getVisibleAdminSearchSourceKeys(role).map((source) => sourcePaths[source]);
 
@@ -514,7 +521,7 @@ export async function searchAdminContent(query: string, role: AdminRole): Promis
     requests.map(async ([type, path]) => {
       try {
         const rows = type === "فيديو"
-          ? await searchAdminVideoRows(pattern, role)
+          ? await searchAdminVideoRows(pattern, role, limit)
           : await supabaseServerAdminRequest<Array<Record<string, unknown>>>(path, { method: "GET" });
         if (!Array.isArray(rows)) throw new Error("Admin search returned an invalid row set.");
         const visibleRows = rows;
