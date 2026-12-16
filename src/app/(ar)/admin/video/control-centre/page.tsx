@@ -166,7 +166,17 @@ export default async function AdminVideoControlCentrePage() {
                 >
                   {switchLabelAr(item.value)}
                 </p>
-                <p className="mt-2 text-[11px] text-brand-cream/50">آخر تغيير: {item.lastChangeAr}</p>
+                <p className="mt-2 text-[11px] text-brand-cream/50">
+                  آخر تغيير:{" "}
+                  {item.lastChangeAtAr ? (
+                    <>
+                      <bdi>{item.lastChangeAtAr}</bdi>
+                      {item.lastChangeReasonAr ? ` — ${item.lastChangeReasonAr}` : ""}
+                    </>
+                  ) : (
+                    "لا يوجد تغيير مسجّل"
+                  )}
+                </p>
                 <p className="mt-1 text-[11px] text-ink-faint" dir="ltr">
                   {item.sourceAr}
                 </p>
