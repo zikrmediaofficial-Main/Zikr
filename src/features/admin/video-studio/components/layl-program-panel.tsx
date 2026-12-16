@@ -94,7 +94,6 @@ export default function LaylProgramPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(buildLaylEpisodeRequestBody(activeEpisode, narration)),
       });
-      });
       const payload = await response.json().catch(() => ({}));
       if (payload.error === "step_up_required" && redirectToAdminStepUp(payload.nextPath)) return;
       if (!response.ok) throw new Error(payload.error || "تعذر إرسال الحلقة إلى محرك الإنتاج.");
