@@ -12,6 +12,7 @@ import {
   bundledQuranDurationSeconds,
   bundledQuranLocalPath,
   bundledQuranSurahIdFromAudioUrl,
+  PROMO_ONLY_QURAN_AUDIO,
 } from "../../src/features/videos/services/bundled-quran-audio";
 import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration } from "../../src/features/videos/services/render-duration";
 
@@ -70,5 +71,17 @@ assert.match(credit, /عاقب عزيز/);
 assert.match(credit, /CC0 1\.0/);
 assert.doesNotMatch(credit, /Quran Foundation/);
 assert.equal(BUNDLED_QURAN_RECITER.code, "AaqibAzeez");
+
+// Promo-only chapters are in the store but must never be filmable: a film recites the whole
+// chapter and every one of these runs past the automated ceiling, so a filmable entry would
+// be a surah that refuses at render time.
+for (const entry of PROMO_ONLY_QURAN_AUDIO) {
+  const path = `public/${entry.file}`;
+  assert.ok(existsSync(path), `promo-only file is missing from the checkout: ${path}`);
+  assert.ok(
+    !BUNDLED_QURAN_SURAH_IDS.includes(entry.surahId),
+    `surah ${entry.surahId} is promo-only and must not be in the filmable list`,
+  );
+}
 
 console.log("bundled-quran-audio: ok");

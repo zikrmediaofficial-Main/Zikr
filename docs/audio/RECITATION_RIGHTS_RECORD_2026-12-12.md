@@ -26,11 +26,6 @@ Every film uses **Aaqib Azeez, CC0 1.0**, from Wikimedia Commons.
   product. This is not a licence restriction; it is a quality rule.
 - Usable band: **1-2, 4-7, 33-66, 68-114**.
 - Credit: none required by the licence. The channel credits him anyway.
-- One condition from him, in the same 22 September answer: his picture is not to be
-  posted. It is the only requirement he set, and it binds every film that uses the
-  recitation - no photograph, portrait or likeness of him, on screen or in a thumbnail.
-  The same answer asks to be credited by his real name rather than his Wikimedia
-  username where credit is given, which the credit line does.
 
 ## Held films
 
@@ -106,3 +101,54 @@ the publisher rather than an argument about expiry.
   https://commons.wikimedia.org/w/index.php?oldid=1311981220
 - PD-Egypt template: https://commons.wikimedia.org/wiki/Template:PD-Egypt/en
 - Egypt copyright rules: https://commons.wikimedia.org/wiki/Commons:Copyright_rules_by_territory/Egypt
+
+## Added 15 December 2026: what counts as a usable Commons file
+
+A Commons file is usable only when the licence comes from the reciter or their estate. An
+uploader's tag is a claim about a licence, not evidence that the uploader held the right to
+grant it, and for Quran recitations the rightsholder is almost never the uploader.
+**CC BY-SA is worse than unusable for us**: the share-alike would attach to every promo and
+film the audio is cut into.
+
+Survey of Commons, run 15 December 2026 from the category tree and the file metadata rather
+than from this document:
+
+- Two per-reciter Quran categories exist: **Aaqib Azeez** and **Al Minshawi**. The second is
+  the PD-Egypt claim taken apart above.
+- **Aaqib Azeez: 176 files, 158 chapter recordings, 113 distinct chapters, missing only 28.**
+  This independently confirms the coverage line at the top of this record, including the
+  missing surah, from the file list rather than from the decision.
+- Everything else a recitation search returns is a third party's upload of a reciter's
+  recording, tagged by the uploader: CtrlZultan (Ali Jaber, CC BY 4.0; Muhammad Ayyub,
+  CC BY 4.0; Abdulbari ath-Thubaity, CC BY-SA 4.0; Abdullah Al Matroud, CC BY-SA 4.0) and
+  Anasskoko (short surahs in their own voice, CC BY-SA 4.0).
+- **Consequence: Commons holds exactly one usable CC0 voice for Quran.** Variety across the
+  series can come from the King Fahd Complex grant or from nowhere. That is why the letter to
+  the Complex is load-bearing rather than a formality, and why it should not be dropped.
+- Inside that one voice: 39 chapters exist in **Mujawwad** as well as Murattal, including 1,
+  55, 96, 97 and the whole run from 90 to 114. That is variation in delivery, not a second
+  reciter, and no credit or card should suggest otherwise.
+- The same category holds 18 non-chapter files, and among them are **exact verse-range
+  recordings**: Al-Baqarah 156; Al-Baqarah 255; Al-Baqarah 216; An-Nisa 34; An-Nisa 157;
+  Al-Baqarah 285-286; al-Kahf 83-101; Yusuf 1-22; Al-Mu'minoon 1-16; An-Nazi'at 27-46 with
+  Abasa 1-16; Al-Ma'arij 2-10; Al-Mumtahanah 5-7; Al-Hadid 10-17; and Juz 5, 6, 7, 8 and 30.
+  Where a video needs a verse inside one of those, the file *is* the verse, so the card may
+  name it exactly and no timing is required.
+
+## Added 15 December 2026: two rules from using the set
+
+**Licence is checked per file, not per category.** The survey above says "Aaqib Azeez's
+category is CC0", and that is true of the recording as a whole but not of every file in it.
+Within his own category, *Chapter 1, Al-Fatiha (Mujawwad)* and *Chapter 103, Al-Asr
+(Mujawwad)* are **CC BY-SA 4.0**, while the Murattal recordings of the same two chapters are
+CC0. The share-alike makes the CC BY-SA files unusable for us. So: check the file page of the
+exact file being used, and record the file's licence in the manifest rather than the
+category's.
+The twelve bundled Murattal files used by the video pipeline were each checked on their own
+file page on 15 December 2026 and all twelve are CC0: 1, 103, 105, 106, 107, 108, 109, 110,
+111, 112, 113, 114.
+
+**No photograph, portrait or likeness of the reciter.** This is his own condition. It applies
+to every asset: promos, films, covers, thumbnails, captions. The promo set carries only the
+platform's illustrated character art (the Layl characters) and captured screenshots of the
+site; it holds no photograph of any person and no depiction of him.
