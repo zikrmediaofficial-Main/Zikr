@@ -77,7 +77,7 @@ jobs:
           since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
           until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
           jq -n --arg acct "$CLOUDFLARE_ACCOUNT_ID" --arg since "$since" --arg until "$until" --arg script "$SCRIPT" '{
-            query: "query($acct:String!,$since:Time!,$until:Time!,$script:String!){viewer{accounts(filter:{accountTag:$acct}){workersInvocationsAdaptive(limit:500,filter:{datetime_geq:$since,datetime_leq:$until,scriptName:$script}){sum{requests errors}dimensions{status}}}}}}",
+            query: "query($acct:String!,$since:Time!,$until:Time!,$script:String!){viewer{accounts(filter:{accountTag:$acct}){workersInvocationsAdaptive(limit:500,filter:{datetime_geq:$since,datetime_leq:$until,scriptName:$script}){sum{requests errors}dimensions{status}}}}}",
             variables: {acct:$acct, since:$since, until:$until, script:$script}
           }' > /tmp/outcomes.json
           curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
@@ -107,7 +107,10 @@ jobs:
             --data-binary @/tmp/routecpu.json -o /tmp/routecpu-out.json
           jq . /tmp/routecpu-out.json > /tmp/routecpu-pretty.json
           head -40 /tmp/routecpu-pretty.json
-          echo "--- route cpu rows ---"
+          # httpRequestsAdaptiveGroups has no cpuTime: the field is refused by name, which is the
+          # answer to "can the zone dataset break CPU down by route" - it cannot. Workers
+          # Observability is the surface that carries per-invocation CPU with a request URL.
+          echo "--- route cpu rows (empty means the dataset refused the field, see the response above) ---"
           jq -r '.data.viewer.zones[0].httpRequestsAdaptiveGroups[]? | "\(.dimensions.clientRequestPath) count=\(.count) cpuP50=\(.quantiles.cpuTimeP50 // "n/a") cpuP99=\(.quantiles.cpuTimeP99 // "n/a")"' /tmp/routecpu-out.json
 
       - name: Requests by status for a path prefix
