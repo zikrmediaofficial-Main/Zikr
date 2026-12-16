@@ -4,7 +4,7 @@ import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { pageMetadata } from "@/lib/site";
 import AndroidReleaseCard from "@/components/platform/android-release-card";
-import { BookOpen, Clock3, BookMarked, Shield, MoonStar, Users, Search, Brain } from "lucide-react";
+import { BookOpen, Clock3, BookMarked, Shield, MoonStar, Users, Search, Brain, UserRound } from "lucide-react";
 import { getRequestLocale } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n";
 
@@ -83,7 +83,7 @@ const copy = {
           "اختر أذكار الصباح أو المساء أو غيرها.",
           "اضغط على الذكر لتسجيله كمكتمل.",
           "يحتسب لك الموقع عدد التسبيحات.",
-          "تابع سلسلة الأيام المتواصلة (Streak) لتحفيزك.",
+          "تابع سلسلة الأيام المتواصلة لتحفيزك.",
         ],
         tip: "تفعيل الإشعارات يذكّرك بأذكار الصباح عند الفجر والمساء عند العصر.",
       },
@@ -170,7 +170,7 @@ const copy = {
           "Watch the attached YouTube video where there is one.",
           "Finish with the lessons at the end of each story.",
         ],
-        tip: "The stories run in chronological order, from Adam to Muhammad ﷺ.",
+        tip: "The stories run in chronological order, from Adam to Muhammad (peace be upon him).",
       },
       {
         id: "battles",
@@ -254,9 +254,23 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
+const FOUNDER_CARD = {
+  ar: {
+    title: "صاحب المنصة",
+    body: "مَن بنى ذِكر ولماذا، وما يعمل عليه الآن، وأعماله كلها بروابطها.",
+    cta: "السيرة والأعمال ←",
+  },
+  en: {
+    title: "The founder",
+    body: "Who built Zikr and why, what he is working on now, and his work with links.",
+    cta: "Biography and work →",
+  },
+} as const;
+
 export default async function PlatformPage() {
   const locale = await getRequestLocale();
   const text = copy[locale];
+  const founderCard = FOUNDER_CARD[locale];
   const dir = locale === "en" ? "ltr" : "rtl";
   const arrow = locale === "en" ? "→" : "←";
 
@@ -338,6 +352,34 @@ export default async function PlatformPage() {
         </div>
 
         <AndroidReleaseCard />
+
+        {/* Founder */}
+        <Card dir={dir} className="space-y-5 p-5 sm:p-8">
+          <div className="flex items-start gap-4">
+            <span
+              className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-brand-gold/20 bg-brand-gold/5 text-brand-gold"
+              aria-hidden="true"
+            >
+              <UserRound className="h-6 w-6" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between flex-wrap gap-3">
+                <h2 className="text-2xl font-bold text-brand-gold">
+                  {founderCard.title}
+                </h2>
+                <Link
+                  href="/about/founder"
+                  className="text-sm rounded-full border border-brand-gold/30 px-4 py-1.5 text-brand-gold hover:bg-brand-gold/10 transition-colors"
+                >
+                  {founderCard.cta}
+                </Link>
+              </div>
+              <p className="mt-4 text-sm leading-7 text-brand-cream/70">
+                {founderCard.body}
+              </p>
+            </div>
+          </div>
+        </Card>
 
         {/* Support CTA */}
         <section className="rounded-2xl border border-brand-gold/20 bg-gradient-to-br from-black/30 to-brand-emerald/10 p-10 text-center space-y-5">
