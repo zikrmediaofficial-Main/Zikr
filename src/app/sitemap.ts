@@ -135,10 +135,12 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     // on the index. Ordering by hadith_number instead is both slow (a sort over
     // 36,370 published rows) and unstable, because that number repeats across
     // books and the ties break differently on each request.
+    type HadithSitemapRow = { hadith_number: string; updated_at: string | null; hadith_books: { slug: string } | null };
+
     const HADITH_DETAIL_LIMIT = 1000;
-    const hadithDetailRows = await supabaseServerAnonRequest<{ hadith_number: string; hadith_books: { slug: string } | null }[]>(
-      `/rest/v1/hadiths?select=hadith_number,hadith_books(slug)&published=eq.true&order=id.asc&limit=${HADITH_DETAIL_LIMIT}`,
-    ).catch((): { hadith_number: string; hadith_books: { slug: string } | null }[] => []);
+    const hadithDetailRows = await supabaseServerAnonRequest<HadithSitemapRow[]>(
+      `/rest/v1/hadiths?select=hadith_number,updated_at,hadith_books(slug)&published=eq.true&order=id.asc&limit=${HADITH_DETAIL_LIMIT}`,
+    ).catch((): HadithSitemapRow[] => []);
 
     const dynamicRoutes: MetadataRoute.Sitemap = [
       ...surahs.map((surah: Surah) => route(surahHref(surah.number), { changeFrequency: "monthly", priority: 0.8 })),
@@ -146,7 +148,16 @@ export async function getSitemapEntries(): Promise<MetadataRoute.Sitemap> {
       ...hadithBooks.map((book: HadithBook) => route(`/hadith/${book.slug ?? book.id}`, { changeFrequency: "monthly", priority: 0.7 })),
       ...hadithDetailRows
         .filter((row) => row.hadith_books?.slug && row.hadith_number)
-        .map((row) => route(`/hadith/${row.hadith_books!.slug}/${row.hadith_number}`, { changeFrequency: "yearly", priority: 0.6 })),
+        .map((row) =>
+          route(`/hadith/${row.hadith_books!.slug}/${row.hadith_number}`, {
+            // The row's own updated_at, not a build time: it tells a crawler which of the thousand
+            // hadith URLs in this window actually changed. Absent only when the row has no value,
+            // and a lastmod is then omitted rather than invented.
+            ...(row.updated_at ? { lastModified: new Date(row.updated_at) } : {}),
+            changeFrequency: "yearly",
+            priority: 0.6,
+          }),
+        ),
       ...stories.filter((story: Story) => (story.content?.trim().length ?? 0) >= MIN_INDEXABLE_STORY_CHARS).map((story: Story) => route(`/stories/${story.slug}`, { changeFrequency: "weekly", priority: 0.7 })),
       ...articles
         .filter(article => (article.content?.trim().length ?? 0) >= MIN_INDEXABLE_EDITORIAL_CHARS)
