@@ -55,11 +55,16 @@ export const ACCEPTED_WORKS = [
 
 export const TAKHRIJ_WORKS = ["مسند أحمد", "سنن أبي داود", "سنن الترمذي", "سنن النسائي", "سنن ابن ماجه", "الموطأ"];
 
+// بعد التطبيع: حاوية واحدة `stations` ومفتاح نوع واحد `section_type` في الأنواع الثلاثة، وتُفرَّق
+// اللهجات بالـ kind وبحقل الاسم: الأنبياء لهم `name`، والغزوات `title`، والسيرة لا اسم لها.
 const DIALECTS = {
-  prophets: { container: "stations", typeKey: "section_type", nameKey: "name", kind: "prophet" },
-  battles: { container: "stations", typeKey: "event_type", nameKey: "title", kind: "battle" },
-  seerah: { container: "sections", typeKey: "key", nameKey: null, kind: "seerah" },
+  prophets: { nameKey: "name", kind: "prophet" },
+  battles: { nameKey: "title", kind: "battle" },
+  seerah: { nameKey: null, kind: "seerah" },
 };
+
+/** مفاتيح اللهجات القديمة: وجودها يعني مدخلًا لم يُطبَّع بعد، وهو ملاحظة لا فشل. */
+const LEGACY_MARKERS = ["sections", "event_type", "key"];
 
 function paragraphs(text) {
   return String(text ?? "")
@@ -91,16 +96,13 @@ export function dialectMarkers(entry) {
 export function dialectOf(markers) {
   // الاختلاط أولًا: مدخل يحمل حاويتين (stations وsections) أو مفتاحي نوع معًا ليس لهجة واحدة،
   // حتى لو طابق أحد الشكلين. الطبع لا الفشل، لكن يجب أن يُسمّى.
-  const containers = ["stations", "sections"].filter((marker) => markers.includes(marker));
-  const typeKeys = ["section_type", "event_type", "key"].filter((marker) => markers.includes(marker));
-  if (containers.length > 1 || typeKeys.length > 1) return null;
+  if (LEGACY_MARKERS.some((marker) => markers.includes(marker))) return null;
+  if (!markers.includes("stations") || !markers.includes("section_type")) return null;
 
   const matches = [];
   for (const [name, shape] of Object.entries(DIALECTS)) {
-    const containerOk = markers.includes(shape.container);
-    const typeOk = markers.includes(shape.typeKey);
     const nameOk = shape.nameKey ? markers.includes(shape.nameKey) : !markers.includes("name") && !markers.includes("title");
-    if (containerOk && typeOk && nameOk) matches.push(name);
+    if (nameOk) matches.push(name);
   }
   return matches.length === 1 ? matches[0] : null;
 }
@@ -121,7 +123,7 @@ export function inspectEntry(entry, label = "entry") {
   const hasTitle = typeof entry.title === "string" && entry.title.trim();
   // لهجة السيرة لا تحمل اسمًا ولا عنوانًا: عنوانها في أول قسم من أقسامها. غيابهما فيها ملاحظة،
   // وفي غيرها خطأ، لأن صفحة المرحلة تحتاج عنوانًا.
-  if (!hasName && !hasTitle && Array.isArray(entry.sections) === false) {
+  if (!hasName && !hasTitle && entry.kind !== "seerah") {
     fail("لا اسم ولا عنوان للمدخل («name» أو «title»)");
   }
   const stations = Array.isArray(entry.stations) ? entry.stations : Array.isArray(entry.sections) ? entry.sections : null;
@@ -170,7 +172,7 @@ export function inspectEntry(entry, label = "entry") {
 
   const markers = dialectMarkers(entry);
   const dialect = dialectOf(markers);
-  if (!dialect) findings.push(`${label}: لهجة مختلطة أو غير معروفة (${markers.join(", ")})`);
+  if (!dialect) findings.push(`${label}: لهجة مختلطة أو غير مطبَّعة (${markers.join(", ")})`);
   if (citations === 0) findings.push(`${label}: لا إحالة واحدة في المدخل`);
 
   return { failures, findings, citations, paragraphs: paragraphsTotal, markers, dialect };
