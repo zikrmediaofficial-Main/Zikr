@@ -47,7 +47,17 @@ if (!runner.includes("ensureArabicTtsRuntime()")) failures.push("background runn
 if (!runner.includes("gTTS==2.5.4")) failures.push("background runner must bootstrap the gTTS Arabic fallback runtime");
 
 const workflow = read(".github/workflows/generate-ai-video.yml");
-if (!workflow.includes('cron: "17 3,9,15,21 * * *"')) failures.push("GitHub video workflow must own the production schedule");
+// The workflow keeps a scheduled fire, but it is a fallback rather than the cadence: the Worker in
+// workers/cron-trigger dispatches the four slots punctually and GitHub's fires arrived 42 to 103
+// minutes late, duplicating them. What matters here is that the workflow still has a way to start on
+// its own if the Worker route breaks, and that the Worker can still dispatch it. The exact hours are
+// scripts/tests/cron-trigger-video-slot.test.mjs's invariant, because that file reads both sides.
+if (!/^\s{2}schedule:\s*$/m.test(workflow) || !/^\s*-\s*cron:\s*"/m.test(workflow)) {
+  failures.push("GitHub video workflow must keep a scheduled fire for the production schedule: with none, a broken Worker route stops publishing silently");
+}
+if (!/^\s{2}workflow_dispatch:\s*$/m.test(workflow)) {
+  failures.push("GitHub video workflow must keep workflow_dispatch: it is how the Worker starts a run");
+}
 if (!workflow.includes("edge-tts==7.3.1")) failures.push("GitHub video workflow must pin edge-tts 7.3.1");
 if (!workflow.includes("gTTS==2.5.4")) failures.push("GitHub video workflow must install the no-key Arabic TTS fallback");
 if (!workflow.includes("scripts/generate-arabic-voice.py")) failures.push("Video worker must execute the Arabic TTS provider smoke test before processing the production queue");
