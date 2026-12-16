@@ -710,8 +710,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Required Cloudflare credentials are missing from this step."
+          # ${VAR:-} rather than $VAR on purpose. Under `set -u` an unset variable aborts the step
+          # before this guard can name it, which is exactly what happened on 2026-12-16: the env
+          # block lost these two lines in a merge, the step died on "unbound variable", and the
+          # message that would have named the cause was never printed.
+          missing=""
+          [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Required Cloudflare credentials are missing from this step:$missing"
             exit 1
           fi
           set -o pipefail
@@ -1083,17 +1090,31 @@ jobs:
           # keeps the upload proof from the step above. Zone rules cannot exempt this — the smoke
           # header's skip rule is already in place and error 1027 still comes back — so there is
           # nothing to retry and no reason to hold the queue for an allowance that resets.
+          # A version switch is not instant: the edge keeps answering the previous Worker while the
+          # new one provisions, and on 2026-12-16 the single-shot-plus-fifty-four-seconds version of
+          # this loop failed a deploy that was serving correctly six minutes later. The retry is
+          # bounded and it backs off, so a genuine miss still fails the run - it just stops calling a
+          # propagation race a bad build.
           served=""
           quota_blocked=""
-          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+          delays=(5 10 15 20 30 30 30 30 30 30)
+          for attempt in "${!delays[@]}"; do
             code=$(curl -sS -m 20 -o /tmp/health.json -w '%{http_code}' -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" https://zikrmediaofficial.dpdns.org/api/health || echo "000")
             if [ "$code" = "429" ] || grep -q "1027" /tmp/health.json 2>/dev/null; then
               quota_blocked="$code"
               break
             fi
+            # Only a served-commit mismatch is worth waiting for. An auth failure is not a race and
+            # retrying it hides the reason: the same request fails identically until the credential
+            # is fixed, and four minutes of that buries the message.
+            if [ "$code" = "401" ] || [ "$code" = "403" ]; then
+              echo "::error::the health endpoint answered $code, which is an auth or access failure and not a propagation race. Check ZIKR_CI_SMOKE_TOKEN and the zone's scripted-client rule."
+              exit 1
+            fi
             served=$(jq -r '.commit // ""' /tmp/health.json 2>/dev/null || true)
             if [ "$served" = "$GITHUB_SHA" ]; then break; fi
-            sleep 6
+            echo "attempt $((attempt + 1))/${#delays[@]}: serves '${served:-<none>}', waiting ${delays[$attempt]}s" | tee -a "$GITHUB_STEP_SUMMARY"
+            sleep "${delays[$attempt]}"
           done
           echo "worker serves commit: ${served:-<none>} (expected $GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -n "$quota_blocked" ] && [ "$served" != "$GITHUB_SHA" ]; then
@@ -1185,7 +1206,7 @@ jobs:
       # would hand visitors a cold Worker, which is the 1102 burst the guard exists
       # to prevent.
       - name: Purge the edge cache
-        if: success()
+        if: ${{ !cancelled() }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ZONE_ID: 0911e4e9448d31f2be1a206becf266c6
@@ -1206,7 +1227,7 @@ jobs:
       # content pages, then re-checks every one of them and fails on any 5xx.
       - name: Warm cache and health-check the deploy
         id: guard
-        if: success()
+        if: ${{ !cancelled() }}
         env:
           GUARD_BASE_URL: https://zikrmediaofficial.dpdns.org
         run: node scripts/postdeploy-guard.mjs "$GUARD_BASE_URL"
@@ -1221,7 +1242,7 @@ jobs:
       # It runs after the warm step on purpose: a cold isolate legitimately takes seconds here,
       # and a gate that fails on cold is a gate that gets re-run until it passes.
       - name: Assert search answers with results
-        if: success()
+        if: ${{ !cancelled() }}
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
         run: |
@@ -1262,7 +1283,7 @@ jobs:
 
       - name: Newest contrast baseline
         id: baseline
-        if: success()
+        if: ${{ !cancelled() }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1314,7 +1335,7 @@ jobs:
       # must stop the deploy here rather than roll back a good commit on a number it cannot trust.
       # No token and no network: the page is served from disk on an ephemeral port.
       - name: Contrast instrument, fixture page
-        if: success()
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           npx playwright install --with-deps chromium >/dev/null 2>&1 || true
@@ -1322,7 +1343,7 @@ jobs:
 
       - name: Contrast sweep on the deployed commit
         id: contrast
-        if: success()
+        if: ${{ !cancelled() }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           # The sweep drives HeadlessChrome, and the zone's scripted-client rule blocks that shape
@@ -1472,7 +1493,7 @@ jobs:
       # sampling against their own baseline, so an admin-only regression fails here and cannot
       # be read as a public one. The session is the one thing this step cannot invent.
       - name: Contrast sweep on the admin surface
-        if: success()
+        if: ${{ !cancelled() }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ADMIN_CONTRAST_COOKIE: ${{ secrets.ADMIN_CONTRAST_COOKIE }}
