@@ -9,7 +9,8 @@ watches the queue itself.
 - Workflow: `.github/workflows/publish-stall-guard.yml`, hourly at `:23` UTC plus
   manual dispatch. Runs on the `production` environment.
 - Script: `scripts/jobs/publish-stall-guard.ts`.
-- Tests: `scripts/tests/publish-stall-guard.test.ts` (the rule) and
+- Tests: `scripts/tests/publish-stall-guard.test.ts` (the rule),
+  `scripts/tests/publish-stall-guard-auth.test.ts` (the credential rule) and
   `scripts/tests/publish-stall-guard-issue.test.ts` (the issue path).
 
 ## The rule
@@ -36,6 +37,32 @@ A row that was deliberately held sits at `scheduled_at` 2099-01-01 and carries `
 - Fails the run, so it also shows red in Actions.
 
 The next green guard run closes the STALL issue automatically.
+
+## A rejected credential alerts on the failed attempt
+
+The stall rule waits for a row to be overdue, which is at least
+`STALL_GRACE_MINUTES` of nothing publishing. A credential that has been revoked
+never gets there on its own: the publisher retries, gets the same refusal, and
+every run reports success. On 2026-12-16 a revoked YouTube refresh token went
+unnoticed for hours that way.
+
+So the guard also reads rows that failed or partially published in the last
+`STALL_AUTH_LOOKBACK_HOURS` (default 6) and alerts when a platform refused the
+stored credential: `invalid_grant`, an expired page token, a 401. The alert
+names the platform, the provider's error and where to reconnect, comments on the
+same single STALL issue, and fails the run.
+
+Two deliberate choices:
+
+- **A transient error does not alert.** A timeout, a 502, a rate limit or a
+  quota blip usually clears on the next attempt, and an alarm that fires on them
+  is an alarm people switch off. Those stay with the stall rule, which notices if
+  they stop clearing.
+- **No publisher run is requested for it.** A retry cannot fix a rejected
+  credential, so the guard does not ask for one. The stall self-heal is unchanged.
+
+If the failed-row read itself fails, the guard says so in its log line and runs
+the stall rule anyway: a read that broke must not hold back the alarm that works.
 
 The issue uses the workflow's own `GITHUB_TOKEN` (`issues: write`), so no secret
 is needed. That is the alert that reaches a person today.
