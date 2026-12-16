@@ -325,7 +325,17 @@ async function main() {
       ? "no publish in " + (hoursSincePublish ?? "an unknown number of") + " hours"
       : null;
   const authReason = describeAuthFailures(authFailures);
-  const reason = [stalledReason, authReason].filter((part): part is string => Boolean(part)).join("; ");
+  let reason = [stalledReason, authReason].filter((part): part is string => Boolean(part)).join("; ");
+
+  // A forced stall exists only to prove the alarm, and it is honoured only alongside issue_only,
+  // so it can never page anyone and never touches the queue. Grace minutes cannot manufacture a
+  // late row, and seeding one in production would put a fake obligation in the real database, so
+  // this is the only way to exercise the POST and the dedup that the alarm depends on.
+  const issueOnly = (process.env.STALL_ALERT_ISSUE_ONLY ?? "").trim().toLowerCase() === "true";
+  const forceStall = (process.env.STALL_ALERT_FORCE_STALL ?? "").trim().toLowerCase() === "true" && issueOnly;
+  if (forceStall && !reason) {
+    reason = "forced stall (STALL_ALERT_FORCE_STALL, honoured only with STALL_ALERT_ISSUE_ONLY)";
+  }
 
   if (!reason) {
     const closed = await closeStallIssues(
@@ -350,10 +360,7 @@ async function main() {
       : "No publisher run was requested: a rejected credential is not fixed by a retry. Reconnect it and the next attempt will say whether it took.",
   ];
   const dryRun = (process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() === "true";
-  // Proves the alarm without touching production: the issue opens, nothing is sent and no
-  // publisher run is requested. The next green guard run closes the issue by itself, so the
-  // test leaves nothing behind.
-  const issueOnly = (process.env.STALL_ALERT_ISSUE_ONLY ?? "").trim().toLowerCase() === "true";
+  // issueOnly is read above, next to the forced stall it guards.
   const titleDetail = lateRows[0]?.id
     ?? (authFailures[0] ? authFailures[0].platform + " credential" : "no overdue row");
   const issueTitle = STALL_TITLE_PREFIX + " (" + titleDetail + ")";
@@ -365,15 +372,18 @@ async function main() {
     "```",
     "",
     "- Reason: " + reason,
+    ...(forceStall ? ["", "This is a forced test of the alarm. Publishing is not known to be stalled; the next green guard run closes this issue by itself."] : []),
     "- Last publish: " + (report.lastPublishedAt ?? "never recorded"),
     "- Queued rows: " + queued.length,
     ...lateRows.map((row) => "- Overdue row `" + row.id + "` was due at " + row.scheduled_at + (row.title ? " (" + row.title + ")" : "")),
     ...authFailures.map((failure) => "- Row `" + failure.rowId + "`: " + failure.platform + " rejected the credential (" + failure.error + ")"),
     ...(authFailures.length ? ["", "Reconnect: " + reconnectTargets(authFailures).join(" | ")] : []),
     "",
-    stalledReason
-      ? "One publisher run has been requested. This issue closes itself on the next green guard run."
-      : "A rejected credential is not fixed by a retry, so no publisher run was requested. This issue closes itself once no attempt has failed on the credential inside the lookback window.",
+    forceStall
+      ? "This is a forced test of the alarm, so no publisher run was requested. This issue closes itself on the next green guard run."
+      : stalledReason
+        ? "One publisher run has been requested. This issue closes itself on the next green guard run."
+        : "A rejected credential is not fixed by a retry, so no publisher run was requested. This issue closes itself once no attempt has failed on the credential inside the lookback window.",
   ].join("\n");
 
   const subject = "[ZIKR] Publishing " + (stalledReason ? "stalled: " : "needs attention: ") + reason;
