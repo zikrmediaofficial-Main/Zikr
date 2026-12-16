@@ -202,19 +202,16 @@ export function buildVerifiedVideoCaptionTrack(input: {
     input.composition.lineChars,
     input.composition.linesPerPage,
   );
-  // The check is the text itself, character for character, rather than a list of tokens.
-  // Pagination now groups a mark-only token with the word before it, so the token lists of the
-  // source and the pages are allowed to differ in shape; what may never differ is the text, and
-  // comparing it whole is the stronger check: it catches a lost, doubled or reordered character,
-  // not only a lost word.
-  const sourceText = approvedText.replace(/\s+/gu, " ").trim();
-  const reconstructedText = pages
+  const reconstructedTokens = pages
     .join(" ")
     .replace(/\\N/g, " ")
-    .replace(/\s+/gu, " ")
-    .trim();
-  if (sourceText !== reconstructedText) {
-    throw new Error("Arabic caption pagination did not preserve the exact approved narration text.");
+    .trim()
+    .split(/\s+/);
+  if (
+    sourceTokens.length !== reconstructedTokens.length ||
+    sourceTokens.some((token, index) => token !== reconstructedTokens[index])
+  ) {
+    throw new Error("Arabic caption pagination did not preserve the exact approved narration token sequence.");
   }
 
   const cues = planCaptionTimings(pages, input.audioDurationSeconds);
