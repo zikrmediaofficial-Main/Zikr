@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -22,6 +23,15 @@ import {
 import { KIDS_LEVEL_COUNT } from "../../src/lib/games/kids-level-system";
 
 const DIFFICULTIES = ["easy", "normal", "hard"] as const;
+
+test("the taxi HUD reads the ride plan and shows the actual settled fare", () => {
+  const dir = "src/features/kids/components/games/taxi/";
+  const hud = readFileSync(dir + "alexandria-taxi-3d.tsx", "utf8");
+  const engine = readFileSync(dir + "taxi-ride-engine.ts", "utf8");
+  assert.match(hud, /num\(district\.index \+ 1\).*num\(plan\.stageCount\)/);
+  assert.match(engine, /this\.lastNetFare = settled\.net/);
+  assert.match(hud, /fare\.lastNet < 0.*num\(Math\.abs\(fare\.lastNet\)\)/);
+});
 
 test("the ride is a route with five stages, and speed only climbs inside the plan", () => {
   for (const difficulty of DIFFICULTIES) {
