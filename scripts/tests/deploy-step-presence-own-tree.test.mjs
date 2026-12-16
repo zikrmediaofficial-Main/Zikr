@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { evaluate } from "../verify-deploy-step-presence.mjs";
+import { evaluate, stepsOf } from "../verify-deploy-step-presence.mjs";
 
 // The invariant, not the wording: a step is only a defect when a sampled run's own commit declared
 // it and that run did not execute it. A step no sampled commit declares has not shipped yet and must
@@ -80,4 +80,40 @@ const names = (rows) => rows.map((row) => row.name).sort();
   assert.deepEqual(names(verdict.missing), ["Verify the live site"], "one declaring run that did not execute it is enough to fail");
 }
 
+// A job's own `if:` makes its steps conditional, even when a step has no `if:` of its own. The
+// guard-proof job only runs for a non-main dispatch, so its step can never execute in a sample of
+// main deploys; without this the check called that step unconditional and failed every pull
+// request as soon as a successful deploy was in the sample (2026-12-16).
+{
+  const workflow = [
+    "jobs:",
+    "  guard-proof:",
+    "    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'",
+    "    steps:",
+    "      - name: Run the unchanged production contrast assertion on an all-unmeasured report",
+    "  deploy:",
+    "    steps:",
+    "      - name: Deploy the cron-trigger worker",
+    "",
+  ].join("\n");
+  const parsed = stepsOf(workflow);
+  const guarded = parsed.find((step) => step.job === "guard-proof");
+  const plain = parsed.find((step) => step.job === "deploy");
+  assert.equal(guarded.conditional, true, "a step inside a job with its own if: is conditional");
+  assert.equal(plain.conditional, false, "a step in an unconditional job stays unconditional");
+
+  const verdict = evaluate({ declared: parsed, baseNames: new Set(), sample });
+  assert.deepEqual(
+    names(verdict.missing),
+    [],
+    "a step that can only run in a job the sample never enters must not fail the check",
+  );
+  assert.deepEqual(
+    names(verdict.notShipped),
+    ["Deploy the cron-trigger worker", "Run the unchanged production contrast assertion on an all-unmeasured report"],
+    "it is still named, so a reader sees it has not run - but it is not a failure",
+  );
+}
+
 console.log("Deploy step presence (own-tree) check passed.");
+
