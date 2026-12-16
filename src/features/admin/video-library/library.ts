@@ -200,7 +200,7 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
           const found = episodes.find(
             (episode) => episode.factorySequence === (latestSequence ?? 0) + 1,
           );
-          return found && found.factorySequence !== null
+          return found && found.factorySequence != null
             ? { id: found.id, status: found.status, sequence: found.factorySequence }
             : null;
         })(),
@@ -208,7 +208,7 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
           const found = episodes.find(
             (episode) => episode.episodeNumber === (latest ?? 0) + 1,
           );
-          return found && found.episodeNumber !== null
+          return found && found.episodeNumber != null
             ? { id: found.id, status: found.status, episodeNumber: found.episodeNumber }
             : null;
         })(),
