@@ -20,6 +20,7 @@ const SELECT_FIELDS = [
   'width', 'height', 'duration_seconds', 'audio_muted', 'source_kind',
   'rights_license', 'rights_evidence', 'rights_reviewer', 'rights_reviewed_at',
   'status', 'times_used', 'created_at',
+  'text_screen_verdict', 'text_screen_screened_at',
 ].join(',');
 
 type JsonRecord = Record<string, unknown>;
