@@ -165,7 +165,7 @@ export default async function HadithDetail({ params }: HadithDetailPageProps) {
         }}
       />
       </div>
-          <HadithSourceNote locale={locale} />
+          <HadithSourceNote locale={locale} source={book?.source} />
     </DetailShell>
   );
 }

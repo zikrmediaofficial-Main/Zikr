@@ -49,6 +49,7 @@ type DbHadithBook = {
   name_en: string;
   hadith_count: number | null;
   coverage_note?: string | null;
+  source?: string | null;
 };
 
 type DbHadith = {
@@ -398,7 +399,7 @@ async function getHadithBookImpl(
 
   recordHadithReadAttempt();
   const dbBooks = await readSupabase<DbHadithBook[]>(
-    `/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count,coverage_note&slug=eq.${encodeURIComponent(clean)}&limit=1`,
+    `/rest/v1/hadith_books?select=id,slug,name_ar,name_en,hadith_count,coverage_note,source&slug=eq.${encodeURIComponent(clean)}&limit=1`,
   );
   if (dbBooks === null) {
     const offline = await getOfflineHadithBookPageForFallback(clean, page, limit, locale);
@@ -437,6 +438,7 @@ async function getHadithBookImpl(
         total,
         pagination,
         coverageNote: dbBooks[0].coverage_note?.trim() || undefined,
+        source: dbBooks[0].source?.trim() || undefined,
         data: localizedData,
       };
     }

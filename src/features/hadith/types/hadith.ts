@@ -100,6 +100,11 @@ export interface HadithResponse<T> {
   name: string;
   slug: string;
   total: number;
+  /**
+   * The book's stored `source` line, which names the provenances that book actually holds. Absent
+   * when the page was served from a fallback that never read the book row.
+   */
+  source?: string;
   pagination?: PaginationMeta;
   /** Set when the collection is only partly available in the open source. */
   coverageNote?: string;
