@@ -109,6 +109,21 @@
     "width": 800,
     "height": 450
   },
+  "/branding/avatar-192.jpg": {
+    "widths": [],
+    "width": 192,
+    "height": 192
+  },
+  "/branding/avatar-48.jpg": {
+    "widths": [],
+    "width": 48,
+    "height": 48
+  },
+  "/branding/avatar-96.jpg": {
+    "widths": [],
+    "width": 96,
+    "height": 96
+  },
   "/branding/brand-artwork.webp": {
     "widths": [
       320,
@@ -129,6 +144,14 @@
     ],
     "width": 400,
     "height": 400
+  },
+  "/branding/founder-portrait.jpg": {
+    "widths": [
+      320,
+      390
+    ],
+    "width": 600,
+    "height": 900
   },
   "/branding/founder-portrait.webp": {
     "widths": [
