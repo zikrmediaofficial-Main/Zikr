@@ -1,3 +1,8 @@
+// resource-gate: cache none the form is the same component the Arabic route renders and it
+// holds no data of its own: the only state is what the visitor types, so there is nothing to
+// reuse between visitors.
+// resource-gate: cost requests=0 bytes=18000 a view is the form document and its script chunk;
+// nothing is read from the database at render and the submit goes straight to Supabase auth.
 import * as arabicPage from "@/app/(ar)/auth/forgot/page";
 import ArabicPage from "@/app/(ar)/auth/forgot/page";
 import { englishRouteMetadata, withEnglishLocale } from "@/lib/i18n/en-route";
