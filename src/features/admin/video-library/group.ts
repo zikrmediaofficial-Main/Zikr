@@ -62,7 +62,9 @@ export function toEpisode(request: EpisodeRequest): EpisodeRow | null {
     status: request.status,
     created_at: request.created_at,
     seriesTitle: readString(content.seriesTitle),
-    episodeNumber: readNumber(content.episodeNumber),
+    // هادي numbers its episodes as `week`, not `episodeNumber`; without the fallback its shelf would
+    // read "0 episodes" beside eight written scripts.
+    episodeNumber: readNumber(content.episodeNumber) ?? readNumber(content.week),
     seasonNumber: readNumber(content.seasonNumber),
   };
 }

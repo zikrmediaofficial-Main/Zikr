@@ -9,6 +9,7 @@ import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
+import { HADY_EPISODES, HADY_REVIEW } from "@/features/videos/data/hady-episodes";
 import { loadVideoLibrary, type Section } from "@/features/admin/video-library/library";
 import { UseAsClipButton } from "@/features/admin/video-library/use-as-clip-button";
 import { NextLaylEpisodeButton } from "@/features/admin/video-library/next-layl-episode-button";
@@ -212,6 +213,34 @@ export default async function VideoLibraryPage() {
                   <span className="text-xs text-brand-cream/50">{shelf.total} حلقة</span>
                 </div>
                 <p className="mt-1 text-[11px] leading-6 text-brand-cream/45">{shelf.descriptionAr}</p>
+                {shelf.key === "hady-program" ? (() => {
+                  const lastWeek = HADY_EPISODES[HADY_EPISODES.length - 1]?.week ?? 0;
+                  const latestWeek = shelf.latestEpisodeNumber ?? 0;
+                  const nextEpisode = HADY_EPISODES.find((episode) => episode.week === latestWeek + 1) ?? null;
+                  const remaining = Math.max(0, lastWeek - latestWeek);
+                  if (!nextEpisode) {
+                    return (
+                      <p className="mt-2 text-[11px] leading-6 text-brand-cream/45">
+                        انتهت قائمة هادي عند الأسبوع {latestWeek || lastWeek} — لا حلقة تالية.
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="mt-2 space-y-1">
+                      <p className="text-[11px] leading-6 text-brand-cream/70">
+                        الحلقة التالية: الأسبوع {nextEpisode.week} — {nextEpisode.titleAr} ({remaining} متبقية)
+                      </p>
+                      <p className="text-[11px] leading-6 text-amber-200/70">
+                        {HADY_REVIEW
+                          ? "مراجعة مسجّلة باسم " + HADY_REVIEW.reviewer + " — العامل يجدول الحلقة الخميس تلقائيًا، فلا حاجة لزر توليد."
+                          : "مكتوبة في القائمة وغير مراجعة: HADY_REVIEW غير مسجّل، فلا توليد من هنا — لا يُرسل نص ديني إلى المُصيّر قبل مراجعة بشرية باسم صاحبها."}
+                      </p>
+                      <a href="/admin/video/studio?panel=hady" className="text-[11px] text-brand-gold hover:underline">
+                        فتح لوحة هادي — مسار المراجعة اليدوي
+                      </a>
+                    </div>
+                  );
+                })() : null}
                 {shelf.key === "prophet-story" ? (
                   <p className="mt-2 text-[11px] leading-6 text-amber-200/70">
                     لا زر توليد هنا: المرشح التالي في قائمة الأنبياء يحتاج مراجعة بشرية قبل أن يصبح حلقة.
