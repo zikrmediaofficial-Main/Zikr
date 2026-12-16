@@ -67,7 +67,9 @@ assert.match(favoritesPage, /force-static/, "the favorites shell must stay prere
 
 const favoritesView = readFileSync("src/features/favorites/components/favorites-view.tsx", "utf8");
 assert.ok(favoritesView.includes("getFavoriteHref"), "the favorites view must use the tested route resolver");
-assert.match(favoritesView, /TYPE_LABELS:\s*Record<FavoriteItemType,\s*string>/);
+// The labels may be a plain string per type or a bilingual { ar, en } pair; the guarantee is that
+// every FavoriteItemType has a label, not which of the two shapes carries it.
+assert.match(favoritesView, /TYPE_LABELS:\s*Record<FavoriteItemType,\s*(?:string|\{)/);
 assert.match(favoritesView, /type FavoriteItemType/);
 assert.doesNotMatch(favoritesView, /\b(?:article|video):\s*['"]/);
 
