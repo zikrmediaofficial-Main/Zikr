@@ -5,6 +5,12 @@ name: apply-library-search-migration
 # the runner has no IPv6 route. No push trigger, no schedule, no deploy path runs it.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Apply only these migration filenames (space separated), or the word 'all' for the list below. Empty applies nothing."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -77,12 +83,18 @@ jobs:
           echo "management token: present"
 
       - name: Apply the library search migration
+        # Nothing is applied unless the caller named files, and the word 'all' is what applies the list.
+        # A blank field used to apply every file in it, which is how a dispatch meant for one file ran
+        # three - including the one this repository has recorded as never to be dispatched here.
+        if: ${{ inputs.only != '' }}
         shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -uo pipefail
-          for file in $MIGRATIONS; do
+          files="${{ inputs.only }}"
+          if [ "$files" = "all" ]; then files="$MIGRATIONS"; fi
+          for file in $files; do
             echo "applying $file"
             test -f "$file" || { echo "migration file missing: $file"; exit 1; }
             jq -Rs '{query: ("begin;\n" + . + "\ncommit;")}' "$file" > /tmp/body.json
