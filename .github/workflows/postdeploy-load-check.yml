@@ -23,6 +23,10 @@ name: postdeploy-load-check
 # unpinned rollback then rolls back B - a deploy nobody judged - and can split the public and admin
 # Workers. So the check pins its target from the triggering run's `deploy-versions` artifact, reads
 # the live pair, and only sweeps or rolls back when the two agree.
+# The title carries the commit this run judges. For a workflow_run run, the run's own headSha is the
+# default branch's tip when the event fired, not the deploy's commit - and that is the sha a deploy
+# block must name. Read by scripts/deploy-known-bad.mjs.
+run-name: "load check ${{ github.event.workflow_run.head_sha || github.sha }}"
 on:
   workflow_run:
     workflows: ["deploy-cloudflare"]

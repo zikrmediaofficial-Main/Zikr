@@ -61,7 +61,7 @@ column: anything that says "untriaged" has not been read.
 | #642 | site-health monitor can alert again | f19dbc6c | open | after #670 |
 | prerender trio | guard, then timer, then the CI job that proves the guard | patches on disk | not PRs yet | after #642; open as PRs, one merge, four-file scope check |
 | decision-free set | prefetch=false on header and mobile sign-in links; dua/[slug] decorative revalidate | not started | not a branch | after the trio |
-| one.mjs / fail.mjs | removal of the two scratch scripts #283 landed at the repo root | present on main | needs a PR | after #635 |
+| one.mjs / fail.mjs | removal of the two scratch scripts #283 landed at the repo root | removed | done, with the deploy-known-bad fix | #635 |
 | #542 | video control centre + five slot migrations | 0134f87e | open, conflicted | rebased after #650; NOT merged until the user has seen it |
 | name-presence check | a PR touching deploy-cloudflare.yml fails when the step name appears in no green run | **built as #679** | merged 2b70a494 | fails OPEN with a loud note; the sample is bounded at five runs and every run is named |
 | #683 | app parity branch: history shelf, prophet page, mushaf page | app/web-parity db9d79cf | open, outside the merge order | app-side only, no deploy verification; merges behind #669; branch stays alive for later slices |
