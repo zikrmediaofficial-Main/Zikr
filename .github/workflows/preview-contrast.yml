@@ -65,6 +65,7 @@ on:
     inputs:
       base_ref:
         description: Branch the diff is measured against
+        type: string
         required: false
         default: main
 
@@ -88,6 +89,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       pages: ${{ steps.diff.outputs.pages }}
+      base_sha: ${{ steps.diff.outputs.base_sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -105,16 +107,16 @@ jobs:
       - name: Pages in scope from the diff
         id: diff
         env:
-          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BASE_REF: ${{ github.base_ref }}
           DISPATCH_BASE_REF: ${{ inputs.base_ref }}
         run: |
           set -euo pipefail
-          # Resolved in the shell rather than in an expression: on a dispatch the pull_request
-          # context is absent, and an empty base turns the diff into "origin/" and fails the
-          # step before any pixel is measured.
-          BASE="${PR_BASE_REF:-${DISPATCH_BASE_REF:-main}}"
-          git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
-          pages=$(node scripts/touched-pages.mjs --base "origin/${BASE}")
+          base_ref="${PR_BASE_REF:-${DISPATCH_BASE_REF:-main}}"
+          git check-ref-format "refs/heads/$base_ref"
+          git fetch --no-tags origin "refs/heads/$base_ref:refs/remotes/origin/$base_ref"
+          base_sha=$(git rev-parse "refs/remotes/origin/$base_ref^{commit}")
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+          pages=$(node scripts/touched-pages.mjs --base "$base_sha")
           echo "pages=$pages" >> "$GITHUB_OUTPUT"
           if [ -z "$pages" ]; then
             echo "No routable page changed in this diff; the required sweep has nothing to assert."
@@ -232,31 +234,23 @@ jobs:
           tail -40 /tmp/next-start.log
           exit 1
 
-      # PR code is not trusted with the production CI bypass credential.
-      # Compare the two locally built branches instead of probing production.
-      - name: Select local base reference for pull requests
-        id: production
-        run: echo "usable=false" >> "$GITHUB_OUTPUT"
-
-      # The fallback reference: the base branch, built and served on this runner. Same sweep,
-      # same page list, same emit-all rows, so the gate compares two local builds rather than a
-      # local build against whatever the host felt like serving.
+      # Do not give a PR or manual branch build the production bypass credential.
+      # Both builds are measured locally against the same base commit selected by scope.
       - name: Build and serve the base branch
-        id: base
-        if: steps.production.outputs.usable != 'true'
         env:
+          BASE_SHA: ${{ needs.scope.outputs.base_sha }}
           NODE_OPTIONS: --max-old-space-size=7168
           NEXT_TELEMETRY_DISABLED: "1"
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
-          base_ref="${{ github.event.pull_request.base.ref || inputs.base_ref || 'main' }}"
-          echo "reference=base:$base_ref" >> "$GITHUB_OUTPUT"
-          # actions/checkout with fetch-depth 0 gives the history of the checked-out ref, not
-          # necessarily a remote-tracking branch for the base, so name it explicitly.
-          git fetch --no-tags origin "refs/heads/${base_ref}:refs/remotes/origin/${base_ref}"
-          git worktree add "$RUNNER_TEMP/base" "origin/${base_ref}"
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "reference: local base $BASE_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! git cat-file -e "${BASE_SHA}^{commit}"; then
+            git fetch --no-tags origin "$BASE_SHA"
+          fi
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
           cd "$RUNNER_TEMP/base"
           pnpm install --frozen-lockfile --prod=false
           pnpm build
@@ -273,7 +267,6 @@ jobs:
           exit 1
 
       - name: Measure the base branch with the same sweep
-        if: steps.production.outputs.usable != 'true'
         env:
           SWEEP_BASE_URL: http://127.0.0.1:3001
           SWEEP_PAGES: ${{ needs.scope.outputs.pages }}
@@ -283,18 +276,9 @@ jobs:
           set -uo pipefail
           node scripts/contrast-sweep.mjs || echo "::warning::The base-branch sweep reported page failures; its measurement is still the reference."
           if [ ! -s /tmp/contrast-prod.json ]; then
-            echo "::error::Neither production nor the base branch produced a measurement, so there is nothing to compare the branch against."
+            echo "::error::The base branch produced no measurement, so there is nothing to compare the branch against."
             exit 1
           fi
-          node scripts/assert-production-measured.mjs /tmp/contrast-prod.json
-
-      # One assertion, one place, whichever reference was used. It fails the job when the
-      # reference is not usable, and it says which reference it checked.
-      - name: Assert the reference was measured
-        if: steps.production.outputs.usable == 'true'
-        run: |
-          set -euo pipefail
-          echo "reference: production (measured live in this run)" | tee -a "$GITHUB_STEP_SUMMARY"
           node scripts/assert-production-measured.mjs /tmp/contrast-prod.json
 
       - name: Pixel contrast sweep, this branch
@@ -307,7 +291,7 @@ jobs:
         run: node scripts/contrast-sweep.mjs
 
       # Both measurements, row by row, for the same page list taken minutes apart. The gate is
-      # required: no page may be worse than production as measured in this run.
+      # required: no page may be worse than the base commit measured in this run.
       - name: Contrast gate
         env:
           SWEEP_PREVIEW_JSON: /tmp/contrast-preview.json
