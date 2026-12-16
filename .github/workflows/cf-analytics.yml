@@ -3,7 +3,9 @@ name: cf-analytics
 # Manual only, read-only, no deploy path. Two questions that kept being answered with "we would need
 # a zone token":
 #
-#   1. what a Worker invocation costs in CPU, per script, as a quantile rather than a guess;
+#   1. what a Worker invocation costs in CPU, per script. The plan's GraphQL schema does not serve
+#      cpuTimeP50 (refused by name on 2026-12-16), so this workflow reports requests and errors and
+#      says plainly that it cannot answer the CPU question; the Observability step is what tries;
 #   2. whether a burst of /_next/static requests returned 4xx in a given minute, which is the one
 #      open question about the /editorial-policy error boundary on 2026-12-15 around 15:35 Cairo.
 #
@@ -42,7 +44,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Worker CPU quantiles
+      - name: Worker requests and errors (this plan serves no CPU percentiles)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -55,7 +57,7 @@ jobs:
           until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
           echo "window $since .. $until, script $SCRIPT"
           jq -n --arg acct "$CLOUDFLARE_ACCOUNT_ID" --arg since "$since" --arg until "$until" --arg script "$SCRIPT" '{
-            query: "query($acct:String!,$since:Time!,$until:Time!,$script:String!){viewer{accounts(filter:{accountTag:$acct}){workersInvocationsAdaptive(limit:100,filter:{datetime_geq:$since,datetime_leq:$until,scriptName:$script}){sum{requests errors subrequests}quantiles{cpuTimeP50 cpuTimeP99}dimensions{scriptName datetime}}}}}",
+            query: "query($acct:String!,$since:Time!,$until:Time!,$script:String!){viewer{accounts(filter:{accountTag:$acct}){workersInvocationsAdaptive(limit:100,filter:{datetime_geq:$since,datetime_leq:$until,scriptName:$script}){sum{requests errors subrequests}dimensions{scriptName datetime}}}}}",
             variables: {acct:$acct, since:$since, until:$until, script:$script}
           }' > /tmp/cpu.json
           curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
@@ -67,8 +69,13 @@ jobs:
             exit 1
           fi
           jq . /tmp/cpu-out.json
-          echo "--- cpu rows ---"
-          jq -r '.data.viewer.accounts[0].workersInvocationsAdaptive[]? | "\(.dimensions.datetime) requests=\(.sum.requests) errors=\(.sum.errors) cpuP50=\(.quantiles.cpuTimeP50) cpuP99=\(.quantiles.cpuTimeP99)"' /tmp/cpu-out.json
+          # The plan's GraphQL schema has no cpuTimeP50 on workersInvocationsAdaptive: the API
+          # refuses the field by name. Measured on 2026-12-16 (run 49784674580): "unknown field
+          # cpuTimeP50". The query asks only for what this plan serves, and the step says what it
+          # cannot answer rather than printing a zero, which would read as "no CPU used".
+          echo "CPU percentiles: not available on this plan's GraphQL schema (unknown field cpuTimeP50). This step reports requests, errors and subrequests, not CPU. Per-invocation CPU lives in Workers Observability, which the last step of this job reads."
+          echo "--- request rows ---"
+          jq -r '.data.viewer.accounts[0].workersInvocationsAdaptive[]? | "\(.dimensions.datetime) requests=\(.sum.requests) errors=\(.sum.errors) subrequests=\(.sum.subrequests)"' /tmp/cpu-out.json
 
       - name: Invocation outcomes, so the rejection rate sits beside the percentiles
         env:
@@ -109,7 +116,7 @@ jobs:
           since="${SINCE:-$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)}"
           until="${UNTIL:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
           jq -n --arg zone "$ZONE_ID" --arg since "$since" --arg until "$until" '{
-            query: "query($zone:String!,$since:Time!,$until:Time!){viewer{zones(filter:{zoneTag:$zone}){httpRequestsAdaptiveGroups(limit:200,filter:{datetime_geq:$since,datetime_leq:$until},orderBy:[count_DESC]){count dimensions{clientRequestPath}quantiles{cpuTimeP50 cpuTimeP99}}}}}",
+            query: "query($zone:String!,$since:Time!,$until:Time!){viewer{zones(filter:{zoneTag:$zone}){httpRequestsAdaptiveGroups(limit:200,filter:{datetime_geq:$since,datetime_leq:$until},orderBy:[count_DESC]){count dimensions{clientRequestPath}}}}}",
             variables: {zone:$zone, since:$since, until:$until}
           }' > /tmp/routecpu.json
           curl -sS -X POST https://api.cloudflare.com/client/v4/graphql \
@@ -125,8 +132,9 @@ jobs:
           # httpRequestsAdaptiveGroups has no cpuTime: the field is refused by name, which is the
           # answer to "can the zone dataset break CPU down by route" - it cannot. Workers
           # Observability is the surface that carries per-invocation CPU with a request URL.
-          echo "--- route cpu rows (empty means the dataset refused the field, see the response above) ---"
-          jq -r '.data.viewer.zones[0].httpRequestsAdaptiveGroups[]? | "\(.dimensions.clientRequestPath) count=\(.count) cpuP50=\(.quantiles.cpuTimeP50 // "n/a") cpuP99=\(.quantiles.cpuTimeP99 // "n/a")"' /tmp/routecpu-out.json
+          echo "CPU by route: not available from the zone dataset - httpRequestsAdaptiveGroups serves no cpuTime field on this plan, so this step reports request counts by path and nothing about CPU. Per-invocation CPU lives in Workers Observability, which the last step of this job reads."
+          echo "--- route request counts ---"
+          jq -r '.data.viewer.zones[0].httpRequestsAdaptiveGroups[]? | "\(.dimensions.clientRequestPath) count=\(.count)"' /tmp/routecpu-out.json
 
       - name: Per-route CPU from Workers Observability, discovering its own field names
         env:
