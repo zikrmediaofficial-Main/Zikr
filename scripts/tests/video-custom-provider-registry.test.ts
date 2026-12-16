@@ -81,10 +81,14 @@ assert.ok(
   /const customNames = config\.aiEnabled\s*\n?\s*\? config\.customSpaces/.test(visualsPageSource),
   "Admin visuals must not label custom providers enabled while the global AI switch is off",
 );
+// comfyui and free_api were removed on 2026-12-16: neither could work in this deployment
+// (no GPU host, no endpoint) and neither had produced a clip. The panel must not carry a row
+// for them at all, which is stronger than gating them.
 for (const provider of ["comfyui", "free_api"]) {
-  assert.ok(
-    visualsPageSource.includes(`${provider}: WORKER_VIDEO_FLAGS.aiEnabled &&`),
-    `Admin visuals must gate ${provider} on the worker's AI switch, not the site's environment`,
+  assert.equal(
+    visualsPageSource.includes(`${provider}: WORKER_VIDEO_FLAGS`),
+    false,
+    `the visuals panel must not carry a ${provider} row: the provider was removed`,
   );
 }
 // The two Hugging Face providers were retired: hf_ltx_fast had produced nothing in

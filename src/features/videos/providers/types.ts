@@ -1,7 +1,5 @@
 export type VideoProviderName =
   | "template"
-  | "comfyui"
-  | "free_api"
   | "clip_library"
   | "hf_wan"
   | "hf_custom_1"
@@ -73,8 +71,6 @@ export type VideoEngineConfig = {
   order: VideoProviderName[];
   freeOnly: boolean;
   aiEnabled: boolean;
-  comfyUiEnabled: boolean;
-  freeApiEnabled: boolean;
   clipLibraryEnabled: boolean;
   hfWanEnabled: boolean;
   customSpaces: Array<{ name: Extract<VideoProviderName, `hf_custom_${number}`>; space: string; variant: HuggingFaceVideoVariant }>;
@@ -90,8 +86,6 @@ export type VideoEngineConfig = {
 
 const PROVIDERS: VideoProviderName[] = [
   "hf_wan",
-  "comfyui",
-  "free_api",
   "clip_library",
   "template",
   "hf_custom_1",
@@ -136,10 +130,10 @@ export function isVideoAiPlanningEnabled(env = process.env): boolean {
 export function getVideoEngineConfig(env = process.env): VideoEngineConfig {
   const customSpaces = parseCustomVideoSpaces(env.HF_VIDEO_CUSTOM_SPACES);
   const availableProviders = new Set<VideoProviderName>([
-    "hf_wan", "comfyui", "free_api", "clip_library", "template",
+    "hf_wan", "clip_library", "template",
     ...customSpaces.map((entry) => entry.name),
   ]);
-  const order = (env.VIDEO_PROVIDER_ORDER ?? "hf_wan,comfyui,free_api")
+  const order = (env.VIDEO_PROVIDER_ORDER ?? "hf_wan")
     .split(",")
     .map((value) => value.trim() as VideoProviderName)
     .filter(
@@ -148,7 +142,7 @@ export function getVideoEngineConfig(env = process.env): VideoEngineConfig {
     );
 
   const customProviderNames = customSpaces.map((entry) => entry.name);
-  const configuredOrder = (order.length ? order : ["hf_wan", "comfyui", "free_api"] as VideoProviderName[])
+  const configuredOrder = (order.length ? order : ["hf_wan"] as VideoProviderName[])
     .filter((name) => !customProviderNames.includes(name as typeof customProviderNames[number]));
   const fallbackIndex = configuredOrder.findIndex((name) => name === "clip_library" || name === "template");
   const insertionIndex = fallbackIndex < 0 ? configuredOrder.length : fallbackIndex;
@@ -159,8 +153,6 @@ export function getVideoEngineConfig(env = process.env): VideoEngineConfig {
     // Free-only mode is the safe default. Non-free/custom endpoints need an explicit opt-out.
     freeOnly: bool(env.VIDEO_FREE_ONLY, true),
     aiEnabled: bool(env.VIDEO_AI_ENABLED, false),
-    comfyUiEnabled: bool(env.COMFYUI_ENABLED, false),
-    freeApiEnabled: bool(env.FREE_VIDEO_PROVIDER_ENABLED, false),
     clipLibraryEnabled: bool(env.CLIP_LIBRARY_ENABLED, false),
     hfWanEnabled: bool(env.HF_WAN_VIDEO_ENABLED, false),
     customSpaces,

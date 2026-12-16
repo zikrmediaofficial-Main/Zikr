@@ -138,8 +138,6 @@ jobs:
       VIDEO_AI_ENABLED: "false"
       VIDEO_AI_ATTEMPTS_PER_RUN: "4"
       VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"
-      FREE_VIDEO_PROVIDER_ENABLED: "false"
-      COMFYUI_ENABLED: "false"
       HF_WAN_VIDEO_ENABLED: "false"
       HF_VIDEO_PROVIDER_TIMEOUT_MS: "150000"
       VIDEO_WORKER_BATCH_SIZE: "2"

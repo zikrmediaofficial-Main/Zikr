@@ -13,8 +13,6 @@ export const WORKER_VIDEO_FLAGS = {
   aiEnabled: false,
   hfWanEnabled: false,
   clipLibraryEnabled: true,
-  freeVideoProviderEnabled: false,
-  comfyUiEnabled: false,
   dryRun: false,
   dailyLimit: 24,
   order: ["hf_wan", "clip_library", "template"],

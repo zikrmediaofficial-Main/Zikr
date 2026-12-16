@@ -133,7 +133,6 @@ import { isClipLibraryRightsSnapshotValid } from "../../src/features/videos/prov
 import { buildClipSequence, shouldBuildClipSequence } from "../../src/features/videos/providers/clip-sequence";
 import { SupabaseClipLibraryStore } from "../../src/features/videos/providers/clip-library-supabase-store";
 import { MAX_PROVIDER_VIDEO_BYTES, readBoundedMediaResponse } from "../../src/features/videos/providers/media-response";
-import { resolveFreeVideoProviderDownloadUrl } from "../../src/features/videos/providers/free-api-provider";
 import { assertCloudinaryVideoUrl } from "../../src/features/videos/services/video-media-url";
 import { selectVideoVoiceProfile, resolveVideoAudioRenderPolicy, buildVerifiedVideoCaptionTrack, VIDEO_AUDIO_POLICY_VERSION } from "../../src/features/videos/services/video-audio-policy";
 import { evaluateArabicNarrationText } from "../../src/features/videos/services/narration-quality";
@@ -4034,15 +4033,11 @@ const assPath = temp + "/captions.ass";
         const remoteVideoUrls = (aiResult.videoUrls && aiResult.videoUrls.length > 0
           ? aiResult.videoUrls
           : [aiResult.videoUrl])
-          .map((url) => aiResult.provider === "free_api"
-            ? resolveFreeVideoProviderDownloadUrl(
-                url,
-                process.env.FREE_VIDEO_PROVIDER_URL ?? "",
-                process.env.FREE_VIDEO_PROVIDER_ALLOWED_HOSTS ?? "",
-              )
-            : aiResult.provider === "clip_library"
-              ? assertCloudinaryVideoUrl(url, "Clip library", process.env.CLOUDINARY_CLOUD_NAME)
-              : null);
+          // The free_api branch went with the provider: what remains can only be the clip
+          // library, whose URLs must be our own Cloudinary host.
+          .map((url) => aiResult.provider === "clip_library"
+            ? assertCloudinaryVideoUrl(url, "Clip library", process.env.CLOUDINARY_CLOUD_NAME)
+            : null);
         if (remoteVideoUrls.length === 0 || remoteVideoUrls.some((url) => !url)) {
           throw new Error("Video provider returned a URL outside its configured HTTPS media allowlist.");
         }
