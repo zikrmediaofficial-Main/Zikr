@@ -1,5 +1,5 @@
 {
-  "note": "Routes whose prerendered HTML is published as a static asset so the asset layer answers them before the Worker. A route here is frozen until the next deploy, so a page whose content moves on its own does not belong. Each prefix carries how new content reaches it and the check that catches a page disagreeing with its own row.",
+  "note": "Routes whose prerendered HTML is published as a static asset so the asset layer answers them before the Worker. A route here is frozen until the next deploy, so a page whose content moves on its own does not belong. Each prefix carries how new content reaches it and the check that catches a page disagreeing with its own row. A page whose content is read from the database changes at publish, not at deploy, so it belongs here only if a publish forces a rebuild and a deploy; while the deploy push trigger is held, it does not, which is why the database-backed families are not on this list and why dropping their timers would freeze a publish until somebody deploys by hand.",
   "pages": [
     "/kids",
     "/about",
