@@ -282,6 +282,26 @@ function buildArabicTsQuery(normalized: string): string {
   return terms.join(" & ");
 }
 
+/**
+ * Merge the strip-fold and mapped-fold pages into one list, first occurrence winning.
+ *
+ * The two columns answer different spellings of the same word, so a row can appear in both and
+ * the order within each page is already the canonical surah/ayah order.
+ */
+function mergeAyahPages(pages: DbAyah[][]): DbAyah[] {
+  const seen = new Set<string>();
+  const merged: DbAyah[] = [];
+  for (const page of pages) {
+    for (const row of page ?? []) {
+      const key = `${row.surah_id}:${row.ayah_number}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(row);
+    }
+  }
+  return merged.slice(0, 50);
+}
+
 export async function searchLocalQuran(
   query: string,
   locale: Locale = "ar",
@@ -309,10 +329,22 @@ export async function searchLocalQuran(
   try {
     const tsQuery = buildArabicTsQuery(cleanQuery);
     if (tsQuery) {
-      const rows = await quranDbRequest<DbAyah[]>(
-        `/rest/v1/quran_ayahs?searchable_normalized=fts.${encodeURIComponent(tsQuery)}&limit=50&order=surah_id.asc,ayah_number.asc&select=${AYAH_SEARCH_COLUMNS}`,
+      // The stored vectors come in two folds and a word can live in only one of them.
+      // private.normalize_arabic_search_text deletes the dagger alef (U+0670), while
+      // quran_ayahs.searchable_normalized_mapped reads it as an alef. On 2026-12-14 «الصلاة»
+      // matched 0 rows in searchable_normalized and 55 in the mapped column, so the reader was
+      // told the most common devotional word in the Quran was not there - and الكتاب, which
+      // carries no dagger, matched in the first column and looked fine. Reading both columns
+      // and merging the pages is the fix that needs no rebuild of either vector.
+      const pages = await Promise.all(
+        ["searchable_normalized", "searchable_normalized_mapped"].map((column) =>
+          quranDbRequest<DbAyah[]>(
+            `/rest/v1/quran_ayahs?${column}=fts.${encodeURIComponent(tsQuery)}&limit=50&order=surah_id.asc,ayah_number.asc&select=${AYAH_SEARCH_COLUMNS}`,
+          ).catch(() => [] as DbAyah[]),
+        ),
       );
-      if (Array.isArray(rows) && rows.length > 0) {
+      const rows = mergeAyahPages(pages);
+      if (rows.length > 0) {
         return rows.map((row) => mapDbAyah(row, "ar"));
       }
 
