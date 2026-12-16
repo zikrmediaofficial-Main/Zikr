@@ -60,12 +60,10 @@ export function SearchView({
   query,
   results,
   capped = false,
-  snapshot = { used: false, rows: null },
 }: {
   query: string;
   results: PublicSearchResult[];
   capped?: boolean;
-  snapshot?: { used: boolean; rows: number | null };
 }) {
   const { isEnglish } = useLanguage();
   const router = useRouter();
@@ -154,13 +152,6 @@ export function SearchView({
               search stops being read. */}
           <p className="text-sm font-bold text-brand-cream/70">
             {capped ? copy.sampled(results.length) : copy.results(results.length)}
-            {snapshot.used ? (
-              <span className="block text-xs font-normal text-brand-cream/55">
-                {isEnglish
-                  ? `These results come from a saved copy of ${snapshot.rows ?? "a few thousand"} hadiths; the full index is not answering.`
-                  : `هذه النتائج من نسخة محفوظة تضم ${snapshot.rows ?? "بضعة آلاف"} حديث، والفهرس الكامل لا يستجيب الآن.`}
-              </span>
-            ) : null}
           </p>
           {/* grid-cols-1 compiles to repeat(1, minmax(0,1fr)). Without it the implicit auto
               track resolves to max-content and grows to the one-line width of the longest title

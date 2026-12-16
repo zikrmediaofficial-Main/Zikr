@@ -22,10 +22,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
   let results: PublicSearchResult[] = [];
   let capped = false;
-  let snapshot: { used: boolean; rows: number | null } = { used: false, rows: null };
   if (query.length >= 2 && query.length <= 100) {
     try {
-      ({ results, capped, snapshot } = await searchPage(query));
+      ({ results, capped } = await searchPage(query));
     } catch {
       // A search that cannot reach the index shows the empty state rather than a 500: the
       // visitor still gets the form and their query back.
@@ -34,5 +33,5 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     }
   }
 
-  return <SearchView query={query} results={results} capped={capped} snapshot={snapshot} />;
+  return <SearchView query={query} results={results} capped={capped} />;
 }
