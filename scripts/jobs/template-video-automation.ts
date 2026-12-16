@@ -48,7 +48,7 @@ import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReas
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
-import { canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
+import { VIDEO_PUBLISH_SLOTS, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
   resolvePromotionalVideoScheduledAt,
@@ -2111,13 +2111,15 @@ function isCairoFriday(value: Date): boolean {
   return new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Cairo", weekday: "short" }).format(value) === "Fri";
 }
 
+/** The publish moments the programme schedule can express in one Cairo day. */
+const PROGRAM_PUBLISH_SLOTS = [[8, 0], [6, 30], [20, 0], [18, 0]] as const;
+const FRIDAY_PROGRAM_PUBLISH_SLOTS = [[8, 0], [11, 30], [13, 30], [16, 0]] as const;
+
 function programScheduledAtForSlot(slot: number, friday = false): string {
   const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
   const date = formatter.format(new Date());
   const [year, month, day] = date.split("-").map(Number);
-  const times = friday
-    ? ([[8, 0], [11, 30], [13, 30], [16, 0]] as const)
-    : ([[8, 0], [6, 30], [20, 0], [18, 0]] as const);
+  const times = friday ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS;
   const [hour, minute] = times[slot] ?? times[0];
   // Cairo is UTC+02:00 in the configured production schedule; the publisher still validates the slot.
   return new Date(Date.UTC(year, month - 1, day, hour - 2, minute)).toISOString();
@@ -2193,8 +2195,21 @@ export async function seedAutomatedVideoRequests(
   // An all-types batch is defined by type coverage, so it seeds one request per
   // type and is not paced down to the rotating short-form ceiling. Dedupe keys
   // still prevent a second request for the same type on the same day.
+  // The publish schedule, not the daily target, is the real ceiling on an all-types batch:
+  // programScheduledAtForSlot can name exactly PROGRAM_PUBLISH_SLOTS moments in a Cairo day, and the
+  // publisher's own VIDEO_PUBLISH_SLOTS names the same four. A target above that many slots is not
+  // expressible - a row seeded for a fifth slot would carry a publish time the schedule cannot name.
+  // So the seed is capped here and the mismatch is printed, instead of a number in the admin reading
+  // as if it ran while nothing can publish at the times it implies.
+  const expressiblePublishSlots = Math.min(PROGRAM_PUBLISH_SLOTS.length, VIDEO_PUBLISH_SLOTS.length);
+  const seedBudget = Math.max(0, dailyTarget - alreadySeededToday);
+  if (allTypes && dailyTarget > expressiblePublishSlots) {
+    console.log(
+      `[video-worker] Daily target ${dailyTarget} exceeds the ${expressiblePublishSlots} publish slots the schedule can express; seeding at most ${expressiblePublishSlots} per Cairo day.`,
+    );
+  }
   const allowed = allTypes
-    ? ALL_TYPE_VIDEO_MODES.length
+    ? Math.max(0, Math.min(ALL_TYPE_VIDEO_MODES.length, remainingRunBatch, remainingDailyQuota, seedBudget, expressiblePublishSlots))
     : Math.min(3, remainingRunBatch, remainingDailyQuota, urgent ? remainingDailyQuota : pacedAllowance);
   // An empty catalogue here means the Cairo day's quota is already spent, so no
   // template selection was loaded. Seed nothing instead of failing the run: a
@@ -2204,6 +2219,10 @@ export async function seedAutomatedVideoRequests(
   for (let i = 0; i < allowed; i += 1) {
     if (await isVideoGenerationPaused()) break;
     const slot = dailyQuota.nextSlot + i;
+    // The quota ordinal drifts as the day fills (it is the highest automation-key suffix + 1), so it
+    // must not be used to name a publish moment: past the schedule's length it silently fell back to
+    // 08:00. An all-types batch seeds in schedule order, so the batch index is the slot it publishes in.
+    const publishSlot = allTypes ? i : slot;
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
     const mode = allTypes
       ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : ALL_TYPE_VIDEO_MODES[i])
@@ -2265,8 +2284,8 @@ export async function seedAutomatedVideoRequests(
           aiProviderHint,
           voiceProfile: "quran_reciter",
           ...(fridayProgramEnabled
-            ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true }
-            : seriesProgram ? { programScheduledAt: programScheduledAtForSlot(slot), seriesOrdinal: quranOrdinal } : {}),
+            ? { programScheduledAt: programScheduledAtForSlot(publishSlot, true), fridayProgram: true }
+            : seriesProgram ? { programScheduledAt: programScheduledAtForSlot(publishSlot), seriesOrdinal: quranOrdinal } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -2298,7 +2317,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
-          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true } : {}),
+          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(publishSlot, true), fridayProgram: true } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -2329,7 +2348,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "documentary_male_msa",
-          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(slot, true), fridayProgram: true } : {}),
+          ...(fridayProgramEnabled ? { programScheduledAt: programScheduledAtForSlot(publishSlot, true), fridayProgram: true } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
@@ -2402,7 +2421,7 @@ export async function seedAutomatedVideoRequests(
           aiMode: "source_locked",
           aiProviderHint,
           voiceProfile: "hadith_male_msa",
-          ...(seriesProgram ? { adhkarType, programScheduledAt: programScheduledAtForSlot(slot) } : {}),
+          ...(seriesProgram ? { adhkarType, programScheduledAt: programScheduledAtForSlot(publishSlot) } : {}),
         },
         duration: TARGET_VIDEO_SECONDS,
         status: "pending",
