@@ -2142,6 +2142,11 @@ export async function seedAutomatedVideoRequests(
   // Rows refused because the text is a note about the video rather than content for it. Counted and
   // printed so a silent pool of briefs shows up as a number instead of as nothing being made.
   let refusedAsBrief = 0;
+  // A slot whose Cairo-day automation key already exists is skipped on purpose: the key is what stops
+  // two windows from making the same film twice. It used to be skipped silently, which made a window
+  // that seeded nothing look identical to a window whose branches all failed. Counted and printed so
+  // "Seeded 0" carries its reason.
+  let duplicateSlots = 0;
   if (!seriesProgramEnabled) created += await seedWeeklyHadyEpisodeRequest(now);
 
   // Daily quota keys and inventory are scoped to the resolved Cairo local day so UTC
@@ -2241,7 +2246,11 @@ export async function seedAutomatedVideoRequests(
       key = fridayProgramEnabled
         ? `friday-quran:${cairoDateKeyFor(now)}`
         : seriesProgramEnabled ? `quran-khatmah:${day}:${quranOrdinal}` : `quran:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       // The quran category films one whole short surah from the bundled CC0 recitation.
       // See features/videos/services/bundled-quran-audio.ts: the recording is chapter-level,
       // no ayah timings exist for it, and the card names the surah it plays.
@@ -2293,7 +2302,11 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 1) {
       key = fridayProgramEnabled ? `friday-hadith:${cairoDateKeyFor(now)}` : `hadith:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const row = fridayProgramEnabled ? await getFridayHadithRow(day * 16 + slot) : await getHadithRow(day * 16 + slot);
       // Every published hadith row carries a human label in `ref`, not a path, so a sunnah.com URL built
       // from it resolves to nothing. The site's own book page always resolves, and the number stays in the
@@ -2325,7 +2338,11 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 2) {
       key = fridayProgramEnabled ? `friday-dua:${cairoDateKeyFor(now)}:${slot}` : `dua:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const row = fridayProgramEnabled ? await getFridayDuaRow(slot - 2) : await getDuaRow(day * 16 + slot);
       const sourceUrl = fridayProgramEnabled && row.id.startsWith("editorial-")
         ? `${siteUrl()}/adhkar`
@@ -2358,7 +2375,11 @@ export async function seedAutomatedVideoRequests(
       const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
       const adhkarType = seriesProgram ? (slot === 1 ? "morning" : "evening") : "general";
       key = seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const sources = await listVideoSources("adhkar");
       // Both mechanisms are kept here on purpose, and neither is folded into the other.
       //
@@ -2429,7 +2450,11 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 4) {
       key = `story:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const sources = await listVideoSources("story");
       // A curated story entry's `text` is a production brief, and narrating it is the defect that put
       // eleven briefs on the adhkar branch. So a curated entry is only usable once it points at the span
@@ -2505,7 +2530,11 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 5) {
       key = `kids-series:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const kidsSlotsPerDay = Math.max(1, Math.ceil(Math.max(1, dailyTarget - 5) / 7));
       const daysSinceFactoryLaunch = Math.max(0, day - KIDS_SERIES_START_DAY_INDEX);
       const episodeSequence = daysSinceFactoryLaunch * kidsSlotsPerDay + Math.floor(slot / 7) + 1;
@@ -2569,7 +2598,11 @@ export async function seedAutomatedVideoRequests(
         "ابدأ بخطوة صغيرة اليوم، ثم كررها غدًا؛ الاستمرارية في العادات النافعة تصنع فرقًا كبيرًا.",
       ];
       key = `other:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       // The pool is six texts and one is made per slot per day, so it runs out. Taking the rotation
       // offset blindly used to hand the unique content hash a text it had already seen, and the guard
       // refused the row - which is a slot with no video rather than a slot with a different one.
@@ -2663,6 +2696,10 @@ export async function seedAutomatedVideoRequests(
       `[template-video] ${refusedAsBrief} source(s) refused because their text describes the video instead of being its content. Those slots were left empty on purpose: narrating a note is worse than a quiet slot.`,
     );
   }
+  console.log(
+    `[video-worker] Seeding decision: cairoDay=${day} target=${dailyTarget} alreadyToday=${dailyQuota.reservedCount} ` +
+      `allowed=${allowed} duplicateSlots=${duplicateSlots} refusedAsBrief=${refusedAsBrief} created=${created}.`,
+  );
   return created;
 }
 export function contentText(request: GeneratedRequest) {
@@ -4978,6 +5015,19 @@ async function assertCaptionsRenderAsText(videoUrl: string, signal?: AbortSignal
         "Nothing was queued for publishing.",
       );
     }
+  } catch (error) {
+    // A runner without the binary is not a verdict on the render. It happened on 2026-12-16 in the
+    // social publisher, whose job never installed ffmpeg: the handoff for request 4806ab4f failed
+    // with "spawn ffmpeg ENOENT" at 16:46:29Z and the request sat in processing behind a finished
+    // video. The message names the missing binary and the fix instead of leaving the next reader to
+    // infer both from an errno.
+    if ((error as NodeJS.ErrnoException | null)?.code === "ENOENT") {
+      throw new Error(
+        "Caption glyph gate could not run: this runner has no ffmpeg on PATH, so no frame was read " +
+        "and nothing was queued. Install ffmpeg in the workflow that runs this job.",
+      );
+    }
+    throw error;
   } finally {
     await rm(framePath, { force: true }).catch(() => {});
   }

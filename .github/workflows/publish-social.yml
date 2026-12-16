@@ -275,6 +275,26 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prod=false
 
+      - name: Install ffmpeg for the caption screen
+        # The social handoff reads one frame of every rendered video and asks the glyph gate whether
+        # it draws letters or substituted boxes (assertCaptionsRenderAsText in
+        # scripts/jobs/template-video-automation.ts). That call needs ffmpeg on this runner, and this
+        # job never installed it: on 2026-12-16 the handoff for request 4806ab4f failed with
+        # "spawn ffmpeg ENOENT" at 16:46:29Z and the request stayed in processing behind a finished
+        # video. The video worker installs ffmpeg for the same call; this job now does too, before
+        # the step that can reach it.
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The runner image ships third-party apt sources and one of them has broken the whole job
+          # before; nothing here installs anything from Microsoft, so its source is removed rather
+          # than tolerated.
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          command -v ffmpeg >/dev/null
+          ffmpeg -version | head -n 1
+
       - name: Verify social publishing and scheduler contracts
         run: |
           pnpm scheduler:check
