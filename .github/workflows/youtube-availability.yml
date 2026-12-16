@@ -29,6 +29,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+          # setup-node v5 turns the package-manager cache on by default, reads pnpm from
+          # package.json's packageManager field and fails looking for a pnpm this job never
+          # installs. The job runs one plain node script, so the cache is not wanted here.
+          package-manager-cache: false
       - name: Ask YouTube about every listed id
         shell: bash
         run: node scripts/check-youtube-availability.mjs
