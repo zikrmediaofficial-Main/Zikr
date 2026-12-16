@@ -48,6 +48,17 @@ export type RamlCallbacks = {
   onArrived: (fare: number) => void;
 };
 
+/**
+ * The chase camera: behind the car, fixed distance and height, turning with it.
+ * One object on purpose - "a bit further back" is one number, not a hunt.
+ */
+export const CAMERA = {
+  back: 7.2,
+  height: 2.55,
+  lookAhead: 15,
+  lookHeight: 1.35,
+} as const;
+
 const PALETTE = {
   ground: 0xcdc4a8,
   asphalt: 0x2f3238,
@@ -595,7 +606,22 @@ export class RamlScene {
     this.scene.add(buildRails(options.chunk));
 
     this.taxi = createTaxiModel();
-    this.taxi.scale.setScalar(0.9);
+    this.taxi.scale.setScalar(1.02);
+    // A rear screen and a roof line, so the back of the car reads as a car in
+    // silhouette at 390 rather than a box with two red rectangles on it.
+    const glass = new THREE.Mesh(
+      new THREE.BoxGeometry(1.42, 0.5, 0.08),
+      new THREE.MeshLambertMaterial({ color: 0x33454e }),
+    );
+    glass.position.set(0, 1.06, 1.52);
+    glass.rotation.x = -0.22;
+    this.taxi.add(glass);
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.12, 1.05),
+      new THREE.MeshLambertMaterial({ color: 0x2a2c30 }),
+    );
+    roof.position.set(0, 1.32, 0.15);
+    this.taxi.add(roof);
     this.scene.add(this.taxi);
 
     this.pickDestination();
@@ -736,14 +762,18 @@ export class RamlScene {
     // The model's nose points at -z, so a heading of 0 (east) is a quarter turn back.
     this.taxi.rotation.y = -(this.state.heading + Math.PI / 2);
 
-    const back = 8.4;
-    const height = 3.1;
+    const back = CAMERA.back;
+    const height = CAMERA.height;
     this.camera.position.set(
       this.state.x - forwardX * back,
       height,
       this.state.z - forwardZ * back,
     );
-    this.camera.lookAt(this.state.x + forwardX * 16, 1.9, this.state.z + forwardZ * 16);
+    this.camera.lookAt(
+      this.state.x + forwardX * CAMERA.lookAhead,
+      CAMERA.lookHeight,
+      this.state.z + forwardZ * CAMERA.lookAhead,
+    );
   }
 
   resize() {

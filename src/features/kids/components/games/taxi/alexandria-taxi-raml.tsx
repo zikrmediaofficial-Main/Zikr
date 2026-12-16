@@ -1,15 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/layout/language-provider";
 import type { GameDifficulty } from "@/lib/games/registry";
 import type { GameSoundEvent } from "@/lib/games/tone-feedback";
 import type { WorldHud } from "@/features/kids/components/games/world-game-stage";
-import {
-  KidsGameHeader,
-  KidsGameHud,
-  KidsGameStage,
-} from "@/features/kids/components/games/kids-game-kit";
+import { KidsGameHeader, KidsGameStage } from "@/features/kids/components/games/kids-game-kit";
 import type { RamlScene } from "@/features/kids/components/games/taxi/raml/raml-scene";
 import type { RamlChunk } from "@/features/kids/components/games/taxi/raml/raml-drive";
 
@@ -174,6 +170,12 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
     };
   }, []);
 
+  // The ref is read when the finger lands, inside a stable callback: reading it
+  // while the component renders is what the React rule refuses.
+  const setInput = useCallback((input: { throttle?: number; brake?: number; steer?: number }) => {
+    sceneRef.current?.setInput(input);
+  }, []);
+
   useEffect(() => {
     const onResize = () => sceneRef.current?.resize();
     window.addEventListener("resize", onResize);
@@ -181,10 +183,6 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
   }, []);
 
   // The thumb controls are the game: hold to go, hold either side to turn.
-  // One call site per control, and the ref is read when the pointer event fires rather than while
-  // this render defines a handler: reading a ref during render is what the React lint rule refuses.
-  const press = (input: { throttle?: number; brake?: number; steer?: number }) =>
-    sceneRef.current?.setInput(input);
 
   // Latin digits, deliberately. Arabic-Indic zero is a dot, so a fare of zero
   // and a clock at zero both read as a speck in the corner of the box (#kids-cards
@@ -211,73 +209,85 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
         }
       />
 
-      <div className="px-4 sm:px-6">
-        <KidsGameHud
-          items={[
-            { label: isEnglish ? "Fare" : "الأجرة", value: num(hud.money), tone: "text-brand-gold" },
-            { label: isEnglish ? "Delivered" : "وصلت", value: num(hud.delivered), tone: "text-brand-emerald" },
-            { label: isEnglish ? "To go" : "الباقي", value: `${num(hud.distance)} م`, tone: "text-sky-200" },
-            { label: isEnglish ? "Clock" : "الوقت", value: clock(hud.seconds), tone: "text-violet-200" },
-            {
-              label: isEnglish ? "Damage" : "الضرر",
-              value: hud.damage > 0 ? num(hud.damage) : isEnglish ? "none" : "بلا ضرر",
-              tone: "text-rose-100",
-            },
-          ]}
-        />
-      </div>
-
-      <div className="on-dark relative mx-4 mt-3 h-[520px] overflow-hidden rounded-[2rem] border border-white/10 bg-[#0b2a34] sm:mx-6 sm:h-[600px]">
+      {/* The game is the screen: the map fills the frame and the HUD sits on it,
+          rather than the map being a card with dead space above and below it. */}
+      <div className="relative mx-2 mt-2 h-[calc(100dvh-260px)] min-h-[520px] overflow-hidden rounded-[1.6rem] border border-white/10 bg-[#0b2a34] sm:mx-4 sm:h-[600px]">
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full touch-none" />
 
         {status === "ready" && (
           <>
-            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-black/55 to-transparent px-4 py-3 text-[12px] text-amber-50">
-              <span className="truncate">{hud.street || hud.district}</span>
-              <span className="truncate text-brand-gold">→ {hud.destination}</span>
+            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-4 bg-gradient-to-b from-black/75 via-black/35 to-transparent px-4 pb-7 pt-3 text-[12px] text-amber-50">
+              <span className="min-w-0 max-w-[42%] truncate">{hud.street || hud.district}</span>
+              <span className="min-w-0 flex-1 truncate text-right text-brand-gold">→ {hud.destination}</span>
             </div>
-            <div dir="ltr" className="absolute inset-x-0 bottom-0 flex items-end justify-between px-4 pb-4">
-              <button
-                type="button"
-                aria-label={isEnglish ? "Turn left" : "شمال"}
-                className="grid h-16 w-16 place-items-center gap-0.5 rounded-2xl border"
-                style={{ backgroundColor: "#0d1f26", borderColor: "rgba(253,243,215,0.45)", color: "#fdf3d7" }}
-                onPointerDown={() => press({ steer: -1 })}
-                onPointerUp={() => press({ steer: 0 })}
-                onPointerLeave={() => press({ steer: 0 })}
-              >
-                <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M15 4 L7 12 L15 20" fill="none" stroke="#fdf3d7" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                <span className="text-[10px] leading-none">{isEnglish ? "left" : "شمال"}</span>
-              </button>
+
+            <div className="pointer-events-none absolute inset-x-0 top-11 flex justify-center gap-1.5 px-3">
+              {[
+                { label: isEnglish ? "Fare" : "الأجرة", value: num(hud.money) },
+                { label: isEnglish ? "Done" : "وصلت", value: num(hud.delivered) },
+                { label: isEnglish ? "Left" : "الباقي", value: `${num(hud.distance)} م` },
+                { label: isEnglish ? "Clock" : "الوقت", value: clock(hud.seconds) },
+                { label: isEnglish ? "Damage" : "الضرر", value: hud.damage > 0 ? num(hud.damage) : isEnglish ? "none" : "بلا ضرر" },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-xl border border-white/15 px-2 py-1 text-center leading-tight"
+                  style={{ backgroundColor: "rgba(6, 20, 26, 0.82)", color: "#fdf3d7" }}
+                >
+                  <div className="text-[9px] opacity-80">{item.label}</div>
+                  <div className="text-[12px] font-bold">{item.value}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Solid controls on the bottom edge. A translucent disc in the middle
+                of the road reads as a stain on the tarmac, not as a pedal. */}
+            <div dir="ltr" className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3 pb-4">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  aria-label={isEnglish ? "Turn left" : "شمال"}
+                  className="grid h-16 w-16 place-items-center gap-0.5 rounded-2xl border"
+                  style={{ backgroundColor: "#0d1f26", borderColor: "rgba(253,243,215,0.45)", color: "#fdf3d7" }}
+                  onPointerDown={() => setInput({ steer: -1 })}
+                  onPointerUp={() => setInput({ steer: 0 })}
+                  onPointerLeave={() => setInput({ steer: 0 })}
+                >
+                  <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M15 4 L7 12 L15 20" fill="none" stroke="#fdf3d7" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span className="text-[10px] leading-none">{isEnglish ? "left" : "شمال"}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={isEnglish ? "Turn right" : "يمين"}
+                  className="grid h-16 w-16 place-items-center gap-0.5 rounded-2xl border"
+                  style={{ backgroundColor: "#0d1f26", borderColor: "rgba(253,243,215,0.45)", color: "#fdf3d7" }}
+                  onPointerDown={() => setInput({ steer: 1 })}
+                  onPointerUp={() => setInput({ steer: 0 })}
+                  onPointerLeave={() => setInput({ steer: 0 })}
+                >
+                  <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 4 L17 12 L9 20" fill="none" stroke="#fdf3d7" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span className="text-[10px] leading-none">{isEnglish ? "right" : "يمين"}</span>
+                </button>
+              </div>
               <button
                 type="button"
                 aria-label={isEnglish ? "Accelerate" : "تسريع"}
-                className="grid h-20 w-20 place-items-center rounded-full border border-white/20 bg-brand-gold/80 text-sm font-bold text-[#1b1c1e]"
-                onPointerDown={() => press({ throttle: 1 })}
-                onPointerUp={() => press({ throttle: 0 })}
-                onPointerLeave={() => press({ throttle: 0 })}
+                className="grid h-[76px] w-[76px] place-items-center rounded-full border text-[13px] font-bold"
+                style={{ backgroundColor: "#f2c14e", borderColor: "#fdf3d7", color: "#1b1c1e" }}
+                onPointerDown={() => setInput({ throttle: 1 })}
+                onPointerUp={() => setInput({ throttle: 0 })}
+                onPointerLeave={() => setInput({ throttle: 0 })}
               >
                 {isEnglish ? "GO" : "امشي"}
               </button>
-              <button
-                type="button"
-                aria-label={isEnglish ? "Turn right" : "يمين"}
-                className="grid h-16 w-16 place-items-center gap-0.5 rounded-2xl border"
-                style={{ backgroundColor: "#0d1f26", borderColor: "rgba(253,243,215,0.45)", color: "#fdf3d7" }}
-                onPointerDown={() => press({ steer: 1 })}
-                onPointerUp={() => press({ steer: 0 })}
-                onPointerLeave={() => press({ steer: 0 })}
-              >
-                <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M9 4 L17 12 L9 20" fill="none" stroke="#fdf3d7" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                <span className="text-[10px] leading-none">{isEnglish ? "right" : "يمين"}</span>
-              </button>
             </div>
+
             {toast && (
-              <div className="pointer-events-none absolute inset-x-0 top-16 mx-auto w-fit rounded-full bg-brand-emerald/90 px-4 py-2 text-sm text-white">
+              <div className="pointer-events-none absolute inset-x-0 top-24 mx-auto w-fit rounded-full bg-brand-emerald/90 px-4 py-2 text-sm text-white">
                 {toast}
               </div>
             )}
@@ -300,13 +310,13 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
             </div>
           </div>
         )}
-      </div>
 
-      <p className="px-5 pb-6 pt-3 text-[11px] leading-5 text-amber-100/70">
-        {isEnglish
-          ? "Map data © OpenStreetMap contributors, under the Open Database License (ODbL)."
-          : "بيانات الخريطة © مساهمو OpenStreetMap، تحت رخصة Open Database License (ODbL)."}
-      </p>
+        <p className="pointer-events-none absolute bottom-20 right-2 rounded bg-black/45 px-1.5 py-0.5 text-[8px] leading-tight text-amber-100/80">
+          {isEnglish
+            ? "© OpenStreetMap (ODbL)"
+            : "© OpenStreetMap · ODbL"}
+        </p>
+      </div>
     </KidsGameStage>
   );
 }
