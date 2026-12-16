@@ -1,0 +1,95 @@
+{
+ "title": "Building records - شارع كنيسة الأقباط, محطة الرمل",
+ "generated": "2026-12-17",
+ "rule": "one record per building fronting the street; reference says exactly what it was built from",
+ "buildings": [
+  {
+   "index": 17,
+   "street": "شارع كنيسه الاقباط",
+   "centroid": [
+    3.6,
+    -87
+   ],
+   "footprint_vertices": 6,
+   "height_m": 16,
+   "height_source": "osm:tagged",
+   "storeys": 5,
+   "storeys_source": "derived from the tagged height",
+   "kind": "block",
+   "name": null,
+   "facade": "#cbb99b",
+   "window_bays": 2,
+   "balcony": "every floor, slab 0.9 m, three rails",
+   "ground_floor": "wall and doorway",
+   "roofline": "parapet 0.9 m, two water tanks",
+   "reference": "typology: raml-6-storey-plaster",
+   "reference_note": "no individual reference reachable: no building:levels in the extract, Overpass returned 502 twice, Commons has nothing on this street, Mapillary needs a token, Street View is out of bounds"
+  },
+  {
+   "index": 36,
+   "street": "شارع كنيسه الاقباط",
+   "centroid": [
+    52.4,
+    -106.9
+   ],
+   "footprint_vertices": 5,
+   "height_m": 13,
+   "height_source": "osm:district-average (not surveyed)",
+   "storeys": 4,
+   "storeys_source": "derived from the district-average height",
+   "kind": "block",
+   "name": null,
+   "facade": "#d9c9a8",
+   "window_bays": 9,
+   "balcony": "every floor, slab 0.9 m, three rails",
+   "ground_floor": "shopfront",
+   "roofline": "parapet 0.9 m, two water tanks",
+   "reference": "typology: raml-6-storey-plaster",
+   "reference_note": "no individual reference reachable: no building:levels in the extract, Overpass returned 502 twice, Commons has nothing on this street, Mapillary needs a token, Street View is out of bounds"
+  },
+  {
+   "index": 96,
+   "street": "شارع كنيسه الاقباط",
+   "centroid": [
+    30.1,
+    -123.1
+   ],
+   "footprint_vertices": 4,
+   "height_m": 10.8,
+   "height_source": "osm:district-average (not surveyed)",
+   "storeys": 3,
+   "storeys_source": "derived from the district-average height",
+   "kind": "block",
+   "name": null,
+   "facade": "#d9c9a8",
+   "window_bays": 3,
+   "balcony": "every floor, slab 0.9 m, three rails",
+   "ground_floor": "shopfront",
+   "roofline": "parapet 0.9 m, two water tanks",
+   "reference": "typology: raml-6-storey-plaster",
+   "reference_note": "no individual reference reachable: no building:levels in the extract, Overpass returned 502 twice, Commons has nothing on this street, Mapillary needs a token, Street View is out of bounds"
+  },
+  {
+   "index": 187,
+   "street": "شارع كنيسه الاقباط",
+   "centroid": [
+    4.8,
+    -115.3
+   ],
+   "footprint_vertices": 4,
+   "height_m": 10.8,
+   "height_source": "osm:district-average (not surveyed)",
+   "storeys": 3,
+   "storeys_source": "derived from the district-average height",
+   "kind": "block",
+   "name": null,
+   "facade": "#cdb694",
+   "window_bays": 4,
+   "balcony": "every floor, slab 0.9 m, three rails",
+   "ground_floor": "shopfront",
+   "roofline": "parapet 0.9 m, two water tanks",
+   "reference": "typology: raml-6-storey-plaster",
+   "reference_note": "no individual reference reachable: no building:levels in the extract, Overpass returned 502 twice, Commons has nothing on this street, Mapillary needs a token, Street View is out of bounds"
+  }
+ ]
+}
