@@ -39,6 +39,7 @@ import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, b
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
+import { approvedAyahAudioUrl, approvedPerAyahRecitationFor, approvedRecitationCredit, approvedReciterCodeForUrl } from "../../src/features/videos/services/approved-recitation";
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { renderProvenance, textScreenFor } from "../../src/features/videos/services/render-provenance";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
@@ -2628,13 +2629,18 @@ async function getVerifiedQuranAyahAudioUrl(
   reciterCode: unknown,
   signal?: AbortSignal,
 ) {
-  // The bundled CC0 set is chapter-level, so the audio identity is the surah, not the ayah.
-  // Nothing here reaches the network and there is no CDN fallback: a surah with no bundled
-  // file returns null and the caller refuses the request.
-  void ayahNumber;
-  void reciterCode;
+  // Two approved sources, in this order and no others.
+  //
+  // The bundled CC0 set first: it is chapter-level, so its audio identity is the surah, and it
+  // needs no network. When the surah is not in it, a single verse can still be filmed from the
+  // Quran Foundation per-ayah source, but only for a reciter this repository has a licence
+  // entry for - approvedAyahAudioUrl returns null for anything else and the caller refuses.
+  // The file is fetched at render time into the render's temp directory, which is deleted with
+  // it, so nothing is rehosted and nothing outlives the seven days the terms allow.
   void signal;
-  return bundledQuranAudioUrl(surahId);
+  const bundled = bundledQuranAudioUrl(surahId);
+  if (bundled) return bundled;
+  return approvedAyahAudioUrl(surahId, ayahNumber, reciterCode);
 }
 
 async function assertPlayableOutput(outputPath: string, expectedWidth: number, expectedHeight: number, maxDurationSeconds: number = MAX_AUTO_VIDEO_SECONDS, signal?: AbortSignal): Promise<number> {
@@ -2967,23 +2973,36 @@ const assPath = temp + "/captions.ass";
       const verifiedAyahAudio = await getVerifiedQuranAyahAudioUrl(
         Number(request.content?.surahId),
         Number(request.content?.ayahNumber),
-        reciter.code,
+        // The bundled set answers for the twelve surahs it carries; for any other surah the only
+        // approved source is the Foundation per-ayah one, and the request has to name it. A row
+        // that names nothing approved gets null here and the render refuses below, rather than
+        // falling back to whichever reciter happens to be default.
+        approvedPerAyahRecitationFor(request.content?.reciterCode)?.reciterCode ?? reciter.code,
         signal,
       );
       throwIfVideoLeaseAborted(signal);
       if (verifiedAyahAudio) {
         audioUrl = verifiedAyahAudio;
-        const attribution = quranReciterAttribution(reciter);
+        // Which approved source answered decides the credit, because they are two different
+        // grants: the bundled chapter is CC0 and credits the reciter, the Foundation per-ayah
+        // file credits the Foundation and the reciter by name. Stamping the bundled credit on a
+        // Foundation file would be a false disclosure, which is the defect this branch exists to
+        // stop repeating.
+        const approvedCode = approvedReciterCodeForUrl(verifiedAyahAudio);
+        const sourceReciter = approvedCode ? resolveQuranVideoReciter(approvedCode) : reciter;
+        const attribution = approvedCode
+          ? approvedRecitationCredit(approvedCode)
+          : quranReciterAttribution(sourceReciter);
         const existingLabel = typeof request.content?.sourceLabel === "string" ? request.content.sourceLabel : "";
         request.content = {
           ...request.content,
           audioUrl: verifiedAyahAudio,
-          audioSource: "bundled_quran_recitation",
-          reciterCode: reciter.code,
-          reciterNameAr: reciter.nameAr,
-          reciterNameEn: reciter.nameEn,
-          reciterSource: writableQuranReciterSource(reciter),
-          reciterAudit: quranReciterAuditTrail(reciter),
+          audioSource: approvedCode ? "quranfoundation_per_ayah_recitation" : "bundled_quran_recitation",
+          reciterCode: sourceReciter.code,
+          reciterNameAr: sourceReciter.nameAr,
+          reciterNameEn: sourceReciter.nameEn,
+          reciterSource: writableQuranReciterSource(sourceReciter),
+          reciterAudit: quranReciterAuditTrail(sourceReciter),
           sourceLabel: existingLabel.includes(attribution) || !existingLabel
             ? existingLabel || attribution
             : existingLabel + " — " + attribution,

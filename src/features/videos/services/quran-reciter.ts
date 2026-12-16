@@ -17,7 +17,7 @@
  * one, which is what WritableQuranReciterSource exists to enforce at the type level.
  */
 export type LegacyQuranReciterSource = "verses.quran.com" | "mirrors.quranicaudio.com";
-export type WritableQuranReciterSource = "wikimedia-commons-bundled";
+export type WritableQuranReciterSource = "wikimedia-commons-bundled" | "quranfoundation-verses";
 export type QuranReciterSource = LegacyQuranReciterSource | WritableQuranReciterSource;
 
 export type QuranVideoReciter = {
@@ -35,7 +35,7 @@ export type QuranVideoReciter = {
  * because a union would let the next caller stamp "verses.quran.com" and still compile.
  */
 export function writableQuranReciterSource(reciter: QuranVideoReciter): WritableQuranReciterSource {
-  if (reciter.source !== "wikimedia-commons-bundled") {
+  if (reciter.source !== "wikimedia-commons-bundled" && reciter.source !== "quranfoundation-verses") {
     throw new Error(
       `Refusing to write reciter source "${reciter.source}" on a new video row. ` +
       `Only the bundled CC0 recitation may be published; ${reciter.code} is legacy read-only history.`,
@@ -57,7 +57,9 @@ export const QURAN_VIDEO_RECITERS: readonly QuranVideoReciter[] = [
     nameAr: "عبد الباسط عبد الصمد (مرتل)",
     nameEn: "Abdul Basit Abdus Samad (Murattal)",
     baseUrl: "https://verses.quran.com/AbdulBaset/Murattal/mp3",
-    source: "verses.quran.com",
+    // Writable, unlike the other CDN entries: the Quran Foundation developer terms grant this
+    // use for this recitation by name (credit, no rehost, files kept no longer than seven days).
+    source: "quranfoundation-verses",
   },
   {
     code: "MinshawiMurattal",

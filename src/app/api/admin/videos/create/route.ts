@@ -7,6 +7,8 @@ import { recordAdminAuditEvent } from "@/features/admin/services/audit";
 import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit";
 import { createVideoGenerationRequest } from "@/features/videos/services/video-automation";
 import { resolveVideoSource } from "@/features/videos/services/video-sources";
+import { QURAN_FOUNDATION_ABDULBASET, approvedPerAyahRecitationFor } from "@/features/videos/services/approved-recitation";
+import { bundledQuranAudioUrl } from "@/features/videos/services/bundled-quran-audio";
 import { resolveCuratedVideoSource } from "@/features/videos/data/curated-content";
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig } from "@/features/videos/services/template-config";
@@ -241,6 +243,25 @@ export async function POST(request: NextRequest) {
       };
     }
 
+
+    if (category === "quran") {
+      // Refuse at dispatch, not at render. A single verse can only be filmed from an approved
+      // per-ayah source, and the one this repository holds a licence entry for is the Quran
+      // Foundation's AbdulBaset set; the bundled CC0 set is chapter-level and covers twelve
+      // surahs only. Queuing a verse on anything else either fails after it has been paid for or
+      // ships on a recitation nobody licensed - which is how the Alafasy films got published.
+      const surahId = Number(content.surahId);
+      const bundled = Number.isInteger(surahId) && Boolean(bundledQuranAudioUrl(surahId));
+      if (!bundled) {
+        if (!approvedPerAyahRecitationFor(QURAN_FOUNDATION_ABDULBASET.reciterCode)) {
+          return NextResponse.json(
+            { error: "لا يوجد مصدر تلاوة معتمد لهذه الآية: لا ملف صوتي مضمّن للسورة، ولا مصدر معتمد لكل آية." },
+            { status: 400 },
+          );
+        }
+        content = { ...content, reciterCode: QURAN_FOUNDATION_ABDULBASET.reciterCode };
+      }
+    }
 
     if (content.workflow === "kids-series") {
       const sequence = Number(submittedContent.factorySequence);
