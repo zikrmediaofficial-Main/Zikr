@@ -732,3 +732,47 @@ one of them working, and the ledger's job is to say what is true rather than wha
 The lesson worth keeping from this pair, and the reason both rows read the way they do: a migration can be
 correct, applied, recorded and verified in the database and still change nothing a reader sees, because the
 reader is served by something else. The measurement that matters is the one taken where the reader is.
+## What a ledger row proves, 2026-12-14
+
+The fourteen rows above were written only after checking the effect each file produces. Two findings from the
+same pass change how every other row in this file should be read.
+
+**A row can mean "someone wrote the row".** 20261216120001 carries the name
+`article_tags_dual_fold_trigger [backfilled 2026-12-14]` and its SQL never ran:
+`pg_get_functiondef('private.refresh_article_tags_search_vector()')` does not contain
+`normalize_arabic_search_text_mapped`. Backfilled rows are a claim about the database that nobody verified.
+They are not used for the fourteen above, and a backfilled row found in this table should be treated as
+unproven until its effect is read back.
+
+**A row for a function is weaker than a row for a table.** An object existing proves nothing about what it
+does. `CREATE OR REPLACE FUNCTION` always leaves an object behind, so an existence check cannot detect a
+stale body, and a stale body is invisible in every check this repository runs today. It is not academic:
+`quran_ayahs.searchable_normalized` answers 0 rows for «الكتاب» while `searchable_normalized_mapped`
+answers 151, because the normaliser was replaced without rebuilding the vectors it feeds. The rule that
+follows: a function row records **present, body unverified**, and only a behaviour test against that
+function promotes it to verified. A table or index row can be verified by existence; a function row cannot.
+
+### An effect audit of every versioned file, 2026-12-14
+
+608 catalog objects (CREATE TABLE / VIEW / FUNCTION / INDEX / TYPE targets) were parsed out of 170 of the
+576 migration files, compared against one read of the live catalog (520 relations, 73 functions, 260 types
+in `public`, `private`, `storage`). 100 objects were absent across 33 versions. Filtering out objects a
+later migration drops by name, and objects whose owning table has been retired, left four candidates, and
+three of those resolve on inspection:
+
+| Version | Object | Resolution |
+|---|---|---|
+| 20260630000015 | `idx_quran_surahs_number` on `quran_surahs` | Correctly skipped. `quran_surahs` has no `number` column; the file says so in its own comment and wraps each `CREATE INDEX` in `EXCEPTION WHEN undefined_table OR undefined_column` so a missing column skips that index rather than aborting the file |
+| 20260817220127 | `social_publish_queue_automation_key_unique` | Superseded. `20260929045633` creates `idx_social_publish_queue_automation_key` as a UNIQUE index on the same column, so the dedup guarantee is intact under a different name |
+| 20260929070000 | `idx_kids_achievements_user_id` on `kids_achievements` | Open, one index. The table exists, the index does not, and no migration drops it by name; the table's primary key is named `kids_achievements_pkey1`, which suggests the table was recreated at some point and took its secondary index with it. Not worth a migration on its own |
+
+### Two limits of that audit, recorded so the green result is not over-read
+
+- **It covers only the files that create a catalog object.** 406 of the 576 files are data and `ALTER`-only
+  and have nothing for an existence check to look for. That is the class that actually hurt us: the seven
+  genuinely-missing content migrations were all data migrations, and this audit cannot see them. A pass here
+  does not mean the ledger is complete, only that the schema objects are present.
+- **Every one of the 33 versions with a missing object was below the highest applied version**
+  (20261216235900). "Apply everything above the last applied version" would have reported success on all
+  thirty-three. Any future check must be version-independent, and a batch of migrations must be applied by
+  ID with a `to_regclass` read after each, never by range. A range is a claim; `to_regclass` is a reading.
