@@ -49,6 +49,7 @@ import { captionBandFromContent, isLongFormRender } from "../../src/features/vid
 import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { VIDEO_PUBLISH_SLOTS, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
+import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
   resolvePromotionalVideoScheduledAt,
@@ -5141,6 +5142,9 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
 
   const socialKey = `${key}:social-video`;
   const reserveScheduledAt = async (queueTargets: string[], excludeQueueId?: string) => {
+    // The schedule is the table the control centre edits, not a constant. A run that cannot read it
+    // throws here, before anything is queued, rather than publishing on times nobody can see.
+    const publishSlots = await loadVideoPublishSlots();
     const cutoff = encodeURIComponent(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString());
     const excluded = excludeQueueId ? "&id=neq." + encodeURIComponent(excludeQueueId) : "";
     const rows = await adminRequest<VideoPublishScheduleRow[]>(
@@ -5163,6 +5167,7 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
         now: new Date(),
         rows: rows ?? [],
         targetPlatforms: queueTargets,
+        slots: publishSlots,
         minimumLeadMinutes: 15,
       })
     ) return (promoSlot || programSlot)!.toISOString();
@@ -5171,6 +5176,7 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
       now: new Date(),
       rows: rows ?? [],
       targetPlatforms: queueTargets,
+      slots: publishSlots,
       minimumLeadMinutes: 15,
       searchDays: 60,
     });

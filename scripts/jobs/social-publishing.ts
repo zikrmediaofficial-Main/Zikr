@@ -19,6 +19,7 @@ import {
   shouldRebalanceDueVideoRow,
   type VideoPublishScheduleRow,
 } from "../../src/features/social/services/video-publishing-schedule";
+import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import {
   claimPendingSocialPublishItems,
   markVideoApprovalHolds,
@@ -163,12 +164,17 @@ async function rebalanceDueVideoPublishBacklog(): Promise<{ rescheduled: number;
   );
   let rescheduled = 0;
   let failed = 0;
+  // Read once, before the loop: the schedule is a table, and a rebalance pass that cannot read it
+  // must fail loudly rather than move rows onto default times. Loaded only when there is work, so a
+  // quiet tick costs nothing.
+  const publishSlots = dueRows.length ? await loadVideoPublishSlots() : [];
 
   for (const row of dueRows) {
     const nextScheduledAt = resolveNextVideoPublishAt({
       now,
       rows: occupiedRows.filter((candidate) => candidate.id !== row.id),
       targetPlatforms: (row.target_platforms ?? []).filter((platform) => !(row.completed_platforms ?? []).includes(platform)),
+      slots: publishSlots,
       minimumLeadMinutes: 15,
       searchDays: 60,
     });
