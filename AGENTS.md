@@ -182,3 +182,12 @@ workflow - the workflow only started recording today. The 26 are:
 
 The gap is a number rather than a feeling, and the next batch closes it the same way: prove by
 effect, or leave it out and say so.
+
+## Verifying the live site: the host, the build, the height, decided on 2026-12-13
+
+Three checks in one day measured a reference that had moved rather than the thing being described: a stale local branch, a stale pull request base, and a stale host. Read the reference from its source before pointing anything at it.
+
+- **The live origin is `https://zikrmediaofficial.dpdns.org`**, from `src/lib/site.ts` (`PRODUCTION_URL`, `CUSTOM_DOMAIN_URL`, `canonicalPublicOrigin()`). Read it from that file. A host typed into a script goes stale silently.
+- **`zikrmediaofficial.vercel.app` is not the site.** Every path answers 404 with `x-vercel-error: DEPLOYMENT_NOT_FOUND`. That answer means the check is pointed at the wrong host, not that the site is down.
+- **`/api/health` says which build is live.** It returns `commit`, `runtime` and `generatedAt`. Compare `commit` against `git log origin/main` before calling a change deployed.
+- **Assert a layout fix on page height, not on a screenshot of the top of the page.** A page 38,554px tall and a page 5,709px tall look identical in their first 900px. `/admin/social` measured 38,554 @1280 and 55,347 @390 with all 142 published-log entries rendered, and 5,709 @1280 and 8,729 @390 with the newest-eight preview. `document.documentElement.scrollHeight` is the assertion; the screenshot is the illustration.
