@@ -406,8 +406,7 @@ if (
   !generationWorkflow.includes('VIDEO_FREE_ONLY: "true"') ||
   !generationWorkflow.includes('VIDEO_AI_ENABLED: "false"') ||
   !generationWorkflow.includes('HF_WAN_VIDEO_ENABLED: "false"') ||
-  !generationWorkflow.includes('HF_LTX_FAST_VIDEO_ENABLED: "false"') ||
-  !generationWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"') ||
+  !generationWorkflow.includes('VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"') ||
   !generationWorkflow.includes('CLIP_LIBRARY_ENABLED: "true"') ||
   !generationWorkflow.includes('GEMINI_AUDIO_SMOKE_TEST: "false"') ||
   !providerTypes.includes("return !config.freeOnly && config.aiEnabled && Boolean(env.GEMINI_API_KEY?.trim())")
