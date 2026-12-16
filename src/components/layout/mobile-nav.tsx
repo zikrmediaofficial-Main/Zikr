@@ -7,7 +7,7 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { ICON_REGISTRY, resolveIcon as resolveCatalogIcon } from "@/components/ui/icon-registry";
-import { SITE_CATALOG, getCatalogItemKey } from "@/lib/navigation/catalog";
+import { SITE_CATALOG, getCatalogItemKey, isArabicOnlyHref } from "@/lib/navigation/catalog";
 import { isKidsPlayRoute } from "@/lib/navigation/kids-routes";
 import { useLanguage } from "./language-provider";
 import { loginHrefFor } from "@/lib/auth/login-path";
@@ -90,7 +90,7 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
   const catalogGroups = useMemo(() => SITE_CATALOG.map((group) => ({
     ...group,
     items: group.items
-      .filter((item) => !hiddenHrefSet.has(item.href))
+      .filter((item) => !hiddenHrefSet.has(item.href) && !(isEnglish && isArabicOnlyHref(item.href)))
       .map((item) => labelOverrides?.[item.href] ? { ...item, ar: labelOverrides[item.href].ar ?? item.ar, en: labelOverrides[item.href].en ?? item.en } : item)
       .sort((a, b) => (sectionOrderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (sectionOrderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER)),
   })).filter((group) => group.items.length > 0).sort((a, b) => {

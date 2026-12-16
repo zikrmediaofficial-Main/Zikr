@@ -41,6 +41,24 @@ for (const rel of publicPages) {
   const mirror = join(appDir, "en", rel);
   assert.ok(existsSync(mirror), `missing English mirror for /${rel}`);
   const source = readFileSync(mirror, "utf8");
+  // A route with no English page sends the reader to the Arabic one instead of mirroring it,
+  // because an English address answering in Arabic tells the reader the wrong thing.
+  //
+  // The exemption is granted on evidence rather than on the path: the file has to call
+  // permanentRedirect and name the Arabic path it sends the reader to, and it must not render
+  // the Arabic page component or declare English metadata. A page that quietly lost its
+  // metadata export therefore cannot hide in here, which is the difference between relaxing
+  // this test and sharpening it.
+  if (source.includes("permanentRedirect(")) {
+    assert.match(
+      source,
+      /permanentRedirect\(\s*[`"']\/[^`"']*[`"']\s*\)/,
+      `${rel} redirect must name the Arabic path it sends the reader to`,
+    );
+    assert.doesNotMatch(source, /withEnglishLocale\(ArabicPage\)/, `${rel} redirect must not render the Arabic page component`);
+    assert.doesNotMatch(source, /englishRouteMetadata/, `${rel} redirect must not declare English metadata`);
+    continue;
+  }
   assert.match(source, /englishRouteMetadata/, `${rel} mirror must rebuild metadata for /en`);
   assert.match(source, /withEnglishLocale\(ArabicPage\)/, `${rel} mirror must render the Arabic page component in English`);
 }
