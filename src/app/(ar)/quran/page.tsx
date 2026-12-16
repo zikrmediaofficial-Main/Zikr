@@ -6,8 +6,12 @@ import { getRequestLocale } from "@/lib/i18n/server";
 
 
 // The index is built from the bundled Mushaf corpus and has no per-visitor data
-// (reading progress loads in the browser), so it can be rendered once and cached.
-export const revalidate = 3600;
+// (reading progress loads in the browser), and it changes only at deploy - the test for
+// dropping a timer. With no revalidate the extraction writes it into the asset layer and
+// the asset layer answers /quran without invoking the Worker, instead of the Worker
+// re-rendering it every hour and again on every request the cache has aged out.
+// scripts/verify-prerendered-content.mjs refuses the deploy if it ever bakes its empty
+// state, which is the one way this could stay wrong until the next deploy.
 
 export const metadata: Metadata = pageMetadata({
   title: "القرآن الكريم",

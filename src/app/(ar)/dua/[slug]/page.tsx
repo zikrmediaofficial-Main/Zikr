@@ -11,7 +11,8 @@ import { RelatedContent } from "@/components/content/related-content";
 import { DetailCard, DetailShell } from "@/features/sections/components/detail-shell";
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 1800;
+// No timer: this route is force-dynamic, so a revalidate value here never takes effect
+// and only reads as if it did. Behaviour is unchanged by its removal.
 
 const MIN_PUBLIC_DUA_CHARS = 10;
 
