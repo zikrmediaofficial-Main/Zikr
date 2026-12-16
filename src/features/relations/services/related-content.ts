@@ -12,6 +12,7 @@
 
 import { CONTENT_TOPICS, TOPIC_OCCASIONS, type ContentTopicSlug } from "@/lib/content-topics";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
+import { getFallbackRelatedArticles } from "@/features/relations/services/related-fallback";
 
 export type RelatedContentType = "article" | "dua" | "video" | "occasion";
 
@@ -36,6 +37,8 @@ export type RelatedContentLink = {
   type: RelatedContentType;
   slug: string;
   titleAr: string;
+  /** English title where the target has one. Videos carry a single title, so it is absent. */
+  titleEn?: string;
   relationKind: "topic" | "occasion";
 };
 
@@ -239,7 +242,14 @@ export async function getRelatedContent(
     return [];
   }
 
-  if (rows.length === 0) return [];
+  if (rows.length === 0) {
+    // The relation table only knows pairs that share a topic, so an article that matches
+    // nothing has no edge and its block renders empty. The fallback is asked second and
+    // returns nothing unless a candidate shares a tag or a topic, so an unlinked article
+    // stays unlinked rather than borrowing the nearest row in the table.
+    if (type === "article") return getFallbackRelatedArticles(slug, { limit });
+    return [];
+  }
 
   const slugsByType = new Map<RelatedContentType, string[]>();
   for (const row of rows) {
