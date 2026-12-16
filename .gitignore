@@ -139,3 +139,9 @@ mobile-shell/data/
 # Derived from supabase/migrations and src/app/api at build time. Never committed: a stored
 # copy is a copy that goes stale, and it manufactured a conflict in every migration PR.
 src/features/admin/omnis/db-inventory.generated.json
+
+# The report-mode output of scripts/bake-article-catalogue.mjs: read, never shipped.
+content/article-catalogue.report.json
+
+# Generated at build from the rows; a committed copy would be a stale copy.
+public/content-bundles/article-rows.json

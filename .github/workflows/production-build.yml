@@ -31,6 +31,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The catalogue - shelf and published state - comes from the rows, and this step is where the
+      # generated catalogue is compared against the database's own counts. ARTICLE_CATALOGUE_STRICT
+      # makes a release build refuse a committed catalogue that has aged, rather than ship it.
+      # ARTICLE_CATALOGUE_PUBLISHED_STATE=database is the flip: until it is set, the row's published
+      # state is recorded and compared but the files still decide.
+      - name: Bake the database catalogue into the build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          ARTICLE_CATALOGUE_STRICT: "1"
+        run: node scripts/bake-article-catalogue.mjs
+
       - name: Build
         env:
           NODE_OPTIONS: --max-old-space-size=7168
