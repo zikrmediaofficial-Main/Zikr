@@ -1,4 +1,10 @@
 {
   "$comment": "A failed post-deploy load check blocks deploys of any commit that contains it, because a rollback cannot undo a commit on main. A fixing commit clears it here with a reason, so the fix is deployable by construction and a silent skip is impossible. An entry without a reason clears nothing.",
-  "clears": []
+  "clears": [
+    {
+      "sha": "18d2f8428084efee3acee8ae4aa636b1f4f7da20",
+      "reason": "The load check recorded a failure for this commit that did not happen: its rollback job was skipped and nothing was reverted, and the deploy job itself completed successfully with the post-deploy load check passing. Recorded here so the fix commits on top of it are deployable; #720 fixes the two causes (multi-line output written as one line, and a deploy run whose deploy job never ran being judged).",
+      "clearedAt": "2026-12-16"
+    }
+  ]
 }
