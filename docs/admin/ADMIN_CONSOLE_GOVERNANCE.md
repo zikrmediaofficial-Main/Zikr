@@ -69,6 +69,7 @@
 | `/admin/video/studio` | استوديو الفيديو | `video.manage` |
 | `/admin/video/studio/curated` | المحتوى الموثق للفيديو | `video.manage` |
 | `/admin/video/clips` | مكتبة المقاطع الجاهزة | `video.manage`؛ التسجيل والاعتماد والتقاعد تتطلب تحقق إضافي |
+| `/admin/video/library` | مكتبة الفيديو: الحملات، الخلفيات المولدة، وحلقات البرامج | `video.manage`؛ النشر والاستخدام وتوليد الحلقة التالية تمر عبر مسارات الفيديو نفسها |
 | `/admin/video/templates` | استوديو القوالب | `video.manage` |
 | `/admin/video/qa` | ضبط الجودة | `video.manage` |
 | `/admin/video/control-centre` | مركز التحكم بالنشر | `video.manage` |
