@@ -168,13 +168,20 @@ function VideoTechnicalQaPanel({ content, errorText }: { content: unknown; error
     </section>
   );
 }
-const APPROVAL_CHECKS: ReadonlyArray<{ key: ApprovalCheckKey; label: string }> = [
-  { key: "sourceVerified", label: "راجعت المصدر الأصلي وتطابق النص معه." },
-  { key: "audioReviewed", label: "استمعت إلى الصوت وتأكدت من وضوحه ومناسبته." },
-  { key: "visualsReviewed", label: "راجعت المشاهد والتزمت بالهوية وسياسة المحتوى." },
-  { key: "captionsReviewed", label: "راجعت الترجمة والعناوين وعدم وجود أخطاء ظاهرة." },
-  { key: "rightsReviewed", label: "تحققت من حقوق استخدام الصوت والصور والعناصر." },
+// `label` is the sentence the reviewer ticks; `short` is the one word used when the
+// surface has to name what is still missing, because that sentence is read at a glance.
+const APPROVAL_CHECKS: ReadonlyArray<{ key: ApprovalCheckKey; label: string; short: string }> = [
+  { key: "sourceVerified", label: "راجعت المصدر الأصلي وتطابق النص معه.", short: "المصدر" },
+  { key: "audioReviewed", label: "استمعت إلى الصوت وتأكدت من وضوحه ومناسبته.", short: "الصوت" },
+  { key: "visualsReviewed", label: "راجعت المشاهد والتزمت بالهوية وسياسة المحتوى.", short: "الصورة" },
+  { key: "captionsReviewed", label: "راجعت الترجمة والعناوين وعدم وجود أخطاء ظاهرة.", short: "الترجمة" },
+  { key: "rightsReviewed", label: "تحققت من حقوق استخدام الصوت والصور والعناصر.", short: "الحقوق" },
 ];
+function approvalProgress(checks: Record<ApprovalCheckKey, boolean>) {
+  const done = APPROVAL_CHECKS.filter((check) => checks[check.key]).length;
+  const missing = APPROVAL_CHECKS.filter((check) => !checks[check.key]).map((check) => check.short);
+  return { done, total: APPROVAL_CHECKS.length, missing };
+}
 function isContentApproved(content: unknown): boolean {
   if (!content || typeof content !== "object" || Array.isArray(content)) return false;
   const record = content as Record<string, unknown>;
@@ -647,7 +654,18 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
 
   async function approveSelectedForPublishing() {
     const selected = reviewEligibleVisible.filter((request) => selectedReviewIds.has(request.id));
-    if (!selected.length || busyId || APPROVAL_CHECKS.some((check) => !batchApprovalChecks[check.key])) return;
+    if (busyId) return;
+    if (!selected.length) {
+      setError("لم يُحدَّد أي فيديو للمراجعة.");
+      setMessage("");
+      return;
+    }
+    const missingBatchChecks = APPROVAL_CHECKS.filter((check) => !batchApprovalChecks[check.key]);
+    if (missingBatchChecks.length > 0) {
+      setError("لم يُسجَّل الاعتماد: لم تُعلَّم هذه الفحوص بعد — " + missingBatchChecks.map((check) => check.short).join("، ") + ".");
+      setMessage("");
+      return;
+    }
     if (!window.confirm(`تأكيد أنك شاهدت وراجعت كل فيديو عام محدد كاملًا، واستمعت للصوت، وراجعت المصدر والترجمة والحقوق؟ سيتم إرسال ${selected.length} طلب اعتماد فرديًا. فيديوهات الأطفال لا تدخل هذا المسار؛ اعتمادها آلي فقط.`)) return;
 
     setError(""); setMessage("");
@@ -712,7 +730,15 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
   }
 
   async function approveForPublishing() {
-    if (!details || APPROVAL_CHECKS.some((check) => !approvalChecks[check.key])) return;
+    if (!details) return;
+    const missingChecks = APPROVAL_CHECKS.filter((check) => !approvalChecks[check.key]);
+    if (missingChecks.length > 0) {
+      // A refusal that says nothing is indistinguishable from a broken button: this reached the
+      // owner as "the approval does not respond" when the real answer was five unticked boxes.
+      setError("لم يُسجَّل الاعتماد: لم تُعلَّم هذه الفحوص بعد — " + missingChecks.map((check) => check.short).join("، ") + ".");
+      setMessage("");
+      return;
+    }
     setBusyId(details.id); setError(""); setMessage("");
     try {
       const response = await fetch("/api/admin/video-generation", {
@@ -892,6 +918,18 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
             >
               مراجعة واعتماد المحدد ({selectedReviewVisibleCount})
             </Button>
+            {(() => {
+              const progress = approvalProgress(batchApprovalChecks);
+              if (!selectedReviewVisibleCount) return <span className="text-xs text-amber-200/85">حدّد فيديو واحدًا على الأقل من القائمة أولًا.</span>;
+              return (
+                <span className="text-xs text-brand-cream/70">
+                  <span className={progress.missing.length ? "font-semibold text-amber-200/90" : "font-semibold text-emerald-200/90"}>
+                    {progress.done} من {progress.total}
+                  </span>
+                  {progress.missing.length ? " — لم يتبقَّ: " + progress.missing.join("، ") + "." : " — الاعتماد جاهز."}
+                </span>
+              );
+            })()}
           </div>
         </Card>
       )}
@@ -1155,6 +1193,19 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                         </label>
                       ))}
                     </div>
+                    {(() => {
+                      const progress = approvalProgress(approvalChecks);
+                      return (
+                        <p role="status" className="text-xs leading-6 text-brand-cream/70">
+                          <span className={progress.missing.length ? "font-semibold text-amber-200/90" : "font-semibold text-emerald-200/90"}>
+                            {progress.done} من {progress.total}
+                          </span>
+                          {progress.missing.length
+                            ? " — الزر معطّل حتى تُعلَّم الفحوص الخمسة. لم يتبقَّ: " + progress.missing.join("، ") + "."
+                            : " — الفحوص الخمسة مكتملة؛ الاعتماد جاهز للتسجيل."}
+                        </p>
+                      );
+                    })()}
                     <Button variant="primary" disabled={busyId === details.id || APPROVAL_CHECKS.some((check) => !approvalChecks[check.key])} onClick={() => void approveForPublishing()}>
                       {busyId === details.id ? "جاري تسجيل الاعتماد…" : "اعتماد الفيديو للنشر"}
                     </Button>
