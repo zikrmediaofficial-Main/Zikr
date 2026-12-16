@@ -442,10 +442,11 @@ export async function searchHadithWithSource(
   locale: Locale = "ar",
 ): Promise<{ rows: Hadith[]; source: HadithSearchSource }> {
   const q = query.trim();
-  if (!q) return [];
+  // An empty query never reaches a source, so there is no fallback to report.
+  if (!q) return { rows: [], source: "database" };
 
   const safeQuery = normalizeArabicSearchText(q).slice(0, 100);
-  if (!safeQuery) return [];
+  if (!safeQuery) return { rows: [], source: "database" };
   const dbHadiths = await readSupabase<DbHadith[]>(
     `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
   );

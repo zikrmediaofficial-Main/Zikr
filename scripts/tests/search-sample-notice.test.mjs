@@ -40,7 +40,7 @@ assert.match(
 );
 assert.match(
   service,
-  /export async function globalSearch[\s\S]*?searchPage\(query\)\)\.results/,
+  /export async function globalSearch[\s\S]*?searchPage\(query(?:, locale)?\)\)\.results/,
   "globalSearch must delegate to searchPage so the API and the page answer the same way",
 );
 
