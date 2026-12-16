@@ -1,0 +1,38 @@
+# Defect classes, 12 December 2026 onward
+
+A class is named by its mechanism, not its symptom. The column that matters is the guard, and
+where it actually runs: a fixed defect with no guard is the next occurrence waiting.
+
+| # | Class (mechanism) | Fixed | Guard catches recurrence | Where the guard runs |
+|---|---|---|---|---|
+| 1 | An assertion can pass while the thing it checks never ran (empty sweep scope, identical fixtures, exit-0 branches) | partly | yes | `scripts/tests/contrast-sweep-exit-code.test.mjs`, `contrast-pages.test.mjs`, `test-chain-coverage.test.mjs` — Quality Gate, every push and PR |
+| 2 | An instrument reports a clean state it never measured (counter wired to a different path; cached feed fetch; a sweep sampling an unpainted backdrop) | partly (#594 adds the denominator to the hadith counter) | partly | `scripts/tests/instrument-reports-its-denominator.test.ts` — Quality Gate. The sweep side is open on #512 |
+| 3 | An app timeout sits above the layer that enforces one (12 s guard over an 8 s statement_timeout) | yes | yes, as a ratchet | `scripts/tests/app-timeouts-below-role-limits.test.mjs` + `scripts/app-timeouts-baseline.json` (20 recorded) — Quality Gate |
+| 4 | A condition recorded in data that no writer reads (`needs_source_review: true`, published anyway) | yes (#553) | yes | DB trigger `videos_refuse_unreviewed_promotion`, every INSERT/UPDATE |
+| 5 | A surface paints itself dark without declaring it (`.on-dark` contract) | yes for both measured (#510, #547) | partial | `media-badge-scrim.test.mjs` (badge only) and `contrast-gold-on-dark-census.mjs --check` with a 242-entry baseline — both in Quality Gate |
+| 6 | A silent fallback presented as a complete answer (snapshot rows, truncated totals) | partly (#543 merged, #583 open) | no | — |
+| 7 | A pointer to content that no longer exists (9 dead YouTube ids, 404 detail pages) | yes (#551) | yes, once merged | `.github/workflows/youtube-availability.yml`, daily 06:23 UTC — the workflow file is on #593 and only registers from the default branch |
+| 8 | Derived data left stale when its definition changes (tsvector after the fold) | yes (recompute 2026-12-14) | no | — |
+| 9 | A key that is not unique turns a comparison into a pairing of strangers | yes (#509) | yes | `contrast-settle-backdrop-and-pairing.test.mjs` — Quality Gate |
+| 10 | A rule asserts a number its author maintains by hand (change-detector) | process only | partial | replaced case by case with behaviour tests; no single guard |
+| 11 | A check runs against the wrong base (sweep base worktree) | yes | yes | the sweep reports which base it served — Preview Contrast, every PR |
+| 12 | A list that rots in one direction (a restored video stays marked dead) | no guard until #593 merges | same workflow as 7 | as 7 |
+| 13 | An applied effect with no record in the repository (production ahead of migrations) | no | no | proposed: db-query refuses DDL unless main carries a matching migration |
+
+## Counts
+
+13 classes. 5 have a guard that runs automatically. 4 fixed classes have none: 6, 8, and the
+sweep side of 2 and 13.
+
+## Correction, recorded rather than overwritten
+
+The first version of this table, sent on 2026-12-14, said of class 3: "yes (#587 applied,
+migration merged)". That was wrong. #587 is **applied to production and unmerged**, and its
+migration is not on main. The effect is live; the record is not. A table that is corrected only
+in conversation stays wrong where anyone else reads it, so the correction lives here.
+
+## What the numbers mean
+
+A baseline that nobody shrinks becomes a permanent exemption. Both ratchets — 20 app timeouts and
+242 gold-on-dark elements — carry a shrink target on the daily 10:00 defect wake, and a flat week
+is a finding rather than a quiet week.
