@@ -29,11 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      # No secret at job level: the repository's dispatch policy keeps secrets scoped to the step that
+      # needs one, so a compromised later step cannot read what an earlier one was given.
       NEXT_TELEMETRY_DISABLED: "1"
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -46,9 +47,12 @@ jobs:
       - name: Build
         env:
           NODE_OPTIONS: --max-old-space-size=7168
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: pnpm build
       - name: Serve the build and audit every hadith page
         shell: bash
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           set -euo pipefail
           pnpm start > /tmp/next-start.log 2>&1 &
