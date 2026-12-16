@@ -8,6 +8,41 @@ const FACEBOOK_PAGE_PUBLISHING_TASKS = new Set([
  * Meta returns legacy CREATE_CONTENT for classic Page roles and PROFILE_PLUS_*
  * task names for the New Pages Experience. Missing task data must fail closed.
  */
+/**
+ * The Facebook Login dialog URL.
+ *
+ * A Business-type Meta app does not take an ad-hoc `scope` string: its login is driven by a named
+ * configuration, and the dialog must be sent `config_id` INSTEAD of `scope`. Sending scope alone
+ * grants permissions but no assets, so /me/accounts comes back empty and the connect flow ends in
+ * "page not found" while every permission looks granted. Classic apps keep the scope path exactly as
+ * it was: when no configuration id is set, this builds the same URL it always did.
+ */
+export function buildFacebookLoginDialogUrl(input: {
+  clientId: string;
+  redirectUri: string;
+  state: string;
+  version?: string;
+  configId?: string | null;
+  permissions?: readonly string[];
+  authType?: string;
+}): URL {
+  const version = (input.version ?? "v26.0").trim() || "v26.0";
+  const url = new URL(`https://www.facebook.com/${version}/dialog/oauth`);
+  url.searchParams.set("client_id", input.clientId);
+  url.searchParams.set("redirect_uri", input.redirectUri);
+  url.searchParams.set("response_type", "code");
+  const configId = (input.configId ?? "").trim();
+  if (configId) {
+    // Business-type app: the named configuration carries the permissions and the assets.
+    url.searchParams.set("config_id", configId);
+  } else {
+    url.searchParams.set("scope", (input.permissions ?? FACEBOOK_REQUESTED_PERMISSIONS).join(","));
+  }
+  url.searchParams.set("state", input.state);
+  url.searchParams.set("auth_type", input.authType ?? "rerequest");
+  return url;
+}
+
 export function hasFacebookPagePublishingTask(tasks: unknown): boolean {
   return Array.isArray(tasks) &&
     tasks.some((task) => typeof task === "string" && FACEBOOK_PAGE_PUBLISHING_TASKS.has(task));

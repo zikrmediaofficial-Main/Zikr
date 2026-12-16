@@ -5,7 +5,7 @@ import { buildCanonicalOAuthStartRedirect } from "@/features/social/services/oau
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { getServerEnv } from "@/lib/env";
 import { PRODUCTION_URL } from "@/lib/site";
-import { FACEBOOK_REQUESTED_PERMISSIONS } from "@/features/social/services/facebook-oauth-policy";
+import { buildFacebookLoginDialogUrl } from "@/features/social/services/facebook-oauth-policy";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -56,14 +56,17 @@ export async function GET(request: NextRequest) {
       { headers: { "Cache-Control": "no-store" } },
     );
   }
-  const version = (env.FACEBOOK_GRAPH_API_VERSION || "v26.0").trim();
-  const authorizeUrl = new URL("https://www.facebook.com/" + version + "/dialog/oauth");
-  authorizeUrl.searchParams.set("client_id", appId);
-  authorizeUrl.searchParams.set("redirect_uri", FACEBOOK_REDIRECT_URI);
-  authorizeUrl.searchParams.set("response_type", "code");
-  authorizeUrl.searchParams.set("scope", FACEBOOK_REQUESTED_PERMISSIONS.join(","));
-  authorizeUrl.searchParams.set("state", state);
-  authorizeUrl.searchParams.set("auth_type", "rerequest");
+  // A Business-type app is driven by a named login configuration: the dialog takes config_id and no
+  // scope, and without it the user grants permissions but no assets, so /me/accounts comes back empty
+  // and the flow ends in "page not found" with every permission looking granted. With no configuration
+  // id set, the builder produces exactly the URL this route sent before.
+  const authorizeUrl = buildFacebookLoginDialogUrl({
+    clientId: appId,
+    redirectUri: FACEBOOK_REDIRECT_URI,
+    state,
+    version: (env.FACEBOOK_GRAPH_API_VERSION || "v26.0").trim(),
+    configId: env.FACEBOOK_LOGIN_CONFIG_ID,
+  });
 
   const response = NextResponse.redirect(authorizeUrl);
   response.headers.set("Cache-Control", "no-store");

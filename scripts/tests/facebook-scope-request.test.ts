@@ -45,10 +45,18 @@ for (const scope of FACEBOOK_REQUESTED_PERMISSIONS) {
 
 // 2. The scope list is built in one place and from the policy constant.
 const connect = readFileSync("src/app/api/admin/social/facebook/connect/route.ts", "utf8");
+// The dialog URL - and with it the scope - moved into the shared builder when the business-type login
+// configuration landed. The rule is unchanged, it just lives where the code does now.
+const oauthPolicySource = readFileSync("src/features/social/services/facebook-oauth-policy.ts", "utf8");
+assert.match(
+  oauthPolicySource,
+  /searchParams\.set\("scope", \(input\.permissions \?\? FACEBOOK_REQUESTED_PERMISSIONS\)\.join\(","\)\)/,
+  "the shared Facebook dialog builder must build its scope from the policy constant",
+);
 assert.match(
   connect,
-  /searchParams\.set\("scope", FACEBOOK_REQUESTED_PERMISSIONS\.join\(","\)\)/,
-  "the connect route must build its scope from the policy constant",
+  /buildFacebookLoginDialogUrl\(/,
+  "the connect route must build its dialog through the shared builder",
 );
 const builders = readdirSync("src", { recursive: true })
   .map(String)
@@ -62,7 +70,7 @@ const builders = readdirSync("src", { recursive: true })
     }
   })
   .filter((file) => readFileSync(join("src", file), "utf8").includes("facebook"));
-assert.deepEqual(builders, ["app/api/admin/social/facebook/connect/route.ts"], "only the connect route builds a Facebook authorise URL");
+assert.deepEqual(builders, ["features/social/services/facebook-oauth-policy.ts"], "only the shared builder composes a Facebook authorise URL");
 
 // 3. No retired scope is requested anywhere in the source, on any path.
 const sources = readdirSync("src", { recursive: true }).map(String).filter((file) => /\.(ts|tsx)$/.test(file));

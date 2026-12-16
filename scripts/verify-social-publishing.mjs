@@ -488,8 +488,11 @@ if (facebookConnect.includes("pages_manage_engagement") || facebookCallback.incl
 if (!facebookConnect.includes('requireAdminApi("social.manage")') ||
     !facebookConnect.includes('requireAdminStepUpApi("social.publish"') ||
     !facebookConnect.includes('createSignedOAuthState(auth.profile.id, "facebook")') ||
-     !facebookConnect.includes("dialog/oauth") ||
-    !facebookConnect.includes("FACEBOOK_REQUESTED_PERMISSIONS.join") ||
+     // The dialog URL and its scope moved into the shared builder when the business-type login
+     // configuration landed; the route now composes it through buildFacebookLoginDialogUrl.
+     !facebookConnect.includes("buildFacebookLoginDialogUrl(") ||
+    !facebookOAuthPolicy.includes("dialog/oauth") ||
+    !facebookOAuthPolicy.includes("FACEBOOK_REQUESTED_PERMISSIONS") ||
     !facebookOAuthPolicy.includes("pages_manage_posts") ||
     facebookConnect.includes("FACEBOOK_INTEGRATION_RETIRED")) {
   failures.push("Facebook OAuth connect must start a scoped Meta Page authorization flow");
