@@ -42,6 +42,7 @@ export type AdminAssignedRole =
   | 'content_manager'
   | 'editor'
   | 'video_manager'
+  | 'video_reader'
   | 'social_manager'
   | 'moderator'
   | 'seo_manager'
@@ -68,6 +69,9 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[
   video_manager: [
     'admin.access', 'dashboard.view', 'media.manage', 'video.read', 'video.manage', 'video.delete',
     'analytics.read', 'audit.read',
+  ],
+  video_reader: [
+    'admin.access', 'dashboard.view', 'video.read', 'analytics.read', 'audit.read',
   ],
   social_manager: [
     'admin.access', 'dashboard.view', 'media.manage', 'social.manage',
