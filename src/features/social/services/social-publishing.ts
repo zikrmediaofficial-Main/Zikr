@@ -376,7 +376,37 @@ async function checkWrittenPostSourceApproval(
   }
 }
 
-async function getApprovedVideoQueueItemIds(
+/**
+ * The rows a handmade film may publish on.
+ *
+ * A handmade film has no factory QA chain to approve it: no qualityReview and no automated QA
+ * snapshot, because nothing rendered it. Its provenance is the per-episode approval, and that
+ * approval only counts while the media it names is the media in the row - so this hashes the file
+ * the publisher is about to upload and compares it with the approved sha256. A row that says
+ * "approved" and points at a film that changed since is worse than a row with no approval at all.
+ *
+ * The catalog gate has accepted this provenance since 2026-12-14. This selection gate did not, so
+ * a handmade row sat in the queue looking eligible and was never claimed: the publisher reported a
+ * green run and processed nothing.
+ *
+ * The verifier is injectable so the refusal paths can be tested without a network fetch.
+ */
+export async function approveManualEpisodeQueueItems(
+  items: readonly SocialPublishQueueItem[],
+  verify: (metadata: Record<string, unknown> | null, videoUrl: string | null) => Promise<{ ok: boolean; reason?: string }> = verifyManualEpisodeApproval,
+): Promise<Set<string>> {
+  const approved = new Set<string>();
+  for (const item of items) {
+    if (item.metadata?.manualEpisodeApproval === undefined) continue;
+    if (!item.video_url) continue;
+    const result = await verify(item.metadata ?? null, item.video_url);
+    if (result.ok) approved.add(item.id);
+    else console.warn("[social-publishing] Manual episode approval rejected for queue item", item.id + ":", result.reason ?? "unknown");
+  }
+  return approved;
+}
+
+export async function getApprovedVideoQueueItemIds(
   items: readonly SocialPublishQueueItem[],
 ): Promise<Set<string>> {
   const videoItems = items.filter((item) => isVideoContentType(item.content_type) && item.metadata?.sourceMediaMissing !== true);
@@ -385,7 +415,26 @@ async function getApprovedVideoQueueItemIds(
       .map((item) => item.content_id)
       .filter((id): id is string => typeof id === "string" && id.length > 0),
   )];
-  if (contentIds.length === 0) return new Set();
+  // A handmade film queued without a generation request id has no content id to look up, and it
+  // must not be dropped by the factory lookup's early exit: its approval is the provenance, so the
+  // manual rule below still gets to answer for it.
+  const manualOnly = async (approved: Set<string>) => {
+    const manualIds = await approveManualEpisodeQueueItems(
+      videoItems.filter((item) => !approved.has(item.id)),
+    );
+    for (const id of manualIds) approved.add(id);
+    return approved;
+  };
+  if (contentIds.length === 0) {
+    // Held the same way as the factory path below: one bad read must hold the batch's video
+    // items, not take the publishing run down.
+    try {
+      return await manualOnly(new Set());
+    } catch (error) {
+      console.error("[social-publishing] Batch video approval lookup failed; holding video items:", error);
+      return new Set();
+    }
+  }
 
   try {
     const filter = contentIds.map((id) => encodeURIComponent(id)).join(",");
@@ -413,7 +462,7 @@ async function getApprovedVideoQueueItemIds(
       if (!(await hasFilmRecitationApproval(item, request))) continue;
       approvedIds.add(item.id);
     }
-    return approvedIds;
+    return manualOnly(approvedIds);
   } catch (error) {
     console.error("[social-publishing] Batch video approval lookup failed; holding video items:", error);
     return new Set();
