@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getArticles, getBundledLongformArticles } from "@/features/articles/services/articles";
-import { offlineHadithSnapshotRowCount, searchHadithWithSource, type HadithSearchSource } from "@/features/hadith/services/hadith";
+import { searchHadith } from "@/features/hadith/services/hadith";
 import { getDuas } from "@/features/dua/services/dua";
 import { getProphets } from "@/features/prophets/services/prophets";
 import { getPublishedCompanions } from "@/features/companions/services/companions";
@@ -64,17 +64,14 @@ function ayahResults(matches: LocalQuranMatch[]): PublicSearchResult[] {
     }));
 }
 
-async function legacyGlobalSearch(query: string): Promise<{
-  results: PublicSearchResult[];
-  hadithSource: HadithSearchSource | null;
-}> {
+async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> {
   const q = normalizeArabicSearchText(query);
-  if (q.length < 2) return { results: [], hadithSource: null };
+  if (q.length < 2) return [];
 
-  const [quran, hadithSearch, duas, prophets, companions, stories, articles, scholars, contentLibrary] =
+  const [quran, hadith, duas, prophets, companions, stories, articles, scholars, contentLibrary] =
     await Promise.all([
       searchLocalQuran(query, "ar"),
-      searchHadithWithSource(query),
+      searchHadith(query),
       getDuas(undefined, 100),
       getProphets(),
       getPublishedCompanions(),
@@ -84,7 +81,6 @@ async function legacyGlobalSearch(query: string): Promise<{
       getPublicContentLibrary(1000, "ar"),
     ]);
 
-  const hadith = hadithSearch.rows;
   const results: PublicSearchResult[] = [...ayahResults(quran)];
 
 
@@ -250,21 +246,7 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
   }
 }
 
-/**
- * `snapshot` says the answer is partial and how partial.
- *
- * When the indexed RPC fails, the page answers from the bundled offline snapshot, which holds
- * a fraction of the published hadiths. Presenting that as a complete answer is worse than
- * saying the search is busy, because the reader believes it. So the outcome carries the fact
- * and the count, and the page renders a line.
- */
-export type SearchSnapshotOutcome = { used: boolean; rows: number | null };
-
-export type SearchPageOutcome = {
-  results: PublicSearchResult[];
-  capped: boolean;
-  snapshot: SearchSnapshotOutcome;
-};
+export type SearchPageOutcome = { results: PublicSearchResult[]; capped: boolean };
 
 /**
  * The page needs one thing the API does not: whether the answer came from a sample.
@@ -276,9 +258,7 @@ export type SearchPageOutcome = {
  */
 export async function searchPage(query: string): Promise<SearchPageOutcome> {
   const cleanQuery = query.trim();
-  if (cleanQuery.length < 2 || cleanQuery.length > 100) {
-    return { results: [], capped: false, snapshot: { used: false, rows: null } };
-  }
+  if (cleanQuery.length < 2 || cleanQuery.length > 100) return { results: [], capped: false };
 
   const [indexed, quran] = await Promise.all([
     searchIndexedContent(cleanQuery),
@@ -311,26 +291,13 @@ export async function searchPage(query: string): Promise<SearchPageOutcome> {
     return {
       results: normalizeSurahRows([...verses, ...indexedResults.slice(0, room), ...bundledArticles]).slice(0, 40),
       capped: indexed.capped,
-      snapshot: { used: false, rows: null },
     };
   }
 
-  // The indexed RPC did not answer, so this is the legacy path and the hadith rows may come
-  // from the bundled snapshot. The corpus path reads whole files, so nothing there is capped.
-  const legacy = await legacyGlobalSearch(cleanQuery);
-  return {
-    results: normalizeSurahRows(legacy.results),
-    capped: false,
-    snapshot: legacy.hadithSource === "snapshot"
-      ? { used: true, rows: await offlineHadithSnapshotRowCount() }
-      : { used: false, rows: null },
-  };
+  // The corpus path reads whole files, so nothing there is capped and there is nothing to say.
+  return { results: normalizeSurahRows(await legacyGlobalSearch(cleanQuery)), capped: false };
 }
 
 export async function globalSearch(query: string): Promise<PublicSearchResult[]> {
   return (await searchPage(query)).results;
-}
-
-export async function globalSearchWithMeta(query: string): Promise<SearchPageOutcome> {
-  return searchPage(query);
 }

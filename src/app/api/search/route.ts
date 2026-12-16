@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { globalSearchWithMeta } from "@/features/search/services/search";
+import { globalSearch } from "@/features/search/services/search";
 
 const SEARCH_CACHE_TTL_MS = 60_000;
 const SEARCH_CACHE_HEADERS = {
@@ -8,7 +8,7 @@ const SEARCH_CACHE_HEADERS = {
 const SEARCH_CACHE_MAX_ENTRIES = 100;
 const searchCache = new Map<
   string,
-  { expiresAt: number; results: Awaited<ReturnType<typeof globalSearchWithMeta>> }
+  { expiresAt: number; results: Awaited<ReturnType<typeof globalSearch>> }
 >();
 
 export async function GET(request: NextRequest) {
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   if (cached) searchCache.delete(query);
 
   try {
-    const results = await globalSearchWithMeta(query);
+    const results = await globalSearch(query);
     searchCache.set(query, {
       expiresAt: Date.now() + SEARCH_CACHE_TTL_MS,
       results,
