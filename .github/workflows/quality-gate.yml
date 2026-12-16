@@ -344,7 +344,15 @@ jobs:
   # production build and the pull-request suite does not do one.
   static-pages:
     name: "ZIKR / Static pages match the build"
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    # Pull requests only, deliberately. On a push to main this job built a second full copy of a
+    # build the deploy was about to run anyway: 52 of the 84 builds in a measured hour were this
+    # job on main pushes, and each one walks every content table in the database (about 1,200
+    # PostgREST requests per build, measured server-side). The deploy runs the same build and then
+    # the empty-state guard and verify-public-bundle before it uploads anything, so a broken main
+    # still ships nothing; the signal moves from a red gate to a red deploy run. Accepted loss, on
+    # the record: a breakage that exists only in the merge commit is caught at deploy time rather
+    # than before merge, and main keeps no per-push status for this check.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
