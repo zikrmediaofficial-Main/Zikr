@@ -7,6 +7,22 @@ absent from a diff instead of invisibly absent from a sentence.
 Three states, one line each: **queued** (has a slot), **held** (has a reason on the same line),
 **untriaged** (exists, not yet read - judge by the change, not by whether the diff applies).
 
+## What is in here, counted (2026-12-16)
+
+324 table rows, and that number is not 324 decisions. Counted from this file:
+
+| section | rows | what the state cells say |
+|---|---|---|
+| Merged today (15 December) | 11 | merged, with the merge commit |
+| In the queue, in order | 47 | 28 untriaged, 1 queued, 1 superseded, and the rest open or merged with their own words |
+| Patches named for the queue | 10 | 7 queued, 1 superseded, 1 needs a re-cut, 1 needs a rebase |
+| Patches on disk | 196 | no verdict at all - an inventory of what arrived, generated 2026-12-15 19:48 EET |
+| Open PRs not yet placed | 60 | unplaced, except one queued and one held |
+
+The 196 on-disk rows are the real triage debt, and they age: that list is a snapshot from
+2026-12-15 19:48 EET, not a standing statement about what is on disk now. Re-generate it or delete
+it, but do not read it as a queue.
+
 ## Merged today (15 December), newest first
 
 Verified means the deploy for that commit completed green and the site was checked by behaviour with
@@ -63,7 +79,7 @@ column: anything that says "untriaged" has not been read.
 | #652 | the dua page renders the source it already had | 75fc5fb8 | open | untriaged; red gate, diagnosed as a test asserting the old behaviour |
 | #651 | the taxi HUD reads the ride's own stage count | 0fc40568 | open | overlaps #670 - whichever lands first, close the other |
 | #649 | move continue-reading off the server action so /quran can be static | f0caa48e | open | untriaged; prerequisite for the prerender timer patch |
-| #644 | serve the تيار pose stills as AVIF with a WebP source | be8e4724 | open | the tiyar pose conversion, already a PR |
+| #644 | serve the تيار pose stills as AVIF with a WebP source - pose-conversion, supersedes patch `tiyar-pose-avif-2c51c8ba` | be8e4724 | open | the tiyar pose conversion, already a PR; anyone holding the patch finds it by this row |
 | #643 | a one-item group opens its item from the mobile drawer | 55ad7b58 | open | untriaged |
 | #641 | refactor(admin): a failed read has no rows to read | e60d55d5 | open | untriaged |
 | #639 | feat(library): bake the database shelf into the catalogue | c910e901 | open | untriaged; the seven unshelved articles depend on it |
