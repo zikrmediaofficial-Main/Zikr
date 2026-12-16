@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { logoutAction, updateProfileAction } from "@/app/(ar)/auth/actions";
 import { AvatarUpload } from "@/features/profile/components/avatar-upload";
 import { ProfileLocalSettings } from "@/features/profile/components/profile-local-settings";
+import { ConnectedAccountsCard } from "@/features/profile/components/connected-accounts";
 import { getRecitersFromDb } from "@/features/quran/services/quran-server";
 import { getCurrentReminderPreferences } from "@/features/reminders/services/reminder-preferences";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
@@ -203,6 +204,8 @@ export default async function ProfilePage({
           </div>
         </div>
       </Card>
+
+      <ConnectedAccountsCard />
 
       <Card className="space-y-4">
         <h2 className="text-xl text-brand-gold">تعديل البيانات</h2>
