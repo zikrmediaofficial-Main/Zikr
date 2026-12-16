@@ -21,7 +21,10 @@ export function KidsSectionNavigation() {
       className="border-b border-brand-cream/10 bg-[#061b24]"
     >
       <div className="mx-auto max-w-7xl px-3 py-2 sm:px-5 lg:px-8">
-        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]" role="list">
+        {/* The row scrolled sideways even at 1280, where there is room, and clipped "Family
+            guide" mid-word behind a scrollbar. Wrapping keeps every label whole at every
+            width and costs a second row on a phone, which is cheaper than a hidden item. */}
+        <div className="flex flex-wrap gap-2 pb-1" role="list">
           {KIDS_SECTION_LINKS.map((item) => {
             const current =
               pathname === item.href ||
