@@ -96,6 +96,9 @@ jobs:
       stale: ${{ steps.tip.outputs.stale }}
       blocked: ${{ steps.known_bad.outputs.blocked }}
     steps:
+      # The gate below runs a repository script, so this job needs the repository. It did not before
+      # the script existed: everything here used to be `gh` and `git ls-remote`, which need no tree.
+      - uses: actions/checkout@v7
       # A post-deploy load check that failed and rolled both Workers back leaves its commit on main,
       # and nothing reverts a commit. This refuses to deploy anything containing that commit until a
       # later commit clears it in docs/release/load-check-clear.json with a reason, so a fix is
