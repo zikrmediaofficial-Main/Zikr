@@ -11,6 +11,12 @@ export interface HadithBook {
 
 export interface Hadith {
   number: number;
+  /**
+   * The collection's slug, when the caller knows it. A search result needs it to link to
+   * /hadith/{book}/{number}: without it the result pointed at /hadith, so a reader who found a
+   * hadith by searching could not reach our own copy of it.
+   */
+  bookSlug?: string;
   arab?: string;
   english?: string;
   id?: string;

@@ -13,6 +13,22 @@ import { getRequestLocale } from '@/lib/i18n/server';
 import { parsePositiveIntegerRouteSegment } from '@/lib/route-params';
 import { HadithSourceNote } from "@/features/hadith/components/hadith-source-note";
 
+// A number the corpus does not hold must answer 404, and the check has to happen in
+// generateMetadata rather than in the page body.
+//
+// Why there: the hadith section carries a loading.tsx, so this page renders inside a Suspense
+// boundary and the shell is flushed with a 200 before the page body resolves. A notFound() thrown
+// from the body therefore arrives after the status is already sent, and the reader gets 200 with
+// the site's chrome and no hadith on it - verified live on 2026-12-15 against
+// /hadith/bukhari/999999, which answered 200 with 63,910 bytes and no hadith. Metadata is resolved
+// before that first flush, so a notFound() from here sets the status properly and the loading
+// skeleton stays.
+//
+// The obvious alternative, a time-based revalidate, is refused by this repository's own free-tier
+// guard (no-time-based-revalidate): it turns the route into ISR, so every view becomes a Worker
+// invocation at 12.58 ms p50 CPU against the 10 ms free ceiling. The route stays prerendered or
+// dynamic on demand and the deploy and tags carry the change.
+
 interface HadithDetailPageProps {
   params: Promise<{ book: string; id: string }>;
 }
@@ -26,7 +42,9 @@ export async function generateMetadata({ params }: HadithDetailPageProps): Promi
   // about, so the reason for noindex no longer holds.
   const num = parsePositiveIntegerRouteSegment(id);
   const record = num === null ? null : await getHadithByNumber(bookSlug, num, locale).catch(() => null);
-  const text = record ? resolveHadithDisplay(record, locale).text.replace(/\s+/g, ' ').trim() : '';
+  // No hadith at this number: answer 404 before anything is flushed.
+  if (!record) notFound();
+  const text = resolveHadithDisplay(record, locale).text.replace(/\s+/g, ' ').trim();
 
   return pageMetadata({
     title: isEnglish ? `Hadith ${id}` : `حديث رقم ${id}`,

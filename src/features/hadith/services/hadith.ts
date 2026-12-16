@@ -58,6 +58,8 @@ type DbHadith = {
   ref: string | null;
   grade_ar?: string | null;
   grade_en?: string | null;
+  /** Present when the query asked for it; a search result needs it to build its own link. */
+  hadith_books?: { slug: string } | null;
 };
 
 
@@ -123,10 +125,17 @@ function mapDbHadithBook(book: DbHadithBook, locale: Locale = "ar"): HadithBook 
   };
 }
 
-function mapDbHadith(hadith: DbHadith): Hadith {
+// The second parameter is `string | number` on purpose. Callers that have the collection slug pass
+// it; callers that hand this straight to Array.map pass nothing, and map hands the index in as the
+// second argument. A signature of `string` alone makes `rows.map(mapDbHadith)` a type error, and
+// silently taking that index as a slug would put `/hadith/0/12` in a search result. Only a
+// non-empty string is a slug here; anything else means "this row did not come with its book".
+function mapDbHadith(hadith: DbHadith, bookSlug?: string | number): Hadith {
   const english = hadith.text_en?.trim() || undefined;
+  const slug = typeof bookSlug === "string" && bookSlug.trim() ? bookSlug : undefined;
   return {
     number: Number.parseInt(hadith.hadith_number, 10),
+    ...(slug ? { bookSlug: slug } : {}),
     arab: hadith.text_ar,
     english,
     contentLocale: english ? "en" : "ar",
@@ -408,7 +417,7 @@ async function getHadithBookImpl(
     };
 
     if (!shouldFallbackToExternalHadith(dbHadiths)) {
-      const mappedData = dbHadiths.map(mapDbHadith);
+      const mappedData = dbHadiths.map((hadith) => mapDbHadith(hadith, clean));
       let remoteByNumber = new Map<number, Hadith>();
       if (locale === "en" && mappedData.some((hadith) => !hadith.english?.trim())) {
         const remoteLocalized = await getUmmahBook(clean, page, limit, "en");
@@ -463,7 +472,7 @@ async function getHadithByNumberImpl(
     );
     if (!shouldFallbackToExternalHadith(dbHadiths)) {
       if (!dbHadiths[0]) return null;
-      const mapped = mapDbHadith(dbHadiths[0]);
+      const mapped = mapDbHadith(dbHadiths[0], book);
       if (locale === "en" && !mapped.english?.trim()) {
         const remote = await getUmmahHadithByNumber(book, number, "en");
         if (remote?.english?.trim()) {
@@ -487,7 +496,7 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
   if (!safeQuery) return [];
   recordHadithReadAttempt();
   const dbHadiths = await readSupabase<DbHadith[]>(
-    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
+    `/rest/v1/hadiths?select=hadith_number,text_ar,text_en,ref,grade_ar,grade_en,hadith_books(slug)&published=is.true&searchable_normalized=plfts(simple).${encodeURIComponent(safeQuery)}&order=hadith_number.asc&limit=50`,
   );
   if (!shouldFallbackToExternalHadith(dbHadiths)) {
     // A successful empty DB result is authoritative: do not query the external
@@ -508,7 +517,9 @@ export async function searchHadith(query: string, locale: Locale = "ar"): Promis
     seedBooks.map(book => getHadithBook(book.id, 1, 50, locale)),
   );
   return collections
-    .flatMap(collection => collection?.data ?? [])
+    .flatMap((collection, index) =>
+      (collection?.data ?? []).map((item) => ({ ...item, bookSlug: seedBooks[index]?.slug ?? seedBooks[index]?.id })),
+    )
     .filter((item) => {
       const haystack = locale === "en" ? item.english : item.arab;
       return Boolean(

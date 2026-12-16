@@ -6,6 +6,7 @@ import { getDuas } from "@/features/dua/services/dua";
 import { getProphets } from "@/features/prophets/services/prophets";
 import { getPublishedCompanions } from "@/features/companions/services/companions";
 import { getStories } from "@/features/stories/services/stories";
+import { hadithResultHref } from "@/features/search/services/hadith-result-link";
 import { searchLocalQuran } from "@/features/quran/services/quran-server";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
@@ -89,8 +90,10 @@ async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> 
       type: "hadith",
       labelAr: "حديث",
       title: item.arab?.slice(0, 90) || `حديث ${item.number}`,
-      subtitle: `حديث رقم ${item.number}`,
-      href: "/hadith",
+      subtitle: item.bookSlug ? `حديث رقم ${item.number} — ${item.bookSlug}` : `حديث رقم ${item.number}`,
+      // Our own copy, at its own address. "/hadith" made the result uncitable and dropped the
+      // reader on the index; a result that cannot reach the hadith it names is not a result.
+      href: hadithResultHref(item),
     });
   }
 
