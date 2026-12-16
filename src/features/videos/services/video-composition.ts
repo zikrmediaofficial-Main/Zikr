@@ -621,6 +621,22 @@ export function planCaptionTimings(
  * Wraps and paginates the full approved narration without dropping trailing lines.
  * ASS line-break markers are emitted only after the original words are retained.
  */
+/** Where an Arabic card line may end a phrase: the marks the captions already use. */
+const CAPTION_BREAK_MARKS = /[،.:؛؟!]/;
+
+function endsAtBreakMark(line: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.length > 0 && CAPTION_BREAK_MARKS.test(trimmed.slice(-1));
+}
+
+/** Index just past the last break mark in the line, or -1 when there is none. */
+function lastBreakMarkCut(line: string): number {
+  for (let index = line.length - 1; index >= 0; index -= 1) {
+    if (CAPTION_BREAK_MARKS.test(line[index])) return index + 1;
+  }
+  return -1;
+}
+
 export function paginateCaptionText(value: string, lineChars: number, linesPerPage: number): string[] {
   const maxChars = Math.max(12, Math.floor(lineChars));
   const pageLines = Math.max(1, Math.floor(linesPerPage));
@@ -631,16 +647,40 @@ export function paginateCaptionText(value: string, lineChars: number, linesPerPa
   for (const word of words) {
     const candidate = line ? line + " " + word : word;
     if (candidate.length > maxChars && line) {
-      lines.push(line);
-      line = word;
+      // End the line at a phrase boundary when one fits, so a caption does not strand half a
+      // phrase ("لَهُ الْمُلْكُ وَلَهُ" | "الْحَمْدُ..."). Falls back to the word boundary, which is
+      // the only option when the line carries no break mark. A single word longer than the
+      // budget is still emitted whole: text is never dropped and the loop always advances.
+      const cut = lastBreakMarkCut(line);
+      if (cut > 0 && cut < line.length) {
+        lines.push(line.slice(0, cut).trim());
+        line = (line.slice(cut).trim() + " " + word).trim();
+      } else {
+        lines.push(line);
+        line = word;
+      }
     } else {
       line = candidate;
     }
   }
   if (line) lines.push(line);
   const pages: string[] = [];
-  for (let index = 0; index < lines.length; index += pageLines) {
-    pages.push(lines.slice(index, index + pageLines).join("\\N"));
+  let index = 0;
+  while (index < lines.length) {
+    let end = Math.min(lines.length, index + pageLines);
+    if (end < lines.length) {
+      // A page boundary that falls mid-phrase reads as carelessness on a card. Prefer the last
+      // line inside this page that ends on a break mark; keep at least one line on the page, and
+      // keep the word boundary when nothing inside the page ends on one.
+      for (let probe = end - 1; probe > index; probe -= 1) {
+        if (endsAtBreakMark(lines[probe])) {
+          end = probe + 1;
+          break;
+        }
+      }
+    }
+    pages.push(lines.slice(index, end).join("\\N"));
+    index = end;
   }
   return pages.length ? pages : [value.trim()];
 }

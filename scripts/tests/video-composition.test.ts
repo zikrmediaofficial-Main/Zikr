@@ -75,3 +75,41 @@ await import("./video-storyboard.test");
 await import("./kids-video-production.test");
 await import("./video-audio-policy.test");
 console.log("Video composition and audio-aware caption timing tests passed.");
+
+// Caption pages break at a phrase boundary when one fits, so a card never strands half a phrase.
+// The case that found this: 4LAiZNmFFRM's card ended page one on "لَهُ الْمُلْكُ وَلَهُ" and page two
+// opened on "الْحَمْدُ". The break now falls on the comma and the phrase stays whole.
+const tawhidCard = "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ";
+assert.deepEqual(
+  paginateCaptionText(tawhidCard, 26, 3),
+  [
+    "لَا إِلَهَ إِلَّا اللَّهُ\\Nوَحْدَهُ لَا شَرِيكَ لَهُ،",
+    "لَهُ الْمُلْكُ وَلَهُ\\Nالْحَمْدُ وَهُوَ عَلَى\\Nكُلِّ شَيْءٍ قَدِيرٌ",
+  ],
+  "a comma inside the page budget must end the page, not split the phrase",
+);
+
+// A comma inside the line budget ends the line, and the rest of the phrase moves down whole.
+assert.deepEqual(
+  paginateCaptionText("سبحان الله وبحمده، سبحان الله العظيم", 26, 1),
+  ["سبحان الله وبحمده،", "سبحان الله العظيم"],
+  "the line must end on the comma rather than at the next word boundary",
+);
+
+// With no punctuation in reach the old word-boundary behaviour is unchanged.
+assert.deepEqual(
+  paginateCaptionText("سبحان الله وبحمده سبحان الله العظيم", 20, 2),
+  ["سبحان الله وبحمده\\Nسبحان الله العظيم"],
+  "a caption with no break mark must still break at a word boundary",
+);
+
+// A single word longer than the page budget is drawn whole rather than dropped or looped on.
+const oneLongWord = "كلمة".repeat(30);
+const longWordPages = paginateCaptionText(oneLongWord, 12, 2);
+assert.equal(longWordPages.join("").replace(/\\N/g, ""), oneLongWord, "an over-long word must be emitted whole");
+assert.equal(longWordPages.length, 1, "an over-long single word must not be split across pages");
+
+// No word is ever cut in half by either rule.
+const everyWord = tawhidCard.split(" ");
+const drawnWords = paginateCaptionText(tawhidCard, 26, 3).join(" ").replace(/\\N/g, " ").split(" ").filter(Boolean);
+assert.deepEqual(drawnWords, everyWord, "pagination must never split a word or reorder the narration");
