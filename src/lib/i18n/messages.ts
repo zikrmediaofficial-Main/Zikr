@@ -196,7 +196,6 @@ export const messages = {
   "prophets.page.birth-upbringing-place": { ar: "مكان الميلاد / النشأة", en: "Birth / upbringing place" },
   "prophets.page.place-of-death": { ar: "مكان الوفاة", en: "Place of death" },
   "prophets.page.story-and-content": { ar: "القصة والمحتوى", en: "Story and content" },
-  "prophets.page.content-is-shown-as-stored-in-the-publishe": { ar: "يعرض المحتوى كما هو محفوظ في الكتالوج المنشور، مع الحفاظ على ترتيب الأقسام وعدم دمج النصوص في ملخص واحد.", en: "Content is shown as stored in the published catalog, preserving section order without merging it into a single summary." },
   "prophets.page.no-story-sections-are-published-yet": { ar: "لا توجد أقسام قصصية منشورة بعد", en: "No story sections are published yet" },
   "prophets.page.only-profile-data-is-currently-available-n": { ar: "تتوفر حاليًا البيانات التعريفية فقط. لن يتم عرض محتوى مُنشأ أو منسوب إلى مصادر دينية على أنه قصة كاملة قبل توفره في الكتالوج المنشور.", en: "Only profile data is currently available. No generated or attributed religious narrative is shown as a complete story before it exists in the published catalog." },
   "prophets.page.back-to-all-prophets": { ar: "← عودة إلى جميع الأنبياء", en: "← Back to all prophets" },

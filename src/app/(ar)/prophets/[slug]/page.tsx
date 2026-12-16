@@ -161,9 +161,6 @@ export default async function ProphetDetailPage({
               <h2 id="prophet-story" className="text-2xl font-bold text-brand-gold">
                 {t(isEnglish ? "en" : "ar", "prophets.page.story-and-content")}
               </h2>
-              <p className="mt-2 text-sm leading-7 text-brand-emeraldDeep/60">
-                {t(isEnglish ? "en" : "ar", "prophets.page.content-is-shown-as-stored-in-the-publishe")}
-              </p>
               {isEnglish && (
                 <p className="mt-1 text-sm leading-7 text-brand-emeraldDeep/60">
                   The source texts below are quoted in their original Arabic; the section
