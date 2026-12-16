@@ -12,7 +12,7 @@ const RATE_LIMIT_MARKERS = [
  */
 // Titles a challenge page uses. Cloudflare's interstitial is not an app failure and
 // not a pass either: the run fails and names it.
-const CHALLENGE_TITLES = [
+export const CHALLENGE_TITLES = [
   "just a moment",
   "attention required",
   "checking your browser",

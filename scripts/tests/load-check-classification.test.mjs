@@ -10,6 +10,7 @@
  * from our own Worker must still fail it even when challenges are present in the same run.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { classify, exitCodeFor } from "../lib/load-check-classify.mjs";
 
 const BLOCK_PAGE = `<!DOCTYPE html><html><head><title>Attention Required! | Cloudflare</title></head>
@@ -30,5 +31,17 @@ assert.equal(exitCodeFor({ problems: [], inconclusive: ["challenged on nine rout
 assert.equal(exitCodeFor({ problems: ["a 5xx from the Worker"], inconclusive: [] }), 1);
 assert.equal(exitCodeFor({ problems: ["a 5xx from the Worker"], inconclusive: ["challenged on nine routes"] }), 1);
 assert.equal(exitCodeFor({ problems: [], inconclusive: [] }), 0);
+
+// A name the caller imports and the module does not export fails at import time, before a single
+// route is fetched, and no gate in this repository runs the load check - so nothing would see it.
+const caller = readFileSync(new URL("../load-check.mjs", import.meta.url), "utf8");
+const module_ = await import("../lib/load-check-classify.mjs");
+const imported = [...caller.matchAll(/import\s*\{([^}]+)\}\s*from\s*"\.\/lib\/load-check-classify\.mjs"/g)]
+  .flatMap((match) => match[1].split(","))
+  .map((name) => name.trim())
+  .filter(Boolean);
+assert.ok(imported.length > 0, "load-check.mjs no longer imports the classifier; this test guards nothing");
+const missing = imported.filter((name) => !(name in module_));
+assert.deepEqual(missing, [], `load-check.mjs imports names the classifier does not export: ${missing.join(", ")}`);
 
 console.log("load-check-classification: an edge challenge is inconclusive, a Worker failure still fails");
