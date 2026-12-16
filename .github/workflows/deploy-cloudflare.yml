@@ -475,10 +475,46 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The only way a deploy that ships nothing may report success. It is a repository
+          # variable rather than a secret so it is visible, and it has to be set to the exact
+          # word, so nobody turns it on by accident. Everything below this step's guard assumed
+          # the secrets were present because this step had passed; that assumption was doing the
+          # work of a check.
+          ALLOW_BUILD_ONLY_DEPLOY: ${{ vars.ZIKR_ALLOW_BUILD_ONLY_DEPLOY }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "Cloudflare secrets are not set yet; the build above is the only gate."
-            exit 0
+            # A flag that is safe the day it is introduced becomes the new silent default in three
+            # months, so this one names a date and a reason, expires on that date, and cannot be set
+            # more than a week ahead: ZIKR_ALLOW_BUILD_ONLY_DEPLOY=build-only:<YYYY-MM-DD>:<why>.
+            reason="${ALLOW_BUILD_ONLY_DEPLOY:-}"
+            if [ -n "$reason" ]; then
+              case "$reason" in
+                build-only:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]:?*) ;;
+                *)
+                  echo "::error::ZIKR_ALLOW_BUILD_ONLY_DEPLOY must read build-only:<YYYY-MM-DD>:<why>. It reads '${reason}'."
+                  exit 1
+                  ;;
+              esac
+              until_date="${reason#build-only:}"
+              until_date="${until_date%%:*}"
+              if ! until_epoch=$(date -u -d "$until_date" +%s 2>/dev/null); then
+                echo "::error::ZIKR_ALLOW_BUILD_ONLY_DEPLOY carries '${until_date}', which is not a date."
+                exit 1
+              fi
+              now_epoch=$(date -u +%s)
+              if [ "$until_epoch" -lt "$now_epoch" ]; then
+                echo "::error::ZIKR_ALLOW_BUILD_ONLY_DEPLOY expired on ${until_date}. A build-only window that outlives its date is the silent default it exists to prevent; remove it or set a new one deliberately."
+                exit 1
+              fi
+              if [ "$until_epoch" -gt $((now_epoch + 7 * 86400)) ]; then
+                echo "::error::ZIKR_ALLOW_BUILD_ONLY_DEPLOY may not run more than seven days ahead; ${until_date} is further than that."
+                exit 1
+              fi
+              echo "::warning::Cloudflare secrets are absent and a build-only window is open until ${until_date}: ${reason#build-only:*:}. This run builds and verifies but deploys nothing."
+              exit 0
+            fi
+            echo "::error::Cloudflare secrets are missing, so this deploy would ship nothing and report success. Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, or open a deliberate build-only window with ZIKR_ALLOW_BUILD_ONLY_DEPLOY=build-only:<YYYY-MM-DD>:<why>."
+            exit 1
           fi
 
           # Record the version each Worker is serving now, before anything is uploaded, so a
@@ -955,8 +991,12 @@ jobs:
               code=$(curl -sS -m 30 -o /tmp/search.json -w '%{http_code}'                 -H "x-zikr-ci-smoke: $ZIKR_CI_SMOKE_TOKEN" \
                 "$SMOKE_BASE_URL/api/search?q=$query&lang=ar" || echo "000")
               if [ "$code" = "429" ] || grep -q "1027" /tmp/search.json 2>/dev/null; then
-                echo "::warning::Search was not verified: Cloudflare answered with error 1027 (daily Worker allowance)."
-                exit 0
+                # A 1027 is the account's daily Worker allowance, not our Worker, so the deploy
+                # itself is fine and this step is not part of the rollback condition. But the
+                # check did not happen, and "did not happen" is not "passed": the run goes red so
+                # a green deploy always means search was actually verified.
+                echo "::error::Search could not be verified for q=$query: Cloudflare answered with error 1027 (daily Worker allowance). The check did not run, so this deploy cannot be called search-verified."
+                exit 1
               fi
               rows=$(jq 'if type == "array" then length else -1 end' /tmp/search.json 2>/dev/null || echo -1)
               if [ "$code" = "200" ] && [ "${rows:-0}" -gt 0 ]; then break; fi
@@ -1117,7 +1157,12 @@ jobs:
           id=${row%% *}
           created=${row#* }
           if [ -z "$id" ] || [ "$id" = "$row" ]; then
-            echo "::warning::No contrast-baseline artifact; the net falls back to the committed file, which is older than the site."
+            age=$(node -e 'const b = JSON.parse(require("node:fs").readFileSync("scripts/contrast-baseline.json", "utf8")); const d = (Date.now() - Date.parse(b.measuredAt)) / 86400000; console.log(Math.round(d * 10) / 10)' 2>/dev/null || echo "unknown")
+            echo "::warning::No contrast-baseline artifact. The net falls back to the committed reference, measured ${age} day(s) ago; pages whose element counts moved since then come back unmeasured rather than judged, so a green net here judges less than its page count suggests."
+            {
+              echo ""
+              echo "**Contrast reference is the committed file**, measured ${age} day(s) ago. No fresh baseline artifact was available."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if gh api "/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/baseline.zip 2>/dev/null \
@@ -1172,6 +1217,7 @@ jobs:
             pages="/en,/en/kids,/en/sections,/en/hadith,/en/videos,/en/quran,/en/prophets,/en/ramadan"
           fi
           echo "In scope: $pages"
+          printf '%s\n' "$pages" > /tmp/contrast-scope.txt
           npx playwright install --with-deps chromium >/dev/null 2>&1 || true
           # The public domain answers a GitHub runner with a Bot Fight Mode challenge, which is
           # four text elements. A sweep there measured the challenge on all sixteen pages and
@@ -1251,16 +1297,30 @@ jobs:
         run: |
           set -euo pipefail
           if [ ! -f /tmp/deployed-contrast.json ]; then
-            echo "No deployed sweep artifact; the step above already failed for that reason."
-            exit 0
+            if [ -f /tmp/contrast-scope-empty ]; then
+              echo "::notice::No page was in scope for this commit, so the contrast net had nothing to assert. That is not a clean measurement."
+              exit 0
+            fi
+            echo "::error::The deployed sweep wrote no artifact and no scope decision explains it. The net cannot vouch for anything it did not measure."
+            exit 1
           fi
           node -e '
+            const fs = require("node:fs");
             const report = require("/tmp/deployed-contrast.json");
             const pages = (report.pages ?? []).length;
             const judged = (report.pages ?? []).filter((page) => !page.unmeasured).length;
-            console.log(`contrast net: ${judged} of ${pages} page(s) judged`);
-            if (pages === 0) {
-              console.error("::warning::The contrast net was given no page to judge. This deploy is contrast-unmeasured.");
+            const elements = (report.pages ?? []).reduce((total, page) => total + (page.elements ?? 0), 0);
+            const scope = (() => {
+              try { return fs.readFileSync("/tmp/contrast-scope.txt", "utf8").trim() || "none"; }
+              catch { return "unknown"; }
+            })();
+            // One line, so a green deploy says what it measured instead of that it measured. This
+            // is the line a person reads in three weeks when asking whether the gate has ever
+            // caught anything.
+            const line = `contrast net: ${judged} of ${pages} page(s) judged, ${elements} element(s) measured, scope ${scope}, artifact /tmp/deployed-contrast.json`;
+            console.log(line);
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n### Contrast net\n\n- ${line}\n`);
             }
             if (pages > 0 && judged === 0) {
               console.error("::error::The contrast net judged no page at all: every page was refused or unread. A deploy cannot be called contrast-clean on a sweep that measured nothing.");
