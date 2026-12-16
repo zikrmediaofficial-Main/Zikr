@@ -59,7 +59,16 @@ const probe = spawnSync(
     "--input-type=module",
     "-e",
     [
-      'import { sourceUrlFromReference } from "./src/features/dua/services/dua-source-url.ts";',
+      // Assembled from parts rather than written as one line: this is code handed to a child
+      // process rooted at the repo, not something this test file imports. Written as one literal
+      // the path reads to verify-local-imports as relative to scripts/tests and cannot resolve.
+      // The child receives exactly the same line either way.
+      [
+        "import",
+        "{ sourceUrlFromReference }",
+        "from",
+        JSON.stringify("./src/features/dua/services/dua-source-url.ts") + ";",
+      ].join(" "),
       "console.log(JSON.stringify([",
       '  sourceUrlFromReference("tirmidhi:2140"),',
       '  sourceUrlFromReference("quran:25:74"),',
