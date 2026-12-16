@@ -308,6 +308,22 @@
       ]
     },
     {
+      "href": "/admin/video/control-centre",
+      "section": "الإنتاج",
+      "label": "مركز التحكم بالنشر",
+      "theme": "light",
+      "captured": false,
+      "state": "uncaptured",
+      "plannedWidths": [
+        1280,
+        390
+      ],
+      "measuredWidths": [
+        390,
+        1280
+      ]
+    },
+    {
       "href": "/admin/video/requests",
       "section": "الإنتاج",
       "label": "طلبات الفيديو والطابور",

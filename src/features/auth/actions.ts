@@ -209,6 +209,74 @@ export async function updatePasswordAction(formData: FormData): Promise<AuthActi
   }
 }
 
+/**
+ * A signed-in reader changing their own password.
+ *
+ * The current password is required and verified first. `updateUser({ password })` needs only a
+ * session, so without this check anyone holding a borrowed session could take the account over
+ * with one request - and the person it belongs to would find out only when their own password
+ * stopped working. `updatePasswordAction` above stays as it is: it serves the recovery link,
+ * where there is no password to ask for yet.
+ */
+export async function changePasswordAction(formData: FormData): Promise<AuthActionResult> {
+  const currentPassword = String(formData.get('currentPassword') || '');
+  const password = String(formData.get('password') || '');
+
+  if (!currentPassword) {
+    return { ok: false, message: 'أدخل كلمة المرور الحالية لتأكيد التغيير. / Enter your current password to confirm.' };
+  }
+  if (!isStrongPassword(password)) {
+    return {
+      ok: false,
+      message:
+        'كلمة المرور يجب أن تكون من ' + MIN_PASSWORD_LENGTH + ' إلى ' + MAX_PASSWORD_LENGTH + ' حرفاً، وتتضمن رقماً ورمزاً خاصاً.',
+    };
+  }
+  if (currentPassword === password) {
+    return { ok: false, message: 'كلمة المرور الجديدة مطابقة للحالية. اختر كلمة أخرى. / The new password must differ from the current one.' };
+  }
+
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+    if (userError || !user?.email) {
+      return { ok: false, message: 'انتهت الجلسة. سجّل الدخول من جديد ثم حاول مرة أخرى.' };
+    }
+
+    const { error: verifyError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword,
+    });
+    if (verifyError) {
+      return { ok: false, message: 'كلمة المرور الحالية غير صحيحة.' };
+    }
+
+    try {
+      const pwned = await isPwnedPassword(password);
+      if (pwned) {
+        return { ok: false, message: 'كلمة المرور ظهرت في تسريبات سابقة. اختر كلمة مرور أخرى غير مستخدمة من قبل.' };
+      }
+    } catch (error) {
+      // Keep password changes available if the optional breach-check service is unavailable.
+      console.warn('[auth] change-password breach check unavailable:', error);
+    }
+
+    const { error: updateError } = await supabase.auth.updateUser({ password });
+    if (updateError) {
+      console.error('[auth] changePasswordAction Supabase error:', updateError.message, updateError.status);
+      return { ok: false, message: 'تعذر تحديث كلمة المرور. حاول مرة أخرى.' };
+    }
+
+    return { ok: true, message: 'تم تحديث كلمة المرور. / Password updated.' };
+  } catch (error) {
+    console.error('[auth] changePasswordAction error:', error);
+    return { ok: false, message: 'تعذر تحديث كلمة المرور. حاول مرة أخرى.' };
+  }
+}
+
 export async function forgotAction(formData: FormData) {
   const email = String(formData.get('email') || '').trim().toLowerCase();
   const env = getServerEnv();

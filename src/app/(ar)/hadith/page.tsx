@@ -71,9 +71,9 @@ export default async function HadithPage() {
         </p>
       </section>
 
-      {/* English has no translated sample cards yet, and a box that announces the
-          absence is worse than no section. The collections index below has content. */}
-      {isEnglish ? null : (
+      {/* The featured hadith are Arabic in both languages: the text is the material and
+          nobody should be reading a machine translation of it. What follows the page is
+          the frame, so the English page keeps the section and translates the labels. */}
       <section className="space-y-6" aria-labelledby="featured-hadith">
         <SectionHeader
           title={t(locale, "hadith.page.featured-selections")}
@@ -88,7 +88,7 @@ export default async function HadithPage() {
                 </p>
                 <div className="space-y-1 border-t border-brand-gold/20 pt-3">
                   <p className="text-sm text-brand-gold">
-                    الراوي: {hadith.narrator}
+                    {isEnglish ? "Narrated by: " : "الراوي: "}{hadith.narrator}
                   </p>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline">{hadith.source}</Badge>
@@ -101,7 +101,6 @@ export default async function HadithPage() {
             ))}
         </div>
       </section>
-      )}
 
       <section className="space-y-6" aria-labelledby="hadith-books">
         <SectionHeader
@@ -125,18 +124,21 @@ title={t(locale, "hadith.page.hadith-collections")}
                     <h2 className="text-xl font-semibold text-brand-gold">
                       {book.name}
                     </h2>
-                    <p className="mt-1 text-xs text-brand-cream/45">
-                      {book.slug}
-                    </p>
+                    {/* The route slug was printed here as if it were a subtitle:
+                        abudawud, ahmad, ibnmajah. A slug is how we address a book, not
+                        something to read. */}
+                    {book.coverageNote && (
+                      <p className="mt-1 text-xs leading-6 text-brand-cream/45">
+                        {isEnglish
+                          ? t(locale, "hadith.page.this-collection-is-only-partly-available")
+                          : book.coverageNote}
+                      </p>
+                    )}
                   </div>
                   <Badge variant="secondary">
                     {book.available.toLocaleString(isEnglish ? "en-US" : "ar-EG")}
                   </Badge>
                 </div>
-
-                <p className="text-sm leading-7 text-brand-cream/60">
-                  {t(locale, "hadith.page.the-collection-count-recorded-in-the-catal")}
-                </p>
 
                 <Button
                   variant="ghost"

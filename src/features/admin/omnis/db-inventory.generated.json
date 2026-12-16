@@ -1,6 +1,6 @@
 {
- "migrationCount": 513,
- "latestMigration": "20261212010100_video_generation_has_script",
+ "migrationCount": 598,
+ "latestMigration": "20261217100000_kids_level_catalog",
  "tables": [
   {
    "table": "admin_audit_events",
@@ -52,6 +52,20 @@
    "dropped": false
   },
   {
+   "table": "admin_secret_exports",
+   "createdIn": "20261213110000",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
+   "table": "admin_secret_sync_runs",
+   "createdIn": "20261213110000",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
    "table": "admin_secrets",
    "createdIn": "20261208230000",
    "rls": true,
@@ -70,6 +84,13 @@
    "createdIn": "20260901105000",
    "rls": true,
    "policies": 2,
+   "dropped": false
+  },
+  {
+   "table": "admin_vault_keys",
+   "createdIn": "20261213110000",
+   "rls": true,
+   "policies": 0,
    "dropped": false
   },
   {
@@ -133,6 +154,13 @@
    "createdIn": "20261207060000",
    "rls": true,
    "policies": 1,
+   "dropped": false
+  },
+  {
+   "table": "companion_private_items",
+   "createdIn": "20261216121000",
+   "rls": true,
+   "policies": 4,
    "dropped": false
   },
   {
@@ -308,6 +336,13 @@
    "createdIn": "20260901105000",
    "rls": true,
    "policies": 9,
+   "dropped": false
+  },
+  {
+   "table": "kids_level_catalog",
+   "createdIn": "20261217100000",
+   "rls": true,
+   "policies": 1,
    "dropped": false
   },
   {
@@ -521,6 +556,20 @@
    "dropped": false
   },
   {
+   "table": "quran_tafsir_editions",
+   "createdIn": "20261215130000",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
+   "table": "quran_tafsir_english_import",
+   "createdIn": "20261215130000",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
    "table": "reading_progress",
    "createdIn": "20260530000200",
    "rls": true,
@@ -549,10 +598,24 @@
    "dropped": false
   },
   {
+   "table": "request_class_samples",
+   "createdIn": "20261212033000",
+   "rls": true,
+   "policies": 1,
+   "dropped": false
+  },
+  {
    "table": "scholars",
    "createdIn": "20260530000100",
    "rls": true,
    "policies": 9,
+   "dropped": false
+  },
+  {
+   "table": "search_vector_repair_log",
+   "createdIn": "20261216140000",
+   "rls": true,
+   "policies": 0,
    "dropped": false
   },
   {
@@ -668,10 +731,24 @@
    "dropped": false
   },
   {
+   "table": "user_preferences",
+   "createdIn": "20261212150000",
+   "rls": true,
+   "policies": 3,
+   "dropped": false
+  },
+  {
    "table": "video_automation_runs",
    "createdIn": "20261002100000",
    "rls": true,
    "policies": 1,
+   "dropped": false
+  },
+  {
+   "table": "video_branch_skips",
+   "createdIn": "20261214022000",
+   "rls": true,
+   "policies": 0,
    "dropped": false
   },
   {
@@ -710,6 +787,27 @@
    "dropped": false
   },
   {
+   "table": "video_publish_slot_dispatches",
+   "createdIn": "20261214021500",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
+   "table": "video_publish_slot_versions",
+   "createdIn": "20261214020000",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
+   "table": "video_publish_slots",
+   "createdIn": "20261214020000",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
    "table": "video_template_versions",
    "createdIn": "20261106010000",
    "rls": true,
@@ -727,7 +825,7 @@
    "table": "videos",
    "createdIn": "20260605000010",
    "rls": true,
-   "policies": 16,
+   "policies": 17,
    "dropped": false
   },
   {
@@ -753,6 +851,18 @@
   }
  ],
  "routes": [
+  {
+   "path": "/api/admin/analytics/ga4/callback",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
+   "path": "/api/admin/analytics/ga4/connect",
+   "methods": [
+    "GET"
+   ]
+  },
   {
    "path": "/api/admin/analytics",
    "methods": [
@@ -799,6 +909,12 @@
    ]
   },
   {
+   "path": "/api/admin/secrets/export",
+   "methods": [
+    "POST"
+   ]
+  },
+  {
    "path": "/api/admin/sections",
    "methods": [
     "GET",
@@ -837,6 +953,12 @@
    "methods": [
     "GET",
     "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/social/tiktok/connect",
+   "methods": [
+    "GET"
    ]
   },
   {
@@ -883,6 +1005,24 @@
    "path": "/api/admin/video/publish-defaults",
    "methods": [
     "GET",
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/requests/[id]/master",
+   "methods": [
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/slots",
+   "methods": [
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/switches",
+   "methods": [
     "POST"
    ]
   },
@@ -993,6 +1133,12 @@
   },
   {
    "path": "/api/auth/profile-sync",
+   "methods": [
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/auth/signout",
    "methods": [
     "POST"
    ]
@@ -1211,6 +1357,14 @@
    ]
   },
   {
+   "path": "/api/quran/reading-progress",
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ]
+  },
+  {
    "path": "/api/quran/reciters",
    "methods": [
     "GET"
@@ -1245,6 +1399,19 @@
    "path": "/api/site-settings",
    "methods": [
     "GET"
+   ]
+  },
+  {
+   "path": "/api/social/tiktok/callback",
+   "methods": [
+    "GET"
+   ]
+  },
+  {
+   "path": "/api/social/tiktok/webhook",
+   "methods": [
+    "GET",
+    "POST"
    ]
   },
   {
@@ -1288,11 +1455,25 @@
    ]
   },
   {
+   "path": "/api/user/settings",
+   "methods": [
+    "GET",
+    "PUT"
+   ]
+  },
+  {
    "path": "/api/videos/[videoId]/like",
    "methods": [
     "GET",
     "POST",
     "DELETE"
+   ]
+  },
+  {
+   "path": "/api/wird/progress",
+   "methods": [
+    "GET",
+    "POST"
    ]
   }
  ]

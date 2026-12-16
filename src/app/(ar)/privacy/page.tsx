@@ -21,7 +21,7 @@ const copy = {
     metaDescription:
       "سياسة خصوصية منصة ZIKR وبيان التعامل مع البيانات والحسابات والكوكيز والإعلانات وخدمات الطرف الثالث.",
     heading: "سياسة الخصوصية",
-    updated: "آخر تحديث: 3 نوفمبر 2026",
+    updated: "آخر تحديث: 16 ديسمبر 2026",
     sections: [
       {
         title: "البيانات التي قد نعالجها",
@@ -34,6 +34,13 @@ const copy = {
         title: "ملفات تعريف الارتباط والجلسات",
         paragraphs: [
           "تستخدم المنصة ملفات ارتباط وتقنيات تخزين ضرورية لإدارة جلسات تسجيل الدخول وحماية الصفحات الخاصة وحفظ بعض تفضيلات الاستخدام. قد تعتمد بعض الوظائف على خدمات خارجية مثل Supabase وYouTube ومزودي الصوت أو الذكاء الاصطناعي عند تفعيلها.",
+        ],
+      },
+      {
+        title: "تكامل TikTok",
+        paragraphs: [
+          "عند ربط حساب TikTok من لوحة الإدارة، تتلقى المنصة معرّف الحساب المفتوح واسم العرض والصلاحيات التي منحها صاحب الحساب، وهي حاليًا user.info.basic، ويُضاف video.publish عند تفعيل النشر. يُخزَّن رمز التحديث على الخادم فقط، ولا يُعرض في الواجهة ولا يُشارك مع أي طرف.",
+          "عند النشر تُرسل المنصة ملف الفيديو ووصفه إلى TikTok عبر Content Posting API. لا تتلقى المنصة رسائل TikTok الخاصة ولا قائمة المتابعين، ولا تبيع أي بيانات مستمدة من TikTok.",
         ],
       },
       {
@@ -69,7 +76,7 @@ const copy = {
     metaDescription:
       "ZIKR's privacy policy: how data, accounts, cookies, advertising and third-party services are handled.",
     heading: "Privacy Policy",
-    updated: "Last updated: 3 November 2026",
+    updated: "Last updated: 16 December 2026",
     sections: [
       {
         title: "Data we may process",
@@ -82,6 +89,13 @@ const copy = {
         title: "Cookies and sessions",
         paragraphs: [
           "The platform uses cookies and storage technologies that are necessary to manage sign-in sessions, protect private pages and keep some usage preferences. Some functions may depend on outside services such as Supabase, YouTube, and audio or AI providers, when those are enabled.",
+        ],
+      },
+      {
+        title: "TikTok integration",
+        paragraphs: [
+          "When a TikTok account is connected from the admin panel, the platform receives the account's open ID, its display name and the scopes the account holder granted - currently user.info.basic, plus video.publish when publishing is enabled. The refresh token is stored on the server only; it is never shown in the interface and never shared with anyone.",
+          "When publishing, the platform sends the video file and its description to TikTok through the Content Posting API. The platform does not receive TikTok direct messages or follower lists, and does not sell any data obtained from TikTok.",
         ],
       },
       {

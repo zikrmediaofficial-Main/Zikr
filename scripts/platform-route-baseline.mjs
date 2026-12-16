@@ -11,14 +11,20 @@
 // The taxonomy moves consolidate two page entries; the founder pages remain.
 
 // Six admin video pages became panels on /admin/video/studio, so the page count drops by six,
-// and /access-unavailable's English mirror adds one back. public/manus-routes.json is
+// and /access-unavailable's English mirror adds one back.
+// The two added are /admin/video/control-centre, the publish control centre, and /admin/video/requests/[id]: one video's record page, reached from a row rather than from
+// the sidebar, so it is a page for the inventory even though it is not a navigation destination.
+// public/manus-routes.json is
 // generated: run scripts/generate-manus-routes.mjs whenever a page is added, moved or retired,
 // then move this number with it. The two are compared against a discovery that counts for
 // itself, so a hand-added route shows up as a red gate, not a warning.
 // The two added are /library/shelf/[shelf] and its English mirror: the shelf page a chip
 // or an article opens into.
 // The newest two are /onboarding and its English mirror, the four-step screen after sign-up.
-export const EXPECTED_PLATFORM_PAGES = 244;
+// The newest two are the video control centre's slot pages and their English mirror.
+// The newest two are the English request and recovery pages, so the sign-in surface exists in
+// both trees rather than only in Arabic.
+export const EXPECTED_PLATFORM_PAGES = 248;
 // 95 Next.js route handlers. The three newest are the TikTok trio: the webhook
 // receiver the console requires, the connect entry point and the OAuth callback.
 // The last four are the video default rows the studio edits:
@@ -26,13 +32,18 @@ export const EXPECTED_PLATFORM_PAGES = 244;
 // automation-defaults, each GET and POST, all guarded by video.manage.
 // The newest is /api/admin/secrets/export, the plaintext export of the admin secret store,
 // which requires settings.manage and re-authentication before it answers.
+// The three added on 2026-12-14 are the control centre's writes: /api/admin/video/switches (flip the
+// automation or auto-publish switch), /api/admin/video/slots (edit a publish slot) and
+// /api/admin/video/requests/[id]/master (replace a request's file and withdraw its review). All three
+// require video.manage with step-up and a written reason.
 // The two added on 2026-12-14 are /api/auth/signout and /api/wird/progress: both were Server
 // Actions, and a Server Action on a prerendered page is a POST the asset layer answers 405,
 // so signing out and saving wird progress were dead on every asset-served route.
 // The newest is /api/quran/reading-progress, the GET/POST/DELETE the Quran catalogue and mushaf
 // bookmark now call instead of a Server Action: a page carrying an action cannot be published as
 // a static file, and /mushaf and /quran were the only content pages the deploy refused for it.
-export const EXPECTED_PLATFORM_APIS = 102;
+// The newest three are the video publish-slot APIs the control centre dispatches through.
+export const EXPECTED_PLATFORM_APIS = 105;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

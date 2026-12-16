@@ -51,10 +51,12 @@ export function buildStaleVideoRequestRecoveryFilter(
   if (!normalizedId || !normalizedUpdatedAt || updatedTimestamp === null || staleTimestamp === null) return null;
   if (updatedTimestamp >= staleTimestamp) return null;
 
+  // No video_url condition. Requiring an empty row made the one stuck shape that actually happens - a
+  // processing row left holding an older master - the one shape nothing recovered. The row version and the
+  // status already pin it, and a row only gets here when its lease is older than the stale window.
   return [
     `id=eq.${encodeURIComponent(normalizedId)}`,
     "status=eq.processing",
-    "video_url=is.null",
     `updated_at=eq.${encodeURIComponent(normalizedUpdatedAt)}`,
   ].join("&");
 }
@@ -121,6 +123,48 @@ export function resolveClaimedLeaseVideoUrl(value: string | null | undefined): s
   const normalized = typeof value === "string" ? value.trim() : "";
   if (!normalized) return null;
   return isGeneratedCloudinaryVideoUrl(normalized) ? normalized : null;
+}
+
+/**
+ * Does this write replace the master without saying anything about the file it replaces it with?
+ *
+ * The completion path rebuilds the review for the file it is writing, so its patches carry content and this
+ * answers no. The duplicate-cancel write used to move video_url to the duplicate render and send no content
+ * at all, leaving the row naming one file and holding a review of another.
+ */
+export function masterWriteNeedsContent(input: {
+  nextVideoUrl: string | null | undefined;
+  currentVideoUrl: string | null | undefined;
+  patchHasContent: boolean;
+}): boolean {
+  const next = typeof input.nextVideoUrl === "string" ? input.nextVideoUrl.trim() : "";
+  const current = typeof input.currentVideoUrl === "string" ? input.currentVideoUrl.trim() : "";
+  // Writing null clears the master; there is nothing for a review to describe.
+  if (!next) return false;
+  if (input.patchHasContent) return false;
+  return next !== current;
+}
+
+/**
+ * The guard itself, so the refusal can be exercised without a database: a write that replaces the master and
+ * does not carry the content built for it throws, and the message names both URLs.
+ */
+export function assertMasterWriteCarriesContent(input: {
+  requestId: string;
+  nextVideoUrl: string | null | undefined;
+  currentVideoUrl: string | null | undefined;
+  patchHasContent: boolean;
+}): void {
+  if (!masterWriteNeedsContent(input)) return;
+  const next = String(input.nextVideoUrl);
+  const current = typeof input.currentVideoUrl === "string" && input.currentVideoUrl.trim()
+    ? input.currentVideoUrl.trim()
+    : "nothing";
+  throw new Error(
+    `Refusing to write a new master for ${input.requestId} without the content built for it: ` +
+      `video_url would become ${next} while the stored review still describes ${current}. ` +
+      `Send the content in the same patch.`,
+  );
 }
 
 export function buildVideoSocialQueueRecoveryClaimFilter(

@@ -41,6 +41,19 @@ Rules the user set as a hard gate, not a guideline. Every box needs a number or 
 - [ ] Schools named. No disputed ruling decided here.
 - [ ] Every hadith carries its degree and its grader, taken from the source, not written by hand.
 
+## Operating rules
+
+Seven questions from `docs/OPERATING_RULES.md`, the ones a machine cannot answer. Short on purpose:
+if one of these starts being skipped, cut it rather than reword it.
+
+- [ ] **One lane.** Which lane owns this, and does another lane already have the same work? <!-- rule 2 -->
+- [ ] **Seen it fail.** Did you watch this guard fail on the case that motivated it? <!-- rule 5 -->
+- [ ] **Asks the provider.** Does any check here read our own record instead of asking the provider? <!-- rule 6 -->
+- [ ] **Behaviour, not status.** What did you look at to know it works, rather than what did it report? <!-- rule 7 -->
+- [ ] **Attribution verbatim.** Is every credit or attribution string copied from the rights holder, not paraphrased? <!-- rule 9 -->
+- [ ] **His word.** Does this deploy, and has he given it? <!-- rule 10 -->
+- [ ] **Consumption measured.** If this changes what we spend, both numbers are in the resource checklist above. <!-- rule 11 -->
+
 ## Evidence
 
 <!-- The run link for the gate that ran, and the number it printed. Not "tests pass". -->

@@ -1,0 +1,57 @@
+name: repo-health
+
+# Rules 1, 3 and 4 in docs/OPERATING_RULES.md, on a schedule.
+#
+# On 2026-12-15 main was red for most of a day and nobody noticed, because a red run
+# is a log until someone reads it. This job reads the same check runs a person would,
+# and turns the answer into one issue that stays open while the condition persists.
+#
+# It reports rules 1 and 4 and never fails for them: a queue of stale pull requests is
+# a habit that slipped, and a red run for a report is how the one alarm that matters
+# stops being read. Rule 3 does fail the run, because a red main is the alarm.
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  # Reading check runs on a commit needs no extra scope; the token below is the
+  # workflow's own, so the report needs no stored secret.
+
+concurrency:
+  group: zikr-repo-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.15.0
+          run_install: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Report
+        # The token is scoped to the one step that reads it: a job-level GH_TOKEN is visible
+        # to every step in the job, including the third-party setup actions above.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: pnpm exec tsx scripts/jobs/repo-health-report.ts

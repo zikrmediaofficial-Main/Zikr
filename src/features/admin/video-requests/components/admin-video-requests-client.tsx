@@ -969,6 +969,11 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
                     <span>{formatAdminDateTime(request.created_at, { locale: "ar-EG-u-nu-latn" })}</span>
                     {request.stale_processing && <span className="text-amber-300">متوقف: تجاوز مهلة العامل</span>}
                     {request.video_url && <a href={request.video_url} target="_blank" rel="noopener noreferrer" className="text-brand-gold hover:underline">فتح الفيديو</a>}
+                    {/* The record page takes the video's id or the request's: this list only holds the second,
+                        and a page nobody can reach from here is a page nobody reads. */}
+                    <Link href={`/admin/video/requests/${request.id}`} className="text-brand-gold hover:underline">
+                      سجل الفيديو
+                    </Link>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">

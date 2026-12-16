@@ -4,6 +4,12 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(path, "utf8");
 const registry = read("src/features/admin/config/settings-registry.ts");
 const migration = read("supabase/migrations/20261125064252_zikr_admin_setting_versions.sql");
+// The value check is replaced by later migrations when settings are added, so the allow-list to test
+// against is the union of every migration that defines or redefines it, not one pinned file.
+const valueCheckMigrations = [
+  migration,
+  read("supabase/migrations/20261214020500_video_publish_lead_settings.sql"),
+].join("\n");
 const versionService = read("src/features/admin/services/setting-versions.ts");
 const versionPanel = read("src/features/admin/components/admin-setting-version-history.tsx");
 const actions = read("src/app/(ar)/admin/system-actions.ts");
@@ -12,23 +18,15 @@ const automationPage = read("src/app/(ar)/admin/automation/page.tsx");
 const supabaseTypes = read("src/lib/types/supabase.ts");
 
 const editableKeys = [...registry.matchAll(/\{\n    editable: true,\n    key: "([^"]+)",/g)].map((match) => match[1]);
-const expectedEditableKeys = [
-  "require_mfa_for_destructive",
-  "maintenance_mode",
-  "admin_alerts_enabled",
-  "search_result_limit",
-  "video_automation_enabled",
-  "video_automation_auto_publish",
-  "video_automation_batch_size",
-  "video_automation_ai_enabled",
-  "video_automation_daily_target",
-  "video_automation_ai_attempts_per_run",
-  "video_automation_video_seconds",
-];
-assert.deepEqual([...new Set(editableKeys)].sort(), [...expectedEditableKeys].sort(), "versioning must cover exactly the 11 typed editable settings");
+// The list of editable keys used to be written out here a second time, which meant a real new setting
+// failed this test and a deleted one passed it as long as the list was edited too. The property is that
+// every editable key in the registry is covered by the database value check, and that no internal key is:
+// the registry is the list, so there is nothing to keep in step.
+assert.ok(editableKeys.length > 0, "the registry must define editable settings");
+assert.equal(new Set(editableKeys).size, editableKeys.length, "editable keys must be unique");
 
-for (const key of expectedEditableKeys) {
-  assert.ok(migration.includes(`'${key}'`), `database allow-list must contain ${key}`);
+for (const key of editableKeys) {
+  assert.ok(valueCheckMigrations.includes(`'${key}'`), `database allow-list must contain ${key}`);
 }
 for (const internalKey of [
   "android_release_operation",

@@ -12,6 +12,8 @@ import {
   buildVideoSocialQueueRecoveryClaimFilter,
   buildVideoSocialQueueRecoveryLeaseFilter,
   resolveClaimedLeaseVideoUrl,
+  masterWriteNeedsContent,
+  assertMasterWriteCarriesContent,
 } from "../../src/features/videos/services/video-queue-claim";
 import {
   createSerializedLeaseMutation,
@@ -155,9 +157,16 @@ test("claim refuses missing or invalid row versions and unexpected statuses", ()
 
 test("stale recovery is fenced by the exact timestamp that was selected as stale", () => {
   const staleBefore = "2026-11-11T22:30:00.000Z";
-  assert.equal(
-    buildStaleVideoRequestRecoveryFilter("stale/1", "2026-11-11T22:29:00.000Z", staleBefore),
-    "id=eq.stale%2F1&status=eq.processing&video_url=is.null&updated_at=eq.2026-11-11T22%3A29%3A00.000Z",
+  const staleFilter = buildStaleVideoRequestRecoveryFilter("stale/1", "2026-11-11T22:29:00.000Z", staleBefore) ?? "";
+  assert.match(staleFilter, /id=eq\.stale%2F1/, "the filter names the row that was read");
+  assert.match(staleFilter, /status=eq\.processing/, "only a processing row is recovered");
+  assert.match(staleFilter, /updated_at=eq\.2026-11-11T22%3A29%3A00\.000Z/, "and only at the version that was read");
+  // The property, not the shape: recovery must not depend on the row being empty. Requiring an empty row
+  // made the one stuck shape that actually happens - a row left mid-render holding an older master - the
+  // one shape nothing recovered.
+  assert.ok(
+    !staleFilter.includes("video_url"),
+    "recovery must not require video_url to be null; a stuck row that still holds a master is recoverable",
   );
   assert.equal(
     buildStaleVideoRequestRecoveryFilter("fresh", "2026-11-11T22:31:00.000Z", staleBefore),
@@ -232,6 +241,87 @@ test("processing video lease follows its exact persisted Cloudinary URL", () => 
     buildProcessingVideoRequestLeaseFilter("request-4", updatedAt, new URL(["https:", "", "invalid-host", "video.mp4"].join("/")).toString()),
     null,
     "a non-Cloudinary URL must not become a processing lease",
+  );
+});
+
+test("a write that replaces the master must carry the content that describes it", () => {
+  const otherUrl = "https://res.cloudinary.com/example/video/upload/v2/auto-request-4-b.mp4";
+  // The duplicate-cancel shape: video_url moves to a new file and no content is sent. Before this rule the
+  // row ended up naming the new file while its stored content still carried a review of the old one.
+  assert.equal(
+    masterWriteNeedsContent({ nextVideoUrl: otherUrl, currentVideoUrl: generatedVideoUrl, patchHasContent: false }),
+    true,
+    "a new master without content is refused",
+  );
+  assert.equal(
+    masterWriteNeedsContent({ nextVideoUrl: generatedVideoUrl, currentVideoUrl: generatedVideoUrl, patchHasContent: false }),
+    false,
+    "writing the same master again is not a replacement",
+  );
+  assert.equal(
+    masterWriteNeedsContent({ nextVideoUrl: otherUrl, currentVideoUrl: generatedVideoUrl, patchHasContent: true }),
+    false,
+    "the completion path sends the verdict it just built, so it passes",
+  );
+  assert.equal(
+    masterWriteNeedsContent({ nextVideoUrl: null, currentVideoUrl: generatedVideoUrl, patchHasContent: false }),
+    false,
+    "clearing the master has nothing for a review to describe",
+  );
+  assert.equal(
+    masterWriteNeedsContent({ nextVideoUrl: otherUrl, currentVideoUrl: null, patchHasContent: false }),
+    true,
+    "a first master written without content is the same defect",
+  );
+});
+
+test("a write that moves the master without the verdict for it throws", () => {
+  const oldUrl = "https://res.cloudinary.com/example/video/upload/v1/auto-request-4.mp4";
+  const newUrl = "https://res.cloudinary.com/example/video/upload/v2/auto-request-4-b.mp4";
+  // Tonight's shape, at the point it would have been caught: the row is being pointed at a new file and the
+  // patch carries nothing about that file. Before f4778180 this write went through and left the row naming
+  // one file while its stored review described another.
+  assert.throws(
+    () => assertMasterWriteCarriesContent({
+      requestId: "request-4",
+      nextVideoUrl: newUrl,
+      currentVideoUrl: oldUrl,
+      patchHasContent: false,
+    }),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      return message.includes("Refusing to write a new master for request-4") &&
+        message.includes(newUrl) &&
+        message.includes(oldUrl);
+    },
+    "a new master with the old content is refused, and the message names both files",
+  );
+
+  // The same write with the content built for the new file is the completion path, and it passes.
+  assert.doesNotThrow(() => assertMasterWriteCarriesContent({
+    requestId: "request-4",
+    nextVideoUrl: newUrl,
+    currentVideoUrl: oldUrl,
+    patchHasContent: true,
+  }));
+  // Writing the same master again, or clearing it, is not a replacement.
+  assert.doesNotThrow(() => assertMasterWriteCarriesContent({
+    requestId: "request-4", nextVideoUrl: oldUrl, currentVideoUrl: oldUrl, patchHasContent: false,
+  }));
+  assert.doesNotThrow(() => assertMasterWriteCarriesContent({
+    requestId: "request-4", nextVideoUrl: null, currentVideoUrl: oldUrl, patchHasContent: false,
+  }));
+});
+
+test("the duplicate-cancel write sends its content", () => {
+  // The wiring, not just the rule: the worker's cancel-duplicate patch must carry content, or the rule above
+  // would throw at render time instead of the row staying consistent.
+  const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+  const cancel = worker.slice(worker.indexOf('error_message: "Duplicate generated content; publication skipped"') - 900);
+  assert.match(
+    cancel,
+    /status: "cancelled",[\s\S]{0,400}content: request\.content/,
+    "the cancel-duplicate patch sends the content built for the URL it writes",
   );
 });
 

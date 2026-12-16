@@ -11,12 +11,23 @@
  * On a stall it alerts on the same webhook and email the queue alerts already
  * use, asks for one publisher run as a self-heal, and exits non-zero so the
  * failed run is visible in Actions too. It never publishes anything itself.
+ *
+ * It also alerts on the first publish attempt whose platform rejected the stored
+ * credential: invalid_grant, an expired page token, a 401. Those are the
+ * failures that do not heal on their own. The publisher retries, gets the same
+ * answer, and every run reports success while nothing publishes, which is how a
+ * dead YouTube token went unnoticed for hours on 2026-12-16. A transient error
+ * (a timeout, a 502, a rate limit) deliberately does not alert: it usually
+ * clears on the next attempt, and an alarm that fires on it is an alarm people
+ * turn off. Everything that is not auth-class stays under the stall rule below.
  */
 import { pathToFileURL } from "node:url";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
+import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/services/platform-availability";
 
 type QueueRow = { id: string; title: string | null; scheduled_at: string };
 type PublishedRow = { published_at: string | null };
+type FailedRow = { id: string; title?: string | null; status?: string | null; updated_at?: string | null; metadata?: unknown };
 
 export type StallInput = {
   queued: Array<{ id: string; scheduled_at: string; title?: string | null }>;
@@ -39,6 +50,74 @@ export function evaluateStall(input: StallInput) {
   const silenceMs = input.lastPublishedAt ? input.now - input.lastPublishedAt : Number.POSITIVE_INFINITY;
   const silentQueue = input.queued.length > 0 && silenceMs > input.silenceHours * 3_600_000;
   return { lateRows, silenceMs, stalled: lateRows.length > 0 || silentQueue };
+}
+
+export type AuthFailure = { rowId: string; platform: string; error: string };
+
+/**
+ * The rows whose failure is the credential, not the content.
+ *
+ * `platformResults` carries the error the provider actually returned, and
+ * `isAuthBlocked` decides whether it is the credential. Rows written before that
+ * field carried the message name the blocked platform in `authBlockedPlatforms`
+ * instead, so that is the fallback; the same platform is never counted twice.
+ * Everything else in a failed row - a timeout, a 5xx, a rate limit - is left out
+ * on purpose and stays with the stall rule.
+ */
+export function findAuthClassFailures(rows: FailedRow[]): AuthFailure[] {
+  const failures: AuthFailure[] = [];
+  const seen = new Set<string>();
+  const record = (rowId: string, platform: string, error: string) => {
+    const key = rowId + "\u0000" + platform;
+    if (seen.has(key)) return;
+    seen.add(key);
+    failures.push({ rowId, platform, error });
+  };
+  for (const row of rows) {
+    const metadata = row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+      ? (row.metadata as Record<string, unknown>)
+      : {};
+    const results = metadata.platformResults && typeof metadata.platformResults === "object" && !Array.isArray(metadata.platformResults)
+      ? (metadata.platformResults as Record<string, unknown>)
+      : {};
+    for (const [platform, value] of Object.entries(results)) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const result = value as { ok?: unknown; error?: unknown };
+      if (result.ok === true) continue;
+      const error = typeof result.error === "string" ? result.error : "";
+      if (isAuthBlocked(platform as SocialPlatform, error)) record(row.id, platform, error);
+    }
+    const blocked = Array.isArray(metadata.authBlockedPlatforms) ? metadata.authBlockedPlatforms : [];
+    for (const platform of blocked) {
+      if (typeof platform === "string") record(row.id, platform, "marked auth-blocked by the publisher");
+    }
+  }
+  return failures;
+}
+
+const REAUTH_HINTS: Record<string, string> = {
+  youtube: "https://zikrmediaofficial.dpdns.org/api/admin/social/youtube/connect",
+  facebook: "the admin panel's Facebook page reconnect",
+  facebook_reels: "the admin panel's Facebook page reconnect",
+};
+
+export function reauthHint(platform: string) {
+  return REAUTH_HINTS[platform] ?? "the admin panel's " + platform + " reconnect";
+}
+
+/** One line per platform, because the same credential fails on every row it touched. */
+export function describeAuthFailures(failures: AuthFailure[]): string | null {
+  if (failures.length === 0) return null;
+  const errorsByPlatform = new Map<string, string[]>();
+  for (const failure of failures) {
+    const errors = errorsByPlatform.get(failure.platform) ?? [];
+    if (failure.error && !errors.includes(failure.error)) errors.push(failure.error);
+    errorsByPlatform.set(failure.platform, errors);
+  }
+  const parts = [...errorsByPlatform].map(([platform, errors]) =>
+    platform + " rejected the stored credential" + (errors.length ? " (" + errors.slice(0, 2).join(" / ") + ")" : ""),
+  );
+  return parts.join(", ") + " - a retry does not fix this, the connector has to be reconnected";
 }
 
 function configured(value: string | undefined) {
@@ -180,9 +259,14 @@ async function requestPublisherRun() {
   }
 }
 
+function reconnectTargets(failures: AuthFailure[]) {
+  return [...new Set(failures.map((failure) => reauthHint(failure.platform)))];
+}
+
 async function main() {
   const graceMinutes = nonNegative("STALL_GRACE_MINUTES", 90);
   const silenceHours = positive("STALL_SILENCE_HOURS", 14);
+  const authLookbackHours = positive("STALL_AUTH_LOOKBACK_HOURS", 6);
   const now = Date.now();
 
   const queued = await supabaseServerAdminRequest<QueueRow[]>(
@@ -191,6 +275,22 @@ async function main() {
   const recent = await supabaseServerAdminRequest<PublishedRow[]>(
     "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
   );
+  // A rejected credential shows up on the failed attempt, minutes after the attempt, instead of
+  // after STALL_GRACE_MINUTES. The read is caught: a failure here is no reason to hold the stall
+  // rule back, so the run continues with the stall evidence alone and says the auth read failed.
+  const authSince = new Date(now - authLookbackHours * 3_600_000).toISOString();
+  let failedRows: FailedRow[] = [];
+  try {
+    failedRows = await supabaseServerAdminRequest<FailedRow[]>(
+      "/rest/v1/social_publish_queue?status=in.(failed,partial)&updated_at=gte." + encodeURIComponent(authSince)
+      + "&select=id,title,status,updated_at,metadata&order=updated_at.desc&limit=20",
+    );
+  } catch (error) {
+    console.log("[publish-stall-guard] auth check skipped: the failed-row read did not complete ("
+      + (error instanceof Error ? error.message : String(error)) + ")");
+  }
+  const authFailures = findAuthClassFailures(failedRows);
+
   const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
   const { lateRows, silenceMs, stalled } = evaluateStall({ queued, now, graceMinutes, silenceHours, lastPublishedAt });
   const hoursSincePublish = Number.isFinite(silenceMs) ? Math.round((silenceMs / 3_600_000) * 10) / 10 : null;
@@ -208,43 +308,57 @@ async function main() {
     checkedAt: new Date(now).toISOString(),
     graceMinutes,
     silenceHours,
+    authLookbackHours,
     queuedRows: queued.length,
     lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at })),
     lastPublishedAt: lastPublishedAt ? new Date(lastPublishedAt).toISOString() : null,
     hoursSincePublish,
     channels,
     stalled,
+    authFailures,
   };
   console.log("[publish-stall-guard] " + JSON.stringify(report));
-  if (!stalled) {
+
+  const stalledReason = lateRows.length > 0
+    ? lateRows.length + " queue row(s) overdue by more than " + graceMinutes + " minutes"
+    : stalled
+      ? "no publish in " + (hoursSincePublish ?? "an unknown number of") + " hours"
+      : null;
+  const authReason = describeAuthFailures(authFailures);
+  const reason = [stalledReason, authReason].filter((part): part is string => Boolean(part)).join("; ");
+
+  if (!reason) {
     const closed = await closeStallIssues(
-      "No stall at " + report.checkedAt + ": " + queued.length + " row(s) queued, none overdue, last publish "
-      + (report.lastPublishedAt ?? "never recorded") + ". Closing.",
+      "No stall at " + report.checkedAt + ": " + queued.length + " row(s) queued, none overdue, no rejected credential in the last "
+      + authLookbackHours + " hours, last publish " + (report.lastPublishedAt ?? "never recorded") + ". Closing.",
     );
     console.log("[publish-stall-guard] " + closed);
     return;
   }
 
-  const reason = lateRows.length > 0
-    ? lateRows.length + " queue row(s) overdue by more than " + graceMinutes + " minutes"
-    : "no publish in " + (hoursSincePublish ?? "an unknown number of") + " hours";
   const lines = [
-    "ZIKR publishing has stalled: " + reason + ".",
+    (stalledReason ? "ZIKR publishing has stalled: " : "ZIKR publishing needs attention: ") + reason + ".",
     "",
     "Last publish: " + (report.lastPublishedAt ?? "never recorded"),
     "Queued rows: " + queued.length + (lateRows.length ? " (" + lateRows.length + " overdue)" : ""),
     ...lateRows.map((row) => "  - " + row.scheduled_at + "  " + (row.title ?? row.id)),
+    ...authFailures.map((failure) => "  - " + failure.platform + " rejected the credential: " + failure.error),
+    ...(authFailures.length ? ["Reconnect: " + reconnectTargets(authFailures).join(" | ")] : []),
     "",
-    "A publisher run has been requested. If the queue is still stalled at the next hourly check, publishing is down and needs a look.",
+    stalledReason
+      ? "A publisher run has been requested. If the queue is still stalled at the next hourly check, publishing is down and needs a look."
+      : "No publisher run was requested: a rejected credential is not fixed by a retry. Reconnect it and the next attempt will say whether it took.",
   ];
   const dryRun = (process.env.STALL_ALERT_DRY_RUN ?? "").trim().toLowerCase() === "true";
   // Proves the alarm without touching production: the issue opens, nothing is sent and no
   // publisher run is requested. The next green guard run closes the issue by itself, so the
   // test leaves nothing behind.
   const issueOnly = (process.env.STALL_ALERT_ISSUE_ONLY ?? "").trim().toLowerCase() === "true";
-  const issueTitle = STALL_TITLE_PREFIX + " (" + (lateRows[0]?.id ?? "no overdue row") + ")";
+  const titleDetail = lateRows[0]?.id
+    ?? (authFailures[0] ? authFailures[0].platform + " credential" : "no overdue row");
+  const issueTitle = STALL_TITLE_PREFIX + " (" + titleDetail + ")";
   const issueBody = [
-    "The publish stall guard found publishing stopped at " + report.checkedAt + ".",
+    "The publish stall guard found publishing unhealthy at " + report.checkedAt + ".",
     "",
     "```json",
     JSON.stringify(report, null, 2),
@@ -254,10 +368,15 @@ async function main() {
     "- Last publish: " + (report.lastPublishedAt ?? "never recorded"),
     "- Queued rows: " + queued.length,
     ...lateRows.map((row) => "- Overdue row `" + row.id + "` was due at " + row.scheduled_at + (row.title ? " (" + row.title + ")" : "")),
+    ...authFailures.map((failure) => "- Row `" + failure.rowId + "`: " + failure.platform + " rejected the credential (" + failure.error + ")"),
+    ...(authFailures.length ? ["", "Reconnect: " + reconnectTargets(authFailures).join(" | ")] : []),
     "",
-    "One publisher run has been requested. This issue closes itself on the next green guard run.",
+    stalledReason
+      ? "One publisher run has been requested. This issue closes itself on the next green guard run."
+      : "A rejected credential is not fixed by a retry, so no publisher run was requested. This issue closes itself once no attempt has failed on the credential inside the lookback window.",
   ].join("\n");
 
+  const subject = "[ZIKR] Publishing " + (stalledReason ? "stalled: " : "needs attention: ") + reason;
   const [webhookResult, emailResult, dispatchResult] = dryRun || issueOnly
     ? [
         "webhook: " + (issueOnly ? "issue-only run, not sent" : configured(process.env.ADMIN_QUEUE_ALERT_WEBHOOK_URL) ?? configured(process.env.ADMIN_ALERT_WEBHOOK_URL) ? "configured (dry run, not sent)" : "not configured"),
@@ -266,14 +385,16 @@ async function main() {
       ]
     : await Promise.all([
         sendWebhook({ event: "publish_stall", reason, ...report }),
-        sendEmail("[ZIKR] Publishing stalled: " + reason, lines.join("\n")),
-        requestPublisherRun(),
+        sendEmail(subject, lines.join("\n")),
+        stalledReason
+          ? requestPublisherRun()
+          : Promise.resolve("self-heal: not requested, a rejected credential is not fixed by a retry"),
       ]);
   const issueResult = dryRun && !issueOnly
     ? "issue: dry run, not opened"
     : await openOrUpdateStallIssue(issueTitle, issueBody);
   console.log("[publish-stall-guard] " + [webhookResult, emailResult, dispatchResult, issueResult].join(" | "));
-  console.error("[publish-stall-guard] STALL: " + reason + ".");
+  console.error("[publish-stall-guard] " + (stalledReason ? "STALL: " : "CREDENTIAL: ") + reason + ".");
   process.exitCode = 1;
 }
 

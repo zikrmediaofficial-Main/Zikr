@@ -95,6 +95,19 @@ const staticContractFiles = new Set([
   'scripts/verify-platform-routes.mjs',
 ]);
 
+/**
+ * A stale token matches when it stands on its own, not when it is the front of a longer identifier.
+ */
+function staleTokenPattern(token) {
+  if (!staleTokenPatterns.has(token)) {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    staleTokenPatterns.set(token, new RegExp(`(^|[^A-Za-z0-9_])${escaped}([^A-Za-z0-9_]|$)`));
+  }
+  return staleTokenPatterns.get(token);
+}
+
+const staleTokenPatterns = new Map();
+
 function scanFile(relativePath) {
   if (relativePath === 'scripts/verify-hygiene.mjs' || staticContractFiles.has(relativePath)) return;
   const full = path.join(root, relativePath);
@@ -102,7 +115,11 @@ function scanFile(relativePath) {
   let source = '';
   try { source = readFileSync(full, 'utf8'); } catch { return; }
   for (const token of staleRuntimeTokens) {
-    if (source.includes(token)) fail(`Stale runtime reference '${token}' found in ${relativePath}`);
+    // The tokens are identifiers and paths, not prefixes. A plain substring test made
+    // `VIDEO_PUBLISH_SCHEDULE` fire on `VIDEO_PUBLISH_SCHEDULER_ENABLED`, which is a different name that
+    // happens to start with it, and a guard that cries wolf on a name it does not mean gets switched off.
+    // So the search is bounded on identifier characters: the token has to stand alone.
+    if (staleTokenPattern(token).test(source)) fail(`Stale runtime reference '${token}' found in ${relativePath}`);
   }
   scanEnvironmentKeyDrift(relativePath, source);
 }
@@ -122,7 +139,7 @@ function walkRuntime(relativeDir) {
       let source = '';
       try { source = readFileSync(full, 'utf8'); } catch { continue; }
       for (const token of staleRuntimeTokens) {
-        if (source.includes(token)) fail(`Stale runtime reference '${token}' found in ${rel}`);
+        if (staleTokenPattern(token).test(source)) fail(`Stale runtime reference '${token}' found in ${rel}`);
       }
       scanEnvironmentKeyDrift(rel, source);
     }

@@ -6,6 +6,8 @@ import { getAllScholars, getScholarBySlug } from "@/features/scholars/services/s
 import { siteConfig } from "@/lib/site";
 import { ContentReferences, getContentReferences } from "@/components/content/content-references";
 import { getRequestLocale } from "@/lib/i18n/server";
+import { readFailureMark, skipPrerenderWhenReadFailed } from "@/lib/data/prerender-safety";
+
 
 type ScholarPageProps = {
   params: Promise<{ slug: string }>;
@@ -42,7 +44,7 @@ export async function generateMetadata({
   };
 }
 
-export async function generateStaticParams() {
+async function generateStaticParamsUnsafe() {
   const scholars = await getAllScholars();
   return scholars.map(scholar => ({ slug: scholar.slug }));
 }
@@ -135,4 +137,19 @@ export default async function ScholarDetailPage({ params }: ScholarPageProps) {
       </div>
     </DetailShell>
   );
+}
+
+/**
+ * Pages whose published read failed are not prerendered.
+ *
+ * The build renders ~1,750 pages and each one reads published content. When that read fails, the
+ * service falls back to repo data, and prerendering the page freezes that fallback into the static
+ * output where no page check can tell it apart from the published record. On 2026-12-13 that
+ * happened 384 times in one build. Returning no params instead makes the first request render the
+ * page at the Worker, which reaches the database.
+ */
+export async function generateStaticParams() {
+  const mark = readFailureMark();
+  const params = await generateStaticParamsUnsafe();
+  return skipPrerenderWhenReadFailed("/scholars/[slug]", mark, params);
 }

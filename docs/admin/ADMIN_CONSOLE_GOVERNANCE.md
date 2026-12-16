@@ -18,6 +18,7 @@
 - مكتبة المحتوى الموثق: `/admin/video/studio/curated` بصلاحية `video.manage`.
 - القوالب: `/admin/video/templates` بصلاحية `video.manage`.
 - ضبط الجودة: `/admin/video/qa` بصلاحية `video.manage`.
+- مركز التحكم بالنشر: `/admin/video/control-centre` بصلاحية `video.manage`. يعرض حال كل وقت نشر وسببها والمهلة المشتقة من حدودها، ويسمح بثلاثة تغييرات فقط: مفتاحا التشغيل والنشر التلقائي، واستبدال ملف فيديو، وتحرير وقت نشر. كل تغيير منها يتطلب سببًا مكتوبًا، وكلٌّ منها يُسجَّل في سجل التدقيق. استبدال الملف يسحب مراجعة الملف القديم ويحفظ الملفين والسبب، فلا يُنشر الصف حتى تُراجع النسخة الجديدة.
 
 حُذفت عائلات `/admin/video-factory/*` و`/admin/ai-video/*` والمسارات القديمة `/admin/videos` و`/admin/alerts` و`/admin/control` و`/admin/media` و`/admin/audio/site-audio` و`/admin/social/youtube-import`؛ لا تبقى لها صفحات تحويل أو روابط في manifest. مركز النشر الاجتماعي `/admin/social` ومصنع المنشورات المكتوبة `/admin/social/written-studio` مساران مستقلان ضمن مجموعة «النشر والتواصل الاجتماعي»، ومحميان بصلاحية `social.manage`. توليد المنشورات المكتوبة منفصل عن مصنع الفيديو ويستخدم طابور Facebook الخاص بالمحتوى المكتوب. مكتبة الوسائط والذاكرة `/admin/memory` هي المسار التشغيلي الوحيد بصلاحية `media.manage`.
 
@@ -70,6 +71,7 @@
 | `/admin/video/clips` | مكتبة المقاطع الجاهزة | `video.manage`؛ التسجيل والاعتماد والتقاعد تتطلب تحقق إضافي |
 | `/admin/video/templates` | استوديو القوالب | `video.manage` |
 | `/admin/video/qa` | ضبط الجودة | `video.manage` |
+| `/admin/video/control-centre` | مركز التحكم بالنشر | `video.manage` |
 | `/admin/video/performance` | أداء الهوك | `video.manage` |
 | `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.manage` |
 | `/admin/audio` | مركز الصوت | `audio.manage` |

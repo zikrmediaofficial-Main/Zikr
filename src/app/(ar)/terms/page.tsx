@@ -12,7 +12,7 @@ import type { Locale } from '@/lib/i18n';
 const copy = {
   ar: {
     heading: 'الشروط والأحكام',
-    updated: 'آخر تحديث: 15 أغسطس 2026',
+    updated: 'آخر تحديث: 16 ديسمبر 2026',
     intro:
       'توضح هذه الصفحة طريقة استخدام منصة ZIKR وحدود الميزات والمحتوى والخدمات الخارجية.',
     privacyLabel: 'سياسة الخصوصية',
@@ -41,7 +41,7 @@ const copy = {
       },
       {
         title: '6. الإعلانات والخدمات الخارجية',
-        body: 'قد تستخدم المنصة Google AdSense أو خدمات إعلانية أخرى بعد تفعيلها ومراجعة الموقع من قبل مزود الإعلان. قد تستخدم هذه الخدمات ملفات تعريف الارتباط أو تقنيات مشابهة وفق خيارات الموافقة والإعدادات المتاحة في بلدك. كما قد تتضمن بعض الصفحات روابط أو مشغلات من خدمات خارجية مثل YouTube وSupabase ومزودي الصوت، وتخضع تلك الخدمات لسياساتها الخاصة.',
+        body: 'قد تستخدم المنصة Google AdSense أو خدمات إعلانية أخرى بعد تفعيلها ومراجعة الموقع من قبل مزود الإعلان. قد تستخدم هذه الخدمات ملفات تعريف الارتباط أو تقنيات مشابهة وفق خيارات الموافقة والإعدادات المتاحة في بلدك. كما قد تتضمن بعض الصفحات روابط أو مشغلات من خدمات خارجية مثل YouTube وTikTok وSupabase ومزودي الصوت، وتخضع تلك الخدمات لسياساتها الخاصة.',
       },
       {
         title: '7. الخصوصية والأوفلاين والإشعارات',
@@ -63,7 +63,7 @@ const copy = {
   },
   en: {
     heading: 'Terms of use',
-    updated: 'Last updated: 15 August 2026',
+    updated: 'Last updated: 16 December 2026',
     intro:
       'This page sets out how ZIKR is used, and the limits on its features, content and outside services.',
     privacyLabel: 'the privacy policy',
@@ -92,7 +92,7 @@ const copy = {
       },
       {
         title: '6. Advertising and outside services',
-        body: 'The platform may use Google AdSense or other advertising services once they are enabled and the site has been reviewed by the ad provider. Those services may use cookies or similar technologies according to the consent choices and settings available in your country. Some pages may also include links or players from outside services such as YouTube, Supabase and audio providers, and those services are governed by their own policies.',
+        body: 'The platform may use Google AdSense or other advertising services once they are enabled and the site has been reviewed by the ad provider. Those services may use cookies or similar technologies according to the consent choices and settings available in your country. Some pages may also include links or players from outside services such as YouTube, TikTok, Supabase and audio providers, and those services are governed by their own policies.',
       },
       {
         title: '7. Privacy, offline use and notifications',

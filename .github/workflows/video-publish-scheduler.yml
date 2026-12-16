@@ -1,0 +1,78 @@
+name: ZIKR Publish Slot Scheduler
+
+# Start generation for each publish slot at (slot time minus the derived lead).
+#
+# Why this exists. The video worker ran on four fixed UTC crons (03/09/15/21), which is not related to
+# when anything is due to publish: rows waited twenty hours on average between being created and being
+# rendered, and the wait was the cron, not the work (render plus QA is 40s average, 78s at p90).
+#
+# The tick below is a clock, not a schedule. It decides which slots have come due and dispatches the
+# worker for those, carrying the slot id. The arithmetic lives in
+# src/features/videos/services/publish-lead.ts and publish-slot-schedule.ts, with tests, so the screen
+# and the scheduler cannot disagree about it.
+#
+# Disabled until enabled on purpose: the job only runs when the repository variable
+# VIDEO_PUBLISH_SCHEDULER_ENABLED is "true". The four worker crons are still in place, so enabling this
+# before they are retired would generate twice. Retiring them is a separate, deliberate change.
+#
+# What turning it on would actually do, measured on 2026-12-14 so nobody has to rediscover it:
+#   - With the variable set and nothing else changed, nothing dispatches. The script runs in SHADOW mode
+#     unless SCHEDULER_MODE=live, and this workflow does not set it: it reads the settings and the slots,
+#     prints what it would dispatch, and writes no dispatch and no row. Shadow is the default on purpose,
+#     so the scheduler's coverage can be compared with the crons for free before it can cost a video.
+#   - In live mode it dispatches only for slots whose generation-start window is open right now (slot
+#     enabled, weekday matches, now between slot minus lead and the slot). It never generates "everything
+#     unscheduled", and it dispatches one run per slot per date, keyed slotId@date, writing a dispatch row
+#     so a later tick cannot repeat it.
+#   - That per-slot key is not a global guard. It stops one slot getting two promo videos; it does not
+#     stop the four crons (03:17, 09:17, 15:17, 21:17 UTC) filling the queue for everything else. Live
+#     mode with the crons in place means more generation work, so the crons must be retired in the same
+#     change that sets SCHEDULER_MODE=live.
+on:
+  schedule:
+    # GitHub drops scheduled events under load (2026-12-04: no tick between 05:46 and 06:10 UTC), so the
+    # tick is ten minutes rather than five: a dropped tick is caught by the next one, and a slot that has
+    # come due is still dispatched because a late start is allowed while the publish moment has not passed.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Decide and print, do not dispatch."
+        required: false
+        default: "false"
+        type: boolean
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: video-publish-scheduler
+  cancel-in-progress: false
+
+jobs:
+  schedule:
+    # The switch that keeps this inert until the worker stamps publish_slot_id and the crons are retired.
+    if: ${{ vars.VIDEO_PUBLISH_SCHEDULER_ENABLED == 'true' || inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Decide and dispatch
+        # tsx through npx, pinned to the version the repo already uses, instead of a pnpm install: the
+        # scheduler imports the same decision module the screen uses, and that module imports its sibling
+        # without a file extension, which plain node cannot resolve. A full install on a ten-minute tick
+        # would cost more than the run it starts.
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          GH_DISPATCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SCHEDULER_TICK_MINUTES: "10"
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+        run: npx --yes tsx@4.23.15 scripts/jobs/publish-slot-scheduler.ts

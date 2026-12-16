@@ -75,9 +75,16 @@ for (const excluded of EXCLUDED) {
       existsSync(join(appDir, "en", "auth", "login", "page.tsx")),
       "the English tree must carry the sign-in page at /en/auth/login",
     );
-    for (const other of readdirSync(join(appDir, "en", "auth"))) {
-      assert.equal(other, "login", `English auth mirrors only the sign-in page, found ${other}`);
-    }
+    // /auth is Arabic-only in the generated mirror set, and the pages an English reader can reach
+    // there are written by hand. The set is closed on purpose: the sign-in page, the password
+    // request page it links to, and the page the recovery link lands on. A fourth one has to be
+    // added here deliberately rather than appear as a mirror nobody chose.
+    const englishAuth = readdirSync(join(appDir, "en", "auth")).sort();
+    assert.deepEqual(
+      englishAuth,
+      ["forgot", "login", "reset"],
+      `English auth carries exactly the three pages a reader can reach, found ${englishAuth.join(", ")}`,
+    );
     continue;
   }
   assert.equal(

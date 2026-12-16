@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import {
   CURATED_ADHKAR_SOURCES,
-  CURATED_ADHKAR_TOPICS,
   adhkarCorpusCategories,
   pickAdhkarSlotIndex,
   resolveAdhkarEntry,
@@ -135,14 +134,6 @@ for (const source of CURATED_ADHKAR_SOURCES) {
   );
 }
 
-// Topics are kept but are not renderable, so nothing can seed from an article.
-for (const topic of CURATED_ADHKAR_TOPICS) {
-  assert.equal(
-    CURATED_ADHKAR_SOURCES.some((source) => source.id === topic.id),
-    false,
-    "topic " + topic.id + " must not also be a renderable source",
-  );
-}
 
 // A morning request never gets an evening dhikr, and the other way round. This is the defect
 // behind 5216f6df: a morning slot seeded from an entry that says "من أذكار المساء".

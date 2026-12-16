@@ -8,10 +8,12 @@ import { LessonAudio } from "@/features/lessons/components/lesson-audio";
 import { LessonQuiz } from "@/features/lessons/components/lesson-quiz";
 import { LessonRecorder } from "@/features/lessons/components/lesson-recorder";
 import { LessonDoneBadge } from "@/features/lessons/components/lesson-done-badge";
+import { readFailureMark, skipPrerenderWhenReadFailed } from "@/lib/data/prerender-safety";
+
 
 export const revalidate = 3600;
 
-export async function generateStaticParams() {
+async function generateStaticParamsUnsafe() {
   const { readLessonTracks, visibleLessons } = await import("@/lib/content/lessons");
   const tracks = await readLessonTracks();
   return tracks.flatMap((track) =>
@@ -127,4 +129,19 @@ export default async function LessonPage({
       ) : null}
     </DetailShell>
   );
+}
+
+/**
+ * Pages whose published read failed are not prerendered.
+ *
+ * The build renders ~1,750 pages and each one reads published content. When that read fails, the
+ * service falls back to repo data, and prerendering the page freezes that fallback into the static
+ * output where no page check can tell it apart from the published record. On 2026-12-13 that
+ * happened 384 times in one build. Returning no params instead makes the first request render the
+ * page at the Worker, which reaches the database.
+ */
+export async function generateStaticParams() {
+  const mark = readFailureMark();
+  const params = await generateStaticParamsUnsafe();
+  return skipPrerenderWhenReadFailed("/lessons/[track]/[slug]", mark, params);
 }

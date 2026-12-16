@@ -480,9 +480,13 @@ export function invalidateApprovalForReplacedMaster(input: {
   if (!content) return content;
   const previous = typeof input.previousVideoUrl === "string" ? input.previousVideoUrl.trim() : "";
   const next = typeof input.nextVideoUrl === "string" ? input.nextVideoUrl.trim() : "";
-  // Same file, or no previous master: nothing to invalidate. A first render has no older file that a review
-  // could describe, so there is nothing to lose.
-  if (!previous || !next || previous === next) return content;
+  // No previous master, or the same file: nothing to invalidate. A first render has no older file that a
+  // review could describe, so there is nothing to lose.
+  //
+  // `next` may be empty. An admin retry is exactly that case: the reviewed file is being withdrawn before a
+  // replacement exists, and the row must come out unreviewed rather than keep a verdict about a file that is
+  // about to be replaced.
+  if (!previous || previous === next) return content;
   if (!content.qualityReview && !content.approvalStatus) return content;
 
   const previousReview = record(content.qualityReview);
@@ -494,9 +498,77 @@ export function invalidateApprovalForReplacedMaster(input: {
     approvalStatus: "invalidated",
     approvalInvalidatedAt: input.invalidatedAt,
     approvalInvalidatedReason: "استُبدل ملف الفيديو بعد المراجعة، فالمراجعة السابقة تصف ملفًا آخر ولا تصلح للنشر.",
-    approvalInvalidatedMasterUrl: next,
+    // Null when the replacement does not exist yet, which is the admin-retry case: the record still names
+    // the file whose review was withdrawn.
+    approvalInvalidatedMasterUrl: next || null,
     approvalInvalidatedPreviousMasterUrl: previous || null,
     approvalInvalidatedPreviousReview: previousReview ?? null,
+  };
+}
+
+/**
+ * The patch an administrator's asset replacement writes.
+ *
+ * This is the second of the two admin paths that may withdraw a review: the admin is saying "this file is
+ * not the one that was reviewed", so the row must come out unreviewed until a render produces a verdict for
+ * whatever file it ends up with. The previous master and the previous review stay on the row as evidence,
+ * and the reason the admin gave is recorded beside them - a replacement nobody can explain later is
+ * indistinguishable from a mistake.
+ */
+/**
+ * What is written on a queue row when the publisher declines it for approval.
+ *
+ * The row is not touched today: the scan checks approval before it selects a video row, so a row waiting for
+ * approval is simply never picked, and nothing on it says why. It then looks exactly like a row that never
+ * ran - the same invisibility as a publish that is withdrawn without leaving a trace in the queue.
+ *
+ * The status stays as it is on purpose. The hold is a note, not a gate: the scan re-checks approval every
+ * tick, so the row comes back the moment the approval exists, with nothing to clear by hand.
+ */
+export function buildVideoApprovalHoldMetadata(input: {
+  metadata: unknown;
+  reason: string;
+  at: string;
+}): Record<string, unknown> | null {
+  const base = record(input.metadata) ?? {};
+  const reason = input.reason.trim();
+  if (!reason || !Number.isFinite(Date.parse(input.at))) return null;
+  return {
+    ...base,
+    approvalBlocked: true,
+    approvalBlockedAt: input.at,
+    approvalBlockedReason: reason,
+  };
+}
+
+export function buildMasterReplacementPatch(input: {
+  content: unknown;
+  previousVideoUrl: string | null | undefined;
+  nextVideoUrl: string;
+  reason: string;
+  replacedAt: string;
+}): { videoUrl: string; content: Record<string, unknown> } | null {
+  const next = input.nextVideoUrl.trim();
+  const reason = input.reason.trim();
+  const previous = typeof input.previousVideoUrl === "string" ? input.previousVideoUrl.trim() : "";
+  if (!next || !reason || !Number.isFinite(Date.parse(input.replacedAt))) return null;
+  // Replacing a file with itself is not a replacement, and the caller has to say which asset.
+  if (next === previous) return null;
+  const base = record(input.content) ?? {};
+  const invalidated = invalidateApprovalForReplacedMaster({
+    content: base,
+    previousVideoUrl: previous,
+    nextVideoUrl: next,
+    invalidatedAt: input.replacedAt,
+  }) ?? base;
+  return {
+    videoUrl: next,
+    content: {
+      ...invalidated,
+      approvalStatus: "invalidated",
+      approvalReplacedByAdminAt: input.replacedAt,
+      approvalReplacedByAdminReason: reason,
+    },
   };
 }
 

@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { delimiter, resolve } from "node:path";
 import { getServerEnv } from "@/lib/env";
+import { notePublishedReadFailure } from "@/lib/data/prerender-safety";
 
 // The production video renderer uses a pinned static FFmpeg binary bundled
 // during `prebuild`. Adding its vendor directory to PATH keeps the existing
@@ -258,6 +259,12 @@ async function restRequest<T>(
       clearTimeout(timeoutId);
     }
   }
+
+  // Every attempt failed. Record it before throwing: a build that prerenders a page whose read
+  // failed freezes fallback content into the static output, and on 2026-12-13 that happened 384
+  // times in one build. generateStaticParams takes a mark before its read and returns no params
+  // when this counter moved, so the page renders on demand instead.
+  notePublishedReadFailure(path);
 
   throw lastError instanceof Error
     ? lastError

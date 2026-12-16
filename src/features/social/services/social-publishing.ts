@@ -26,7 +26,7 @@ import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtub
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
-import { assertPublishRowsAgree, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
+import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { checkFilmRecitation } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
@@ -609,6 +609,68 @@ async function recoverStaleSocialPublishItems() {
     console.error("[social-publishing] Failed to recover stale items:", error);
     throw new Error("Failed to recover stale social publish items; refusing to continue with an incomplete queue state.");
   }
+}
+
+/**
+ * Leave a note on the video rows the publisher is skipping because they are not approved.
+ *
+ * The scan checks approval before it selects a video row, so an unapproved row is never claimed and nothing
+ * is ever written on it: it sits at status queued with no error message, indistinguishable from a row that
+ * was created and forgotten. This pass writes the reason on those rows - once, bounded, and without changing
+ * their status - so the queue history shows a slot was skipped for approval rather than never running.
+ *
+ * The row is not fenced out of the claim path: the scan re-checks approval every tick, so the moment the
+ * approval exists the row is picked up again with nothing to clear by hand.
+ */
+export async function markVideoApprovalHolds(limit = 5): Promise<{ held: number; checked: number }> {
+  const now = new Date().toISOString();
+  const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
+  const select = "id,content_type,content_id,title,body,image_url,video_url,target_platforms,status,scheduled_at,published_at,error_message,metadata,created_at,updated_at";
+  let rows: SocialPublishQueueItem[];
+  try {
+    rows = (await supabaseServerAdminRequest<SocialPublishQueueItem[]>(
+      "/rest/v1/social_publish_queue?status=in.(queued,partial,failed)" +
+        `&or=(scheduled_at.is.null,scheduled_at.lte.${encodeURIComponent(now)})` +
+        `&created_at=gte.${createdSince}&metadata->>approvalBlocked=is.null` +
+        `&select=${select}&order=scheduled_at.asc.nullsfirst&limit=` + String(Math.max(1, Math.min(25, limit * 5))),
+    )) ?? [];
+  } catch (error) {
+    console.error("[social-publishing] Approval-hold scan failed; queue processing continues:", error);
+    return { held: 0, checked: 0 };
+  }
+  const videoRows = (Array.isArray(rows) ? rows : [])
+    .filter((item) => isVideoContentType(item.content_type))
+    .slice(0, Math.max(1, limit));
+  const reason = "Video held: the file on this row has not been approved for publishing yet.";
+  let held = 0;
+  for (const item of videoRows) {
+    let approved = false;
+    try {
+      approved = await hasVideoApprovalForQueueItem(item);
+    } catch (error) {
+      console.error("[social-publishing] Approval-hold check failed for", item.id, error);
+      continue;
+    }
+    if (approved) continue;
+    const metadata = buildVideoApprovalHoldMetadata({ metadata: item.metadata ?? null, reason, at: now });
+    if (!metadata) continue;
+    const filter = buildVideoSocialQueueUpdateFilter(item.id, item.status, item.updated_at);
+    if (!filter) continue;
+    try {
+      const updated = await supabaseServerAdminRequest<Array<{ id: string }>>(
+        `/rest/v1/social_publish_queue?${filter}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+          body: JSON.stringify({ error_message: reason, metadata, updated_at: buildNextRowVersionUpdatedAt(item.updated_at) }),
+        },
+      );
+      if (Array.isArray(updated) && updated.length > 0) held += 1;
+    } catch (error) {
+      console.error("[social-publishing] Could not record the approval hold for", item.id, error);
+    }
+  }
+  return { held, checked: videoRows.length };
 }
 
 export async function claimPendingSocialPublishItems(

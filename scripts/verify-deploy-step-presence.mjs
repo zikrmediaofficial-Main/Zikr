@@ -9,10 +9,14 @@
 //   1. Only unconditional steps are enforced. A step with an `if:` is meant to be skipped on most
 //      runs (a rollback, a failure notice), so its absence proves nothing. It is still listed, so a
 //      rename is visible.
-//   2. Only steps that are already on the base branch are enforced. A step being added in this
-//      branch has never executed anywhere yet by definition, and failing it would make every PR
-//      that adds a deploy step unmergeable. It is reported as a warning instead: "this will not
-//      have run until it ships", which is the fact someone should know before merging.
+//   2. A step is enforced only once a sampled run's own commit contains it. Presence is read from
+//      the workflow at each sampled run's head commit, not from the base branch: the base branch
+//      moves ahead of the sample, so a step merged today is "on main" while every run in the
+//      sample predates it, and comparing against the base branch reds every PR until a deploy
+//      happens to succeed. That happened on 2026-12-16 and made this check unable to pass at all.
+//      A step that no sampled commit contains is reported as "not shipped yet", which is the fact
+//      someone should know before merging. A step that a sampled commit does contain and its run
+//      did not execute is the failure this check exists for.
 //   3. It fails OPEN. If the API cannot be read - no token, rate limit, network - it prints a loud
 //      warning and exits 0. A check that cannot verify must not block a deploy it never looked at;
 //      it must be visible in the run so someone notices it stopped verifying.
@@ -83,25 +87,90 @@ async function api(path) {
   return response.json();
 }
 
-async function executedStepNames() {
+// The workflow as it existed at one commit. A run can only have executed the steps its own commit
+// declared, so presence is asked of that commit rather than of the branch, which has moved on.
+async function stepsAtCommit(sha) {
+  try {
+    const file = await api(`/repos/${REPO}/contents/${WORKFLOW}?ref=${sha}`);
+    return stepsOf(Buffer.from(file.content, "base64").toString("utf8"));
+  } catch {
+    // fall through to git, which only helps when the checkout happens to have the commit
+  }
+  try {
+    return stepsOf(execFileSync("git", ["show", `${sha}:${WORKFLOW}`], { encoding: "utf8" }));
+  } catch (error) {
+    warn(`could not read ${WORKFLOW} at ${sha} (${error.message}), so that run cannot establish whether a step existed in its commit`);
+    return null;
+  }
+}
+
+async function sampledRuns() {
   const runs = await api(
     `/repos/${REPO}/actions/workflows/deploy-cloudflare.yml/runs?status=success&per_page=${SAMPLE}`,
   );
   const sample = (runs.workflow_runs ?? []).slice(0, SAMPLE);
   if (sample.length === 0) throw new Error("no successful runs of the deploy workflow were returned");
 
-  const executed = new Set();
-  const runIds = [];
+  const samples = [];
   for (const run of sample) {
-    runIds.push(`${run.id}@${run.head_sha.slice(0, 8)}`);
+    const label = `${run.id}@${run.head_sha.slice(0, 8)}`;
+    const executed = new Set();
     const jobs = await api(`/repos/${REPO}/actions/runs/${run.id}/jobs?per_page=100`);
     for (const job of jobs.jobs ?? []) {
       for (const step of job.steps ?? []) {
         if (step.conclusion === "success") executed.add(normalise(step.name));
       }
     }
+    const tree = await stepsAtCommit(run.head_sha);
+    samples.push({
+      label,
+      sha: run.head_sha.slice(0, 8),
+      executed,
+      declared: tree === null ? null : new Set(tree.map((step) => normalise(step.name))),
+    });
   }
-  return { executed, runIds };
+  return samples;
+}
+
+/**
+ * The decision, separated from the reading so it can be exercised without the API.
+ *
+ * A declared step is unexecuted in two different ways, and only one of them is a defect:
+ *   - no sampled commit declares it, so no run could have executed it. Not shipped yet.
+ *   - some sampled commit declares it and that run did not execute it. That is the failure.
+ */
+export function evaluate({ declared, baseNames, sample }) {
+  const containing = (key) => sample.filter((run) => run.declared?.has(key)).map((run) => run.label);
+  const executedIn = (key) => sample.filter((run) => run.executed.has(key)).map((run) => run.label);
+
+  const rows = declared.map((step) => {
+    const key = normalise(step.name);
+    return {
+      step,
+      key,
+      containing: containing(key),
+      executed: executedIn(key),
+    };
+  });
+
+  const neverExecuted = rows.filter((row) => row.executed.length === 0);
+  const missing = neverExecuted
+    .filter((row) => row.containing.length > 0 && !row.step.conditional)
+    .map((row) => ({ ...row.step, containing: row.containing }));
+  const conditionalMissing = neverExecuted
+    .filter((row) => row.containing.length > 0 && row.step.conditional)
+    .map((row) => ({ ...row.step, containing: row.containing }));
+  const notShipped = neverExecuted
+    .filter((row) => row.containing.length === 0)
+    .map((row) => ({ ...row.step, onBase: baseNames.has(row.key) }));
+
+  const declaredKeys = new Set(rows.map((row) => row.key));
+  const executedKeys = new Set(sample.flatMap((run) => [...run.executed]));
+  const gone = [...executedKeys].filter(
+    (name) => !declaredKeys.has(name) && !BUILT_IN.some((pattern) => pattern.test(name)),
+  );
+
+  return { missing, conditionalMissing, notShipped, gone, executedCount: executedKeys.size, declaredCount: declaredKeys.size };
 }
 
 async function main() {
@@ -122,13 +191,17 @@ async function main() {
 
   let sample;
   try {
-    sample = await executedStepNames();
+    sample = await sampledRuns();
   } catch (error) {
     warn(`could not read recent deploy runs, so the step names were not verified: ${error.message}`);
     return;
   }
 
-  note(`Sampled ${sample.runIds.length} successful deploy runs (bound DEPLOY_STEP_SAMPLE=${SAMPLE}): ${sample.runIds.join(", ")}`);
+  note(`Sampled ${sample.length} successful deploy runs (bound DEPLOY_STEP_SAMPLE=${SAMPLE}): ${sample.map((run) => run.label).join(", ")}`);
+  const unreadable = sample.filter((run) => run.declared === null);
+  if (unreadable.length > 0) {
+    warn(`the workflow could not be read at ${unreadable.map((run) => run.label).join(", ")}, so those runs cannot show whether a step existed in their commit`);
+  }
 
   const base = await baseSteps();
 
@@ -154,23 +227,20 @@ async function main() {
   }
 
   const baseNames = new Set(base.map((step) => normalise(step.name)));
-  const headNames = new Set(head.map((step) => normalise(step.name)));
+  const verdict = evaluate({ declared: head, baseNames, sample });
+  const { missing, conditionalMissing, notShipped, gone } = verdict;
 
-  const neverRan = head.filter((step) => !sample.executed.has(normalise(step.name)));
-  const addedHere = neverRan.filter((step) => !baseNames.has(normalise(step.name)));
-  const missing = neverRan.filter((step) => baseNames.has(normalise(step.name)) && !step.conditional);
-  const skippedByDesign = neverRan.filter((step) => baseNames.has(normalise(step.name)) && step.conditional);
-  const gone = [...sample.executed].filter((name) => !headNames.has(name) && !BUILT_IN.some((pattern) => pattern.test(name)));
+  note(`\nDeclared in the file: ${verdict.declaredCount}. Executed in the sample: ${verdict.executedCount}.`);
 
-  note(`\nDeclared in the file: ${headNames.size}. Executed in the sample: ${sample.executed.size}.`);
-
-  if (addedHere.length > 0) {
-    note("\nAdded in this branch, so it has not run anywhere yet - it will not have run until it ships:");
-    for (const step of addedHere) note(`  ${step.job} :: ${step.name}${step.conditional ? " (conditional)" : ""}`);
+  if (notShipped.length > 0) {
+    note("\nNot in the tree of any sampled run, so no run could have executed it yet - it will not have run until it ships:");
+    for (const step of notShipped) {
+      note(`  ${step.job} :: ${step.name}${step.conditional ? " (conditional)" : ""}${step.onBase ? " (already on the base branch, newer than every sampled run)" : ""}`);
+    }
   }
-  if (skippedByDesign.length > 0) {
+  if (conditionalMissing.length > 0) {
     note("\nConditional and not executed in the sample, which is what conditional means:");
-    for (const step of skippedByDesign) note(`  ${step.job} :: ${step.name}`);
+    for (const step of conditionalMissing) note(`  ${step.job} :: ${step.name}`);
   }
   if (gone.length > 0) {
     note("\nExecuted in the sample, no longer in the file (renamed or removed):");
@@ -180,7 +250,7 @@ async function main() {
   if (missing.length > 0) {
     for (const step of missing) {
       console.error(
-        `::error::${step.job} :: "${step.name}" is unconditional on ${BASE_REF} and never executed in the sampled runs. A step that does not run cannot fail, so nothing has verified it.`,
+        `::error::${step.job} :: "${step.name}" is unconditional in ${step.containing.join(", ")} and never executed in the sampled runs. A step that does not run cannot fail, so nothing has verified it.`,
       );
     }
     process.exit(1);
@@ -190,7 +260,11 @@ async function main() {
     warn(`no base version of ${WORKFLOW} was available, so nothing was enforced: every step was treated as new.`);
     return;
   }
-  note(`\nEvery unconditional step already on ${BASE_REF} executed in at least one of the sampled runs.`);
+  note(`\nEvery unconditional step that a sampled run's own commit declared executed in at least one of the sampled runs.`);
 }
 
-await main();
+import { pathToFileURL } from "node:url";
+
+const invokedDirectly =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (invokedDirectly) await main();
