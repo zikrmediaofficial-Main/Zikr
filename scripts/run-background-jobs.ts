@@ -5,6 +5,7 @@ import { processTemplateVideoQueue, seedAutomatedVideoRequests } from "./jobs/te
 import { processScheduledContent } from "./jobs/content-publishing";
 import { processSocialPublishQueue, reconcileKidsCatalogMetadata, syncSocialInsights } from "./jobs/social-publishing";
 import { getVideoEngineConfig } from "../src/features/videos/providers/types";
+import { ROUTED_SCENE_PROVIDERS } from "../src/features/videos/providers/provider-router";
 import { resolveZonedDailyVideoQuotaWindow } from "../src/features/videos/services/video-automation-quota";
 import { buildRunNowRequestDeleteFilter, evaluateBackgroundJobOutcome, isSameRunNowRequest, shouldClearRunNowRequest, shouldRunScheduledContentPublishing } from "../src/features/videos/services/background-job-outcome";
 import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../src/features/videos/services/background-job-settings";
@@ -423,6 +424,21 @@ async function recordAutomationRun(summary: {
           skipped: summary.skipped,
           generator: "multi-provider-free-ai",
           urgentRunRequestedAt: summary.urgentRunRequestedAt,
+          // What this run actually had switched on, written down where the admin panel can read it.
+          // The panel cannot see the worker's environment, and a hard-coded mirror of the workflow is
+          // how it came to report hf_wan as enabled while the router had no entry for it. The router's
+          // own list travels with the flags so the panel reports routes, not intentions.
+          workerFlags: {
+            order: config.order,
+            aiEnabled: config.aiEnabled,
+            hfWanEnabled: config.hfWanEnabled,
+            clipLibraryEnabled: config.clipLibraryEnabled,
+            dryRun: config.dryRun,
+            dailyLimit: config.dailyLimit,
+            freeOnly: config.freeOnly,
+            routedSceneProviders: [...ROUTED_SCENE_PROVIDERS],
+            reportedAt: new Date().toISOString(),
+          },
         },
       }),
     });

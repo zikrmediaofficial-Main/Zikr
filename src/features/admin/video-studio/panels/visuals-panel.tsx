@@ -6,7 +6,8 @@ import { getAdminSettings } from "@/features/admin/services/platform";
 import { saveCustomVideoSpacesAction } from "@/app/(ar)/admin/system-actions";
 import { AI_VISUAL_POLICY_TEXT, AI_VISUAL_POLICY_VERSION } from "@/features/videos/providers/ai-visual-policy";
 import { getVideoEngineConfig, type VideoProviderName } from "@/features/videos/providers/types";
-import { WORKER_VIDEO_FLAGS } from "@/features/videos/providers/worker-flags";
+import { explainProviderRouting } from "@/features/videos/providers/provider-dry-run";
+import { readWorkerReportedFlags } from "@/features/videos/providers/worker-reported-flags";
 import { ProviderHealthSection } from "@/features/videos/components/provider-health-section";
 
 const PROVIDER_LABELS: Partial<Record<VideoProviderName, string>> = {
@@ -32,35 +33,27 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
       : process.env,
   );
 
-  // Generation runs in the GitHub Actions worker, not on this server, so the
-  // list below reports what the worker can actually run. Reading this
-  // deployment's own environment made every provider look switched off while
-  // the worker was rendering videos, which is the one thing a status page must
-  // never do.
-  const workerEnabled: Record<string, boolean> = {
-    clip_library: WORKER_VIDEO_FLAGS.clipLibraryEnabled,
-    template: true,
-  };
-  // A provider that cannot run is not listed. ComfyUI needs a GPU host this
-  // deployment does not have and Free API needs an endpoint it is not given, so
-  // both are absent instead of shown as a switch nobody can turn on.
-  const ordered = (WORKER_VIDEO_FLAGS.order as readonly VideoProviderName[]).filter(
-    (name) => workerEnabled[name],
-  );
-  const customNames = config.aiEnabled
-    ? config.customSpaces.map((entry) => entry.name).filter((name) => !ordered.includes(name))
-    : [];
-  // Two providers were on this panel and had produced nothing: hf_ltx_fast had not
-  // run in eleven days and hf_wan had never produced a request. A provider that has
-  // never run is not a fallback, it is a button that fails later and surprises
-  // someone, so the panel lists only what the worker actually runs. The adapter and
-  // its tests stay in the tree until the removal is done properly.
-  const retiredProviders = new Set(["hf_ltx_fast", "hf_wan"]);
-  const visualProviders: VideoProviderName[] = [
-    ...ordered.filter((name) => name !== "template" && !retiredProviders.has(name)),
-    ...customNames.filter((name) => !retiredProviders.has(name)),
+  // Generation runs in the GitHub Actions worker, not on this server. The worker now reports its
+  // effective flags with every run it records, and this panel reads that report instead of a
+  // hard-coded mirror of the workflow: the mirror is how the panel once claimed hf_wan was enabled
+  // while the router had no entry for it, which is the worst of the three states a provider can be
+  // in. A provider is listed only when the worker's own router has a factory for it, and each row
+  // carries its own dry-run verdict rather than one global switch that cannot say which provider
+  // would have run.
+  const flags = await readWorkerReportedFlags();
+  const customNames = config.customSpaces.map((entry) => entry.name);
+  const buildable = new Set<string>([...flags.routedSceneProviders, ...customNames]);
+  const ordered = flags.order.filter((name) => buildable.has(name));
+  const visualProviders: string[] = [
+    ...ordered.filter((name) => name !== "template"),
     "template",
   ];
+  const dryRuns = await Promise.all(visualProviders.map((provider) => explainProviderRouting(provider, flags)));
+  const dryRunByProvider = new Map(dryRuns.map((run) => [run.provider, run]));
+  const hfWanBudget = dryRuns.find((run) => run.provider === "hf_wan")?.budget ?? null;
+  const reportedLine = flags.source === "worker"
+    ? `آخر تقرير من المشغّل قبل ${flags.ageMinutes ?? 0} دقيقة`
+    : "لم يبلّغ المشغّل عن إعداداته بعد؛ تُعرض نسخة المستودع المكتوبة بخط اليد";
 
   return (
     <div className="space-y-7 text-right" dir="rtl">
@@ -78,38 +71,46 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
       </header>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card><p className="text-xs text-brand-cream/40">توليد AI العام (في المشغّل)</p><p className={`mt-2 text-xl font-bold ${WORKER_VIDEO_FLAGS.aiEnabled ? "text-emerald-300" : "text-amber-200"}`}>{WORKER_VIDEO_FLAGS.aiEnabled ? "مفعّل" : "متوقف"}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">وضع المجاني فقط</p><p className="mt-2 text-xl font-bold text-brand-cream">{config.freeOnly ? "مفروض" : "غير مفروض"}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">وضع التجربة Dry Run</p><p className={`mt-2 text-xl font-bold ${WORKER_VIDEO_FLAGS.dryRun ? "text-amber-200" : "text-emerald-300"}`}>{WORKER_VIDEO_FLAGS.dryRun ? "مفعّل" : "متوقف"}</p></Card>
-        <Card><p className="text-xs text-brand-cream/40">الحد اليومي (في المشغّل)</p><p className="mt-2 text-xl font-bold text-brand-gold">{WORKER_VIDEO_FLAGS.dailyLimit.toLocaleString("ar-EG-u-nu-latn")}</p></Card>
+        <Card><p className="text-xs text-brand-cream/40">توليد AI العام (في المشغّل)</p><p className={`mt-2 text-xl font-bold ${flags.aiEnabled ? "text-emerald-300" : "text-amber-200"}`}>{flags.aiEnabled ? "مفعّل" : "متوقف"}</p></Card>
+        <Card><p className="text-xs text-brand-cream/40">وضع المجاني فقط</p><p className="mt-2 text-xl font-bold text-brand-cream">{flags.freeOnly ? "مفروض" : "غير مفروض"}</p></Card>
+        <Card><p className="text-xs text-brand-cream/40">وضع التجربة Dry Run</p><p className={`mt-2 text-xl font-bold ${flags.dryRun ? "text-amber-200" : "text-emerald-300"}`}>{flags.dryRun ? "مفعّل" : "متوقف"}</p></Card>
+        <Card><p className="text-xs text-brand-cream/40">الحد اليومي (في المشغّل)</p><p className="mt-2 text-xl font-bold text-brand-gold">{flags.dailyLimit.toLocaleString("ar-EG-u-nu-latn")}</p></Card>
       </section>
 
       <section className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-5">
         <h2 className="font-bold text-brand-gold">إعدادات المشغّل الفعلي (قراءة فقط)</h2>
         <p className="mt-1 text-xs leading-6 text-brand-cream/50">المشغّل الذي يولّد الفيديوهات يعمل على GitHub Actions وله إعداداته الخاصة، وقد تختلف عن بيئة الموقع أعلاه.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-          <p>توليد AI: <b className={WORKER_VIDEO_FLAGS.aiEnabled ? "text-emerald-300" : "text-amber-200"}>{WORKER_VIDEO_FLAGS.aiEnabled ? "مفعّل" : "متوقف"}</b></p>
-          <p>المجاني فقط: <b className="text-brand-cream">"مفروض"</b></p>
+          <p>توليد AI: <b className={flags.aiEnabled ? "text-emerald-300" : "text-amber-200"}>{flags.aiEnabled ? "مفعّل" : "متوقف"}</b></p>
+          <p>المجاني فقط: <b className="text-brand-cream">{flags.freeOnly ? "مفروض" : "غير مفروض"}</b></p>
+          <p>ميزانية GPU المجانية اليوم: <b className="text-brand-cream" dir="ltr">{hfWanBudget ? `${hfWanBudget.secondsReserved}/${hfWanBudget.budgetSeconds}s` : "غير مقروءة"}</b></p>
+          <p>hf_wan في المشغّل: <b className={flags.hfWanEnabled ? "text-emerald-300" : "text-amber-200"}>{flags.hfWanEnabled ? "مفعّل" : "متوقف"}</b></p>
         </div>
-        {/* The worker's own order still names hf_wan, which the router cannot reach; the panel
-            shows what the router will actually try, so the line and the cards agree. */}
         <p className="mt-2 text-xs text-brand-cream/45">
-          الترتيب: {WORKER_VIDEO_FLAGS.order.filter((name) => name !== "hf_wan").join(" ← ")} · الحد اليومي {WORKER_VIDEO_FLAGS.dailyLimit}
+          الترتيب: {flags.order.join(" ← ")} · الحد اليومي {flags.dailyLimit} · {reportedLine}
         </p>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
         {visualProviders.map((provider) => {
-          const isEnabled = Boolean(workerEnabled[provider]);
+          const dryRun = dryRunByProvider.get(provider);
+          const wouldRun = Boolean(dryRun?.wouldRun);
           const isInOrder = ordered.includes(provider);
           return (
             <article key={provider} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-semibold text-brand-gold">{PROVIDER_LABELS[provider]}</h2>
-                <span className={`rounded-full border px-3 py-1 text-xs ${isEnabled ? "border-emerald-400/20 text-emerald-300" : "border-amber-400/20 text-amber-200"}`}>
-                  {isEnabled ? "مفعّل في المشغّل" : "متوقف"}
+                <h2 className="font-semibold text-brand-gold">{PROVIDER_LABELS[provider as VideoProviderName] ?? provider}</h2>
+                <span className={`rounded-full border px-3 py-1 text-xs ${wouldRun ? "border-emerald-400/20 text-emerald-300" : "border-amber-400/20 text-amber-200"}`}>
+                  {wouldRun ? "سيُجرَّب الآن" : "لن يُجرَّب"}
                 </span>
               </div>
+              <ul className="mt-3 space-y-1 text-xs text-brand-cream/55" dir="ltr">
+                {(dryRun?.checks ?? []).map((check) => (
+                  <li key={check.check} className={check.passed ? "text-brand-cream/55" : "text-amber-200/80"}>
+                    {check.passed ? "✓" : "✕"} {check.check}: {check.detail}
+                  </li>
+                ))}
+              </ul>
               <p className="mt-3 text-sm leading-6 text-brand-cream/50">
                 {provider === "template"
                   ? "مسار الرندر المحلي الاحتياطي؛ يعتمد على القوالب والأصول الموجودة داخل المشروع ولا يستهلك أي حصة."
@@ -133,7 +134,7 @@ export default async function VisualsPanel({ spaceError }: { spaceError?: string
         <div className="mt-4 flex flex-wrap items-center gap-2" dir="ltr">
           {ordered.map((provider, index) => (
             <span key={provider} className="rounded-xl border border-brand-gold/15 bg-black/20 px-3 py-2 text-xs text-brand-cream/75">
-              {index + 1}. {PROVIDER_LABELS[provider]}
+              {index + 1}. {PROVIDER_LABELS[provider as VideoProviderName] ?? provider}
             </span>
           ))}
           <span className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-3 py-2 text-xs text-brand-cream/60">

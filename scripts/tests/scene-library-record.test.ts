@@ -90,7 +90,8 @@ for (const provider of ROUTED_SCENE_PROVIDERS) {
 for (const provider of ["hf_custom_1", "hf_custom_5"]) {
   assert.equal(shouldCaptureGeneratedScene(provider), true, provider + " is a routed custom Space");
 }
-for (const provider of ["clip_library", "template", "google-gemini", "hf_custom_6", "", "hf_ltx_fast", "hf_wan"]) {
+// hf_wan is routed again as of 2026-12-16 and is covered by the ROUTED_SCENE_PROVIDERS loop above.
+for (const provider of ["clip_library", "template", "google-gemini", "hf_custom_6", "", "hf_ltx_fast"]) {
   assert.equal(shouldCaptureGeneratedScene(provider), false, provider + " does not produce a new scene");
 }
 
