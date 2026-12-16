@@ -26,6 +26,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+          # v5 turns the package-manager cache on by default, reads pnpm from package.json's
+          # packageManager field, and fails here when pnpm is not installed yet. These jobs
+          # install nothing, so there is nothing to cache.
+          package-manager-cache: false
       # 2 percent of a route's requests failing is the bar. It is deliberately above the noise
       # of a handful of requests and below the 8.4 percent we were living with unknowingly.
       - name: Measure the last 24 hours
