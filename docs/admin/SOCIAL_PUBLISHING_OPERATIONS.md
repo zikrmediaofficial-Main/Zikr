@@ -75,3 +75,12 @@ Use the channel-specific connection test and reconnect that provider. The retry 
 - YouTube remote deletion: **enabled only when the stored grant carries `youtube.force-ssl`**. The owner asked for control over what has been published, so the Admin consent flow now requests upload, channel read, analytics read and the delete scope together; the two broader channel scopes (`youtube`, `youtubepartner`) stay rejected by the credential reader and by the workflow readiness check. A credential without `youtube.force-ssl` cannot delete, and the panel then says so instead of offering a button that would fail. Treat the stored refresh token as delete-capable: it can remove any video the channel owns.
 - Facebook removal requires the connected Page credential to authorize deletion (normally `pages_manage_posts`). Provider permission/ownership responses are shown per post and are not silently marked as deleted.
 - Remote deletion is irreversible on the provider. The UI asks for confirmation on every individual or bulk deletion; queue records and delivery IDs remain for audit.
+
+## Studio access: which Google account
+
+The cloud browser profile holds two Google sessions, and the one that opens first is the wrong one.
+
+- `mohamed.alaa77855@gmail.com` (note the doubled 5) is signed in by default. It has no YouTube channel, so Studio answers "Oops, you don't have permission to view this page" and the channel switcher lists only "Create a channel".
+- `mohamed.alaa7785@gmail.com` is the admin account: it owns the ZIKR channel and is the address on the connected Gmail. Studio is only reachable through this one.
+
+To get to Studio, add the admin account as a second session (`https://accounts.google.com/AddSession?service=youtube&continue=https://studio.youtube.com/`) rather than signing the first one out: the other account is the user's own and its session should survive. The admin account has 2-Step Verification on a phone prompt, so a Studio read needs the owner to tap the prompt on their device; a password alone will not get in, and nothing else should be attempted.
