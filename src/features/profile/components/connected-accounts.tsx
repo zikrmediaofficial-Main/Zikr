@@ -39,8 +39,8 @@ export async function ConnectedAccountsCard() {
           className={
             "rounded-full border px-3 py-1 text-[11px] " +
             (account
-              ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-200/85"
-              : "border-brand-gold/20 bg-brand-gold/5 text-brand-cream/55")
+              ? "border-emerald-600/30 bg-emerald-50 text-emerald-800"
+              : "border-brand-gold/30 bg-brand-gold/5 text-ink-soft")
           }
         >
           {account ? (account.publishReady ? "مربوط — النشر ممنوح" : "مربوط — النشر غير ممنوح") : "غير مربوط"}
@@ -48,7 +48,7 @@ export async function ConnectedAccountsCard() {
       </div>
 
       {readFailed ? (
-        <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-sm leading-7 text-brand-cream/65">
+        <p role="status" className="rounded-xl border border-amber-600/30 bg-amber-50 p-3 text-sm leading-7 text-amber-900">
           تعذر قراءة حالة الربط الآن. لم يُغيَّر شيء في حسابك، وأعد المحاولة بعد قليل.
         </p>
       ) : account ? (
@@ -64,7 +64,7 @@ export async function ConnectedAccountsCard() {
             </p>
           </div>
           {account.publishReady ? null : (
-            <p className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-3 text-amber-100/80">
+            <p className="rounded-xl border border-amber-600/30 bg-amber-50 p-3 text-amber-900">
               هذا الربط لا يمنح النشر بعد. الصلاحيات الناقصة:{" "}
               <span dir="ltr">{account.missingScopes.join(", ")}</span>. أعد الربط من الزر أدناه للموافقة عليها.
             </p>
@@ -79,7 +79,7 @@ export async function ConnectedAccountsCard() {
             <form action="/api/profile/tiktok/disconnect" method="post">
               <button
                 type="submit"
-                className="rounded-lg border border-red-400/25 px-3 py-1.5 text-xs text-red-200/85 hover:bg-red-400/10"
+                className="rounded-lg border border-red-600/30 px-3 py-1.5 text-xs text-red-700 hover:bg-red-50"
               >
                 فصل الحساب
               </button>
