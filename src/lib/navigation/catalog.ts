@@ -1,3 +1,22 @@
+/**
+ * Items with no English page.
+ *
+ * Their /en URL redirects to the Arabic page, because the content behind them is Arabic and
+ * an English address answering in Arabic tells the reader the wrong thing. The English tree
+ * must not offer them as if they were translated.
+ */
+export const ARABIC_ONLY_HREFS: readonly string[] = ["/stories", "/lessons"];
+
+export function isArabicOnlyHref(href: string): boolean {
+  return ARABIC_ONLY_HREFS.includes(href);
+}
+
+/** Catalogue items a reader in this locale can actually open. */
+export function catalogItemsForLocale(group: CatalogGroup, locale: "ar" | "en"): CatalogItem[] {
+  if (locale !== "en") return group.items;
+  return group.items.filter((item) => !isArabicOnlyHref(item.href));
+}
+
 export type CatalogItem = {
   href: string;
   ar: string;

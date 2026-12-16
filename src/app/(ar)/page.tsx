@@ -9,7 +9,7 @@ import { FeaturedVideos } from '@/features/home/components/featured-videos';
 import { HomeInteractive, HomeEssentials } from '@/features/home/components/home-interactive';
 import { HomePersonal } from '@/features/home/components/home-personal';
 import { CARD_PAPER, CARD_DARK, CHIP } from '@/features/home/components/card-grammar';
-import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey, catalogGroupAnchor } from '@/lib/navigation/catalog';
+import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey, catalogGroupAnchor, isArabicOnlyHref } from '@/lib/navigation/catalog';
 import { resolveIcon as resolveCatalogIcon } from '@/components/ui/icon-registry';
 import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
@@ -214,7 +214,7 @@ export default async function HomePage() {
     .map((group) => ({
       ...group,
       items: group.items
-        .filter((item) => isSectionVisible(item.href))
+        .filter((item) => isSectionVisible(item.href) && !(isEnglish && isArabicOnlyHref(item.href)))
         .sort((a, b) => (orderIndex.get(getCatalogItemKey(a.href)) ?? Number.MAX_SAFE_INTEGER) - (orderIndex.get(getCatalogItemKey(b.href)) ?? Number.MAX_SAFE_INTEGER)),
     }))
     .filter((group) => group.items.length > 0)
