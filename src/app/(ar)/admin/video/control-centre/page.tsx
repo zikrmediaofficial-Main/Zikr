@@ -86,7 +86,10 @@ function PurgeLeaseNote({ section }: { section: Section<PurgeLease> }) {
 // most dangerous thing this screen could show.
 
 export default async function AdminVideoControlCentrePage() {
-  await requireAdminPermission("video.manage");
+  // Read, not manage: this page reports state and hosts the switches, and the switches carry their own
+  // manage check through the server actions behind them. A viewer who may look at the pipeline must not
+  // need the permission that changes it.
+  await requireAdminPermission("video.read");
   const snapshot = await loadControlCentre();
   // One list for the page: the slots as the schedule actually runs them, and whether there is any at all.
   const slotList = snapshot.slots.state === "ok" ? snapshot.slots.value : [];
