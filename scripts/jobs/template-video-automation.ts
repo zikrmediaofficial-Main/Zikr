@@ -27,6 +27,7 @@ import { getYouTubeUploadRefreshToken } from "../../src/features/social/services
 import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
 import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
 import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarCorpusItem, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { narrationMatchesSourceText, resolveComparableSourceText } from "../../src/features/videos/services/video-source-text-gate";
 import { assertNotEditorialAdhkarSource, dropEditorialAdhkarSources } from "../../src/features/videos/services/adhkar-source-eligibility";
 import { adhkarCardCaption, assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
@@ -2679,11 +2680,8 @@ export type AiVideoPlanOptions = {
 };
 
 /** NFC plus invisible bidi and zero-width marks removed, for exact text comparison. */
-function comparableSourceText(value: string) {
-  return value
-    .normalize("NFC")
-    .replace(/[\uFEFF\u200B-\u200D\u200E\u200F\u2060\u2066-\u2069\u202A-\u202E]/g, "");
-}
+// comparableSourceText now lives in video-source-text-gate so the gate and the re-validation pass
+// compare the same way: NFC, no zero-width characters, no Arabic diacritics.
 
 export async function generateAiVideoPlan(
   request: GeneratedRequest,
@@ -2968,7 +2966,10 @@ export async function validateSourceContent(request: GeneratedRequest) {
     if (!sourceId) throw new Error(`${request.category} video rejected: a selected, published source is required.`);
     const source = (await resolveVideoSource(request.category, sourceId)) ?? resolveCuratedVideoSource(sourceId);
     if (!source || source.category !== request.category) throw new Error(`${request.category} video rejected: source is missing, unpublished, unreferenced, or has no recorded grade.`);
-    if (comparableSourceText(text) !== comparableSourceText(source.text)) throw new Error(`${request.category} video rejected: narration does not exactly match the current published source text.`);
+    // The comparison target comes from resolveComparableSourceText, which resolves a corpus-backed
+    // curated entry to its dhikr. Comparing against the entry's own `text` compared against "" for
+    // every adhkar entry after the corpus conversion, and a gate against "" rejects correct work.
+    if (!narrationMatchesSourceText(text, resolveComparableSourceText(source))) throw new Error(`${request.category} video rejected: narration does not exactly match the current published source text.`);
     const isCanonicalKidsSeriesSource =
       source.category === "story" &&
       "audience" in source &&
