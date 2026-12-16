@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { useLanguage } from "@/components/layout/language-provider";
+import { t } from "@/lib/i18n/messages";
 import { usePathname, useRouter } from "next/navigation";
 import { loginHrefFor } from "@/lib/auth/login-path";
 import { createClient } from "@/lib/supabase/client";
@@ -23,29 +25,31 @@ type Favorite = {
   created_at: string;
 };
 
-const TYPE_LABELS: Record<FavoriteItemType, string> = {
-  quran: "القرآن الكريم",
-  hadith: "الحديث الشريف",
-  story: "القصص",
-  scholar: "العلماء",
-  dua: "الأدعية",
+const TYPE_LABELS: Record<FavoriteItemType, { ar: string; en: string }> = {
+  quran: { ar: "القرآن الكريم", en: "Quran" },
+  hadith: { ar: "الحديث الشريف", en: "Hadith" },
+  story: { ar: "القصص", en: "Stories" },
+  scholar: { ar: "العلماء", en: "Scholars" },
+  dua: { ar: "الأدعية", en: "Supplications" },
 };
 
-function formatRef(type: string, ref: string) {
+function formatRef(type: string, ref: string, isEnglish: boolean) {
   if (type === "quran") {
     const clean = ref.replace("quran:", "");
     const [surah, ayah] = clean.split(":");
+    if (isEnglish) return ayah ? `Surah ${surah}, ayah ${ayah}` : `Surah ${surah}`;
     return ayah ? `سورة ${surah} — آية ${ayah}` : `سورة ${surah}`;
   }
   return ref.replace(/^\w+:/, "");
 }
 
 function Heading() {
+  const { locale } = useLanguage();
   return (
     <section className="text-center space-y-4">
-      <h1 className="text-4xl font-bold text-brand-gold">المفضلة</h1>
+      <h1 className="text-4xl font-bold text-brand-gold">{t(locale, "favorites.page.title")}</h1>
       <p className="max-w-2xl mx-auto text-lg leading-8 arabic-muted">
-        جميع العناصر التي قمت بحفظها من القرآن والأحاديث والقصص
+        {t(locale, "favorites.page.intro")}
       </p>
     </section>
   );
@@ -58,6 +62,7 @@ function Heading() {
  * resolves so a signed-in visitor never sees the signed-out view first.
  */
 export function FavoritesView() {
+  const { locale } = useLanguage();
   const router = useRouter();
   const pathname = usePathname() ?? "/favorites";
   // undefined = session not read yet. The shell's AuthStateProvider wraps only the
@@ -138,12 +143,14 @@ export function FavoritesView() {
       <Container className="py-12 space-y-10">
         <Heading />
         <Card className="text-center py-12 space-y-4">
-          <h2 className="text-2xl text-brand-gold">تعذّر تحميل المفضلة</h2>
+          <h2 className="text-2xl text-brand-gold">{locale === "en" ? "Your favourites could not be loaded" : "تعذّر تحميل المفضلة"}</h2>
           <p className="arabic-muted max-w-md mx-auto leading-7">
-            حدث خطأ أثناء جلب العناصر المحفوظة. أعد تحميل الصفحة للمحاولة مرة أخرى.
+            {locale === "en"
+              ? "Something went wrong while fetching your saved items. Reload the page to try again."
+              : "حدث خطأ أثناء جلب العناصر المحفوظة. أعد تحميل الصفحة للمحاولة مرة أخرى."}
           </p>
           <div className="flex justify-center">
-            <Button onClick={() => window.location.reload()}>إعادة المحاولة</Button>
+            <Button onClick={() => window.location.reload()}>{locale === "en" ? "Try again" : "إعادة المحاولة"}</Button>
           </div>
         </Card>
       </Container>
@@ -167,9 +174,9 @@ export function FavoritesView() {
           <Link href={getLink(fav.item_type, fav.item_ref)} key={fav.id}>
             <Card className="hover:border-brand-gold/50 transition-colors space-y-2">
               <Badge variant="secondary">{badge}</Badge>
-              <p className="text-brand-cream text-sm">{formatRef(fav.item_type, fav.item_ref)}</p>
+              <p className="text-brand-cream text-sm">{formatRef(fav.item_type, fav.item_ref, locale === "en")}</p>
               <p className="text-xs arabic-muted">
-                {new Date(fav.created_at).toLocaleDateString("ar-EG")}
+                {new Date(fav.created_at).toLocaleDateString(locale === "en" ? "en-GB" : "ar-EG")}
               </p>
             </Card>
           </Link>
@@ -181,13 +188,13 @@ export function FavoritesView() {
   return (
     <Container className="py-12 space-y-10">
       <section className="text-center space-y-4">
-        <h1 className="text-4xl font-bold text-brand-gold">المفضلة</h1>
+        <h1 className="text-4xl font-bold text-brand-gold">{t(locale, "favorites.page.title")}</h1>
         <p className="max-w-2xl mx-auto text-lg leading-8 arabic-muted">
-          جميع العناصر التي قمت بحفظها من القرآن والأحاديث والقصص
+          {t(locale, "favorites.page.intro")}
         </p>
         {favorites.length > 0 && (
           <Badge variant="outline" className="text-lg px-4 py-2">
-            {favorites.length} عنصر محفوظ
+            {locale === "en" ? `${favorites.length} saved` : `${favorites.length} عنصر محفوظ`}
           </Badge>
         )}
       </section>
@@ -197,39 +204,41 @@ export function FavoritesView() {
           <p className="text-5xl text-brand-gold/30" aria-hidden>
             &#9733;
           </p>
-          <h2 className="text-2xl text-brand-gold">لا توجد عناصر محفوظة بعد</h2>
+          <h2 className="text-2xl text-brand-gold">{locale === "en" ? "Nothing saved yet" : "لا توجد عناصر محفوظة بعد"}</h2>
           <p className="arabic-muted max-w-md mx-auto leading-7">
-            أضف الآيات والأحاديث والقصص إلى مفضلتك أثناء التصفح للرجوع إليها لاحقاً.
+            {locale === "en"
+              ? "Add verses, hadith and stories to your favourites as you browse, and come back to them later."
+              : "أضف الآيات والأحاديث والقصص إلى مفضلتك أثناء التصفح للرجوع إليها لاحقاً."}
           </p>
           <div className="flex justify-center gap-3 flex-wrap">
-            <Button href="/quran">تصفح القرآن</Button>
-            <Button href="/hadith" variant="secondary">تصفح الأحاديث</Button>
-            <Button href="/stories" variant="ghost">تصفح القصص</Button>
+            <Button href="/quran">{locale === "en" ? "Browse the Quran" : "تصفح القرآن"}</Button>
+            <Button href="/hadith" variant="secondary">{locale === "en" ? "Browse hadith" : "تصفح الأحاديث"}</Button>
+            <Button href="/stories" variant="ghost">{locale === "en" ? "Browse the stories" : "تصفح القصص"}</Button>
           </div>
         </Card>
       ) : (
         <div className="space-y-10">
           {quranFavorites.length > 0 &&
-            renderGroup("آيات قرآنية", `${quranFavorites.length} آية`, "القرآن", quranFavorites)}
+            renderGroup(locale === "en" ? "Quran verses" : "آيات قرآنية", locale === "en" ? `${quranFavorites.length} verses` : `${quranFavorites.length} آية`, locale === "en" ? "Quran" : "القرآن", quranFavorites)}
           {hadithFavorites.length > 0 &&
-            renderGroup("أحاديث", `${hadithFavorites.length} حديث`, "الحديث", hadithFavorites)}
+            renderGroup(locale === "en" ? "Hadith" : "أحاديث", locale === "en" ? `${hadithFavorites.length} hadith` : `${hadithFavorites.length} حديث`, locale === "en" ? "Hadith" : "الحديث", hadithFavorites)}
           {storyFavorites.length > 0 &&
-            renderGroup("قصص", `${storyFavorites.length} قصة`, "القصص", storyFavorites)}
+            renderGroup(locale === "en" ? "Stories" : "قصص", locale === "en" ? `${storyFavorites.length} stories` : `${storyFavorites.length} قصة`, locale === "en" ? "Stories" : "القصص", storyFavorites)}
           {otherFavorites.length > 0 && (
             <section className="space-y-4">
-              <SectionHeader title="عناصر أخرى" subtitle={`${otherFavorites.length} عنصر`} />
+              <SectionHeader title={locale === "en" ? "Other items" : "عناصر أخرى"} subtitle={locale === "en" ? `${otherFavorites.length} items` : `${otherFavorites.length} عنصر`} />
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {otherFavorites.map((fav) => (
                   <Link href={getLink(fav.item_type, fav.item_ref)} key={fav.id}>
                     <Card className="hover:border-brand-gold/50 transition-colors space-y-2">
                       <Badge variant="outline">
-                        {TYPE_LABELS[fav.item_type] ?? fav.item_type}
+                        {(TYPE_LABELS[fav.item_type] ? TYPE_LABELS[fav.item_type][locale === "en" ? "en" : "ar"] : undefined) ?? fav.item_type}
                       </Badge>
                       <p className="text-brand-cream text-sm">
-                        {formatRef(fav.item_type, fav.item_ref)}
+                        {formatRef(fav.item_type, fav.item_ref, locale === "en")}
                       </p>
                       <p className="text-xs arabic-muted">
-                        {new Date(fav.created_at).toLocaleDateString("ar-EG")}
+                        {new Date(fav.created_at).toLocaleDateString(locale === "en" ? "en-GB" : "ar-EG")}
                       </p>
                     </Card>
                   </Link>

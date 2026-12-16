@@ -1,7 +1,9 @@
 {
   "track": "tajweed",
   "title": "التجويد من الصفر",
+  "titleEn": "Tajweed from the beginning",
   "subtitle": "اثنا عشر درساً مرتبة: من مخارج الحروف لحد الوقف والابتداء. كل درس فيه قاعدة، مثال من القرآن، وتمرين قصير.",
+  "subtitleEn": "Twelve ordered lessons, from the articulation points of the letters to stopping and starting. Each lesson carries a rule, an example from the Quran, and a short exercise.",
   "source": {
     "name": "متن تحفة الأطفال والجزرية — قواعد متفق عليها بين كتب التجويد",
     "note": "الأمثلة كلها من نص المصحف. ترقيم الآيات مش مذكور عمداً في الأمثلة المفردة عشان مفيش خطأ في الإحالة؛ تقدر تفتح أي مثال في المصحف من جوه الموقع."
