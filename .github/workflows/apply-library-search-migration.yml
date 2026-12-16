@@ -29,13 +29,41 @@ jobs:
       # public.search_library, a different function, so it cannot overwrite that body - and it is
       # kept because it is still the newest definition of search_library and re-running it is a
       # no-op. Nothing else belongs in this list.
+      # Quarantined and deliberately absent: 20261216120000_arabic_search_hamza_fold and
+      # 20261216120001_article_tags_dual_fold_trigger. The first one's point is the table rewrite
+      # that recomputes stored vectors, and AGENTS.md records that the rewrite never ran - so
+      # applying it here means two minutes of rewriting 6,236 quran_ayahs rows through the
+      # normalisation functions, which crossed the statement timeout on 2026-12-15 and failed the
+      # run; recording it would then claim a rewrite that had not happened. The trigger file
+      # belongs with it. A list that carries a file nobody may run is a trap, not a checklist, and
+      # the step below refuses the run by name rather than trusting the next editor to remember.
       MIGRATIONS: >-
         supabase/migrations/20261217090000_search_public_content_quran_branch_cap.sql
         supabase/migrations/20261212140000_library_search_off_the_seq_scan.sql
-        supabase/migrations/20261216120000_arabic_search_hamza_fold.sql
-        supabase/migrations/20261216120001_article_tags_dual_fold_trigger.sql
     steps:
       - uses: actions/checkout@v7
+
+      - name: Refuse to run a quarantined migration
+        shell: bash
+        env:
+          MIGRATIONS: ${{ env.MIGRATIONS }}
+        run: |
+          set -euo pipefail
+          # Two files are quarantined by decision, not by accident:
+          #   20261216120000_arabic_search_hamza_fold      - its table rewrite never ran, and
+          #                                                   recording it would say it had
+          #   20261216120001_article_tags_dual_fold_trigger - belongs with the file above
+          # Both were in this list on 2026-12-15, and the run failed after two minutes of rewriting
+          # quran_ayahs. This step is here so that cannot happen again by someone pasting a list.
+          for file in $MIGRATIONS; do
+            case "$(basename "$file")" in
+              20261216120000_*|20261216120001_*)
+                echo "::error::quarantined migration in the apply list: $file. See AGENTS.md and the comment above MIGRATIONS."
+                exit 1
+                ;;
+            esac
+          done
+          echo "no quarantined migration in the list"
 
       - name: Report whether the management token is present
         shell: bash
@@ -110,6 +138,37 @@ jobs:
           echo "$out" | grep -q '"has_surah_cap":[1-9]' || { echo "ASSERT FAILED: the per-surah cap is not in the live body"; exit 1; }
           echo "$out" | grep -q '"has_book_cap":[1-9]' || { echo "ASSERT FAILED: the per-book cap is not in the live body"; exit 1; }
           echo "$out" | grep -q 'statement_timeout=20s' || { echo "ASSERT FAILED: the 20 second timeout is not on the live function"; exit 1; }
+
+      - name: Record the applied versions
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -uo pipefail
+          # Applying SQL is not the same as recording it. Until this step existed, this workflow
+          # ran a migration and left no row in supabase_migrations.schema_migrations, which is how
+          # production came to run a function whose newest definition was recorded nowhere - the
+          # defect the 14-version reconciliation document was written about. Idempotent on the
+          # version primary key, so a re-run of the same list neither fails nor duplicates.
+          for file in $MIGRATIONS; do
+            base=$(basename "$file" .sql)
+            version=${base%%_*}
+            name=${base#*_}
+            echo "recording $version $name"
+            jq -n --arg q "insert into supabase_migrations.schema_migrations (version, name, created_by) values ('$version', '$name', 'apply-library-search-migration') on conflict (version) do nothing;" '{query:$q}' > /tmp/rec.json
+            code=$(curl -s -o /tmp/rec-result.json -w '%{http_code}' \
+              -X POST \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              --data-binary @/tmp/rec.json)
+            echo "record $version http status: $code"
+            if [ "$code" != "200" ] && [ "$code" != "201" ]; then
+              echo "recording $version failed; response follows"
+              cat /tmp/rec-result.json
+              exit 1
+            fi
+          done
 
       - name: Measure the deployed function for الله, cold then warm
         shell: bash
