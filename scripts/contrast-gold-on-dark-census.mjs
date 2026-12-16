@@ -19,6 +19,13 @@
  *
  * Making it a guard needs the reading-area scoping first, and then the candidates measured the
  * way the /sections hero was: rect, computed colour, screenshot, crop, ratio.
+ *
+ * WHAT THE NUMBER IS NOT. This decides "dark surface" from class tokens - bg-[#0..., a
+ * linear-gradient containing #0..., bg-black/ - and never samples a pixel. So the baseline count
+ * is the number of elements whose classes look dark under gold, not the number of measured
+ * contrast failures. Quoting it as "N contrast failures" is wrong in the same way a sweep
+ * reporting 1.49:1 on an element it never rendered was wrong. It is a triage list with a ratchet
+ * on it, and every entry in it still owes a pixel.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -86,6 +93,34 @@ for (const path of walk("src")) {
   }
 }
 
+
+// --check turns the census into a ratchet: every offender not recorded in the baseline fails
+// the run, and the baseline can only shrink. A census that only prints is a report; this makes
+// it a guard without pretending the 241 unmeasured candidates have been judged.
+const CHECK = process.argv.includes("--check");
+const BASELINE_PATH = "scripts/contrast-gold-on-dark-baseline.json";
+const keyOf = (entry) => `${entry.path}|${entry.tag}|${entry.className}`;
+if (CHECK) {
+  const { readFileSync: read } = await import("node:fs");
+  let baseline = [];
+  try { baseline = JSON.parse(read(BASELINE_PATH, "utf8")); } catch { baseline = []; }
+  const known = new Set(baseline);
+  const current = offenders.map(keyOf);
+  const added = current.filter((key) => !known.has(key));
+  const fixed = baseline.filter((key) => !current.includes(key));
+  if (fixed.length > 0) {
+    console.log(`  ${fixed.length} recorded offender(s) no longer offend — remove them from ${BASELINE_PATH}:`);
+    for (const key of fixed.slice(0, 10)) console.log(`    ${key}`);
+  }
+  if (added.length > 0) {
+    console.error(`Gold-on-dark check failed: ${added.length} new element(s) put gold text on a dark surface without .on-dark:`);
+    for (const key of added) console.error(`    ${key}`);
+    console.error(`If the surface is genuinely dark, declare .on-dark on it; if it is paper, fix the ink.`);
+    process.exit(1);
+  }
+  console.log(`Gold-on-dark check passed: no new offenders (${current.length} recorded, ${fixed.length} fixed since the baseline).`);
+  process.exit(0);
+}
 
 const byArea = new Map();
 for (const entry of offenders) {

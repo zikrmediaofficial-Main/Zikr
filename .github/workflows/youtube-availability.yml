@@ -1,0 +1,34 @@
+name: ZIKR YouTube Availability
+
+# The /videos listing marks a card as "no longer available" from a checked-in list of ids whose
+# video is gone. A list like that rots in the direction that matters: a video is restored and the
+# site keeps telling readers it is dead. The script re-asks YouTube's oEmbed endpoint for every
+# listed id and fails when one comes back alive.
+#
+# Daily is enough: a restored video is not urgent, and a deleted one shows up within a day. It
+# costs one request per listed id - nine today - and it fails this job and nothing else.
+on:
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: youtube-availability
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Every marked-dead video is still dead
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Ask YouTube about every listed id
+        shell: bash
+        run: node scripts/check-youtube-availability.mjs
