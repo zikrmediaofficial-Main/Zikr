@@ -54,7 +54,7 @@ export default async function AdminOccasionsPage({ searchParams }: { searchParam
   const read = await readAdminRows<OccasionRow>(
     "/rest/v1/occasions?select=id,slug,title_ar,hijri_month,hijri_day,gregorian_date,is_published,sort_order,occasion_reminders(id,days_before,title_ar,is_enabled)&order=sort_order.asc,title_ar.asc&limit=200",
   );
-  const rows = read.rows;
+  const rows = read.ok ? read.rows : [];
   const published = rows.filter((row) => row.is_published).length;
   const disabledReminders = rows.reduce(
     (total, row) => total + (row.occasion_reminders ?? []).filter((reminder) => !reminder.is_enabled).length,

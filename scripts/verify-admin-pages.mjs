@@ -263,11 +263,15 @@ for (const token of [
 ]) {
   if (!knowledgePage.includes(token)) failures.push(`Knowledge dashboard must expose per-source read failures: ${token}`);
 }
+// The service derives availability from AdminRead now: a failed read has no rows field at all,
+// so `available` and the rows come from the same union. The invariant is unchanged - a source that
+// failed must stay distinguishable from one that is empty - so the tokens follow the derivation.
 if (
   !knowledgeService.includes("availability:") ||
-  !knowledgeService.includes("companions: !companions.error") ||
-  !knowledgeService.includes("hadiths: !hadiths.error") ||
-  !knowledgeService.includes("books: !books.error")
+  !knowledgeService.includes("companions: companionsRead.available") ||
+  !knowledgeService.includes("hadiths: hadithsRead.available") ||
+  !knowledgeService.includes("books: booksRead.available") ||
+  !knowledgeService.includes(": { rows: [], available: false, error: read.error }")
 ) {
   failures.push("Knowledge service must preserve Supabase query errors instead of silently converting them to empty arrays.");
 }

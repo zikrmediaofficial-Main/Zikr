@@ -16,7 +16,7 @@ export default async function AudioQuranPage() {
     ),
     supabaseServerAdminCount("quran_audio").catch(() => null),
   ]);
-  const reciters = recitersRes.rows;
+  const reciters = recitersRes.ok ? recitersRes.rows : [];
   const defaultReciterCode = process.env.QURAN_VIDEO_RECITER_CODE || "alafasy";
   const defaultReciter = reciters.find((row) => row.code === defaultReciterCode) ?? null;
 

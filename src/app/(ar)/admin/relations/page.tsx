@@ -96,7 +96,7 @@ export default async function AdminRelationsPage({ searchParams }: { searchParam
   const read = await readAdminRows<RelationRow>(
     "/rest/v1/content_relations?select=id,source_type,source_slug,target_type,target_slug,relation_kind,weight,is_published&order=weight.desc,created_at.desc&limit=200",
   );
-  const rows = read.rows;
+  const rows = read.ok ? read.rows : [];
   const published = rows.filter((row) => row.is_published).length;
 
   return (

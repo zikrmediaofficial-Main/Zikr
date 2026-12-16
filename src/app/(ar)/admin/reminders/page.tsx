@@ -37,7 +37,7 @@ export default async function AdminRemindersPage({ searchParams }: { searchParam
     exactCount({ column: "enabled", value: "true" }),
     exactCount({ column: "enabled", value: "false" }),
   ]);
-  const rows = read.rows;
+  const rows = read.ok ? read.rows : [];
 
   const byType = rows.reduce<Record<string, number>>((acc, row) => {
     const key = row.type ?? "غير محدد";

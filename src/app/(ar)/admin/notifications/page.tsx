@@ -15,9 +15,11 @@ type NotificationRow = { id: string; title: string; body: string; type: string |
 
 export default async function AdminNotificationsPage() {
   await requireAdminPermission("notifications.manage");
-  const { rows, ok: loaded } = await readAdminRows<NotificationRow>(
+  const notificationsRead = await readAdminRows<NotificationRow>(
     "/rest/v1/notifications?select=id,title,body,type,read,metadata,created_at&user_id=is.null&order=created_at.desc&limit=100",
   );
+  const rows = notificationsRead.ok ? notificationsRead.rows : [];
+  const loaded = notificationsRead.ok;
 
   return (
     <Container className="py-10 space-y-6" dir="rtl">
