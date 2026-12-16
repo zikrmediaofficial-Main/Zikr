@@ -15,8 +15,12 @@ on:
   # main through a pull request, and main is the one ref that both deploys and is
   # gated by the Quality Gate and the CI mirror, so the deployed tree and the
   # reviewed tree cannot drift apart. main is protected and requires both gates.
-  push:
-    branches: [main]
+  # HELD ON PURPOSE, 2026-12-16: the owner asked that merging stop deploying until he
+  # says the word. The push trigger is removed rather than the workflow deleted, so the
+  # history and settings survive and restoring it is one line. A dispatch still deploys:
+  # this stops accidents, it does not disable the pipeline.
+  # push:
+  #   branches: [main]
 
 permissions:
   contents: read
