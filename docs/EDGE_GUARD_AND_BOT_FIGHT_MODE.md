@@ -193,3 +193,73 @@ Measured on 2026-12-12, against `/spiritual-ai`: the `Chrome/158.0.0.0` string
 returned the Cloudflare 403 block page, the same string with `x-zikr-ci-smoke`
 returned 200, and the same string with `Chrome/131.0.0.0` returned 200. So the
 block is the user agent alone, not the address and not the managed ruleset.
+
+## One classifier, and every check that asks the live edge
+
+Written 2026-12-16, after the edge rolled back a good deploy. Bot Fight Mode challenged a
+GitHub runner on nine routes, `scripts/load-check.mjs` called those app failures, and the
+rollback job put `27bfb9a0` back to `d596a59c` at 12:50Z while the deploy run stayed green.
+Four checks had been deciding the same question on their own, and each got it wrong
+differently: the load check failed on a challenge, the guard passed silently on one, the
+freshness check read one as staleness, and the visible-text check read one as a page with
+no text.
+
+So the verdict lives in one module, `scripts/lib/edge-verdict.mjs`, and a response is one
+of three things:
+
+- **pass** - the site answered (`ok`, `redirected`);
+- **fail** - our Worker answered badly, or nothing answered (`worker`, `unreachable`, `edge`);
+- **inconclusive** - the edge answered instead of the site (`challenge`, `throttled`). It
+  must not fail, because a failure here rolls back a deploy that is fine; and it must not
+  read as a pass, because then a real outage hides behind the same silence. An inconclusive
+  run exits 0, says so in a line of its own, and adds a warning annotation in Actions.
+
+The edge's own `cf-mitigated: challenge` header is checked before the page's words, so a
+restyled interstitial is still recognised as the edge and not as the site.
+
+The rule for anything new: a script that talks to the live edge and decides pass or fail
+gets its verdict from that module. `scripts/tests/edge-verdict.test.mjs` proves every caller
+both ways against a local server that answers like the edge, like a broken Worker and like
+the site, and it fails if a caller imports a name the module does not export.
+
+| script | asks the edge | decides | a challenge |
+| --- | --- | --- | --- |
+| `scripts/load-check.mjs` | yes, browser burst | deploy gate | inconclusive |
+| `scripts/postdeploy-guard.mjs` | yes | deploy gate, rollback | inconclusive (was: a silent pass) |
+| `scripts/check-static-freshness.mjs` | yes | nightly | inconclusive (was: "this page is stale") |
+| `scripts/check-visible-text.mjs` | yes | instrument | inconclusive (was: "this page has no text") |
+| `scripts/postdeploy-smoke.mjs` | yes | deploy job | fails, and names 403/429 as the edge |
+| `scripts/verify-en-arabic.mjs` | yes | nightly | fails, named as "nothing was measured" |
+| `scripts/verify-admin-assets-served.mjs` | yes, assets | deploy job | fails, with an `::error::` naming the token or the rate limit |
+| `scripts/verify-production-smoke.mjs` | yes | release | fails, as `HTTP 403` |
+| `scripts/verify-live-chrome.mjs` | yes, browser | nightly | fails loudly on purpose, and warns when the token is missing |
+| `scripts/contrast-sweep.mjs` | yes, browser | nightly, preview | already separates a refusal from a page failure |
+| `scripts/audit-hadith-text.mjs` | whatever base it is given; a local build in CI | its own audit | would read a challenge as "no quotation", so it is not pointed at the canonical host |
+
+`scripts/postdeploy-smoke.mjs` is the next caller to route. It runs in the deploy job and a
+challenge there fails a deploy that is fine, which is the same shape as the freshness check,
+but its sections (signed-out sweep, session, admin) each need their own answer to what a
+challenge means before it moves.
+
+These never ask the site and need nothing from the classifier: `scripts/ci-fetch-header.mjs`
+(adds the header, decides nothing), `scripts/last-good-deployment.mjs` (the Cloudflare API),
+`scripts/apply-edge-traffic-guards.mjs` (the zone's rules), `scripts/resource-gate.mjs` (the
+npm registry), `scripts/check-workflow-heartbeats.mjs` (the Actions API),
+`scripts/verify-supabase-production.mjs` and `scripts/verify-supabase-edge-health.mjs`
+(Supabase), `scripts/verify-ramadan-streams.mjs` (the stream origins).
+
+The deploy workflow's own `curl` steps are the last place a status code decides on its own.
+They probe `/api/` routes, which the scripted-client rule does not cover, so a challenge
+there shows up as a 403 in the step's own message rather than as a silent pass - but they
+belong in the same place eventually, and they are not scripts.
+
+## Not yet answered: which of these nothing ever runs
+
+#772 nearly shipped a load check that dies at import - a caller importing a name the module
+never exported - and no workflow in this repository runs `scripts/load-check.mjs`, so no gate
+could have seen it. A script nothing executes is a script that can be wrong and green at the
+same time, and the load check is not the only candidate: it runs only inside a deploy.
+
+Which scripts in `scripts/` are never invoked by any workflow, any step of the test chain or
+any other script has not been worked out. When someone does, the answer belongs here, and the
+first thing to do with it is give each one either a caller or a note saying why it has none.

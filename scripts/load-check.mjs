@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { CHALLENGE_TITLES, classify, exitCodeFor } from "./lib/load-check-classify.mjs";
+import { CHALLENGE_TITLES, classify, exitCodeFor } from "./lib/edge-verdict.mjs";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 /**
  * Post-deploy load check: a real browser burst.
