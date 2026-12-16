@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { readBoundedJsonBody } from "@/lib/request/bounded-json-body";
 import { NextRequest, NextResponse } from "next/server";
+import { getSecretValue } from "@/lib/secrets/secret-resolver";
 import { requireAdminApi } from "@/features/admin/services/admin";
 import { requireAdminStepUpApi } from "@/features/admin/services/security";
 import { recordAdminAuditEvent } from "@/features/admin/services/audit";
@@ -134,10 +135,13 @@ function hasConfirmedSocialDelivery(row: {
   });
 }
 
-function cloudinaryConfig() {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim() ?? "";
-  const apiKey = process.env.CLOUDINARY_API_KEY?.trim() ?? "";
-  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim() ?? "";
+async function cloudinaryConfig() {
+  // Resolved rather than read from the environment: the vault is the first
+  // source, and reporting "not configured" about a configured account sends the
+  // owner to fix the wrong thing.
+  const cloudName = (await getSecretValue("CLOUDINARY_CLOUD_NAME"))?.trim() ?? "";
+  const apiKey = (await getSecretValue("CLOUDINARY_API_KEY"))?.trim() ?? "";
+  const apiSecret = (await getSecretValue("CLOUDINARY_API_SECRET"))?.trim() ?? "";
   if (!cloudName || !apiKey || !apiSecret) {
     throw new Error("Cloudinary video storage is not configured on the server.");
   }
@@ -158,7 +162,7 @@ function isGeneratedZikrVideo(asset: CloudinaryAsset): boolean {
 }
 
 async function listGeneratedVideos(): Promise<CloudinaryAsset[]> {
-  const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
+  const { cloudName, apiKey, apiSecret } = await cloudinaryConfig();
   const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/resources/search`;
   const authorization = "Basic " + Buffer.from(apiKey + ":" + apiSecret).toString("base64");
   const assets: CloudinaryAsset[] = [];
@@ -195,7 +199,7 @@ async function listGeneratedVideos(): Promise<CloudinaryAsset[]> {
 }
 
 async function deleteCloudinaryVideo(publicId: string): Promise<void> {
-  const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
+  const { cloudName, apiKey, apiSecret } = await cloudinaryConfig();
   const timestamp = Math.floor(Date.now() / 1000).toString();
   const signatureBase = `invalidate=true&public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
   const signature = createHash("sha1").update(signatureBase).digest("hex");
@@ -492,7 +496,7 @@ export async function POST(request: NextRequest) {
     const includeFiles = scope === "files" || scope === "both";
     const includeMemory = scope === "memory" || scope === "both";
 
-    const cloudinary = includeFiles ? cloudinaryConfig() : null;
+    const cloudinary = includeFiles ? await cloudinaryConfig() : null;
     const lockToken = randomUUID();
     const lock = await acquirePurgeLock(lockToken);
     if (!lock.ok) {
