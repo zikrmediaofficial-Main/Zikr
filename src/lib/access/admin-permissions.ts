@@ -11,6 +11,12 @@ export const ADMIN_PERMISSIONS = {
   'prophets.manage': 'إدارة قصص الأنبياء',
   'battles.manage': 'إدارة الغزوات والبيانات التاريخية',
   'media.manage': 'إدارة الوسائط',
+  // Looking at the video factory and running it are separate acts. Until this existed,
+  // video.manage was the only way to open the control centre, so any account that could see
+  // the page could also press its switches: a reader account was a write credential. The read
+  // permission is granted to exactly the roles that already hold video.manage, so nobody's
+  // reach changes - what changes is that "can look" is now expressible on its own.
+  'video.read': 'عرض الفيديوهات والتوليد',
   'video.manage': 'إدارة الفيديوهات والتوليد',
   'video.delete': 'حذف عمليات توليد الفيديو',
   'social.manage': 'إدارة النشر الاجتماعي',
@@ -60,7 +66,7 @@ export const ADMIN_ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[
     'media.manage', 'sections.manage', 'analytics.read',
   ],
   video_manager: [
-    'admin.access', 'dashboard.view', 'media.manage', 'video.manage', 'video.delete',
+    'admin.access', 'dashboard.view', 'media.manage', 'video.read', 'video.manage', 'video.delete',
     'analytics.read', 'audit.read',
   ],
   social_manager: [
