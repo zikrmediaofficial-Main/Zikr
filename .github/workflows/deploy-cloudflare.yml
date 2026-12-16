@@ -516,6 +516,15 @@ jobs:
             if (report.failed.length) console.log("::warning::some prerendered pages could not be written: " + report.failed.map((f) => f.routePath).join(", "));
           '
 
+      # A published page is frozen until the next deploy, so a page that baked its empty state
+      # would stay wrong until somebody deploys again, where a timed route repaired itself within
+      # the hour. This runs before Deploy, so the upload never carries one. The rule it enforces,
+      # and the test to apply before dropping any timer: a timer may only be dropped on a page
+      # whose content changes only at deploy.
+      - name: Assert no timeless page baked its empty state
+        if: success()
+        run: node scripts/verify-prerendered-content.mjs --root .open-next
+
       - name: Assert the public bundle
         run: node scripts/verify-public-bundle.mjs .open-next
 
