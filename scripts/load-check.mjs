@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { CHALLENGE_TITLES, classify, exitCodeFor } from "./lib/edge-verdict.mjs";
+import { CHALLENGE_TITLES, classify, exitCodeFor, titleOf } from "./lib/edge-verdict.mjs";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 /**
  * Post-deploy load check: a real browser burst.
@@ -353,10 +353,14 @@ async function detailRouteResults() {
         status: res.status,
         ms: Date.now() - started,
         resourceLimit,
-        body: resourceLimit ? "error code: 1102" : body.slice(0, 120),
+        // What answered, not only what status it sent: a challenge on a detail route is the edge
+        // talking, and this probe failing on one rolled 024000cf back at 14:34Z on 2026-12-16.
+        title: titleOf(body),
+        mitigated: res.headers.get("cf-mitigated") ?? "",
+        body: resourceLimit ? "error code: 1102" : body.slice(0, 4000),
       });
     } catch (error) {
-      results.push({ path, status: 0, ms: Date.now() - started, error: String(error).slice(0, 120) });
+      results.push({ path, status: 0, ms: Date.now() - started, title: "", mitigated: "", body: "", error: String(error).slice(0, 120) });
     }
   }
   return results;
@@ -525,14 +529,19 @@ async function redirectContractResults() {
       // check. Until 2026-12-12 the wrapper was dropping that header and this contract read a
       // 403 from the bot rules as a broken redirect.
       const res = await fetch(`${base}${contract.from}`, { redirect: "manual" });
+      const body = await res.text();
       results.push({
         ...contract,
         status: res.status,
         location: res.headers.get("location"),
         ms: Date.now() - started,
+        // What answered, so a challenge here can be told from a broken redirect.
+        title: titleOf(body),
+        mitigated: res.headers.get("cf-mitigated") ?? "",
+        body: body.slice(0, 4000),
       });
     } catch (error) {
-      results.push({ ...contract, status: 0, location: null, error: String(error).slice(0, 120) });
+      results.push({ ...contract, status: 0, location: null, title: "", mitigated: "", body: "", error: String(error).slice(0, 120) });
     }
   }
   return results;
@@ -558,6 +567,12 @@ await sleep(Number(flag("pause-before-redirects", 12000)));
 const redirects = await redirectContractResults();
 for (const entry of redirects) {
   if (entry.status >= 300 && entry.status < 400 && landsOn(entry.location) === entry.to) continue;
+  // Same rule as the detail routes: a challenge is the edge, not a broken redirect.
+  const verdict = classify({ status: entry.status, title: entry.title ?? "", mitigated: entry.mitigated ?? "", body: entry.body ?? "" });
+  if (verdict === "challenge" || verdict === "throttled") {
+    inconclusive.push(`${entry.from}: the edge answered ${entry.status} instead of the redirect (${verdict}), so this contract was not measured`);
+    continue;
+  }
   problems.push(
     `${entry.from}: answered ${entry.status || "no response"}${entry.location ? ` with location ${entry.location}` : ""}${entry.error ? ` (${entry.error})` : ""} — a signed-out visit must redirect to ${entry.to}`,
   );
@@ -572,8 +587,19 @@ for (const entry of detailRoutes) {
     continue;
   }
   if (entry.status !== 200) {
+    // The edge answering is not this route failing. This probe did not ask the classifier until
+    // 2026-12-16, and a Cloudflare challenge on /hadith/muslim/3510 failed the run and rolled
+    // 024000cf back to 8ce55d6c at 14:34Z - the second false rollback of the day, from the same
+    // cause one probe further along.
+    const verdict = classify(entry);
+    if (verdict === "challenge" || verdict === "throttled") {
+      inconclusive.push(
+        `${entry.path}: the edge answered ${entry.status} "${entry.title}" instead of the route (${verdict}), so this detail route was not measured`,
+      );
+      continue;
+    }
     problems.push(
-      `${entry.path}: answered ${entry.status || "no response"}${entry.error ? ` (${entry.error})` : ""}${entry.body ? ` — the response said ${JSON.stringify(entry.body)}` : ""} — every detail route must render, and a 404 here means this list needs a current path rather than that the deploy is fine`,
+      `${entry.path}: answered ${entry.status || "no response"}${entry.error ? ` (${entry.error})` : ""}${entry.body ? ` — the response said ${JSON.stringify(entry.body.slice(0, 120))}` : ""} — every detail route must render, and a 404 here means this list needs a current path rather than that the deploy is fine`,
     );
   }
 }

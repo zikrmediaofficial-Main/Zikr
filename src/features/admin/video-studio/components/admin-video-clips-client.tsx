@@ -21,6 +21,8 @@ type Clip = {
   rights_reviewer: string;
   rights_reviewed_at: string;
   status: "pending" | "approved" | "retired";
+  text_screen_verdict: "clean" | "flagged" | null;
+  text_screen_screened_at: string | null;
   times_used: number;
   created_at: string;
 };
@@ -277,7 +279,12 @@ export function AdminVideoClipsClient() {
                     <p className="text-xs text-brand-cream/60">{CATEGORY_LABELS[clip.category]} · {clip.audience === "kids" ? "الأطفال" : "عام"} · {clip.width}×{clip.height} · {clip.duration_seconds}s</p>
                     <p className="break-all text-xs text-brand-cream/50" dir="ltr">{clip.cloudinary_public_id}</p>
                     <p className="text-xs text-brand-cream/60">الحقوق: {clip.rights_license} · المراجع: {clip.rights_reviewer}</p>
-                    <p className="text-xs text-brand-cream/60">الاستخدام: {clip.times_used} · الحالة: {clip.status === "approved" ? "معتمد" : clip.status === "pending" ? "بانتظار المراجعة" : "متقاعد"}</p>
+                    <p className="text-xs text-brand-cream/60">الاستخدام: {clip.times_used} · الحالة: {clip.status === "approved" ? (clip.text_screen_verdict ? "معتمد" : "معتمد — بانتظار فحص النص") : clip.status === "pending" ? "بانتظار المراجعة" : "متقاعد"}</p>
+                    {/* An approved clip with no verdict yet is not selectable: the pool asks for clean.
+                        Saying so here is the difference between patience and a bug report. */}
+                    {clip.status === "approved" && !clip.text_screen_verdict ? (
+                      <p className="text-xs text-amber-300/80">لم يُفحص بعد، لذلك لا يُستخدم في أي فيديو حتى يمرّ الفحص.</p>
+                    ) : null}
                   </div>
                   <div className="flex gap-2">
                     {clip.status === "pending" ? (
