@@ -64,7 +64,7 @@ assert.ok(hadithService.includes("getOfflineHadithBooks(locale)"), "offline coll
 assert.ok(hadithService.includes("createOfflineHadithSnapshotLoader"), "the offline hadith cache must validate and reuse the committed snapshot");
 assert.ok(hadithService.includes("normalizeOfflineHadithSnapshot"), "offline rows must pass through the published-only snapshot validator");
 assert.ok(hadithService.includes("if (!shouldFallbackToExternalHadith(dbHadiths))"), "successful empty published-only database results must remain authoritative");
-assert.ok(hadithService.includes("return dbHadiths.map(mapDbHadith)"), "Arabic originals must remain available when English translation is missing");
+assert.ok(hadithService.includes("dbHadiths.map(mapDbHadith)"), "Arabic originals must remain available when English translation is missing");
 assert.ok(
   hadithService.includes("return getUmmahBook(clean, page, limit, locale);"),
   "English and Arabic book pages must both use the remote fallback when local book rows are unavailable",

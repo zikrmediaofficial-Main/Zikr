@@ -32,7 +32,9 @@ assert.match(clean.covers, /searchHadith/);
 
 const service = readFileSync("src/features/hadith/services/hadith.ts", "utf8");
 const bookRead = service.split("async function getHadithBookImpl(")[1]?.split("async function getHadithByNumberImpl(")[0] ?? "";
-const searchRead = service.split("async function searchHadith(")[1]?.split("export const getHadithBook =")[0] ?? "";
+// The body moved into searchHadithWithSource when the source became part of the answer;
+// searchHadith is the wrapper that drops it. The claim is about the read, not the name.
+const searchRead = service.split("async function searchHadithWithSource(")[1]?.split("export async function searchHadith(")[0] ?? "";
 assert.match(bookRead, /recordHadithReadAttempt\(\);\s*const dbBooks = await readSupabase/, "the book attempt is recorded before its first read");
 assert.match(searchRead, /recordHadithReadAttempt\(\);\s*const dbHadiths = await readSupabase/, "the search attempt is recorded before its read");
 assert.match(searchRead, /if \(offlineMatches.length > 0\) \{\s*recordHadithSnapshotFallback\(/, "the search snapshot branch itself is counted");

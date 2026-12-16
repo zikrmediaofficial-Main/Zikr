@@ -79,7 +79,7 @@ assert.match(service, /if \(dbBooks === null\)\s*\{\s*const offline = await getO
   "a failed single-hadith lookup must use the local published snapshot");
 assert.match(service, /const offlineMatches = await searchOfflineHadith\(q\)/,
   "hadith search must use the local corpus after an actual backend failure");
-assert.match(service, /if \(!shouldFallbackToExternalHadith\(dbHadiths\)\)[\s\S]*?return dbHadiths\.map\(mapDbHadith\)/,
+assert.match(service, /if \(!shouldFallbackToExternalHadith\(dbHadiths\)\)[\s\S]*?dbHadiths\.map\(mapDbHadith\)/,
   "a successful empty published-only database search must remain authoritative");
 assert.match(service, /readPublicJson<unknown>\("offline-content\/v1\/hadith\.json"\)/,
   "the fallback must read the committed offline content dataset, through the asset helper that works on the Worker");
