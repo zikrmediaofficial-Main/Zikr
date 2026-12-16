@@ -18,6 +18,7 @@ import { getYouTubePublishingConnectionHealth } from "@/features/social/services
 import { getYouTubeUploadRefreshToken, readStoredYouTubeDeleteScope } from "@/features/social/services/youtube-oauth-credentials";
 import { clearTikTokConnection, readTikTokConnection } from "@/features/social/services/tiktok-connection";
 import { unblockYouTubeAuthBlockedQueue } from "@/features/social/services/youtube-queue-recovery";
+import { emptyCounters, publishablePlatformAnalytics } from "@/features/social/services/social-analytics-buckets";
 import { getFacebookPageAudienceSnapshot } from "@/features/social/services/facebook-reels-insights";
 import { getTrafficRevenueSnapshot } from "@/features/admin/services/traffic-revenue";
 import { inspectVideoQueueItemExternalApproval, isVideoContentType, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
@@ -379,7 +380,7 @@ export async function GET() {
     const numberValue = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
     const add = (target: Record<string, number>, key: string, value: unknown) => { const count = numberValue(value); if (count !== null) target[key] = (target[key] ?? 0) + count; };
     const publishedPosts = rows.filter(item => item.published_at && (item.status === "published" || successfulPlatforms(item.metadata, item.published_at).size > 0));
-    const platformAnalytics = { youtube: { posts: 0, views: 0, likes: 0, comments: 0, shares: 0 }, facebook: { posts: 0, views: 0, likes: 0, comments: 0, shares: 0 }, facebook_reels: { posts: 0, views: 0, likes: 0, comments: 0, shares: 0 } };
+    const platformCounters: Record<string, { posts: number; views: number; likes: number; comments: number; shares: number }> = { youtube: emptyCounters(), facebook: emptyCounters(), facebook_reels: emptyCounters() };
     const recentPosts = publishedPosts.flatMap(item => {
       const insights = item.metadata?.platformInsights && typeof item.metadata.platformInsights === "object" && !Array.isArray(item.metadata.platformInsights) ? item.metadata.platformInsights as Record<string, unknown> : {};
       const hasResultLedger = hasSocialPlatformResultLedger(item.metadata);
@@ -400,13 +401,19 @@ export async function GET() {
         const views = numberValue(nested.views) ?? numberValue(nested.fb_reels_total_plays) ?? numberValue(nested.blue_reels_play_count);
         const comments = numberValue(nested.comments) ?? numberValue(actions.comments);
         const shares = numberValue(nested.shares) ?? numberValue(actions.shares);
-        const bucket = platformAnalytics[platform as keyof typeof platformAnalytics];
+        const bucket = platformCounters[platform];
         if (!bucket) return [];
         bucket.posts += 1; add(bucket,"views",views); add(bucket,"likes",likes); add(bucket,"comments",comments); add(bucket,"shares",shares);
         return [{ id:item.id,title:item.title,contentType:item.content_type,platform,publishedAt:item.published_at ?? item.created_at,remoteId:typeof delivery.remoteId==="string"?delivery.remoteId:null,url:typeof delivery.url==="string"?delivery.url:null,views,likes,comments,shares,metricsCapturedAt:typeof metric.capturedAt==="string"?metric.capturedAt:null,metricsStatus:typeof metric.status==="string"?metric.status:(Object.keys(metric).length?"available":"awaiting_sync") }];
       });
     }).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).slice(0,100);
     const youtubeAnalytics = trafficSnapshot.youtubeAnalytics;
+    const facebookConnected = facebookHealth.facebookConnectionStatus === "connected";
+    const platformAnalytics = publishablePlatformAnalytics(platformCounters, {
+      youtube: youtubeUploadReady || youtubeHealth.status === "connected",
+      facebook: facebookConnected,
+      facebook_reels: facebookConnected,
+    });
     const socialAnalytics = { platform:platformAnalytics, audience: { youtube:{status:youtubeHealth.status,channelName:youtubeHealth.channelName,subscribers:youtubeHealth.subscribers,totalViews:youtubeHealth.totalViews,videoCount:youtubeHealth.videoCount,subscribersGained:youtubeAnalytics.subscribersGained,subscribersLost:youtubeAnalytics.subscribersLost,views28d:youtubeAnalytics.views,likes28d:youtubeAnalytics.likes,comments28d:youtubeAnalytics.comments,shares28d:youtubeAnalytics.shares,watchMinutes28d:youtubeAnalytics.estimatedMinutesWatched}, facebook:{status:facebookAudience.status,pageName:facebookAudience.pageName,followers:facebookAudience.followers,pageLikes:facebookAudience.likes} }, posts:recentPosts,capturedAt:new Date().toISOString() };
     const oldestQueuedAt =
       rows
