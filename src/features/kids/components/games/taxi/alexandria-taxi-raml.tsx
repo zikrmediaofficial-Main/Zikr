@@ -20,17 +20,24 @@ export type RamlTaxiProps = {
 
 type Hud = {
   money: number;
+  target: number;
+  fuel: number;
   damage: number;
   seconds: number;
   street: string;
   destination: string;
+  /** Radians to turn, positive is right: the arrow's angle on screen. */
+  bearing: number;
   distance: number;
   delivered: number;
   district: string;
 };
 
 const EMPTY: Hud = {
+  bearing: 0,
   money: 0,
+  target: 8,
+  fuel: 100,
   damage: 0,
   seconds: 0,
   street: "",
@@ -59,6 +66,15 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
   const [hud, setHud] = useState<Hud>(EMPTY);
   const [cost, setCost] = useState({ calls: 0, triangles: 0, buildings: 0, roads: 0 });
   const [toast, setToast] = useState("");
+  const [report, setReport] = useState<{
+    delivered: number;
+    target: number;
+    taken: number;
+    spent: number;
+    profit: number;
+    accidents: number;
+    stars: number;
+  } | null>(null);
   const pausedRef = useRef(paused);
 
   useEffect(() => {
@@ -104,6 +120,12 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
                 timeSeconds: value.seconds,
                 mistakes: value.damage,
               });
+            },
+            onDayReport: (report) => {
+              // The day's report is drawn here rather than by the shared result
+              // card: that card is translucent and carries another game's copy,
+              // and a report the player cannot read is not a report.
+              setReport(report);
             },
             onArrived: (fare) => {
               setToast(isEnglish ? `Fare paid: ${fare}` : `الأجرة: ${fare}`);
@@ -221,13 +243,26 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
               <span className="min-w-0 flex-1 truncate text-right text-brand-gold">→ {hud.destination}</span>
             </div>
 
+            <div className="pointer-events-none absolute right-4 top-28 grid place-items-center">
+              <div
+                className="grid h-14 w-14 place-items-center rounded-full border"
+                style={{ backgroundColor: "rgba(6, 20, 26, 0.8)", borderColor: "rgba(242,193,78,0.55)" }}
+                aria-label={isEnglish ? "Direction to the drop-off" : "اتجاه النزول"}
+              >
+                <svg width="34" height="34" viewBox="0 0 24 24" style={{ transform: `rotate(${hud.bearing}rad)` }}>
+                  <path d="M12 3 L18 20 L12 16 L6 20 Z" fill="#f2c14e" />
+                </svg>
+              </div>
+            </div>
+
+            {!report && (
             <div className="pointer-events-none absolute inset-x-0 top-11 flex justify-center gap-1.5 px-3">
               {[
                 { label: isEnglish ? "Fare" : "الأجرة", value: num(hud.money) },
-                { label: isEnglish ? "Done" : "وصلت", value: num(hud.delivered) },
+                { label: isEnglish ? "Fares" : "وصلات", value: `${num(hud.delivered)}/${num(hud.target)}` },
                 { label: isEnglish ? "Left" : "الباقي", value: `${num(hud.distance)} م` },
                 { label: isEnglish ? "Clock" : "الوقت", value: clock(hud.seconds) },
-                { label: isEnglish ? "Damage" : "الضرر", value: hud.damage > 0 ? num(hud.damage) : isEnglish ? "none" : "بلا ضرر" },
+                { label: isEnglish ? "Fuel" : "بنزين", value: `${num(hud.fuel)}%` },
               ].map((item) => (
                 <div
                   key={item.label}
@@ -239,10 +274,11 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
                 </div>
               ))}
             </div>
+            )}
 
             {/* Solid controls on the bottom edge. A translucent disc in the middle
                 of the road reads as a stain on the tarmac, not as a pedal. */}
-            <div dir="ltr" className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3 pb-4">
+            <div dir="ltr" className={report ? "pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3 pb-4 opacity-30" : "absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3 pb-4"}>
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -285,6 +321,50 @@ export function AlexandriaTaxiRaml({ restartToken, paused, onHud, onResult, onSo
                 {isEnglish ? "GO" : "امشي"}
               </button>
             </div>
+
+            {hud.damage > 0 && (
+              <div className="pointer-events-none absolute left-3 top-24 rounded-lg px-2 py-1 text-[11px] font-bold" style={{ backgroundColor: "rgba(120, 20, 20, 0.85)", color: "#ffe9e2" }}>
+                {isEnglish ? `Damage ${num(hud.damage)}` : `ضرر ${num(hud.damage)}`}
+              </div>
+            )}
+
+            {report && (
+              <div
+                className="absolute inset-x-3 bottom-[104px] top-4 grid place-items-center rounded-2xl border px-4"
+                style={{ backgroundColor: "#071b24", borderColor: "rgba(242,193,78,0.45)", color: "#fdf3d7" }}
+              >
+                <div className="w-full text-center">
+                  <div className="text-lg font-black text-brand-gold">{isEnglish ? "The day is done" : "خلص اليوم"}</div>
+                  <div className="mt-1 text-[13px] leading-6">
+                    {isEnglish
+                      ? `${num(report.delivered)} fares today, against a target of ${num(report.target)}.`
+                      : `وصّلت ${num(report.delivered)} ركاب، والهدف كان ${num(report.target)}.`}
+                  </div>
+                  <div className="mt-3 text-2xl text-brand-gold" aria-label={`${report.stars}/3`}>
+                    {"★".repeat(report.stars)}
+                    <span className="text-white/15">{"★".repeat(3 - report.stars)}</span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
+                    <div className="rounded-xl border border-white/15 px-2 py-2">
+                      <div className="opacity-70">{isEnglish ? "Taken" : "دخل"}</div>
+                      <div className="text-[15px] font-bold">{num(report.taken)}</div>
+                    </div>
+                    <div className="rounded-xl border border-white/15 px-2 py-2">
+                      <div className="opacity-70">{isEnglish ? "Spent" : "خرج"}</div>
+                      <div className="text-[15px] font-bold">{num(report.spent)}</div>
+                    </div>
+                    <div className="rounded-xl border border-white/15 px-2 py-2">
+                      <div className="opacity-70">{isEnglish ? "Profit" : "المكسب"}</div>
+                      <div className="text-[15px] font-bold">{num(report.profit)}</div>
+                    </div>
+                    <div className="rounded-xl border border-white/15 px-2 py-2">
+                      <div className="opacity-70">{isEnglish ? "Accidents" : "حوادث"}</div>
+                      <div className="text-[15px] font-bold">{num(report.accidents)}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {toast && (
               <div className="pointer-events-none absolute inset-x-0 top-24 mx-auto w-fit rounded-full bg-brand-emerald/90 px-4 py-2 text-sm text-white">

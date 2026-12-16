@@ -1,9 +1,16 @@
 import * as THREE from "three";
 import { createTaxiModel } from "../taxi-art";
 import {
+  dayTarget,
+  deliver,
+  reportOf,
+  startOfDay,
+  type Economy,
+  type Mission,
+} from "@/lib/games/taxi-loop";
+import {
   DRIVE,
   destinations,
-  fareFor,
   footprints,
   hitsBuilding,
   metresBetween,
@@ -36,9 +43,13 @@ export type RamlHud = {
   seconds: number;
   street: string;
   destination: string;
+  bearing: number;
   distance: number;
   delivered: number;
   district: string;
+  /** What the day asks for, so the count on screen is a fraction of a real target. */
+  target: number;
+  fuel: number;
 };
 
 export type RamlCallbacks = {
@@ -46,6 +57,7 @@ export type RamlCallbacks = {
   onReady: () => void;
   onError: (message: string) => void;
   onArrived: (fare: number) => void;
+  onDayReport: (report: ReturnType<typeof reportOf>) => void;
 };
 
 /**
@@ -550,9 +562,14 @@ export class RamlScene {
   private input: DriveInput = { throttle: 0, brake: 0, steer: 0 };
   private destination: Destination | null = null;
   private seconds = 0;
-  private money = 0;
   private damage = 0;
-  private delivered = 0;
+  private economy: Economy = startOfDay(dayTarget(0, 1));
+  /** Metres driven since the last drop-off: the fuel bill is per kilometre. */
+  private legMetres = 0;
+  private lastX: number;
+  private lastZ: number;
+  /** Damage taken on this leg, charged at the workshop when the fare settles. */
+  private pendingDamage = 0;
   private lastFrame = 0;
   private frame = 0;
   private running = false;
@@ -570,8 +587,12 @@ export class RamlScene {
     this.chunk = options.chunk;
     this.callbacks = options.callbacks;
     this.destinations = destinations(options.chunk.roads);
+    this.lastX = 0;
+    this.lastZ = 0;
     this.shapes = footprints(options.chunk.buildings);
     this.state = startOf(options.chunk.roads);
+    this.lastX = this.state.x;
+    this.lastZ = this.state.z;
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: options.canvas,
@@ -645,6 +666,10 @@ export class RamlScene {
       hits: this.hits,
       clearance: Math.round(contact.clearance * 100) / 100,
       street: contact.name,
+      destination: this.destination ? { x: this.destination.x, z: this.destination.z, name: this.destination.name } : null,
+      delivered: this.economy.delivered,
+      target: this.economy.target,
+      cash: this.economy.cash,
     };
   }
 
@@ -658,6 +683,15 @@ export class RamlScene {
     this.damage = 0;
     this.hits = 0;
     this.blocked = false;
+  }
+
+  /** Radians from where the car points to where the drop-off is; positive is right. */
+  private bearingTo(target: { x: number; z: number }) {
+    const wanted = Math.atan2(target.z - this.state.z, target.x - this.state.x);
+    let delta = wanted - this.state.heading;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    return delta;
   }
 
   /** Put the car somewhere on purpose. Used by the collision tests. */
@@ -712,7 +746,9 @@ export class RamlScene {
       // the player sixty times a second for standing still.
       if (!this.blocked) {
         this.hits += 1;
-        this.damage += Math.min(12, Math.abs(this.state.speed) * 0.5);
+        const hit = Math.min(12, Math.abs(this.state.speed) * 0.5);
+        this.damage += hit;
+        this.pendingDamage += hit;
         this.blocked = true;
       }
       this.state = { ...this.state, speed: -this.state.speed * 0.12 };
@@ -722,15 +758,34 @@ export class RamlScene {
     }
     this.seconds += dt;
 
+    this.legMetres += Math.hypot(this.state.x - this.lastX, this.state.z - this.lastZ);
+    this.lastX = this.state.x;
+    this.lastZ = this.state.z;
+
     if (this.destination) {
       const distance = metresBetween(this.state, this.destination);
       if (distance < 18) {
-        const fare = fareFor(distance, this.seconds);
-        this.money += fare.total;
-        this.delivered += 1;
-        this.callbacks.onArrived(fare.total);
+        const mission: Mission = {
+          id: `${this.chunk.id}-fare`,
+          district: this.chunk.id,
+          family: "ride",
+          from: this.chunk.nameAr,
+          to: this.destination.name,
+          distance: Math.round(this.legMetres),
+          budget: Math.round(this.legMetres / 7 + 25),
+        };
+        const settled = deliver(this.economy, mission, this.seconds, this.legMetres, this.pendingDamage);
+        this.economy = settled.economy;
+        this.callbacks.onArrived(settled.fare);
         this.seconds = 0;
-        this.pickDestination();
+        this.legMetres = 0;
+        this.pendingDamage = 0;
+        if (this.economy.delivered >= this.economy.target) {
+          this.destination = null;
+          this.callbacks.onDayReport(reportOf(this.economy));
+        } else {
+          this.pickDestination();
+        }
       }
     }
 
@@ -743,14 +798,17 @@ export class RamlScene {
     if (this.hudClock > 0.1) {
       this.hudClock = 0;
       this.callbacks.onHud({
-        money: this.money,
+        money: this.economy.cash,
         damage: Math.round(this.damage),
         seconds: Math.round(this.seconds),
         street: contact.name,
         destination: this.destination?.name ?? "",
+        bearing: this.destination ? this.bearingTo(this.destination) : 0,
         distance: this.destination ? Math.round(metresBetween(this.state, this.destination)) : 0,
-        delivered: this.delivered,
+        delivered: this.economy.delivered,
         district: this.chunk.nameAr,
+        target: this.economy.target,
+        fuel: Math.round(this.economy.fuel),
       });
     }
   }
