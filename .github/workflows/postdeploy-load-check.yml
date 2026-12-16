@@ -1,0 +1,150 @@
+name: postdeploy-load-check
+
+# The burst check that will take over from deploy-cloudflare's in-job step, with the two things
+# that step could not have: a pinned target and a recovery path.
+#
+# Not yet the judge of a deploy. Until the superseded path has been exercised against a real pair
+# of deploys, deploy-cloudflare keeps its own load check and this workflow runs alongside it. Both
+# exist on purpose; removing the in-job one is the follow-up, not this change.
+#
+# Why the move: the check spends six to ten minutes of every deploy asleep on purpose - a 20s
+# settle, 12s between each of ten routes, 12s before the redirect contracts - because the zone
+# rate-limits page traffic at 200 requests per 10 seconds per IP and a page load pulls about 40
+# requests. The pauses stay. Inside the deploy job they held that job's concurrency group, so
+# every commit behind it waited and the site fell a batch behind main on every merge.
+#
+# The race this is built around: a check for deploy A can finish after deploy B has gone live. An
+# unpinned rollback then rolls back B - a deploy nobody judged - and can split the public and admin
+# Workers. So the check pins its target from the triggering run's `deploy-versions` artifact, reads
+# the live pair, and only sweeps or rolls back when the two agree.
+on:
+  workflow_run:
+    workflows: ["deploy-cloudflare"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+# No workflow-level concurrency. The production mutation lock is on the rollback job alone: the
+# sweep is a read and must not queue behind a deploy, and the deploy must not queue behind a
+# ten-minute sweep. Only the job that writes to production takes the shared group.
+
+jobs:
+  load-check:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    outputs:
+      pin_state: ${{ steps.pin.outputs.state }}
+      expected: ${{ steps.record.outputs.expected }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Read the pair this deploy left serving
+        id: record
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pin
+          run_id="${{ github.event.workflow_run.id }}"
+          artifact=$(gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts" \
+                       --jq '.artifacts[] | select(.name=="deploy-versions") | .archive_download_url' 2>/dev/null | head -1)
+          if [ -z "$artifact" ]; then
+            echo "::error::Deploy run ${run_id} recorded no deploy-versions artifact, so this check has no target to judge."
+            exit 1
+          fi
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" "$artifact" -o /tmp/pin/deploy-versions.zip
+          unzip -o -q /tmp/pin/deploy-versions.zip -d /tmp/pin
+          cat /tmp/pin/deploy-versions.json
+          echo "expected=$(cat /tmp/pin/deploy-versions.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Read what the site serves now
+        run: |
+          set -euo pipefail
+          commit=$(curl -sS -H "x-zikr-ci-smoke: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}" \
+                     -H "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" \
+                     https://zikrmediaofficial.dpdns.org/api/health | jq -r '.commit // ""')
+          read_version() {
+            npx wrangler deployments status --name "$1" --json 2>/dev/null \
+              | jq -r 'if type=="array" then (.[0].versions[0].version_id // .[0].version_id) else (.versions[0].version_id // .version_id) end // empty'
+          }
+          jq -n --arg sha "$commit" --arg pub "$(read_version zikr)" --arg adm "$(read_version zikr-admin)" \
+            '{sha: $sha, publicVersionId: $pub, adminVersionId: $adm}' > /tmp/pin/live.json
+          cat /tmp/pin/live.json
+
+      - name: Decide whether this check may judge anything
+        id: pin
+        run: |
+          node scripts/postdeploy-pin.mjs --expected /tmp/pin/deploy-versions.json --live /tmp/pin/live.json \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Burst check
+        if: steps.pin.outputs.state == 'pinned'
+        env:
+          LOAD_CHECK_BASE_URL: https://zikrmediaofficial.dpdns.org
+          LOAD_CHECK_PUBLIC_DOMAIN: https://zikrmediaofficial.dpdns.org
+        run: |
+          sleep 20
+          # One tab, one load per route, in order. A six-tab burst trips our own limiter and the
+          # check then reports the limiter instead of the site: on a68b9cc, 9 of 11 routes passed
+          # and /en came back 429 on all six loads. A rate-limit expression on this plan cannot
+          # reference a header, so the runner cannot be exempted; the probe stays under the limit.
+          node scripts/load-check.mjs "$LOAD_CHECK_BASE_URL" --concurrency 1
+
+  # The only job here that writes to production, and the only one that takes the lock.
+  rollback:
+    needs: load-check
+    if: failure() && needs.load-check.outputs.pin_state == 'pinned'
+    concurrency:
+      group: zikr-production-mutation
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Re-verify the target, then roll both Workers back
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pin
+          echo '${{ needs.load-check.outputs.expected }}' > /tmp/pin/deploy-versions.json
+          # Re-read the site under the lock: it may have moved on while the sweep ran, and rolling
+          # back a deploy nobody judged is worse than leaving a bad one for a human.
+          commit=$(curl -sS -H "x-zikr-ci-smoke: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}" \
+                     -H "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" \
+                     https://zikrmediaofficial.dpdns.org/api/health | jq -r '.commit // ""')
+          expected=$(jq -r '.sha' /tmp/pin/deploy-versions.json)
+          if [ "$commit" != "$expected" ]; then
+            echo "::notice::Superseded before rollback: expected ${expected:0:8}, the site now serves ${commit:0:8}. Nothing is rolled back."
+            exit 0
+          fi
+          # Both Workers or neither: the admin panel's client chunks live in the public Worker's asset
+          # set, so rolling back one leaves /admin asking for chunk hashes nobody serves.
+          echo "Load check failed on ${expected:0:8}; rolling both Workers back to the previous version."
+          npx wrangler rollback --name zikr --yes --message "auto-rollback: post-deploy load check failed on ${expected:0:8}"
+          if ! npx wrangler rollback --name zikr-admin --yes --message "auto-rollback: post-deploy load check failed on ${expected:0:8}"; then
+            echo "::error::The public Worker rolled back but the admin Worker did not, so /admin serves a build whose assets the public Worker no longer has. Redeploy both from the last good commit before anything else."
+            exit 1
+          fi
+          sleep 15
+          node scripts/postdeploy-guard.mjs https://zikrmediaofficial.dpdns.org --warm-only || true
+          echo "::error::Deploy ${expected:0:8} was rolled back after a failed post-deploy load check. The commit is still on main: deploy-cloudflare refuses to deploy anything containing it until a later commit clears it in docs/release/load-check-clear.json with a reason."
