@@ -1,0 +1,261 @@
+/**
+ * Raml: the drive, as pure functions.
+ *
+ * The car is a bicycle model with weight: it accelerates, it rolls, it brakes
+ * harder than it accelerates, and it cannot turn on the spot. Nothing here
+ * touches three.js, so the feel can be tested and tuned without a browser, and
+ * a frame that looks wrong can never be confused with a model that drives wrong.
+ *
+ * Units are metres and seconds. `heading` is radians clockwise from +x (east),
+ * matching the chunk's local frame.
+ */
+
+export type ChunkRoad = {
+  /** Centre-line, in metres, from the chunk origin. */
+  p: Array<[number, number]>;
+  /** Carriageway width in metres. */
+  w: number;
+  /** OSM highway class. */
+  c: string;
+  n?: string;
+  one?: 1;
+};
+
+export type ChunkBuilding = {
+  p: Array<[number, number]>;
+  h: number;
+  k: string;
+  n?: string;
+  /** 1 when the height is the district average rather than a tag. */
+  e?: 1;
+};
+
+export type RamlChunk = {
+  id: string;
+  nameAr: string;
+  nameEn: string;
+  licence: string;
+  attribution: string;
+  origin: [number, number];
+  size: [number, number];
+  source: string;
+  buildings: ChunkBuilding[];
+  roads: ChunkRoad[];
+  rails: Array<{ p: Array<[number, number]>; c: string; n?: string }>;
+};
+
+export type DriveState = {
+  x: number;
+  z: number;
+  heading: number;
+  speed: number;
+};
+
+export type DriveInput = {
+  /** 0..1 */
+  throttle: number;
+  /** 0..1 */
+  brake: number;
+  /** -1..1, negative is left */
+  steer: number;
+};
+
+/**
+ * Tuned for a 504 in city traffic: it reaches 50 km/h in about five seconds and
+ * stops from that in about two. The numbers are deliberately not arcade-fast -
+ * a taxi that turns like a mouse is the thing that makes a driving game feel
+ * cheap.
+ */
+export const DRIVE = {
+  maxSpeed: 26,
+  reverseSpeed: 6,
+  accel: 7.2,
+  brake: 15,
+  /** Linear rolling drag, per second. Equilibrium speed is accel / drag. */
+  drag: 0.3,
+  /** Radians per second at full lock and full grip. */
+  turnRate: 0.9,
+  /** Below this speed the wheel does nothing, as on a real car. */
+  gripFloor: 2.5,
+  /** Sand takes half the drive and caps the speed; it does not stop the car. */
+  offRoadAccel: 0.5,
+  offRoadMax: 9,
+} as const;
+
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+
+/** One physics step. `offRoad` slows the car and caps it, it never stops it dead. */
+export function stepDrive(state: DriveState, input: DriveInput, dt: number, offRoad: boolean): DriveState {
+  const throttle = clamp(input.throttle, 0, 1);
+  const brake = clamp(input.brake, 0, 1);
+  const steer = clamp(input.steer, -1, 1);
+
+  let speed = state.speed;
+  const accel = throttle * DRIVE.accel * (offRoad ? DRIVE.offRoadAccel : 1);
+  speed += (accel - brake * DRIVE.brake) * dt;
+  speed -= speed * DRIVE.drag * dt;
+  // Sand caps the speed rather than dragging the car to a crawl: a kerb you can
+  // cross at walking pace is a wall with extra steps.
+  if (offRoad && Math.abs(speed) > DRIVE.offRoadMax) speed = Math.sign(speed) * DRIVE.offRoadMax;
+  speed = clamp(speed, -DRIVE.reverseSpeed, DRIVE.maxSpeed);
+
+  // A car turns because it is moving. At a standstill the wheel is not a pivot.
+  const grip = Math.min(1, Math.abs(speed) / DRIVE.gripFloor);
+  const direction = speed >= 0 ? 1 : -1;
+  const heading = state.heading + steer * DRIVE.turnRate * grip * direction * dt;
+
+  return {
+    x: state.x + Math.cos(heading) * speed * dt,
+    z: state.z + Math.sin(heading) * speed * dt,
+    heading,
+    speed,
+  };
+}
+
+function distanceToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const lengthSquared = dx * dx + dz * dz;
+  if (lengthSquared === 0) return Math.hypot(px - ax, pz - az);
+  const t = clamp(((px - ax) * dx + (pz - az) * dz) / lengthSquared, 0, 1);
+  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+}
+
+export type RoadContact = {
+  /** Metres from the carriageway edge: positive is on the road. */
+  clearance: number;
+  road: ChunkRoad | null;
+  name: string;
+};
+
+/**
+ * How far the car is from the nearest carriageway, measured from its edge.
+ * This is what decides grip and what the HUD calls the street you are on.
+ */
+export function nearestRoad(x: number, z: number, roads: ChunkRoad[]): RoadContact {
+  let best = Number.POSITIVE_INFINITY;
+  let road: ChunkRoad | null = null;
+  for (const candidate of roads) {
+    for (let index = 1; index < candidate.p.length; index += 1) {
+      const [ax, az] = candidate.p[index - 1];
+      const [bx, bz] = candidate.p[index];
+      const distance = distanceToSegment(x, z, ax, az, bx, bz);
+      if (distance < best) {
+        best = distance;
+        road = candidate;
+      }
+    }
+  }
+  return {
+    clearance: best === Number.POSITIVE_INFINITY ? -Infinity : road ? road.w / 2 - best : -Infinity,
+    road,
+    name: road?.n ?? "",
+  };
+}
+
+/** A place to stand the car on at the start: the middle of the longest driveable street. */
+export function startOf(roads: ChunkRoad[]): DriveState {
+  const driveable = roads
+    .filter((road) => road.w >= 6 && road.p.length >= 2)
+    .sort((a, b) => lengthOf(b) - lengthOf(a));
+  const road = driveable[0] ?? roads[0];
+  if (!road) return { x: 0, z: 0, heading: 0, speed: 0 };
+  const middle = road.p[Math.floor(road.p.length / 2)] ?? road.p[0];
+  const next = road.p[Math.floor(road.p.length / 2) + 1] ?? road.p[road.p.length - 1];
+  return {
+    x: middle[0],
+    z: middle[1],
+    heading: Math.atan2(next[1] - middle[1], next[0] - middle[0]),
+    speed: 0,
+  };
+}
+
+export function lengthOf(road: ChunkRoad): number {
+  let total = 0;
+  for (let index = 1; index < road.p.length; index += 1) {
+    total += Math.hypot(road.p[index][0] - road.p[index - 1][0], road.p[index][1] - road.p[index - 1][1]);
+  }
+  return total;
+}
+
+/** The destination a fare asks for: a named street, at the point nearest the centre. */
+export type Destination = { x: number; z: number; name: string };
+
+export function destinations(roads: ChunkRoad[]): Destination[] {
+  const byName = new Map<string, ChunkRoad>();
+  for (const road of roads) {
+    if (!road.n || road.w < 6) continue;
+    const existing = byName.get(road.n);
+    if (!existing || lengthOf(road) > lengthOf(existing)) byName.set(road.n, road);
+  }
+  return [...byName.entries()]
+    .map(([name, road]) => {
+      const point = road.p.reduce(
+        (best, current) => (Math.hypot(current[0], current[1]) < Math.hypot(best[0], best[1]) ? current : best),
+        road.p[0],
+      );
+      return { x: point[0], z: point[1], name };
+    })
+    .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+}
+
+export function metresBetween(a: { x: number; z: number }, b: { x: number; z: number }) {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
+
+/** Ray casting: true when the point is inside the footprint. */
+export function pointInPolygon(x: number, z: number, polygon: Array<[number, number]>): boolean {
+  let inside = false;
+  for (let index = 0, previous = polygon.length - 1; index < polygon.length; previous = index, index += 1) {
+    const [xi, zi] = polygon[index];
+    const [xj, zj] = polygon[previous];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+export type Footprint = {
+  /** Bounding box, so most tests never reach the polygon. */
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  p: Array<[number, number]>;
+};
+
+export function footprints(buildings: ChunkBuilding[]): Footprint[] {
+  return buildings.map((building) => {
+    const xs = building.p.map((point) => point[0]);
+    const zs = building.p.map((point) => point[1]);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), p: building.p };
+  });
+}
+
+/**
+ * True when a car of this radius at this point is inside a wall. The radius is
+ * sampled on four sides rather than as a circle: four point tests per footprint
+ * is cheap enough to run every frame and it catches the corners that matter.
+ */
+export function hitsBuilding(x: number, z: number, shapes: Footprint[], radius: number): boolean {
+  for (const shape of shapes) {
+    if (x + radius < shape.x0 || x - radius > shape.x1 || z + radius < shape.z0 || z - radius > shape.z1) continue;
+    if (
+      pointInPolygon(x, z, shape.p) ||
+      pointInPolygon(x + radius, z, shape.p) ||
+      pointInPolygon(x - radius, z, shape.p) ||
+      pointInPolygon(x, z + radius, shape.p) ||
+      pointInPolygon(x, z - radius, shape.p)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The fare: distance priced by the metre, plus a tip that shrinks with time. */
+export function fareFor(distance: number, seconds: number): { base: number; tip: number; total: number } {
+  const base = Math.round(distance * 0.45 + 8);
+  const tip = Math.max(0, Math.round(12 - seconds * 0.08));
+  return { base, tip, total: base + tip };
+}
