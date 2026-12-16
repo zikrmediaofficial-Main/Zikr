@@ -6,7 +6,6 @@ import { getDuas } from "@/features/dua/services/dua";
 import { getProphets } from "@/features/prophets/services/prophets";
 import { getPublishedCompanions } from "@/features/companions/services/companions";
 import { getStories } from "@/features/stories/services/stories";
-import { hadithResultHref } from "@/features/search/services/hadith-result-link";
 import { searchLocalQuran } from "@/features/quran/services/quran-server";
 import { surahs as fallbackSurahs } from "@/features/quran/data/fallback";
 import { searchScholars } from "@/features/scholars/services/scholars";
@@ -19,6 +18,27 @@ export type { PublicSearchResult } from "@/features/search/public-search-results
 
 const MAX_RESULTS_PER_TYPE = 6;
 
+/**
+ * How much of the result budget the Qur'an may take in each language.
+ *
+ * The verses are prepended and were given the whole budget, so an English query came back
+ * as a screen of Arabic verses with the rest of the index pushed out. Arabic readers get
+ * the same behaviour as before; English readers get a share, because an English reader is
+ * usually not looking for a verse and, when they are, the translation is one click away.
+ */
+const MAX_VERSE_RESULTS: Record<SearchLocale, number> = { ar: 40, en: 8 };
+
+export type SearchLocale = "ar" | "en";
+
+/**
+ * The cache key. Search results differ by language, so a key built from the query alone
+ * serves an English reader the Arabic result set (and the reverse) for a minute after
+ * either one searches. The locale is part of the key for that reason.
+ */
+export function searchCacheKey(query: string, locale: SearchLocale): string {
+  return locale + ":" + query;
+}
+
 type LocalQuranMatch = Awaited<ReturnType<typeof searchLocalQuran>>[number];
 
 /**
@@ -26,6 +46,11 @@ type LocalQuranMatch = Awaited<ReturnType<typeof searchLocalQuran>>[number];
  * mapped here and merged into both search paths. Without this the indexed path
  * returned nothing for a verse and the mushaf's search entry led to a dead end.
  */
+const surahNameEn = (surahNumber: number): string => {
+  const surah = fallbackSurahs.find((row) => row.id === surahNumber);
+  return surah?.nameEn ?? `#${surahNumber}`;
+};
+
 const surahNameAr = (surahNumber: number): string =>
   fallbackSurahs.find((row) => row.id === surahNumber)?.nameAr ?? "";
 
@@ -50,7 +75,7 @@ function normalizeSurahRows(results: PublicSearchResult[]): PublicSearchResult[]
   });
 }
 
-function ayahResults(matches: LocalQuranMatch[]): PublicSearchResult[] {
+function ayahResults(matches: LocalQuranMatch[], locale: SearchLocale = "ar"): PublicSearchResult[] {
   return matches
     .filter((ayah): ayah is LocalQuranMatch & { surahNumber: number } => Boolean(ayah.surahNumber))
     .slice(0, MAX_RESULTS_PER_TYPE)
@@ -58,13 +83,21 @@ function ayahResults(matches: LocalQuranMatch[]): PublicSearchResult[] {
       id: `quran-${ayah.surahNumber}-${ayah.numberInSurah}`,
       type: "ayah",
       labelAr: "آية",
+      // The verse itself is Arabic in both languages: it is the material. What follows the
+      // reader is the frame around it, which is ours to translate.
       title: ayah.text.replace(/^\uFEFF/, "").slice(0, 90),
-      subtitle: `القرآن الكريم — سورة ${surahNameAr(ayah.surahNumber)} — آية ${ayah.numberInSurah}`,
+      subtitle:
+        locale === "en"
+          ? `Qur'an · Surah ${surahNameEn(ayah.surahNumber)} · verse ${ayah.numberInSurah}`
+          : `القرآن الكريم — سورة ${surahNameAr(ayah.surahNumber)} — آية ${ayah.numberInSurah}`,
       href: `/quran/${ayah.surahNumber}/${ayah.numberInSurah}`,
     }));
 }
 
-async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> {
+async function legacyGlobalSearch(
+  query: string,
+  locale: SearchLocale = "ar",
+): Promise<PublicSearchResult[]> {
   const q = normalizeArabicSearchText(query);
   if (q.length < 2) return [];
 
@@ -81,7 +114,9 @@ async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> 
       getPublicContentLibrary(1000, "ar"),
     ]);
 
-  const results: PublicSearchResult[] = [...ayahResults(quran)];
+  const results: PublicSearchResult[] = [
+    ...ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]),
+  ];
 
 
   for (const item of hadith.slice(0, MAX_RESULTS_PER_TYPE)) {
@@ -90,10 +125,8 @@ async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> 
       type: "hadith",
       labelAr: "حديث",
       title: item.arab?.slice(0, 90) || `حديث ${item.number}`,
-      subtitle: item.bookSlug ? `حديث رقم ${item.number} — ${item.bookSlug}` : `حديث رقم ${item.number}`,
-      // Our own copy, at its own address. "/hadith" made the result uncitable and dropped the
-      // reader on the index; a result that cannot reach the hadith it names is not a result.
-      href: hadithResultHref(item),
+      subtitle: `حديث رقم ${item.number}`,
+      href: "/hadith",
     });
   }
 
@@ -170,7 +203,7 @@ async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> 
         labelAr: "مقال",
         title: item.title,
         subtitle: item.summary || item.author || "مقال تعليمي من مكتبة ذِكر",
-        href: `/library/${item.slug}`,
+        href: `/articles/${item.slug}`,
       });
       if (results.filter((r) => r.type === "article").length >= MAX_RESULTS_PER_TYPE) break;
     }
@@ -212,9 +245,7 @@ async function legacyGlobalSearch(query: string): Promise<PublicSearchResult[]> 
 }
 
 
-type IndexedOutcome = { results: PublicSearchResult[]; capped: boolean };
-
-async function searchIndexedContent(query: string): Promise<IndexedOutcome | null> {
+async function searchIndexedContent(query: string): Promise<PublicSearchResult[] | null> {
   if (!isSupabaseConfigured()) return null;
 
   try {
@@ -231,42 +262,26 @@ async function searchIndexedContent(query: string): Promise<IndexedOutcome | nul
 
     if (!Array.isArray(rows)) throw new Error("Search RPC returned an unexpected payload.");
 
-    // `capped` says the hadith branch answered from a sample because a book had more matches
-    // than the cap allows. It rides on every row, so reading it from the first row that carries it
-    // is enough; a mapper that does not know the key drops it, which is why the function could
-    // ship before this code did.
-    const mapped = mapPublicSearchRows(rows);
-    const capped = rows.some(
-      (row) => Boolean(row) && typeof row === 'object' && (row as Record<string, unknown>).capped === true,
-    );
-    return { results: mapped, capped };
+    return mapPublicSearchRows(rows);
   } catch (error) {
     console.error("[search] Indexed Supabase search failed; using bounded fallback:", error);
     return null;
   }
 }
 
-export type SearchPageOutcome = { results: PublicSearchResult[]; capped: boolean };
-
-/**
- * The page needs one thing the API does not: whether the answer came from a sample.
- *
- * `capped` is true when the hadith branch hit its per-book cap, which means the six hadiths shown
- * are the best six of the rows the cap allowed rather than the best six of everything that
- * matched. A page that shows results without saying that tells a reader with a very common word
- * that these are the best matches, and they are not necessarily.
- */
-export async function searchPage(query: string): Promise<SearchPageOutcome> {
+export async function globalSearch(
+  query: string,
+  locale: SearchLocale = "ar",
+): Promise<PublicSearchResult[]> {
   const cleanQuery = query.trim();
-  if (cleanQuery.length < 2 || cleanQuery.length > 100) return { results: [], capped: false };
+  if (cleanQuery.length < 2 || cleanQuery.length > 100) return [];
 
-  const [indexed, quran] = await Promise.all([
+  const [indexedResults, quran] = await Promise.all([
     searchIndexedContent(cleanQuery),
     searchLocalQuran(cleanQuery, "ar").catch(() => [] as LocalQuranMatch[]),
   ]);
-  if (indexed !== null) {
-    const indexedResults = indexed.results;
-    const verses = ayahResults(quran);
+  if (indexedResults !== null) {
+    const verses = ayahResults(quran, locale).slice(0, MAX_VERSE_RESULTS[locale]);
     const knownHrefs = new Set(indexedResults.map((item) => item.href));
     const bundledArticles = getBundledLongformArticles("ar")
       .filter((article) => {
@@ -276,7 +291,7 @@ export async function searchPage(query: string): Promise<SearchPageOutcome> {
           article.content ?? "",
           ...(article.tags ?? []),
         ].some((value) => normalizeArabicSearchText(value).includes(normalizeArabicSearchText(cleanQuery)));
-        return matches && !knownHrefs.has(`/library/${article.slug}`);
+        return matches && !knownHrefs.has(`/articles/${article.slug}`);
       })
       .slice(0, MAX_RESULTS_PER_TYPE)
       .map((article): PublicSearchResult => ({
@@ -285,19 +300,11 @@ export async function searchPage(query: string): Promise<SearchPageOutcome> {
         labelAr: "مقال",
         title: article.title,
         subtitle: article.summary || article.author || "مقال تعليمي من مكتبة ذِكر",
-        href: `/library/${article.slug}`,
+        href: `/articles/${article.slug}`,
       }));
     const room = Math.max(0, 40 - verses.length - bundledArticles.length);
-    return {
-      results: normalizeSurahRows([...verses, ...indexedResults.slice(0, room), ...bundledArticles]).slice(0, 40),
-      capped: indexed.capped,
-    };
+    return normalizeSurahRows([...verses, ...indexedResults.slice(0, room), ...bundledArticles]).slice(0, 40);
   }
 
-  // The corpus path reads whole files, so nothing there is capped and there is nothing to say.
-  return { results: normalizeSurahRows(await legacyGlobalSearch(cleanQuery)), capped: false };
-}
-
-export async function globalSearch(query: string): Promise<PublicSearchResult[]> {
-  return (await searchPage(query)).results;
+  return normalizeSurahRows(await legacyGlobalSearch(cleanQuery, locale));
 }

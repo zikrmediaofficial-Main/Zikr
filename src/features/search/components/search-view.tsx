@@ -15,6 +15,31 @@ import type { PublicSearchResult } from '@/features/search/public-search-results
 const SUGGESTIONS = ['الفاتحة', 'الكهف', 'موسى', 'إبراهيم', 'الرحمن'];
 const SUGGESTIONS_EN = ['Al-Fatihah', 'Surah Al-Kahf', 'Prophet Musa', 'Prophet Ibrahim', 'Ar-Rahman'];
 
+/**
+ * The badge on a result, in the reader's language.
+ *
+ * The rows arrive with `labelAr` because the index stores the Arabic label, and the view
+ * rendered it as-is: an English reader got an Arabic badge over every result. The type is
+ * the stable thing, so the badge is chosen by type and the stored label is the fallback
+ * for a type we have not named yet.
+ */
+const TYPE_LABELS_EN: Record<string, string> = {
+  surah: "Surah",
+  ayah: "Verse",
+  hadith: "Hadith",
+  dua: "Dua",
+  story: "Story",
+  article: "Article",
+  content: "Library",
+  prophet: "Prophet",
+  companion: "Companion",
+  scholar: "Scholar",
+};
+
+function resultLabel(result: PublicSearchResult, english: boolean): string {
+  return english ? (TYPE_LABELS_EN[result.type] ?? result.labelAr) : result.labelAr;
+}
+
 const LABELS = {
   ar: {
     title: 'بحث شامل',
@@ -24,8 +49,6 @@ const LABELS = {
     submit: 'بحث',
     suggestions: 'اقتراحات البحث',
     results: (count: number) => `${count} نتيجة`,
-    sampled: (count: number) =>
-      `${count} نتيجة من عيّنة المطابقات، والكلمات الشائعة جدًا قد يكون لها نتائج أخرى خارجها`,
     noResults: (query: string) => `لا توجد نتائج لـ "${query}". جرب كلمات أخرى.`,
     tooShort: 'اكتب حرفين على الأقل للبحث.',
     searching: 'جارٍ البحث…',
@@ -38,8 +61,6 @@ const LABELS = {
     submit: 'Search',
     suggestions: 'Suggested searches',
     results: (count: number) => `${count} result${count === 1 ? '' : 's'}`,
-    sampled: (count: number) =>
-      `${count} result${count === 1 ? '' : 's'} from a sample of the matches. Very common words may have more matches outside it.`,
     noResults: (query: string) => `No results for "${query}". Try different words.`,
     tooShort: 'Type at least two characters to search.',
     searching: 'Searching…',
@@ -56,15 +77,7 @@ const LABELS = {
  * that window read as "no results and no empty state". The page now renders what the
  * query found before any JavaScript runs; this component only handles the form.
  */
-export function SearchView({
-  query,
-  results,
-  capped = false,
-}: {
-  query: string;
-  results: PublicSearchResult[];
-  capped?: boolean;
-}) {
+export function SearchView({ query, results }: { query: string; results: PublicSearchResult[] }) {
   const { isEnglish } = useLanguage();
   const router = useRouter();
   const pathname = usePathname() ?? '/search';
@@ -146,24 +159,18 @@ export function SearchView({
 
       {results.length > 0 && (
         <section className="space-y-4" aria-live="polite">
-          {/* The count line doubles as the honesty line when the hadith branch answered from a
-              sample. It is not a warning banner: it belongs where a "showing 1-20 of 340" belongs,
-              and it appears only when the cap actually bit, because a line that shows up on every
-              search stops being read. */}
-          <p className="text-sm font-bold text-brand-cream/70">
-            {capped ? copy.sampled(results.length) : copy.results(results.length)}
-          </p>
-          {/* grid-cols-1 compiles to repeat(1, minmax(0,1fr)). Without it the implicit auto
-              track resolves to max-content and grows to the one-line width of the longest title
-              in the result set, which pushed the cards past a 390px viewport and cut the hadith
-              text at both edges. The truncate inside cannot help: the anchor was never given a
-              bounded width. */}
-          <div className="grid grid-cols-1 gap-3">
+          <p className="text-sm font-bold text-brand-cream/70">{copy.results(results.length)}</p>
+          {isEnglish && (
+            <p className="text-xs leading-6 text-brand-cream/50">
+              Qur&apos;an verses appear in Arabic. Open a verse to read its translation.
+            </p>
+          )}
+          <div className="grid gap-3">
             {results.map((result) => (
-              <Link key={`${result.type}-${result.id}`} href={result.href} className="min-w-0">
+              <Link key={`${result.type}-${result.id}`} href={result.href}>
                 <Card className="p-5 flex items-center gap-4 hover:border-brand-gold/50 cursor-pointer transition-all">
                   <Badge variant="outline" className="shrink-0 border-brand-gold/60 bg-brand-gold/15 text-xs text-brand-gold">
-                    {result.labelAr}
+                    {resultLabel(result, isEnglish)}
                   </Badge>
                   <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-brand-cream truncate">{result.title}</h3>
