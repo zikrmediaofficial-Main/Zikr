@@ -52,6 +52,15 @@ export type ProgrammeShelf = {
   descriptionAr: string;
   episodes: EpisodeRow[];
   total: number;
+  /** The highest episode number this programme has produced, or null when it has none. */
+  latestEpisodeNumber: number | null;
+  /**
+   * The request for the episode after the latest one, in any state.
+   *
+   * A manual button will be pressed twice, and a second request for the same episode is how a queue
+   * ends up with two episode fours and no way to tell which one the scheduler advances from.
+   */
+  nextEpisodeRequest: { id: string; status: string; episodeNumber: number } | null;
 };
 
 export type VideoLibrary = {
@@ -162,13 +171,29 @@ export async function loadVideoLibrary(): Promise<VideoLibrary> {
   } else {
     const grouped = groupByProgramme(episodeRead);
     ungrouped = grouped.ungrouped;
-    const shelves: ProgrammeShelf[] = PROGRAMMES.map((programme) => ({
-      key: programme.key,
-      labelAr: programme.labelAr,
-      descriptionAr: programme.descriptionAr,
-      episodes: grouped.byProgramme[programme.key].slice(0, 3),
-      total: grouped.byProgramme[programme.key].length,
-    }));
+    const shelves: ProgrammeShelf[] = PROGRAMMES.map((programme) => {
+      const latest = grouped.byProgramme[programme.key].reduce<number | null>(
+        (highest, episode) =>
+          episode.episodeNumber === null ? highest : Math.max(highest ?? 0, episode.episodeNumber),
+        null,
+      );
+      return {
+        key: programme.key,
+        labelAr: programme.labelAr,
+        descriptionAr: programme.descriptionAr,
+        episodes: grouped.byProgramme[programme.key].slice(0, 3),
+        total: grouped.byProgramme[programme.key].length,
+        latestEpisodeNumber: latest,
+        nextEpisodeRequest: (() => {
+          const found = grouped.byProgramme[programme.key].find(
+            (episode) => episode.episodeNumber === (latest ?? 0) + 1,
+          );
+          return found && found.episodeNumber !== null
+            ? { id: found.id, status: found.status, episodeNumber: found.episodeNumber }
+            : null;
+        })(),
+      };
+    });
     programmes = shelves.some((shelf) => shelf.total > 0)
       ? { state: "ok", value: shelves }
       : { state: "empty", noteAr: "لا توجد حلقات مرتبطة ببرنامج بعد." };

@@ -11,6 +11,7 @@ import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { loadVideoLibrary, type Section } from "@/features/admin/video-library/library";
 import { UseAsClipButton } from "@/features/admin/video-library/use-as-clip-button";
+import { NextLaylEpisodeButton } from "@/features/admin/video-library/next-layl-episode-button";
 
 export const dynamic = "force-dynamic";
 
@@ -211,6 +212,20 @@ export default async function VideoLibraryPage() {
                   <span className="text-xs text-brand-cream/50">{shelf.total} حلقة</span>
                 </div>
                 <p className="mt-1 text-[11px] leading-6 text-brand-cream/45">{shelf.descriptionAr}</p>
+                {shelf.key === "prophet-story" ? (
+                  <p className="mt-2 text-[11px] leading-6 text-amber-200/70">
+                    لا زر توليد هنا: المرشح التالي في قائمة الأنبياء يحتاج مراجعة بشرية قبل أن يصبح حلقة.
+                    الزر يظهر عندما توجد حلقة معتمدة، لا قبلها.
+                  </p>
+                ) : null}
+                {shelf.key === "layl-program" ? (
+                  <div className="mt-2">
+                    <NextLaylEpisodeButton
+                      latestEpisodeNumber={shelf.latestEpisodeNumber}
+                      existingRequest={shelf.nextEpisodeRequest}
+                    />
+                  </div>
+                ) : null}
                 {shelf.total === 0 ? (
                   <p className="mt-2 text-[11px] text-brand-cream/35">لا حلقات بعد لهذا البرنامج.</p>
                 ) : (

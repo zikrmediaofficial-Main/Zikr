@@ -1,4 +1,11 @@
-import { LAYL_EPISODES, type LaylEpisode } from "../data/layl-program";
+import {
+  LAYL_EPISODES,
+  LAYL_PROGRAM_ID,
+  LAYL_PROGRAM_TITLE,
+  LAYL_VISUAL_THEME,
+  LAYL_VOICE_PROFILE,
+  type LaylEpisode,
+} from "../data/layl-program";
 
 export type LatestLaylEpisodeState = {
   episodeNumber: number;
@@ -36,5 +43,48 @@ export function resolveNextScheduledLaylEpisode(
   if (!previousCreatedAt || previousCreatedAt === currentWeek) return null;
 
   const nextNumber = latest.episodeNumber + 1;
+  return LAYL_EPISODES.find((episode) => episode.number === nextNumber) ?? null;
+}
+
+/**
+ * The request body for one ليل episode.
+ *
+ * One builder, two callers: the studio's programme panel and the library's «الحلقة التالية» button.
+ * They used to be one caller, and the second would have copied the object - which is how two screens
+ * start sending subtly different requests for the same episode.
+ */
+export function buildLaylEpisodeRequestBody(episode: LaylEpisode, narration: string) {
+  return {
+    title: LAYL_PROGRAM_TITLE + " | الموسم الأول | الحلقة " + episode.number + ": " + episode.title,
+    description: episode.description,
+    category: "other" as const,
+    narration,
+    content: {
+      workflow: "layl-program",
+      seriesId: LAYL_PROGRAM_ID,
+      seriesTitle: LAYL_PROGRAM_TITLE,
+      seasonNumber: 1,
+      episodeNumber: episode.number,
+      episodeTitle: episode.title,
+      voiceProfile: LAYL_VOICE_PROFILE,
+      language: "ar-EG",
+      audience: "general",
+      contentFormat: "weekly_program_episode",
+      videoFormat: "vertical",
+      resolution: "1080x1920",
+      visualTheme: LAYL_VISUAL_THEME,
+      visualBackground: episode.visualBackground,
+      sourceType: "editorial",
+      sourceLabel: episode.referenceLabel,
+      sourceUrl: episode.referenceUrl,
+      editorialNote: episode.editorialNote,
+      approvalStatus: "awaiting_human_review",
+    },
+  };
+}
+
+/** The episode after this number, or null when the list has no next one. */
+export function laylEpisodeAfter(latestEpisodeNumber: number | null): LaylEpisode | null {
+  const nextNumber = (latestEpisodeNumber ?? 0) + 1;
   return LAYL_EPISODES.find((episode) => episode.number === nextNumber) ?? null;
 }
