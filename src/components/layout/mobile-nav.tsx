@@ -315,34 +315,68 @@ export function MobileNav({ hiddenHrefs = [], sectionOrder = [], labelOverrides,
               <div className="space-y-2">
                 {filteredGroups.map((group) => {
                   const GroupIcon = resolveIcon(group.icon);
-                  const expanded = searchNeedle.length > 0 || expandedGroup === group.id;
+                  /*
+                   * A group with one visible item has nothing to expand: the panel would hold the
+                   * single item and the row would cost a tap to open it. The row becomes the link
+                   * instead, the same rule the desktop top bar follows, applied to the surface most
+                   * readers actually use. It switches back by itself when the group grows a second
+                   * item, because the test is the visible count rather than the group's name.
+                   */
+                  const onlyItem = group.visibleItems.length === 1 ? group.visibleItems[0] : null;
+                  const expanded = !onlyItem && (searchNeedle.length > 0 || expandedGroup === group.id);
                   const active = group.id === activeGroupId;
+
+                  const rowContent = (
+                    <>
+                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold">
+                        <GroupIcon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold">{isEnglish ? group.en : group.ar}</span>
+                        <span className="mt-0.5 block text-[11px] text-brand-cream/50">
+                          {isEnglish ? group.descriptionEn : group.descriptionAr}
+                        </span>
+                      </span>
+                      <span className="inline-flex min-w-7 items-center justify-center rounded-full border border-brand-cream/10 px-2 py-1 text-[10px] tabular-nums text-brand-cream/65">
+                        {group.visibleItems.length}
+                      </span>
+                      <ICON_REGISTRY.ChevronDown
+                        className={[
+                          "h-4 w-4 shrink-0 transition-transform",
+                          onlyItem ? "-rotate-90 text-brand-cream/50" : expanded ? "rotate-180 text-brand-gold" : "text-brand-cream/50",
+                        ].join(" ")}
+                        aria-hidden="true"
+                      />
+                    </>
+                  );
+
+                  const rowClass = [
+                    "flex min-h-14 w-full items-center gap-3 px-3 py-3 text-start transition-colors",
+                    active ? "bg-brand-gold/10 text-brand-gold" : "text-brand-cream hover:bg-white/[.03]",
+                  ].join(" ");
 
                   return (
                     <section key={group.id} className="overflow-hidden rounded-2xl border border-brand-cream/10 bg-black/15">
-                      <button
-                        type="button"
-                        aria-expanded={expanded}
-                        onClick={() => setExpandedGroup(expanded ? null : group.id)}
-                        className={[
-                          "flex min-h-14 w-full items-center gap-3 px-3 py-3 text-start transition-colors",
-                          active ? "bg-brand-gold/10 text-brand-gold" : "text-brand-cream hover:bg-white/[.03]",
-                        ].join(" ")}
-                      >
-                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-brand-gold/15 bg-brand-gold/5 text-brand-gold">
-                          <GroupIcon className="h-5 w-5" aria-hidden="true" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-bold">{isEnglish ? group.en : group.ar}</span>
-                          <span className="mt-0.5 block text-[11px] text-brand-cream/50">
-                            {isEnglish ? group.descriptionEn : group.descriptionAr}
-                          </span>
-                        </span>
-                        <span className="inline-flex min-w-7 items-center justify-center rounded-full border border-brand-cream/10 px-2 py-1 text-[10px] tabular-nums text-brand-cream/65">
-                          {group.visibleItems.length}
-                        </span>
-                        <ICON_REGISTRY.ChevronDown className={["h-4 w-4 shrink-0 transition-transform", expanded ? "rotate-180 text-brand-gold" : "text-brand-cream/50"].join(" ")} aria-hidden="true" />
-                      </button>
+                      {onlyItem ? (
+                        <Link
+                          href={onlyItem.href}
+                          prefetch={onlyItem.href.startsWith("/api/") ? false : undefined}
+                          onClick={() => setOpen(false)}
+                          aria-current={isCurrentPath(pathname, onlyItem.href) ? "page" : undefined}
+                          className={rowClass}
+                        >
+                          {rowContent}
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          onClick={() => setExpandedGroup(expanded ? null : group.id)}
+                          className={rowClass}
+                        >
+                          {rowContent}
+                        </button>
+                      )}
 
                       {expanded ? (
                         <div className="space-y-1 border-t border-brand-cream/10 p-2">

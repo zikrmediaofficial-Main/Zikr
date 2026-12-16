@@ -181,6 +181,15 @@ export function catalogGroupHref(group: CatalogGroup): string {
   return group.items.length === 1 ? group.items[0].href : `/sections/${group.id}`;
 }
 
+/**
+ * The same rule for a surface that anchors into the sections directory rather than opening a
+ * landing page: the home page's section card scrolls the directory to the group, which is
+ * useless when the group holds one item, so the card goes to the item instead.
+ */
+export function catalogGroupAnchor(group: Pick<CatalogGroup, 'id' | 'items'>): string {
+  return group.items.length === 1 ? group.items[0].href : `/sections#${group.id}`;
+}
+
 // Persist the original section IDs when a public URL moves. They are preference
 // keys, not URLs. Keep the two library shelves independent: the former article
 // index uses "articles"; the former library index still uses "library".

@@ -9,7 +9,7 @@ import { FeaturedVideos } from '@/features/home/components/featured-videos';
 import { HomeInteractive, HomeEssentials } from '@/features/home/components/home-interactive';
 import { HomePersonal } from '@/features/home/components/home-personal';
 import { CARD_PAPER, CARD_DARK, CHIP } from '@/features/home/components/card-grammar';
-import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey } from '@/lib/navigation/catalog';
+import { SITE_CATALOG, CATALOG_ITEMS, getCatalogItemKey, catalogGroupAnchor } from '@/lib/navigation/catalog';
 import { resolveIcon as resolveCatalogIcon } from '@/components/ui/icon-registry';
 import type { LucideIcon } from 'lucide-react';
 import AndroidReleaseCard from '@/components/platform/android-release-card';
@@ -414,7 +414,7 @@ export default async function HomePage() {
                       <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-brand-gold/30 bg-brand-gold/10 text-[#8a6828]">
                         <GroupIcon className="h-5 w-5" aria-hidden="true" />
                       </span>
-                      <Link href={`/sections#${group.id}`} className="group min-w-0">
+                      <Link href={catalogGroupAnchor(group)} className="group min-w-0">
                         <h3 className="font-bold text-brand-emeraldDeep group-hover:text-[#8a6828]">
                           {isEnglish ? group.en : group.ar}
                         </h3>
