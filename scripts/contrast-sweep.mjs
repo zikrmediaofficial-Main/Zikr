@@ -27,7 +27,7 @@
  *
  * Exits 1 when any measured element is below the floor, so it can be a required check.
  */
-import { readFileSync, writeFileSync, unlinkSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, unlinkSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -37,6 +37,9 @@ import { PNG } from "pngjs";
 import AxeBuilder from "@axe-core/playwright";
 
 import { isHtmlDocument, measureElement, sweepExitCode, sweepOutcome, sweepVerdict } from "./contrast-pixels.mjs";
+
+/** Where a failing element's own picture is written, so a verdict carries its evidence. */
+const CROP_DIR = process.env.SWEEP_CROP_DIR || join(tmpdir(), "contrast-crops");
 import { settleVerdict } from "./contrast-instruments.mjs";
 
 function arg(name, fallback) {
@@ -187,6 +190,13 @@ const STAMP = () => {
     meta.push({
       idx: idx++,
       text: text.slice(0, 44),
+      // What the element IS, not only what it says. A verdict that names a label and a colour
+      // pair cannot be told apart from a measurement artifact: on 2026-12-16 a WORSE verdict
+      // reported "Go to search" at 1.51 on rgb(188,198,186), a colour that appears nowhere in
+      // the source, and two people went looking for a regression the tree could not produce.
+      // The tag and the class list are what make the next red a five-minute read.
+      tag: el.tagName.toLowerCase(),
+      classes: (typeof el.className === "string" ? el.className : "").slice(0, 240),
       color: toRgba(style.color),
       // WCAG AA asks 4.5:1 of normal text and 3:1 of large text, which is 18pt (24px) or 14pt
       // (18.66px) when bold. Applying 4.5 to a page of large gold display type fails text that
@@ -243,7 +253,12 @@ if (ADMIN_PAGES && !SESSION_COOKIE) {
   process.exit(2);
 }
 
-const browser = await chromium.launch();
+// SWEEP_CHROME points the sweep at a browser this machine already has. The bundled headless
+// shell is the default; a runner or a workstation with only a system Chrome can still measure,
+// which is what makes the fixture check runnable outside CI.
+const browser = await chromium.launch(
+  process.env.SWEEP_CHROME ? { executablePath: process.env.SWEEP_CHROME } : {},
+);
 // axe-core refuses a page created straight off the browser, and a context is what a session
 // cookie needs anyway, so the sweep opens one context and one page inside it.
 const context = await browser.newContext({
@@ -548,6 +563,8 @@ for (const target of SWEEP_TARGETS) {
       threshold,
       fontSize: meta.fontSize,
       text: meta.text,
+      tag: meta.tag,
+      classes: meta.classes,
       ratio: Number(sample.ratio.toFixed(2)),
       pixelRatio: Number(sample.pixelRatio.toFixed(2)),
       bg: sample.bg,
@@ -560,6 +577,24 @@ for (const target of SWEEP_TARGETS) {
       surfaceCoverage: Number(sample.coverage.toFixed(2)),
       inkDistance: sample.inkDistance,
     };
+    // A failing element leaves its own picture. The number says how dark it read; the crop says
+    // what was read, which is the only way to tell a pale control from a pale scrim over a dark
+    // one after the run has finished.
+    if (inkLow && pixelLow) {
+      try {
+        const width = Math.max(1, Math.round(box.width));
+        const height = Math.max(1, Math.round(box.height));
+        const crop = new PNG({ width, height });
+        PNG.bitblt(slice, crop, Math.round(box.x), Math.round(box.y), width, height, 0, 0);
+        mkdirSync(CROP_DIR, { recursive: true });
+        const file = join(CROP_DIR, `${path.replace(/[^a-z0-9]+/gi, "_")}-${box.idx}.png`);
+        writeFileSync(file, PNG.sync.write(crop));
+        row.crop = file;
+      } catch (error) {
+        row.crop = null;
+        row.cropError = String(error).slice(0, 160);
+      }
+    }
     elementRatios.push(row);
     if (inkLow !== pixelLow) {
       disagreements.push({ ...row, inkSays: inkLow ? "below" : "above", pixelsSay: pixelLow ? "below" : "above" });

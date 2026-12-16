@@ -17,7 +17,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
@@ -88,6 +88,14 @@ try {
   for (const item of failing) {
     assert.equal(typeof item.inkDistance, "number", `failing element has no ink distance: ${JSON.stringify(item)}`);
     assert.equal(typeof item.surfaceCoverage, "number", `failing element has no surface coverage: ${JSON.stringify(item)}`);
+    // What the element is, and the picture of the box that was measured. A verdict that names a
+    // label and a colour pair cannot be told apart from a bad measurement - which is what
+    // happened on 2026-12-16, when a WORSE verdict reported a colour that appears nowhere in
+    // the source and two people went looking for a regression the tree could not produce.
+    assert.ok(item.tag, `failing element names no tag: ${JSON.stringify(item)}`);
+    assert.equal(typeof item.classes, "string", `failing element carries no class list: ${JSON.stringify(item)}`);
+    assert.ok(item.crop, `failing element carries no crop of the box that was measured: ${JSON.stringify(item)}`);
+    assert.ok(statSync(item.crop).size > 0, `the crop ${item.crop} is empty`);
   }
   assert.equal(page.unverifiedElements, 0, `the fixture produced ${page.unverifiedElements} unverified element(s) on a static page`);
 
