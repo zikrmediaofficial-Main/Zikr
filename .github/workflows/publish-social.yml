@@ -36,7 +36,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  admit-trigger:
+    name: Verify the publishing trigger
     if: >-
       ${{ (github.event_name == 'workflow_run' &&
             github.event.workflow_run.conclusion == 'success' &&
@@ -44,6 +45,47 @@ jobs:
            (github.event_name == 'workflow_dispatch' &&
             github.ref == 'refs/heads/main' &&
             inputs.operation == 'publish_queue') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      allowed: ${{ steps.receipt.outputs.allowed }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Require a successful generate job for video handoffs
+        id: receipt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_NAME: ${{ github.event.workflow_run.name }}
+          UPSTREAM_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
+          UPSTREAM_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_EVENT_NAME:$UPSTREAM_NAME" in
+            'workflow_dispatch:'|'workflow_run:ZIKR Internal Site Content Generator'|'workflow_run:ZIKR Finalization Controlled Release')
+              echo 'allowed=true' >> "$GITHUB_OUTPUT"
+              ;;
+            'workflow_run:ZIKR Autonomous AI Video Worker')
+              if [[ "$UPSTREAM_REPOSITORY" != "$GITHUB_REPOSITORY" || ! "$UPSTREAM_RUN_ID" =~ ^[1-9][0-9]*$ || ! "$UPSTREAM_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]; then
+                echo '::error::The video handoff has no exact run attempt in this repository.'
+                exit 1
+              fi
+              gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$UPSTREAM_RUN_ID/attempts/$UPSTREAM_RUN_ATTEMPT/jobs?per_page=100" --paginate --slurp \
+                | node scripts/ci/check-video-generation-receipt.mjs >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo '::error::Unknown publishing trigger; the queue was not started.'
+              exit 1
+              ;;
+          esac
+
+  publish:
+    needs: admit-trigger
+    if: needs.admit-trigger.outputs.allowed == 'true'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
