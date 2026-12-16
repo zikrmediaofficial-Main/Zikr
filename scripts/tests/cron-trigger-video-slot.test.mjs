@@ -3,8 +3,10 @@ import { readFileSync } from "node:fs";
 
 import { CRON_TRIGGER_TARGETS, dueTargets } from "../../workers/cron-trigger/index.mjs";
 
-// The video workflow's four-a-day cadence is the thing this covers, so the slot table and the
-// workflow's own cron must agree. Read the cron from the workflow rather than restating it.
+// The workflow's own schedule is a fallback now, not the cadence: the Worker dispatches the four
+// slots punctually, and on 2026-12-16 GitHub's fires arrived 42 to 103 minutes late and produced a
+// duplicate run with zero claims nine minutes after the Worker's dispatch had already worked. So
+// the invariant is no longer equality. Read the cron from the workflow rather than restating it.
 const workflow = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
 const cronMatch = workflow.match(/^\s*-\s*cron:\s*"([^"]+)"/m);
 assert.ok(cronMatch, "generate-ai-video.yml must declare a schedule cron for the Worker slots to mirror");
@@ -18,10 +20,19 @@ assert.ok(cronHours.every(Number.isInteger), `cron hours must be a plain integer
 const videoTarget = CRON_TRIGGER_TARGETS.find((target) => target.workflow === "generate-ai-video.yml");
 assert.ok(videoTarget, "the Worker must target generate-ai-video.yml: its own cron is the only thing starting it");
 
-assert.deepEqual(
-  [...videoTarget.slotsUtc].sort((a, b) => a - b),
-  [...cronHours].sort((a, b) => a - b),
-  "the Worker's slots must be the workflow's cron hours, or the fallback fires at times production does not expect",
+assert.equal(
+  cronHours.length,
+  1,
+  "the fallback is one fire a day: a second hour is a second duplicate of a punctual dispatch",
+);
+assert.ok(
+  videoTarget.slotsUtc.includes(cronHours[0]),
+  "the fallback hour must be a slot the Worker also dispatches, or it fires at a time production does not expect",
+);
+assert.equal(
+  cronHours[0],
+  Math.min(...videoTarget.slotsUtc),
+  "the fallback is the first slot of the day, which is the quiet one for both the site and the runner pool",
 );
 assert.equal(
   videoTarget.slotMinuteOfHour,
