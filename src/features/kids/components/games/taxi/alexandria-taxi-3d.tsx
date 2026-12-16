@@ -43,7 +43,7 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
   const accountBest = useRef(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
-  const [fare, setFare] = useState({ seconds: 0, combo: 0, best: 0 });
+  const [fare, setFare] = useState({ seconds: 0, combo: 0, best: 0, lastNet: null as number | null });
   const [result, setResult] = useState<{ stars: number; best: number } | null>(null);
   const [hearts, setHearts] = useState(getRidePlan(difficulty).hearts);
   const [district, setDistrict] = useState(() => {
@@ -69,7 +69,7 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
     let engine: TaxiRideEngine | null = null;
     setStatus("loading");
     setResult(null);
-    setFare({ seconds: 0, combo: 0, best: 0 });
+    setFare({ seconds: 0, combo: 0, best: 0, lastNet: null });
     setHearts(plan.hearts);
     setHud({ score: 0, delivered: 0, distance: 0, mistakes: 0 });
     (async () => {
@@ -208,6 +208,13 @@ export function AlexandriaTaxiGame({ difficulty, restartToken, paused, onHud, on
             { label: isEnglish ? "Tries" : "المحاولات", value: num(Math.max(0, hearts)), tone: "text-rose-100" },
             { label: isEnglish ? "Distance" : "المسافة", value: hud.distance, tone: "text-sky-200" },
             { label: isEnglish ? "Stage" : "المرحلة", value: `${num(rideStage(hud.distance / plan.goalDistance, plan) + 1)}/${num(plan.stageCount)}`, tone: "text-violet-200" },
+            {
+              label: isEnglish ? "Last fare" : "آخر أجرة",
+              value: fare.lastNet === null ? "–" : (
+                <bdi>{fare.lastNet < 0 ? "−" : ""}{num(Math.abs(fare.lastNet))} {isEnglish ? "EGP" : "جنيه"}</bdi>
+              ),
+              tone: "text-brand-gold",
+            },
           ]}
         />
       </div>

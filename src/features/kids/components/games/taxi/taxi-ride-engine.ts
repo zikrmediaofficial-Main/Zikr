@@ -58,7 +58,7 @@ import type { WorldHud } from "@/features/kids/components/games/world-game-stage
 export type RideCallbacks = {
   onHud: (hud: WorldHud) => void;
   onFeedback: (text: string) => void;
-  onFare: (fare: { seconds: number; combo: number; best: number }) => void;
+  onFare: (fare: { seconds: number; combo: number; best: number; lastNet: number | null }) => void;
   onResult: (hud: WorldHud) => void;
   onSound: (event: GameSoundEvent) => void;
   onDistrict: (label: string, index: number) => void;
@@ -229,6 +229,7 @@ export class TaxiRideEngine {
   private hearts: number;
   private delivered = 0;
   private fares = 0;
+  private lastNetFare: number | null = null;
   private mistakes = 0;
   /** Tickets taken during this shift, settled out of the next fare. */
   private tickets: Ticket[] = [];
@@ -690,6 +691,7 @@ export class TaxiRideEngine {
     const payout = farePayout({ seconds, combo: this.combo });
     const settled = payFare(payout.total, this.tickets.map((ticket) => ticket.fine));
     this.fares += settled.net;
+    this.lastNetFare = settled.net;
     const fined = settled.tickets;
     this.delivered += 1;
     this.combo += 1;
@@ -717,7 +719,7 @@ export class TaxiRideEngine {
         // storage can be blocked; the run still counts for this session
       }
     }
-    this.callbacks.onFare({ seconds, combo: this.combo, best: this.best });
+    this.callbacks.onFare({ seconds, combo: this.combo, best: this.best, lastNet: this.lastNetFare });
     this.pushHud(true);
     this.checkOutcome();
   }
@@ -727,7 +729,7 @@ export class TaxiRideEngine {
     if (!force && now - this.lastHud < 180) return;
     this.lastHud = now;
     if (this.activeStop) {
-      this.callbacks.onFare({ seconds: Math.max(0, this.time - this.fareStartedAt), combo: this.combo, best: this.best });
+      this.callbacks.onFare({ seconds: Math.max(0, this.time - this.fareStartedAt), combo: this.combo, best: this.best, lastNet: this.lastNetFare });
     }
     this.callbacks.onHud({
       score: rideScore({ fares: this.fares, travelled: this.travelled, hearts: this.hearts }),
@@ -1351,6 +1353,7 @@ export class TaxiRideEngine {
     this.hearts = this.plan.hearts;
     this.delivered = 0;
     this.fares = 0;
+    this.lastNetFare = null;
     this.mistakes = 0;
     this.invulnerable = 0;
     this.stage = 0;
@@ -1365,6 +1368,9 @@ export class TaxiRideEngine {
     this.fareSeconds = 0;
     this.fareStartedAt = 0;
     this.callbacks.onLives(this.hearts);
+    this.callbacks.onFare({ seconds: 0, combo: 0, best: this.best, lastNet: null });
+    const place = this.districtName(0);
+    this.callbacks.onDistrict(this.isEnglish ? place.en : place.ar, 0);
     for (const [id, group] of this.passengerGroups) {
       group.visible = false;
       if (!this.stops.some(stop => stop.id === id)) group.removeFromParent();
