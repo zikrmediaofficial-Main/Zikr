@@ -1,0 +1,232 @@
+// resource-gate: cost requests=3 bytes=20000
+//
+// Three reads at most per view: the generated-scene shelf, the newest few requests for the last
+// capture outcome, and the programme rows. The campaigns are the manifest on disk, so they cost
+// nothing. Each section reports its own failure rather than taking the page down with it.
+
+import type { Metadata } from "next";
+
+import { LocaleLink as Link } from "@/components/layout/locale-link";
+import { Container } from "@/components/ui/container";
+import { requireAdminPermission } from "@/features/admin/services/admin";
+import { loadVideoLibrary, type Section } from "@/features/admin/video-library/library";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: "مكتبة الفيديو | الأدمن" };
+
+/**
+ * The library, in three homes.
+ *
+ * Campaigns, generated backgrounds and programme episodes are three different things that used to
+ * have no home at all: the films lived on a branch, the scenes sat in the clip table behind the same
+ * endpoint as hand-registered clips, and the episodes were a flat queue with the programme buried in
+ * a json column. This page is the map. It reads; it does not yet publish from here.
+ */
+
+const STATUS_LABEL: Record<string, string> = {
+  ready: "جاهز",
+  "pending-upload": "بانتظار الرفع",
+  "upload-failed": "فشل الرفع",
+};
+
+function Unavailable({ section }: { section: Extract<Section<unknown>, { state: "empty" | "unreadable" }> }) {
+  const empty = section.state === "empty";
+  return (
+    <div className={`rounded-2xl border p-5 ${empty ? "border-brand-gold/15 bg-black/15" : "border-red-400/25 bg-red-400/5"}`}>
+      {empty ? null : <p className="text-sm font-bold text-red-200">تعذّرت القراءة</p>}
+      <p className={`${empty ? "" : "mt-2 "}text-sm leading-7 text-brand-cream/60`}>
+        {empty ? (section as { noteAr: string }).noteAr : (section as { reasonAr: string }).reasonAr}
+      </p>
+      {empty ? null : <p className="mt-2 text-[11px] text-red-200/70">هذه الحالة غير معروفة، وليست صفرًا.</p>}
+    </div>
+  );
+}
+
+function CaptureNote({ capture }: { capture: { outcome: string; provider: string; reason: string; at: string } | null }) {
+  if (!capture) {
+    return (
+      <p className="text-[11px] leading-6 text-brand-cream/45">
+        لا يوجد سجل لمحاولة حفظ مشهد بعد. أول رندر مكتمل سيكتب هنا أي نوع من الفراغ هذا.
+      </p>
+    );
+  }
+  if (capture.outcome === "stored") {
+    return <p className="text-[11px] leading-6 text-emerald-200/80">آخر رندر حفظ مشهده في المكتبة.</p>;
+  }
+  if (capture.outcome === "failed") {
+    return (
+      <p className="text-[11px] leading-6 text-red-200/80">
+        آخر محاولة حفظ فشلت: {capture.reason || "بلا سبب مسجّل"}
+      </p>
+    );
+  }
+  return (
+    <p className="text-[11px] leading-6 text-brand-cream/55">
+      آخر رندر لم يحفظ مشهدًا — {capture.provider ? `${capture.provider}: ` : ""}
+      {capture.reason || "لم ينتج المزوّد مشهدًا يُحفظ."}
+    </p>
+  );
+}
+
+export default async function VideoLibraryPage() {
+  await requireAdminPermission("video.manage");
+  const library = await loadVideoLibrary();
+
+  const campaignCount = library.campaigns.state === "ok" ? library.campaigns.value.length : 0;
+  const readyCampaigns =
+    library.campaigns.state === "ok" ? library.campaigns.value.filter((film) => film.status === "ready").length : 0;
+  const sceneCount = library.scenes.state === "ok" ? library.scenes.value.length : 0;
+  const programmeTotal =
+    library.programmes.state === "ok"
+      ? library.programmes.value.reduce((sum, shelf) => sum + shelf.total, 0)
+      : 0;
+
+  return (
+    <Container className="space-y-10 py-10 text-right" dir="rtl">
+      <header className="space-y-2">
+        <Link href="/admin/video" className="text-xs text-brand-gold/60 hover:text-brand-gold">← العودة إلى مصنع الفيديو</Link>
+        <p className="mt-4 text-xs tracking-[0.2em] text-ink-faint">VIDEO LIBRARY</p>
+        <h1 className="text-3xl font-bold text-brand-gold">مكتبة الفيديو</h1>
+        <p className="max-w-3xl text-sm leading-7 text-brand-cream/55">
+          ثلاثة أشياء، ثلاثة أماكن: أفلام الحملات، والخلفيات المولدة المحفوظة، وحلقات البرامج — كل برنامج
+          في مكانه. كل قسم يقول حالته: ما فيه، أو لماذا هو فارغ.
+        </p>
+        <div className="flex flex-wrap gap-3 pt-2 text-xs text-brand-cream/50">
+          <span>الحملات: {campaignCount} ({readyCampaigns} جاهز)</span>
+          <span>·</span>
+          <span>الخلفيات المولدة: {sceneCount}</span>
+          <span>·</span>
+          <span>حلقات البرامج: {programmeTotal}</span>
+        </div>
+      </header>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold text-brand-cream/85">الحملات</h2>
+          <Link href="/admin/video/studio?panel=promos" className="text-xs text-brand-gold/70 hover:text-brand-gold">
+            توليد حملة جديدة ←
+          </Link>
+        </div>
+        {library.campaigns.state === "ok" ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {library.campaigns.value.map((film) => (
+              <article key={film.slug} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="font-bold text-brand-cream">{film.titleAr}</h3>
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] ${
+                      film.status === "ready"
+                        ? "border-emerald-400/30 text-emerald-200"
+                        : film.status === "upload-failed"
+                          ? "border-red-400/30 text-red-200"
+                          : "border-amber-300/30 text-amber-200"
+                    }`}
+                  >
+                    {STATUS_LABEL[film.status] ?? film.status}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-ink-faint" dir="ltr">
+                  {film.section} · {film.durationSeconds}s
+                </p>
+                <div className="mt-2 flex flex-wrap gap-3 text-[11px]">
+                  {film.videoUrl ? (
+                    <a href={film.videoUrl} target="_blank" rel="noopener noreferrer" className="text-brand-gold hover:underline">
+                      الفيلم
+                    </a>
+                  ) : (
+                    <span className="text-brand-cream/35">لا ملف بعد — لم يُرفع إلى Cloudinary</span>
+                  )}
+                  {film.silentUrl ? (
+                    <a href={film.silentUrl} target="_blank" rel="noopener noreferrer" className="text-brand-cream/55 hover:text-brand-gold">
+                      النسخة الصامتة
+                    </a>
+                  ) : null}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <Unavailable section={library.campaigns} />
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold text-brand-cream/85">الخلفيات المولدة المحفوظة</h2>
+          <Link href="/admin/video/clips" className="text-xs text-brand-gold/70 hover:text-brand-gold">
+            سجل المقاطع ←
+          </Link>
+        </div>
+        <CaptureNote capture={library.lastCapture} />
+        {library.scenes.state === "ok" ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {library.scenes.value.map((scene) => (
+              <article key={scene.id} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-4">
+                <h3 className="font-bold text-brand-cream">{scene.title || "مشهد مولّد"}</h3>
+                <p className="mt-1 text-[11px] text-ink-faint">
+                  {[scene.topic, scene.mood, scene.theme].filter(Boolean).join(" · ") || "بلا وسوم"}
+                  {scene.durationSeconds ? ` · ${scene.durationSeconds}ث` : ""}
+                </p>
+                {scene.videoUrl ? (
+                  <a href={scene.videoUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[11px] text-brand-gold hover:underline">
+                    فتح المشهد
+                  </a>
+                ) : null}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <Unavailable section={library.scenes} />
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold text-brand-cream/85">حلقات البرامج</h2>
+          <span className="text-[11px] text-brand-cream/40">
+            {library.ungrouped > 0 ? `${library.ungrouped} طلبًا ليس حلقة برنامج، في الطابور العام` : "كل الطلبات مرتبطة ببرامج"}
+          </span>
+        </div>
+        {library.programmes.state === "ok" ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            {library.programmes.value.map((shelf) => (
+              <article key={shelf.key} className="rounded-2xl border border-brand-gold/10 bg-black/15 p-5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 className="font-bold text-brand-gold">{shelf.labelAr}</h3>
+                  <span className="text-xs text-brand-cream/50">{shelf.total} حلقة</span>
+                </div>
+                <p className="mt-1 text-[11px] leading-6 text-brand-cream/45">{shelf.descriptionAr}</p>
+                {shelf.total === 0 ? (
+                  <p className="mt-2 text-[11px] text-brand-cream/35">لا حلقات بعد لهذا البرنامج.</p>
+                ) : (
+                  <ul className="mt-2 space-y-1 text-[12px]">
+                    {shelf.episodes.map((episode) => (
+                      <li key={episode.id} className="flex flex-wrap items-baseline gap-2">
+                        <Link href={`/admin/video/requests/${episode.id}`} className="text-brand-cream/75 hover:text-brand-gold">
+                          {episode.title}
+                        </Link>
+                        <span className="text-[10px] text-ink-faint">
+                          {episode.seriesTitle ? `${episode.seriesTitle} · ` : ""}
+                          {episode.episodeNumber ? `حلقة ${episode.episodeNumber} · ` : ""}
+                          {episode.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <Unavailable section={library.programmes} />
+        )}
+      </section>
+
+      <p className="text-[11px] leading-6 text-brand-cream/35">
+        هذه الصفحة تقرأ فقط. النشر من المكتبة — أي إنشاء طلب من ملف موجود بدل رندر جديد — هو الشريحة التالية،
+        ولن يظهر هنا حتى يعمل رفع الحملات وتعود الخلفيات المولدة تكتب صفوفًا.
+      </p>
+    </Container>
+  );
+}
