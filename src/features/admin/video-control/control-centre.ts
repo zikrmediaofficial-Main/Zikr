@@ -6,6 +6,7 @@ import {
   type PublishLead,
 } from "@/features/videos/services/publish-lead";
 import { slotState, type SlotRow, type SlotSkip, type SlotState } from "@/features/videos/services/slot-state";
+import { PURGE_LEASE_MINUTES, readPurgeLease, type PurgeLease } from "@/features/videos/services/video-purge-lease";
 
 /**
  * The control centre's numbers, gathered in one place so the screen holds no rules.
@@ -72,6 +73,8 @@ export type ControlCentre = {
   slots: Section<SlotView[]>;
   lead: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string> }>;
   counts: Section<Array<{ labelAr: string; value: number; sourceAr: string }>>;
+  /** The purge lock, read as a lease with an age. Derived from the settings read below, so it costs no extra view. */
+  purgeLease: Section<PurgeLease>;
   schedulerNoteAr: string;
 };
 
@@ -251,7 +254,7 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
   // own skips through the foreign keys, so the per-slot detail costs nothing extra; the queue is read once
   // for the counts and the p90.
   const [settingsRead, versionsRead, slotsRead, queueRead] = await Promise.all([
-    supabase.from("admin_settings").select("key,value").in("key", [
+    supabase.from("admin_settings").select("key,value,updated_at,description").in("key", [
       "video_automation_enabled",
       "video_automation_auto_publish",
       "video_automation_daily_target",
@@ -261,8 +264,12 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       "video_automation_batch_size",
       "video_automation_repair_delay_minutes",
       "video_automation_render_p90_seconds",
+      // The purge lock. It is read here rather than in a fifth request because the whole point of showing it
+      // is that a stuck lock is the reason a pipeline has produced nothing, and a reason the page cannot read
+      // is a reason the page cannot give.
+      "video_purge_in_progress",
     ])
-      // Seven keys, and the bound says so: a settings read that could return the table is how a page view
+      // Eight keys, and the bound says so: a settings read that could return the table is how a page view
       // starts costing more every time someone adds a setting.
       .limit(12),
     supabase
@@ -331,6 +338,21 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
         ),
       ],
     };
+  }
+
+  // ---- purge lease ------------------------------------------------------------------------------
+  // The lock that stops generation while generated media is being purged, dated. Nothing used to read its age,
+  // so a purge that crashed between acquire and release held the pipeline for ever and the page showed nothing:
+  // the first a person heard of it was a refusal on a switch, saying "the purge is running" whether the lock was
+  // nine seconds or nine hours old. Derived from the settings read above, so it costs no extra view.
+  let purgeLease: Section<PurgeLease>;
+  if (settingsRead.error) {
+    purgeLease = { state: "unreadable", reasonAr: `تعذر قراءة قفل التنظيف: ${message(settingsRead.error)}` };
+  } else {
+    const leaseRows = ((settingsRead.data ?? []) as Array<{ key: string; value: unknown; updated_at?: string | null; description?: string | null }>)
+      .filter((row) => row.key === "video_purge_in_progress")
+      .map((row) => ({ value: row.value, updated_at: row.updated_at ?? undefined, description: row.description ?? undefined }));
+    purgeLease = { state: "ok", value: readPurgeLease(leaseRows) };
   }
 
   // ---- derived lead ---------------------------------------------------------------------------
@@ -470,6 +492,7 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
     switches,
     slots,
     lead: leadSection,
+    purgeLease,
     counts: counts.length
       ? { state: "ok", value: counts }
       : { state: "unreadable", reasonAr: "لم تُقرأ أي طاولة عدّ، فلا توجد أرقام تُعرض." },

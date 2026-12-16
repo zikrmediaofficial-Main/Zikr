@@ -76,7 +76,8 @@ import { mergePublishedCatalogRefresh } from "../../src/features/videos/services
 import { buildVideoFilmSpec } from "../../src/features/videos/services/video-film-spec";
 import { createSerializedLeaseMutation, getVideoRequestLeaseHeartbeatIntervalMs, withVideoRequestLeaseHeartbeat } from "../../src/features/videos/services/video-lease-heartbeat";
 import { getVideoEngineConfig } from "../../src/features/videos/providers/types";
-import { isVideoAutomationEnabled, isVideoPurgeInProgress } from "../../src/features/videos/services/background-job-settings";
+import { isVideoAutomationEnabled } from "../../src/features/videos/services/background-job-settings";
+import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
 import { getServerEnv } from "../../src/lib/env";
 import { isVideoTemplateAssetAllowedForAudience, parseVideoTemplateConfig, videoTemplateAssetPath, videoTemplateScene, type VideoTemplateAudience, type VideoTemplateAsset } from "../../src/features/videos/services/template-config";
 import { parseVideoCompositionOverrides } from "../../src/features/videos/services/video-composition";
@@ -163,12 +164,14 @@ function videoOperationSignal(signal: AbortSignal | undefined, timeoutMs: number
 
 async function isVideoGenerationPaused(signal?: AbortSignal): Promise<boolean> {
   try {
-    const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown }>>(
-      "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_purge_in_progress)&select=key,value",
+    const rows = await supabaseServerAdminRequest<Array<{ key: string; value: unknown; updated_at?: string; description?: string }>>(
+      "/rest/v1/admin_settings?key=in.(video_automation_enabled,video_purge_in_progress)&select=key,value,updated_at,description",
       signal ? { signal } : undefined,
     );
     const settings = Object.fromEntries((rows ?? []).map(row => [row.key, row.value]));
-    return isVideoPurgeInProgress(settings.video_purge_in_progress) || !isVideoAutomationEnabled(settings.video_automation_enabled);
+    const lease = readPurgeLease((rows ?? []).filter(row => row.key === "video_purge_in_progress"));
+    if (lease.state !== "clear") console.log("[video-worker] " + describePurgeLease(lease));
+    return purgeLeaseBlocksGeneration(lease) || !isVideoAutomationEnabled(settings.video_automation_enabled);
   } catch (error) {
     throwIfVideoLeaseAborted(signal);
     console.error("[video-worker] Could not verify the production video-generation lock:", error);

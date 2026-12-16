@@ -10,7 +10,8 @@ import { runPostCommitAudit } from "@/features/admin/services/post-commit-audit"
 import { supabaseServerAdminRequest } from "@/lib/supabase/server";
 import { dispatchGitHubWorkflow } from "@/lib/github/dispatch-workflow";
 import { buildRunNowRequestValueFilter } from "@/features/videos/services/background-job-outcome";
-import { isVideoAutomationEnabled, isVideoPurgeLockResponseActive } from "@/features/videos/services/background-job-settings";
+import { isVideoAutomationEnabled } from "@/features/videos/services/background-job-settings";
+import { purgeLeaseBlocksGeneration, readPurgeLease } from "@/features/videos/services/video-purge-lease";
 import { getEditableAdminSettingDefinition, validateAdminSettingValue } from "@/features/admin/config/settings-registry";
 import { getAdminSettingVersionById, restoreAdminSettingVersion, saveAdminSettingVersion } from "@/features/admin/services/setting-versions";
 
@@ -68,11 +69,19 @@ export async function saveVideoAutomationSettingAction(formData: FormData) {
   const profile = await requireAdminStepUp(definition.permission, "/admin/automation");
 
   if (key === "video_automation_enabled") {
-    const purgeRows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
-      "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value&limit=1",
+    const purgeRows = await supabaseServerAdminRequest<Array<{ value: unknown; updated_at?: string; description?: string }>>(
+      "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value,updated_at,description&limit=1",
     );
-    if (isVideoPurgeLockResponseActive(purgeRows)) {
-      throw new Error("لا يمكن تغيير تشغيل أتمتة الفيديو أثناء تنظيف ملفات التوليد.");
+    const lease = readPurgeLease(purgeRows);
+    // An expired lease must not block the control that repairs the pipeline, and the
+    // refusal has to say which state it refused on rather than calling everything
+    // "the purge is running".
+    if (purgeLeaseBlocksGeneration(lease)) {
+      throw new Error(
+        lease.state === "expired"
+          ? "انتهت مهلة قفل التنظيف لكن لم يُحرَّر؛ أعد المحاولة بعد لحظات."
+          : "لا يمكن تغيير تشغيل أتمتة الفيديو أثناء تنظيف ملفات التوليد" + (lease.ageMinutes !== null ? ` (منذ ${lease.ageMinutes} دقيقة).` : "."),
+      );
     }
   }
 

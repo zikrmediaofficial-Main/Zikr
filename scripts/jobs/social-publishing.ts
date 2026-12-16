@@ -12,7 +12,7 @@ import {
 } from "../../src/features/social/services/social-queue-auto-deletion";
 import { isKidsCatalogReconciliationEnabled } from "../../src/features/social/services/kids-social-catalog-reconciliation";
 import { getFacebookProfileSyncFailureCount } from "../../src/features/social/services/social-insights-sync-status";
-import { isVideoPurgeLockResponseActive } from "../../src/features/videos/services/background-job-settings";
+import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
 import { recoverPendingVideoSocialQueueEnqueues } from "./template-video-automation";
 import {
   resolveNextVideoPublishAt,
@@ -29,10 +29,12 @@ import {
 
 async function isVideoPurgeInProgress(): Promise<boolean> {
   try {
-    const rows = await supabaseServerAdminRequest<Array<{ value: unknown }>>(
-      "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value&limit=1",
+    const rows = await supabaseServerAdminRequest<Array<{ value: unknown; updated_at?: string; description?: string }>>(
+      "/rest/v1/admin_settings?key=eq.video_purge_in_progress&select=value,updated_at,description&limit=1",
     );
-    return isVideoPurgeLockResponseActive(rows);
+    const lease = readPurgeLease(rows);
+    if (lease.state !== "clear") console.log("[social-worker] " + describePurgeLease(lease));
+    return purgeLeaseBlocksGeneration(lease);
   } catch (error) {
     console.error("[social-worker] Could not verify the video purge lock; failing closed:", error);
     return true;
