@@ -549,6 +549,45 @@ jobs:
             exit 1
           fi
 
+      # Nothing deployed this Worker. It was wrangler'd by hand, which means a change to its
+      # source could merge and never reach production: the repository would say the scheduled
+      # workflows have a reliable trigger while production kept the cron GitHub drops. That is
+      # the shape of a record that looks complete and is not, so it is deployed from here now.
+      - name: Deploy the cron-trigger worker
+        id: cron-trigger
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare secrets are not set; the cron-trigger worker was not deployed."
+            exit 0
+          fi
+          set -o pipefail
+          npx wrangler deploy -c workers/cron-trigger/wrangler.jsonc --tag "$GITHUB_SHA" --message "deploy ${GITHUB_SHA:0:12}" 2>&1 | tee /tmp/wrangler-cron.log
+          if ! grep -q "zikr-cron-trigger" /tmp/wrangler-cron.log; then
+            echo "::error::wrangler did not report a deploy of zikr-cron-trigger; see the log above"
+            exit 1
+          fi
+
+      # The step above can skip itself when the Cloudflare secrets are absent, and a skipped
+      # deploy of a Worker whose source changed is the failure this whole step exists to catch.
+      # So: if this commit touched the Worker, the deploy step must have succeeded.
+      - name: The cron-trigger worker changed, so it must have been deployed
+        if: always()
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD~1 HEAD -- workers/cron-trigger; then
+            echo "No change under workers/cron-trigger in this commit."
+            exit 0
+          fi
+          outcome="${{ steps.cron-trigger.outcome }}"
+          if [ "$outcome" != "success" ]; then
+            echo "::error::workers/cron-trigger changed in this commit but the Worker was not deployed (step outcome: ${outcome}). The repository would claim a reliable trigger for the scheduled workflows while production kept the dropped cron."
+            exit 1
+          fi
+          echo "workers/cron-trigger changed and the Worker was deployed." | tee -a "$GITHUB_STEP_SUMMARY"
+
       # The admin Worker serves every /admin* page, and those pages read through the
       # service-role REST helper because RLS is what stops a public read. Without the key
       # every admin read fails closed: on 2026-12-11 /admin/settings answered
