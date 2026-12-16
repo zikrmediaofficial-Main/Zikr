@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { CHALLENGE_TITLES, classify, exitCodeFor } from "./lib/load-check-classify.mjs";
 import "./ci-fetch-header.mjs"; // sends the CI header the canonical host skips on
 /**
  * Post-deploy load check: a real browser burst.
@@ -104,26 +105,12 @@ const REDIRECT_CONTRACTS = [
   { from: "/profile", to: `${PUBLIC_DOMAIN}/auth/login?next=%2Fprofile` },
 ];
 
-// Titles a challenge page uses. Cloudflare's interstitial is not an app failure and
-// not a pass either: the run fails and names it.
-const CHALLENGE_TITLES = [
-  "just a moment",
-  "attention required",
-  "checking your browser",
-  "verify you are human",
-  "access denied",
-];
 
 // Our own rate limiter, not the site. The zone allows 200 requests per 10 seconds per IP and
 // answers the rest with this page; a deploy probe that spends its budget on page loads then
 // reads the limiter's answer as the site's. On 2026-12-13 that failed two deploys in a row on
 // commits whose pages answered 200 for everyone else, and printed p95 == slowest at 25,119ms
 // twice, which was the probe's own ceiling and not a latency at all.
-const RATE_LIMIT_MARKERS = [
-  "temporarily rate limited",
-  "you are being rate limited",
-  "error 1015",
-];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -300,17 +287,6 @@ async function loadPage(tab, url) {
   };
 }
 
-function classify(record) {
-  const haystack = `${record.title ?? ""}\n${record.body ?? ""}`.toLowerCase();
-  const challenge = CHALLENGE_TITLES.some((marker) => haystack.includes(marker));
-  if (record.status === null) return "unreachable";
-  if (record.status === 429 || RATE_LIMIT_MARKERS.some((marker) => haystack.includes(marker))) return "throttled";
-  if (record.status >= 500) return "worker";
-  if (challenge) return "challenge";
-  if (record.status >= 200 && record.status < 300) return "ok";
-  if (record.status >= 300 && record.status < 400) return "redirected";
-  return "edge";
-}
 
 const percentile = (values, p) => {
   if (values.length === 0) return 0;
@@ -320,6 +296,9 @@ const percentile = (values, p) => {
 
 const summary = [];
 const problems = [];
+// Failures caused only by the edge challenging the runner. These say nothing about the Worker, so
+// they cannot fail the check - and they cannot pass it either: the run ends inconclusive.
+const inconclusive = [];
 let routeCount = 0;
 let unmeasuredRoutes = 0;
 
@@ -495,7 +474,7 @@ try {
     }
     if (byClass.challenge) {
       const title = records.find((record) => classify(record) === "challenge")?.title ?? "";
-      problems.push(`${route}: the edge challenge answered ${byClass.challenge} page load(s) with title "${title}" — Bot Fight Mode challenged the runner, so this says nothing about the Worker`);
+      inconclusive.push(`${route}: the edge challenge answered ${byClass.challenge} page load(s) with title "${title}" — Bot Fight Mode challenged the runner, so this says nothing about the Worker`);
     }
     if (byClass.redirected) {
       const target = records.find((record) => classify(record) === "redirected")?.finalUrl ?? "";
@@ -514,7 +493,9 @@ try {
         `load check: ${route} was not measured — the zone rate limiter answered all ${records.length} page load(s) with 429${retriedAfterThrottle ? ", after one retry in a fresh window" : ""}. This is the probe's own throttle, not a site failure.`,
       );
     } else if (ok === 0) {
-      problems.push(`${route}: no page load reached the app in ${records.length} attempts (${JSON.stringify(byClass)}) — the burst never reached the Worker`);
+      // If every attempt was challenged, nothing reached the Worker and there is no verdict to give.
+      const onlyChallenges = (byClass.challenge ?? 0) === records.length;
+      (onlyChallenges ? inconclusive : problems).push(`${route}: no page load reached the app in ${records.length} attempts (${JSON.stringify(byClass)}) — the burst never reached the Worker`);
     }
   }
 
@@ -621,9 +602,22 @@ if (publicDomain.wall !== "none") {
   );
 }
 
+
 if (problems.length > 0) {
   for (const problem of problems) console.error(`load check FAILED: ${problem}`);
-  process.exit(1);
+  process.exit(exitCodeFor({ problems, inconclusive }));
+}
+
+if (inconclusive.length > 0) {
+  // Not a pass and not a failure: the edge answered instead of the site, so this run measured the
+  // edge. It must not fail, because a rollback triggered by Cloudflare's bot protection undoes a
+  // good deploy and leaves a green run behind it - which is what happened on 2026-12-16 at 12:50Z,
+  // when 27bfb9a0 was rolled back to d596a59c over nine challenged routes.
+  for (const note of inconclusive) console.error(`load check inconclusive: ${note}`);
+  console.log(
+    `load check INCONCLUSIVE: ${inconclusive.length} request(s) challenged by the edge, no conclusion about the Worker. Nothing is rolled back on this result.`,
+  );
+  process.exit(exitCodeFor({ problems, inconclusive }));
 }
 
 const slowest = Math.max(...summary.map((entry) => entry.p95Ms ?? 0));

@@ -5,6 +5,11 @@
       "sha": "18d2f8428084efee3acee8ae4aa636b1f4f7da20",
       "reason": "The load check recorded a failure for this commit that did not happen: its rollback job was skipped and nothing was reverted, and the deploy job itself completed successfully with the post-deploy load check passing. Recorded here so the fix commits on top of it are deployable; #720 fixes the two causes (multi-line output written as one line, and a deploy run whose deploy job never ran being judged).",
       "clearedAt": "2026-12-16"
+    },
+    {
+      "sha": "27bfb9a054d4b6bd84b9d0cb1fba13c3fe90b9d6",
+      "reason": "The load check that rolled this commit back measured the edge, not the site. Nine routes answered Cloudflare's bot-protection block page to the GitHub runner - the check's own output says 'this says nothing about the Worker' - and the rollback job reverted 27bfb9a0 to d596a59c at 12:50Z over that. Nothing about this commit failed: the deploy itself completed green, the routes it touched answer normally to a browser, and the run that undid it was postdeploy-load-check 49799173934. Cleared so the fix on top of it is deployable, and the fix is the check itself: an edge challenge is now inconclusive rather than a failure, and cannot trigger a rollback.",
+      "clearedAt": "2026-12-16"
     }
   ]
 }
