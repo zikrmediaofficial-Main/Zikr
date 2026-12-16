@@ -45,12 +45,51 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A manual branch dispatch is a proof run, never a deploy. It carries no Cloudflare
+  # credentials and it exercises the same assertion the deploy job runs, so a person can prove
+  # a guard still refuses without pointing a branch at production.
+  #
+  # One fixture, not three. The other two this job started with ran
+  # scripts/require-cloudflare-deploy-env.sh on its own, and that script has no caller in this
+  # workflow: the Deploy step is where a missing credential is refused. Proving a script the
+  # pipeline does not use proves nothing about the pipeline.
+  guard-proof:
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the unchanged production contrast assertion on an all-unmeasured report
+        run: |
+          set -euo pipefail
+          printf '%s\n' '{"pages":[{"unmeasured":true}]}' > /tmp/deployed-contrast.json
+          awk '
+            /^      - name: Assert the contrast net measured the site$/ { step = 1; next }
+            step && /^        run: \|$/ { body = 1; next }
+            body && /^          / { print substr($0, 11); next }
+            body { exit }
+          ' .github/workflows/deploy-cloudflare.yml > "$RUNNER_TEMP/contrast-assertion.sh"
+          test -s "$RUNNER_TEMP/contrast-assertion.sh"
+          # The assertion is copied out of the workflow rather than restated here, so what is
+          # proved is the step that ships. It has to refuse a report where every page is
+          # unmeasured: a green exit would mean a deploy can be called contrast-clean on a
+          # sweep that measured nothing.
+          if bash "$RUNNER_TEMP/contrast-assertion.sh"; then
+            echo "::error::the contrast assertion passed an all-unmeasured report, so a deploy can be called clean on nothing."
+            exit 1
+          fi
+          echo "the contrast assertion refused an all-unmeasured report, as it must."
+
   # A queued run whose head is no longer main's tip would deploy an older commit over newer work.
   # On 2026-12-13 the queue reached fourteen such runs, each green for a commit three batches old,
   # while the site fell hours behind main. This lets those runs skip rather than fail: a red run on
   # a healthy push trains people to ignore red, and nothing is cancelled halfway through a paired
   # upload.
   freshness:
+    # main only. A workflow_dispatch from a feature branch used to walk freshness -> gate ->
+    # deploy and upload a branch build to production; the guard-proof job above is what a
+    # branch dispatch is for.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
@@ -204,6 +243,11 @@ jobs:
           # the service key the admin REST helper throws during the build and the page
           # freezes an empty block, which is how /videos shipped with zero cards.
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # Inlined into the bundle by next.config.ts, so /api/health answers with the commit
+          # this build was made from rather than with a secret written after the deploy. On
+          # 2026-12-14 the secret route left /api/health reporting 54ed6db3 for as long as a
+          # newer build served, which made it useless as a check on what is live.
+          ZIKR_COMMIT_SHA: ${{ github.sha }}
         run: pnpm cf:build
 
       # The build now holds the service-role key, so prove it is in nothing the browser
@@ -215,7 +259,7 @@ jobs:
 
       - name: Worker bundle composition
         run: |
-          node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/bundle-report-admin.txt"
           # Where the prerendered HTML actually lands decides whether the asset
           # layer can answer those routes before the Worker is invoked.
           echo "### prerendered html in assets" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -319,6 +363,8 @@ jobs:
           # ran the page with the flag off and it answered 200 with an empty document carrying
           # NEXT_HTTP_ERROR_FALLBACK;404 on both locales.
           NEXT_PUBLIC_TIYAR_FEED: ${{ vars.NEXT_PUBLIC_TIYAR_FEED }}
+          # Same inlining as the admin build above: the commit travels with the code.
+          ZIKR_COMMIT_SHA: ${{ github.sha }}
         run: |
           rm -rf "src/app/(ar)/admin" src/app/api/admin src/features/admin src/features/automation
           printf 'process.exit(0);\n' > scripts/generate-omnis-import-graph.ts
@@ -331,7 +377,7 @@ jobs:
           # the flip; unset, the row's published state is measured but the files still decide.
           ARTICLE_CATALOGUE_STRICT=1 node scripts/bake-article-catalogue.mjs
           pnpm cf:build
-          node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/bundle-report.mjs .open-next | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/bundle-report.txt"
 
       # The other half of the same fix: the admin HTML's `/_next/static/*` URLs are served
       # by this Worker, so this Worker's asset set has to contain them. Asset names are
@@ -440,6 +486,22 @@ jobs:
 
       - name: Assert the public bundle
         run: node scripts/verify-public-bundle.mjs .open-next
+
+      # A size gate that reports a number and not what is inside the file sends the next
+      # person to guess. Tonight that cost an hour of bisecting builds to find out what grew.
+      # Keep the handler and the composition report on failure so the next reader can open the
+      # file and see which module it is, instead of inferring it from a diff.
+      - name: Keep the built handler when the bundle check fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: public-handler-${{ github.sha }}
+          path: |
+            .open-next/server-functions/default/handler.mjs
+            ${{ runner.temp }}/bundle-report.txt
+            ${{ runner.temp }}/bundle-report-admin.txt
+          retention-days: 7
+          if-no-files-found: ignore
 
       # Read-only diagnosis for the prerendered pages: the extraction that writes them
       # into the asset directory runs after the upload today, so its files never ship.
@@ -956,8 +1018,16 @@ jobs:
       # deploy step exited zero without uploading anything (the OpenNext wrapper turned
       # --message into a positional entry point, and tee hid the exit code), so the site
       # served a build from the previous evening while the run reported a successful
-      # deploy. The commit is stamped onto the Worker and then read back from the
-      # Worker's own health route; a mismatch fails the job.
+      # deploy. The commit is read back from the Worker's own health route; a mismatch
+      # fails the job.
+      #
+      # It used to be stamped onto the Worker as a secret first, and that stamp is what broke
+      # the rollback: writing a secret creates a version, so "the previous version" became the
+      # same build without the stamp, and a rollback to it left the failed code live while
+      # reporting success. The commit is inlined by next.config.ts at build time, so this step
+      # only reads; nothing here changes the Worker it is checking. The credential check below
+      # stays as the signal that nothing was deployed (the deliberate build-only window in the
+      # Deploy step leaves this run with no credentials and nothing to assert).
       - name: Assert the public worker serves this commit
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
@@ -968,17 +1038,6 @@ jobs:
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "Cloudflare secrets are not set; nothing was deployed to assert."
             exit 0
-          fi
-          jq -n --arg v "$GITHUB_SHA" '{name:"ZIKR_COMMIT_SHA",text:$v,type:"secret_text"}' > /tmp/commit-secret.json
-          curl -sS -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/zikr/secrets" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data @/tmp/commit-secret.json > /tmp/commit-secret-response.json
-          rm -f /tmp/commit-secret.json
-          if ! jq -e '.success == true' /tmp/commit-secret-response.json > /dev/null; then
-            echo "::error::The worker did not accept the commit stamp."
-            jq -r '.errors[]?.message' /tmp/commit-secret-response.json
-            exit 1
           fi
           # A quota page is not evidence about which commit is deployed. When the account is
           # over its daily Worker allowance, Cloudflare answers with error 1027: HTTP 429 and an
