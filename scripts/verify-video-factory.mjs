@@ -164,9 +164,12 @@ if (sourceService.includes("https://zikrmediaofficial.vercel.app")) failures.pus
 if (!sourceService.includes("getServerEnv().NEXT_PUBLIC_SITE_URL")) failures.push("video source service must use the canonical site environment");
 
 const types = read("src/features/videos/providers/types.ts");
-for (const token of ["hf_ltx_fast", "hf_wan", "comfyui", "free_api", "template"]) {
+// hf_ltx_fast was removed on 2026-12-16 with its licence unread; the list is what the
+// repository still claims to route, so a token that should be gone must stay gone.
+for (const token of ["hf_wan", "comfyui", "free_api", "template"]) {
   if (!types.includes(token)) failures.push(`video provider type missing: ${token}`);
 }
+if (types.includes("hf_ltx_fast")) failures.push("hf_ltx_fast must not come back: its licence was never read");
 if (!types.includes("VIDEO_MAX_RETRIES")) failures.push("video engine retry limit must remain configurable");
 if (!types.includes("VIDEO_STALE_AFTER_MINUTES")) failures.push("video stale timeout must remain configurable");
 
