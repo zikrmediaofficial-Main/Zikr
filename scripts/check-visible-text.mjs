@@ -11,7 +11,12 @@
  * there, and the page renders in a browser. The only instrument that shows it is the HTML, counted.
  *
  * Usage: node scripts/check-visible-text.mjs https://host /hadith/muslim/3510 [more paths...]
+ *
+ * A page the edge answered with its own document was not counted at all. Reading a challenge as
+ * "this page has no text" is the one conclusion this check exists to avoid drawing, so it is
+ * inconclusive: it does not fail, and it does not pass either.
  */
+import { classify, reportEdgeVerdict, titleOf } from "./lib/edge-verdict.mjs";
 const [, , base, ...paths] = process.argv;
 if (!base || paths.length === 0) {
   console.error("usage: node scripts/check-visible-text.mjs <base-url> <path> [path...]");
@@ -35,19 +40,37 @@ const UA =
 // The floor, not the block count: /library carries a streamed block and still answers with 33,573
 // characters, so a streamed block is not itself the defect. An empty page is.
 const FLOOR = Number(process.env.VISIBLE_TEXT_FLOOR ?? 2000);
-let below = 0;
+const problems = [];
+const inconclusive = [];
 for (const path of paths) {
   const url = new URL(path, base).toString();
   const response = await fetch(url, { headers: { "user-agent": UA } });
   const html = await response.text();
+  const title = titleOf(html);
+  const verdict = classify({
+    status: response.status,
+    mitigated: response.headers.get("cf-mitigated") ?? "",
+    title,
+    body: html.slice(0, 4000),
+  });
+  if (verdict === "challenge" || verdict === "throttled") {
+    console.log(`${response.status}  edge challenge  ${url}`);
+    inconclusive.push(`${path}: the edge answered ${response.status} "${title}" instead of the page, so its text was not counted`);
+    continue;
+  }
+  if (verdict !== "ok" && verdict !== "redirected") {
+    console.log(`${response.status}  ${verdict}  ${url}`);
+    problems.push(`${path}: http ${response.status} (${verdict})`);
+    continue;
+  }
   const text = visibleText(html);
   const streamed = (html.match(/<template id="B/g) ?? []).length;
   console.log(
     `${response.status}  visible ${String(text.length).padStart(6)}  streamed-blocks ${streamed}  ${url}`,
   );
-  if (text.length < FLOOR) below += 1;
+  if (text.length < FLOOR) {
+    problems.push(`${path}: ${text.length} visible characters, fewer than the ${FLOOR} floor`);
+  }
 }
-if (below > 0) {
-  console.error(`${below} page(s) answered with fewer than ${FLOOR} visible characters without JavaScript.`);
-  process.exit(1);
-}
+const code = reportEdgeVerdict("[visible-text]", { problems, inconclusive }, {});
+process.exit(code);
