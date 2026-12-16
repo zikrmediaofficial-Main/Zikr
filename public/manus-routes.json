@@ -280,7 +280,13 @@
       "path": "/en/audio"
     },
     {
+      "path": "/en/auth/forgot"
+    },
+    {
       "path": "/en/auth/login"
+    },
+    {
+      "path": "/en/auth/reset"
     },
     {
       "path": "/en/battles"

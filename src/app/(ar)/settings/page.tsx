@@ -6,6 +6,7 @@ import { pageMetadata } from "@/lib/site";
 import { getCurrentProfileData } from "@/features/profile/services/profile";
 import { getCurrentSettings } from "@/features/settings/services/user-settings";
 import { SettingsHub } from "@/features/settings/components/settings-hub";
+import { ChangePasswordSection } from "@/features/auth/components/change-password-section";
 import { getRecitersFromDb } from "@/features/quran/services/quran-server";
 import { DEFAULT_SETTINGS } from "@/features/settings/services/settings-document";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
@@ -32,11 +33,14 @@ export default async function SettingsPage() {
   return (
     <Container className="max-w-3xl space-y-6 py-10 sm:py-14">
       {settings && profileData ? (
-        <SettingsHub
-          initial={settings ?? DEFAULT_SETTINGS}
-          userId={profileData.user.id}
-          reciters={(reciters ?? []).map((reciter) => ({ code: reciter.code, nameAr: reciter.nameAr }))}
-        />
+        <>
+          <SettingsHub
+            initial={settings ?? DEFAULT_SETTINGS}
+            userId={profileData.user.id}
+            reciters={(reciters ?? []).map((reciter) => ({ code: reciter.code, nameAr: reciter.nameAr }))}
+          />
+          <ChangePasswordSection />
+        </>
       ) : (
         <div className="space-y-4 rounded-2xl border border-brand-gold/20 bg-white/60 p-6 text-center">
           <h1 className="text-2xl font-bold text-brand-gold">الإعدادات</h1>

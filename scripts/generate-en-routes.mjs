@@ -31,6 +31,10 @@ const EXCLUDED_TOP_LEVEL = new Set(["admin", "api", "auth", "en"]);
  */
 const HANDWRITTEN = new Set([
   join(enDir, "auth", "login", "page.tsx"),
+  // The rest of the sign-in surface an English reader can reach: the request page the login page
+  // links to, and the page the recovery link lands on.
+  join(enDir, "auth", "forgot", "page.tsx"),
+  join(enDir, "auth", "reset", "page.tsx"),
   // Routes with no English page. Their /en URL redirects to the Arabic page, because the
   // content behind them is Arabic and an English address answering in Arabic tells the
   // reader the wrong thing. The redirect files are hand-written, so the generator must

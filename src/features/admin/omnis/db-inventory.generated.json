@@ -1,5 +1,5 @@
 {
- "migrationCount": 593,
+ "migrationCount": 598,
  "latestMigration": "20261217100000_kids_level_catalog",
  "tables": [
   {
@@ -745,6 +745,13 @@
    "dropped": false
   },
   {
+   "table": "video_branch_skips",
+   "createdIn": "20261214022000",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
    "table": "video_categories",
    "createdIn": "20260605000010",
    "rls": true,
@@ -777,6 +784,27 @@
    "createdIn": "20261106213918",
    "rls": true,
    "policies": 7,
+   "dropped": false
+  },
+  {
+   "table": "video_publish_slot_dispatches",
+   "createdIn": "20261214021500",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
+   "table": "video_publish_slot_versions",
+   "createdIn": "20261214020000",
+   "rls": true,
+   "policies": 0,
+   "dropped": false
+  },
+  {
+   "table": "video_publish_slots",
+   "createdIn": "20261214020000",
+   "rls": true,
+   "policies": 0,
    "dropped": false
   },
   {
@@ -977,6 +1005,24 @@
    "path": "/api/admin/video/publish-defaults",
    "methods": [
     "GET",
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/requests/[id]/master",
+   "methods": [
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/slots",
+   "methods": [
+    "POST"
+   ]
+  },
+  {
+   "path": "/api/admin/video/switches",
+   "methods": [
     "POST"
    ]
   },
