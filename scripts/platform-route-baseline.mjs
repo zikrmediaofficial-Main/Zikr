@@ -28,7 +28,10 @@ export const EXPECTED_PLATFORM_PAGES = 242;
 // The two added on 2026-12-14 are /api/auth/signout and /api/wird/progress: both were Server
 // Actions, and a Server Action on a prerendered page is a POST the asset layer answers 405,
 // so signing out and saving wird progress were dead on every asset-served route.
-export const EXPECTED_PLATFORM_APIS = 100;
+// The newest is /api/quran/reading-progress, the GET/POST/DELETE the Quran catalogue and mushaf
+// bookmark now call instead of a Server Action: a page carrying an action cannot be published as
+// a static file, and /mushaf and /quran were the only content pages the deploy refused for it.
+export const EXPECTED_PLATFORM_APIS = 101;
 
 /**
  * Route inventory drift is a verification failure, not a warning. A new or

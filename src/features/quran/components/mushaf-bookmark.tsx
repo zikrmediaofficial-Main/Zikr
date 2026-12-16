@@ -3,7 +3,6 @@
 import { useState, useTransition } from 'react';
 import { Bookmark, BookmarkCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { saveReadingProgress, clearReadingProgress } from '@/features/quran/actions';
 
 interface MushafBookmarkProps {
   surahId: number;
@@ -32,14 +31,22 @@ export function MushafBookmark({
     startTransition(async () => {
       if (localBookmark) {
         // Remove bookmark
-        const res = await clearReadingProgress(surahId);
+        const res = await fetch(`/api/quran/reading-progress?surahId=${surahId}`, {
+          method: 'DELETE',
+          cache: 'no-store',
+        }).then((response) => response.json()).catch(() => ({ success: false }));
         if (res.success) {
           setLocalBookmark(false);
           onBookmarkChange?.(null);
         }
       } else {
         // Set bookmark
-        const res = await saveReadingProgress(surahId, ayahNumber, surahName);
+        const res = await fetch('/api/quran/reading-progress', {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ surahId, ayahNumber, surahName }),
+        }).then((response) => response.json()).catch(() => ({ success: false }));
         if (res.success) {
           setLocalBookmark(true);
           onBookmarkChange?.(ayahNumber);
