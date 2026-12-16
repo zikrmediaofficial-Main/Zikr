@@ -181,7 +181,11 @@ export async function AdminPlatformCommandCenter() {
         </div>
         <div className="mt-6 grid gap-2 border-t border-brand-gold/10 pt-4 sm:grid-cols-3">
           <div className="flex items-center gap-2 rounded-xl border border-emerald-600/20 bg-paper-sunk px-3 py-2.5 text-xs text-ink">
-            <Radio size={15} /> <span>حالة البيانات: {dataStatus}</span>
+            {/* The mark has to read as a mark: at 15px in the text colour the radio
+                glyph's dot between two arcs looks like an ellipsis, and on a chip whose
+                whole meaning is "the data is live" an ellipsis reads as "unknown". */}
+            <Radio size={15} className="text-emerald-600" aria-hidden="true" />{" "}
+            <span>حالة البيانات: {dataStatus}</span>
           </div>
           <div className="flex items-center gap-2 rounded-xl border border-brand-gold/15 bg-paper-sunk px-3 py-2.5 text-xs text-ink-soft">
             <ShieldCheck size={15} className="text-brand-gold/80" /> <span>الدور: {roleLabels[role] ?? role}</span>
