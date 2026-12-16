@@ -348,6 +348,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      # TEMPORARY: makes the Supabase REST helper print how many times the build actually reached
+      # PostgREST per path, so one build answers whether the fetch cache is being used at all.
+      # Remove with the patch that reads its output; it does nothing unless this is set.
+      ZIKR_FETCH_CACHE_PROBE: "1"
       NEXT_PUBLIC_SITE_URL: https://zikrmediaofficial.dpdns.org
       NEXT_PUBLIC_SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpxdHNzdmx2bWt6ZWV5cWdocWZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM5OTAzNDEsImV4cCI6MjEwOTU2NjM0MX0.jux_q16W3CL3lUFT3P4DvqmnjTYWXTlIF86g2j_AKhw
