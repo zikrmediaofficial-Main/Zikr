@@ -3,10 +3,13 @@ import { Card } from '@/components/ui/card';
 
 type Section = { title: string; paragraphs: string[] };
 type Page = {
-  eyebrow: string;
-  title: string;
-  intro: string;
-  sections: Section[];
+  // The homepage no longer carries a getting-started guide, only the sources
+  // aside at its foot, so the guide fields are optional and every other route
+  // still fills all of them through page().
+  eyebrow?: string;
+  title?: string;
+  intro?: string;
+  sections?: Section[];
   references: { label: string; href: string }[];
 };
 
@@ -29,25 +32,19 @@ function page(
   };
 }
 
+function referencesOnly(references: Page['references']): Page {
+  return { references };
+}
+
 const PAGE_CONTENT: Record<string, Page> = {
-  '/': page(
-    'دليل البدء',
-    'ابدأ رحلتك في ذِكر',
-    'ذِكر مساحة تجمع القراءة والاستماع والتعلم والأدوات اليومية في مكان واحد. صُممت الأقسام لتخدم أهدافًا مختلفة؛ لذلك لا تحتاج إلى استخدام كل شيء مرة واحدة. اختر ما تحتاجه اليوم، وتدرج في اكتشاف بقية المكتبة.',
-    [
-      'مسار مناسب لكل هدف',
-      'للقراءة ابدأ بالمصحف ثم انتقل إلى التفسير عند الحاجة. وللتعلم افتح الحديث أو المقالات أو مركز المعرفة. وللاستخدام اليومي توجه إلى الأذكار والأدعية والورد ومواقيت الصلاة. أما الاستماع فيجمع التلاوات والإذاعة والمواد الصوتية في مسارات واضحة.',
-      'يمكنك بناء رحلتك حول عادة واحدة ثابتة: قراءة قصيرة، أو مراجعة محفوظ، أو تعلم موضوع، أو الاستماع إلى تلاوة. لا تجعل كثرة الخيارات سببًا للتشتت؛ اختر خطوة محددة ثم عد إلى المنصة عندما تحتاج إلى الخطوة التالية.',
-      'افهم نوع المحتوى قبل الاعتماد عليه',
-      'تظهر في المنصة أنواع مختلفة من المواد: نصوص قرآنية، وروايات حديثية، وملخصات تاريخية، وشروح تحريرية، وأدوات تعتمد على خدمات خارجية. لكل نوع طريقة مختلفة للتحقق؛ فالنص المنقول يحتاج إلى مرجع، والملخص يحتاج إلى مصدر، والأداة تحتاج إلى مراجعة إعداداتها وحدودها.',
-      'عندما تكون المسألة شرعية دقيقة، لا تجعل المقال أو نتيجة البحث أو إجابة الذكاء الاصطناعي بديلًا عن العالم المؤهل. استخدم الصفحة للوصول إلى المصادر وصياغة السؤال وفهم المصطلحات، ثم ارجع إلى المرجع المتخصص.',
-    ],
-    [
-      { label: 'القرآن الكريم', href: 'https://quran.com/' },
-      { label: 'مكتبة السنة النبوية', href: 'https://sunnah.com/' },
-      { label: 'سياسة التحرير والمصادر', href: '/editorial-policy' },
-    ],
-  ),
+  // The owner asked for the getting-started guide to leave the homepage: the
+  // heading, the intro and both cards are gone, and only the sources aside
+  // remains. The guide copy for '/' is no longer shipped to any reader.
+  '/': referencesOnly([
+    { label: 'القرآن الكريم', href: 'https://quran.com/' },
+    { label: 'مكتبة السنة النبوية', href: 'https://sunnah.com/' },
+    { label: 'سياسة التحرير والمصادر', href: '/editorial-policy' },
+  ]),
   '/quran': page(
     'القرآن الكريم',
     'من القراءة إلى الفهم والمراجعة',
@@ -1094,24 +1091,11 @@ const EXISTING_DEDICATED_GUIDE_ROUTES = new Set([
 ]);
 
 const PAGE_CONTENT_EN: Record<string, Page> = {
-  '/': page(
-    'Getting started',
-    'Start your journey with Zikr',
-    'Zikr brings reading, listening, learning and daily tools into one place. Each section serves a different goal, so you do not need to use everything at once. Pick what you need today and explore the rest of the library at your own pace.',
-    [
-      'A path for every goal',
-      'To read, start with the Quran and open tafsir when you need context. To learn, open Hadith, articles or the knowledge hub. For daily use, go to adhkar, supplications, the daily wird and prayer times. Listening gathers recitations, radio and audio in clear paths.',
-      'Build your routine around one steady habit: a short reading, a memorization review, learning a topic, or listening to a recitation. Do not let too many options distract you. Choose one step, then come back when you need the next one.',
-      'Know the type of content before relying on it',
-      'The platform shows different kinds of material: Quran text, hadith narrations, historical summaries, editorial explanations and tools that depend on outside services. Each is verified differently. Quoted text needs a reference, a summary needs a source, and a tool needs its settings and limits checked.',
-      'For a precise religious question, do not let an article, a search result or an AI answer replace a qualified scholar. Use the page to reach sources, phrase your question and understand terms, then return to a specialist reference.',
-    ],
-    [
-      { label: 'The Noble Quran', href: 'https://quran.com/' },
-      { label: 'Sunnah.com hadith library', href: 'https://sunnah.com/' },
-      { label: 'Editorial and sources policy', href: '/editorial-policy' },
-    ],
-  ),
+  '/': referencesOnly([
+    { label: 'The Noble Quran', href: 'https://quran.com/' },
+    { label: 'Sunnah.com hadith library', href: 'https://sunnah.com/' },
+    { label: 'Editorial and sources policy', href: '/editorial-policy' },
+  ]),
   '/quran': page(
     'The Noble Quran',
     'From reading to understanding and review',
@@ -1161,47 +1145,56 @@ export function ContentExpansion({ pathname, locale = 'ar' }: { pathname: string
   if (!content) return null;
   const normalized = normalizePath(pathname);
   const isEnglishContent = locale === 'en' && (normalized === '/' || normalized === '/quran');
+  const sections = content.sections ?? [];
+  const hasGuide = Boolean(content.title) && sections.length > 0;
+  const referencesHeading = isEnglishContent ? 'Sources and related links' : 'مصادر وروابط مرتبطة';
 
   return (
     <section
       className="cv-auto on-dark border-y border-brand-gold/10 bg-[#071a13] px-3 py-12 sm:px-4 sm:py-16"
       dir={isEnglishContent ? 'ltr' : 'rtl'}
       lang={isEnglishContent ? 'en' : 'ar'}
-      aria-labelledby="content-expansion-title"
+      aria-labelledby={hasGuide ? 'content-expansion-title' : undefined}
+      aria-label={hasGuide ? undefined : referencesHeading}
+      data-content-expansion={hasGuide ? 'guide' : 'references'}
     >
       <div className="mx-auto max-w-5xl space-y-8">
-        <header className="space-y-3 text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-gold/55">
-            {content.eyebrow}
-          </p>
-          <h2
-            id="content-expansion-title"
-            className="text-2xl font-bold leading-relaxed text-brand-gold sm:text-3xl"
-          >
-            {content.title}
-          </h2>
-          <p className="mx-auto max-w-4xl text-sm leading-8 text-brand-cream/70 sm:text-base sm:leading-9">
-            {content.intro}
-          </p>
-        </header>
+        {hasGuide ? (
+          <>
+            <header className="space-y-3 text-center">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-gold/55">
+                {content.eyebrow}
+              </p>
+              <h2
+                id="content-expansion-title"
+                className="text-2xl font-bold leading-relaxed text-brand-gold sm:text-3xl"
+              >
+                {content.title}
+              </h2>
+              <p className="mx-auto max-w-4xl text-sm leading-8 text-brand-cream/70 sm:text-base sm:leading-9">
+                {content.intro}
+              </p>
+            </header>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          {content.sections.map((section) => (
-            <Card key={section.title} className="space-y-4 p-5 leading-8 sm:p-6">
-              <h3 className="text-lg font-bold text-brand-gold sm:text-xl">
-                {section.title}
-              </h3>
-              {section.paragraphs.map((paragraph, index) => (
-                <p key={index} className="text-sm leading-8 text-brand-cream/70 sm:text-base">
-                  {paragraph}
-                </p>
+            <div className="grid gap-5 md:grid-cols-2">
+              {sections.map((section) => (
+                <Card key={section.title} className="space-y-4 p-5 leading-8 sm:p-6">
+                  <h3 className="text-lg font-bold text-brand-gold sm:text-xl">
+                    {section.title}
+                  </h3>
+                  {section.paragraphs.map((paragraph, index) => (
+                    <p key={index} className="text-sm leading-8 text-brand-cream/70 sm:text-base">
+                      {paragraph}
+                    </p>
+                  ))}
+                </Card>
               ))}
-            </Card>
-          ))}
-        </div>
+            </div>
+          </>
+        ) : null}
 
         <aside className="rounded-2xl border border-brand-gold/15 bg-brand-gold/5 p-5 sm:p-6">
-          <h3 className="font-bold text-brand-gold">{isEnglishContent ? 'Sources and related links' : 'مصادر وروابط مرتبطة'}</h3>
+          <h3 className="font-bold text-brand-gold">{referencesHeading}</h3>
           <p className="mt-2 text-sm leading-7 text-brand-cream/60">
             {isEnglishContent
               ? 'Open the original reference when verifying a text or a fact, and check the editorial policy when data differs or is missing.'
