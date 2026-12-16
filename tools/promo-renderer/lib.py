@@ -9,8 +9,14 @@ INK = (18, 33, 28)
 GOLD = (200, 168, 107)
 GOLD_PALE = (232, 217, 180)
 GOLD_DEEP = (168, 129, 58)
-A = '/tmp/zikr_promo/assets/'
-NF = '/usr/share/fonts/truetype/noto/'
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+A = os.path.join(HERE, 'assets') + os.sep
+FONTS = os.path.join(REPO, 'public', 'fonts') + os.sep
+# Fonts that ship with the image rather than the repo. Override in a job that
+# installs them elsewhere.
+NF = os.environ.get('PROMO_NOTO_DIR', '/usr/share/fonts/truetype/noto/') + os.sep
+DEJAVU = os.environ.get('PROMO_DEJAVU_DIR', '/usr/share/fonts/truetype/dejavu/') + os.sep
 
 def font(kind, size):
     m = {
@@ -20,12 +26,16 @@ def font(kind, size):
         'sans_r': NF + 'NotoSansArabic-Regular.ttf',
         'kufi_b': NF + 'NotoKufiArabic-Bold.ttf',
         'kufi_m': NF + 'NotoKufiArabic-Medium.ttf',
-        'amiri': A + 'AmiriQuran-Regular.ttf',
-        'amiri_t': A + 'Amiri-Regular.ttf',
-        'latin': '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-        'latin_m': '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        'amiri': FONTS + 'AmiriQuran-Regular.ttf',
+        'amiri_t': FONTS + 'Amiri-Regular.ttf',
+        'latin': DEJAVU + 'DejaVuSans-Bold.ttf',
+        'latin_m': DEJAVU + 'DejaVuSans.ttf',
     }
-    return ImageFont.truetype(m[kind], size)
+    path = m[kind]
+    if not os.path.exists(path):
+        raise SystemExit(f'missing font for {kind!r}: {path}. The Noto and DejaVu '
+                         'families come from the image; see README.md.')
+    return ImageFont.truetype(path, size)
 
 def eo(t):
     t = max(0.0, min(1.0, t))

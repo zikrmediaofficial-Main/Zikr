@@ -1,6 +1,8 @@
-import subprocess, sys, os
+import subprocess, sys, os, shutil, tempfile
 from lib import *
 import scenes
+
+PREVIEW = os.path.join(tempfile.gettempdir(), 'promo-preview')
 
 TRANS = 0.45
 
@@ -163,12 +165,12 @@ def build(name, out, previews=()):
         starts.append(acc)
         acc += dur
     total = acc
-    os.makedirs('/tmp/preview', exist_ok=True)
+    os.makedirs(PREVIEW, exist_ok=True)
     if previews:
         for pt in previews:
             i = max(j for j in range(len(sc)) if starts[j] <= pt)
             img = sc[i][0](pt - starts[i], sc[i][1])
-            img.convert('RGB').save(f'/tmp/preview/{name}-{pt:.1f}.png')
+            img.convert('RGB').save(os.path.join(PREVIEW, f'{name}-{pt:.1f}.png'))
         return None
     cmd = ['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
            '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-an',
@@ -218,12 +220,17 @@ if __name__ == '__main__':
         print('previews done')
     else:
         # Render into a temp path and move only on success: a killed render must never
-        # truncate a delivered file in /downloads (it did once, at 10:27 on 15 Dec).
+        # truncate a delivered file (it did once, at 10:27 on 15 Dec).
         names = args[1:] or ['overview', 'mushaf', 'kids']
-        os.makedirs('/tmp/render-out', exist_ok=True)
-        for nm in names:
-            tmp = f'/tmp/render-out/zikr-promo-{nm}.mp4'
-            build(nm, tmp)
-            final = f'/downloads/zikr-promo-{nm}.mp4'
-            os.replace(tmp, final)
-            print(final, os.path.getsize(final))
+        out = os.environ.get('PROMO_OUT_DIR') or os.path.join(REPO, 'public', 'promos')
+        os.makedirs(out, exist_ok=True)
+        work = tempfile.mkdtemp(prefix='promo-render-')
+        try:
+            for nm in names:
+                tmp = os.path.join(work, f'zikr-promo-{nm}.mp4')
+                build(nm, tmp)
+                final = os.path.join(out, f'zikr-promo-{nm}.mp4')
+                os.replace(tmp, final)
+                print(final, os.path.getsize(final))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
