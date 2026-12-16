@@ -1,0 +1,144 @@
+name: promo-library-upload
+
+# The only way the campaign films get onto Cloudinary, and the only way the manifest gets written.
+#
+# Dispatch only, on purpose. It uploads twenty files to a free-tier account and rewrites a manifest
+# in the repository; neither belongs on a push, a schedule or a pull request. Nothing else in the
+# repository can run it either: the three Cloudinary values exist as repository secrets, and a
+# secret's value is readable only inside a workflow run, so a script that needs them needs this file
+# to be executable at all.
+#
+# The order this enforces is the point. scripts/upload-promo-library.mjs reads the account's usage
+# first and refuses to start if the batch does not fit, uploads sequentially, stops at the first
+# failure, and writes a manifest containing only what Cloudinary returned. The commit step then
+# records that manifest and prints the sha, so the manifest in the tree can be traced to the run
+# that produced it without opening this tab.
+#
+# A green run means all twenty files are on Cloudinary and the manifest names them. A partial upload
+# is red, because a half-full library that reports success is the failure mode this exists against.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_dir:
+        description: Directory holding the campaign mp4s, relative to the repository root
+        required: true
+        default: public/promos
+        type: string
+      dry_run:
+        description: Print the batch and upload nothing
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zikr-promo-library-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Upload the films, then write the manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout the dispatched branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Upload
+        env:
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          SOURCE_DIR: ${{ inputs.source_dir }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          args=(--source-dir "$SOURCE_DIR")
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          set +e
+          node scripts/upload-promo-library.mjs "${args[@]}" 2>&1 | tee /tmp/upload.log
+          code=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "### promo library upload"
+            echo ""
+            echo "- source: \`$SOURCE_DIR\`"
+            echo "- dry run: \`$DRY_RUN\`"
+            echo "- script exit: \`$code\`"
+            echo ""
+            echo '```'
+            cat /tmp/upload.log
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          exit "$code"
+
+      - name: Every item must be uploaded, and the manifest must say so
+        if: inputs.dry_run != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const manifest = JSON.parse(readFileSync("src/features/promos/data/promo-library.json", "utf8"));
+            const items = Array.isArray(manifest.items) ? manifest.items : [];
+            const lines = [];
+            let bad = 0;
+            for (const item of items) {
+              const video = item?.cloudinary?.video?.public_id;
+              const wantsSilent = item?.has_silent_master !== false;
+              const silent = item?.cloudinary?.silent?.public_id;
+              const status = item?.status;
+              const missing = !video || (wantsSilent && !silent);
+              if (status !== "ready" || missing) {
+                bad += 1;
+                lines.push("::error::" + (item?.slug ?? "unknown") + " is " + status +
+                  " with video " + (video ?? "none") + " and silent " + (silent ?? "none"));
+              } else {
+                lines.push(item.slug + " -> " + video + (silent ? " (+ silent)" : ""));
+              }
+            }
+            for (const line of lines) console.log(line);
+            console.log("items: " + items.length + ", not uploaded: " + bad);
+            if (bad > 0) {
+              console.log("::error::" + bad + " of " + items.length + " items are not on Cloudinary. A green run means all of them are.");
+              process.exit(1);
+            }
+          ' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+      - name: Commit the manifest the upload wrote
+        if: inputs.dry_run != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- src/features/promos/data/promo-library.json; then
+            echo "::error::the upload reported success but the manifest did not change. Either every item was already uploaded or the write did not happen; both need a person to look."
+            exit 1
+          fi
+          git config user.name "zikr-promo-upload"
+          git config user.email "promo-upload@zikrmediaofficial.dpdns.org"
+          git add src/features/promos/data/promo-library.json
+          git commit -m "chore(promos): the manifest Cloudinary's upload returned"
+          git push origin "HEAD:${{ github.ref_name }}"
+          sha=$(git rev-parse HEAD)
+          {
+            echo "### manifest committed"
+            echo ""
+            echo "- commit: \`$sha\`"
+            echo "- branch: \`${{ github.ref_name }}\`"
+            echo "- run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          echo "manifest committed as $sha on ${{ github.ref_name }}"
