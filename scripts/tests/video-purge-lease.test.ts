@@ -4,7 +4,10 @@ import { resolve } from "node:path";
 import {
   PURGE_LEASE_MINUTES,
   describePurgeLease,
+  purgeLeaseAgeAr,
   purgeLeaseBlocksGeneration,
+  purgeLeaseLineAr,
+  purgeLeaseStateAr,
   readPurgeLease,
 } from "../../src/features/videos/services/video-purge-lease";
 
@@ -85,5 +88,49 @@ assert.match(purgeRoute, /value=eq\.true&updated_at=eq\.\$\{encodeURIComponent\(
   "the takeover must compare-and-set the exact row version it observed, so a live holder keeps its lease");
 assert.match(purgeRoute, /lockState: lock\.state/,
   "the 409 body must carry which lock state refused the purge");
+
+// 8. The control centre prints the lock and its age, and prints nothing at all when the lock is clear.
+assert.equal(purgeLeaseLineAr(readPurgeLease([], NOW)), null, "a clear lease prints no line at all");
+assert.equal(purgeLeaseLineAr(readPurgeLease([{ value: false }], NOW)), null, "a released lease prints no line either");
+
+const heldLine = purgeLeaseLineAr(held) ?? "";
+assert.match(heldLine, /ممسوك منذ 5 دقيقة/, "a held lease prints how long it has been held");
+assert.match(heldLine, new RegExp(String(PURGE_LEASE_MINUTES)), "the held line states the limit it will expire at");
+assert.match(heldLine, /يمنع التوليد/, "a held lease says what it is stopping");
+
+const expiredLine = purgeLeaseLineAr(expired) ?? "";
+assert.match(expiredLine, /تجاوز مهلته/, "an expired lease says so");
+assert.match(expiredLine, /لا يمنع التوليد/, "an expired lease says it is not blocking, so a person does not go hunting for a lock that is not holding");
+assert.equal(purgeLeaseStateAr(expired), "انتهت مهلته");
+assert.equal(purgeLeaseStateAr(held), "مقفول", "his word for a held lock, the same one the switches use");
+const unreadableLine = purgeLeaseLineAr(readPurgeLease(undefined, NOW)) ?? "";
+assert.match(unreadableLine, /غير مضبوط/, "an unreadable lease reads as unset, not as clear");
+assert.equal(purgeLeaseStateAr(readPurgeLease(undefined, NOW)), "غير مضبوط");
+
+// The age is stated in the unit a person thinks in, not in raw minutes.
+assert.equal(purgeLeaseAgeAr(0), "0 دقيقة");
+assert.equal(purgeLeaseAgeAr(59), "59 دقيقة");
+assert.equal(purgeLeaseAgeAr(60), "1 ساعة", "a round hour does not say «1 ساعة و0 دقيقة»");
+assert.equal(purgeLeaseAgeAr(61), "1 ساعة و1 دقيقة");
+assert.equal(purgeLeaseAgeAr(1085), "18 ساعة و5 دقيقة", "seventeen hours of silence reads as hours, not as 1085 minutes");
+
+// 9. The page reads the lock from the settings it already loads, and shows it above the switches it can block.
+const centre = read("src/features/admin/video-control/control-centre.ts");
+assert.match(centre, /select\("key,value,updated_at,description"\)/, "the control centre must read the lock's timestamp, or it cannot date it");
+assert.match(centre, /"video_purge_in_progress",/, "the control centre must read the purge lock itself");
+assert.match(centre, /purgeLease = \{ state: "ok", value: readPurgeLease\(leaseRows\) \}/, "the lock must be read as a lease, not as a boolean");
+assert.match(
+  centre,
+  /const \[settingsRead, versionsRead, slotsRead, queueRead\] = await Promise\.all\(\[/,
+  "the page's four reads stay four: the lock rides the settings read instead of adding a fifth",
+);
+
+const centrePage = read("src/app/(ar)/admin/video/control-centre/page.tsx");
+assert.match(centrePage, /<PurgeLeaseNote section=\{snapshot\.purgeLease\} \/>/, "the page must render the lease note");
+assert.match(centrePage, /if \(!line\) return null;/, "the note must render nothing when the lease is clear");
+assert.ok(
+  centrePage.indexOf("<PurgeLeaseNote") < centrePage.indexOf("{snapshot.switches.state === \"ok\" ? ("),
+  "the lease note must sit above the switches, because it is the reason one of them may refuse",
+);
 
 console.log("video-purge-lease tests passed");

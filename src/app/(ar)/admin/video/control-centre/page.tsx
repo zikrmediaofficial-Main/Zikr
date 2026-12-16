@@ -9,6 +9,11 @@ import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { loadControlCentre, switchLabelAr, type Section } from "@/features/admin/video-control/control-centre";
+import {
+  purgeLeaseLineAr,
+  purgeLeaseStateAr,
+  type PurgeLease,
+} from "@/features/videos/services/video-purge-lease";
 import { WriteControls } from "@/features/admin/video-control/write-controls";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +42,39 @@ function Unavailable({ section }: { section: Extract<Section<unknown>, { state: 
         {empty ? (section as { noteAr: string }).noteAr : (section as { reasonAr: string }).reasonAr}
       </p>
       {!empty ? <p className="mt-2 text-[11px] text-red-200/70">هذه الحالة غير معروفة، وليست صفرًا.</p> : null}
+    </div>
+  );
+}
+
+// The purge lock, and how old it is. A pipeline that has produced nothing for seventeen hours should say why
+// on the page, not leave a person to infer it from a refusal on a switch. Nothing is printed when the lock is
+// clear: a line that always says "no lock" is a line people stop reading.
+function PurgeLeaseNote({ section }: { section: Section<PurgeLease> }) {
+  if (section.state !== "ok") {
+    return (
+      <div className="rounded-2xl border border-red-400/25 bg-red-400/5 p-5">
+        <p className="text-xs text-ink-faint">قفل التنظيف</p>
+        <p className="mt-2 text-sm leading-7 text-brand-cream/60">{section.reasonAr}</p>
+        <p className="mt-2 text-[11px] text-red-200/70">هذه الحالة غير معروفة، وتُعامل كقفل حتى تُقرأ.</p>
+      </div>
+    );
+  }
+  const lease = section.value;
+  const line = purgeLeaseLineAr(lease);
+  if (!line) return null;
+  const tone =
+    lease.state === "active"
+      ? "border-amber-400/25 bg-amber-400/5"
+      : lease.state === "expired"
+        ? "border-brand-gold/15 bg-black/15"
+        : "border-red-400/25 bg-red-400/5";
+  return (
+    <div className={`rounded-2xl border p-5 ${tone}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-xs text-ink-faint">قفل التنظيف</p>
+        <span className="rounded-full border border-current/30 px-2.5 py-1 text-xs">{purgeLeaseStateAr(lease)}</span>
+      </div>
+      <p className="mt-2 text-sm leading-7 text-brand-cream/80">{line}</p>
     </div>
   );
 }
@@ -150,6 +188,8 @@ export default async function AdminVideoControlCentrePage() {
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold text-brand-cream/85">المفاتيح</h2>
+        {/* Above the switches, because it is the reason one of them may refuse. */}
+        <PurgeLeaseNote section={snapshot.purgeLease} />
         {snapshot.switches.state === "ok" ? (
           <div className="grid gap-3 md:grid-cols-2">
             {snapshot.switches.value.map((item) => (

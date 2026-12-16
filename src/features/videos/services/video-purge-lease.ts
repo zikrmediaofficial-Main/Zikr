@@ -75,3 +75,37 @@ export function describePurgeLease(lease: PurgeLease): string {
       return "purge lease unreadable: the row is malformed, duplicated or undated";
   }
 }
+
+/**
+ * How long a lease has been held, in words. Minutes below the hour, hours and minutes above it: "1085 دقيقة"
+ * makes a person do the division that the page exists to have already done.
+ */
+export function purgeLeaseAgeAr(minutes: number): string {
+  if (minutes < 60) return `${minutes} دقيقة`;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return remainder === 0 ? `${hours} ساعة` : `${hours} ساعة و${remainder} دقيقة`;
+}
+
+/** The lease's state in his words, so the line reads like the switches above it. */
+export function purgeLeaseStateAr(lease: PurgeLease): string {
+  if (lease.state === "active") return "مقفول";
+  if (lease.state === "expired") return "انتهت مهلته";
+  return "غير مضبوط";
+}
+
+/**
+ * The one line the control centre prints about the purge lock. Null when the lock is clear: a line that says
+ * "no lock" every time is a line people stop reading, and the owner asked for nothing at all in that case.
+ */
+export function purgeLeaseLineAr(lease: PurgeLease): string | null {
+  if (lease.state === "clear") return null;
+  if (lease.state === "unreadable") {
+    return `قفل التنظيف غير مضبوط: الصف غير قابل للقراءة أو بلا تاريخ، ويُعدّ قفلًا حتى يُصلح — فلا توليد ولا تغيير للمفاتيح.`;
+  }
+  const age = purgeLeaseAgeAr(lease.ageMinutes ?? 0);
+  if (lease.state === "expired") {
+    return `قفل التنظيف تجاوز مهلته: ممسوك منذ ${age}، والحد ${PURGE_LEASE_MINUTES} دقيقة، فلا يمنع التوليد ولا تغيير المفاتيح.`;
+  }
+  return `قفل التنظيف ممسوك منذ ${age}، فيمنع التوليد وتغيير المفاتيح حتى يُحرَّر أو تنتهي مهلته (${PURGE_LEASE_MINUTES} دقيقة).`;
+}
