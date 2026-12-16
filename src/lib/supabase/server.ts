@@ -286,6 +286,12 @@ async function restRequest<T>(
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
+      // Every request from here carries `Authorization: Bearer`, and Next disables its fetch
+      // cache for a request with an authorization header when the route's revalidate is 0
+      // (patch-fetch.js: autoNoCache). So a force-dynamic route cannot cache this read even
+      // when the caller asks for `cache: 'force-cache'` with revalidate 900 - the ~700 content
+      // fetches a build still issues are those routes, and that is a constraint of the anon
+      // key, not a defect to chase.
       const res = await fetch(`${url}${path}`, {
         ...fetchInit,
         headers: {
