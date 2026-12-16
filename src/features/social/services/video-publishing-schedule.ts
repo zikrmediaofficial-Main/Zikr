@@ -1,4 +1,14 @@
 export const VIDEO_PUBLISH_TIME_ZONE = "Africa/Cairo";
+/**
+ * The four Cairo publish times, as the SEED of the schedule - not as the schedule.
+ *
+ * The schedule is the video_publish_slots table: the control centre edits it and the publisher reads
+ * it. This constant exists so the seed has one written source (supabase/migrations/
+ * 20261216193000_seed_video_publish_slots.sql) and so scripts/tests/publish-slots-seed.test.ts can
+ * hold the two together. Nothing that decides a publish time may read it: every function below takes
+ * the slots as a required argument, so a caller that forgets to load the table fails to compile
+ * rather than quietly publishing on a constant nobody can edit.
+ */
 export const VIDEO_PUBLISH_SLOTS = [
   // Four posts a day (raised from two on 2026-12-01 at the owner's request, Telegram 44995136),
   // spread across late morning to evening Cairo time and aligned with the publisher's
@@ -64,12 +74,15 @@ function cairoDateKey(value: Date): string {
   return [String(parts.year).padStart(4, "0"), String(parts.month).padStart(2, "0"), String(parts.day).padStart(2, "0")].join("-");
 }
 
-function nearestSlotIndex(value: Date): number | null {
+/** One publish time, in Cairo wall-clock hours and minutes, as video_publish_slots stores it. */
+export type VideoPublishSlot = { hour: number; minute: number };
+
+function nearestSlotIndex(value: Date, slots: readonly VideoPublishSlot[]): number | null {
   const parts = zonedParts(value);
   let nearestIndex = -1;
   let nearestDistance = Number.POSITIVE_INFINITY;
-  for (let index = 0; index < VIDEO_PUBLISH_SLOTS.length; index += 1) {
-    const slot = VIDEO_PUBLISH_SLOTS[index];
+  for (let index = 0; index < slots.length; index += 1) {
+    const slot = slots[index];
     const scheduled = cairoLocalTimeToUtc({ ...parts, hour: slot.hour, minute: slot.minute });
     const distance = Math.abs(scheduled.getTime() - value.getTime());
     if (distance < nearestDistance) { nearestDistance = distance; nearestIndex = index; }
@@ -96,6 +109,8 @@ export function resolveNextVideoPublishAt(input: {
   now?: Date;
   rows: readonly VideoPublishScheduleRow[];
   targetPlatforms: readonly string[];
+  /** The schedule, loaded from video_publish_slots. Required: there is no constant fallback. */
+  slots: readonly VideoPublishSlot[];
   minimumLeadMinutes?: number;
   searchDays?: number;
 }): string | null {
@@ -117,7 +132,7 @@ export function resolveNextVideoPublishAt(input: {
       const at = rowReservationTime(row, completedPlatforms.has(platform));
       if (!at) continue;
       const dayKey = cairoDateKey(at);
-      const slotIndex = nearestSlotIndex(at);
+      const slotIndex = nearestSlotIndex(at, input.slots);
       const dailyKey = platform + ":" + dayKey;
       dailyPlatformCounts.set(dailyKey, (dailyPlatformCounts.get(dailyKey) ?? 0) + 1);
       if (slotIndex !== null) reservedSlots.add(platform + ":" + dayKey + ":" + slotIndex);
@@ -134,8 +149,8 @@ export function resolveNextVideoPublishAt(input: {
       String(localDate.month).padStart(2, "0"),
       String(localDate.day).padStart(2, "0"),
     ].join("-");
-    for (let slotIndex = 0; slotIndex < VIDEO_PUBLISH_SLOTS.length; slotIndex += 1) {
-      const slot = VIDEO_PUBLISH_SLOTS[slotIndex];
+    for (let slotIndex = 0; slotIndex < input.slots.length; slotIndex += 1) {
+      const slot = input.slots[slotIndex];
       const instant = cairoLocalTimeToUtc({ ...localDate, hour: slot.hour, minute: slot.minute });
       if (instant.getTime() < earliest) continue;
       const slotKey = dayKey + ":" + slotIndex;
@@ -157,6 +172,8 @@ export function canReserveVideoPublishAt(input: {
   now?: Date;
   rows: readonly VideoPublishScheduleRow[];
   targetPlatforms: readonly string[];
+  /** The schedule, loaded from video_publish_slots. Required: there is no constant fallback. */
+  slots: readonly VideoPublishSlot[];
   minimumLeadMinutes?: number;
 }): boolean {
   const now = input.now ?? new Date();
@@ -168,7 +185,7 @@ export function canReserveVideoPublishAt(input: {
   if (scheduled.getTime() < now.getTime() + leadMs) return false;
 
   const dayKey = cairoDateKey(scheduled);
-  const candidateSlot = nearestSlotIndex(scheduled);
+  const candidateSlot = nearestSlotIndex(scheduled, input.slots);
   const dailyCounts = new Map<string, number>();
   const occupiedPlatforms = new Set<string>();
   for (const row of input.rows) {
@@ -179,7 +196,7 @@ export function canReserveVideoPublishAt(input: {
       const at = rowReservationTime(row, completedPlatforms.has(platform));
       if (!at || cairoDateKey(at) !== dayKey) continue;
       const sameWindow = Math.abs(at.getTime() - scheduled.getTime()) < SLOT_MATCH_TOLERANCE_MS;
-      const slotIndex = nearestSlotIndex(at);
+      const slotIndex = nearestSlotIndex(at, input.slots);
       dailyCounts.set(platform, (dailyCounts.get(platform) ?? 0) + 1);
       if (sameWindow || (candidateSlot !== null && slotIndex === candidateSlot)) occupiedPlatforms.add(platform);
     }

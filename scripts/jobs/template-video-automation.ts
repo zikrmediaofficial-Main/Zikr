@@ -49,6 +49,7 @@ import { captionBandFromContent, isLongFormRender } from "../../src/features/vid
 import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { VIDEO_PUBLISH_SLOTS, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
+import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
   resolvePromotionalVideoScheduledAt,
@@ -2096,6 +2097,18 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
  * (2026-12-02 owner instruction). The order is fixed so a batch always produces
  * Quran, Hadith, Dua, Adhkar, a verified story and a kids episode.
  */
+/**
+ * How many times the social handoff may fail before the row stops being retried.
+ *
+ * A transient failure - a fetch that timed out, a provider that answered 5xx - deserves a few tries.
+ * A deterministic one does not: "spawn ffmpeg ENOENT" cannot become true on the same runner, and a
+ * render whose caption font was substituted will draw the same boxes every time. Those stop after
+ * one attempt, with the reason recorded once, instead of spending five attempts on a gate that
+ * cannot pass.
+ */
+const SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS = 5;
+const SOCIAL_QUEUE_ENQUEUE_DETERMINISTIC = /ENOENT|ENOTFOUND|not found|drew boxes|substitut/i;
+
 export const ALL_TYPE_VIDEO_MODES = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series"
   ? [0, 3, 0, 3] as const
   : [0, 1, 2, 3, 4, 5] as const;
@@ -2142,6 +2155,11 @@ export async function seedAutomatedVideoRequests(
   // Rows refused because the text is a note about the video rather than content for it. Counted and
   // printed so a silent pool of briefs shows up as a number instead of as nothing being made.
   let refusedAsBrief = 0;
+  // A slot whose Cairo-day automation key already exists is skipped on purpose: the key is what stops
+  // two windows from making the same film twice. It used to be skipped silently, which made a window
+  // that seeded nothing look identical to a window whose branches all failed. Counted and printed so
+  // "Seeded 0" carries its reason.
+  let duplicateSlots = 0;
   if (!seriesProgramEnabled) created += await seedWeeklyHadyEpisodeRequest(now);
 
   // Daily quota keys and inventory are scoped to the resolved Cairo local day so UTC
@@ -2241,7 +2259,11 @@ export async function seedAutomatedVideoRequests(
       key = fridayProgramEnabled
         ? `friday-quran:${cairoDateKeyFor(now)}`
         : seriesProgramEnabled ? `quran-khatmah:${day}:${quranOrdinal}` : `quran:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       // The quran category films one whole short surah from the bundled CC0 recitation.
       // See features/videos/services/bundled-quran-audio.ts: the recording is chapter-level,
       // no ayah timings exist for it, and the card names the surah it plays.
@@ -2293,7 +2315,11 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 1) {
       key = fridayProgramEnabled ? `friday-hadith:${cairoDateKeyFor(now)}` : `hadith:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const row = fridayProgramEnabled ? await getFridayHadithRow(day * 16 + slot) : await getHadithRow(day * 16 + slot);
       // Every published hadith row carries a human label in `ref`, not a path, so a sunnah.com URL built
       // from it resolves to nothing. The site's own book page always resolves, and the number stays in the
@@ -2325,7 +2351,11 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 2) {
       key = fridayProgramEnabled ? `friday-dua:${cairoDateKeyFor(now)}:${slot}` : `dua:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const row = fridayProgramEnabled ? await getFridayDuaRow(slot - 2) : await getDuaRow(day * 16 + slot);
       const sourceUrl = fridayProgramEnabled && row.id.startsWith("editorial-")
         ? `${siteUrl()}/adhkar`
@@ -2358,7 +2388,11 @@ export async function seedAutomatedVideoRequests(
       const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
       const adhkarType = seriesProgram ? (slot === 1 ? "morning" : "evening") : "general";
       key = seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const sources = await listVideoSources("adhkar");
       // Both mechanisms are kept here on purpose, and neither is folded into the other.
       //
@@ -2429,7 +2463,11 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 4) {
       key = `story:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const sources = await listVideoSources("story");
       // A curated story entry's `text` is a production brief, and narrating it is the defect that put
       // eleven briefs on the adhkar branch. So a curated entry is only usable once it points at the span
@@ -2505,7 +2543,11 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 5) {
       key = `kids-series:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       const kidsSlotsPerDay = Math.max(1, Math.ceil(Math.max(1, dailyTarget - 5) / 7));
       const daysSinceFactoryLaunch = Math.max(0, day - KIDS_SERIES_START_DAY_INDEX);
       const episodeSequence = daysSinceFactoryLaunch * kidsSlotsPerDay + Math.floor(slot / 7) + 1;
@@ -2569,7 +2611,11 @@ export async function seedAutomatedVideoRequests(
         "ابدأ بخطوة صغيرة اليوم، ثم كررها غدًا؛ الاستمرارية في العادات النافعة تصنع فرقًا كبيرًا.",
       ];
       key = `other:${day}:${slot}`;
-      if (await findByAutomationKey("video_generation_requests", key)) continue;
+      if (await findByAutomationKey("video_generation_requests", key)) {
+        duplicateSlots += 1;
+        console.log(`[video-worker] ${key} already has a request for this Cairo day; the slot is skipped rather than duplicated.`);
+        continue;
+      }
       // The pool is six texts and one is made per slot per day, so it runs out. Taking the rotation
       // offset blindly used to hand the unique content hash a text it had already seen, and the guard
       // refused the row - which is a slot with no video rather than a slot with a different one.
@@ -2663,6 +2709,10 @@ export async function seedAutomatedVideoRequests(
       `[template-video] ${refusedAsBrief} source(s) refused because their text describes the video instead of being its content. Those slots were left empty on purpose: narrating a note is worse than a quiet slot.`,
     );
   }
+  console.log(
+    `[video-worker] Seeding decision: cairoDay=${day} target=${dailyTarget} alreadyToday=${dailyQuota.reservedCount} ` +
+      `allowed=${allowed} duplicateSlots=${duplicateSlots} refusedAsBrief=${refusedAsBrief} created=${created}.`,
+  );
   return created;
 }
 export function contentText(request: GeneratedRequest) {
@@ -4978,6 +5028,19 @@ async function assertCaptionsRenderAsText(videoUrl: string, signal?: AbortSignal
         "Nothing was queued for publishing.",
       );
     }
+  } catch (error) {
+    // A runner without the binary is not a verdict on the render. It happened on 2026-12-16 in the
+    // social publisher, whose job never installed ffmpeg: the handoff for request 4806ab4f failed
+    // with "spawn ffmpeg ENOENT" at 16:46:29Z and the request sat in processing behind a finished
+    // video. The message names the missing binary and the fix instead of leaving the next reader to
+    // infer both from an errno.
+    if ((error as NodeJS.ErrnoException | null)?.code === "ENOENT") {
+      throw new Error(
+        "Caption glyph gate could not run: this runner has no ffmpeg on PATH, so no frame was read " +
+        "and nothing was queued. Install ffmpeg in the workflow that runs this job.",
+      );
+    }
+    throw error;
   } finally {
     await rm(framePath, { force: true }).catch(() => {});
   }
@@ -5079,6 +5142,9 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
 
   const socialKey = `${key}:social-video`;
   const reserveScheduledAt = async (queueTargets: string[], excludeQueueId?: string) => {
+    // The schedule is the table the control centre edits, not a constant. A run that cannot read it
+    // throws here, before anything is queued, rather than publishing on times nobody can see.
+    const publishSlots = await loadVideoPublishSlots();
     const cutoff = encodeURIComponent(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString());
     const excluded = excludeQueueId ? "&id=neq." + encodeURIComponent(excludeQueueId) : "";
     const rows = await adminRequest<VideoPublishScheduleRow[]>(
@@ -5101,6 +5167,7 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
         now: new Date(),
         rows: rows ?? [],
         targetPlatforms: queueTargets,
+        slots: publishSlots,
         minimumLeadMinutes: 15,
       })
     ) return (promoSlot || programSlot)!.toISOString();
@@ -5109,6 +5176,7 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
       now: new Date(),
       rows: rows ?? [],
       targetPlatforms: queueTargets,
+      slots: publishSlots,
       minimumLeadMinutes: 15,
       searchDays: 60,
     });
@@ -5415,7 +5483,9 @@ export async function recoverPendingVideoSocialQueueEnqueues(
     if (!claimed?.id) continue;
     let leaseUpdatedAt = claimed.updated_at?.trim();
     if (!leaseUpdatedAt) throw new VideoSocialQueueLeaseLostError(request.id);
-    let leaseContent = claimed.content ?? claimContent;
+    // The claim's own shape does not carry the attempt counter, so the lease body is typed as what it
+    // is - the row's content record - rather than the narrower literal the claim happened to write.
+    let leaseContent: Record<string, unknown> = claimed.content ?? claimContent;
 
     const patchWithLease = async (patch: Record<string, unknown>) => {
       const leaseFilter = buildVideoSocialQueueRecoveryLeaseFilter(
@@ -5481,14 +5551,26 @@ export async function recoverPendingVideoSocialQueueEnqueues(
         continue;
       }
       const message = error instanceof Error ? error.message : String(error);
+      // A handoff that cannot succeed must stop trying. Before this counter the social publisher's
+      // fifteen-minute cron re-stamped the same row for ever: 4806ab4f sat from 00:04 to 16:46 with
+      // "spawn ffmpeg ENOENT" rewritten every quarter hour, and the log read like activity while
+      // nothing rendered. After SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS the row leaves the pending state
+      // the recovery queries select, says once why it stopped, and goes quiet - recoverable by an
+      // admin retry, not by a cron.
+      const attempts = Number(leaseContent.socialQueueEnqueueAttempts ?? 0) + 1;
+      const attemptLimit = SOCIAL_QUEUE_ENQUEUE_DETERMINISTIC.test(message) ? 1 : SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS;
+      const gaveUp = attempts >= attemptLimit;
       try {
         await patchWithLease({
           content: {
             ...leaseContent,
-            socialQueueEnqueueStatus: "pending",
+            socialQueueEnqueueStatus: gaveUp ? "failed" : "pending",
+            socialQueueEnqueueAttempts: attempts,
             socialQueueEnqueueLastError: message.slice(0, 500),
           },
-          error_message: "Social queue enqueue pending",
+          error_message: gaveUp
+            ? `Social queue handoff gave up after ${attempts} attempt${attempts === 1 ? "" : "s"}`
+            : "Social queue enqueue pending",
           error_details: message.slice(0, 2000),
         });
       } catch (leaseError) {
@@ -5500,7 +5582,11 @@ export async function recoverPendingVideoSocialQueueEnqueues(
         throw leaseError;
       }
       deferred += 1;
-      console.error(`[template-video] Social queue handoff remains pending for ${request.id}:`, message);
+      if (gaveUp) {
+        console.error(`[template-video] Social queue handoff stopped for ${request.id} after ${attempts} attempts; an admin retry is required:`, message);
+      } else {
+        console.error(`[template-video] Social queue handoff remains pending for ${request.id} (attempt ${attempts}/${attemptLimit}):`, message);
+      }
     }
   }
   return { recovered, deferred };
