@@ -255,7 +255,17 @@ export async function POST(request: NextRequest) {
       if (!bundled) {
         if (!approvedPerAyahRecitationFor(QURAN_FOUNDATION_ABDULBASET.reciterCode)) {
           return NextResponse.json(
-            { error: "لا يوجد مصدر تلاوة معتمد لهذه الآية: لا ملف صوتي مضمّن للسورة، ولا مصدر معتمد لكل آية." },
+            {
+              error:
+                "رفض في الإرسال: لا مصدر تلاوة معتمد للآية " +
+                String(content.surahId) + ":" + String(content.ayahNumber) +
+                " (لا ملف مضمّن للسورة، والمصدر المعتمد لكل آية هو " +
+                QURAN_FOUNDATION_ABDULBASET.reciterCode + ").",
+              stage: "dispatch",
+              surahId: content.surahId,
+              ayahNumber: content.ayahNumber,
+              approvedPerAyahReciter: QURAN_FOUNDATION_ABDULBASET.reciterCode,
+            },
             { status: 400 },
           );
         }

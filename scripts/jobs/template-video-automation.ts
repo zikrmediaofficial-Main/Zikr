@@ -3010,7 +3010,12 @@ const assPath = temp + "/captions.ass";
       }
     }
     if (request.category === "quran" && !audioUrl) {
-      throw new Error("Quran video rejected: verified human recitation audio is unavailable; TTS is never used for Quran.");
+      throw new Error(
+        "Quran video rejected at render: request " + request.id + ", verse " +
+        String(request.content?.surahId) + ":" + String(request.content?.ayahNumber) +
+        ", reciter " + String(request.content?.reciterCode ?? "(none)") +
+        " - no bundled chapter file and no approved per-ayah source, and TTS is never used for Quran.",
+      );
     }
     if (
       !isTemplatePreview &&
