@@ -2096,6 +2096,9 @@ async function seedWeeklyPromotionalVideoRequests(now: Date, dailyCapacity: numb
  * (2026-12-02 owner instruction). The order is fixed so a batch always produces
  * Quran, Hadith, Dua, Adhkar, a verified story and a kids episode.
  */
+/** How many times the social handoff may fail before the row stops being retried. */
+const SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS = 5;
+
 export const ALL_TYPE_VIDEO_MODES = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series"
   ? [0, 3, 0, 3] as const
   : [0, 1, 2, 3, 4, 5] as const;
@@ -5531,14 +5534,25 @@ export async function recoverPendingVideoSocialQueueEnqueues(
         continue;
       }
       const message = error instanceof Error ? error.message : String(error);
+      // A handoff that cannot succeed must stop trying. Before this counter the social publisher's
+      // fifteen-minute cron re-stamped the same row for ever: 4806ab4f sat from 00:04 to 16:46 with
+      // "spawn ffmpeg ENOENT" rewritten every quarter hour, and the log read like activity while
+      // nothing rendered. After SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS the row leaves the pending state
+      // the recovery queries select, says once why it stopped, and goes quiet - recoverable by an
+      // admin retry, not by a cron.
+      const attempts = Number(leaseContent.socialQueueEnqueueAttempts ?? 0) + 1;
+      const gaveUp = attempts >= SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS;
       try {
         await patchWithLease({
           content: {
             ...leaseContent,
-            socialQueueEnqueueStatus: "pending",
+            socialQueueEnqueueStatus: gaveUp ? "failed" : "pending",
+            socialQueueEnqueueAttempts: attempts,
             socialQueueEnqueueLastError: message.slice(0, 500),
           },
-          error_message: "Social queue enqueue pending",
+          error_message: gaveUp
+            ? `Social queue handoff gave up after ${attempts} attempts`
+            : "Social queue enqueue pending",
           error_details: message.slice(0, 2000),
         });
       } catch (leaseError) {
@@ -5550,7 +5564,11 @@ export async function recoverPendingVideoSocialQueueEnqueues(
         throw leaseError;
       }
       deferred += 1;
-      console.error(`[template-video] Social queue handoff remains pending for ${request.id}:`, message);
+      if (gaveUp) {
+        console.error(`[template-video] Social queue handoff stopped for ${request.id} after ${attempts} attempts; an admin retry is required:`, message);
+      } else {
+        console.error(`[template-video] Social queue handoff remains pending for ${request.id} (attempt ${attempts}/${SOCIAL_QUEUE_ENQUEUE_MAX_ATTEMPTS}):`, message);
+      }
     }
   }
   return { recovered, deferred };
