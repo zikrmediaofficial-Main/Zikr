@@ -1029,6 +1029,75 @@ jobs:
           GUARD_BASE_URL: https://zikrmediaofficial.dpdns.org
         run: node scripts/postdeploy-guard.mjs "$GUARD_BASE_URL"
 
+      # Every gate above asks whether the Worker is up. None of them asked whether search answers.
+      # On 2026-12-13 the deploy of dc80b79 passed the commit assertion at 10:39Z and from that
+      # minute every /api/search call returned an empty array: the index RPC was timing out as
+      # anon, and the route's failed-index branch answers empty rather than loading the corpus.
+      # A search outage shipped behind a green run, and the first thing that noticed was a person.
+      # This asks, with a word the index has rows for, and an empty array fails the run.
+      #
+      # It runs after the warm step on purpose: a cold isolate legitimately takes seconds here,
+      # and a gate that fails on cold is a gate that gets re-run until it passes.
+      - name: Assert search answers with results
+        if: success()
+        env:
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+        run: |
+          set -euo pipefail
+          # الصبر: 27 rows in the index, and one of the words a reader actually types.
+          query=$(printf '%s' 'الصبر' | jq -sRr @uri)
+          rows=""
+          for attempt in 1 2 3; do
+            code=$(curl -sS -m 30 -o /tmp/search-probe.json -w '%{http_code}' \
+              -H "x-zikr-ci-smoke: ${ZIKR_CI_SMOKE_TOKEN:-}" \
+              "https://zikrmediaofficial.dpdns.org/api/search?q=$query" || echo "000")
+            if [ "$code" != "200" ]; then
+              echo "attempt $attempt: HTTP $code"
+              sleep 5
+              continue
+            fi
+            rows=$(jq -r 'if type == "array" then length else -1 end' /tmp/search-probe.json 2>/dev/null || echo -1)
+            echo "attempt $attempt: ${rows:-?} rows"
+            if [ "${rows:-0}" -gt 0 ] 2>/dev/null; then break; fi
+            sleep 5
+          done
+          echo "search for الصبر returned ${rows:-?} rows" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! [ "${rows:-0}" -gt 0 ] 2>/dev/null; then
+            echo "::error::/api/search answered with no rows for a word the index has rows for. Search is not serving results, whatever the health endpoint says."
+            head -c 400 /tmp/search-probe.json 2>/dev/null || true
+            exit 1
+          fi
+
+      # The preview measures a branch; this measures what actually shipped, on the pages
+      # this commit touched, and rolls the deploy back when one of them regressed. It is the
+      # net for the case where preview and production disagree, which is the case that bit
+      # us on 2026-12-11.
+      # The build prerenders pages into incremental-cache entries, which only the
+      # Worker can read: every page view is then a billed invocation with no
+      # cf-cache-status. Writing the same html out at the route path lets the asset
+      # layer answer it without invoking the Worker. Reported, not asserted, because
+      # how many routes the build pre-populates is a property of the build.
+      - name: Put the prerendered pages on the asset layer
+        id: prerender-assets
+        if: success()
+        run: |
+          set -euo pipefail
+          node scripts/extract-prerendered-html.mjs --root .open-next | tee /tmp/prerender-assets.json
+          node -e '
+            const report = require("/tmp/prerender-assets.json");
+            const lines = [
+              "### Prerendered pages on the asset layer",
+              "",
+              `- page cache entries: ${report.pageEntries}`,
+              `- files written: ${report.filesWritten}`,
+              `- assets files: ${report.assetsFilesBefore} -> ${report.assetsFilesAfter}`,
+              `- failed: ${report.failed.length}`,
+            ];
+            for (const line of lines) console.log(line);
+            if (process.env.GITHUB_STEP_SUMMARY) require("node:fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            if (report.failed.length) console.log("::warning::some prerendered pages could not be written: " + report.failed.map((f) => f.routePath).join(", "));
+          '
+
       # The reference the net compares against. It used to be the committed
       # scripts/contrast-baseline.json, which nothing updates: it was measured on 2026-12-11 and
       # every deploy since was judged against those numbers. The newest artifact is a measurement
