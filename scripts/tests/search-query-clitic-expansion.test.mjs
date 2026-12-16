@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
  */
 
 const migration = readFileSync(
-  "supabase/migrations/20261213120000_search_public_content_arabic_clitics.sql",
+  "supabase/migrations/20261213120001_search_public_content_arabic_clitics.sql",
   "utf8",
 );
 
