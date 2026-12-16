@@ -105,10 +105,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          bad=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow postdeploy-load-check.yml \
-                  --status failure --limit 1 --json headSha --jq '.[0].headSha // ""' 2>/dev/null || echo "")
+          # A failed load check only blocks a deploy when it rolled a Worker back, which is what the
+          # refusal below says. Reading one run's sha without asking whether its rollback job ran is
+          # how two instrument failures on 2026-12-16 refused every deploy of main. The choice lives
+          # in scripts/deploy-known-bad.mjs so a test can exercise it.
+          mkdir -p /tmp/known-bad
+          gh run list --repo "$GITHUB_REPOSITORY" --workflow postdeploy-load-check.yml \
+            --status failure --limit 10 --json databaseId,headSha > /tmp/known-bad/runs.json 2>/dev/null || echo '[]' > /tmp/known-bad/runs.json
+          for id in $(jq -r '.[].databaseId' /tmp/known-bad/runs.json); do
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?per_page=100" \
+              > "/tmp/known-bad/jobs-${id}.json" 2>/dev/null || true
+          done
+          node scripts/deploy-known-bad.mjs --runs /tmp/known-bad/runs.json \
+            --jobs-dir /tmp/known-bad --github-output "$GITHUB_OUTPUT" \
+            --sha-file /tmp/known-bad/blocking-sha.txt
+          bad=$(cat /tmp/known-bad/blocking-sha.txt)
           if [ -z "$bad" ]; then
-            echo "No failed post-deploy load check on record."
             echo "blocked=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
