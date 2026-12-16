@@ -26,6 +26,8 @@ export type LetterLabLevel = {
   nameEn: string;
   cueAr: string;
   cueEn: string;
+  titleAr: string;
+  titleEn: string;
   objectiveAr: string;
   objectiveEn: string;
   /** Four letters, most confusable first. */
