@@ -15,6 +15,14 @@
  * rollback was skipped judged nothing and rolled nothing back, and is named as skipped rather than
  * silently ignored.
  *
+ * And the commit that counts is the one the check judged, not the one the run is filed under. For a
+ * run started by `workflow_run`, GitHub records headSha as the default branch's tip when the event
+ * fired - not the deploy's commit. On 2026-12-16 that made run 49799173934, which judged 27bfb9a0
+ * and rolled it back at 12:50Z, block ce5254fa instead: a docs commit merged two minutes before the
+ * check fired, never deployed and never judged. Main was refused every deploy until someone noticed,
+ * and the sentence in the refusal was true about a commit that had done nothing. So the run's own
+ * `run-name` carries the deploy sha it judged, and that is what blocks.
+ *
  * Usage: node scripts/deploy-known-bad.mjs --runs RUNS.json --jobs-dir DIR --github-output FILE
  *   RUNS.json is `gh run list --status failure --json databaseId,headSha` (newest first).
  *   DIR holds one `jobs-<databaseId>.json` per run, from `gh api .../runs/<id>/jobs`.
@@ -49,12 +57,28 @@ const record = (sha) => {
 };
 
 const ROLLED_BACK = new Set(["success", "failure"]);
+
+/**
+ * The sha a run judged, from its title, when the title names one.
+ *
+ * `run-name: load check <sha>` in postdeploy-load-check.yml is written from the triggering deploy
+ * run's head_sha, which is the commit the check actually swept. A title that names no full sha
+ * leaves the caller on headSha and says so, rather than pretending the two are the same.
+ */
+function judgedSha(run) {
+  const match = /\b[0-9a-f]{40}\b/i.exec(run.displayTitle ?? "");
+  return match ? match[0].toLowerCase() : null;
+}
 const skipped = [];
+
+const fellBack = [];
 
 for (const run of runs) {
   const id = run.databaseId;
-  const sha = run.headSha ?? "";
+  const judged = judgedSha(run);
+  const sha = judged ?? run.headSha ?? "";
   if (!id || !sha) continue;
+  if (!judged) fellBack.push(`${sha.slice(0, 8)} (run ${id}: its title names no sha, so the run's own head is used)`);
   const jobs = readJson(join(jobsDir, `jobs-${id}.json`));
   if (jobs === null) {
     // Cannot see the run's jobs, so cannot claim it rolled back. Say so and keep looking.
@@ -69,6 +93,9 @@ for (const run of runs) {
   }
   if (skipped.length > 0) {
     console.log(`::notice::Not treating these as rolled-back commits: ${skipped.join("; ")}.`);
+  }
+  if (fellBack.length > 0) {
+    console.log(`::notice::${fellBack.join("; ")}.`);
   }
   record(sha);
   console.log(`Failed load check ${sha.slice(0, 8)} rolled the Workers back (run ${id}), so it can block a deploy.`);

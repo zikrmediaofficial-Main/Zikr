@@ -92,4 +92,30 @@ const rollbackSkipped = { jobs: [{ name: "load-check", conclusion: "failure" }, 
   assert.equal(result.sha, B, "a rollback that ran and failed must still block the commit");
 }
 
+// The sha that blocks is the one the run judged, not the one it is filed under. Run 49799173934 on
+// 2026-12-16 judged 27bfb9a0 and rolled it back, but GitHub recorded its headSha as ce5254fa - a docs
+// commit merged two minutes before the event fired, never deployed and never judged - and main was
+// refused every deploy because of it.
+{
+  const result = run({
+    runs: [{ databaseId: 7, headSha: A, displayTitle: `load check ${B}` }],
+    jobs: { 7: rolledBack },
+  });
+  assert.equal(result.status, 0);
+  assert.equal(result.sha, B, "the judged sha must block, not the run's own head");
+  assert.doesNotMatch(result.output, /names no sha/, "a titled run needs no fallback notice");
+}
+
+// A run whose title names no sha falls back to its head, and says so rather than implying the two
+// are the same thing.
+{
+  const result = run({
+    runs: [{ databaseId: 8, headSha: A, displayTitle: "load check" }],
+    jobs: { 8: rolledBack },
+  });
+  assert.equal(result.status, 0);
+  assert.equal(result.sha, A);
+  assert.match(result.output, /names no sha, so the run's own head is used/);
+}
+
 console.log("Deploy known-bad gate check passed.");
