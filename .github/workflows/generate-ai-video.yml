@@ -79,7 +79,9 @@ jobs:
 
   generate:
     if: github.ref == 'refs/heads/main' && github.event.inputs.alert_self_test != 'true' && github.event.inputs.caption_render_check != 'true'
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: this job installs system packages, and a label that moves under it
+    # has already cost a generation window (see the runtime step). Move this line deliberately.
+    runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 30
     env:
@@ -175,6 +177,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The runner image ships third-party apt sources, and on 2026-12-15 one of them broke the
+          # whole window: `apt-get update` exited 100 on
+          #   E: Failed to fetch https://packages.microsoft.com/ubuntu/26.04/prod/dists/resolute/InRelease 403 Forbidden
+          # because ubuntu-latest had moved to 26.04 (resolute) and that repo does not serve it. The
+          # job died before it touched the queue, so a batch of films was lost and the only trace was
+          # a red run. Nothing in this step installs anything from Microsoft, so its source is removed
+          # rather than tolerated: an `apt-get update || true` would hide the next real failure the
+          # same way.
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg librsvg2-bin fonts-noto-core python3-venv
           python3 -m venv "$GITHUB_WORKSPACE/.automation-venv"
