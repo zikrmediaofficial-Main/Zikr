@@ -83,6 +83,12 @@ jobs:
 
       - name: Read what the site serves now
         if: steps.record.outputs.state == 'pinned'
+        env:
+          # wrangler cannot read a deployment without these, and without them the read returns no
+          # version ids at all: the check then reports "cannot pin" and fails, which on 2026-12-16
+          # was read as a site problem when it was a missing credential on this step.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           commit=$(curl -sS -H "x-zikr-ci-smoke: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}" \
