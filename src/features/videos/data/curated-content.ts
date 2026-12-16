@@ -91,22 +91,21 @@ export const CURATED_ADHKAR_SOURCES: CuratedVideoSource[] = [
   { id: "curated-adhkar-bismillah-protection", category: "adhkar", timeOfDay: "any", title: "بسم الله الذي لا يضر مع اسمه شيء", text: "بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم.", sourceLabel: "حصن المسلم 86 — تخريج أبي داود والترمذي وابن ماجه", sourceUrl: `${SUNNAH}/hisn:86` },
   { id: "curated-adhkar-tawhid-100", category: "adhkar", title: "لا إله إلا الله وحده لا شريك له", text: "", corpus: { category: "morning", includes: "وَحْدَهُ لَا شَرِيكَ لَهُ" }, sourceLabel: "حصن المسلم 93 — مع الإحالة إلى البخاري ومسلم", sourceUrl: `${SUNNAH}/hisn:93` },
   { id: "curated-adhkar-istighfar", category: "adhkar", title: "الاستغفار والتوبة", text: "", corpus: { category: "afterPrayer", includes: "أَسْتَغْفِرُ اللَّهَ" }, sourceLabel: "رياض الصالحين — كتاب الاستغفار", sourceUrl: `${SUNNAH}/riyadussalihin/19` },
+  { id: "curated-adhkar-post-prayer", category: "adhkar", timeOfDay: "any", title: "سبحان الله والحمد لله والله أكبر بعد الصلاة", text: "سبحان الله، والحمد لله، والله أكبر — ثلاثاً وثلاثين بعد كل صلاة مكتوبة.", sourceLabel: "صحيح البخاري 843 — باب الذكر بعد الصلاة", sourceUrl: `${SUNNAH}/bukhari:843` },
+  { id: "curated-adhkar-two-light-words", category: "adhkar", timeOfDay: "any", title: "كلمتان خفيفتان على اللسان", text: "سبحان الله وبحمده، سبحان الله العظيم.", sourceLabel: "رياض الصالحين 1408 — متفق عليه", sourceUrl: `${SUNNAH}/riyadussalihin:1408` },
+  { id: "curated-adhkar-morning-evening", category: "adhkar", timeOfDay: "any", title: "سيد الاستغفار", text: "اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك علي، وأبوء لك بذنبي، فاغفر لي، فإنه لا يغفر الذنوب إلا أنت.", sourceLabel: "صحيح البخاري 6306 — باب أفضل الاستغفار", sourceUrl: `${SUNNAH}/bukhari:6306` },
+  { id: "curated-adhkar-dhikr-after-salah", category: "adhkar", timeOfDay: "any", title: "أستغفار ثلاثاً ثم: اللهم أنت السلام ومنك السلام", text: "أستغفر الله، أستغفر الله، أستغفر الله. اللهم أنت السلام ومنك السلام، تباركت يا ذا الجلال والإكرام.", sourceLabel: "صحيح مسلم 591 — باب استحباب الذكر بعد الصلاة", sourceUrl: `${SUNNAH}/muslim:591` },
+  { id: "curated-adhkar-dhikr-without-exaggeration", category: "adhkar", timeOfDay: "any", title: "سبحان الله وبحمده عدد خلقه", text: "سبحان الله وبحمده، عدد خلقه، ورضا نفسه، وزنة عرشه، ومداد كلماته.", sourceLabel: "صحيح مسلم 2726 — باب التسبيح أول النهار وعند النوم", sourceUrl: `${SUNNAH}/muslim:2726` },
+  { id: "curated-adhkar-counts", category: "adhkar", timeOfDay: "any", title: "لا حول ولا قوة إلا بالله", text: "لا حول ولا قوة إلا بالله.", sourceLabel: "صحيح البخاري 6384 — كنز من كنوز الجنة", sourceUrl: `${SUNNAH}/bukhari:6384` },
 ];
 
 /**
- * Editorial topics about adhkar. They are useful in the studio and on the site, and they are not
- * renderable: their text is a paragraph about the subject, not a dhikr, so a card drawn from one
- * would carry an article instead of a dhikr. Kept here rather than deleted so the writing is not
- * lost; move an entry up when its dhikr phrase has been written against its reference.
+ * Six adhkar entries used to live here as editorial topics - paragraphs about a video rather than
+ * the dhikr itself. Each one now carries the dhikr, verbatim from its reference, in
+ * `CURATED_ADHKAR_SOURCES` above. The paragraphs are not lost: they are in
+ * `adhkar-editorial-briefs.ts`, which is a refusal reference for the eligibility guard and never
+ * a source to render from.
  */
-export const CURATED_ADHKAR_TOPICS: CuratedVideoSource[] = [
-  { id: "curated-adhkar-post-prayer", category: "adhkar", title: "التسبيح والتحميد والتكبير بعد الصلاة", text: "يمكن تحويل ذكر ما بعد الصلاة إلى مقطع صوتي تعليمي يذكّر المستخدم بالتسبيح والتحميد والتكبير بعد الفريضة. المرجع يذكر صيغاً وعدداً محدداً، لذلك لا ينبغي دمج صيغ مختلفة في بطاقة واحدة دون بيان الرواية.", sourceLabel: "صحيح البخاري 843 — كتاب الأذان", sourceUrl: `${SUNNAH}/bukhari:843` },
-  { id: "curated-adhkar-two-light-words", category: "adhkar", title: "كلمتان خفيفتان على اللسان", text: "سبحان الله وبحمده، سبحان الله العظيم: ذكر قصير يصلح لمقطع لا يتجاوز دقيقة، مع شرح أن الحديث وصف الكلمتين بفضائل عظيمة. الأفضل إبقاء الفيديو على النص الثابت وعدم إضافة أرقام أو نتائج لم ترد في المصدر.", sourceLabel: "رياض الصالحين 1408 — متفق عليه", sourceUrl: `${SUNNAH}/riyadussalihin/15/3` },
-  { id: "curated-adhkar-morning-evening", category: "adhkar", title: "ورد الصباح والمساء", text: "فيديو تجميعي يشرح فكرة ورد الصباح والمساء ويقسمه إلى وحدات: التوحيد، الاستعاذة، التسبيح، والاستغفار. كل ذكر يجب أن يحتفظ بمرجعه وعدده الخاص به، ولا يصح دمج الفضائل بين أحاديث مختلفة.", sourceLabel: "رياض الصالحين — كتاب الذكر", sourceUrl: `${SUNNAH}/riyadussalihin/15` },
-  { id: "curated-adhkar-dhikr-after-salah", category: "adhkar", title: "ذكر الله بعد الصلاة", text: "تذكير صوتي هادئ بعد الصلاة يوجه المستخدم إلى المحافظة على الأذكار الثابتة بعد الفريضة. يفضل في الفيديو إظهار المرجع والعدد، مع إتاحة خيار الإيقاف أو التكرار دون ادعاء أن التسجيل نفسه عبادة مستقلة.", sourceLabel: "صحيح البخاري — كتاب الأذان", sourceUrl: `${SUNNAH}/bukhari/10` },
-  { id: "curated-adhkar-dhikr-without-exaggeration", category: "adhkar", title: "الذكر الصحيح بلا مبالغات", text: "مقطع توعوي يشرح للمستخدم أن الذكر الثابت شيء، والعبارات المنتشرة المنسوبة إلى السنة شيء آخر. كل بطاقة في ذِكر يجب أن تذكر المصدر أو تصف نفسها صراحة بأنها دعاء عام غير منسوب.", sourceLabel: "منهج توثيق ذِكر + أبواب الذكر في كتب السنة", sourceUrl: `${SUNNAH}/riyadussalihin/15` },
-  { id: "curated-adhkar-counts", category: "adhkar", title: "لماذا يظهر العدد بجوار الذكر؟", text: "العدد في واجهة الأذكار ليس رقماً تجميلياً؛ إذا ورد في الرواية عدد محدد يظهر كما هو، وإذا لم يثبت عدد فلا نخترع عدداً. هذه القاعدة تمنع الخلط بين السنة والتصميم التعليمي.", sourceLabel: "سياسة التوثيق التحريرية في ذِكر", sourceUrl: `${ZIKR}/about` },
-];
 
 export const CURATED_GENERAL_MESSAGES: CuratedVideoSource[] = [
   { id: "curated-message-prayer", category: "other", title: "الصلاة: موعد يتكرر كل يوم", text: "الصلاة ليست مجرد تنبيه على الهاتف؛ هي نقاط توقف تعيد ترتيب اليوم. ضع لكل صلاة مساحة قصيرة للاستعداد والهدوء، وأغلق المشتتات قدر الإمكان، واجعل التنبيه بداية للتهيؤ لا نهاية له.", sourceLabel: "مادة تحريرية من ذِكر — ليست آية ولا حديثاً", sourceUrl: `${ZIKR}/about`, editorialNote: "رسالة عامة غير منسوبة إلى نص ديني." },

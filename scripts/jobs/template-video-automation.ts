@@ -24,7 +24,8 @@ import { containsKidsPersonalDataSolicitation } from "../../src/features/social/
 import { getOptionalFacebookPageCredentials } from "../../src/features/social/services/facebook-credentials";
 import { getYouTubeUploadRefreshToken } from "../../src/features/social/services/youtube-oauth-credentials";
 import { listVideoSources, resolveVideoSource } from "../../src/features/videos/services/video-sources";
-import { CURATED_ADHKAR_TOPICS, EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
+import { ADHKAR_EDITORIAL_BRIEFS } from "../../src/features/videos/data/adhkar-editorial-briefs";
+import { EDITORIAL_FRIDAY_DUAS, listCuratedVideoSources, pickAdhkarSlotIndex, resolveAdhkarEntry, resolveCuratedVideoSource } from "../../src/features/videos/data/curated-content";
 import { assertNotEditorialAdhkarSource, dropEditorialAdhkarSources } from "../../src/features/videos/services/adhkar-source-eligibility";
 import { adhkarCardCaption, assertAdhkarCardText } from "../../src/features/videos/services/adhkar-card-text";
 import { filterGeneralStorySources, resolveVideoSourceDisclosureLine } from "../../src/features/videos/services/video-source-contract";
@@ -2084,7 +2085,7 @@ export async function seedAutomatedVideoRequests(
       // The pool reads the database first, and the paragraph that reached a live card was a row
       // there, not a curated entry - the curated list excludes these topics on purpose. Refuse
       // the row here, where the slot is still a choice and nothing has been drawn.
-      const pool = dropEditorialAdhkarSources(resolvedPool, CURATED_ADHKAR_TOPICS, key);
+      const pool = dropEditorialAdhkarSources(resolvedPool, ADHKAR_EDITORIAL_BRIEFS, key);
       if (!pool.length) throw new Error("No verified adhkar sources are available after refusing editorial topics.");
       const row = pool[pickAdhkarSlotIndex(pool, day, slot, adhkarType)];
       // The card draws row.text. If that is a sentence about the video rather than the dhikr,
@@ -2596,7 +2597,7 @@ export async function validateSourceContent(request: GeneratedRequest) {
         id: typeof content.curatedSourceId === "string" ? content.curatedSourceId : content.sourceId,
         text: String(content.textAr ?? content.text ?? ""),
       },
-      CURATED_ADHKAR_TOPICS,
+      ADHKAR_EDITORIAL_BRIEFS,
       String(request.automation_key ?? request.id ?? "adhkar request"),
     );
   }
