@@ -27,6 +27,11 @@ const TARGETS = [
   // Fallbacks: if the watchdog itself cannot run, the publishers still get started.
   { workflow: "publish-social.yml", everyMinutes: 15 },
   { workflow: "publish-site-content.yml", everyMinutes: 10 },
+  // The stall guard. Its own hourly cron is dropped by GitHub often enough to matter
+  // (2026-12-14: 12:23 and 13:23 never fired, 09:02 fired 39 minutes late), and it
+  // cannot be triggered by the publisher finishing, because a stall is the publisher
+  // not running at all. Hourly here, from the scheduler that does not go missing.
+  { workflow: "publish-stall-guard.yml", everyMinutes: 60 },
 ];
 
 async function dispatch(env, workflow) {

@@ -9,6 +9,21 @@ name: ZIKR Publish Stall Guard
 on:
   # Started by the scheduler watchdog on its own heartbeat window, so this guard no longer
   # competes with the publishers it is supposed to watch.
+  #
+  # GitHub drops this cron, not us: the workflow is active and unchanged since it was
+  # created, its schedule is hourly at :23, and on 2026-12-14 the fires were at 02:13,
+  # 04:04, 06:22, 09:02 and 11:23 while 12:23 and 13:23 were dropped outright, and the
+  # 09:02 run for a :23 schedule was 39 minutes late. The publisher's ten-minute crons
+  # fired normally through the same window, so it is scheduled runs specifically.
+  #
+  # The trigger must not depend on the publisher, because a stall is the publisher not
+  # running at all: nothing completes, so no workflow_run event fires, and the one case
+  # this guard exists for is the one case that trigger cannot see. So the reliable
+  # trigger is the Cloudflare cron trigger Worker (workers/cron-trigger), which already
+  # dispatches the publisher and the watchdog on a schedule that does not go missing.
+  # This cron stays as the backstop for the day the Worker is the thing that is down.
+  schedule:
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       grace_minutes:
@@ -38,14 +53,54 @@ permissions:
   # The alert is a GitHub issue opened by this workflow's own token, so a stall
   # reaches a person without any extra secret being set.
   issues: write
+  # Naming any scope here sets every unnamed one to none, and the recent-run gate
+  # reads this workflow's own run list. Without this line that read is refused and
+  # the gate fails open, which is the right failure but a silent one.
+  actions: read
 
 concurrency:
   group: zikr-publish-stall-guard
   cancel-in-progress: false
 
 jobs:
+  # A reliable trigger means the guard can now be started by the Worker, by this cron and
+  # by hand within the same half hour. Running it six times an hour would comment on the
+  # STALL issue six times an hour, and a guard people turn off is worse than a guard that
+  # runs twice an hour. So a fire inside thirty minutes of the last completed run exits
+  # here. It fails open: if the run list cannot be read, the guard runs.
+  recent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Skip when the guard already ran in the last thirty minutes
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          last=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-stall-guard.yml/runs?per_page=20" \
+            --jq '[.workflow_runs[] | select(.status == "completed") | .run_started_at] | sort | last // empty' 2>/dev/null || true)
+          if [ -z "${last:-}" ]; then
+            echo "No earlier completed run readable; running the guard rather than skipping it."
+            exit 0
+          fi
+          last_epoch=$(date -u -d "$last" +%s 2>/dev/null || echo "")
+          if [ -z "${last_epoch:-}" ]; then
+            echo "Could not parse $last; running the guard rather than skipping it."
+            exit 0
+          fi
+          age=$(( $(date -u +%s) - last_epoch ))
+          echo "Last completed guard run started ${age}s ago (${last})."
+          if [ "${age}" -lt 1800 ]; then
+            echo "::notice::The guard ran ${age}s ago, so this fire is skipped."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
   guard:
-    if: github.ref == 'refs/heads/main'
+    needs: recent
+    if: github.ref == 'refs/heads/main' && needs.recent.outputs.skip != 'true'
     runs-on: ubuntu-latest
     # The alert secrets live on the production environment, the same place the
     # publisher reads them from.
