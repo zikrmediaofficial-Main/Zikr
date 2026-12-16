@@ -5,7 +5,6 @@ import { WORKER_VIDEO_FLAGS as f } from "../../src/features/videos/providers/wor
 const wf = readFileSync(".github/workflows/generate-ai-video.yml", "utf8");
 const val = (key: string) => wf.match(new RegExp("^\\s+" + key + ': "?([^"\\n]+)"?\\s*$', "m"))?.[1]?.trim();
 assert.equal(val("VIDEO_AI_ENABLED"), String(f.aiEnabled));
-assert.equal(val("HF_LTX_FAST_VIDEO_ENABLED"), String(f.hfLtxFastEnabled));
 assert.equal(val("HF_WAN_VIDEO_ENABLED"), String(f.hfWanEnabled));
 assert.equal(val("CLIP_LIBRARY_ENABLED"), String(f.clipLibraryEnabled));
 assert.equal(val("FREE_VIDEO_PROVIDER_ENABLED"), String(f.freeVideoProviderEnabled));

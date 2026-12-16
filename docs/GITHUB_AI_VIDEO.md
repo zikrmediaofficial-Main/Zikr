@@ -4,12 +4,12 @@ The production automation runs directly from `.github/workflows/generate-ai-vide
 
 ## Provider order and cost controls
 
-- **Hugging Face LTX Fast**, then **Wan 2.2 Fast**: the repository environment template and production workflow prefer these public free Spaces when their explicit provider flags are enabled.
+- **Wan 2.2 Fast** (LTX was removed on 2026-12-16: its licence was never read): the repository environment template and production workflow prefer these public free Spaces when their explicit provider flags are enabled.
 - **Clip Library**: approved, muted, rights-reviewed Cloudinary clips; production enables this no-AI fallback after both HF providers and before FFmpeg.
 - **Template**: deterministic FFmpeg renderer; it is the final fallback and does not require an AI provider key.
 - **ComfyUI**: optional local GPU provider, enabled only with VIDEO_AI_ENABLED=true and COMFYUI_ENABLED=true.
 - **Free API**: optional quota-based provider, enabled only with FREE_VIDEO_PROVIDER_ENABLED=true and its server-side URL/token. Returned media URLs must use HTTPS and the API endpoint host; add any CDN hostnames to FREE_VIDEO_PROVIDER_ALLOWED_HOSTS. The provider response and media download must be served directly; redirects are rejected.
-- The checked-in environment template and production workflow use VIDEO_PROVIDER_ORDER=hf_ltx_fast,hf_wan,clip_library,template. Provider flags and VIDEO_FREE_ONLY gate each candidate; the rights-reviewed clip library is attempted only after both public HF providers, and FFmpeg remains the final fallback.
+- The checked-in environment template and production workflow use VIDEO_PROVIDER_ORDER=hf_wan,clip_library,template. Provider flags and VIDEO_FREE_ONLY gate each candidate; the rights-reviewed clip library is attempted only after both public HF providers, and FFmpeg remains the final fallback.
 - VIDEO_FREE_ONLY=true permits the public Hugging Face providers, approved clip library and local FFmpeg renderer while excluding paid/custom API paths unless separately and explicitly configured.
 - “Free” never means unlimited GPU, API quota, or storage.
 
@@ -18,10 +18,9 @@ The production automation runs directly from `.github/workflows/generate-ai-vide
 Copy the video settings from `.env.example`. Important safe defaults:
 
 ```text
-VIDEO_PROVIDER_ORDER=hf_ltx_fast,hf_wan,clip_library,template
+VIDEO_PROVIDER_ORDER=hf_wan,clip_library,template
 VIDEO_FREE_ONLY=true
 VIDEO_AI_ENABLED=true
-HF_LTX_FAST_VIDEO_ENABLED=false
 HF_WAN_VIDEO_ENABLED=false
 CLIP_LIBRARY_ENABLED=false
 COMFYUI_ENABLED=false

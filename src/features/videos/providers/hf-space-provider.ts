@@ -100,7 +100,9 @@ export class HuggingFaceSpaceVideoProvider implements VideoProvider {
     options?: { name?: VideoProviderName; space?: string; enabled?: boolean },
   ) {
     this.variant = variant;
-    this.name = options?.name ?? (variant === "ltx_fast" ? "hf_ltx_fast" : "hf_wan");
+    // The built-in LTX provider is gone; the ltx_fast variant survives only for an operator's
+    // own custom Space, which always supplies its own name.
+    this.name = options?.name ?? "hf_wan";
     this.customSpace = options?.space;
     this.explicitlyEnabled = options?.enabled ?? false;
   }

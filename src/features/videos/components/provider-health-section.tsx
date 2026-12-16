@@ -29,7 +29,6 @@ export async function ProviderHealthSection() {
     template: true,
     clip_library: WORKER_VIDEO_FLAGS.clipLibraryEnabled,
     hf_wan: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.hfWanEnabled,
-    hf_ltx_fast: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.hfLtxFastEnabled,
     comfyui: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.comfyUiEnabled,
     free_api: WORKER_VIDEO_FLAGS.aiEnabled && WORKER_VIDEO_FLAGS.freeVideoProviderEnabled,
   };

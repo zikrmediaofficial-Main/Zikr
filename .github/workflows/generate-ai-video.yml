@@ -137,15 +137,13 @@ jobs:
       VIDEO_AUTOMATION_DRY_RUN: "false"
       VIDEO_AI_ENABLED: "false"
       VIDEO_AI_ATTEMPTS_PER_RUN: "4"
-      VIDEO_PROVIDER_ORDER: "hf_ltx_fast,hf_wan,clip_library,template"
+      VIDEO_PROVIDER_ORDER: "hf_wan,clip_library,template"
       FREE_VIDEO_PROVIDER_ENABLED: "false"
       COMFYUI_ENABLED: "false"
       HF_WAN_VIDEO_ENABLED: "false"
-      HF_LTX_FAST_VIDEO_ENABLED: "false"
       HF_VIDEO_PROVIDER_TIMEOUT_MS: "150000"
       VIDEO_WORKER_BATCH_SIZE: "2"
       HF_WAN_SPACE: "zerogpu-aoti/wan2-2-fp8da-aoti-faster"
-      HF_LTX_FAST_SPACE: "Lightricks/ltx-video-distilled"
       ARABIC_TTS_VENV: ${{ github.workspace }}/.automation-venv
       ARABIC_TTS_PROFILE: "hadith_male_msa"
       ARABIC_TTS_PYTHON: ${{ github.workspace }}/.automation-venv/bin/python
