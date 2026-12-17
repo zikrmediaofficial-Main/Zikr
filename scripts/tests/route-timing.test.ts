@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { markTiming, serverTimingHeader, startRouteTiming, timeStep, withServerTiming } from "../../src/lib/observability/route-timing";
+import { markTiming, serverTimingHeader, stampTiming, startRouteTiming, timeStep, withServerTiming } from "../../src/lib/observability/route-timing";
 
 /**
  * The 1102 instrument. It exists so the next measurement of the authenticated
@@ -72,3 +72,31 @@ import { markTiming, serverTimingHeader, startRouteTiming, timeStep, withServerT
 }
 
 console.log("route timing: 5 groups of assertions passed");
+
+// 6. The middleware stamps every response it returns, so a public page that dies
+//    still tells us the middleware's share on the ones that survive - and a
+//    request with no session says so instead of implying a session read it never did.
+{
+  const fake = () => ({ headers: new Headers() }) as unknown as Response & { headers: Headers };
+  const timed = stampTiming(fake() as never, performance.now() - 12, [["client", 1.5], ["session", 9.25]], false);
+  const header = timed.headers.get("Server-Timing")!;
+  assert.ok(header, "the middleware must stamp a Server-Timing header");
+  const names = header.split(", ").map((part) => part.split(";")[0]);
+  assert.deepEqual(names, ["client", "session", "mw", "nosession"]);
+  for (const part of header.split(", ")) {
+    assert.match(part, /^[a-z]+;dur=\d+(\.\d+)?$/i, `invalid Server-Timing segment: ${part}`);
+  }
+  const withSession = stampTiming(fake() as never, performance.now() - 4, [["session", 2]], true);
+  assert.equal(withSession.headers.get("Server-Timing")!.includes("nosession"), false);
+  // A response whose headers refuse writes must not turn into a failed request.
+  const locked = { get headers(): Headers { throw new Error("immutable"); } };
+  assert.doesNotThrow(() => stampTiming(locked as never, performance.now(), [], true));
+  // Wiring: the middleware must actually call it, or the public measurement is a
+  // header nobody sets. Scoped to the middleware source, not to the whole tree.
+  const proxy = readFileSync(resolve(process.cwd(), "src/proxy.ts"), "utf8");
+  assert.ok(proxy.includes("stampTiming("), "the middleware must stamp its timing on the response");
+  assert.ok(proxy.includes('marks.push(["client"'), "the middleware must time the client it builds");
+  assert.ok(proxy.includes('marks.push(["session"'), "the middleware must time the session read");
+}
+
+console.log("middleware timing: stamped on every response it returns");

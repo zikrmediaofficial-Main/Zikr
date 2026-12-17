@@ -6,6 +6,7 @@ import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
+import { stampTiming } from "@/lib/observability/route-timing";
 import { getPublicEnv } from "@/lib/env";
 import { deploymentEnvironment } from "@/lib/deployment-environment";
 
@@ -49,6 +50,8 @@ function nextWithPathHeader(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  const startedAt = performance.now();
+  const marks: Array<[string, number]> = [];
   const { pathname } = request.nextUrl;
 
   // Keep every production request on the canonical public origin so browser
@@ -99,10 +102,13 @@ export async function proxy(request: NextRequest) {
   const publicEnv = getPublicEnv();
   const carriesSession = carriesSupabaseSession(request.cookies.getAll(), publicEnv.NEXT_PUBLIC_SUPABASE_URL ?? "");
   if (!carriesSession) {
-    return isProtected ? redirectToLogin(request, response) : response;
+    const done = stampTiming(response, startedAt, marks, false);
+    return isProtected ? redirectToLogin(request, done) : done;
   }
 
+  const clientStart = performance.now();
   const { supabase, configured } = createMiddlewareClient(request, response);
+  marks.push(["client", performance.now() - clientStart]);
 
   if (!configured || !supabase) {
     return isProtected ? redirectToLogin(request, response) : response;
@@ -112,6 +118,7 @@ export async function proxy(request: NextRequest) {
   // The refreshed session cookies are written onto `response` by the
   // cookie callbacks inside createMiddlewareClient.
   let user = null;
+  const sessionStart = performance.now();
   try {
     const result = await supabase.auth.getUser();
     user = result.data.user;
@@ -119,6 +126,7 @@ export async function proxy(request: NextRequest) {
     // Malformed or stale cookies must not turn every request into a 500.
     user = null;
   }
+  marks.push(["session", performance.now() - sessionStart]);
 
   if (!user && isProtected) {
     return redirectToLogin(request, response);
@@ -148,11 +156,11 @@ export async function proxy(request: NextRequest) {
       "x-zikr-request-class",
       classifyRequest({ pathname, search: request.nextUrl.search, headers: request.headers }),
     );
-    return copyResponseCookies(response, forwarded);
+    return copyResponseCookies(response, stampTiming(forwarded, startedAt, marks, true));
   }
 
   // Return the same `response` so Set-Cookie headers are forwarded
-  return response;
+  return stampTiming(response, startedAt, marks, true);
 }
 
 export const config = {
