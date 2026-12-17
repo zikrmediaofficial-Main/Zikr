@@ -74,3 +74,28 @@ assert.ok(
   "the active-users tile is a sample too: it must print a floor when its sample is truncated",
 );
 console.log("Admin analytics completeness contracts passed.");
+
+// A histogram of a sample sums to the sample, and no label fixes that. Both blocks
+// that used to do it now read an exact aggregate, and both say which one they read.
+const aggregates = readFileSync("supabase/migrations/20261217080000_analytics_exact_aggregates.sql", "utf8");
+assert.match(aggregates, /create or replace function public\.admin_page_views_daily/, "daily page-view counts must come from the database");
+assert.match(aggregates, /create or replace function public\.video_generation_scene_totals/, "per-scene totals must come from the database");
+assert.match(
+  aggregates,
+  /revoke all on function public\.admin_page_views_daily\(timestamptz, integer\) from public, anon, authenticated/,
+  "the aggregate must not be callable by a client role",
+);
+assert.match(
+  aggregates,
+  /revoke all on function public\.video_generation_scene_totals\(\) from public, anon, authenticated/,
+  "the scene aggregate must not be callable by a client role",
+);
+assert.match(aggregates, /grant execute on function public\.admin_page_views_daily\(timestamptz, integer\) to service_role/, "service_role executes the daily aggregate");
+assert.match(aggregates, /grant execute on function public\.video_generation_scene_totals\(\) to service_role/, "service_role executes the scene aggregate");
+
+assert.match(svc, /rpc\("admin_page_views_daily"/, "the service must call the daily aggregate");
+assert.match(svc, /rpc\("video_generation_scene_totals"/, "the service must call the scene aggregate");
+assert.match(svc, /activitySource: exactBuckets \? "exact" : "sample"/, "the payload must say whether the bars are exact or a sample");
+assert.match(svc, /templateTotalsSource: exactScenes \? "exact" : "sample"/, "the payload must say whether the scene totals are exact or a sample");
+assert.match(dashboard, /data\.activitySource === "exact"/, "the bars must say which one they are");
+assert.match(dashboard, /data\.templateTotalsSource === "exact"/, "the template table must say which one it is");
