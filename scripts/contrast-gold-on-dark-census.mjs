@@ -10,6 +10,15 @@
  * large text, on a public page. The badge over a video thumbnail was the same defect one
  * release earlier.
  *
+ * `.surface-light` is the other half of the same rule: it declares that an element that paints
+ * something that looks dark (the admin's `bg-black/15` card wash) is a LIGHT surface, because the
+ * paper remap paints it white and the gold under it is the deep paper gold. On 2026-12-17 the
+ * video cards moved from `on-dark` to `surface-light` for exactly that reason, and this census
+ * called the result five new offenders - it knew one declaration and not the other. Both declare
+ * a surface; only one of them was recognised. What it must never do is stop recognising a surface
+ * that declares nothing: gold on a self-painted dark background with neither class is still the
+ * bug it was written for, and scripts/tests/contrast-gold-on-dark-census.test.mjs holds that.
+ *
  * This is a census, not a guard, and the difference matters. It walks the JSX tags in each file
  * and lists every place gold text sits inside an element that paints its own dark background
  * without declaring `.on-dark`. It cannot tell which of those elements are inside the reading
@@ -73,7 +82,8 @@ for (const path of walk("src")) {
       continue;
     }
     const className = classNameOf(attrs);
-    const declaresOnDark = /(^|\s)on-dark(\s|$)/.test(className);
+    // Either declaration answers the question the census asks: this surface is not the paper.
+    const declaresSurface = /(^|\s)(on-dark|surface-light)(\s|$)/.test(className);
     const paintsDark = isDark(className);
     const hasBareGold = /(^|\s)text-brand-gold(\s|$)/.test(className);
 
@@ -81,14 +91,14 @@ for (const path of walk("src")) {
       // The nearest element that paints a dark background, itself included, must declare
       // .on-dark. If nothing paints dark, the paper gold is the right ink and there is no
       // finding.
-      const surface = [...stack].reverse().find((entry) => entry.paintsDark) ?? (paintsDark ? { declaresOnDark } : null);
-      if (surface && !surface.declaresOnDark) {
+      const surface = [...stack].reverse().find((entry) => entry.paintsDark) ?? (paintsDark ? { declaresSurface } : null);
+      if (surface && !surface.declaresSurface) {
         offenders.push({ path, tag, className: className.trim().slice(0, 120) });
       }
     }
 
     if (!selfClosing && !/^(input|img|br|hr|meta|link|source|path|circle|rect|line|polyline|polygon|ellipse|use|stop)$/i.test(tag)) {
-      stack.push({ paintsDark, declaresOnDark });
+      stack.push({ paintsDark, declaresSurface });
     }
   }
 }
