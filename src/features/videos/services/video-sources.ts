@@ -258,7 +258,12 @@ export async function listVideoSources(
     let rows: HadithRow[] = [];
     try {
       rows = await supabaseServerAdminRequest<HadithRow[]>(
-        "/rest/v1/hadiths?published=eq.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=created_at.desc&limit=200"
+        // `is.true`, not `eq.true`. The partial index hadiths_source_picker_idx is declared
+        // `where published is true and grade_ar is not null`, and the planner will not use it for
+        // `published = true`: measured 2026-12-17, the same rows planned as a 9560.55 seq scan plus
+        // sort under `= true` and a 0.58 index scan under `is true`. The form of the predicate is
+        // the whole difference, so this string must keep the `is` form.
+        "/rest/v1/hadiths?published=is.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=created_at.desc&limit=200"
       );
     } catch (error) {
       console.warn(
