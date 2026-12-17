@@ -173,6 +173,22 @@ const STAMP = () => {
     return "section" + index;
   };
   const meta = [];
+  // Hidden on purpose is not a contrast result. A closed <details> still lays its content out, so
+  // the element has a box and a colour, and on 2026-12-17 the sweep measured cream ink against the
+  // cream page around the panel: 6 on /admin/video/studio and 2 on /admin/kids, none of them
+  // visible to a person, and all 8 reported as failures. They are counted and named instead of
+  // being measured, and instead of being dropped in silence.
+  const hiddenAncestor = (el) => {
+    const closed = el.closest("details:not([open])");
+    if (closed) {
+      const summary = closed.querySelector("summary");
+      if (!summary || !summary.contains(el)) return "closed details";
+    }
+    if (el.closest("[hidden]")) return "[hidden]";
+    if (el.closest('[aria-hidden="true"]')) return "aria-hidden";
+    return null;
+  };
+  const hidden = [];
   let idx = 0;
   for (const el of main.querySelectorAll("p,span,h1,h2,h3,li,a,button")) {
     if (el.children.length > 0) continue;
@@ -182,6 +198,11 @@ const STAMP = () => {
     if (rect.width < 24 || rect.height < 10) continue;
     const style = getComputedStyle(el);
     if (style.visibility === "hidden") continue;
+    const hiddenBy = hiddenAncestor(el);
+    if (hiddenBy) {
+      hidden.push({ text: text.slice(0, 44), why: hiddenBy });
+      continue;
+    }
     el.setAttribute("data-sweep-idx", String(idx));
     const owner = el.closest("section");
     meta.push({
@@ -198,6 +219,7 @@ const STAMP = () => {
   }
   return {
     meta,
+    hidden,
     sections: sections.map((section, index) => ({ label: labelOf(section, index) })),
     scrollHeight: document.body.scrollHeight,
   };
@@ -656,6 +678,8 @@ for (const target of SWEEP_TARGETS) {
     path,
     elements: stamped.meta.length,
     unreadElements: unreadElements.length,
+    hiddenElements: (stamped.hidden ?? []).length,
+    hiddenDetail: (stamped.hidden ?? []).slice(0, 20),
     unverifiedElements: unverified.length,
     unverifiedDetail: unverified.slice(0, 20),
     below: agreed.length,
@@ -679,6 +703,10 @@ for (const target of SWEEP_TARGETS) {
   );
   if (unreadElements.length > 0) {
     console.log(`[contrast] ${path}: ${unreadElements.length} element(s) no slice read whole, named in the artifact`);
+  }
+  if ((stamped.hidden ?? []).length > 0) {
+    // Counted, never silently zero: hidden content is where a defect would otherwise go to die.
+    console.log(`[contrast] ${path}: ${stamped.hidden.length} element(s) not measured (hidden) - inside a closed details, [hidden] or aria-hidden, named in the artifact`);
   }
   if (unverified.length > 0) {
     console.log(`[contrast] ${path}: ${unverified.length} element(s) refused as unverified - the box did not contain the ink it was measured with, named in the artifact`);
