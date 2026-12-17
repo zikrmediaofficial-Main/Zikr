@@ -57,12 +57,36 @@ function usableRangesOf(entry: ApprovedSourceRecord): ChapterRange[] {
   return ranges;
 }
 
+function audioHostsOf(entry: ApprovedSourceRecord & { audio_hosts?: unknown }): string[] {
+  const recorded = (entry.audio_hosts as { hosts?: unknown } | null | undefined)?.hosts;
+  if (!Array.isArray(recorded)) return [];
+  return recorded
+    .filter((host): host is string => typeof host === "string")
+    .map((host) => host.trim().toLowerCase())
+    .filter((host) => host.length > 0);
+}
+
 /** Every source id a film may name. */
 export const APPROVED_RECITATION_SOURCE_IDS: ReadonlySet<string> = new Set(
   approvedSourcesFromFile(approvedSourcesFile).map((entry) => String(entry.id).trim()),
 );
 
 /** The chapters each approved source may be used for, as inclusive ranges. */
+/**
+ * The hosts each approved source's recordings are served from.
+ *
+ * This is what makes the gate a rights check rather than a check of a claim: a row can name an
+ * approved source and play somebody else's recording, and a source id alone cannot tell. The hosts
+ * are recorded in the register beside the licence, so widening them is the same edit as widening the
+ * list, in the same reviewed file.
+ */
+export const APPROVED_RECITATION_AUDIO_HOSTS: ReadonlyMap<string, readonly string[]> = new Map(
+  approvedSourcesFromFile(approvedSourcesFile).map((entry) => [
+    String(entry.id).trim(),
+    audioHostsOf(entry),
+  ]),
+);
+
 export const APPROVED_RECITATION_CHAPTERS: ReadonlyMap<string, readonly ChapterRange[]> = new Map(
   approvedSourcesFromFile(approvedSourcesFile).map((entry) => [
     String(entry.id).trim(),
@@ -224,6 +248,42 @@ export function inspectRecitationSource(input: RecitationInspectionInput): Recit
   return verdict;
 }
 
+/** The scheme the app's own bundled recitation uses. The register says whose set those files are. */
+const BUNDLED_AUDIO_SCHEME = "bundled-quran:";
+
+/** Every audio URL the row records, from the generation request and from the row's own metadata. */
+function audioUrlsOf(input: RecitationInspectionInput): string[] {
+  const values = [input.content?.audioUrl, input.metadata?.audioUrl];
+  const urls: string[] = [];
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    const url = value.trim();
+    if (url && !urls.includes(url)) urls.push(url);
+  }
+  return urls;
+}
+
+/**
+ * The chapter a bundled URL names, or null when it names none.
+ *
+ * `bundled-quran://surah/105` is our own address for our own file, so the number in it is the chapter
+ * the film plays rather than an inference about somebody else's recording.
+ */
+function bundledChapterOf(url: string): number | null {
+  const match = /^bundled-quran:\/\/surah\/(\d{1,3})$/.exec(url.trim());
+  if (!match) return null;
+  const chapter = Number(match[1]);
+  return Number.isInteger(chapter) && chapter >= 1 && chapter <= 114 ? chapter : null;
+}
+
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function judgeRecitationSource(input: RecitationInspectionInput): RecitationSourceVerdict {
   if (!isFilmContentType(input.contentType)) return { ok: true };
 
@@ -238,7 +298,29 @@ function judgeRecitationSource(input: RecitationInspectionInput): RecitationSour
     }
   }
   const declared = declaration?.recitationSourceId ?? sidecar?.source_id;
-  const sourceId = typeof declared === "string" ? declared.trim() : "";
+  const rowAudio = audioUrlsOf(input);
+  const bundledOnly = rowAudio.length > 0 && rowAudio.every((url) => url.startsWith(BUNDLED_AUDIO_SCHEME));
+
+  let sourceId = typeof declared === "string" ? declared.trim() : "";
+  let declaredChapters: unknown = declaration?.recitationChapters ?? sidecar?.chapters;
+
+  // A row that declares nothing but plays the bundled copy has a known source without a declaration:
+  // the register records whose set that copy is, and the URL names the chapter it plays. Holding it
+  // would refuse a fact we can prove. Anything else without a declaration stays refused, which is the
+  // case the declaration exists for - a CDN URL or an unknown scheme says nothing about the licence.
+  if (!sourceId && bundledOnly && APPROVED_BUNDLED_RECITATION_SOURCE_ID) {
+    const chapters = rowAudio.map(bundledChapterOf);
+    if (chapters.some((chapter) => chapter === null)) {
+      return {
+        ok: false,
+        reason:
+          "the row plays the bundled recitation but its audio URL does not name a chapter, " +
+          "so the band cannot be checked",
+      };
+    }
+    sourceId = APPROVED_BUNDLED_RECITATION_SOURCE_ID;
+    declaredChapters = chapters;
+  }
 
   if (sourceId) {
     if (!APPROVED_RECITATION_SOURCE_IDS.has(sourceId)) {
@@ -252,8 +334,6 @@ function judgeRecitationSource(input: RecitationInspectionInput): RecitationSour
     // The source id is half the question. A film can name an approved source and still recite a
     // chapter that source has excluded, so the chapters it declares are checked against the band
     // the approved entry carries. A film that names a source and no chapters is cannot-tell.
-    const declaredChapters =
-      declaration?.recitationChapters ?? sidecar?.chapters;
     if (!Array.isArray(declaredChapters) || declaredChapters.length === 0) {
       return {
         ok: false,
@@ -278,6 +358,41 @@ function judgeRecitationSource(input: RecitationInspectionInput): RecitationSour
             (APPROVED_RECITATION_CHAPTERS.get(sourceId) ?? [])
               .map(([from, to]) => (from === to ? String(from) : from + "-" + to))
               .join(", ") + ")",
+        };
+      }
+    }
+    // The declaration says which source the film claims. The audio says what it plays. A gate that
+    // checks only the claim is checking what we say, not what is in the file, and that is how a film
+    // on one reciter's set was credited to another.
+    const allowedHosts = APPROVED_RECITATION_AUDIO_HOSTS.get(sourceId) ?? [];
+    for (const url of rowAudio) {
+      if (url.startsWith(BUNDLED_AUDIO_SCHEME)) {
+        if (sourceId !== APPROVED_BUNDLED_RECITATION_SOURCE_ID) {
+          return {
+            ok: false,
+            reason:
+              "the film plays the bundled recitation but names source '" + sourceId +
+              "', and the bundled copy belongs to '" + APPROVED_BUNDLED_RECITATION_SOURCE_ID + "'",
+          };
+        }
+        continue;
+      }
+      const host = hostOf(url);
+      if (!host) {
+        return {
+          ok: false,
+          reason: "the row's audio URL cannot be read as a URL, so it cannot be tied to '" + sourceId + "'",
+        };
+      }
+      const recorded = allowedHosts.some((allowed) => host === allowed || host.endsWith("." + allowed));
+      if (!recorded) {
+        return {
+          ok: false,
+          reason:
+            "the row plays audio from " + host + ", which the register does not record for source '" +
+            sourceId + "'" + (allowedHosts.length === 0
+              ? " (it records no hosts at all, so nothing can be tied to it)"
+              : " (recorded: " + allowedHosts.join(", ") + ")"),
         };
       }
     }
