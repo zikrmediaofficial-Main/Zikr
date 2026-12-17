@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   QURAN_COLLECTIONS,
@@ -54,3 +55,26 @@ assert.equal(
 for (const shelf of listQuranCollections("topic")) {
   assert.ok(shelf.picks.length > 0, `shelf ${shelf.id} reached the picker with an empty pick list`);
 }
+
+// 5. The picker itself is where the crash happened, so the exclusion is asserted on the component, not only
+//    on the data it reads. It keeps calling filmableQuranCollections() - the guard in
+//    manual-quran-path-honesty.test.ts depends on that - and drops the shelf with nothing to offer.
+const pickerSource = readFileSync(
+  "src/features/admin/video-studio/components/quran-verse-picker.tsx",
+  "utf8",
+);
+assert.match(
+  pickerSource,
+  /filmableQuranCollections\(\)/,
+  "the verse picker reads the filtered list",
+);
+assert.match(
+  pickerSource,
+  /collectionHasNoFilmablePick\(/,
+  "the verse picker drops a shelf with no filmable pick instead of labelling it",
+);
+assert.match(
+  pickerSource,
+  /!open && recommended &&/,
+  "the collapsed shelf labels a recommended verse only when there is one",
+);
