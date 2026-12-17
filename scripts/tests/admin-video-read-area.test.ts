@@ -131,7 +131,7 @@ assert.match(requestsPage, /const access = videoAreaAccess\(admin\.role\)/, "the
 assert.match(requestsPage, /canManage=\{access\.canManage\}/, "the requests page passes canManage down");
 const requestsClient = read("src/features/admin/video-requests/components/admin-video-requests-client.tsx");
 assert.match(requestsClient, /canManage\?: boolean/, "the requests client takes canManage");
-assert.match(requestsClient, /disabled=\{!canManage\}/, "the bulk approval says why instead of doing nothing for a reader");
+assert.match(requestsClient, /disabled=\{!canManage \|\|/, "the bulk approval is disabled for a reader, not silently refusing");
 assert.match(requestsClient, /\{canManage && request\.status === "failed"/, "retry is not offered to a reader");
 assert.match(requestsClient, /\{canManage && request\.status === "completed"/, "approval is not offered to a reader");
 

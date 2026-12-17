@@ -6,7 +6,7 @@ import {
   type PublishLead,
 } from "@/features/videos/services/publish-lead";
 import { slotState, type SlotRow, type SlotSkip, type SlotState } from "@/features/videos/services/slot-state";
-import { PURGE_LEASE_MINUTES, readPurgeLease, type PurgeLease } from "@/features/videos/services/video-purge-lease";
+import { readPurgeLease, type PurgeLease } from "@/features/videos/services/video-purge-lease";
 
 /**
  * The control centre's numbers, gathered in one place so the screen holds no rules.

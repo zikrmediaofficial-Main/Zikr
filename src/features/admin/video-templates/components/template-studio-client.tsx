@@ -387,7 +387,7 @@ export default function TemplateStudioClient({ locale, canManage }: { locale: "a
                       <p className="text-xs leading-6 text-brand-cream/45">{isEnglish ? `A ${template.audience === "kids" ? "child-friendly" : "versatile"} ${getAssetLabel(template.slug, true).toLowerCase()} visual theme for ${template.audience === "kids" ? "safe learning and storytelling" : "reflection, education and storytelling"}.` : template.description}</p>
                       <p className="text-xs text-brand-cream/50">{t("الإصدار النشط:", "Active version:")} {active ? `v${active.version}` : t("لا يوجد", "None")}</p>
                       <p className="text-xs text-brand-cream/50">{t("الأصل:", "Scene:")} {getAssetLabel(activeAsset, isEnglish)}</p>
-                      {canManage && <button onClick={() => setSelectedTemplateId(template.id)} className="text-xs text-brand-gold underline">{t("تعديل إصدار جديد لهذا القالب", "Create a new version for this template")}</button>
+                      {canManage && <button onClick={() => setSelectedTemplateId(template.id)} className="text-xs text-brand-gold underline">{t("تعديل إصدار جديد لهذا القالب", "Create a new version for this template")}</button>}
                     </div>
                   </div>
                   <div className="border-t border-brand-gold/10 p-4">
@@ -401,7 +401,7 @@ export default function TemplateStudioClient({ locale, canManage }: { locale: "a
                           </div>
                           <p className="mt-1 text-[11px] text-brand-cream/40">{getAssetLabel(version.config?.assetKey, isEnglish)} · {version.config?.defaultFormat === "horizontal" ? t("أفقي", "Horizontal") : t("رأسي", "Vertical")} · {version.config?.motion === "fade" ? t("تلاشي", "Fade") : t("حركة هادئة", "Gentle motion")}</p>
                           <div className="mt-3 flex flex-wrap gap-2">
-                            {canManage && <button onClick={() => runPreview(version)} disabled={Boolean(busy)} className="rounded-lg border border-brand-gold/25 px-3 py-2 text-xs text-brand-gold disabled:opacity-40">{t("معاينة داخلية", "Internal preview")}</button>
+                            {canManage && <button onClick={() => runPreview(version)} disabled={Boolean(busy)} className="rounded-lg border border-brand-gold/25 px-3 py-2 text-xs text-brand-gold disabled:opacity-40">{t("معاينة داخلية", "Internal preview")}</button>}
                             {canManage && version.status === "draft" && <button onClick={() => approve(version)} disabled={Boolean(busy)} className="rounded-lg border border-sky-400/25 px-3 py-2 text-xs text-sky-200 disabled:opacity-40">{t("اعتماد المراجعة", "Approve review")}</button>}
                             {canManage && (version.status === "approved" || version.status === "retired") && (
                               <button onClick={() => activate(version)} disabled={Boolean(busy)} className="rounded-lg border border-emerald-400/25 px-3 py-2 text-xs text-emerald-200 disabled:opacity-40">{version.status === "retired" ? t("استرجاع الإصدار", "Restore version") : t("تفعيل الإصدار", "Activate version")}</button>

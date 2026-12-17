@@ -894,8 +894,7 @@ export default function AdminVideoRequestsClient({ canManageKids, canDelete = fa
             <span className="text-xs text-brand-cream/45">المحدد للمراجعة: {selectedReviewVisibleCount}</span>
             <Button
               variant="primary"
-              disabled={!selectedReviewVisibleCount || busyId !== null || APPROVAL_CHECKS.some((check) => !batchApprovalChecks[check.key])}
-              disabled={!canManage}
+              disabled={!canManage || !selectedReviewVisibleCount || busyId !== null || APPROVAL_CHECKS.some((check) => !batchApprovalChecks[check.key])}
               onClick={() => void approveSelectedForPublishing()}
             >
               مراجعة واعتماد المحدد ({selectedReviewVisibleCount})
