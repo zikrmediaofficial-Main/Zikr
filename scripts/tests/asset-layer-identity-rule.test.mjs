@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 /**
  * The asset layer freezes what is the same for everyone.
@@ -38,16 +38,23 @@ writeFileSync(
       "/admin": { initialRevalidateSeconds: 300 },
       "/private-page": { initialRevalidateSeconds: 300 },
     },
-    dynamicRoutes: {},
+    // A dynamic route is a pattern, never a key, so its concrete pages can only be recognised by
+    // matching. /videos itself was missed on the first run of this policy for exactly that reason.
+    dynamicRoutes: { "/videos/[slug]": { route: "/videos/[slug]", page: "/videos/[slug]" } },
   }),
 );
 
 const cacheDir = join(root, "cache/BUILDID/route-cache/APP_PAGE/hash/$");
 mkdirSync(cacheDir, { recursive: true });
-const entry = (name, body) => writeFileSync(join(cacheDir, `${name}.cache`), JSON.stringify(body));
+const entry = (name, body) => {
+  const file = join(cacheDir, `${name}.cache`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(body));
+};
 entry("videos", { html: html("فيديوهات"), meta: { headers: { "cache-control": "public" } } });
 entry("admin", { html: html("إدارة"), meta: { headers: {} } });
 entry("private-page", { html: html("خاصة"), meta: { headers: { "Set-Cookie": "sb-session=abc; Path=/" } } });
+entry("videos/a-film", { html: html("فيلم"), meta: { headers: {} } });
 
 const result = spawnSync(process.execPath, [EXTRACTOR, "--root", root, "--guard", "report"], {
   encoding: "utf8",
@@ -81,6 +88,14 @@ assert.ok(report.skippedNotPublic >= 1, "the admin route has to be counted as sk
 
 // 4. The rule is printed, so a reader does not have to infer it from the counts.
 assert.match(report.identityRule ?? "", /no cookie/i, "the run must state the identity rule in words");
+
+// 5. A concrete page of a dynamic route is frozen too. It is in no manifest route key, so an
+//    exact-key rule leaves it on the Worker - which is how /videos was missed the first time.
+assert.equal(
+  report.written.some((path) => path.startsWith("videos/a-film")),
+  true,
+  `a page of a dynamic route was not frozen: ${JSON.stringify(report.written)}`,
+);
 
 console.log(
   `asset-layer identity rule: ${report.written.length} frozen (${report.frozenRevalidating} revalidating), ` +

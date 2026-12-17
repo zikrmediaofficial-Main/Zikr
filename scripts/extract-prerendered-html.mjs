@@ -155,12 +155,20 @@ function timelessFrom(root) {
       // Every route the build knows about, which is the list of routes that answer without a
       // session: a route behind a session is dynamic and never appears here.
       const all = new Set([...timeless, ...timed]);
-      return { timeless, timed, all, from: candidate };
+      const dynamicPatterns = Object.keys(manifest.dynamicRoutes ?? {}).map((pattern) => {
+        const body = pattern
+          .replace(/^\/+|\/+$/g, "")
+          .split("/")
+          .map((segment) => (segment.startsWith("[") ? "[^/]+" : segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+          .join("/");
+        return new RegExp(`^${body}$`);
+      });
+      return { timeless, timed, all, dynamicPatterns, from: candidate };
     } catch (error) {
-      return { timeless: new Set(), timed: new Set(), all: new Set(), from: null, error: error.message };
+      return { timeless: new Set(), timed: new Set(), all: new Set(), dynamicPatterns: [], from: null, error: error.message };
     }
   }
-  return { timeless: new Set(), timed: new Set(), all: new Set(), from: null };
+  return { timeless: new Set(), timed: new Set(), all: new Set(), dynamicPatterns: [], from: null };
 }
 
 /**
@@ -190,6 +198,18 @@ function identityReason(parsed) {
   return null;
 }
 
+/**
+ * A concrete page of a dynamic route. /videos/[slug] is a pattern in the manifest, never a key, so an
+ * exact-key test leaves the concrete page it generated with no asset - which is how /videos itself was
+ * missed on the first run of this policy while every page under it was frozen.
+ */
+function matchesDynamicRoute(routeKey, manifest) {
+  for (const pattern of manifest.dynamicPatterns ?? []) {
+    if (pattern.test(routeKey)) return true;
+  }
+  return false;
+}
+
 for (const entry of entries) {
   let html;
   let parsed;
@@ -216,7 +236,7 @@ for (const entry of entries) {
     };
   }
   const routeKey = entry.routePath.replace(/^\/+|\/+$/g, "");
-  if (!manifest.all.has(routeKey)) {
+  if (!manifest.all.has(routeKey) && !matchesDynamicRoute(routeKey, manifest)) {
     unknown.push({ routePath: entry.routePath, keys: Object.keys(parsed) });
     continue;
   }
@@ -262,6 +282,7 @@ console.log(
       pageEntries: entries.length,
       filesWritten: written.length,
       filesSkippedBecausePresent: skipped.length,
+      filesSkippedBecausePresentSample: skipped.slice(0, 10),
       frozenRevalidating: timed.length,
       frozenRevalidatingSample: timed.slice(0, 10),
       identityRule:
@@ -271,6 +292,8 @@ console.log(
       skippedIdentity: skippedIdentity.length,
       skippedIdentitySample: skippedIdentity.slice(0, 20),
       skippedNotInManifest: unknown.length,
+      skippedNotInManifestSample: unknown.slice(0, 10).map((item) => item.routePath),
+      dynamicRoutePatterns: (manifest.dynamicPatterns ?? []).length,
       guardMode,
       refusedServerActionPages: refusedAction.length,
       refusedServerActionSample: refusedAction.slice(0, 20),
