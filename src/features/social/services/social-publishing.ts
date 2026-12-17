@@ -1,4 +1,5 @@
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
+import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
 import { isQuranContentType, preflightSlot, repairQuranCredit, type QuranCreditOutcome } from "@/features/social/services/quran-credit";
@@ -2220,4 +2221,25 @@ export async function processSocialPublishItem(
   }
   if (hasAuthFailure && !hasNonAuthFailure) return "auth_blocked";
   return "failed";
+}
+
+/**
+ * Every queue item is processed through here, so a published video retires the public cache
+ * exactly once and nothing else does.
+ *
+ * The wrapper exists rather than a call inside the publish branch because a publish has several
+ * ways to succeed - the normal provider path and the recovery path that reuses confirmed provider
+ * results - and the cache is only correct if all of them retire it. It is a wrapper rather than a
+ * call inside each of them so that a failure, a deferral or an approval hold cannot reach it.
+ */
+export async function processSocialPublishItemAndRetireCache(
+  item: SocialPublishQueueItem,
+  options: { alreadyClaimed?: boolean; enabledPlatforms?: readonly SocialPlatform[] } = {},
+): Promise<"published" | "auth_blocked" | "approval_blocked" | "deferred" | "failed"> {
+  const outcome = await processSocialPublishItem(item, options);
+  await retireCacheForPublishOutcome(outcome, {
+    contentType: item.content_type,
+    contentId: item.content_id,
+  });
+  return outcome;
 }

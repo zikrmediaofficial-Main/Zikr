@@ -23,7 +23,7 @@ import { loadVideoPublishSlots } from "../../src/features/social/services/video-
 import {
   claimPendingSocialPublishItems,
   markVideoApprovalHolds,
-  processSocialPublishItem,
+  processSocialPublishItemAndRetireCache,
   retryPendingPublishedVideoCleanup,
   reconcilePublishedKidsVideoCatalog,
 } from "../../src/features/social/services/social-publishing";
@@ -378,7 +378,7 @@ export async function processSocialPublishQueue(limit = 10) {
   let failed = 0;
 
   for (const item of items) {
-    const outcome = await processSocialPublishItem(item, { alreadyClaimed: true, enabledPlatforms });
+    const outcome = await processSocialPublishItemAndRetireCache(item, { alreadyClaimed: true, enabledPlatforms });
     if (outcome === "published") succeeded += 1;
     else if (outcome === "deferred") deferred += 1;
     else if (outcome === "auth_blocked") authBlocked += 1;
