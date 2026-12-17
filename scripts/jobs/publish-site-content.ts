@@ -14,14 +14,18 @@
  * canonical media resolver and the compare-and-set publication write. It does not
  * generate anything and takes no video or social credentials.
  */
+import { writeFileSync } from "node:fs";
 import { processScheduledContent } from "./content-publishing";
 
+const PUBLISHED_ITEMS_FILE = process.env.PUBLISHED_ITEMS_FILE ?? "/tmp/published-items.json";
 const configured = Number(process.env.CONTENT_PUBLISH_BATCH_SIZE ?? "20");
 const batchSize = Number.isFinite(configured) ? Math.max(1, Math.min(50, Math.floor(configured))) : 20;
 
 async function main() {
-  const result: { claimed: number; published: number; error?: string } = await processScheduledContent(batchSize);
+  const result: { claimed: number; published: number; publishedItems?: Array<{ table: string; id: string }>; error?: string } = await processScheduledContent(batchSize);
   console.log("[publish-site-content] " + JSON.stringify({ batchSize, ...result }));
+  // The purge step reads this: a count cannot be turned into a path, a row can.
+  writeFileSync(PUBLISHED_ITEMS_FILE, JSON.stringify(result.publishedItems ?? [], null, 2) + "\n");
   if (result.error) {
     console.error("[publish-site-content] Queue pass failed: " + result.error);
     process.exitCode = 1;

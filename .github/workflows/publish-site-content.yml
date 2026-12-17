@@ -69,3 +69,38 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PUBLISH_LOG: /tmp/publish.log
         run: node scripts/ci/rebuild-after-publish.mjs
+
+      # The Worker caches public content pages for 24 hours, so a published row is
+      # not a visible change until its page is purged. Paths queued by a run whose
+      # purge failed are restored first and purged ahead of this run's own.
+      - name: Restore the pending purge queue
+        if: always()
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/pending-purge.json
+          key: zikr-pending-purge-${{ github.run_id }}
+          restore-keys: |
+            zikr-pending-purge-
+
+      - name: Purge the cached pages this run changed
+        if: always()
+        env:
+          SUPABASE_URL: https://zqtssvlvmkzeeyqghqfk.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SITE_URL: https://zikrmediaofficial.dpdns.org
+          # A missing secret is a loud failure, not a skipped purge: the route answers
+          # 404 and the step says why.
+          CACHE_PURGE_SECRET: ${{ secrets.CACHE_PURGE_SECRET }}
+          ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
+          PUBLISHED_ITEMS: /tmp/published-items.json
+          PENDING_PURGE_FILE: /tmp/pending-purge.json
+        run: node scripts/ci/purge-published-pages.mjs
+
+      # Saved after the purge whatever it did, so a failure is queued for the next run
+      # rather than waiting for a person to read a red step.
+      - name: Save the pending purge queue
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/pending-purge.json
+          key: zikr-pending-purge-${{ github.run_id }}

@@ -105,6 +105,37 @@ export async function purgePaths({ site, secret, paths, fetchImpl = fetch, attem
   return { ok: false, purged: 0, requested: wanted.length, attempts, error: lastError };
 }
 
+/**
+ * Render each purged page once, after the purge.
+ *
+ * A purge removes the cached copy, so the next request renders - and a render costs 10.4 to
+ * 28.0 ms of CPU against a 10 ms allowance, which is the 1102 a reader would otherwise meet.
+ * A warm-up request can fail and be retried where a reader cannot, so the cold render is paid
+ * here instead of by whoever opens the page first.
+ *
+ * A failed warm-up is not a failure of the publish: the page still serves, just slowly, and
+ * the next request renders it. It is reported and never retried more than twice.
+ */
+export async function warmPaths({ site, paths, headers = {}, fetchImpl = fetch, attempts = 2, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  const wanted = dedupe(paths);
+  const warmed = [];
+  const failed = [];
+  for (const path of wanted) {
+    let ok = false;
+    for (let attempt = 1; attempt <= attempts && !ok; attempt += 1) {
+      try {
+        const response = await fetchImpl(`${site.replace(/\/$/, "")}${path}`, { headers });
+        ok = response.status < 500;
+      } catch {
+        ok = false;
+      }
+      if (!ok && attempt < attempts) await sleep(1500);
+    }
+    (ok ? warmed : failed).push(path);
+  }
+  return { warmed: warmed.length, failed };
+}
+
 function readJson(path, fallback) {
   try {
     return JSON.parse(readFileSync(path, "utf8"));
@@ -130,6 +161,18 @@ async function rowsFor(items, config) {
     paths.push(...pathsForRow(byTable, item.table, rows?.[0]));
   }
   return dedupe(paths);
+}
+
+/** The job summary, so "published N, purged M" is visible without reading the log. */
+async function summarise(line) {
+  const target = process.env.GITHUB_STEP_SUMMARY;
+  if (!target) return;
+  try {
+    const { appendFileSync } = await import("node:fs");
+    appendFileSync(target, `### Cache purge\n\n${line}\n`);
+  } catch {
+    // A summary that cannot be written is not a reason to fail a publish.
+  }
 }
 
 async function main() {
@@ -160,12 +203,22 @@ async function main() {
   if (result.ok) {
     writeFileSync(PENDING_FILE, "[]\n");
     console.log(`[purge] purged ${result.purged} of ${result.requested} path(s) in ${result.attempts} attempt(s)`);
+    // The purge is what makes the page fresh; the warm-up is what keeps the next reader off a
+    // cold render. A warm-up that fails is reported and never fails the publish.
+    const warm = await warmPaths({
+      site,
+      paths,
+      headers: process.env.ZIKR_CI_SMOKE_TOKEN ? { "x-zikr-ci-smoke": process.env.ZIKR_CI_SMOKE_TOKEN } : {},
+    });
+    console.log(`[purge] warmed ${warm.warmed} of ${paths.length} page(s)${warm.failed.length > 0 ? `; did not warm: ${warm.failed.slice(0, 5).join(", ")}` : ""}`);
+    await summarise(`Published ${fresh.length} item(s); purged ${result.purged} of ${result.requested} cached path(s), warmed ${warm.warmed}.`);
     return;
   }
   // Not purged: queue it for the next run, and fail this one so somebody sees it today.
   writeFileSync(PENDING_FILE, JSON.stringify(paths, null, 2) + "\n");
   console.error(`[purge] FAILED after ${result.attempts} attempt(s): ${result.error}`);
   console.error(`[purge] ${paths.length} path(s) queued in ${PENDING_FILE} for the next run`);
+  await summarise(`Published ${fresh.length} item(s); purged 0 of ${result.requested} cached path(s) - ${paths.length} path(s) queued for the next run. Cause: ${result.error}`);
   process.exitCode = 1;
 }
 

@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dedupe, pathsForRow, purgePaths, routesFromConfig } from "../ci/purge-published-pages.mjs";
+import { dedupe, pathsForRow, purgePaths, routesFromConfig, warmPaths } from "../ci/purge-published-pages.mjs";
 
 const config = JSON.parse(readFileSync("scripts/static-pages.json", "utf8"));
 const byTable = routesFromConfig(config);
@@ -127,5 +127,49 @@ const site = "https://zikr.test";
 }
 
 assert.deepEqual(dedupe(["/a", "/a", "/b", "", "c", null]), ["/a", "/b"], "only paths survive dedupe");
+
+// ── The warm-up ──────────────────────────────────────────────────────────────
+// A purge empties the cache, so the next request renders; that render is the 10-28ms of CPU
+// that turns into a 1102 for a reader. The warm-up pays it here instead.
+
+{
+  const seen = [];
+  const result = await warmPaths({
+    site,
+    paths: ["/kids/story-a", "/kids/story-b"],
+    headers: { "x-zikr-ci-smoke": "t" },
+    fetchImpl: async (url, init) => { seen.push({ url, init }); return { status: 200 }; },
+  });
+  assert.equal(result.warmed, 2);
+  assert.deepEqual(result.failed, []);
+  assert.equal(seen[0].url, `${site}/kids/story-a`);
+  assert.equal(seen[0].init.headers["x-zikr-ci-smoke"], "t", "the warm-up sends the header the zone skips on, or it warms a challenge page");
+}
+
+// A render that fails once and succeeds on the retry is warmed, not failed.
+{
+  let n = 0;
+  const result = await warmPaths({
+    site,
+    paths: ["/kids/story-a"],
+    sleep: async () => {},
+    fetchImpl: async () => { n += 1; return { status: n === 1 ? 503 : 200 }; },
+  });
+  assert.equal(result.warmed, 1);
+  assert.equal(n, 2);
+}
+
+// A page that never renders is reported by path and does not throw: the publish already
+// happened, and the page still serves, just slowly.
+{
+  const result = await warmPaths({
+    site,
+    paths: ["/kids/story-a", "/kids/story-b"],
+    sleep: async () => {},
+    fetchImpl: async (url) => ({ status: url.endsWith("story-a") ? 503 : 200 }),
+  });
+  assert.equal(result.warmed, 1);
+  assert.deepEqual(result.failed, ["/kids/story-a"]);
+}
 
 console.log("purge-published-pages: the resolver maps rows to routes from one file, and a purge failure is queued rather than dropped");

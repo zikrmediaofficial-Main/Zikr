@@ -225,6 +225,9 @@ export async function processScheduledContent(limit = 20) {
   );
   let claimedCount = 0;
   let published = 0;
+  // What was published, by table and row, so the caller can purge exactly the pages that
+  // changed. Counts alone cannot: the cache is purged by path, and a path comes from a row.
+  const publishedItems: Array<{ table: string; id: string }> = [];
   for (const item of rows ?? []) {
     if (item.content_table === "videos" && await isVideoPurgeInProgress()) continue;
     if (!CONTENT_TABLES.has(item.content_table)) {
@@ -315,6 +318,7 @@ export async function processScheduledContent(limit = 20) {
 
       contentPublished = false;
       published += 1;
+      publishedItems.push({ table: item.content_table, id: item.content_id });
     } catch (error) {
       if (contentPublished) {
         let currentQueue: Array<{ status: string }> | null = null;
@@ -346,5 +350,5 @@ export async function processScheduledContent(limit = 20) {
       ).catch(() => {});
     }
   }
-  return { claimed: claimedCount, published };
+  return { claimed: claimedCount, published, publishedItems };
 }
