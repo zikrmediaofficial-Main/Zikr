@@ -145,7 +145,7 @@ import { formatTechnicalQaRejection } from "../../src/features/videos/services/v
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
-import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
+import { QURAN_MAX_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, autoFilmMaxSeconds, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
@@ -3514,11 +3514,13 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     isHadyProgram ||
     isProphetStoryRequest ||
     request.content?.workflow === "promo-campaign";
-  // The 60-second cap belongs to the short formats. Two categories are different shapes:
-  // a story is a whole arc (al-Qasas alone runs from the river to the sea, and cutting it to a
-  // verse card's cap drops the verse people remember), and a quran film is a whole chapter whose
-  // recitation does not fit 60 seconds - it gets the 90 the Reels surface allows, which is what
-  // turns the quran runway from two and a half days into a week. See QURAN_MAX_VIDEO_SECONDS.
+  // Five ceilings, five reasons, and they are deliberately not one number:
+  //   Hady 135 and Layl 120 - server-authorized long-form programmes.
+  //   story 90 - a whole arc; al-Qasas alone runs from the river to the sea, and cutting it to a
+  //   verse card's cap drops the verse people remember.
+  //   quran 90 - a chapter has to stay whole enough to be recognised, and Reels stops at 90.
+  //   everything else - autoFilmMaxSeconds(), 30 by default, because length is what ordered the
+  //   views on 2026-12-17: 25 seconds or less had a median of 28.5 views against 3.0 above it.
   const maxDurationSeconds = isHadyProgram
     ? 135
     : isLaylProgram
@@ -3527,7 +3529,7 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
         ? STORY_AUTO_VIDEO_SECONDS
         : request.category === "quran"
           ? QURAN_MAX_VIDEO_SECONDS
-          : MAX_AUTO_VIDEO_SECONDS;
+          : autoFilmMaxSeconds();
   // Before the gate, not after it: a source corrected since the request was written would
   // otherwise fail the narration comparison forever, and a retry replays the stored text.
   refreshRequestTextFromCuratedSource(request);
@@ -5108,7 +5110,7 @@ async function registerGeneratedVideoOnSite(
     description: request.description ?? null,
     youtube_id: null,
     thumbnail_url: resolveCloudinaryVideoPoster(rendered.videoUrl),
-    duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : MAX_AUTO_VIDEO_SECONDS),
+    duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : MAX_AUTO_VIDEO_SECONDS),
     views: 0,
     published: false,
     category_id: categoryRows?.[0]?.id ?? null,

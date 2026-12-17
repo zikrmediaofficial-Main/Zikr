@@ -30,8 +30,11 @@ if (!template.includes("resolveRenderDuration(audioDuration, TARGET_VIDEO_SECOND
 const renderContract = read("src/features/videos/services/video-render-contract.ts");
 if (!renderContract.includes("1080x1920") || !renderContract.includes("1920x1080")) failures.push("automated renders must be restricted to the two QA-approved resolutions");
 if (!template.includes("resolveVideoResolution(request.content?.resolution, request.content?.videoFormat)")) failures.push("video worker must reject arbitrary render dimensions before invoking FFmpeg");
+// The catalog write must use the same ceiling the render did, or a film the renderer accepted is
+// rejected when its duration is recorded - which is how a 90-second quran chapter would fail after
+// it had already been made.
 const catalogDurationUsesRenderedMedia = template.includes("duration: resolveVideoCatalogDuration(rendered.durationSeconds)") ||
-  template.includes('duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : MAX_AUTO_VIDEO_SECONDS)');
+  template.includes('duration: resolveVideoCatalogDuration(rendered.durationSeconds, request.content?.workflow === "hady-program" ? 135 : request.content?.workflow === "layl-program" && request.content?.programId === "dakitayn-ma3-layl" ? 120 : request.category === "quran" ? QURAN_MAX_VIDEO_SECONDS : MAX_AUTO_VIDEO_SECONDS)');
 if (!template.includes("durationSeconds: renderedDurationSeconds") || !template.includes("renderDurationSeconds: rendered.durationSeconds") || !catalogDurationUsesRenderedMedia) failures.push("catalog duration must reflect the actual rendered media duration");
 const videoCreateRoute = read("src/app/api/admin/videos/create/route.ts");
 if (!videoCreateRoute.includes("resolveVideoResolution(content.resolution, content.videoFormat)")) failures.push("admin video creation must normalize and validate render dimensions");
