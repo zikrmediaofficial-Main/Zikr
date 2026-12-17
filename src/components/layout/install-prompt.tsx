@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from './language-provider';
 
@@ -94,13 +94,28 @@ export function InstallPrompt() {
 
 
   // The banner is fixed to the bottom edge, so without reserved space it covers the last row
-  // of every page. Reserve exactly its height plus whatever the tab bar takes, since the
-  // banner now sits above it.
+  // of every page. The reservation used to be a guess - 5.5rem - and at 390px the Arabic
+  // sentence wraps to three lines and the banner is taller than that, so the difference was
+  // covered: the owner saw it over the last card of a page on 2026-12-17. Measure the banner
+  // instead of guessing its height, and re-measure when it changes size (a rotate, a font
+  // that lands late, a language switch).
+  const bannerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!shown) return;
     const previous = document.body.style.paddingBottom;
-    document.body.style.paddingBottom = "calc(5.5rem + var(--zikr-mobile-nav-h, 0px) + env(safe-area-inset-bottom))";
+    const reserve = () => {
+      const height = bannerRef.current?.getBoundingClientRect().height ?? 0;
+      // A height of zero means it has not laid out yet; keep whatever is reserved rather than
+      // un-reserving and flashing the last row under the banner.
+      if (height > 0) {
+        document.body.style.paddingBottom = `calc(${Math.ceil(height)}px + var(--zikr-mobile-nav-h, 0px) + env(safe-area-inset-bottom) + 0.75rem)`;
+      }
+    };
+    reserve();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reserve);
+    if (observer && bannerRef.current) observer.observe(bannerRef.current);
     return () => {
+      observer?.disconnect();
       document.body.style.paddingBottom = previous;
     };
   }, [shown]);
@@ -109,6 +124,7 @@ export function InstallPrompt() {
 
   return (
     <div
+      ref={bannerRef}
       role="region"
       data-install-prompt
       aria-label={isEnglish ? 'Install app' : 'تثبيت التطبيق'}
