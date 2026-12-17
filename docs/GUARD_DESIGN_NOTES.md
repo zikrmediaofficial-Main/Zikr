@@ -40,3 +40,29 @@ reliable as a flag and not as a threshold. Anyone wanting to tune it should read
 - Have the render read the stored verdict, and fail closed on null so an unscreened input keeps the
   full screen.
 - Keep the screen itself. It earns its place the moment third-party footage is back in the pool.
+
+## A derived number is a guess until something independent confirms it
+
+2026-12-17 produced five of these in one day, all the same shape: a figure that read as measured but
+was arithmetic on other figures, or a sample standing in for a population.
+
+- 27 "unexplained" database clients, arrived at by subtracting two counts. Grouping the log by client
+  showed 35 builds and 15 scheduled jobs, all of them ours, and no unexplained client at all.
+- A heavy build "reading hadiths", read off the first three paths of a truncated list. The full
+  breakdown by table had videos at 618 and hadiths not in the top nine.
+- A probe labelled "network fetches" that counted calls, because it incremented before the fetch.
+- 23 builds, counted from the workflow API. The database log showed 35. The API knows what was asked
+  to run; the log knows what actually connected. When they disagree about volume, the log is the truth.
+- A share that could not fall, because removing the cause removed the numerator and the denominator
+  together.
+
+What to do instead:
+
+- Take the breakdown, not the head of the list. A conclusion that rests on the first few rows rests on
+  the sample, not the population.
+- Treat a number produced by subtracting two other numbers as unverified until a source that measures
+  it directly agrees.
+- Keep the allowance attached: Supabase bytes, Cloudflare requests and Postgres buffer hits are three
+  different budgets, and a number without its allowance is not evidence about any of them.
+- When an instrument turns out to have measured something else, withdraw the headline and write the
+  correction where the next person will read it.
