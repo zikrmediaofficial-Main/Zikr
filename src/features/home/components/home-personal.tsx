@@ -58,13 +58,16 @@ export function HomePersonal({ locale }: { locale: Locale }) {
 
   // Today's count against today's target, not the khatma percentage: the two
   // measure different things, and pairing them reads as one broken number.
-  const wirdValue = wird.loaded
-    ? (wird.state.dailyTarget > 0
-        ? (isEnglish
-            ? `${wird.state.todayCount} of ${wird.state.dailyTarget}`
-            : `${wird.state.todayCount} من ${wird.state.dailyTarget}`)
-        : (isEnglish ? 'Set your portion' : 'حدّد وردك'))
-    : (isEnglish ? 'Loading…' : 'جاري التحميل…');
+  //
+  // The count lives on the device, so the prerendered card has no number to print.
+  // It used to print "Loading…" there, which a reader without JavaScript read
+  // forever; it now starts on the same empty state a reader with no portion set
+  // sees, and the count replaces it once the hook has read the store.
+  const wirdValue = wird.loaded && wird.state.dailyTarget > 0
+    ? (isEnglish
+        ? `${wird.state.todayCount} of ${wird.state.dailyTarget}`
+        : `${wird.state.todayCount} من ${wird.state.dailyTarget}`)
+    : (isEnglish ? 'Set your portion' : 'حدّد وردك');
   const wirdMeta = wird.loaded
     ? (wird.state.dailyTarget > 0
         ? (wird.todayRemaining > 0
