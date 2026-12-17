@@ -19,7 +19,31 @@ export const VIDEO_PUBLISH_SLOTS = [
   { hour: 18, minute: 0 },
   { hour: 20, minute: 0 },
 ] as const;
+/**
+ * The per-platform daily cap when the caller passes no schedule size.
+ *
+ * This was the cap itself, and that was the defect: the schedule is the table the control centre
+ * edits, so a fifth slot added there changed the times the page showed and nothing else. Every
+ * platform was already at four by the time the fifth slot was reached, so the fifth could never be
+ * reserved. The cap now comes from the schedule the caller actually passed (resolveDailyPlatformLimit),
+ * and this constant is only the fallback for a caller that passes none.
+ */
 export const VIDEO_PUBLISH_DAILY_PLATFORM_LIMIT = VIDEO_PUBLISH_SLOTS.length;
+
+/**
+ * How many films one platform may publish in a Cairo day: the size of the schedule in force.
+ *
+ * A slot the owner adds is a slot that can be reserved, and a slot the owner removes lowers the cap,
+ * without either of them needing this file to change.
+ */
+function resolveDailyPlatformLimit(
+  requested: number | undefined,
+  slots: readonly VideoPublishSlot[],
+): number {
+  const fallback = slots.length > 0 ? slots.length : VIDEO_PUBLISH_DAILY_PLATFORM_LIMIT;
+  const value = Math.floor(Number(requested ?? fallback));
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
 const SLOT_MATCH_TOLERANCE_MS = 90 * 60 * 1000;
 const VALID_TARGETS = new Set(["youtube", "facebook_reels", "facebook"]);
 
@@ -54,7 +78,16 @@ function localDateParts(value: Date, dayOffset = 0) {
   return { year: shifted.getUTCFullYear(), month: shifted.getUTCMonth() + 1, day: shifted.getUTCDate() };
 }
 
-function cairoLocalTimeToUtc(parts: { year: number; month: number; day: number; hour: number; minute: number }): Date {
+/**
+ * The instant a Cairo wall-clock time falls on.
+ *
+ * Exported because the video worker schedules programme rows itself and used to subtract a flat two
+ * hours: Egypt observes daylight saving again, so from the last Friday of April to the last Thursday of
+ * October Cairo is UTC+03:00 and every programme row was an hour late, which the slot matcher then
+ * accepted as the same slot. One conversion, so the worker and the publisher cannot disagree about what
+ * 06:30 means.
+ */
+export function cairoWallClockToUtc(parts: { year: number; month: number; day: number; hour: number; minute: number }): Date {
   const desiredWallClock = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
   let candidate = desiredWallClock;
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -83,7 +116,7 @@ function nearestSlotIndex(value: Date, slots: readonly VideoPublishSlot[]): numb
   let nearestDistance = Number.POSITIVE_INFINITY;
   for (let index = 0; index < slots.length; index += 1) {
     const slot = slots[index];
-    const scheduled = cairoLocalTimeToUtc({ ...parts, hour: slot.hour, minute: slot.minute });
+    const scheduled = cairoWallClockToUtc({ ...parts, hour: slot.hour, minute: slot.minute });
     const distance = Math.abs(scheduled.getTime() - value.getTime());
     if (distance < nearestDistance) { nearestDistance = distance; nearestIndex = index; }
   }
@@ -113,6 +146,8 @@ export function resolveNextVideoPublishAt(input: {
   slots: readonly VideoPublishSlot[];
   minimumLeadMinutes?: number;
   searchDays?: number;
+  /** Per-platform daily cap. Defaults to the size of the schedule the caller passed. */
+  dailyPlatformLimit?: number;
 }): string | null {
   const now = input.now ?? new Date();
   if (!Number.isFinite(now.getTime()) || input.targetPlatforms.length === 0) return null;
@@ -139,6 +174,7 @@ export function resolveNextVideoPublishAt(input: {
     }
   }
 
+  const dailyLimit = resolveDailyPlatformLimit(input.dailyPlatformLimit, input.slots);
   const leadMs = Math.max(0, input.minimumLeadMinutes ?? 15) * 60_000;
   const searchDays = Math.max(1, Math.min(60, Math.floor(input.searchDays ?? 31)));
   const earliest = now.getTime() + leadMs;
@@ -151,11 +187,11 @@ export function resolveNextVideoPublishAt(input: {
     ].join("-");
     for (let slotIndex = 0; slotIndex < input.slots.length; slotIndex += 1) {
       const slot = input.slots[slotIndex];
-      const instant = cairoLocalTimeToUtc({ ...localDate, hour: slot.hour, minute: slot.minute });
+      const instant = cairoWallClockToUtc({ ...localDate, hour: slot.hour, minute: slot.minute });
       if (instant.getTime() < earliest) continue;
       const slotKey = dayKey + ":" + slotIndex;
       const underDailyLimit = platforms.every((platform) =>
-        (dailyPlatformCounts.get(platform + ":" + dayKey) ?? 0) < VIDEO_PUBLISH_DAILY_PLATFORM_LIMIT,
+        (dailyPlatformCounts.get(platform + ":" + dayKey) ?? 0) < dailyLimit,
       );
       if (underDailyLimit && platforms.every((platform) => !reservedSlots.has(platform + ":" + slotKey))) {
         return instant.toISOString();
@@ -175,6 +211,8 @@ export function canReserveVideoPublishAt(input: {
   /** The schedule, loaded from video_publish_slots. Required: there is no constant fallback. */
   slots: readonly VideoPublishSlot[];
   minimumLeadMinutes?: number;
+  /** Per-platform daily cap. Defaults to the size of the schedule the caller passed. */
+  dailyPlatformLimit?: number;
 }): boolean {
   const now = input.now ?? new Date();
   const scheduled = input.scheduledAt instanceof Date ? input.scheduledAt : new Date(input.scheduledAt);
@@ -184,6 +222,7 @@ export function canReserveVideoPublishAt(input: {
   const leadMs = Math.max(0, input.minimumLeadMinutes ?? 15) * 60_000;
   if (scheduled.getTime() < now.getTime() + leadMs) return false;
 
+  const dailyLimit = resolveDailyPlatformLimit(input.dailyPlatformLimit, input.slots);
   const dayKey = cairoDateKey(scheduled);
   const candidateSlot = nearestSlotIndex(scheduled, input.slots);
   const dailyCounts = new Map<string, number>();
@@ -202,7 +241,7 @@ export function canReserveVideoPublishAt(input: {
     }
   }
   return platforms.every((platform) =>
-    (dailyCounts.get(platform) ?? 0) < VIDEO_PUBLISH_DAILY_PLATFORM_LIMIT &&
+    (dailyCounts.get(platform) ?? 0) < dailyLimit &&
     !occupiedPlatforms.has(platform),
   );
 }

@@ -48,7 +48,7 @@ import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReas
 import { captionBandFromContent, isLongFormRender } from "../../src/features/videos/services/legacy-render-envelope";
 import { textScreenForRender } from "../../src/features/videos/services/clip-library-text-screen-trust";
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
-import { VIDEO_PUBLISH_SLOTS, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
+import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
@@ -432,7 +432,8 @@ async function quranVersesFor(surah: number, fromAyah: number, toAyah: number): 
  * Write why a branch skipped a slot. Quiet on any screen the owner reads, loud in the record: a branch
  * that skips for a week should be a query, not a mystery discovered by noticing nothing was made.
  */
-async function recordBranchSkip(input: { branch: string; automationKey: string; reasonAr: string; refusedIds: string[] }): Promise<void> {
+async function recordBranchSkip(input: { branch: string; automationKey: string; reasonAr: string; refusedIds: string[]; publishSlotId?: string | null }): Promise<void> {
+  const slotId = input.publishSlotId ?? (PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? PUBLISH_SLOT_ID : null);
   try {
     await supabaseServerAdminRequest("/rest/v1/video_branch_skips", {
       method: "POST",
@@ -442,7 +443,7 @@ async function recordBranchSkip(input: { branch: string; automationKey: string; 
         automation_key: input.automationKey,
         reason_ar: input.reasonAr,
         refused_ids: input.refusedIds,
-        ...(PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? { publish_slot_id: PUBLISH_SLOT_ID } : {}),
+        ...(slotId ? { publish_slot_id: slotId } : {}),
       }),
     });
   } catch (error) {
@@ -452,6 +453,44 @@ async function recordBranchSkip(input: { branch: string; automationKey: string; 
 
 function publishSlotStamp(): { publish_slot_id?: string } {
   return PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID) ? { publish_slot_id: PUBLISH_SLOT_ID } : {};
+}
+
+/** The publish slot a Cairo minute belongs to, resolved once per run. */
+const publishSlotIdByMinute = new Map<number, string | null>();
+
+async function resolvePublishSlotIdForMinute(minuteOfDay: number): Promise<string | null> {
+  if (publishSlotIdByMinute.has(minuteOfDay)) return publishSlotIdByMinute.get(minuteOfDay) ?? null;
+  try {
+    const rows = await supabaseServerAdminRequest<Array<{ id: string }>>(
+      `/rest/v1/video_publish_slots?minute_of_day=eq.${minuteOfDay}&select=id&limit=1`,
+    );
+    const id = rows?.[0]?.id ?? null;
+    publishSlotIdByMinute.set(minuteOfDay, id);
+    return id;
+  } catch (error) {
+    console.warn(
+      "[template-video] Could not resolve the publish slot for minute " + minuteOfDay + ":",
+      error instanceof Error ? error.message : error,
+    );
+    publishSlotIdByMinute.set(minuteOfDay, null);
+    return null;
+  }
+}
+
+/**
+ * The publish slot the rows of this run are being made for.
+ *
+ * The scheduler hands over PUBLISH_SLOT_ID when it dispatches, but the four cron windows do not, and
+ * those are what run today. A row with no publish_slot_id is invisible on the control centre's slot
+ * cards, which read their rows through that foreign key: four films a day were being made while all
+ * four cards said no row existed for the time. When the id is not handed over it is resolved from the
+ * Cairo minute the row is scheduled to publish at, so the card describes the slot the row is for.
+ */
+async function publishSlotStampFor(minuteOfDay: number | null): Promise<{ publish_slot_id?: string }> {
+  if (PUBLISH_SLOT_UUID.test(PUBLISH_SLOT_ID)) return { publish_slot_id: PUBLISH_SLOT_ID };
+  if (minuteOfDay === null || !Number.isInteger(minuteOfDay)) return {};
+  const id = await resolvePublishSlotIdForMinute(minuteOfDay);
+  return id ? { publish_slot_id: id } : {};
 }
 
 function videoRetryDelayMinutes(attempt: number, requestId: string) {
@@ -2129,13 +2168,15 @@ const PROGRAM_PUBLISH_SLOTS = [[8, 0], [6, 30], [20, 0], [18, 0]] as const;
 const FRIDAY_PROGRAM_PUBLISH_SLOTS = [[8, 0], [11, 30], [13, 30], [16, 0]] as const;
 
 function programScheduledAtForSlot(slot: number, friday = false): string {
-  const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" });
-  const date = formatter.format(new Date());
+  const date = cairoDateKeyFor(new Date());
   const [year, month, day] = date.split("-").map(Number);
   const times = friday ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS;
   const [hour, minute] = times[slot] ?? times[0];
-  // Cairo is UTC+02:00 in the configured production schedule; the publisher still validates the slot.
-  return new Date(Date.UTC(year, month - 1, day, hour - 2, minute)).toISOString();
+  // Egypt observes daylight saving again, so Cairo is UTC+03:00 from the last Friday of April to the
+  // last Thursday of October. This used to subtract a flat two hours, which put every programme row an
+  // hour late in summer; the slot matcher then accepted it as the same slot, so nothing reported it.
+  // The conversion is the publisher's own, so the worker and the publisher cannot disagree.
+  return cairoWallClockToUtc({ year, month, day, hour, minute }).toISOString();
 }
 
 export async function seedAutomatedVideoRequests(
@@ -2241,6 +2282,14 @@ export async function seedAutomatedVideoRequests(
     // must not be used to name a publish moment: past the schedule's length it silently fell back to
     // 08:00. An all-types batch seeds in schedule order, so the batch index is the slot it publishes in.
     const publishSlot = allTypes ? i : slot;
+    // The Cairo wall-clock minute this row is made to publish at, and the slot row it belongs to.
+    // Both come from the publish time, never from `slot`: `slot` is dailyQuota.nextSlot + i, an ordinal
+    // that moves when any earlier row exists in the Cairo day, so reading the time of day from it made the
+    // morning film publish in the evening branch on a day that already had a row.
+    const publishTimes = fridayProgramEnabled ? FRIDAY_PROGRAM_PUBLISH_SLOTS : PROGRAM_PUBLISH_SLOTS;
+    const [publishHour, publishMinuteOfHour] = publishTimes[publishSlot] ?? publishTimes[0];
+    const publishMinuteOfDay = publishHour * 60 + publishMinuteOfHour;
+    const slotStamp = await publishSlotStampFor(publishMinuteOfDay);
     // A global three-video/day ordinal prevents the daily reset from repeating only Quran and Dua.
     const mode = allTypes
       ? (fridayProgramEnabled ? ([0, 1, 2, 2] as const)[i] : ALL_TYPE_VIDEO_MODES[i])
@@ -2254,7 +2303,10 @@ export async function seedAutomatedVideoRequests(
 
     if (mode === 0) {
       const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
-      const quranSlot = seriesProgram ? (slot === 2 ? 1 : 0) : slot;
+      // Which of the day's two Quran films this is, taken from the position in the batch, not from the
+      // drifting quota ordinal: with the ordinal, one earlier row in the Cairo day gave both Quran slots the
+      // same ordinal, so the second one collided with the first and was skipped as a duplicate.
+      const quranSlot = seriesProgram ? (publishSlot === 2 ? 1 : 0) : publishSlot;
       const quranOrdinal = seriesProgram ? day * 2 + quranSlot : day * 16 + slot;
       key = fridayProgramEnabled
         ? `friday-quran:${cairoDateKeyFor(now)}`
@@ -2272,7 +2324,20 @@ export async function seedAutomatedVideoRequests(
         : await nextBundledQuranSurah();
       const surahContent = requestedSurahId === null ? null : await bundledQuranSurahContent(requestedSurahId);
       if (!surahContent || requestedSurahId === null) {
-        console.log("[video-worker] no bundled surah is unfilmed; skipping the quran slot rather than publishing a repeat.");
+        // A slot with nothing to film is the owner's business, not a log line. The control centre reads
+        // video_branch_skips through publish_slot_id and prints the reason on the slot card, so the skip is
+        // recorded against the slot this run is preparing. The cause is a shortage of recitation, not a
+        // scheduling fault: twelve surahs are bundled and each one is filmed once, so the Quran slot ends
+        // after twelve films and then asks for two a day forever.
+        await recordBranchSkip({
+          branch: "quran",
+          automationKey: key,
+          reasonAr:
+            "لا توجد سورة متاحة لهذه الفتحة: كل السور المحفوظة في المستودع صُوّرت مرة واحدة، والتلاوة المرخّصة تغطي 12 سورة فقط. تحتاج الفتحة تلاوة جديدة، أو إذنًا بإعادة السورة بمشهد آخر.",
+          refusedIds: [],
+          publishSlotId: slotStamp.publish_slot_id ?? null,
+        });
+        console.log(`[video-worker] no bundled surah is unfilmed for ${key}; the slot is skipped and the reason is recorded for the control centre.`);
         continue;
       }
       const surahId = requestedSurahId;
@@ -2386,7 +2451,10 @@ export async function seedAutomatedVideoRequests(
       };
     } else if (mode === 3) {
       const seriesProgram = process.env.DAILY_VIDEO_PROGRAM === "quran-adhkar-series";
-      const adhkarType = seriesProgram ? (slot === 1 ? "morning" : "evening") : "general";
+      // Morning and evening come from the clock this row publishes at, not from the quota ordinal. The
+      // ordinal moves when any earlier row exists in the Cairo day, and one earlier row was enough to put
+      // the morning adhkar film in the evening branch and the evening film in the morning one.
+      const adhkarType = seriesProgram ? (publishMinuteOfDay < 12 * 60 ? "morning" : "evening") : "general";
       key = seriesProgram ? `adhkar-${adhkarType}:${day}` : `adhkar:${day}:${slot}`;
       if (await findByAutomationKey("video_generation_requests", key)) {
         duplicateSlots += 1;
@@ -2429,7 +2497,7 @@ export async function seedAutomatedVideoRequests(
         console.warn(`[template-video] No narratable adhkar sources for ${key}; skipping this slot rather than narrating a note.`);
         continue;
       }
-      const row = pool[pickAdhkarSlotIndex(pool as never, day, slot, adhkarType)];
+      const row = pool[pickAdhkarSlotIndex(pool as never, day, publishSlot, adhkarType)];
       // The card draws row.text. If that is a sentence about the video rather than the dhikr, fail
       // here, where the request is still a row and nothing has been drawn.
       assertAdhkarCardText(String((row as { text?: unknown }).text ?? ""), key);
@@ -2688,7 +2756,7 @@ export async function seedAutomatedVideoRequests(
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({
           ...payload,
-          ...publishSlotStamp(),
+          ...slotStamp,
           content_hash: contentHash,
           source_hash: sourceHashValue,
           provider: "template",
