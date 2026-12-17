@@ -1724,7 +1724,7 @@ function isBundledQuranAudio(content: Record<string, unknown>): boolean {
 
 async function getHadithRow(index: number): Promise<HadithRow> {
   const rows = await supabaseServerAdminRequest<HadithRow[]>(
-    "/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&order=created_at.asc&limit=500",
+    "/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=is.true&grade_ar=not.is.null&order=created_at.asc&limit=500",
   );
   const eligible = (rows ?? []).filter((row) => row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim());
   if (!eligible.length) throw new Error("No short published hadith with a recorded grade is available.");
@@ -1754,7 +1754,7 @@ async function getFridayHadithRow(fallbackIndex: number): Promise<HadithRow> {
   // so scanning only the oldest rows never reached them and the whole run failed.
   const fridayFilter = encodeURIComponent("(text_ar.ilike.*الجمعة*,text_ar.ilike.*جمعة*)");
   const rows = await supabaseServerAdminRequest<HadithRow[]>(
-    `/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=eq.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
+    `/rest/v1/hadiths?select=id,book_id,hadith_number,text_ar,grade_ar,ref&published=is.true&grade_ar=not.is.null&or=${fridayFilter}&order=created_at.asc&limit=200`,
   );
   const eligible = (rows ?? []).filter((row) =>
     row.text_ar.trim().length >= 12 && row.text_ar.length <= 360 && row.grade_ar?.trim() &&
