@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createMiddlewareClient } from "@/lib/supabase/middleware";
 import { copyResponseCookies } from "@/lib/supabase/copy-response-cookies";
-import { withRefreshedCookies } from "@/lib/supabase/forward-refreshed-cookies";
+import { carriesSupabaseSession, withRefreshedCookies } from "@/lib/supabase/forward-refreshed-cookies";
 import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
+import { getPublicEnv } from "@/lib/env";
 import { deploymentEnvironment } from "@/lib/deployment-environment";
 
 const PROTECTED_PREFIXES = ["/profile", "/favorites", "/admin", "/wird", "/wird/memorization"];
@@ -91,6 +92,16 @@ export async function proxy(request: NextRequest) {
   // asset. Free-plan analytics cannot separate them, so the class travels with the response and
   // whoever counts requests reads it from here rather than guessing.
   response.headers.set("x-zikr-request-class", classifyRequest({ pathname: request.nextUrl.pathname, search: request.nextUrl.search, headers: request.headers }));
+  // A request with no Supabase session cookie cannot belong to a signed-in user, so the
+  // session read - and the client built before it - is pure cost there. On /auth/login,
+  // which is no-store, that cost lands on the request that has to start a cold isolate.
+  // A stale, expired or malformed token still counts as a session and is still read.
+  const publicEnv = getPublicEnv();
+  const carriesSession = carriesSupabaseSession(request.cookies.getAll(), publicEnv.NEXT_PUBLIC_SUPABASE_URL ?? "");
+  if (!carriesSession) {
+    return isProtected ? redirectToLogin(request, response) : response;
+  }
+
   const { supabase, configured } = createMiddlewareClient(request, response);
 
   if (!configured || !supabase) {

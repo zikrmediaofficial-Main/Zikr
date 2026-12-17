@@ -2,51 +2,84 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { withRefreshedCookies } from "../../src/lib/supabase/forward-refreshed-cookies";
+import {
+  carriesSupabaseSession,
+  supabaseAuthCookiePrefix,
+  withRefreshedCookies,
+} from "../../src/lib/supabase/forward-refreshed-cookies";
 
 /**
- * The proxy refreshes an expired access token and writes the new cookies onto
- * `request.cookies`, but the headers forwarded to the route were snapshotted
- * before that refresh. The handler's own client then read the expired token and
- * answered 401 "Unauthorized" to a signed-in admin - the red badge on
- * generate-next on 2026-12-17. These assertions hold the fix in place: the
- * forwarded request carries the refreshed cookie, and the proxy applies it
- * after the session read rather than before it.
+ * Two proxy behaviours, one file and one concern: the proxy doing the wrong
+ * amount of auth work.
+ *
+ * 1. A refreshed session must reach the request the handler reads. On
+ *    2026-12-17 it did not - the forwarded headers were snapshotted before the
+ *    refresh ran - and the generate-next button answered 401 "Unauthorized" to
+ *    a signed-in admin with all 30 permissions.
+ * 2. A request with no session cookie must not pay for a Supabase client and a
+ *    getUser() call. /auth/login is no-store and that cost lands on the request
+ *    that has to start a cold isolate.
  */
 
-// 1. The refreshed cookie wins over the stale one the browser sent.
+const URL = "https://zqtssvlvmkzeeyqghqfk.supabase.co";
+const PREFIX = supabaseAuthCookiePrefix(URL);
+
+// 1. The prefix follows the project the deployment talks to.
+{
+  assert.equal(PREFIX, "sb-zqtssvlvmkzeeyqghqfk-auth-token");
+  assert.equal(supabaseAuthCookiePrefix("not a url"), null);
+}
+
+// 2. A signed-out request carries no session: locale, analytics and a PKCE
+//    verifier are not a session.
+{
+  assert.equal(
+    carriesSupabaseSession([{ name: "zikr-locale" }, { name: "FCCDCF" }, { name: "sb-zqtssvlvmkzeeyqghqfk-auth-token-code-verifier" }], URL),
+    false,
+    "a request with no session cookie must be recognised as anonymous",
+  );
+}
+
+// 3. A session cookie counts, whole or chunked.
+{
+  assert.equal(carriesSupabaseSession([{ name: "sb-zqtssvlvmkzeeyqghqfk-auth-token" }], URL), true);
+  assert.equal(carriesSupabaseSession([{ name: "sb-zqtssvlvmkzeeyqghqfk-auth-token.0" }, { name: "sb-zqtssvlvmkzeeyqghqfk-auth-token.1" }], URL), true);
+}
+
+// 4. A stale or malformed session still counts: the read has to happen so the
+//    refresh can, and so a real failure can be reported rather than skipped.
+{
+  assert.equal(
+    carriesSupabaseSession([{ name: "sb-zqtssvlvmkzeeyqghqfk-auth-token" }], URL),
+    true,
+    "a stale cookie must still reach getUser(), or the refresh never runs",
+  );
+  assert.equal(
+    carriesSupabaseSession([{ name: "sb-zqtssvlvmkzeeyqghqfk-auth-token" }], "not a url"),
+    true,
+    "an unknown project must never be treated as anonymous",
+  );
+}
+
+// 5. The refreshed cookie wins over the stale one the browser sent.
 {
   const stale = new Headers({ cookie: "sb-project-auth-token=stale-token; zikr-locale=ar" });
   const forwarded = withRefreshedCookies(stale, [
     { name: "sb-project-auth-token", value: "fresh-token" },
     { name: "zikr-locale", value: "ar" },
   ]);
-  assert.equal(
-    forwarded.get("cookie"),
-    "sb-project-auth-token=fresh-token; zikr-locale=ar",
-    "the forwarded request must carry the refreshed session cookie",
-  );
+  assert.equal(forwarded.get("cookie"), "sb-project-auth-token=fresh-token; zikr-locale=ar");
 }
 
-// 2. The caller's headers are not mutated in place.
+// 6. The caller's headers are not mutated, and nothing refreshed leaves them alone.
 {
   const stale = new Headers({ cookie: "sb-project-auth-token=stale-token" });
   withRefreshedCookies(stale, [{ name: "sb-project-auth-token", value: "fresh-token" }]);
-  assert.equal(
-    stale.get("cookie"),
-    "sb-project-auth-token=stale-token",
-    "the incoming headers must not be rewritten",
-  );
+  assert.equal(stale.get("cookie"), "sb-project-auth-token=stale-token");
+  assert.equal(withRefreshedCookies(new Headers({ cookie: "a=1" }), []).get("cookie"), "a=1");
 }
 
-// 3. With nothing refreshed the cookie header is left exactly as it was.
-{
-  const original = new Headers({ cookie: "sb-project-auth-token=live-token" });
-  const forwarded = withRefreshedCookies(original, []);
-  assert.equal(forwarded.get("cookie"), "sb-project-auth-token=live-token");
-}
-
-// 4. Other forwarded headers survive the rebuild.
+// 7. Other forwarded headers survive the rebuild.
 {
   const original = new Headers({ cookie: "a=1", "x-zikr-pathname": "/admin/video/library", accept: "application/json" });
   const forwarded = withRefreshedCookies(original, [{ name: "a", value: "2" }]);
@@ -55,22 +88,21 @@ import { withRefreshedCookies } from "../../src/lib/supabase/forward-refreshed-c
   assert.equal(forwarded.get("accept"), "application/json");
 }
 
-// 5. The proxy applies it after the session read, and returns the replacement
-//    response that still carries the Set-Cookie headers.
+// 8. Wiring: the skip is decided before the Supabase client is built, the
+//    session read only happens for a request that carries one, and the
+//    refreshed cookies are forwarded after that read.
 {
   const source = readFileSync(resolve(process.cwd(), "src/proxy.ts"), "utf8");
+  const skip = source.indexOf("carriesSupabaseSession(request.cookies.getAll()");
+  const client = source.indexOf("createMiddlewareClient(request, response)");
   const sessionRead = source.indexOf("supabase.auth.getUser()");
   const forward = source.indexOf("withRefreshedCookies(request.headers");
-  assert.ok(sessionRead >= 0, "the proxy must still read the session");
-  assert.ok(forward >= 0, "the proxy must forward the refreshed cookies");
-  assert.ok(
-    forward > sessionRead,
-    "the refreshed cookies must be forwarded after the session read, or the refresh has not happened yet",
-  );
-  assert.ok(
-    source.includes("return copyResponseCookies(response, forwarded)"),
-    "the replacement response must carry the Set-Cookie headers the refresh wrote",
-  );
+  assert.ok(skip >= 0, "the proxy must decide the skip");
+  assert.ok(client >= 0 && sessionRead >= 0 && forward >= 0);
+  assert.ok(skip < client, "the skip must come before the Supabase client is built, or the cost is already paid");
+  assert.ok(skip < sessionRead, "the skip must come before getUser()");
+  assert.ok(forward > sessionRead, "the refreshed cookies must be forwarded after the session read");
+  assert.ok(source.includes("return copyResponseCookies(response, forwarded)"), "the replacement response must carry the Set-Cookie headers");
 }
 
-console.log("proxy forwards refreshed cookies: 5 assertions passed");
+console.log("proxy session handling: 8 assertions passed");
