@@ -33,6 +33,14 @@ on:
         options:
           - "false"
           - "true"
+      rows_only:
+        description: Write the missing request rows for films already on Cloudinary, and upload nothing
+        required: true
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
 
 permissions:
   contents: write
@@ -62,13 +70,22 @@ jobs:
           CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
           SOURCE_DIR: ${{ inputs.source_dir }}
           DRY_RUN: ${{ inputs.dry_run }}
+          ROWS_ONLY: ${{ inputs.rows_only }}
         shell: bash
         run: |
           set -uo pipefail
           args=(--source-dir "$SOURCE_DIR")
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ "$ROWS_ONLY" = "true" ]; then
+            # The repair path: the films are on Cloudinary and the rows are missing. The script
+            # fetches each delivery URL and hashes the bytes it gets, so a row is written against
+            # what is actually served. The commit below is still the only thing that changes.
+            args+=(--rows-only --renderer-commit "$GITHUB_SHA")
+          fi
           set +e
           node scripts/upload-promo-library.mjs "${args[@]}" 2>&1 | tee /tmp/upload.log
           code=${PIPESTATUS[0]}
@@ -78,6 +95,7 @@ jobs:
             echo ""
             echo "- source: \`$SOURCE_DIR\`"
             echo "- dry run: \`$DRY_RUN\`"
+            echo "- rows only: \`$ROWS_ONLY\`"
             echo "- script exit: \`$code\`"
             echo ""
             echo '```'
