@@ -32,6 +32,20 @@ where category = 'القادة';
 update public.companions set category = 'ansar'
 where category = 'الأنصار وكتّاب الوحي';
 
+-- Reconstructed from migrations alone, this file and the database disagree on one row, so the
+-- correction is recorded here rather than in a message nobody will find.
+--
+-- This migration was applied to production on 2026-12-16 at 18:35 EET with a name-based
+-- predicate for the ulama group, and that predicate missed عبد الله بن عباس: his name carries
+-- «بن عباس», not «ابن عباس». The row was corrected immediately afterwards by a direct update:
+--
+--   update public.companions set category = 'ulama' where slug = 'abdullah-ibn-abbas';
+--
+-- and this file was then rewritten to use slugs, so what is written above is the statement that
+-- should have run rather than the one that did. Re-running it against current production is a
+-- no-op, and a database rebuilt from this directory alone needs no follow-up step: the slug
+-- predicate sets that row correctly on a fresh run. The note exists so that a person comparing
+-- the file against production's history does not conclude the file is wrong.
 update public.companions set category = 'ulama'
 where slug in ('abdullah-ibn-abbas', 'abu-huraira', 'muadh-ibn-jabal');
 
