@@ -391,7 +391,7 @@ for (const file of routeFiles) {
       failures.push(handlerKey + ": missing canonical permission matrix entry.");
     } else {
       const guardMatches = [
-        ...block.matchAll(/\brequireAdminApi\s*\(\s*(["'])([^"']+)\1\s*\)|\brequireAdminStepUpApi\s*\(\s*(["'])([^"']+)\3\s*,|\brequireAdminPermission\s*\(\s*(["'])([^"']+)\5\s*\)|\brequireAdminStepUp\s*\(\s*(["'])([^"']+)\7\s*,/g),
+        ...block.matchAll(/\brequireAdminApi\s*\(\s*(["'])([^"']+)\1\s*(?:,\s*timing\s*)?\)|\brequireAdminStepUpApi\s*\(\s*(["'])([^"']+)\3\s*,|\brequireAdminPermission\s*\(\s*(["'])([^"']+)\5\s*\)|\brequireAdminStepUp\s*\(\s*(["'])([^"']+)\7\s*,/g),
       ];
       const actualPermissions = [...new Set(guardMatches.map((item) => item[2] ?? item[4] ?? item[6] ?? item[8]).filter(Boolean))].sort();
       const expectedSorted = [...expectedPermissions].sort();
