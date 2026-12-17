@@ -90,6 +90,10 @@ export const ENGLISH_TITLES: Record<string, EnglishTitle> = {
     title: "Knowledge Centre",
     description: "A practical guide to ZIKR's content, its sources, and how to use and check it.",
   },
+  "/layl": {
+    title: "Two minutes with Layl",
+    description: "A short programme on the Quran, remembrance, prayer and character: two minutes, one idea, a written reference with every episode.",
+  },
   "/lessons": {
     title: "Lessons",
     description:
