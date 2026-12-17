@@ -26,12 +26,14 @@ import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/services/platform-availability";
 import { describeRetiredRows } from "../../src/features/social/services/queue-retirement";
 
-type QueueRow = { id: string; title: string | null; scheduled_at: string };
+type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
 type FailedRow = { id: string; title?: string | null; status?: string | null; updated_at?: string | null; metadata?: unknown };
 
 export type StallInput = {
-  queued: Array<{ id: string; scheduled_at: string; title?: string | null }>;
+  // scheduled_at is nullable in the table: a queued row may carry no scheduled time at all, and
+  // such a row is never overdue here. That is one reason an empty lateRows cannot be read as health.
+  queued: Array<{ id: string; scheduled_at: string | null; title?: string | null }>;
   now: number;
   graceMinutes: number;
   silenceHours: number;
@@ -43,14 +45,73 @@ export type StallInput = {
  * due for longer than the grace period is a stall, and a queue that has not
  * published anything for longer than the silence window is a stall too. An
  * empty queue is never a stall: there is nothing to publish.
+ *
+ * The rule also says WHICH stall it is, because the two have different owners:
+ *
+ *   publisher_stuck - rows are past due and still queued, so the publisher is not draining what it
+ *                     was given. Somebody has to look at the publisher.
+ *   nothing_due     - nothing is past due. The publisher was right to publish nothing, and the
+ *                     fault is upstream: the pipeline is not producing rows to publish.
+ *
+ * AN EMPTY lateRows IS NOT HEALTH. The publisher can decline a slot without failing the row: it
+ * pushes scheduled_at six hours forward and keeps the row queued (markSlotDeferred in
+ * social-publishing.ts). A row treated that way comes due, slides, comes due again, and is never
+ * more than 90 minutes past due, so lateRows stays empty for as long as the deferral continues.
+ * That is how publishing went 24 hours with three queued rows, nothing overdue, and a guard that
+ * reported nothing due every hour. Read deferredQueuedRows and earliestQueuedScheduledAt beside
+ * lateRows, and read a move in earliestQueuedScheduledAt between two checks as the signature.
  */
+export type StallKind = "publisher_stuck" | "nothing_due" | "healthy";
+
+/**
+ * The earliest scheduled_at among queued rows, or null when no queued row carries a scheduled time.
+ * A value that moves forward six hours between hourly reads is the deferral signature.
+ */
+export function earliestQueuedScheduledAt(queued: readonly QueueRow[]): string | null {
+  let earliest = Number.POSITIVE_INFINITY;
+  for (const row of queued) {
+    if (!row.scheduled_at) continue;
+    const at = Date.parse(row.scheduled_at);
+    if (Number.isFinite(at) && at < earliest) earliest = at;
+  }
+  return Number.isFinite(earliest) ? new Date(earliest).toISOString() : null;
+}
+
+/**
+ * The queued rows that point at nothing: no video_url, or the media census marked them
+ * sourceMediaMissing. The publisher's approval gate skips these silently (social-publishing.ts:
+ * `if (!item.content_id || !item.video_url) continue`), so they are never claimed, never deferred,
+ * and never overdue - they just sit in the count. On 2026-12-17 three of these read as a publisher
+ * stall for nine hours after their media was retired at 02:26Z.
+ */
+export function retiredQueuedRows(queued: readonly QueueRow[]): QueueRow[] {
+  return queued.filter((row) => {
+    const videoUrl = typeof row.video_url === "string" ? row.video_url.trim() : "";
+    return videoUrl.length === 0 || row.metadata?.sourceMediaMissing === true;
+  });
+}
+
+/**
+ * How many queued rows carry a deferral history in metadata.deferredSlots.
+ *
+ * Non-zero means the publisher declined a slot at least once for that row and pushed it forward.
+ * lateRows empty beside a non-zero count here is the deferral, not a healthy queue.
+ */
+export function countDeferredQueuedRows(queued: readonly QueueRow[]): number {
+  return queued.filter((row) => {
+    const slots = row.metadata?.deferredSlots;
+    return Array.isArray(slots) && slots.length > 0;
+  }).length;
+}
+
 export function evaluateStall(input: StallInput) {
   const lateRows = input.queued.filter(
-    (row) => Date.parse(row.scheduled_at) < input.now - input.graceMinutes * 60_000,
+    (row) => Boolean(row.scheduled_at) && Date.parse(row.scheduled_at as string) < input.now - input.graceMinutes * 60_000,
   );
   const silenceMs = input.lastPublishedAt ? input.now - input.lastPublishedAt : Number.POSITIVE_INFINITY;
   const silentQueue = input.queued.length > 0 && silenceMs > input.silenceHours * 3_600_000;
-  return { lateRows, silenceMs, stalled: lateRows.length > 0 || silentQueue };
+  const kind: StallKind = lateRows.length > 0 ? "publisher_stuck" : silentQueue ? "nothing_due" : "healthy";
+  return { lateRows, silenceMs, stalled: lateRows.length > 0 || silentQueue, kind };
 }
 
 export type AuthFailure = { rowId: string; platform: string; error: string };
@@ -271,7 +332,7 @@ async function main() {
   const now = Date.now();
 
   const queued = await supabaseServerAdminRequest<QueueRow[]>(
-    "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at&order=scheduled_at.asc&limit=20",
+    "/rest/v1/social_publish_queue?status=eq.queued&select=id,title,scheduled_at,video_url,metadata&order=scheduled_at.asc&limit=20",
   );
   const recent = await supabaseServerAdminRequest<PublishedRow[]>(
     "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
@@ -305,7 +366,8 @@ async function main() {
   const authFailures = findAuthClassFailures(failedRows);
 
   const lastPublishedAt = recent[0]?.published_at ? Date.parse(recent[0].published_at) : 0;
-  const { lateRows, silenceMs, stalled } = evaluateStall({ queued, now, graceMinutes, silenceHours, lastPublishedAt });
+  const { lateRows, silenceMs, stalled, kind } = evaluateStall({ queued, now, graceMinutes, silenceHours, lastPublishedAt });
+  const retired = retiredQueuedRows(queued);
   const hoursSincePublish = Number.isFinite(silenceMs) ? Math.round((silenceMs / 3_600_000) * 10) / 10 : null;
 
   const channels = {
@@ -325,10 +387,15 @@ async function main() {
     queuedRows: queued.length,
     retiredRows: retiredRows.length,
     lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at })),
+    earliestQueuedScheduledAt: earliestQueuedScheduledAt(queued),
+    deferredQueuedRows: countDeferredQueuedRows(queued),
+    retiredQueuedRows: retired.length,
+    retiredRowIds: retired.slice(0, 10).map((row) => row.id),
     lastPublishedAt: lastPublishedAt ? new Date(lastPublishedAt).toISOString() : null,
     hoursSincePublish,
     channels,
     stalled,
+    stallKind: kind,
     authFailures,
   };
   console.log("[publish-stall-guard] " + JSON.stringify(report));
@@ -340,6 +407,16 @@ async function main() {
       : null;
   const authReason = describeAuthFailures(authFailures);
   let reason = [stalledReason, authReason].filter((part): part is string => Boolean(part)).join("; ");
+  const kindLine = kind === "publisher_stuck"
+    ? "publisher stuck - " + lateRows.length + " row(s) past due and still queued, so the publisher is not draining the queue. Look at the publisher."
+    : kind === "nothing_due"
+      ? "nothing due - no row is past due, so the publisher was right to publish nothing. "
+        + (retired.length > 0
+          ? retired.length + " queued row(s) point at no media, so the publisher cannot offer them; that is a retired row, not a producer fault."
+          : report.deferredQueuedRows > 0
+            ? "The publisher is declining slots: " + report.deferredQueuedRows + " queued row(s) carry a deferral history. Read the reason on those rows before looking for a producer fault."
+            : "The pipeline is not producing rows. Look upstream, at the renderer.")
+      : "healthy - nothing past due and publishing is inside the silence window.";
 
   // A forced stall exists only to prove the alarm, and it is honoured only alongside issue_only,
   // so it can never page anyone and never touches the queue. Grace minutes cannot manufacture a
@@ -354,8 +431,8 @@ async function main() {
   if (!reason) {
     const closed = await closeStallIssues(
       "No stall at " + report.checkedAt + ": " + queued.length + " row(s) queued, "
-      + (retiredRows.length ? retiredRows.length + " retired (media missing, not waiting), " : "")
-      + "none overdue, no rejected credential in the last "
+      + (retiredRows.length ? retiredRows.length + " retired (status retired, kept for the record), " : "")
+      + report.deferredQueuedRows + " deferred, " + retired.length + " queued with no media, none overdue, no rejected credential in the last "
       + authLookbackHours + " hours, last publish " + (report.lastPublishedAt ?? "never recorded") + ". Closing.",
     );
     console.log("[publish-stall-guard] " + closed);
@@ -367,7 +444,12 @@ async function main() {
     "",
     "Last publish: " + (report.lastPublishedAt ?? "never recorded"),
     "Queued rows: " + queued.length + (lateRows.length ? " (" + lateRows.length + " overdue)" : ""),
-    ...(describeRetiredRows(retiredRows.length) ? ["Retired rows: " + retiredRows.length + " (media missing, not waiting and will not publish)"] : []),
+    "Earliest queued row: " + (report.earliestQueuedScheduledAt ?? "none carries a scheduled time"),
+    "Deferred by the publisher: " + report.deferredQueuedRows + " of " + queued.length + " queued row(s) carry a deferral history",
+    ...(retiredRows.length ? ["Retired rows: " + retiredRows.length + " (status retired, kept for the record, not waiting and will not publish)"] : []),
+    ...(retired.length
+      ? ["Queued rows with no media: " + retired.length + " of " + queued.length + " queued row(s) point at no media (no video_url, or marked sourceMediaMissing): " + retired.slice(0, 10).map((row) => "`" + row.id + "`").join(", ") + ". These are not a publisher stall - the publisher cannot offer them until their media is restored or the rows are closed."]
+      : []),
     ...lateRows.map((row) => "  - " + row.scheduled_at + "  " + (row.title ?? row.id)),
     ...authFailures.map((failure) => "  - " + failure.platform + " rejected the credential: " + failure.error),
     ...(authFailures.length ? ["Reconnect: " + reconnectTargets(authFailures).join(" | ")] : []),
@@ -391,8 +473,15 @@ async function main() {
     "- Reason: " + reason,
     ...(forceStall ? ["", "This is a forced test of the alarm. Publishing is not known to be stalled; the next green guard run closes this issue by itself."] : []),
     "- Last publish: " + (report.lastPublishedAt ?? "never recorded"),
+    "- Kind: " + kindLine,
     "- Queued rows: " + queued.length,
-    ...(retiredRows.length ? ["- Retired rows: " + retiredRows.length + " (media missing, kept for the record, not waiting and will not publish)"] : []),
+    "- Earliest queued row: " + (report.earliestQueuedScheduledAt ?? "none carries a scheduled time"),
+    "- Deferred by the publisher: " + report.deferredQueuedRows + " of " + queued.length + " queued row(s) carry a deferral history",
+    "- Read an empty overdue list with care: a deferred row is pushed six hours forward each time it comes due, so it never becomes overdue. Check whether the earliest queued row moved before calling the queue healthy.",
+    ...(retiredRows.length ? ["- Retired rows: " + retiredRows.length + " (status retired, kept for the record, not waiting and will not publish)"] : []),
+    ...(retired.length
+      ? ["- Queued rows with no media: " + retired.length + " of " + queued.length + " queued row(s) point at no media (no video_url, or marked sourceMediaMissing): " + retired.slice(0, 10).map((row) => "`" + row.id + "`").join(", ") + ". This is not a publisher stall: the publisher cannot offer these rows until their media is restored or the rows are closed."]
+      : []),
     ...lateRows.map((row) => "- Overdue row `" + row.id + "` was due at " + row.scheduled_at + (row.title ? " (" + row.title + ")" : "")),
     ...authFailures.map((failure) => "- Row `" + failure.rowId + "`: " + failure.platform + " rejected the credential (" + failure.error + ")"),
     ...(authFailures.length ? ["", "Reconnect: " + reconnectTargets(authFailures).join(" | ")] : []),
