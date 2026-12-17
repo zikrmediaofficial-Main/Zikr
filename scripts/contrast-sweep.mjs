@@ -188,6 +188,21 @@ const STAMP = () => {
     if (el.closest('[aria-hidden="true"]')) return "aria-hidden";
     return null;
   };
+  // The element's own opacity times every ancestor's, up to the root. A computed colour does not
+  // carry opacity: a disabled button at 0.72 painting cream over a dark card declares cream and
+  // paints cream at 72%, and the ink-presence check then refuses an element that is simply faded.
+  // The product travels with the element so the declared ink can be faded the same way the page
+  // fades it.
+  const opacityProduct = (el) => {
+    let product = 1;
+    let node = el;
+    while (node) {
+      const value = parseFloat(getComputedStyle(node).opacity);
+      if (Number.isFinite(value)) product *= value;
+      node = node.parentElement;
+    }
+    return Math.max(0, Math.min(1, product));
+  };
   const hidden = [];
   let idx = 0;
   for (const el of main.querySelectorAll("p,span,h1,h2,h3,li,a,button")) {
@@ -209,6 +224,10 @@ const STAMP = () => {
       idx: idx++,
       text: text.slice(0, 44),
       color: toRgba(style.color),
+      // Opacity multiplies down the tree, and a computed colour does not carry it. The product of
+      // every ancestor's opacity (the element's own included) is what fades the ink, so it travels
+      // with the element and is folded into the declared ink before the presence check.
+      opacity: opacityProduct(el),
       // WCAG AA asks 4.5:1 of normal text and 3:1 of large text, which is 18pt (24px) or 14pt
       // (18.66px) when bold. Applying 4.5 to a page of large gold display type fails text that
       // is legible and conformant, so the threshold is computed from the element itself.
@@ -568,7 +587,7 @@ for (const target of SWEEP_TARGETS) {
   // resolved silently, because a gate that believes one instrument alone either blocks a
   // correct page or waves a broken one through.
   const record = (box, meta, slice) => {
-    const sample = measureElement(slice, box, meta.color);
+    const sample = measureElement(slice, box, meta.color, meta.opacity ?? 1);
     if (!sample) return false;
     // The ink and the surface have to describe the same element. When they do not, the box we
     // sampled is not the element's box - a stale rect against a fresh screenshot - and the
@@ -586,7 +605,11 @@ for (const target of SWEEP_TARGETS) {
         bg: sample.bg,
         inkDistance: sample.inkDistance,
         coverage: Number(sample.coverage.toFixed(2)),
-        why: sample.lowCoverage ? "the colour it measured covers a sliver of the box, not the surface" : "the box did not contain the ink it was measured with",
+        why: sample.lowCoverage
+          ? "the colour it measured covers a sliver of the box, not the surface"
+          : sample.degenerate
+            ? "the ink and its surface composite to the same colour, so there is nothing to measure"
+            : "the box did not contain the ink it was measured with",
       });
       return false;
     }
