@@ -79,6 +79,22 @@ const SHRINK_FAIL_RATIO = 0.5;
 const SHRINK_NOTICE_RATIO = 0.8;
 const shrinkNotices = [];
 
+// Two artifacts measured at different widths are not comparable. A page lays out differently at
+// 390 and at 1280: different elements are visible, different sections are above the fold, and the
+// element set the comparison pairs is not the same set. Comparing them would read a viewport change
+// as a regression - and once the deploy runs a second invocation at another width, that is exactly
+// what would happen on every deploy. The artifact now records the width it measured, so the gate can
+// say "these are two different measurements" instead of subtracting one from the other.
+const prodWidth = prod.viewport?.width ?? null;
+const previewWidth = preview.viewport?.width ?? null;
+const widthMismatch = prodWidth !== null && previewWidth !== null && prodWidth !== previewWidth;
+const widthNotices = [];
+if (widthMismatch) {
+  widthNotices.push(
+    `the reference was measured at ${prodWidth}px and this build at ${previewWidth}px; the page counts and the element comparison are skipped because they would compare two different layouts`,
+  );
+}
+
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const axeByPath = prod.axe ?? {};
 // The per-element ratios, read from whichever shape the reference arrives in. A stored baseline
@@ -112,7 +128,7 @@ for (const page of preview.pages) {
   const beforeAxe = axeByPath[page.path];
   // Measured less of this page than the reference did. Checked before the below-floor rules
   // because it answers a different question: not "is this text legible" but "is this the page".
-  if (beforeElements >= 5 && typeof page.elements === "number") {
+  if (!widthMismatch && beforeElements >= 5 && typeof page.elements === "number") {
     const ratio = page.elements / beforeElements;
     if (ratio < SHRINK_FAIL_RATIO) {
       regressions.push({
@@ -194,7 +210,7 @@ for (const page of preview.pages) {
     baselineGap.push(page.path);
     continue;
   }
-  if (page.elements < Math.round(beforeElements * 0.95)) {
+  if (!widthMismatch && page.elements < Math.round(beforeElements * 0.95)) {
     unmeasured.push(page.path);
     continue;
   }
@@ -203,11 +219,13 @@ for (const page of preview.pages) {
   // the preview rendered as much as it follows the change, and on 2026-12-13 two unrelated
   // branches reported the same deltas down to the element counts. Comparing keys asks the
   // question a colour change is answerable for: did this element get worse?
-  const elements = compareElements({
-    before: ratiosByPath[page.path],
-    after: page.elementRatios,
-    floor: preview.floor ?? 4.5,
-  });
+  const elements = widthMismatch
+    ? { mode: "different-viewport" }
+    : compareElements({
+        before: ratiosByPath[page.path],
+        after: page.elementRatios,
+        floor: preview.floor ?? 4.5,
+      });
   if (elements.mode === "elements") {
     // A key is the section heading plus the element's text, and a page can repeat that text.
     // The comparison then pairs occurrences in document order, which is positional rather than
@@ -362,6 +380,7 @@ if (process.env.SWEEP_REPORT_UNMEASURED && unmeasured.length) {
   }
 }
 
+for (const line of widthNotices) console.log(`  ${line}`);
 if (shrinkNotices.length) {
   for (const item of shrinkNotices) {
     console.log(
