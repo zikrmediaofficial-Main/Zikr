@@ -37,13 +37,23 @@ assert.equal(
   "published content and a clean deploy history means rebuild",
 );
 
+// This assertion used to read "skip". It was corrected on 2026-12-17: skipping a publish that
+// happened while a build was already running is the silent-failure shape. The build may have read
+// the database before the publish, the queue item is already claimed so the next tick reports
+// published=0 and calls the site current, and the publisher stays green while the page is stale.
+// A deploy is still never stacked - the alarm dispatches nothing - but the run now says so.
 const running = [{ id: 9, status: "in_progress", conclusion: null }, ...clean];
 assert.equal(
   decideDeploy({ published: 3, deploys: running }).action,
-  "skip",
-  "a deploy already running is never stacked",
+  "alarm-inflight",
+  "a publish during a running build is loud, not a silent skip",
 );
-assert.match(decideDeploy({ published: 3, deploys: running }).reason, /already in_progress/);
+assert.match(decideDeploy({ published: 3, deploys: running }).reason, /already building/);
+assert.equal(
+  decideDeploy({ published: 0, deploys: running }).action,
+  "skip",
+  "a quiet tick during a running deploy is still a skip",
+);
 
 const queued = [{ id: 8, status: "queued", conclusion: null }, ...clean];
 assert.equal(
@@ -146,3 +156,4 @@ assert.equal(
   "alarm",
   "a real failure under a cancelled run is still an alarm",
 );
+

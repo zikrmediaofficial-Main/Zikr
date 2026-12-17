@@ -114,10 +114,15 @@ const REDIRECT_CONTRACTS = [
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// A request with no ceiling is a hang, and a hang is worse than a failure. On 2026-12-17 this
-// check sat in its burst step for two hours and produced no verdict: the job's own 30-minute
-// timeout did not end it either. Every request below now carries its own ceiling, and a request
-// that runs out of time is recorded against its route instead of stopping the run.
+// A request with no ceiling is a hang, and a hang is worse than a failure. Every request below
+// carries its own ceiling, and a request that runs out of time is recorded against its route
+// instead of stopping the run.
+//
+// The record of how this arrived, corrected: on 2026-12-17 run 49992055519 was cancelled 77
+// seconds into its burst step, on a stale snapshot that made it look like a two-hour hang. It
+// had not hung - comparable runs take about seven minutes - and no run has ever reached this
+// job's own 30-minute timeout. The ceiling stands on its own merits; the hang it was added for
+// did not happen. See docs/defect-classes.md, "Reading a run, not a snapshot".
 const REQUEST_TIMEOUT_MS = 30_000;
 const fetchWithTimeout = async (url, init = {}) => {
   try {

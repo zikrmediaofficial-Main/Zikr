@@ -27,6 +27,7 @@ import { getFacebookPageCredentials } from "@/features/social/services/facebook-
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
+import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
 import { checkFilmRecitation } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
@@ -61,7 +62,7 @@ import { canAttemptSocialPlatform, getEnabledSocialPlatforms, getManualReconcili
 
 export type SocialPlatform = "facebook" | "facebook_reels" | "youtube" | "tiktok";
 export type SocialQueueStatus =
-  "queued" | "processing" | "published" | "partial" | "failed";
+  "queued" | "processing" | "published" | "partial" | "failed" | "retired";
 
 export interface SocialPublishQueueItem {
   id: string;
@@ -564,6 +565,60 @@ export async function getPendingSocialPublishItems(
   }
 }
 
+/**
+ * Retire the due rows that can never publish, so they stop being counted as work.
+ *
+ * On 2026-12-17 three rows whose media was gone sat at `status: queued` with a null video_url for nine hours.
+ * The publisher skipped them at the platform gate and the stall guard counted them as due work, so the guard,
+ * the channel watch and the owner all read three dead rows as a stopped pipeline. A row that cannot publish is
+ * not waiting; it is retired, with its record kept and the reason on it.
+ *
+ * The sweep runs before the candidate query in the same run that would otherwise skip these rows, and it only
+ * touches rows that are already due. It compares updated_at on the write so a row claimed by another worker
+ * in the same second is left alone, and a failure here never stops publishing: a row that stays queued is the
+ * behaviour we had before this existed.
+ */
+const RETIREMENT_SWEEP_LIMIT = 200;
+
+async function retireUndeliverableQueueRows(): Promise<number> {
+  const now = encodeURIComponent(new Date().toISOString());
+  const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
+  let retired = 0;
+  try {
+    const rows = await supabaseServerAdminRequest<
+      Array<{ id: string; content_type: string; video_url: string | null; metadata: Record<string, unknown> | null; updated_at: string }>
+    >(
+      `/rest/v1/social_publish_queue?status=eq.queued&or=(scheduled_at.is.null,scheduled_at.lte.${now})&created_at=gte.${createdSince}&select=id,content_type,video_url,metadata,updated_at&order=scheduled_at.asc&limit=${RETIREMENT_SWEEP_LIMIT}`,
+    );
+    for (const row of rows ?? []) {
+      const reason = queueRetirementReason(row);
+      if (!reason) continue;
+      const retiredAt = new Date().toISOString();
+      await supabaseServerAdminRequest(
+        `/rest/v1/social_publish_queue?id=eq.${encodeURIComponent(row.id)}&status=eq.queued&updated_at=eq.${encodeURIComponent(row.updated_at)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({
+            status: "retired",
+            // The owner reads this column in the panel, so it says what happened and that nothing is pending.
+            error_message:
+              reason === "missing_video_url"
+                ? "الصف لا يحمل ملف فيديو، فلا يمكن نشره. محفوظ للسجل وليس في قائمة الانتظار."
+                : "وسائط المصدر مفقودة، فلا يمكن نشر الصف. محفوظ للسجل وليس في قائمة الانتظار.",
+            metadata: retiredRowMetadata(row.metadata, reason, retiredAt),
+          }),
+        },
+      );
+      retired += 1;
+    }
+  } catch (error) {
+    console.error("[social-publishing] Retirement sweep failed; those rows stay queued:", error);
+  }
+  if (retired > 0) console.info(`[social-publishing] retired ${retired} undeliverable queued row(s)`);
+  return retired;
+}
+
 async function recoverStaleSocialPublishItems() {
   const staleBefore = new Date(Date.now() - 20 * 60_000).toISOString();
   const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
@@ -677,6 +732,7 @@ export async function claimPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
 ): Promise<SocialPublishQueueItem[]> {
+  await retireUndeliverableQueueRows();
   await recoverStaleSocialPublishItems();
   const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms);
   // Failed Facebook-auth items are intentionally not auto-retried. An expired

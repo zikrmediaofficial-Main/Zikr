@@ -24,6 +24,7 @@
 import { pathToFileURL } from "node:url";
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { isAuthBlocked, type SocialPlatform } from "../../src/features/social/services/platform-availability";
+import { describeRetiredRows } from "../../src/features/social/services/queue-retirement";
 
 type QueueRow = { id: string; title?: string | null; scheduled_at: string | null; video_url?: string | null; metadata?: Record<string, unknown> | null };
 type PublishedRow = { published_at: string | null };
@@ -336,6 +337,18 @@ async function main() {
   const recent = await supabaseServerAdminRequest<PublishedRow[]>(
     "/rest/v1/social_publish_queue?status=eq.published&select=published_at&order=published_at.desc&limit=1",
   );
+  // Rows that can never publish are retired rather than left queued, and they are counted here so
+  // "nothing has published in 27 hours" can never again be caused by rows that will never publish. The
+  // read is caught: a failure here must not hold the stall rule back.
+  let retiredRows: Array<{ id: string }> = [];
+  try {
+    retiredRows = await supabaseServerAdminRequest<Array<{ id: string }>>(
+      "/rest/v1/social_publish_queue?status=eq.retired&select=id&order=updated_at.desc&limit=50",
+    );
+  } catch (error) {
+    console.log("[publish-stall-guard] retired-row count skipped: the read did not complete ("
+      + (error instanceof Error ? error.message : String(error)) + ")");
+  }
   // A rejected credential shows up on the failed attempt, minutes after the attempt, instead of
   // after STALL_GRACE_MINUTES. The read is caught: a failure here is no reason to hold the stall
   // rule back, so the run continues with the stall evidence alone and says the auth read failed.
@@ -372,6 +385,7 @@ async function main() {
     silenceHours,
     authLookbackHours,
     queuedRows: queued.length,
+    retiredRows: retiredRows.length,
     lateRows: lateRows.map((row) => ({ id: row.id, title: row.title, scheduledAt: row.scheduled_at })),
     earliestQueuedScheduledAt: earliestQueuedScheduledAt(queued),
     deferredQueuedRows: countDeferredQueuedRows(queued),
@@ -416,8 +430,9 @@ async function main() {
 
   if (!reason) {
     const closed = await closeStallIssues(
-      "No stall at " + report.checkedAt + ": " + queued.length + " row(s) queued, none overdue, "
-      + report.deferredQueuedRows + " deferred, " + retired.length + " retired, no rejected credential in the last "
+      "No stall at " + report.checkedAt + ": " + queued.length + " row(s) queued, "
+      + (retiredRows.length ? retiredRows.length + " retired (status retired, kept for the record), " : "")
+      + report.deferredQueuedRows + " deferred, " + retired.length + " queued with no media, none overdue, no rejected credential in the last "
       + authLookbackHours + " hours, last publish " + (report.lastPublishedAt ?? "never recorded") + ". Closing.",
     );
     console.log("[publish-stall-guard] " + closed);
@@ -431,8 +446,9 @@ async function main() {
     "Queued rows: " + queued.length + (lateRows.length ? " (" + lateRows.length + " overdue)" : ""),
     "Earliest queued row: " + (report.earliestQueuedScheduledAt ?? "none carries a scheduled time"),
     "Deferred by the publisher: " + report.deferredQueuedRows + " of " + queued.length + " queued row(s) carry a deferral history",
+    ...(retiredRows.length ? ["Retired rows: " + retiredRows.length + " (status retired, kept for the record, not waiting and will not publish)"] : []),
     ...(retired.length
-      ? ["Retired rows: " + retired.length + " of " + queued.length + " queued row(s) point at no media (no video_url, or marked sourceMediaMissing): " + retired.slice(0, 10).map((row) => "`" + row.id + "`").join(", ") + ". These are not a publisher stall - the publisher cannot offer them until their media is restored or the rows are closed."]
+      ? ["Queued rows with no media: " + retired.length + " of " + queued.length + " queued row(s) point at no media (no video_url, or marked sourceMediaMissing): " + retired.slice(0, 10).map((row) => "`" + row.id + "`").join(", ") + ". These are not a publisher stall - the publisher cannot offer them until their media is restored or the rows are closed."]
       : []),
     ...lateRows.map((row) => "  - " + row.scheduled_at + "  " + (row.title ?? row.id)),
     ...authFailures.map((failure) => "  - " + failure.platform + " rejected the credential: " + failure.error),
@@ -462,8 +478,9 @@ async function main() {
     "- Earliest queued row: " + (report.earliestQueuedScheduledAt ?? "none carries a scheduled time"),
     "- Deferred by the publisher: " + report.deferredQueuedRows + " of " + queued.length + " queued row(s) carry a deferral history",
     "- Read an empty overdue list with care: a deferred row is pushed six hours forward each time it comes due, so it never becomes overdue. Check whether the earliest queued row moved before calling the queue healthy.",
+    ...(retiredRows.length ? ["- Retired rows: " + retiredRows.length + " (status retired, kept for the record, not waiting and will not publish)"] : []),
     ...(retired.length
-      ? ["- Retired rows: " + retired.length + " of " + queued.length + " queued row(s) point at no media (no video_url, or marked sourceMediaMissing): " + retired.slice(0, 10).map((row) => "`" + row.id + "`").join(", ") + ". This is not a publisher stall: the publisher cannot offer these rows until their media is restored or the rows are closed."]
+      ? ["- Queued rows with no media: " + retired.length + " of " + queued.length + " queued row(s) point at no media (no video_url, or marked sourceMediaMissing): " + retired.slice(0, 10).map((row) => "`" + row.id + "`").join(", ") + ". This is not a publisher stall: the publisher cannot offer these rows until their media is restored or the rows are closed."]
       : []),
     ...lateRows.map((row) => "- Overdue row `" + row.id + "` was due at " + row.scheduled_at + (row.title ? " (" + row.title + ")" : "")),
     ...authFailures.map((failure) => "- Row `" + failure.rowId + "`: " + failure.platform + " rejected the credential (" + failure.error + ")"),
