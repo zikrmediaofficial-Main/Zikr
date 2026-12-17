@@ -1,0 +1,25 @@
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const link = fs.readFileSync('/tmp/action-link3.txt','utf8').trim();
+const UA='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const b = await chromium.launch({ headless: true, args: ['--disable-blink-features=AutomationControlled'] });
+const ctx = await b.newContext({ viewport:{width:1280,height:900}, userAgent:UA, locale:'en-US' });
+const p = await ctx.newPage();
+await p.goto(link, { waitUntil:'domcontentloaded', timeout:60000 });
+await p.waitForTimeout(2500);
+const url = p.url();
+const hash = url.includes('#') ? url.split('#')[1] : '';
+const params = new URLSearchParams(hash);
+const at = params.get('access_token'), rt = params.get('refresh_token'), ei = params.get('expires_in');
+if (!at) { console.log('NO_TOKEN fragment=', hash.slice(0,80)); process.exit(0); }
+const payload = JSON.parse(Buffer.from(at.split('.')[1], 'base64url').toString());
+const session = { access_token: at, token_type: 'bearer', expires_in: Number(ei||3600), expires_at: Math.floor(Date.now()/1000)+Number(ei||3600), refresh_token: rt, user: payload };
+const val = 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url');
+await ctx.addCookies([{ name:'sb-zqtssvlvmkzeeyqghqfk-auth-token', value: val, domain:'zikrmediaofficial.dpdns.org', path:'/', httpOnly:false, secure:true, sameSite:'Lax' }]);
+const r = await p.goto('https://zikrmediaofficial.dpdns.org/admin', { waitUntil:'domcontentloaded', timeout:60000 });
+await p.waitForTimeout(4000);
+console.log('admin', r && r.status(), p.url().slice(0,80));
+console.log('body', (await p.evaluate(()=>document.body.innerText)).slice(0,180).replace(/\s+/g,' '));
+fs.writeFileSync('/tmp/session-cookie.txt', val);
+await p.screenshot({path:'/downloads/walk/probe.png'});
+await b.close();

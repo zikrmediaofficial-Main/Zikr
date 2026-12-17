@@ -1545,12 +1545,12 @@ jobs:
       - name: Mint the admin sweep's session
         if: ${{ !cancelled() }}
         env:
-          # HELD AS A NOTICE UNTIL AN ACCOUNT THAT CAN OPEN THE PANEL EXISTS. The commit that adds
-          # that account sets this to "true" and flips the same missing session from a notice to a
-          # failed deploy: from then on, an unmeasured panel fails the run instead of being reported.
-          # Until then a permanent red for a known, accepted reason would only teach people to
-          # ignore red, which is the disease this pipeline spent a day catching.
-          ADMIN_SWEEP_REQUIRED: "false"
+          # REQUIRED FROM HERE ON. An account that opens the panel now exists and is supplied as
+          # ADMIN_SWEEP_EMAIL / ADMIN_SWEEP_PASSWORD, so a deploy that cannot measure the admin
+          # surface fails instead of reporting a notice. That is the point: the notice was held only
+          # while no such account existed, and a permanent red for a known accepted reason teaches
+          # people to ignore red, which is the disease this pipeline spent a day catching.
+          ADMIN_SWEEP_REQUIRED: "true"
           ADMIN_SWEEP_EMAIL: ${{ secrets.ADMIN_SWEEP_EMAIL }}
           ADMIN_SWEEP_PASSWORD: ${{ secrets.ADMIN_SWEEP_PASSWORD }}
           SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
