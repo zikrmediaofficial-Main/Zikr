@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import {
-  filmableQuranCollections,
+  listQuranCollections,
   QURAN_COLLECTION_GROUPS,
   quranAyahLabel,
   recommendedPick,
@@ -39,16 +39,14 @@ export default function QuranVersePicker({
   disabled = false,
 }: Props) {
   const [group, setGroup] = useState<QuranCollectionGroupId>("situation");
-  const [openId, setOpenId] = useState<string>(() => {
-    const first = filmableQuranCollections().find((collection) => collection.group === "situation");
-    return first?.id ?? "";
-  });
+  const [openId, setOpenId] = useState<string>(() => listQuranCollections("situation")[0]?.id ?? "");
 
   const collections = useMemo(
     // Only verses whose surah has a bundled recitation can become a film, so the picker offers those and
-    // nothing else. The filter lives in filmableQuranCollections() so this list and the matcher's cannot
-    // drift apart again.
-    () => filmableQuranCollections().filter((collection) => collection.group === group),
+    // nothing else. The filter lives in listQuranCollections() so this list and the matcher's cannot drift
+    // apart again, and a shelf with nothing to offer never reaches the grid: it used to arrive empty, and
+    // rendering its recommended verse crashed the module.
+    () => listQuranCollections(group),
     [group]
   );
   const openCollection = collections.find((collection) => collection.id === openId) ?? null;
@@ -74,8 +72,7 @@ export default function QuranVersePicker({
               aria-selected={active}
               onClick={() => {
                 setGroup(item.id);
-                const first = filmableQuranCollections().find((collection) => collection.group === item.id);
-                setOpenId(first?.id ?? "");
+                setOpenId(listQuranCollections(item.id)[0]?.id ?? "");
               }}
               className="rounded-xl border px-3 py-2.5 text-right transition"
               style={{
@@ -140,7 +137,7 @@ export default function QuranVersePicker({
                   <span className="mt-0.5 block text-[11px] leading-5" style={{ color: "var(--s-ink-faint)" }}>
                     {collection.hint}
                   </span>
-                  {!open && (
+                  {!open && recommended && (
                     <span className="mt-1 block text-[11px]" style={{ color: "var(--s-ink-soft)" }}>
                       المقترح: {quranAyahLabel(recommended)}
                     </span>
