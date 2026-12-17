@@ -24,6 +24,7 @@ export type ShiftScene = {
   snapshot: () => { x: number; z: number; heading: number; speed: number; damage: number };
   setPassengerAt: (point: { x: number; z: number }) => boolean;
   setDestinationAt: (point: { x: number; z: number }) => boolean;
+  clearMarkers: () => void;
   routeBetweenPoints: (from: { x: number; z: number }, to: { x: number; z: number }) => { metres: number } | null;
 };
 
@@ -47,6 +48,7 @@ export class RamlShiftRunner {
   /** The last point each marker was put at, so a still marker costs no call. */
   private passengerAt: { x: number; z: number } | null = null;
   private destinationAt: { x: number; z: number } | null = null;
+  private cleared = true;
 
   constructor(options: {
     scene: ShiftScene;
@@ -131,6 +133,20 @@ export class RamlShiftRunner {
   private place() {
     const stage = this.shift.stage;
     const target = this.shift.target;
+
+    // Between fares the street carries no mark: a passenger who has been set
+    // down is not still standing at the kerb waving, and the drop-off ring has
+    // been reached. One call per fare, not one per frame.
+    if (stage === "settling" || stage === "over") {
+      if (!this.cleared) {
+        this.scene.clearMarkers();
+        this.passengerAt = null;
+        this.destinationAt = null;
+        this.cleared = true;
+      }
+      return;
+    }
+    this.cleared = false;
     if (!target) return;
 
     if (stage === "hailing" && !samePoint(this.passengerAt, target)) {
