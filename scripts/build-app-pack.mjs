@@ -433,7 +433,7 @@ bytes["mushaf-index"] = write("mushaf/index.json", { total: mushafPages.length, 
 // in this script read it, so the flag did nothing and a stale feed could ship quietly.
 // It is read here now: a feed older than the offline snapshot it was built from fails the
 // build, and the message names the command that fixes it.
-const FEED_PATH = "src/features/tiyar/feed.generated.json";
+const FEED_PATH = process.env.TIYAR_FEED_PATH || "src/features/tiyar/feed.generated.json";
 const requireFresh = process.argv.includes("--require-fresh");
 if (!existsSync(FEED_PATH)) {
   throw new Error(`tiyar feed missing: ${FEED_PATH}. Run node scripts/build-tiyar-feed.mjs.`);
