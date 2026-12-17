@@ -10,6 +10,11 @@
 
 export const RETIRED_PUBLIC_HOSTS = ["zikrmediaofficial.vercel.app"] as const;
 
+/** Every origin a text links to, lowercased, in order of appearance. */
+export function linkOriginsIn(text: string): string[] {
+  return (text.match(/https?:\/\/[^\s/]+/gu) ?? []).map((value) => value.toLowerCase());
+}
+
 /** The origin of a bare URL line, or null when the line is not only a URL. */
 function originOf(line: string): string | null {
   if (!BARE_URL_LINE.test(line)) return null;
