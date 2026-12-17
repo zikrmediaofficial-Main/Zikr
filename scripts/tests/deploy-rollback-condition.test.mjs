@@ -23,7 +23,7 @@ const rollbackStep = workflow.slice(rollback, workflow.indexOf("- name: No image
 const condition = rollbackStep.match(/^ {8}if: (.+)$/m)?.[1] ?? "";
 
 assert.match(condition, /^always\(\)/, "the rollback must run on always(), not failure(): guard and contrast carry if: !cancelled() and run after a failed deploy");
-assert.match(condition, /steps\.deploy\.outcome == 'success'/, "the rollback must require the deploy to have succeeded, or it can roll back a build that was never deployed");
+assert.match(condition, /steps\.deploy_admin\.outcome == 'success'/, "the rollback must require the deploy to have succeeded, or it can roll back a build that was never deployed");
 assert.match(condition, /steps\.admin_contrast\.outcome == 'failure'/, "an admin contrast failure must be able to trigger a rollback");
 assert.match(condition, /steps\.guard\.outcome == 'failure'/, "a failed post-deploy guard must still trigger a rollback");
 assert.match(condition, /steps\.contrast\.outcome == 'failure'/, "a failed public contrast sweep must still trigger a rollback");

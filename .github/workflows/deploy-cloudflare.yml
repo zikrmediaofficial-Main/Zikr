@@ -749,7 +749,10 @@ jobs:
           test -f .open-next/worker.js
           echo "restored the admin build for deploy" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # The id is what the rollback reads to know the deploy actually went out. The admin
+      # Worker deploys after the public one, so its success means both reached Cloudflare.
       - name: Deploy the admin worker
+        id: deploy_admin
         env:
           ZIKR_CI_SMOKE_TOKEN: ${{ secrets.ZIKR_CI_SMOKE_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -1653,7 +1656,7 @@ jobs:
         # neither check left a bad build serving while the condition read as false. Requiring the
         # deploy to have succeeded removes that, and stops the condition depending on steps it
         # never names: an unrelated failing step no longer decides whether a rollback happens.
-        if: always() && steps.deploy.outcome == 'success' && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure' || steps.admin_contrast.outcome == 'failure')
+        if: always() && steps.deploy_admin.outcome == 'success' && (steps.guard.outcome == 'failure' || steps.contrast.outcome == 'failure' || steps.admin_contrast.outcome == 'failure')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
