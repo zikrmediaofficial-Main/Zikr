@@ -811,8 +811,11 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
  * failed one click later with a message blaming the verse. The filter is here, at the source of the list,
  * so every consumer inherits it rather than each one remembering to ask.
  *
- * A collection whose every pick is filtered out stays in the list with no picks, so the page can say in its
- * own words that this situation has nothing available yet instead of showing an empty box that looks broken.
+ * A collection whose every pick is filtered out is dropped rather than returned empty. It used to stay, so
+ * that a page could say in its own words that this situation has nothing available yet - but a shelf with no
+ * pick has no recommended verse, and on 2026-12-18 the studio's picker labelled that nothing and took the
+ * whole video module down. The group is still empty rather than absent, so the picker's own sentence says
+ * why nothing is on the shelf.
  */
 export function filmableQuranCollections(): QuranCollection[] {
   return QURAN_COLLECTIONS.map((collection) => ({
@@ -827,19 +830,12 @@ export function filmableQuranCollections(): QuranCollection[] {
         bundledQuranAudioUrl(pick.surahId) !== null &&
         (QURAN_AYAH_TIMINGS.get(pick.surahId) ?? []).some((entry) => entry.ayahNumber === pick.ayahNumber),
     ),
-  }));
+  })).filter((collection) => !collectionHasNoFilmablePick(collection));
 }
 
-/**
- * The shelves a group can actually put in front of an operator: filmable, and holding at least one verse
- * to offer. An empty shelf is dropped here rather than at each call site, because a shelf with no pick has
- * no recommended verse, and a caller that renders one anyway reads a property of nothing: on 2026-12-18 the
- * studio's step 2 did exactly that and took the whole video module down with it.
- */
+/** The shelves one group can put in front of an operator. */
 export function listQuranCollections(group: QuranCollectionGroupId): QuranCollection[] {
-  return filmableQuranCollections().filter(
-    (collection) => collection.group === group && !collectionHasNoFilmablePick(collection),
-  );
+  return filmableQuranCollections().filter((collection) => collection.group === group);
 }
 
 /** True when every pick of this collection was filtered out for want of a recording. */
