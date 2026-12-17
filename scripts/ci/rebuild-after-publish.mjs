@@ -16,6 +16,16 @@
 
 import { appendFileSync, readFileSync } from "node:fs";
 
+/**
+ * How long a dispatched workflow may take to appear in the runs list.
+ *
+ * Ten reads two seconds apart is twenty seconds, which is far longer than GitHub needs to register
+ * a dispatch and short enough that a publisher run is not held up when the dispatch genuinely
+ * failed. The window exists so that "no new run appeared" is a finding rather than a race.
+ */
+const DISPATCH_VISIBILITY_ATTEMPTS = Number(process.env.DISPATCH_VISIBILITY_ATTEMPTS ?? 10);
+const DISPATCH_VISIBILITY_DELAY_MS = Number(process.env.DISPATCH_VISIBILITY_DELAY_MS ?? 2000);
+
 export const ACTIVE_STATUSES = ["queued", "in_progress", "requested", "waiting", "pending"];
 
 /**
@@ -225,15 +235,28 @@ export async function main() {
   // only: a POST that GitHub accepted while no run started (workflow disabled, permissions
   // changed) left the publisher green and the pages stale. Read the run list back and require a
   // new run to be there, so the failure is loud on the run that caused it.
+  //
+  // A dispatched run is not in the list the instant the dispatch returns: GitHub registers it a
+  // second or two later. Reading the list once, immediately, is a race, and on 2026-12-17 it lost
+  // one: the publisher dispatched at 18:01:10, deploy run 50120784684 appeared at 18:01:11, the
+  // single read at 18:01:12 said "no new run appeared", and a run that published one item and
+  // started a deploy was marked failed. So the list is read until the run appears or the window
+  // closes, and only then is "no new run" a finding.
   let url = "";
   let started = false;
   try {
-    const after = await github(
-      `/repos/${repo}/actions/workflows/${deployWorkflow}/runs?branch=${encodeURIComponent(branch)}&per_page=1`,
-    ).then(response => response.json());
-    const newest = after.workflow_runs?.[0];
-    started = Boolean(newest) && String(newest.id) !== String(newestBefore ?? "");
-    url = started ? (newest.html_url ?? "") : "";
+    for (let attempt = 0; attempt < DISPATCH_VISIBILITY_ATTEMPTS; attempt += 1) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, DISPATCH_VISIBILITY_DELAY_MS));
+      const after = await github(
+        `/repos/${repo}/actions/workflows/${deployWorkflow}/runs?branch=${encodeURIComponent(branch)}&per_page=1`,
+      ).then(response => response.json());
+      const newest = after.workflow_runs?.[0];
+      started = Boolean(newest) && String(newest.id) !== String(newestBefore ?? "");
+      if (started) {
+        url = newest.html_url ?? "";
+        break;
+      }
+    }
   } catch (error) {
     console.error(`::error::dispatched ${deployWorkflow} on ${branch} but could not read the run list back: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
