@@ -10,7 +10,7 @@
 // is the input to the second half of the fix.
 //
 // Usage:
-//   node scripts/ci/warm-public-routes.mjs --base https://example.com --routes-file routes.txt
+//   node scripts/ci/warm-public-routes.mjs --base https://zikrmediaofficial.dpdns.org --routes-file routes.txt
 //   node scripts/ci/warm-public-routes.mjs --base ... --from-app-dir      (build a list from the tree)
 //
 // Options: --concurrency (default 4), --attempts (default 3), --gap-ms (default 500),
