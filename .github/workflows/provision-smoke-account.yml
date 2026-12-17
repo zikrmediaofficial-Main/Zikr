@@ -1,0 +1,37 @@
+name: provision-smoke-account
+
+# Run by hand, never on a schedule, never from a deploy. Creating a user is a bigger act than
+# checking one, so it stays outside the pipeline that deploys the site.
+#
+# Why it exists: the post-deploy smoke and the admin contrast sweep both sign in as one account,
+# and nothing in this repository ever created it. On 2026-12-17 that account was confirmed by a
+# direct `update auth.users set email_confirmed_at = now()` from a laptop - a production change
+# that lives nowhere in the repository, which a fresh environment cannot reproduce and which
+# nobody reading the code would know happened. This is the documented replacement.
+#
+# What it will not do: change the password or the confirmation of an account that already exists,
+# touch any account whose email is not SMOKE_TEST_EMAIL, or grant admin. The last one is a
+# decision about who can open the panel; this step only reports that the account is not one.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  provision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Make the smoke account exist, be confirmed, and be an admin
+        env:
+          SMOKE_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SMOKE_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_KEY }}
+          SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
+          SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
+        run: node scripts/provision-smoke-account.mjs
