@@ -25,6 +25,7 @@ import {
   STUDIO_LIBRARY_DOORS,
 } from "@/features/admin/video-studio/config/studio-groups";
 import { requireAdminPermission } from "@/features/admin/services/admin";
+import { hasAdminPermission } from "@/features/admin/services/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,11 @@ export default async function AdminVideoStudioPage({
 }: {
   searchParams?: Promise<{ panel?: string; spaceError?: string }>;
 }) {
-  await requireAdminPermission("video.manage");
+  const admin = await requireAdminPermission("video.read");
+  // Viewing the studio is a read. Destroying generated media is not: the purge control is the one
+  // affordance on this page that deletes, so a reader does not get a button whose only outcome is
+  // a refusal.
+  const canManage = hasAdminPermission(admin.role, "video.manage");
   const params = (await searchParams) ?? {};
 
   const libraries = (
@@ -74,7 +79,7 @@ export default async function AdminVideoStudioPage({
           >
             مكتبة المحتوى الموثق
           </Link>
-          <PurgeGeneratedVideosControl />
+          {canManage ? <PurgeGeneratedVideosControl /> : null}
         </div>
         <AdminVideoStudioClient />
       </div>

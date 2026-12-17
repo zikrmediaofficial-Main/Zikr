@@ -48,7 +48,7 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 export default async function AdminVideoDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdminPermission("video.manage");
+  await requireAdminPermission("video.read");
   const { id } = await params;
   const result = await loadVideoDetail(id);
 

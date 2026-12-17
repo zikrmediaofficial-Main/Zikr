@@ -14,10 +14,10 @@
 - مركز الفيديو والإنتاج: `/admin/video` بصلاحية `video.manage`.
 - طلبات الفيديو والطابور: `/admin/video/requests` بصلاحية `video.manage`.
 - مراجعة الفيديوهات المتوقفة صارت مرشّحًا داخل `/admin/video/requests?filter=review` بدل باب ثانٍ: المسار القديم `/admin/video/review` يحوّل إليه، والحذف يتطلب `video.delete` وتحققًا خادميًا من عدم وجود مراجع.
-- استوديو الفيديو: `/admin/video/studio` بصلاحية `video.manage`. هو الباب الوحيد لإنشاء الفيديو، ويضم لوحات: الإنشاء، المصادر، النصوص، الأصوات، المرئيات، الأصول والحقوق. تُفتح اللوحة عبر `?panel=`، والمسارات القديمة للمصادر والنصوص والأصوات والمرئيات والأصول تحوّل إليها.
-- مكتبة المحتوى الموثق: `/admin/video/studio/curated` بصلاحية `video.manage`.
+- استوديو الفيديو: `/admin/video/studio` يُعرض بصلاحية `video.read`؛ التوليد والحفظ `video.manage`. هو الباب الوحيد لإنشاء الفيديو، ويضم لوحات: الإنشاء، المصادر، النصوص، الأصوات، المرئيات، الأصول والحقوق. تُفتح اللوحة عبر `?panel=`، والمسارات القديمة للمصادر والنصوص والأصوات والمرئيات والأصول تحوّل إليها.
+- مكتبة المحتوى الموثق: `/admin/video/studio/curated` تُعرض بصلاحية `video.read`؛ التعديل `video.manage`.
 - القوالب: `/admin/video/templates` بصلاحية `video.manage`.
-- ضبط الجودة: `/admin/video/qa` بصلاحية `video.manage`.
+- ضبط الجودة: `/admin/video/qa` تُعرض بصلاحية `video.read`؛ الإجراءات `video.manage`.
 - مركز التحكم بالنشر: `/admin/video/control-centre` بصلاحية `video.manage`. يعرض حال كل وقت نشر وسببها والمهلة المشتقة من حدودها، ويسمح بثلاثة تغييرات فقط: مفتاحا التشغيل والنشر التلقائي، واستبدال ملف فيديو، وتحرير وقت نشر. كل تغيير منها يتطلب سببًا مكتوبًا، وكلٌّ منها يُسجَّل في سجل التدقيق. استبدال الملف يسحب مراجعة الملف القديم ويحفظ الملفين والسبب، فلا يُنشر الصف حتى تُراجع النسخة الجديدة.
 
 حُذفت عائلات `/admin/video-factory/*` و`/admin/ai-video/*` والمسارات القديمة `/admin/videos` و`/admin/alerts` و`/admin/control` و`/admin/media` و`/admin/audio/site-audio` و`/admin/social/youtube-import`؛ لا تبقى لها صفحات تحويل أو روابط في manifest. مركز النشر الاجتماعي `/admin/social` ومصنع المنشورات المكتوبة `/admin/social/written-studio` مساران مستقلان ضمن مجموعة «النشر والتواصل الاجتماعي»، ومحميان بصلاحية `social.manage`. توليد المنشورات المكتوبة منفصل عن مصنع الفيديو ويستخدم طابور Facebook الخاص بالمحتوى المكتوب. مكتبة الوسائط والذاكرة `/admin/memory` هي المسار التشغيلي الوحيد بصلاحية `media.manage`.
@@ -64,16 +64,16 @@
 
 | المسار | الصفحة | الصلاحية المطلوبة |
 |---|---|---|
-| `/admin/video` | مركز الفيديو والإنتاج | `video.manage` |
-| `/admin/video/requests` | طلبات الفيديو والطابور | `video.manage` |
-| `/admin/video/studio` | استوديو الفيديو | `video.manage` |
-| `/admin/video/studio/curated` | المحتوى الموثق للفيديو | `video.manage` |
-| `/admin/video/clips` | مكتبة المقاطع الجاهزة | `video.manage`؛ التسجيل والاعتماد والتقاعد تتطلب تحقق إضافي |
-| `/admin/video/library` | مكتبة الفيديو: الحملات، الخلفيات المولدة، وحلقات البرامج | `video.manage`؛ النشر والاستخدام وتوليد الحلقة التالية تمر عبر مسارات الفيديو نفسها |
-| `/admin/video/templates` | استوديو القوالب | `video.manage` |
-| `/admin/video/qa` | ضبط الجودة | `video.manage` |
-| `/admin/video/control-centre` | مركز التحكم بالنشر | `video.manage` |
-| `/admin/video/performance` | أداء الهوك | `video.manage` |
+| `/admin/video` | مركز الفيديو والإنتاج | `video.read` للعرض؛ الإنشاء والتعديل `video.manage` |
+| `/admin/video/requests` | طلبات الفيديو والطابور | `video.read` للعرض؛ القرارات `video.manage` |
+| `/admin/video/studio` | استوديو الفيديو | `video.read` للعرض؛ التوليد والحفظ `video.manage` |
+| `/admin/video/studio/curated` | المحتوى الموثق للفيديو | `video.read` للعرض؛ التعديل `video.manage` |
+| `/admin/video/clips` | مكتبة المقاطع الجاهزة | `video.read` للعرض؛ التسجيل والاعتماد والتقاعد تتطلب `video.manage` مع تحقق إضافي |
+| `/admin/video/library` | مكتبة الفيديو: الحملات، الخلفيات المولدة، وحلقات البرامج | `video.read` للعرض؛ النشر والاستخدام وتوليد الحلقة التالية تمر عبر مسارات الفيديو نفسها |
+| `/admin/video/templates` | استوديو القوالب | `video.read` للعرض؛ التعديل `video.manage` |
+| `/admin/video/qa` | ضبط الجودة | `video.read` للعرض؛ الإجراءات `video.manage` |
+| `/admin/video/control-centre` | مركز التحكم بالنشر | `video.read` للعرض؛ المفاتيح `video.manage` مع تحقق إضافي |
+| `/admin/video/performance` | أداء الهوك | `video.read` |
 | `/admin/omnis/video-pipeline` | خط إنتاج الفيديو | `system.manage` |
 | `/admin/audio` | مركز الصوت | `audio.manage` |
 | `/admin/audio/quran` | تلاوات القرآن | `audio.manage` |

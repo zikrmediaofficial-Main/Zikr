@@ -18,7 +18,7 @@ export default async function AdminVideoRequestsPage({
 }: {
   searchParams?: Promise<{ filter?: string | string[] }>;
 }) {
-  const admin = await requireAdminPermission("video.manage");
+  const admin = await requireAdminPermission("video.read");
   const canManageKids = hasAdminPermission(admin.role, "kids.manage");
   const params = (await searchParams) ?? {};
   return (

@@ -295,11 +295,13 @@ for (const retiredPath of retiredAdminPages) {
 }
 
 const page = read("src/app/(ar)/admin/video/studio/page.tsx");
-if (!page.includes('requireAdminPermission("video.manage")')) failures.push("Video Studio admin page must require video.manage");
+// The studio renders on the area's read permission and its writes keep manage. The page gate is the
+// read one; the generation routes are asserted separately below, and they still require video.manage.
+if (!page.includes('requireAdminPermission("video.read")')) failures.push("Video Studio admin page must require video.read to render");
 
 const canonicalQueue = read("src/app/(ar)/admin/video/requests/page.tsx");
 if (!canonicalQueue.includes("AdminVideoRequestsClient")) failures.push("Video Factory queue must render the feature-owned queue client");
-if (!canonicalQueue.includes('requireAdminPermission("video.manage")')) failures.push("Video Factory queue must require video.manage");
+if (!canonicalQueue.includes('requireAdminPermission("video.read")')) failures.push("Video Factory queue must require video.read to render; its decisions keep video.manage");
 const socialClient = read("src/app/(ar)/admin/social/social-client.tsx");
 if (socialClient.includes('href="/admin/video-requests"') || socialClient.includes('href="/admin/videos"')) {
   failures.push("Video review links must target the canonical /admin/video/requests page, not a missing route");
@@ -320,7 +322,9 @@ for (const adminPage of [
   "src/app/(ar)/admin/audio/quran/page.tsx",
 ]) {
   const source = read(adminPage);
-  if (!source.includes('requireAdminPermission("video.manage")') && !source.includes('requireAdminPermission("audio.manage")')) {
+  const rendersOnRead = source.includes('requireAdminPermission("video.read")');
+  const rendersOnAudio = source.includes('requireAdminPermission("audio.manage")');
+  if (!rendersOnRead && !rendersOnAudio) {
     failures.push(`${adminPage} must be protected by its canonical admin permission`);
   }
 }

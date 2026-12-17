@@ -85,7 +85,7 @@ function CaptureNote({ capture }: { capture: { outcome: string; provider: string
 }
 
 export default async function VideoLibraryPage() {
-  await requireAdminPermission("video.manage");
+  await requireAdminPermission("video.read");
   const library = await loadVideoLibrary();
 
   const campaignCount = library.campaigns.state === "ok" ? library.campaigns.value.length : 0;

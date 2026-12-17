@@ -59,7 +59,7 @@ export const ADMIN_MODULES: readonly AdminModuleDefinition[] = [
     basePath: "/admin/video",
     routes: routesFor("production"),
     permission: "video.manage",
-    permissions: ["video.manage", "audio.manage", "media.manage", "system.manage"],
+    permissions: ["video.read", "video.manage", "audio.manage", "media.manage", "system.manage"],
     sourceTables: ["video_generation_requests", "videos", "video_templates", "video_template_versions", "media_assets", "quran_audio", "site_audio_assets", "tawasheeh"],
     ownerRole: "super_admin",
     status: "active",

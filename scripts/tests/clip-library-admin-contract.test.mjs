@@ -29,7 +29,9 @@ assert.ok(route.includes("statusFilter = '&status=in.(pending,approved)'"), "ret
 assert.ok(route.includes("recordAdminAuditEvent"), "mutations must be audited");
 assert.ok(route.includes("audioMuted !== true"), "the source clip must be explicitly confirmed muted");
 assert.ok(!route.includes("formData()") && !route.includes("readBoundedRequestBytes"), "this route must store metadata only, not accept binary uploads");
-assert.ok(page.includes("requireAdminPermission('video.manage')"), "page must enforce video.manage");
+// The page renders on the area's read permission; every clip write still asks for video.manage with a
+// step-up factor, asserted on the route above. A reader may look at the library and cannot change it.
+assert.ok(page.includes("requireAdminPermission('video.read')"), "page must render on video.read");
 assert.ok(client.includes("/api/admin/video-clips"), "admin UI must use the guarded metadata API");
 assert.ok(client.includes("updateClip(clip.id, \"approve\")") && client.includes("updateClip(clip.id, \"retire\")"), "admin UI must expose review and retirement actions");
 assert.ok(navigation.includes('href: "/admin/video/clips"'), "clip library must be registered in admin navigation");

@@ -4,6 +4,6 @@ import { AdminVideoClipsClient } from '@/features/admin/video-studio/components/
 export const dynamic = 'force-dynamic';
 
 export default async function AdminVideoClipsPage() {
-  await requireAdminPermission('video.manage');
+  await requireAdminPermission('video.read');
   return <AdminVideoClipsClient />;
 }
