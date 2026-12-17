@@ -810,7 +810,20 @@ if (JSON_OUT) {
   // The artifact carries the same three-state answer the console does, so a later reader does
   // not have to infer "could not measure" from a count.
   const kindForArtifact = sweepOutcome({ verdict, failures, emptyPages });
-  writeFileSync(JSON_OUT, JSON.stringify({ floor: FLOOR, pages: perPage, unmeasured, notHtml: nonHtmlPages, verdict: { ...verdict, kind: kindForArtifact } }, null, 2));
+  // The viewport goes in the artifact. A sweep that says "clean" without recording the width it
+  // measured is the same defect as a deploy that reports success without deploying: the number
+  // survives being read by someone else, and it does not say what it is a number about. Two
+  // invocations (the deploy runs one at a time today) are then distinguishable in the artifact
+  // instead of only in the log nobody keeps.
+  writeFileSync(JSON_OUT, JSON.stringify({
+    floor: FLOOR,
+    viewport: { width: WIDTH, sliceHeight: SLICE },
+    base: BASE,
+    pages: perPage,
+    unmeasured,
+    notHtml: nonHtmlPages,
+    verdict: { ...verdict, kind: kindForArtifact },
+  }, null, 2));
   if (verdict.reasons.length > 0) {
     for (const reason of verdict.reasons) console.error(`[contrast] ${reason}`);
   }
