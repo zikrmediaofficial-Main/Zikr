@@ -11,10 +11,12 @@ import { getRequestLocale } from '@/lib/i18n/server';
 import { pageMetadata } from '@/lib/site';
 
 // resource-gate: cost requests=0 bytes=48000
+// resource-gate: cache static the episode list is bundled, so the page is pre-populated at build
 // The page is a fixed list from src/features/videos/data/layl-program.ts and a set of bundled
-// images: a view spends no database request. Revalidated hourly like the other index pages so a
-// new episode appears without a deploy.
-export const revalidate = 3600;
+// images: a view spends no database request and nothing here changes between deploys. A
+// time-based revalidate would make the route ISR and turn every view into a Worker invocation,
+// which is the CPU this site cannot afford; the deploy carries a new episode instead.
+export const revalidate = false;
 
 export const metadata: Metadata = pageMetadata({
   title: 'دقيقتين مع ليل',
