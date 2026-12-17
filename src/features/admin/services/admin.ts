@@ -50,7 +50,7 @@ export async function getAdminAccess(timing?: RouteTiming): Promise<AdminAccess>
     .from('profiles')
     .select('id, display_name, role')
     .eq('id', user.id)
-    .single();
+    .single());
 
   if (profileError) {
     // A signed-in account we cannot read is not a visitor; it is an unknown.
@@ -66,7 +66,7 @@ export async function getAdminAccess(timing?: RouteTiming): Promise<AdminAccess>
     .from('admin_role_assignments')
     .select('role')
     .eq('user_id', user.id)
-    .maybeSingle();
+    .maybeSingle());
 
   if (assignmentError) {
     console.error('[admin] delegated role lookup failed; access cannot be resolved:', assignmentError);
