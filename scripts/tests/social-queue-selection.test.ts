@@ -414,9 +414,10 @@ assert.match(socialPublisher, /mergeUniqueSocialPublishCandidates/, "general and
 assert.match(socialPublisher, /Failed to fetch social publish queue candidates; refusing to report an empty successful batch/, "queue read failures must fail the job instead of appearing as an empty successful run");
 assert.equal(
   (socialPublisher.match(/resolveSocialPublishCutoff\(process\.env\.SOCIAL_PUBLISH_AFTER\)/g) ?? []).length,
-  4,
-  // Four queue reads now: the general candidates, stale recovery, the approval-hold pass, and the retirement
-  // sweep, which must honour the same cutoff so a row from before go-live is never retired by this job.
+  5,
+  // Five queue reads now: the general candidates, stale recovery, the approval-hold pass, the retirement
+  // sweep and the finalization sweep, which must honour the same cutoff so a row from before go-live is never
+  // retired or closed by this job.
   "general queue reads, stale recovery, the approval-hold pass and the retirement sweep must use the shared validated publish cutoff",
 );
 assert.ok(

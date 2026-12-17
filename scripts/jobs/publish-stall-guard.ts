@@ -109,9 +109,19 @@ export function evaluateStall(input: StallInput) {
     (row) => Boolean(row.scheduled_at) && Date.parse(row.scheduled_at as string) < input.now - input.graceMinutes * 60_000,
   );
   const silenceMs = input.lastPublishedAt ? input.now - input.lastPublishedAt : Number.POSITIVE_INFINITY;
-  const silentQueue = input.queued.length > 0 && silenceMs > input.silenceHours * 3_600_000;
+  // The silence rule asks whether anything is waiting to go out now. A row scheduled for tomorrow is not
+  // waiting - the scheduler works ahead, and on 2026-12-17 five rows were created for 18-19 December in one
+  // run - so only rows due inside the grace window count. A row an hour out is still waiting; a row two days
+  // out is the scheduler's business, and counting it made a quiet channel look busy for the wrong reason.
+  const waitingRows = input.queued.filter((row) => {
+    const at = row.scheduled_at ? Date.parse(row.scheduled_at) : Number.NaN;
+    // No readable time is nothing holding it back, so it counts.
+    if (!Number.isFinite(at)) return true;
+    return at <= input.now + input.graceMinutes * 60_000;
+  });
+  const silentQueue = waitingRows.length > 0 && silenceMs > input.silenceHours * 3_600_000;
   const kind: StallKind = lateRows.length > 0 ? "publisher_stuck" : silentQueue ? "nothing_due" : "healthy";
-  return { lateRows, silenceMs, stalled: lateRows.length > 0 || silentQueue, kind };
+  return { lateRows, waitingRows, silenceMs, stalled: lateRows.length > 0 || silentQueue, kind };
 }
 
 export type AuthFailure = { rowId: string; platform: string; error: string };
