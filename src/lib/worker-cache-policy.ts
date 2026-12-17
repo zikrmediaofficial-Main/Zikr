@@ -6,11 +6,33 @@
 // wrong reader, and no amount of reading the source proves which paths it admits.
 
 /**
+ * The kids content families, and only those.
+ *
+ * /kids/<slug> is one route with a wildcard, so a root with a depth admits every sibling of
+ * it as well: parent-dashboard, progress and achievements live at the same depth and render a
+ * child's own state. A shared cache holding one of those is a worse bug than the 1102 it
+ * would fix, so the kids roots carry a slug allowlist instead of a depth alone. These six
+ * prefixes are the content pages: they build from the story, activity and game content and
+ * are identical for every reader.
+ */
+export const KIDS_CONTENT_SLUG_PREFIXES: readonly string[] = [
+  "story-",
+  "game-",
+  "quiz-",
+  "activity-",
+  "zikr-kids-",
+  "memorize-",
+];
+
+/**
  * Prefix roots whose sub-paths are public, reader-independent pages. `maxDepth` is how many
  * path segments may follow the root: /videos/<slug> is one, /hadith/<book>/<number> is two.
  * Anything deeper is not a route this app serves and has no business in a cache.
+ *
+ * `slugPrefixes` narrows a root further: the first segment has to start with one of them. It
+ * exists for the kids tree, where the content pages and the per-child pages are siblings.
  */
-export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: number }> = [
+export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: number; slugPrefixes?: readonly string[] }> = [
   { root: "/hadith/", maxDepth: 2 },
   { root: "/en/hadith/", maxDepth: 2 },
   { root: "/dua/", maxDepth: 1 },
@@ -25,6 +47,12 @@ export const CACHEABLE_DETAIL_ROOTS: ReadonlyArray<{ root: string; maxDepth: num
   { root: "/en/library/", maxDepth: 2 },
   { root: "/duas/", maxDepth: 1 },
   { root: "/en/duas/", maxDepth: 1 },
+  // The kids content pages. Every one of them rendered on the Worker for each visit, at
+  // 10.4 to 28.0 ms of CPU against a 10 ms allowance, which is what served readers a
+  // Cloudflare 1102 page instead of a story. They are identical for every reader and change
+  // only when the content publishes, so they are exactly what this cache is for.
+  { root: "/kids/", maxDepth: 1, slugPrefixes: KIDS_CONTENT_SLUG_PREFIXES },
+  { root: "/en/kids/", maxDepth: 1, slugPrefixes: KIDS_CONTENT_SLUG_PREFIXES },
 ];
 
 /**
@@ -55,10 +83,15 @@ export function normalisePath(pathname: string): string {
 export function cacheablePublicPath(pathname: string): boolean {
   const path = normalisePath(pathname);
   if (CACHEABLE_HUBS.includes(path)) return true;
-  for (const { root, maxDepth } of CACHEABLE_DETAIL_ROOTS) {
+  for (const { root, maxDepth, slugPrefixes } of CACHEABLE_DETAIL_ROOTS) {
     if (!pathname.startsWith(root)) continue;
     const rest = pathname.slice(root.length).split("/").filter(Boolean);
-    if (rest.length >= 1 && rest.length <= maxDepth) return true;
+    if (rest.length < 1 || rest.length > maxDepth) continue;
+    if (!slugPrefixes) return true;
+    // The first segment decides: a prefix match admits the content pages, and a sibling at
+    // the same depth that is not one of them stays out of the cache.
+    const first = rest[0] ?? "";
+    if (slugPrefixes.some((prefix) => first.startsWith(prefix))) return true;
   }
   return false;
 }
