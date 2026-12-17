@@ -14,7 +14,7 @@ import {
   bundledQuranSurahIdFromAudioUrl,
   PROMO_ONLY_QURAN_AUDIO,
 } from "../../src/features/videos/services/bundled-quran-audio";
-import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration } from "../../src/features/videos/services/render-duration";
+import { QURAN_MAX_VIDEO_SECONDS, resolveRenderDuration } from "../../src/features/videos/services/render-duration";
 
 // Every bundled surah must be a file that is actually in the checkout: the worker reads it
 // from disk, and a missing file would fail a render after the request was already queued.
@@ -30,8 +30,8 @@ for (const surah of BUNDLED_QURAN_AUDIO) {
 // of that surah rather than shorten it.
 for (const surah of BUNDLED_QURAN_AUDIO) {
   assert.doesNotThrow(
-    () => resolveRenderDuration(surah.durationSeconds, 18, MAX_AUTO_VIDEO_SECONDS),
-    `surah ${surah.surahId} is longer than the automated video ceiling`,
+    () => resolveRenderDuration(surah.durationSeconds, 18, QURAN_MAX_VIDEO_SECONDS),
+    `surah ${surah.surahId} is longer than the quran video ceiling`,
   );
 }
 for (const surahId of BUNDLED_QURAN_EXCLUDED_SURAHS) {
@@ -49,7 +49,10 @@ for (const surahId of BUNDLED_QURAN_SURAH_IDS) {
   assert.match(url, /^bundled-quran:\/\/surah\/\d{3}$/);
 }
 assert.equal(bundledQuranAudioUrl(2), null, "an unbundled surah must have no audio url");
-assert.equal(bundledQuranAudioUrl(104), null, "the excluded surah must have no audio url");
+// 104 is filmable since the quran ceiling went to 90 seconds; the exclusion list is empty and the
+// ceiling check above is what guards it now.
+assert.equal(bundledQuranAudioUrl(104), "bundled-quran://surah/104", "104 fits the 90-second ceiling and is filmable");
+assert.equal(bundledQuranAudioUrl(96), null, "a chapter nobody bundled must have no audio url");
 assert.equal(bundledQuranSurahIdFromAudioUrl("https://verses.quran.com/Alafasy/mp3/002017.mp3"), null);
 assert.equal(bundledQuranSurahIdFromAudioUrl(null), null);
 assert.equal(bundledQuranDurationSeconds(112), 25.4433);

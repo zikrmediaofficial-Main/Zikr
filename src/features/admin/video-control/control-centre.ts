@@ -449,7 +449,7 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
   // ---- lead, with the next slot it serves ------------------------------------------------------
   // The list is already in the order things happen, so the nearest enabled slot is the first one.
   const nextSlot = slots.state === "ok" ? slots.value.find((slot) => slot.enabled) : undefined;
-  const leadSection: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string> }> = {
+  const leadSection: Section<PublishLead & { nextSlotAr: string; measuredAr: string; equationsAr: Record<string, string>; skipReasonAr: string }> = {
     state: "ok",
     value: {
       ...lead,
@@ -470,6 +470,14 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
       nextSlotAr: nextSlot
         ? `أقرب وقت: ${nextSlot.dayLabelAr} ${nextSlot.timeLabel} — يبدأ التوليد ${nextSlot.generationStartLabel}`
         : "لا يوجد وقت نشر مفعّل، فلا موعد يشتق منه",
+      skipReasonAr: (() => {
+        if (slots.state !== "ok") return "";
+        const latest = slots.value
+          .map((slot) => slot.skip)
+          .filter((skip): skip is NonNullable<typeof skip> => Boolean(skip))
+          .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+        return latest ? `آخر تخطٍّ (${latest.branch}): ${latest.reasonAr}` : "";
+      })(),
     },
   };
 
@@ -486,6 +494,17 @@ export async function loadControlCentre(now = new Date()): Promise<ControlCentre
   const skipCount = slots.state === "ok" ? slots.value.filter((slot) => slot.skip).length : 0;
   if (slots.state === "ok") {
     counts.push({ labelAr: "أوقات لها تخطٍّ مسجّل", value: skipCount, sourceAr: "video_branch_skips (ضمن أوقات النشر)" });
+    // A branch that stops and writes a reason nobody reads is a branch that stops. The quran slots run
+    // out first - a fixed set of bundled chapters, one film each - so their skips get a number of their
+    // own next to «فشل», and the reason is put on the lead line rather than left in the table.
+    const quranSkips = slots.value.filter((slot) => slot.skip?.branch === "quran").length;
+    if (quranSkips > 0) {
+      counts.push({
+        labelAr: "أوقات قرآن متوقفة (لا تلاوة متاحة)",
+        value: quranSkips,
+        sourceAr: "video_branch_skips · branch=quran",
+      });
+    }
   }
 
   return {

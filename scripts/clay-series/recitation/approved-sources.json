@@ -21,7 +21,7 @@
       "coverage_detail": "113 of 114 surahs as chapter-level MP3 around 140 kbps, with WAV masters for chapters 3, 9, 71 and 72.",
       "bundled_copy": {
         "note": "The 13 files already shipped in the app are this same CC0 set: chapters 1 and 103-114.",
-        "paths": ["public/audio/quran/001.mp3", "public/audio/quran/103.mp3", "public/audio/quran/104.mp3", "public/audio/quran/105.mp3", "public/audio/quran/106.mp3", "public/audio/quran/107.mp3", "public/audio/quran/108.mp3", "public/audio/quran/109.mp3", "public/audio/quran/110.mp3", "public/audio/quran/111.mp3", "public/audio/quran/112.mp3", "public/audio/quran/113.mp3", "public/audio/quran/114.mp3"],
+        "paths": ["public/audio/quran/001.mp3", "public/audio/quran/093.mp3", "public/audio/quran/094.mp3", "public/audio/quran/095.mp3", "public/audio/quran/099.mp3", "public/audio/quran/100.mp3", "public/audio/quran/101.mp3", "public/audio/quran/102.mp3", "public/audio/quran/103.mp3", "public/audio/quran/104.mp3", "public/audio/quran/105.mp3", "public/audio/quran/106.mp3", "public/audio/quran/107.mp3", "public/audio/quran/108.mp3", "public/audio/quran/109.mp3", "public/audio/quran/110.mp3", "public/audio/quran/111.mp3", "public/audio/quran/112.mp3", "public/audio/quran/113.mp3", "public/audio/quran/114.mp3"],
         "recorded_in": "docs/audio/BUNDLED_AUDIO_2026-12-10.md and src/lib/audio/bundled-library.ts"
       },
       "credit": "None required by the licence; the channel credits him anyway.",

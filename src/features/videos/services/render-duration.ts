@@ -13,6 +13,18 @@ export const MAX_AUTO_VIDEO_SECONDS = 60;
  * runs to three minutes as a Short, so 90 seconds is not a format problem. Quran and adhkar keep 60.
  */
 export const STORY_AUTO_VIDEO_SECONDS = 90;
+ * The quran films are allowed 90 seconds, and the number is not taste.
+ *
+ * The same film is published to YouTube Shorts and to Facebook Reels, and Reels stop at 90
+ * seconds. A longer quran film would be a Short on one surface and not a Reel on the other,
+ * which means either a broken Reel or two edits of every film. 90 keeps one film working
+ * everywhere the two-slot cadence publishes it.
+ *
+ * It exists because the recitation is chapter-level: the bundled CC0 set has 21 chapters at
+ * or under 90 seconds, and only 12 of them fit the 60-second ceiling. This is what turns the
+ * quran runway from two and a half days into a week.
+ */
+export const QURAN_MAX_VIDEO_SECONDS = 90;
 
 export function resolveRenderDuration(
   audioDuration: number,
@@ -22,6 +34,7 @@ export function resolveRenderDuration(
   // Only the dedicated, server-authorized programmes may opt into long-form durations.
   const maxAllowed = maxDurationSeconds === 135 ? 135
     : maxDurationSeconds === 120 ? 120
+    : maxDurationSeconds === QURAN_MAX_VIDEO_SECONDS ? QURAN_MAX_VIDEO_SECONDS
     : MAX_AUTO_VIDEO_SECONDS;
   const target = Number.isFinite(targetVideoSeconds)
     ? Math.min(45, Math.max(10, targetVideoSeconds))

@@ -54,6 +54,19 @@ export const BUNDLED_QURAN_AUDIO: readonly BundledQuranSurah[] = [
   { surahId: 112, file: "audio/quran/112.mp3", durationSeconds: 25.4433, ayahCount: 4 },
   { surahId: 113, file: "audio/quran/113.mp3", durationSeconds: 38.7396, ayahCount: 5 },
   { surahId: 114, file: "audio/quran/114.mp3", durationSeconds: 43.8073, ayahCount: 6 },
+  // Added with the 90-second quran ceiling: same CC0 set, same reciter, measured from the Commons
+  // file itself and recorded in approved-sources.json under bundled_copy. Chapter 97 is not here
+  // although its Murattal file is 52.6 seconds: 97 sits in PROMO_ONLY_QURAN_AUDIO in the Mujawwad
+  // style, and the contract that keeps promo chapters out of the filmable list is a surah-level
+  // rule. Filming 97 needs that rule to become a file-level one, which is a separate change.
+  { surahId: 93, file: "audio/quran/093.mp3", durationSeconds: 82.416, ayahCount: 11 },
+  { surahId: 94, file: "audio/quran/094.mp3", durationSeconds: 50.86, ayahCount: 8 },
+  { surahId: 95, file: "audio/quran/095.mp3", durationSeconds: 75.703, ayahCount: 8 },
+  { surahId: 99, file: "audio/quran/099.mp3", durationSeconds: 71.758, ayahCount: 8 },
+  { surahId: 100, file: "audio/quran/100.mp3", durationSeconds: 78.994, ayahCount: 11 },
+  { surahId: 101, file: "audio/quran/101.mp3", durationSeconds: 73.874, ayahCount: 11 },
+  { surahId: 102, file: "audio/quran/102.mp3", durationSeconds: 58.828, ayahCount: 8 },
+  { surahId: 104, file: "audio/quran/104.mp3", durationSeconds: 61.936, ayahCount: 9 },
 ] as const;
 
 /**
@@ -61,7 +74,7 @@ export const BUNDLED_QURAN_AUDIO: readonly BundledQuranSurah[] = [
  * refuses anything over MAX_AUTO_VIDEO_SECONDS (60) plus the 0.8 second tail. Adding it back
  * needs a shorter recording or a higher ceiling, not a code change here.
  */
-export const BUNDLED_QURAN_EXCLUDED_SURAHS: readonly number[] = [104] as const;
+export const BUNDLED_QURAN_EXCLUDED_SURAHS: readonly number[] = [] as const;
 
 /** The surah ids the quran category may film today, in mushaf order. */
 export const BUNDLED_QURAN_SURAH_IDS: readonly number[] = BUNDLED_QURAN_AUDIO.map((surah) => surah.surahId);

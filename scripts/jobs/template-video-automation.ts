@@ -145,7 +145,7 @@ import { formatTechnicalQaRejection } from "../../src/features/videos/services/v
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
 import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
-import { MAX_AUTO_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
+import { MAX_AUTO_VIDEO_SECONDS, QURAN_MAX_VIDEO_SECONDS, STORY_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
 import { countLaylNarrationWords, LAYL_EPISODES, LAYL_MAX_NARRATION_WORDS, LAYL_PROGRAM_ID, LAYL_PROGRAM_TITLE, LAYL_VOICE_PROFILE, LAYL_VISUAL_THEME } from "../../src/features/videos/data/layl-program";
@@ -3514,17 +3514,20 @@ async function renderVideo(request: GeneratedRequest, signal?: AbortSignal) {
     isHadyProgram ||
     isProphetStoryRequest ||
     request.content?.workflow === "promo-campaign";
-  // The 60-second cap belongs to the short formats. A story is a different shape: al-Qasas alone
-  // carries the arc from the river to the sea, and cutting it to fit a cap designed for a verse card
-  // drops the verse people remember. Vertical video runs to three minutes as a Short, so a 90-second
-  // story is not a format problem. Quran and adhkar keep 60.
+  // The 60-second cap belongs to the short formats. Two categories are different shapes:
+  // a story is a whole arc (al-Qasas alone runs from the river to the sea, and cutting it to a
+  // verse card's cap drops the verse people remember), and a quran film is a whole chapter whose
+  // recitation does not fit 60 seconds - it gets the 90 the Reels surface allows, which is what
+  // turns the quran runway from two and a half days into a week. See QURAN_MAX_VIDEO_SECONDS.
   const maxDurationSeconds = isHadyProgram
     ? 135
     : isLaylProgram
       ? 120
       : request.category === "story"
         ? STORY_AUTO_VIDEO_SECONDS
-        : MAX_AUTO_VIDEO_SECONDS;
+        : request.category === "quran"
+          ? QURAN_MAX_VIDEO_SECONDS
+          : MAX_AUTO_VIDEO_SECONDS;
   // Before the gate, not after it: a source corrected since the request was written would
   // otherwise fail the narration comparison forever, and a retry replays the stored text.
   refreshRequestTextFromCuratedSource(request);
