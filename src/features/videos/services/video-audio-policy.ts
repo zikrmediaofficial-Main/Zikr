@@ -187,6 +187,12 @@ export function buildVerifiedVideoCaptionTrack(input: {
   approvedText: string;
   audioDurationSeconds: number;
   composition: Pick<VideoCompositionProfile, "lineChars" | "linesPerPage">;
+  /**
+   * Pages the caller has already planned, when the content needs breaks the word count cannot make - a quran
+   * film breaks between ayahs so no verse is cut in two. They are verified exactly like planned pages: they
+   * must join back to the approved text, token for token, or this refuses.
+   */
+  pages?: readonly string[];
 }): VideoCaptionTrack {
   const approvedText = input.approvedText;
   if (typeof approvedText !== "string" || !approvedText.trim()) {
@@ -197,11 +203,13 @@ export function buildVerifiedVideoCaptionTrack(input: {
   }
 
   const sourceTokens = approvedText.trim().split(/\s+/);
-  const pages = paginateCaptionText(
-    approvedText,
-    input.composition.lineChars,
-    input.composition.linesPerPage,
-  );
+  const pages = input.pages && input.pages.length
+    ? [...input.pages]
+    : paginateCaptionText(
+        approvedText,
+        input.composition.lineChars,
+        input.composition.linesPerPage,
+      );
   const reconstructedTokens = pages
     .join(" ")
     .replace(/\\N/g, " ")
