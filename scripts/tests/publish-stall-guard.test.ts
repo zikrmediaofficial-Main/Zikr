@@ -47,9 +47,15 @@ assert.equal(
   evaluateStall({ ...base, queued: [{ id: "k1", scheduled_at: "2026-12-10T18:00:00Z" }] }).kind,
   "publisher_stuck",
 );
+// A row due inside the grace window is waiting; a row three hours out is the scheduler's business,
+// so the never-published queue is only nothing_due once something is actually waiting.
 assert.equal(
-  evaluateStall({ ...base, lastPublishedAt: 0, queued: [{ id: "k2", scheduled_at: "2026-12-10T23:00:00Z" }] }).kind,
+  evaluateStall({ ...base, lastPublishedAt: 0, queued: [{ id: "k2", scheduled_at: "2026-12-10T19:45:00Z" }] }).kind,
   "nothing_due",
+);
+assert.equal(
+  evaluateStall({ ...base, lastPublishedAt: 0, queued: [{ id: "k3", scheduled_at: "2026-12-10T23:00:00Z" }] }).kind,
+  "healthy",
 );
 assert.equal(evaluateStall({ ...base, queued: [] }).kind, "healthy");
 
@@ -61,15 +67,17 @@ const deferredRow = (id: string, scheduledAt: string) => ({
   scheduled_at: scheduledAt,
   metadata: { attempts: 0, deferredSlots: [{ at: "2026-12-17T00:47:14.279Z", kind: "audio_needs_refetch", reason: "test" }] },
 });
+// Scheduled inside the grace window around base.now, which is what a row that keeps sliding looks
+// like from the guard: it came due, it slid, and it is still due now.
 const deferringQueue = [
-  deferredRow("q1", "2026-12-17T06:47:14.279Z"),
-  deferredRow("q2", "2026-12-17T06:47:19.771Z"),
-  deferredRow("q3", "2026-12-17T06:47:22.476Z"),
+  deferredRow("q1", "2026-12-10T19:47:14.279Z"),
+  deferredRow("q2", "2026-12-10T19:47:19.771Z"),
+  deferredRow("q3", "2026-12-10T19:47:22.476Z"),
 ];
 assert.equal(evaluateStall({ ...base, lastPublishedAt: 0, queued: deferringQueue }).lateRows.length, 0);
 assert.equal(evaluateStall({ ...base, lastPublishedAt: 0, queued: deferringQueue }).kind, "nothing_due");
 assert.equal(countDeferredQueuedRows(deferringQueue), 3);
-assert.equal(earliestQueuedScheduledAt(deferringQueue), "2026-12-17T06:47:14.279Z");
+assert.equal(earliestQueuedScheduledAt(deferringQueue), "2026-12-10T19:47:14.279Z");
 
 // A plain row is not counted as deferred, an empty deferral history is not either, and a null
 // scheduled time never wins the earliest.
