@@ -11,6 +11,17 @@
  * Method, per text element: the background is the most common colour inside the element's
  * own box in a real screenshot; the text colour is the pixel farthest from that background
  * in the same box; the contrast is the WCAG ratio between them.
+ *
+ * A THIN GLYPH READS BELOW ITS DECLARED COLOUR, and that is a false positive to know about
+ * rather than a defect to chase. A 12px "/" has almost no solid core: the darkest pixel in its
+ * box is ink blended with the paper behind it. On 2026-12-17 the admin breadcrumb separators
+ * computed 5.92:1 from `ink-faint` and measured 2.85 and 3.11:1 from their pixels, on every
+ * admin route, while the words either side of them measured their declared ratios. So when a
+ * one- or two-character element lands just under the floor, check whether it is a thin glyph
+ * before you change its colour: if it is, the honest options are to darken it until its blended
+ * core clears (what #832 did, three elements, no instrument change) or to measure it against its
+ * declared ink instead of its edge pixels - and that second one moves every number this module
+ * has ever produced, so it is a decision, not a fix.
  */
 
 export const linear = (value) => {
