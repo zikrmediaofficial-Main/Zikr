@@ -114,10 +114,26 @@ const REDIRECT_CONTRACTS = [
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// A request with no ceiling is a hang, and a hang is worse than a failure. On 2026-12-17 this
+// check sat in its burst step for two hours and produced no verdict: the job's own 30-minute
+// timeout did not end it either. Every request below now carries its own ceiling, and a request
+// that runs out of time is recorded against its route instead of stopping the run.
+const REQUEST_TIMEOUT_MS = 30_000;
+const fetchWithTimeout = async (url, init = {}) => {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  } catch (error) {
+    const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+    const wrapped = new Error(timedOut ? `no answer within ${REQUEST_TIMEOUT_MS}ms` : String(error));
+    wrapped.timedOut = timedOut;
+    throw wrapped;
+  }
+};
+
 async function waitForDevtools(port) {
   for (let attempt = 0; attempt < 80; attempt += 1) {
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/json/version`);
+      const res = await fetchWithTimeout(`http://127.0.0.1:${port}/json/version`);
       if (res.ok) return;
     } catch {
       /* not up yet */
@@ -194,7 +210,7 @@ function connect(url) {
 }
 
 async function openTab() {
-  const res = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" });
+  const res = await fetchWithTimeout(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" });
   const target = await res.json();
   const cdp = await connect(target.webSocketDebuggerUrl);
   await cdp.send("Page.enable");
@@ -307,7 +323,7 @@ async function apiProbe() {
   // Worker itself.
   const started = Date.now();
   try {
-    const res = await fetch(`${base}/api/health`, { redirect: "manual" });
+    const res = await fetchWithTimeout(`${base}/api/health`, { redirect: "manual" });
     const body = await res.text();
     let commit = null;
     try {
@@ -343,7 +359,7 @@ async function detailRouteResults() {
   for (const path of DETAIL_ROUTES) {
     const started = Date.now();
     try {
-      const res = await fetch(`${base}${path}`, { redirect: "manual" });
+      const res = await fetchWithTimeout(`${base}${path}`, { redirect: "manual" });
       const body = await res.text();
       // 1102 arrives as 503 with a seventeen byte plain-text body, not as our error page, so
       // it is named here rather than left to look like an application 5xx.
@@ -360,7 +376,10 @@ async function detailRouteResults() {
         body: resourceLimit ? "error code: 1102" : body.slice(0, 4000),
       });
     } catch (error) {
-      results.push({ path, status: 0, ms: Date.now() - started, title: "", mitigated: "", body: "", error: String(error).slice(0, 120) });
+      // A route that never answered is a failure with its name on it, not a hang and not a zero
+      // that reads as an unexplained status.
+      if (error?.timedOut) problems.push(`${path}: ${error.message} - the route did not answer, so this deploy has no reading for it`);
+      results.push({ path, status: 0, ms: Date.now() - started, title: "", mitigated: "", body: "", error: String(error).slice(0, 120), timedOut: Boolean(error?.timedOut) });
     }
   }
   return results;
@@ -368,7 +387,7 @@ async function detailRouteResults() {
 
 async function publicDomainProbe() {
   try {
-    const res = await fetch(`${PUBLIC_DOMAIN}/api/health`, { redirect: "manual" });
+    const res = await fetchWithTimeout(`${PUBLIC_DOMAIN}/api/health`, { redirect: "manual" });
     const body = await res.text();
     const challenged = res.status === 403 || /just a moment|challenge-platform|attention required/i.test(body);
     const throttled = res.status === 429 || /temporarily rate limited|error 1015/i.test(body);
@@ -528,7 +547,7 @@ async function redirectContractResults() {
       // A string URL, so this request goes out through ci-fetch-header.mjs like every other
       // check. Until 2026-12-12 the wrapper was dropping that header and this contract read a
       // 403 from the bot rules as a broken redirect.
-      const res = await fetch(`${base}${contract.from}`, { redirect: "manual" });
+      const res = await fetchWithTimeout(`${base}${contract.from}`, { redirect: "manual" });
       const body = await res.text();
       results.push({
         ...contract,
