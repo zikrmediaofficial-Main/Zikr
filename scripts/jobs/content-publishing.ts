@@ -1,6 +1,6 @@
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
 import { inspectVideoQueueItemApproval } from "../../src/features/videos/services/video-publish-approval";
-import { resolveVideoMediaUrl } from "../../src/features/videos/services/video-media-contract";
+import { isApprovedZikrOwnedCloudinaryMedia, resolveVideoMediaUrl } from "../../src/features/videos/services/video-media-contract";
 import { describePurgeLease, purgeLeaseBlocksGeneration, readPurgeLease } from "../../src/features/videos/services/video-purge-lease";
 import { buildNextRowVersionUpdatedAt } from "../../src/lib/supabase/row-version";
 
@@ -133,19 +133,7 @@ async function validateInternalVideoForPublication(videoId: string): Promise<str
   const automatedQa = metadata.automatedVideoQa && typeof metadata.automatedVideoQa === "object" && !Array.isArray(metadata.automatedVideoQa)
     ? metadata.automatedVideoQa as Record<string, unknown>
     : {};
-  let approvedCloudinaryMedia = false;
-  try {
-    const parsed = new URL(mediaUrl);
-    approvedCloudinaryMedia =
-      parsed.protocol === "https:" &&
-      parsed.hostname === "res.cloudinary.com" &&
-      parsed.pathname.includes("/video/upload/") &&
-      metadata.generator === "zikr_internal_video_factory" &&
-      metadata.mediaState !== "purged" &&
-      metadata.mediaState !== "unlinked";
-  } catch {
-    approvedCloudinaryMedia = false;
-  }
+  const approvedCloudinaryMedia = isApprovedZikrOwnedCloudinaryMedia(metadata);
 
   const requests = requestId
     ? await supabaseServerAdminRequest<Array<{
