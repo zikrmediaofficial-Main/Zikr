@@ -1624,6 +1624,20 @@ jobs:
           SWEEP_BASELINE=scripts/contrast-baseline-admin.json \
             SWEEP_PREVIEW_JSON=/tmp/admin-contrast.json node scripts/contrast-gate.mjs
 
+      # The measurement itself, kept. A failure that says "2 of 863 elements are below 4.5:1" and
+      # does not say which two is a verdict without evidence: the next person has to re-run a
+      # browser against production, through the same bot rule that refused this runner, to find
+      # out what it already knew. Uploaded on failure as well as success, because the failure is
+      # exactly when the file is worth reading.
+      - name: Keep the admin contrast measurement
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: admin-contrast
+          path: /tmp/admin-contrast.json
+          if-no-files-found: warn
+          retention-days: 14
+
       # A deploy that cannot serve its own routes, or that regresses a page it touched, is
       # rolled back on the spot, without waiting for a human: the previous version is still in
       # Cloudflare. This step has to come after both checks: a step cannot read the outcome of
