@@ -19,11 +19,13 @@ where it actually runs: a fixed defect with no guard is the next occurrence wait
 | 12 | A list that rots in one direction (a restored video stays marked dead) | no guard until #593 merges | same workflow as 7 | as 7 |
 | 13 | An applied effect with no record in the repository (production ahead of migrations) | no | no | proposed: db-query refuses DDL unless main carries a matching migration |
 | 14 | An instrument reports a clean state because it looked too early, too little, or at the wrong thing (a 200 that renders an error boundary; a gate that reads green off a skipped job; a sweep that judges a skeleton page because a table had no pending image) | no | yes for the sweep side | `scripts/tests/contrast-gate-shrunk-page.test.mjs` and `contrast-content-readiness.test.mjs` — Quality Gate; the sweep records an unfinished page as unmeasured, never clean |
+| 15 | A mechanism that exists and is never called (a purge route with no caller, a watchdog with nothing to watch, a cache header nothing honours) | partly | no | review question: for every mechanism, name its caller |
+| 16 | A status that reports the health of its own read (a tile saying the pipeline is available because a SELECT succeeded), a label promising an action the control does not take, or two quantities in one box | yes (this PR) | yes | `scripts/tests/automation-switch-tile.test.ts` — Quality Gate; it fails if the tile returns to the queue-count proxy, if a failed read resolves to a state, or if the banner stops saying approval is not publishing |
 
 ## Counts
 
-14 classes. 6 have a guard that runs automatically. 4 fixed classes have none: 6, 8, and the
-sweep side of 2 and 13.
+16 classes. 7 have a guard that runs automatically. 6 fixed classes have none: 6, 8, 15, 16,
+and the sweep side of 2 and 13.
 
 ## Class 14, recorded 17 December
 
@@ -137,3 +139,38 @@ for the name, and one look at what invokes it.
 The related failure, from the same day, is the fallback nobody can see: a cache that silently
 serves from a static token when its version read fails is a cache that stopped invalidating and
 says nothing. Any fallback that keeps a page serving must log every time it is taken.
+
+## Class 16, recorded 17 December: a status that reports the health of its own read
+
+The video dashboard's third tile was labelled «التشغيل الداخلي» and its value was
+`videoPending === null ? null : "متاح"`. It said the internal pipeline was available whenever the
+queue counts could be read, and unavailable only when the count query failed. The generation switch
+was never consulted. On the day generation is switched off, that tile still reads «متاح»; on the day
+a count times out while the pipeline runs, it reads «غير متاح». Both readings are wrong, and both
+are wrong in the direction that matters: the tile exists so a person can tell whether the factory is
+running.
+
+This is the same family as a sweep judging a skeleton page and calling it clean, with the object of
+the judgement swapped. There, an instrument measured the wrong thing and reported a verdict about the
+right thing. Here, a status tile measures the health of a query and reports a verdict about a switch.
+
+Three smaller versions of it were on the same screen, and each one is the same mistake:
+
+- The tile above it put the number of pending-plus-processing requests over the sentence «يوجد فشل
+  يحتاج مراجعة», which counts failures. Two quantities in one box with no label saying which is
+  which, so a reader sees `0` above "there is a failure" and has to reconcile them.
+- The manual-approval banner's button read «اعتماد» and linked to the queue's review filter. It
+  performed no approval; it navigated. A label taken from the act rather than from what the control
+  does.
+- The banner said «ثم اعتمده للنشر» and «لا يُعتمد أي فيديو تلقائيًا من هذا الزر» - approving "for
+  publishing", and the reassurance attached to a button that approves nothing. Nothing on the page
+  said where publishing happens, so the honest reading was that approving publishes.
+
+What finds this class: for every value a screen prints, name the fact it is read from. If the answer
+is a different fact than the label promises - the success of a query, the length of a list, the
+presence of a row rather than its content - the screen is reporting a proxy. And for every control,
+read its label against its destination: a button whose label is a verb the button does not perform
+is the same defect with the words swapped.
+
+The rule that comes out of it: **a status must be read from the thing it is a status of, and a
+failure to read is its own state** - «غير معروف» with a reason, never «مفتوح», «مقفول», or «متاح».

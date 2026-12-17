@@ -4,6 +4,12 @@ import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { getAdminSnapshot } from "@/features/admin/services/platform";
 import { studioPanelCounts } from "@/features/admin/video-studio/config/studio-groups";
+import { createAdminClient } from "@/lib/supabase/server";
+import {
+  AUTOMATION_SWITCH_KEY,
+  AUTOMATION_SWITCH_LABEL,
+  readAutomationSwitch,
+} from "@/features/admin/video-control/automation-switch";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +87,19 @@ export default async function VideoFactoryDashboardPage() {
   const videoFailures = snapshot.queues.videoFailed;
   const metricValue = (key: string) => snapshot.metrics.find((metric) => metric.key === key)?.value ?? null;
 
+  // One bounded read for the generation switch itself, rather than a guess from the queue counts.
+  const automationRead = await createAdminClient()
+    .from("admin_settings")
+    .select("value")
+    .eq("key", AUTOMATION_SWITCH_KEY)
+    .limit(1)
+    .maybeSingle();
+  const automation = readAutomationSwitch(
+    automationRead.error
+      ? { ok: false, reasonAr: automationRead.error.message }
+      : { ok: true, found: automationRead.data !== null, value: automationRead.data?.value },
+  );
+
   return (
     <Container className="space-y-8 py-10 text-right" dir="rtl">
       <header className="space-y-3">
@@ -91,13 +110,33 @@ export default async function VideoFactoryDashboardPage() {
         </p>
       </header>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[
-          ["طلبات الفيديو النشطة", videoPending, videoFailures === null ? "تعذر قراءة الطابور" : videoFailures ? "يوجد فشل يحتاج مراجعة" : "لا يوجد فشل مرئي", videoFailures ? "danger" : videoFailures === null ? "neutral" : "success"],
-          ["التشغيل الداخلي", videoPending === null ? null : "متاح", "التوليد داخل ZIKR، ثم النشر للموقع والمنصات بعد اجتياز QA", "neutral"],
-          ["المسودات والمراجعة", metricValue("drafts"), "محتوى يحتاج قرارًا تحريريًا", "warning"],
-          ["تدقيق الإدارة", metricValue("auditFailures"), "آخر 12 عملية مدققة", "neutral"],
-        ].map(([label, value, note, tone]) => (
+          // One number per tile, and every note says which number it is about. The old row put a count of
+          // waiting-and-processing requests over a sentence about failures, so "0" sat above "there is a
+          // failure needing review" and the reader had to reconcile two different quantities.
+          {
+            label: "طلبات الفيديو النشطة",
+            value: videoPending,
+            note: videoPending === null ? "تعذر قراءة الطابور" : "قيد الانتظار أو المعالجة الآن",
+            tone: videoPending === null ? "neutral" : "neutral",
+          },
+          {
+            label: "طلبات فشلت",
+            value: videoFailures,
+            note: videoFailures === null ? "تعذر قراءة الطابور" : videoFailures > 0 ? "تحتاج مراجعة" : "لا فشل",
+            tone: videoFailures === null ? "neutral" : videoFailures > 0 ? "danger" : "success",
+          },
+          {
+            // The switch, not the queue: read from `video_automation_enabled`, the key the scheduler reads.
+            label: AUTOMATION_SWITCH_LABEL,
+            value: automation.valueAr,
+            note: automation.noteAr,
+            tone: automation.tone,
+          },
+          { label: "المسودات والمراجعة", value: metricValue("drafts"), note: "محتوى يحتاج قرارًا تحريريًا", tone: "warning" },
+          { label: "تدقيق الإدارة", value: metricValue("auditFailures"), note: "آخر 12 عملية مدققة", tone: "neutral" },
+        ].map(({ label, value, note, tone }) => (
           <div key={String(label)} className={`rounded-2xl border p-5 ${
             tone === "danger"
               ? "border-red-400/20 bg-red-500/5"
@@ -116,9 +155,16 @@ export default async function VideoFactoryDashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-bold text-brand-gold">اعتماد الفيديو يدويًا</h2>
-            <p className="mt-1 text-sm leading-7 text-brand-cream/55">راجع الفيديو المكتمل، أكمل فحوص المصدر والصوت والصورة والترجمة والحقوق، ثم اعتمده للنشر. لا يُعتمد أي فيديو تلقائيًا من هذا الزر.</p>
+            <p className="mt-1 text-sm leading-7 text-brand-cream/55">
+              راجع الفيديو المكتمل وأكمل فحوص المصدر والصوت والصورة والترجمة والحقوق، ثم اعتمده من الطابور.
+              الاعتماد ليس نشرًا: النشر يتم من{" "}
+              <Link href="/admin/video/control-centre" className="font-semibold text-brand-gold underline decoration-brand-gold/40 underline-offset-4">
+                مركز التحكم بالنشر
+              </Link>
+              ، والطابور لا ينشر شيئًا من تلقاء نفسه.
+            </p>
           </div>
-          <Link href="/admin/video/requests?filter=review" className="rounded-xl bg-brand-gold px-5 py-2.5 text-sm font-bold text-black hover:opacity-90">اعتماد</Link>
+          <Link href="/admin/video/requests?filter=review" className="rounded-xl bg-brand-gold px-5 py-2.5 text-sm font-bold text-black hover:opacity-90">راجع الطابور</Link>
         </div>
       </section>
 
