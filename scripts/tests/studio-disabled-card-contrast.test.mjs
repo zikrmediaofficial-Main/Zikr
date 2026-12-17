@@ -25,7 +25,19 @@ assert.ok(
   !/opacity:\s*blocked\s*\?/.test(source),
   "the disabled card must not fade its whole subtree: that put a second reduction on top of translucent inks",
 );
-assert.match(source, /borderStyle:\s*blocked\s*\?\s*"dashed"/, "disabled must be expressed by the affordance");
+// Scoped to the card's own style block. Asserting the pattern anywhere in the file passed while the
+// badge alone carried it - the card could have lost its sunk body and this test would still have gone
+// green. The card's className is unique to it, so the slice starts there.
+const cardStart = source.indexOf('className="flex flex-col rounded-xl border p-3 text-right transition disabled:cursor-not-allowed"');
+assert.ok(cardStart > 0, "the type card's style block must be findable");
+const cardStyleEnd = source.indexOf("}}", cardStart);
+assert.ok(cardStyleEnd > cardStart, "the type card's style block must close");
+const cardStyle = source.slice(cardStart, cardStyleEnd);
+assert.match(
+  cardStyle,
+  /background:\s*blocked\s*\?\s*"var\(--s-panel-sunk\)"/,
+  "the card itself must recede when disabled: a sunk body, decided against a dashed border (reads as an empty slot) and a stronger solid border (reads as emphasis)",
+);
 
 // ---- the badge says why, in the solid ink ------------------------------------------------------
 const badge = source.slice(source.indexOf("غير متاح الآن") - 700, source.indexOf("غير متاح الآن") + 200);
