@@ -66,6 +66,8 @@ import {
   quranWindowId,
   type QuranWindow,
 } from "../../src/features/videos/services/quran-window-identity";
+import { planQuranFilm, quranWindowFilmsEnabled } from "../../src/features/videos/services/quran-window-films";
+import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
   resolvePromotionalVideoScheduledAt,
@@ -1675,7 +1677,7 @@ async function nextBundledQuranSurah(): Promise<number | null> {
  * actually covers and answers with the ayahs that are still unfilmed, which is the same answer for every
  * row written before windows existed - those rows are whole chapters, and they read as whole chapters.
  */
-async function nextBundledQuranWindow(): Promise<QuranWindow | null> {
+async function nextBundledQuranWindow(reserved: readonly QuranWindow[] = []): Promise<QuranWindow | null> {
   const FILM_PAGE = 2000;
   try {
     const rows = await supabaseServerAdminRequest<
@@ -1701,11 +1703,28 @@ async function nextBundledQuranWindow(): Promise<QuranWindow | null> {
       ayahCountOf: bundledQuranAyahCount,
       filmed,
       maxAyahsPerWindow: 2,
+      // The windows already spoken for on the day this film will publish, so the second film of a day is
+      // the next passage of the same chapter rather than a repeat or a jump.
+      reserved,
     });
   } catch (error) {
     console.warn("[video-worker] bundled quran inventory unavailable:", error instanceof Error ? error.message : error);
     return null;
   }
+}
+
+/** Windows this run has already seeded for a Cairo day, before their queue rows exist. */
+const seededWindowsByDay = new Map<string, QuranWindow[]>();
+
+/**
+ * The windows already spoken for on one Cairo day: the rows queued for it, and the films this run has
+ * seeded for it but not yet queued.
+ */
+async function quranWindowsSpokenFor(dayKey: string, signal?: AbortSignal): Promise<QuranWindow[]> {
+  const queued = (await quranQueueRowsForDay(dayKey, signal))
+    .map((row) => row.window ?? null)
+    .filter((window): window is QuranWindow => window !== null);
+  return [...queued, ...(seededWindowsByDay.get(dayKey) ?? [])];
 }
 
 /**
@@ -2424,9 +2443,16 @@ export async function seedAutomatedVideoRequests(
       // The quran category films one whole short surah from the bundled CC0 recitation.
       // See features/videos/services/bundled-quran-audio.ts: the recording is chapter-level,
       // no ayah timings exist for it, and the card names the surah it plays.
+      // The switch decides whether this slot asks for a window or a whole chapter, and it is the only
+      // place that decision is made: QURAN_WINDOW_FILMS=off puts the slot back on whole chapters.
+      const seedDayKey = cairoDayKey(programScheduledAtForSlot(publishSlot)) ?? cairoDateKeyFor(now);
+      const requestedWindow =
+        !fridayProgramEnabled && quranWindowFilmsEnabled()
+          ? await nextBundledQuranWindow(await quranWindowsSpokenFor(seedDayKey, signal))
+          : null;
       const requestedSurahId = fridayProgramEnabled
         ? (await getFridayQuranRow()).surah_id
-        : await nextBundledQuranSurah();
+        : requestedWindow?.surahId ?? (await nextBundledQuranSurah());
       const surahContent = requestedSurahId === null ? null : await bundledQuranSurahContent(requestedSurahId);
       if (!surahContent || requestedSurahId === null) {
         // A slot with nothing to film is the owner's business, not a log line. The control centre reads
@@ -2449,15 +2475,36 @@ export async function seedAutomatedVideoRequests(
       const reciter = bundledQuranReciterForRender();
       const sourceUrl = `https://quran.com/${surahId}`;
       const bundledAudioUrl = bundledQuranAudioUrl(surahId);
+      // A window with measured timings becomes a film of those ayahs. A chapter without timings stays one
+      // film: the splitter never estimates a boundary, so there is nothing to split it on.
+      const filmPlan = planQuranFilm({ window: requestedWindow, verses: surahContent.ayahs });
+      const filmWindow = filmPlan.kind === "window" ? filmPlan.window : null;
+      const cardText = filmWindow
+        ? quranAyahWindowCardText({ surahNameAr: surahContent.surahName, fromAyah: filmWindow.fromAyah, toAyah: filmWindow.toAyah })
+        : `سورة ${surahContent.surahName} — الآيات ١-${surahContent.ayahCount}`;
       payload = {
-        title: `سورة ${surahContent.surahName} — الآيات ١-${surahContent.ayahCount}`,
-        description: `تلاوة كاملة لسورة ${surahContent.surahName} من مصحف ذِكر، بصوت ${BUNDLED_QURAN_RECITER.nameAr}.`,
+        title: cardText,
+        description: filmWindow
+          ? `${cardText} من مصحف ذِكر، بصوت ${BUNDLED_QURAN_RECITER.nameAr}.`
+          : `تلاوة كاملة لسورة ${surahContent.surahName} من مصحف ذِكر، بصوت ${BUNDLED_QURAN_RECITER.nameAr}.`,
         category: "quran",
         content: {
           renderer: "template",
           type: "quran",
           sourceType: "quran",
-          sourceId: `quran:${surahId}:1`,
+          sourceId: filmWindow ? quranWindowId(filmWindow) : `quran:${surahId}:1`,
+          ...(filmWindow
+            ? {
+                quranWindow: { fromAyah: filmWindow.fromAyah, toAyah: filmWindow.toAyah },
+                fromAyah: filmWindow.fromAyah,
+                toAyah: filmWindow.toAyah,
+                // The render cuts the bundled recording to these two numbers, so the film plays the ayahs
+                // its card names rather than the whole chapter under a narrower label.
+                audioStartMs: filmPlan.kind === "window" ? filmPlan.startMs : null,
+                audioEndMs: filmPlan.kind === "window" ? filmPlan.endMs : null,
+                cardText,
+              }
+            : {}),
           sourceUrl,
           sourceLabel: `القرآن الكريم — سورة ${surahContent.surahName} كاملة — ${quranReciterAttribution(reciter)} (${BUNDLED_QURAN_RECITER.licence})`,
           reciterCode: reciter.code,
@@ -2472,10 +2519,10 @@ export async function seedAutomatedVideoRequests(
           recitationSourceId: APPROVED_BUNDLED_RECITATION_SOURCE_ID,
           recitationChapters: [surahId],
           surahId,
-          ayahNumber: 1,
-          textAr: surahContent.bodyText,
+          ayahNumber: filmWindow ? filmWindow.fromAyah : 1,
+          textAr: filmPlan.kind === "window" ? filmPlan.ayahs.map((ayah) => ayah.text).join(" ") : surahContent.bodyText,
           // The verses travel with the row so the render breaks pages between them, not on a word count.
-          quranAyahs: surahContent.ayahs,
+          quranAyahs: filmPlan.kind === "window" ? filmPlan.ayahs : surahContent.ayahs,
           audioUrl: bundledAudioUrl,
           publicPath: `/quran/${surahId}`,
           automationKey: key,
@@ -2832,6 +2879,20 @@ export async function seedAutomatedVideoRequests(
 
     const content = payload.content as Record<string, unknown>;
     const text = typeof content.textAr === "string" ? content.textAr : "";
+    if (content.quranWindow && typeof content.audioStartMs === "number" && typeof content.audioEndMs === "number") {
+      // One line per film, naming the passage and the length, so the first window film can be checked in
+      // the run log instead of by watching the channel.
+      const windowLabel = String(content.sourceId ?? "");
+      const filmSeconds = (content.audioEndMs - content.audioStartMs) / 1000;
+      const windowAyahs = Array.isArray(content.quranAyahs) ? content.quranAyahs.length : 0;
+      console.log(
+        `[video-worker] quran film ${windowLabel} (${filmSeconds.toFixed(1)}s, ${windowAyahs} ayahs, ${String(payload.title ?? "")}) for ${key}`,
+      );
+      const windowDay = cairoDayKey(programScheduledAtForSlot(publishSlot)) ?? cairoDateKeyFor(now);
+      const seeded = seededWindowsByDay.get(windowDay) ?? [];
+      seeded.push({ surahId: Number(content.surahId), fromAyah: Number(content.fromAyah), toAyah: Number(content.toAyah) });
+      seededWindowsByDay.set(windowDay, seeded);
+    }
     // Eleven published adhkar videos narrated a production brief because the source's text field held a
     // description of the video. No branch may narrate a note, so the check sits here, before a row exists.
     const narrationVerdict = checkNarrationText(text);
@@ -4011,7 +4072,33 @@ const assPath = temp + "/captions.ass";
         if (bundledBytes.byteLength > MAX_VIDEO_AUDIO_BYTES) {
           throw new Error("The bundled recitation exceeds the 15 MiB narration limit: " + bundledAudioPath);
         }
-        await writeFile(audioPath, bundledBytes);
+        // A window film plays part of the chapter recording, cut at the measured boundary the splitter
+        // planned. It re-encodes rather than stream-copying, and that is measured rather than assumed:
+        // stream copy at a seek leaves a 623-sample fragment of a 1152-sample frame at the head, while the
+        // encode lands exactly on the requested length and opens on the same short priming frame the
+        // bundled file itself opens with. The head is silence either way (-51 dB for the first 0.35s), so
+        // the fragment is inaudible - but a film should start on a frame, not inside one.
+        const windowStartMs = Number(request.content?.audioStartMs);
+        const windowEndMs = Number(request.content?.audioEndMs);
+        const isWindowFilm =
+          Number.isFinite(windowStartMs) && Number.isFinite(windowEndMs) && windowEndMs > windowStartMs;
+        if (isWindowFilm) {
+          await execFileAsync(
+            "ffmpeg",
+            [
+              "-y", "-loglevel", "error",
+              "-ss", (windowStartMs / 1000).toFixed(3),
+              "-t", ((windowEndMs - windowStartMs) / 1000).toFixed(3),
+              "-i", bundledAudioPath,
+              "-c:a", "libmp3lame",
+              "-q:a", "2",
+              audioPath,
+            ],
+            { signal, timeout: 120_000 },
+          );
+        } else {
+          await writeFile(audioPath, bundledBytes);
+        }
       } else if (audioUrl) {
       const response = await fetch(audioUrl, { headers: { Accept: "audio/*" }, redirect: "error", signal: videoOperationSignal(signal, 60_000) });
       if (!response.ok) throw new Error("Audio download failed (HTTP " + response.status + ").");
