@@ -811,8 +811,10 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
  * failed one click later with a message blaming the verse. The filter is here, at the source of the list,
  * so every consumer inherits it rather than each one remembering to ask.
  *
- * A collection whose every pick is filtered out stays in the list with no picks, so the page can say in its
+ * A collection whose every pick is filtered out stays in the list with no picks, so a page can say in its
  * own words that this situation has nothing available yet instead of showing an empty box that looks broken.
+ * A caller that puts one on a shelf has to handle "no pick": recommendedPick() answers null for it, which
+ * is what the studio's picker failed to do on 2026-12-18.
  */
 export function filmableQuranCollections(): QuranCollection[] {
   return QURAN_COLLECTIONS.map((collection) => ({
@@ -830,8 +832,15 @@ export function filmableQuranCollections(): QuranCollection[] {
   }));
 }
 
+/**
+ * The shelves a group can actually put in front of an operator: filmable, and holding at least one verse to
+ * offer. A shelf with no pick has no recommended verse, so drawing one on a grid means drawing a shelf that
+ * cannot answer - which is how the studio's step 2 closed the whole video module.
+ */
 export function listQuranCollections(group: QuranCollectionGroupId): QuranCollection[] {
-  return filmableQuranCollections().filter((collection) => collection.group === group);
+  return filmableQuranCollections().filter(
+    (collection) => collection.group === group && !collectionHasNoFilmablePick(collection),
+  );
 }
 
 /** True when every pick of this collection was filtered out for want of a recording. */
@@ -839,9 +848,14 @@ export function collectionHasNoFilmablePick(collection: QuranCollection): boolea
   return collection.picks.length === 0;
 }
 
-export function recommendedPick(collection: QuranCollection): QuranCollectionPick {
+/**
+ * The verse a shelf recommends, or null when the shelf has none left after the filmable filter. Nullable on
+ * purpose: the type used to promise a pick it could not always return, and the one caller that believed it
+ * threw inside a render and closed the admin module.
+ */
+export function recommendedPick(collection: QuranCollection): QuranCollectionPick | null {
   return (
-    collection.picks.find((pick) => pick.recommended) ?? collection.picks[0]
+    collection.picks.find((pick) => pick.recommended) ?? collection.picks[0] ?? null
   );
 }
 

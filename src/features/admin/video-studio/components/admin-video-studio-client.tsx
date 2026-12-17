@@ -761,6 +761,10 @@ export default function AdminVideoStudioClient({
   const applySituationMatch = useCallback(
     async (match: QuranCollectionMatch) => {
       const pick = match.pick ?? recommendedPick(match.collection);
+      if (!pick) {
+        setError("هذه المجموعة ليس فيها آية جاهزة للتصوير بعد. اختر آية من مجموعة أخرى.");
+        return;
+      }
       const loaded = await loadQuranAyah(pick.surahId, pick.ayahNumber, match.collection, pick);
       if (!loaded) return;
       const text = deriveRequestText(match);

@@ -92,14 +92,11 @@ export default function QuranSituationMatcher({
                         key={collection.id}
                         type="button"
                         disabled={disabled || busyId !== null}
-                        onClick={() =>
-                          void apply({
-                            collection,
-                            score: 0,
-                            matched: [],
-                            pick: recommendedPick(collection),
-                          })
-                        }
+                        onClick={() => {
+                          const pick = recommendedPick(collection);
+                          if (!pick) return;
+                          void apply({ collection, score: 0, matched: [], pick });
+                        }}
                         className="rounded-lg border px-2 py-1 text-[11px]"
                         style={{ borderColor: "var(--s-line)", color: "var(--s-ink-soft)" }}
                       >
@@ -121,7 +118,6 @@ export default function QuranSituationMatcher({
               : "أقرب المجموعات — اختر واحدة، ولا نفترض أننا عرفنا:"}
           </p>
           {shown.map((match) => {
-            const pick = match.pick ?? recommendedPick(match.collection);
             const text = deriveRequestText(match);
             const busy = busyId === match.collection.id;
             return (
