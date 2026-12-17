@@ -103,9 +103,8 @@ assert.deepEqual(
   "a film that declares it carries no recitation may publish",
 );
 
-// Every other content type is untouched: this gate is about films we assemble ourselves, and the
-// licensed recitation path keeps its own approval.
-for (const contentType of ["quran_video", "hadith_video", "dua_video", "article"]) {
+// Every other content type is untouched: this gate is about films we assemble ourselves.
+for (const contentType of ["hadith_video", "dua_video", "article"]) {
   assert.deepEqual(
     inspectRecitationSource({ contentType, content: {} }),
     { ok: true },
@@ -115,8 +114,45 @@ for (const contentType of ["quran_video", "hadith_video", "dua_video", "article"
 
 assert.equal(isFilmContentType("clay_video"), true);
 assert.equal(isFilmContentType("clay_video "), true, "content types are compared trimmed");
-assert.equal(isFilmContentType("quran_video"), false);
 assert.equal(isFilmContentType(null), false);
+
+// quran_video used to be listed here as "keeps its own approval". It did not: the check on that path
+// is a host check in quran-credit.ts, which asks whether a recording came from somewhere we recognise
+// rather than whether a licence covers it. Every bundled surah published on that alone.
+assert.equal(isFilmContentType("quran_video"), true, "the quran films are ours to assemble, so the gate covers them");
+assert.equal(isFilmContentType("quran_video "), true, "and compared trimmed like the others");
+
+// The quran case, through the same function: an approved source inside its band passes, and the
+// chapter band is the half that catches a film reciting what the reciter excluded.
+assert.deepEqual(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: { recitationSourceId: "aqib-azeez-cc0", recitationChapters: [105] },
+  }),
+  { ok: true },
+  "a quran film on the bundled CC0 set, on a chapter the register covers, publishes",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: { recitationSourceId: "aqib-azeez-cc0", recitationChapters: [21] },
+  }).ok,
+  false,
+  "chapter 21 is excluded for tajweed and the quran path must refuse it like any other film",
+);
+assert.equal(
+  inspectRecitationSource({ contentType: "quran_video", content: {} }).ok,
+  false,
+  "a quran film that declares nothing is refused: silence is what let the last films through",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: { recitationSourceId: "aqib-azeez-cc0" },
+  }).ok,
+  false,
+  "and a quran film that names a source without its chapters cannot have its band checked",
+);
 
 // A handmade film has no generation request behind it, so the row's own metadata is the only
 // place its declaration can live. The gate must read it there.

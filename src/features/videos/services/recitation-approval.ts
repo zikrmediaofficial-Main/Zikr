@@ -16,8 +16,18 @@ import approvedSourcesFile from "../../../../scripts/clay-series/recitation/appr
  * one edit to that file and nothing here can widen it.
  */
 
-/** Content types that are a film we assemble ourselves, recitation and all. */
-const FILM_CONTENT_TYPES: ReadonlySet<string> = new Set(["clay_video"]);
+/**
+ * Content types that are a film we assemble ourselves, recitation and all.
+ *
+ * `quran_video` belongs here. It was left out because the licensed recitation path was said to keep
+ * its own approval, and what that path actually keeps is a host check in quran-credit.ts: it asks
+ * whether a recording came from somewhere we recognise, not whether a licence covers it. Every
+ * bundled surah published on that host check alone, with the register never consulted once.
+ */
+const FILM_CONTENT_TYPES: ReadonlySet<string> = new Set(["clay_video", "quran_video"]);
+
+/** Content types whose builder writes the `.recitation.json` sidecar beside the film. */
+const SIDECAR_CONTENT_TYPES: ReadonlySet<string> = new Set(["clay_video"]);
 
 type ApprovedSourceRecord = {
   id?: unknown;
@@ -60,6 +70,29 @@ export const APPROVED_RECITATION_CHAPTERS: ReadonlyMap<string, readonly ChapterR
   ]),
 );
 
+/**
+ * The version of the register these decisions were made against.
+ *
+ * The file is bundled at build time, so a deploy keeps the list it was built with. Logging the version
+ * makes that visible: a decision made by an older deploy says so, and the alternative is a gate that
+ * looks current while judging an old list.
+ */
+export const APPROVED_RECITATION_REGISTER_VERSION = Number(
+  (approvedSourcesFile as { version?: unknown }).version ?? 0,
+);
+
+/**
+ * The source whose register entry carries the bundled copy: the recitation the app already ships.
+ * The register says which set the bundled files are, so no caller has to guess or hard-code the id.
+ */
+export const APPROVED_BUNDLED_RECITATION_SOURCE_ID: string = (() => {
+  const entries = approvedSourcesFromFile(approvedSourcesFile) as Array<
+    ApprovedSourceRecord & { bundled_copy?: unknown }
+  >;
+  const bundled = entries.find((entry) => entry.bundled_copy != null);
+  return typeof bundled?.id === "string" ? bundled.id.trim() : "";
+})();
+
 function chapterIsUsable(sourceId: string, chapter: number): boolean {
   const ranges = APPROVED_RECITATION_CHAPTERS.get(sourceId) ?? [];
   return ranges.some(([from, to]) => chapter >= from && chapter <= to);
@@ -97,7 +130,9 @@ export async function checkFilmRecitation(input: Parameters<typeof inspectRecita
   videoUrl: string | null;
   storageUrl: string;
 }, fetchImpl: typeof fetch = fetch): Promise<RecitationSourceVerdict> {
-  if (!isFilmContentType(input.contentType) || hasDeclaration(input.content) || hasDeclaration(input.metadata)) {
+  const carriesSidecar = SIDECAR_CONTENT_TYPES.has(String(input.contentType ?? "").trim().toLowerCase());
+  if (!isFilmContentType(input.contentType) || !carriesSidecar ||
+      hasDeclaration(input.content) || hasDeclaration(input.metadata)) {
     return inspectRecitationSource(input);
   }
   try {
@@ -161,7 +196,7 @@ function hasDeclaration(value: Record<string, unknown> | null | undefined): bool
  * is not on the list - is refused. The refusal is the point: silence is what let the last two
  * episodes through.
  */
-export function inspectRecitationSource(input: {
+export type RecitationInspectionInput = {
   contentType: string | null | undefined;
   content: Record<string, unknown> | null | undefined;
   /** The queue row's own metadata: a handmade row has no generation request behind it, so the
@@ -173,7 +208,23 @@ export function inspectRecitationSource(input: {
   sidecarUrl?: string | null;
   /** SHA-256 calculated from the retrieved film bytes, never from row metadata. */
   filmSha256?: string;
-}): RecitationSourceVerdict {
+};
+
+/**
+ * Whether this queue row may publish, on the recitation question alone. Every decision is logged with
+ * the register version it was made against.
+ */
+export function inspectRecitationSource(input: RecitationInspectionInput): RecitationSourceVerdict {
+  const verdict = judgeRecitationSource(input);
+  const source = String(input.contentType ?? "").trim() || "(no content type)";
+  console.info(
+    "[recitation-approval] register v" + APPROVED_RECITATION_REGISTER_VERSION + ": " +
+      (verdict.ok ? "approved" : "refused: " + verdict.reason) + " for " + source,
+  );
+  return verdict;
+}
+
+function judgeRecitationSource(input: RecitationInspectionInput): RecitationSourceVerdict {
   if (!isFilmContentType(input.contentType)) return { ok: true };
 
   const declaration = hasDeclaration(input.content) ? input.content
