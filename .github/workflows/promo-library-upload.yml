@@ -226,8 +226,27 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
           exit "$code"
 
+      # In rows-only mode nothing is uploaded, so "every item is on Cloudinary" is a verdict about
+      # a thing that mode did not do. The run that proved it: ten rows written, "تم. 10 سجلًا
+      # مكتوبًا", then this step failed with "10 of 10 items are not on Cloudinary". The rows-only
+      # verdict is that every item now carries a request row.
+      - name: Every item must carry a request row, and the manifest must say so
+        if: inputs.dry_run != 'true' && inputs.rows_only == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const manifest = JSON.parse(readFileSync("src/features/promos/data/promo-library.json", "utf8"));
+            const items = Array.isArray(manifest.items) ? manifest.items : [];
+            const missing = items.filter((item) => !item?.request_id).map((item) => item?.slug ?? "unknown");
+            console.log("items: " + items.length + ", without a request row: " + missing.length);
+            for (const slug of missing) console.log("::error::" + slug + " has no request_id, so its card still says the row is missing");
+            if (missing.length > 0) process.exit(1);
+          ' | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
       - name: Every item must be uploaded, and the manifest must say so
-        if: inputs.dry_run != 'true'
+        if: inputs.dry_run != 'true' && inputs.rows_only != 'true'
         shell: bash
         run: |
           set -euo pipefail
