@@ -1,3 +1,8 @@
+// The renderer spawns `ffmpeg` by name; this puts the pinned vendor binary on PATH. It used to
+// happen as a side effect of importing src/lib/supabase/server, which the public Worker's handler
+// loads - a PATH rewrite and a cwd resolve on every isolate init, for a binary a Worker cannot
+// spawn. The renderer is the process that runs it, so the setup belongs here.
+import "../../src/lib/ffmpeg-path";
 import { attemptVideoQueueClaim, type ObserveClaim } from "./video-claim-audit";
 import { releaseClaimedRowAfterThrow } from "@/features/videos/services/video-claim-release";
 import { shouldTargetFacebookVideo } from "../../src/features/social/services/facebook-video-policy";
