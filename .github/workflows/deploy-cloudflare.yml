@@ -797,8 +797,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::warning::Cloudflare secrets are not set; the cron-trigger worker was not deployed."
-            exit 0
+            # A warning and exit 0 here meant the run stayed green with nothing deployed, and the
+            # guard below could not tell: it read this step's outcome, which was success. The
+            # rest of the job already fails on missing credentials, so this one fails too.
+            echo "::error::Cloudflare secrets are not set, so the cron-trigger worker was not deployed. This step used to warn and exit 0, which made a run green with nothing shipped."
+            exit 1
           fi
           set -o pipefail
           npx wrangler deploy -c workers/cron-trigger/wrangler.jsonc --tag "$GITHUB_SHA" --message "deploy ${GITHUB_SHA:0:12}" 2>&1 | tee /tmp/wrangler-cron.log
@@ -806,6 +809,9 @@ jobs:
             echo "::error::wrangler did not report a deploy of zikr-cron-trigger; see the log above"
             exit 1
           fi
+          # The guard below reads this, not the step's outcome: a step that returned success
+          # without deploying is exactly the shape it exists to catch.
+          echo "deployed=true" >> "$GITHUB_OUTPUT"
 
       # The step above can skip itself when the Cloudflare secrets are absent, and a skipped
       # deploy of a Worker whose source changed is the failure this whole step exists to catch.
@@ -818,12 +824,16 @@ jobs:
             echo "No change under workers/cron-trigger in this commit."
             exit 0
           fi
+          # The outcome of a step is not evidence that it deployed anything. This reads the marker
+          # the deploy step writes only after wrangler reported the Worker, so a step that skipped
+          # itself, or that returned success without reaching wrangler, fails here.
+          deployed="${{ steps.cron-trigger.outputs.deployed }}"
           outcome="${{ steps.cron-trigger.outcome }}"
-          if [ "$outcome" != "success" ]; then
-            echo "::error::workers/cron-trigger changed in this commit but the Worker was not deployed (step outcome: ${outcome}). The repository would claim a reliable trigger for the scheduled workflows while production kept the dropped cron."
+          if [ "$deployed" != "true" ]; then
+            echo "::error::workers/cron-trigger changed in this commit but the Worker was not deployed (step outcome: ${outcome}, deploy marker: ${deployed:-none}). The repository would claim a reliable trigger for the scheduled workflows while production kept the dropped cron."
             exit 1
           fi
-          echo "workers/cron-trigger changed and the Worker was deployed." | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "workers/cron-trigger changed and the Worker was deployed (marker: deployed=true)." | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The admin Worker serves every /admin* page, and those pages read through the
       # service-role REST helper because RLS is what stops a public read. Without the key
