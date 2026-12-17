@@ -10,6 +10,12 @@ import {
 import { getRequestLocale } from '@/lib/i18n/server';
 import { pageMetadata } from '@/lib/site';
 
+// resource-gate: cost requests=0 bytes=48000
+// The page is a fixed list from src/features/videos/data/layl-program.ts and a set of bundled
+// images: a view spends no database request. Revalidated hourly like the other index pages so a
+// new episode appears without a deploy.
+export const revalidate = 3600;
+
 export const metadata: Metadata = pageMetadata({
   title: 'دقيقتين مع ليل',
   description:
