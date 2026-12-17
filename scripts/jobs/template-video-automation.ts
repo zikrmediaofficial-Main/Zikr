@@ -67,6 +67,7 @@ import {
   type QuranWindow,
 } from "../../src/features/videos/services/quran-window-identity";
 import { planQuranFilm, quranWindowFilmsEnabled } from "../../src/features/videos/services/quran-window-films";
+import { fullFrameCaptionMargin, fullFrameCaptionSize, fullFrameLook } from "../../src/features/videos/services/full-frame-look";
 import { quranAyahWindowCardText } from "../../src/features/videos/services/quran-ayah-windows";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
@@ -1509,7 +1510,12 @@ export function makeAss(
   const playResX = width;
   const playResY = height;
   const titleSize = composition.titleFontSize;
-  const verseSize = composition.bodyFontSize;
+  // The look the films that got watched actually have: a small caption at the bottom instead of a big
+  // block in the middle of a card. Switched off, this is the size the template has always drawn.
+  const look = fullFrameLook();
+  const verseSize = look.enabled ? fullFrameCaptionSize(height, look) : composition.bodyFontSize;
+  const verseAlignment = look.enabled ? 2 : 5;
+  const verseMarginV = look.enabled ? fullFrameCaptionMargin(height, look) : 190;
   const sourceSize = composition.sourceCardStyle === "compact"
     ? (composition.isVertical ? 18 : 16)
     : (composition.isVertical ? 23 : 20);
@@ -1612,7 +1618,7 @@ export function makeAss(
     "Style: Badge," + baseFont + ",24," + composition.accentAss + ",&H00000000,&H00101513,&H9807110E,1,0,0,0,100,100,0,0,1,2,2,8,60,60,120,1",
     "Style: Hook," + baseFont + "," + (composition.isVertical ? 29 : 24) + ",&H00FFFFFF,&H00000000,&H00101513,&H6A07110E,1,0,0,0,100,100,0,0,1,1,1,8,70,70,165,1",
     "Style: Title," + baseFont + "," + titleSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7007110E,1,0,0,0,100,100,0,0,1,2,2,8,70,70,215,1",
-    "Style: Verse," + bodyFont + "," + verseSize + ",&H00FFFFFF,&H00000000,&H00101513," + captionBack + "," + composition.captionBold + ",0,0,0,100,100,0,0," + captionBorderStyle + "," + captionOutline + "," + captionShadow + ",5,100,100,190,1",
+    "Style: Verse," + bodyFont + "," + verseSize + ",&H00FFFFFF,&H00000000,&H00101513," + captionBack + "," + composition.captionBold + ",0,0,0,100,100,0,0," + captionBorderStyle + "," + captionOutline + "," + captionShadow + "," + verseAlignment + ",100,100," + verseMarginV + ",1",
     "Style: Source," + baseFont + "," + sourceSize + ",&H00D8C8A6,&H00000000," + sourceOutlineColour + ",&H00000000,0,0,0,0,100,100,0,0," + sourceBorderStyle + "," + sourceOutline + "," + sourceShadow + ",2,70,70,105,1",
     "Style: Reflection," + baseFont + "," + reflectionSize + "," + composition.accentAss + ",&H00000000,&H00101513,&H7407110E,0,0,0,0,100,100,0,0,1,2,1,5,85,85,300,1",
     "Style: Brand," + baseFont + "," + brandSize + ",&H00E8D8B4,&H00000000,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,0,0,9,55,55,60,1",
@@ -4194,7 +4200,9 @@ const assPath = temp + "/captions.ass";
       renderedAssetKey: renderedBackgroundKey,
       pinnedAssetKey: typeof request.content?.templateAssetKey === "string" ? request.content.templateAssetKey : null,
     });
-    const animatedBackground = (isHadyProgram && !aiVideoPath) || Boolean(storyboard);
+    // With the picture filling the frame there is nowhere to hide a flat background, so the look renders
+    // the scene plate through the same storyboard path the programmes use instead of a plain fill.
+    const animatedBackground = (isHadyProgram && !aiVideoPath) || Boolean(storyboard) || fullFrameLook().enabled;
     throwIfVideoLeaseAborted(signal);
     // The studio can send a per-video look without pinning a template version, so the
     // override is read from the request itself and wins over the template's own block.
@@ -4372,12 +4380,27 @@ const assPath = temp + "/captions.ass";
     const accentX = panelX + Math.round(panelW * 0.055);
     const accentY = panelY + Math.round(panelH * 0.075);
     const accentW = Math.max(24, Math.round(panelW * 0.28));
-    const cameraX = composition.cameraPath === "left-to-right" ? "(0.12+0.76*min(on/1800,1))"
-      : composition.cameraPath === "right-to-left" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
-    const cameraY = composition.cameraPath === "top-to-bottom" ? "(0.12+0.76*min(on/1800,1))"
-      : composition.cameraPath === "bottom-to-top" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
+    // The full-frame look carries its own drift, measured rather than inherited: a slow zoom alone leaves a
+    // flat plate looking still, so the frame also travels across the picture while it zooms.
+    const fullFrame = fullFrameLook();
+    const cameraX = fullFrame.enabled
+      ? `(${fullFrame.panFromX}+${(fullFrame.panToX - fullFrame.panFromX).toFixed(3)}*min(on/${fullFrame.panFrames},1))`
+      : composition.cameraPath === "left-to-right" ? "(0.12+0.76*min(on/1800,1))"
+        : composition.cameraPath === "right-to-left" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
+    const cameraY = fullFrame.enabled
+      ? `(${fullFrame.panFromY}+${(fullFrame.panToY - fullFrame.panFromY).toFixed(3)}*min(on/${fullFrame.panFrames},1))`
+      : composition.cameraPath === "top-to-bottom" ? "(0.12+0.76*min(on/1800,1))"
+        : composition.cameraPath === "bottom-to-top" ? "(0.88-0.76*min(on/1800,1))" : "0.50";
+    // A zoom slow enough to be invisible between frames measures as a still, which is why the card films
+    // read as frozen. The full-frame look steps the zoom per frame so consecutive frames differ.
+    const look = fullFrameLook();
+    const zoomStep = look.enabled ? look.zoomStepPerFrame : composition.zoomIncrement;
+    const zoomCeiling = look.enabled ? look.zoomMax : 1.06;
+    // `zoom+step` accumulates only inside one zoompan block, and with d=1 every frame is its own block, so
+    // it reset to 1 each frame and the frame never moved - which is exactly the "frozen card" the
+    // measurement found. Driving the zoom from the output frame number moves every frame by construction.
     const cameraFilter =
-      "zoompan=z='min(zoom+" + composition.zoomIncrement + ",1.06)':x='(iw-iw/zoom)*" +
+      "zoompan=z='min(1+" + zoomStep + "*on," + zoomCeiling + ")':x='(iw-iw/zoom)*" +
       cameraX + "':y='(ih-ih/zoom)*" + cameraY +
       "':d=1:s=" + width + "x" + height + ":fps=30";
     const sourceFilter = storyboard
@@ -4385,12 +4408,27 @@ const assPath = temp + "/captions.ass";
       : aiVideoPath || animatedBackground
         ? `fps=30,scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,${cameraFilter}`
         : cameraFilter;
+    // The card is a rectangle covering 41% of the height with the picture behind it and empty space around
+    // it. The full-frame look drops the card and keeps only a scrim under the caption, so the picture is
+    // the frame rather than a picture inside a box.
+    const scrimTop = Math.round(height * (1 - look.scrimHeightFraction));
+    // Two bands rather than one: a hard edge across the picture reads as a bug, so the scrim steps in at
+    // half strength before it settles.
+    const scrimFeatherTop = Math.max(0, scrimTop - Math.round(height * 0.06));
+    const panelBoxes = look.enabled
+      ? [
+          `drawbox=x=0:y=${scrimFeatherTop}:w=${width}:h=${scrimTop - scrimFeatherTop}:color=black@${(look.scrimOpacity * 0.4).toFixed(2)}:t=fill`,
+          `drawbox=x=0:y=${scrimTop}:w=${width}:h=${height - scrimTop}:color=black@${look.scrimOpacity}:t=fill`,
+        ]
+      : [
+          `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.panelHex}@${composition.panelOpacity}:t=fill`,
+          `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.accentHex}@0.38:t=2`,
+          `drawbox=x=${accentX}:y=${accentY}:w=${accentW}:h=${composition.accentThickness}:color=0x${composition.accentHex}@0.92:t=fill`,
+          `drawbox=x=${panelX + panelW - composition.accentThickness - Math.round(panelW * 0.055)}:y=${panelY + Math.round(panelH * 0.075)}:w=${composition.accentThickness}:h=${Math.round(panelH * 0.28)}:color=0x${composition.accentHex}@0.62:t=fill`,
+        ];
     const filter = [
       sourceFilter,
-      `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.panelHex}@${composition.panelOpacity}:t=fill`,
-      `drawbox=x=${panelX}:y=${panelY}:w=${panelW}:h=${panelH}:color=0x${composition.accentHex}@0.38:t=2`,
-      `drawbox=x=${accentX}:y=${accentY}:w=${accentW}:h=${composition.accentThickness}:color=0x${composition.accentHex}@0.92:t=fill`,
-      `drawbox=x=${panelX + panelW - composition.accentThickness - Math.round(panelW * 0.055)}:y=${panelY + Math.round(panelH * 0.075)}:w=${composition.accentThickness}:h=${Math.round(panelH * 0.28)}:color=0x${composition.accentHex}@0.62:t=fill`,
+      ...panelBoxes,
       "eq=contrast=" + composition.contrast + ":saturation=" + composition.saturation + ":brightness=0.00",
       "unsharp=5:5:0.25:5:5:0.0",
       "vignette=PI/5",
