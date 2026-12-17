@@ -22,6 +22,7 @@ import { canonicalPublicOrigin } from "@/lib/site";
 import { withPublicUrl } from "@/features/social/services/publish-link";
 import { getYouTubeUploadRefreshToken } from "@/features/social/services/youtube-oauth-credentials";
 import { describeCaptionDrift } from "@/features/social/services/published-caption-drift";
+import { guardPublishedVideoGlyphs } from "@/features/social/services/published-glyph-gate";
 import { resolveYouTubeVideoDisclosure } from "@/features/social/services/youtube-video-disclosure";
 import { getFacebookPageCredentials } from "@/features/social/services/facebook-credentials";
 import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-queue-recovery-policy";
@@ -940,6 +941,8 @@ async function publishFacebookVideoItem(
     throw new Error(asReel ? "Facebook Reels publishing requires video_url" : "Facebook video publishing requires video_url");
   }
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "facebook");
+  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const preflight = preflightSlot({
     contentType: item.content_type,
     audioUrls: [quranAudioUrlOf(item)],
@@ -1076,6 +1079,10 @@ async function publishYoutubeItem(
 ): Promise<string | { remoteId: string; thumbnail: { set: boolean; error?: string } | null } | null> {
   if (!item.video_url) throw new Error("YouTube publishing requires video_url");
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "youtube");
+  // The render-time gates only cover rows queued after they landed, and they score one
+  // frame. This reads the video that is about to go public, at start, middle and end.
+  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const env = getServerEnv();
   const refreshToken = await getYouTubeUploadRefreshToken();
   if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !refreshToken) {
@@ -1200,6 +1207,10 @@ async function publishTikTokItem(item: SocialPublishQueueItem): Promise<string |
   }
 
   const mediaUrl = assertPublishableVideoUrl(item.video_url, "tiktok");
+  // The same gate Facebook and YouTube go through. A master that draws boxes must not
+  // reach a third channel through the door nobody was watching.
+  const glyphGate = await guardPublishedVideoGlyphs({ videoId: item.id, videoUrl: mediaUrl });
+  if (glyphGate.blocked) throw new Error(glyphGate.reason);
   const media = await fetch(mediaUrl, { signal: AbortSignal.timeout(120_000) });
   if (!media.ok) throw new Error(`TikTok could not read the video file (HTTP ${media.status}).`);
   const bytes = new Uint8Array(await media.arrayBuffer());
