@@ -1837,6 +1837,12 @@ export class RamlScene {
   /* The surface another lane builds missions against. Nothing here reads the */
   /* scene's geometry: a place is a name and a position, a route is points on */
   /* real carriageways, and a marker is drawn when the scene is told to.      */
+  /*                                                                          */
+  /* NAMES: placeCar(next) puts the CAR somewhere (drive state, for scripted   */
+  /* capture); place(id) looks up a PLACE (gameplay). They were one name once  */
+  /* and a script calling place({x,z}) got null back with no error - the car   */
+  /* simply did not move. Anything that drives the scene by script calls       */
+  /* placeCar.                                                                 */
 
   /** Every place a fare can start or end at. Built once, then cached. */
   places(): Place[] {
@@ -2015,6 +2021,16 @@ export class RamlScene {
     );
     beam.position.set(point.x, 3.5, point.z);
     group.add(ring, beam);
+    // A marker is a signpost, not scenery: at close range the open cylinder
+    // fills the view and turns into a wash over the windscreen. It fades out as
+    // the car arrives, and it is gone once the car is on top of it.
+    group.userData.fade = {
+      point,
+      ring: ring.material as THREE.MeshBasicMaterial,
+      beam: beam.material as THREE.MeshBasicMaterial,
+      ringOpacity: 0.85,
+      beamOpacity: 0.16,
+    };
     this.scene.add(group);
     return group;
   }
@@ -2073,6 +2089,28 @@ export class RamlScene {
     this.destination = options[Math.floor(Math.random() * options.length)] ?? this.destinations[0] ?? null;
   }
 
+  /**
+   * Marker opacity by distance from the car: full past 25 m, nothing by 8 m.
+   *
+   * The ring and the beam both go, and the group is hidden rather than left
+   * transparent so it costs no draw call once the player has arrived.
+   */
+  private fadeMarkers() {
+    const NEAR = 8;
+    const FAR = 25;
+    for (const marker of [this.passengerMarker, this.destinationMarker]) {
+      const fade = marker?.userData?.fade as
+        | { point: { x: number; z: number }; ring: THREE.MeshBasicMaterial; beam: THREE.MeshBasicMaterial; ringOpacity: number; beamOpacity: number }
+        | undefined;
+      if (!marker || !fade) continue;
+      const distance = Math.hypot(this.state.x - fade.point.x, this.state.z - fade.point.z);
+      const t = Math.max(0, Math.min(1, (distance - NEAR) / (FAR - NEAR)));
+      fade.ring.opacity = fade.ringOpacity * t;
+      fade.beam.opacity = fade.beamOpacity * t;
+      marker.visible = t > 0.001;
+    }
+  }
+
   private tick(dt: number) {
     // The shadow frustum follows the car. A map fixed at the world origin
     // shadows the first eighty metres of the chunk and nothing else, which is
@@ -2085,6 +2123,7 @@ export class RamlScene {
       this.state.z + SUN_DIRECTION.z * 140,
     );
     this.sun.updateMatrixWorld();
+    this.fadeMarkers();
     const contact = nearestRoad(this.state.x, this.state.z, this.chunk.roads);
     const offRoad = contact.clearance < -0.6;
     // Cruise control nudges the pedals rather than replacing them: it is a
