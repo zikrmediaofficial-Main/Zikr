@@ -249,7 +249,7 @@ export async function AdminPlatformCommandCenter() {
             key={metric.key}
             className={`rounded-2xl border p-5 ${metric.tone === "danger" ? "border-red-500/25 bg-red-500/10 text-brand-cream/85" : metric.tone === "warning" ? "border-amber-500/20 bg-amber-500/5 text-brand-cream/85" : metric.tone === "success" ? "border-emerald-500/20 bg-emerald-500/5 text-brand-cream/85" : "border-brand-gold/10 bg-black/15 text-brand-cream"}`}
           >
-            <p className="text-xs opacity-60">{metric.label}</p>
+            <p className="text-xs text-brand-cream/60">{metric.label}</p>
             <p className="mt-2 text-3xl font-bold tabular-nums">{metric.value === null ? "غير متاح" : metric.value.toLocaleString("ar-EG-u-nu-latn")}</p>
           </div>
         ))}
