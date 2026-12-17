@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import {
   ADMIN_PERMISSIONS,
@@ -166,3 +166,22 @@ for (const control of ["UseAsClipButton", "NextKidsEpisodeButton", "NextLaylEpis
   assert.ok(libraryPage.includes(`access.canManage && <${control}`) || libraryPage.includes(`access.canManage ? (\n                  <${control}`), `${control} writes, so a reader must not be offered it`);
 }
 assert.match(libraryPage, /<ReadOnlyNote>/, "the library tells a reader why the actions are missing");
+
+// 6. Every page in the video area is measured by the admin contrast sweep. The list fell behind the
+//    area once: eight routes, none of them video, one of them (/admin/videos) a route that has never
+//    existed. A sweep that measures a 404 and counts it as coverage is worse than a shorter list.
+const sweepList = JSON.parse(read("scripts/contrast-admin-pages.json")) as { pages: string[] };
+for (const route of routes.filter((route) => !route.includes("["))) {
+  assert.ok(
+    sweepList.pages.includes(route),
+    `${route} is a video page the contrast sweep does not measure; add it to scripts/contrast-admin-pages.json`,
+  );
+}
+// And every route the sweep claims to measure must be a page that exists, or the sweep is counting a
+// 404 as a page.
+for (const route of sweepList.pages) {
+  const file = `src/app/(ar)${route}/page.tsx`;
+  assert.ok(existsSync(resolve(process.cwd(), file)), `the contrast sweep lists ${route}, which has no page at ${file}`);
+  const source = read(file);
+  assert.doesNotMatch(source, /^\s*(permanentRedirect|redirect)\(/m, `the contrast sweep lists ${route}, which redirects instead of rendering`);
+}
