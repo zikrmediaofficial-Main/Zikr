@@ -3,9 +3,11 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import {
   BUNDLED_QURAN_RECITER,
   bundledQuranAudioUrl,
-  bundledQuranAyahCount,
-  bundledQuranCardText,
 } from "@/features/videos/services/bundled-quran-audio";
+import {
+  QURAN_AYAH_TIMINGS,
+  quranAyahWindowCardText,
+} from "@/features/videos/services/quran-ayah-windows";
 import { getServerEnv } from "@/lib/env";
 import { PRIMARY_STORY_SOURCES } from "@/features/stories/data/fallback";
 
@@ -33,6 +35,20 @@ export type VideoSource = {
   visualTheme?: string;
   generationMode?: string;
   factorySequence?: number;
+  /**
+   * The passage this source is, when the recording has measured ayah boundaries.
+   *
+   * A source with a window is a verse (or a run of verses), not the chapter: the film cuts the bundled
+   * recording to audioStartMs..audioEndMs, which are the measured boundaries of the first and last ayah
+   * in the window. A source without one is the whole chapter, which is what the manual path used to get
+   * for every pick.
+   */
+  window?: { fromAyah: number; toAyah: number };
+  audioStartMs?: number;
+  audioEndMs?: number;
+  surahId?: number;
+  ayahNumber?: number;
+  cardText?: string;
 };
 
 type QuranRow = {
@@ -77,6 +93,87 @@ function clean(value: string | null | undefined) {
   return value?.replace(/\s+/g, " ").trim() ?? "";
 }
 
+/**
+ * Why a quran source cannot be resolved, in the words the page should show.
+ *
+ * This used to be one `return null`, so five different causes - a bad number, a verse that is genuinely not
+ * stored, an empty text, and a chapter with no bundled recitation - all became the same 404 saying the verse
+ * was not in the store. Measured on the composer's own list: 86 of 86 verses were in the store and 82 of them
+ * were refused, so the message blamed the one thing that was never wrong. The verse and the audio are
+ * different facts and now say so separately.
+ */
+export type QuranSourceFailure = {
+  reason: "invalid" | "missing-verse" | "no-audio" | "no-timings";
+  message: string;
+};
+
+export function quranSourceFailure(input: {
+  surahId: number;
+  ayahNumber: number;
+  hasRow: boolean;
+  text: string | null | undefined;
+  /** Whether this chapter recording has measured ayah boundaries. */
+  hasTimings?: boolean;
+}): QuranSourceFailure | null {
+  const { surahId, ayahNumber } = input;
+  if (
+    !Number.isInteger(surahId) ||
+    surahId < 1 ||
+    surahId > 114 ||
+    !Number.isInteger(ayahNumber) ||
+    ayahNumber < 1
+  ) {
+    return { reason: "invalid", message: "أدخل رقم سورة بين ١ و١١٤ ورقم آية صحيحًا." };
+  }
+  if (!input.hasRow || !clean(input.text)) {
+    return { reason: "missing-verse", message: "الآية غير موجودة في المخزن." };
+  }
+  if (!bundledQuranAudioUrl(surahId)) {
+    return {
+      reason: "no-audio",
+      message:
+        "الآية موجودة في المخزن، لكن هذه السورة بلا تلاوة محفوظة بعد، فلا يمكن تصويرها الآن. " +
+        "التلاوة المرخّصة تغطي السور القصيرة فقط حتى تُضاف غيرها.",
+    };
+  }
+  if (input.hasTimings === false) {
+    return {
+      reason: "no-timings",
+      message:
+        "تلاوة هذه السورة محفوظة، لكن حدود آياتها غير مقيسة بعد، فالمسار لا يقطع آية منها: " +
+        "يصوّرها العامل سورة كاملة. اختر سورة قِيست حدود آياتها، أو اتركها للعامل.",
+    };
+  }
+  return null;
+}
+
+/** The resolution with its reason kept, for the page that has to say what went wrong. */
+export async function resolveQuranSourceDetail(
+  surahId: number,
+  ayahNumber: number
+): Promise<{ ok: true; source: VideoSource } | { ok: false; failure: QuranSourceFailure }> {
+  if (
+    !Number.isInteger(surahId) || surahId < 1 || surahId > 114 ||
+    !Number.isInteger(ayahNumber) || ayahNumber < 1
+  ) {
+    return { ok: false, failure: quranSourceFailure({ surahId, ayahNumber, hasRow: false, text: null })! };
+  }
+  const source = await quranSource(surahId, ayahNumber);
+  if (source) return { ok: true, source };
+  const rows = await supabaseServerAdminRequest<QuranRow[]>(
+    `/rest/v1/quran_ayahs?surah_id=eq.${surahId}&ayah_number=eq.${ayahNumber}&select=surah_id,ayah_number,text_ar,text_uthmani&limit=1`
+  );
+  const row = rows?.[0];
+  const failure = quranSourceFailure({
+    surahId,
+    ayahNumber,
+    hasRow: Boolean(row),
+    text: row?.text_uthmani || row?.text_ar || null,
+    hasTimings: QURAN_AYAH_TIMINGS.has(surahId),
+  });
+  return { ok: false, failure: failure ?? { reason: "missing-verse", message: "الآية غير موجودة في المخزن." } };
+}
+
 async function quranSource(
   surahId: number,
   ayahNumber: number
@@ -95,6 +192,9 @@ async function quranSource(
   const row = rows?.[0];
   const text = row?.text_uthmani || row?.text_ar;
   if (!row || !clean(text)) return null;
+  // The verse is stored; without a bundled recitation there is still no film to make from it, and the
+  // caller now has a reason to say so instead of blaming the verse.
+  if (!bundledQuranAudioUrl(surahId)) return null;
 
   const nameRows = await supabaseServerAdminRequest<Array<{ name_ar: string }>>(
     `/rest/v1/quran_surahs?id=eq.${surahId}&select=name_ar&limit=1`
@@ -109,27 +209,37 @@ async function quranSource(
   const bundledAudioUrl = bundledQuranAudioUrl(surahId);
   if (!bundledAudioUrl) return null;
 
-  const surahRows = await supabaseServerAdminRequest<QuranRow[]>(
-    `/rest/v1/quran_ayahs?surah_id=eq.${surahId}&select=surah_id,ayah_number,text_ar,text_uthmani&order=ayah_number.asc&limit=300`
-  );
-  const surahTexts = (surahRows ?? [])
-    .map((entry) => clean(entry.text_uthmani || entry.text_ar))
-    .filter(Boolean);
-  const ayahCount = surahTexts.length || bundledQuranAyahCount(surahId) || ayahNumber;
+  // A verse is only filmable when we know where it starts and ends in the recording. These are the
+  // measured boundaries in QURAN_AYAH_TIMINGS, never an estimate: a chapter with no entry has no window,
+  // and the caller refuses with that reason instead of guessing a cut.
+  const timings = QURAN_AYAH_TIMINGS.get(surahId);
+  const timing = timings?.find((entry) => entry.ayahNumber === ayahNumber);
+  if (!timing) return null;
 
+  // The card names the verse the film actually plays, and the text is that verse's own text. This is the
+  // change that makes the manual path an ayah film: it used to report `quran:X:1` for every pick, so every
+  // manual request became the whole chapter under a narrower label.
+  const cardText = quranAyahWindowCardText({
+    surahNameAr: surahName,
+    fromAyah: ayahNumber,
+    toAyah: ayahNumber,
+  });
   return {
-    id: `quran:${surahId}:1`,
+    id: `quran:${surahId}:${ayahNumber}`,
     category: "quran",
-    title: `سورة ${surahName}`,
-    text: bundledQuranCardText({
-      surahNameAr: surahName,
-      ayahCount,
-    }),
+    title: cardText,
+    text: clean(text),
     sourceLabel:
-      `القرآن الكريم — سورة ${surahName} كاملة — تلاوة ${BUNDLED_QURAN_RECITER.nameAr} ` +
+      `القرآن الكريم — سورة ${surahName}، الآية ${ayahNumber} — تلاوة ${BUNDLED_QURAN_RECITER.nameAr} ` +
       `(${BUNDLED_QURAN_RECITER.licence})`,
-    sourceUrl: `${QURAN_BASE}/${surahId}`,
+    sourceUrl: `${QURAN_BASE}/${surahId}/${ayahNumber}`,
     audioUrl: bundledAudioUrl,
+    window: { fromAyah: ayahNumber, toAyah: ayahNumber },
+    audioStartMs: timing.startMs,
+    audioEndMs: timing.endMs,
+    surahId,
+    ayahNumber,
+    cardText,
   };
 }
 async function hadithSource(

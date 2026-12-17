@@ -30,7 +30,7 @@ import {
   type VideoAudioDefaultCategory,
 } from "@/features/videos/services/video-audio-defaults";
 import { QURAN_VIDEO_RECITERS } from "@/features/videos/services/quran-reciter";
-import { manualQuranFilmNotice, MANUAL_QURAN_PATH_UNAVAILABLE_AR } from "@/features/videos/services/quran-manual-film-policy";
+import { manualQuranFilmNotice, manualQuranFilmRefusal } from "@/features/videos/services/quran-manual-film-policy";
 import { VIDEO_AUTOMATION_PROGRAMS } from "@/features/videos/services/video-automation-defaults";
 import { VIDEO_PUBLISH_SLOTS } from "@/features/social/services/video-publishing-schedule";
 import {
@@ -103,11 +103,10 @@ const CATEGORIES: Array<{
     title: "فيديو قرآن",
     description: "آية بالنص العثماني وتلاوتها من سجل المصحف.",
     badge: "تلاوة موثقة",
-    // Closed, not deleted. The manual path never made an ayah film: the licensed recitation is whole
-    // surahs with no ayah timings, so every pick produced the whole-surah film the worker already makes,
-    // while the screen said "الآية المختارة الآن" and linked to quran.com/1/3. The card keeps the reason
-    // where the button was, because a missing button teaches nobody and gets rebuilt.
-    unavailable: MANUAL_QURAN_PATH_UNAVAILABLE_AR,
+    // Open again, and for a reason rather than by request: fourteen chapters now carry measured ayah
+    // boundaries, so a verse inside one of them is cut out of the recording at the measured edge instead of
+    // being replaced by the whole chapter. A verse we cannot cut is refused beside the picker with the
+    // sentence the API returns.
   },
   {
     id: "hadith",
@@ -934,15 +933,13 @@ export default function AdminVideoStudioClient({
     setError(null);
     setMessage(null);
     setWarning(null);
-    // The API refuses every manual quran film, and the studio must not walk an operator to a submit button
-    // that can only come back with a 422. Same sentence as the category card, from the same constant.
-    //
-    // This return narrows `category` to everything except quran for the rest of the function, so the four
-    // quran branches that used to live below it (the source-required message, the refusal to replace the
-    // ayah recitation with an unrelated recording, the quran_reciter voice profile, and the success message
-    // naming the ayah) are unreachable and were removed with it rather than left as dead code. Restore all
-    // four, in the same order, when the quran path reopens; they are in this file's history.
-    if (category === "quran") return setError(MANUAL_QURAN_PATH_UNAVAILABLE_AR);
+    // A quran pick that cannot be cut is refused here, before the request is sent, with the same sentence the
+    // API returns. A pick that can be cut is not stopped: the source carries its measured window and the
+    // render cuts the verse out of the recording.
+    if (category === "quran" && quranSelection) {
+      const refusal = manualQuranFilmRefusal(quranSelection);
+      if (refusal) return setError(refusal);
+    }
     if (title.trim().length < 3) return setError("اكتب عنوانًا واضحًا للفيديو.");
     if (description.trim().length < 5) return setError("أضف وصفًا موجزًا للفيديو.");
     if (isLocked && !sourceId)
@@ -1035,9 +1032,12 @@ export default function AdminVideoStudioClient({
     }> = [
       {
         category: "quran",
-        title: "تدبر سورة الفاتحة: خريطة العبودية والهداية",
-        description: "إنتاج تعليمي من نص المصحف ومصدر التفسير المرفق.",
-        sourceId: "quran:1:1",
+        // A verse whose chapter has measured boundaries, so the film is that verse cut out of the recording
+        // rather than the whole chapter under a verse's title. Al-Fatiha 1:1 was here and cannot be cut: the
+        // chapter has a recording but no measurements, so the API refuses it with the timing sentence.
+        title: "سورة الإخلاص، الآية ١",
+        description: "فيلم آية من مصحف ذِكر بتلاوة موثقة، مقطوعة عند حدّي الآية المقيسين.",
+        sourceId: "quran:112:1",
       },
     ];
     try {
@@ -1345,14 +1345,16 @@ export default function AdminVideoStudioClient({
 
               {category === "quran" && (
                 <div className="space-y-3">
-                  {/* Reachable only from a draft saved before the category closed. The reason sits above
-                      everything else so the operator reads why before touching a picker that cannot end in
-                      a film. */}
+                  {/* The path films a verse, not a chapter: the pick is cut out of the recording at the
+                      measured boundary. The line says which verses that covers, so a pick that cannot be cut
+                      is understood before it is made. */}
                   <p
                     role="status"
-                    className="rounded-xl border border-amber-300/25 bg-amber-300/5 px-3 py-2.5 text-[12px] leading-6 text-brand-cream/75"
+                    className="rounded-xl border px-3 py-2.5 text-[12px] leading-6 text-brand-cream/75"
+                    style={{ borderColor: "var(--s-line)" }}
                   >
-                    {MANUAL_QURAN_PATH_UNAVAILABLE_AR}
+                    فيلم الآية يُقطع من التلاوة عند الحدّ المقيس لبدايتها ونهايتها. السور التي قِيست حدود
+                    آياتها تُصوَّر آيةً آية، وغيرها يُرفض بسبب مكتوب بدل أن يُقدَّر الحدّ.
                   </p>
                   <div>
                     <p className="text-sm font-bold" style={{ color: "var(--s-ink)" }}>

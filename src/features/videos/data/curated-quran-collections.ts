@@ -1,3 +1,5 @@
+import { QURAN_AYAH_TIMINGS } from "@/features/videos/services/quran-ayah-windows";
+import { bundledQuranAudioUrl } from "@/features/videos/services/bundled-quran-audio";
 /**
  * مجموعات آيات جاهزة لاختيار آية في استوديو الفيديو.
  *
@@ -801,8 +803,40 @@ export const QURAN_COLLECTIONS: QuranCollection[] = [
   },
 ];
 
+/**
+ * The collections a picker may show: only verses whose surah has a bundled recitation.
+ *
+ * Measured on this list before the filter: 86 picks, 86 verses present in the store, and 82 of them
+ * impossible to film because their surah has no recording. Offering them made the page look healthy and
+ * failed one click later with a message blaming the verse. The filter is here, at the source of the list,
+ * so every consumer inherits it rather than each one remembering to ask.
+ *
+ * A collection whose every pick is filtered out stays in the list with no picks, so the page can say in its
+ * own words that this situation has nothing available yet instead of showing an empty box that looks broken.
+ */
+export function filmableQuranCollections(): QuranCollection[] {
+  return QURAN_COLLECTIONS.map((collection) => ({
+    ...collection,
+    // A pick is offered only when we hold a recording AND the verse has a measured start and end in it.
+    // Anything else would be an estimated cut, which this path refuses rather than guesses.
+    // A pick is offered only when we hold the recording AND the verse has a measured start and end in it.
+    // Either one alone promises a film the resolver cannot make: no file means nothing to cut, and no measured
+    // boundary means the only way to cut would be to guess.
+    picks: collection.picks.filter(
+      (pick) =>
+        bundledQuranAudioUrl(pick.surahId) !== null &&
+        (QURAN_AYAH_TIMINGS.get(pick.surahId) ?? []).some((entry) => entry.ayahNumber === pick.ayahNumber),
+    ),
+  }));
+}
+
 export function listQuranCollections(group: QuranCollectionGroupId): QuranCollection[] {
-  return QURAN_COLLECTIONS.filter((collection) => collection.group === group);
+  return filmableQuranCollections().filter((collection) => collection.group === group);
+}
+
+/** True when every pick of this collection was filtered out for want of a recording. */
+export function collectionHasNoFilmablePick(collection: QuranCollection): boolean {
+  return collection.picks.length === 0;
 }
 
 export function recommendedPick(collection: QuranCollection): QuranCollectionPick {

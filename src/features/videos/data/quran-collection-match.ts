@@ -1,5 +1,5 @@
 import {
-  QURAN_COLLECTIONS,
+  filmableQuranCollections,
   quranAyahLabel,
   recommendedPick,
   type QuranCollection,
@@ -114,7 +114,7 @@ export function matchQuranCollections(situation: string, limit = 3): QuranCollec
   const variantsByToken = tokens.map((token) => tokenVariants(token));
 
   const matches: QuranCollectionMatch[] = [];
-  for (const collection of QURAN_COLLECTIONS) {
+  for (const collection of filmableQuranCollections()) {
     const matched: string[] = [];
     let score = 0;
 

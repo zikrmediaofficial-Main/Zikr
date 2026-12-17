@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi } from "@/features/admin/services/admin";
-import { listVideoSources, resolveVideoSource } from "@/features/videos/services/video-sources";
+import { listVideoSources, resolveQuranSourceDetail, resolveVideoSource } from "@/features/videos/services/video-sources";
 import { listCuratedVideoSources } from "@/features/videos/data/curated-content";
 import { isKidsVideoSource } from "@/features/videos/services/video-audience-visibility";
 import { dropEditorialAdhkarSources } from "@/features/videos/services/adhkar-source-eligibility";
@@ -28,9 +28,15 @@ export async function GET(request: NextRequest) {
       if (!Number.isInteger(surahId) || !Number.isInteger(ayahNumber)) {
         return NextResponse.json({ error: "أدخل رقم السورة والآية لتحميل النص من المصحف المعتمد." }, { status: 400 });
       }
-      const source = await resolveVideoSource(category, `quran:${surahId}:${ayahNumber}`);
-      if (!source) return NextResponse.json({ error: "لم نعثر على هذه الآية في المصحف المخزن." }, { status: 404 });
-      return NextResponse.json({ source }, { headers: { "Cache-Control": "no-store" } });
+      // The verse and the audio are different facts, and the page has to be able to say which one failed.
+      const detail = await resolveQuranSourceDetail(surahId, ayahNumber);
+      if (!detail.ok) {
+        return NextResponse.json(
+          { error: detail.failure.message, reason: detail.failure.reason },
+          { status: 404 },
+        );
+      }
+      return NextResponse.json({ source: detail.source }, { headers: { "Cache-Control": "no-store" } });
     }
 
     const curated = listCuratedVideoSources(category as "hadith" | "story" | "dua" | "adhkar" | "other");
