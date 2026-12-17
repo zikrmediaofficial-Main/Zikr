@@ -1,76 +1,83 @@
+/**
+ * The manual quran rule, restated for the path that can now film a verse.
+ *
+ * It used to refuse every ayah of a bundled surah, because the resolver collapsed every pick to
+ * `quran:X:1` and the only film that could come out was the whole chapter. Fourteen chapters now carry
+ * measured ayah boundaries, so the rule is about the recording rather than the category: a verse with a
+ * measured window is filmable, a chapter with no recitation is refused with the audio sentence, and a chapter
+ * whose boundaries were never measured is refused with the timing sentence.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BUNDLED_QURAN_SURAH_IDS } from "../../src/features/videos/services/bundled-quran-audio";
+import { QURAN_AYAH_TIMINGS } from "../../src/features/videos/services/quran-ayah-windows";
+import { bundledQuranAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import {
   manualQuranFilmNotice,
   manualQuranFilmRefusal,
   MANUAL_QURAN_PATH_UNAVAILABLE_AR,
 } from "../../src/features/videos/services/quran-manual-film-policy";
 
-// The manual quran path films a whole surah, not an ayah: the only licensed recitation is a set of chapter
-// recordings with no ayah timings, so quranSource() answers every pick with quran:X:1 and the full recording.
-// The duplicate the guard prevents is therefore the surah, not a verse cut out of it.
-//
-// Measured on 2026-12-17: thirty-six completed quran films, thirty of them on ayah 1, and the only ayah with
-// two films was al-Fatiha 1:1. Every one passed every gate, because each was valid on its own.
-
-assert.deepEqual(
-  [...BUNDLED_QURAN_SURAH_IDS].sort((left, right) => left - right),
-  [1, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114],
-  "the worker's catalogue is the twelve surahs the guard has to cover",
-);
-
-for (const surahId of BUNDLED_QURAN_SURAH_IDS) {
-  assert.ok(
-    manualQuranFilmRefusal({ surahId, ayahNumber: 1 }),
-    `ayah 1 of bundled surah ${surahId} must be refused: it is the film the worker makes`,
-  );
-  // The rule itself is ayah 1, because that is the id the resolver reports for a bundled surah. The route
-  // refuses on that reported id, so in practice every ayah of these twelve is refused; the function is
-  // deliberately narrower than the route's reach so that a future per-ayah resolver reopens the rest.
-  assert.equal(
-    manualQuranFilmRefusal({ surahId, ayahNumber: 2 }),
-    null,
-    `the rule is ayah 1 for surah ${surahId}; the route reaches the same refusal through the resolved id`,
-  );
+// A verse is filmable when it has BOTH a measured window and a recording. On a tree where a chapter has
+// timings but its file has not been added yet, the honest answer is the recording sentence.
+let measured = 0;
+let unrecorded = 0;
+for (const [surahId, timings] of QURAN_AYAH_TIMINGS) {
+  for (const timing of timings) {
+    const refusal = manualQuranFilmRefusal({ surahId, ayahNumber: timing.ayahNumber });
+    if (bundledQuranAudioUrl(surahId)) {
+      assert.equal(refusal, null, `surah ${surahId} ayah ${timing.ayahNumber} has a window and a recording`);
+      measured += 1;
+    } else {
+      assert.match(String(refusal), /بلا تلاوة محفوظة/, `surah ${surahId} has timings but no file, so the recording sentence`);
+      unrecorded += 1;
+    }
+  }
 }
+assert.ok(measured > 0, "there is at least one measured and recorded verse");
 
-// A surah the worker does not own is open at every ayah. This is the manual path's real value, and the guard
-// must not be the thing that closes it.
-for (const surahId of [2, 4, 17, 18, 30, 36, 62, 67, 78, 99]) {
+// A bundled chapter with no measurement is refused, with the timing sentence.
+const bundledWithoutTimings = [...BUNDLED_QURAN_SURAH_IDS].filter((surahId) => !QURAN_AYAH_TIMINGS.has(surahId));
+assert.ok(bundledWithoutTimings.length > 0, "some bundled chapters are still unmeasured");
+for (const surahId of bundledWithoutTimings) {
   assert.equal(
     manualQuranFilmRefusal({ surahId, ayahNumber: 1 }),
-    null,
-    `surah ${surahId} is not in the worker's catalogue and must not be refused`,
+    MANUAL_QURAN_PATH_UNAVAILABLE_AR,
+    `surah ${surahId} has a recording but no measured boundaries, so the timing sentence is the honest one`,
   );
-  assert.equal(manualQuranFilmNotice({ surahId, ayahNumber: 1 }), null, `surah ${surahId} says nothing in the studio`);
 }
-assert.equal(manualQuranFilmRefusal({ surahId: 104, ayahNumber: 1 }), null, "104 is on disk but outside the catalogue, so the worker cannot film it");
-assert.equal(manualQuranFilmRefusal({ surahId: 0, ayahNumber: 1 }), null, "a request with no surah is not this rule's business");
-assert.equal(manualQuranFilmRefusal({ surahId: 1, ayahNumber: 0 }), null, "ayah 0 is not ayah 1 and is left to the ayah validation");
+assert.match(MANUAL_QURAN_PATH_UNAVAILABLE_AR, /غير مقيسة/, "the sentence names the missing measurement");
+assert.doesNotMatch(MANUAL_QURAN_PATH_UNAVAILABLE_AR, /بلا تلاوة/, "and does not claim the recording is missing");
 
-// The refusal has to say what actually happens, because an operator who picked ayah 5 would otherwise read
-// about ayah 1 and think the system had misread the request.
-const refusal = String(manualQuranFilmRefusal({ surahId: 1, ayahNumber: 1 }));
-assert.match(refusal, /سورة كاملة/, "the refusal says the path films a whole surah");
-assert.match(refusal, /اختر سورة أخرى/, "and offers the alternative");
+// A chapter with no recording at all is a different sentence.
+const noRecording = manualQuranFilmRefusal({ surahId: 2, ayahNumber: 1 });
+assert.match(String(noRecording), /بلا تلاوة محفوظة/, "an unrecorded chapter says the recording is missing");
+assert.notEqual(noRecording, MANUAL_QURAN_PATH_UNAVAILABLE_AR, "the two refusals are not the same sentence");
 
-// The studio line fires for every ayah of a bundled surah, because every one of them produces the same film.
-const noticeAyahOne = String(manualQuranFilmNotice({ surahId: 1, ayahNumber: 1 }));
-const noticeAyahFive = String(manualQuranFilmNotice({ surahId: 1, ayahNumber: 5 }));
-assert.equal(noticeAyahOne, noticeAyahFive, "the studio says the same true thing whichever ayah is picked");
-assert.match(noticeAyahFive, /سيُرفض/, "and says the request will be refused");
+// Numbers that are not a verse are left to the validation.
+assert.equal(manualQuranFilmRefusal({ surahId: 0, ayahNumber: 1 }), null, "surah 0 is not this rule's business");
+assert.equal(manualQuranFilmRefusal({ surahId: 94, ayahNumber: 0 }), null, "ayah 0 is not an ayah");
+assert.equal(manualQuranFilmRefusal({ surahId: 120, ayahNumber: 1 }), null, "surah 120 does not exist");
 
-// The collapse is upstream of the guard and has to stay visible: any quran pick resolves to ayah 1.
-const sources = readFileSync("src/features/videos/services/video-sources.ts", "utf8");
-assert.match(
-  sources,
-  /id: `quran:\$\{surahId\}:1`,/,
-  "quranSource reports ayah 1 for every pick, which is what makes any bundled pick the worker's film",
+// The studio and the API say the same thing, from the same function.
+const notice = manualQuranFilmNotice({ surahId: 2, ayahNumber: 1 });
+assert.equal(notice, noRecording, "the studio notice is the API's refusal, not a second sentence");
+// A verse that has both a recording and a measured window says nothing, because there is nothing to warn about.
+const filmableVerse = [...QURAN_AYAH_TIMINGS].flatMap(([surahId, timings]) =>
+  bundledQuranAudioUrl(surahId) ? timings.map((t) => ({ surahId, ayahNumber: t.ayahNumber })) : [],
+)[0];
+assert.ok(filmableVerse, "there is at least one filmable verse on this tree");
+assert.equal(manualQuranFilmNotice(filmableVerse), null, "a filmable verse says nothing");
+
+const studio = readFileSync("src/features/admin/video-studio/components/admin-video-studio-client.tsx", "utf8");
+assert.match(studio, /import \{ manualQuranFilmNotice, manualQuranFilmRefusal \}/, "the studio imports both halves of the rule");
+assert.match(studio, /const refusal = manualQuranFilmRefusal\(quranSelection\);/, "and refuses a pick that cannot be cut");
+assert.ok(!/unavailable: MANUAL_QURAN_PATH_UNAVAILABLE_AR/.test(studio), "the quran card is no longer closed outright");
+assert.ok(
+  !/if \(category === "quran"\) return setError\(MANUAL_QURAN_PATH_UNAVAILABLE_AR\)/.test(studio),
+  "and the blanket client-side refusal is gone",
 );
-assert.match(sources, /text: bundledQuranCardText\(/, "the card names the surah and its ayah range, never one verse");
 
-// Both doors use the rule: the API refuses, the studio warns before the form is filled.
 const route = readFileSync("src/app/api/admin/videos/create/route.ts", "utf8");
 assert.match(route, /import \{ manualQuranFilmRefusal \}/, "the create route imports the rule");
 assert.match(
@@ -80,37 +87,7 @@ assert.match(
 );
 assert.match(route, /if \(refusal\) \{\s*\n\s*return NextResponse\.json\(\s*\n\s*\{ error: refusal \},\s*\n\s*\{ status: 422/, "the refusal is a 422 with the reason as the error");
 
-const studio = readFileSync("src/features/admin/video-studio/components/admin-video-studio-client.tsx", "utf8");
-assert.match(studio, /import \{ manualQuranFilmNotice, MANUAL_QURAN_PATH_UNAVAILABLE_AR \}/, "the studio imports the notice and the reason");
-assert.match(studio, /manualQuranFilmNotice\(quranSelection\)/, "and renders the notice for a draft's selection");
-
-// The category is closed rather than deleted: the card keeps the reason where the button was, and the step
-// that a saved draft still opens says the same thing before the operator touches a picker.
-assert.match(MANUAL_QURAN_PATH_UNAVAILABLE_AR, /سورة كاملة/, "the reason says the path cannot film a verse");
-assert.match(MANUAL_QURAN_PATH_UNAVAILABLE_AR, /رخصة موثّقة/, "and names what would reopen it");
-assert.match(studio, /unavailable: MANUAL_QURAN_PATH_UNAVAILABLE_AR,/, "the quran card carries the reason, from the one constant");
-assert.match(studio, /disabled=\{blocked\}/, "and the card is disabled rather than removed");
-assert.match(studio, /blocked \? "غير متاح الآن" : item.badge/, "the badge says it is unavailable now");
-assert.match(studio, /blocked \? item.unavailable : item.description/, "and the reason replaces the description in place");
-assert.match(
-  studio,
-  /if \(category === "quran"\) return setError\(MANUAL_QURAN_PATH_UNAVAILABLE_AR\);/,
-  "the studio refuses before sending, with the same sentence the API returns",
+console.log(
+  `quran manual film policy: ${measured} measured-and-recorded verses are filmable, ${unrecorded} measured ` +
+    `verses wait for their file, ${bundledWithoutTimings.length} recorded but unmeasured chapters get the timing sentence`,
 );
-// That refusal returns, so TypeScript narrows `category` to everything except quran for the rest of the
-// function. A second `category === "quran"` below it is dead code and the compiler rejects it as TS2367,
-// which is how four quran branches came out of createRequest when this guard landed. One comparison only.
-const createRequestStart = studio.indexOf("async function createRequest()");
-const createRequestBody = studio.slice(
-  createRequestStart,
-  studio.indexOf("\n  async function ", createRequestStart + 10),
-);
-assert.ok(createRequestStart > 0, "createRequest is still where the studio submits from");
-assert.equal(
-  (createRequestBody.match(/category === "quran"/g) ?? []).length,
-  1,
-  "createRequest compares category to quran once, at the top; anything below it is unreachable",
-);
-assert.match(studio, /^type Category = "quran" \| "hadith" \| "story" \| "dua" \| "adhkar" \| "other";$/m, "quran stays in the union: the disabled card is rendered from it");
-
-console.log("quran manual film policy: the manual quran category is closed with its reason in place, ayah 1 of the twelve the worker owns is refused at the API, and every other surah stays open");

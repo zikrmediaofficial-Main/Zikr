@@ -268,6 +268,21 @@ export async function POST(request: NextRequest) {
               ayahNumber: Number(source.id.split(":")[2]),
             }
           : {}),
+        // A quran source that knows its measured boundaries is a verse, not the chapter. The render cuts
+        // the bundled recording to these two numbers, which is the same pair of content fields the worker
+        // writes for its own window films - one film spec, two callers, so a manual verse and an automatic
+        // window cannot diverge in what they draw or how they cut.
+        ...(category === "quran" && source.window
+          ? {
+              quranWindow: { fromAyah: source.window.fromAyah, toAyah: source.window.toAyah },
+              fromAyah: source.window.fromAyah,
+              toAyah: source.window.toAyah,
+              audioStartMs: source.audioStartMs ?? null,
+              audioEndMs: source.audioEndMs ?? null,
+              cardText: source.cardText ?? null,
+              quranAyahs: [{ ayahNumber: source.window.fromAyah, text: sourceText }],
+            }
+          : {}),
       };
     } else {
       const candidate =

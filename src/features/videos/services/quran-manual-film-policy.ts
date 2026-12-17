@@ -1,67 +1,69 @@
-import { BUNDLED_QURAN_SURAH_IDS } from "./bundled-quran-audio";
+import { bundledQuranAudioUrl } from "./bundled-quran-audio";
+import { QURAN_AYAH_TIMINGS } from "./quran-ayah-windows";
 
 /**
- * What the manual quran path may film, now that the worker films the same twelve surahs itself.
+ * What the manual quran path may film.
  *
- * The manual path does not film an ayah. The only recitation the quran category may use is a set of
- * chapter recordings, and no ayah timings exist for them: silencedetect finds no gap at any threshold, so a
- * verse cannot be cut out of one. quranSource() therefore answers every quran pick, ayah 3 of al-Fatiha
- * included, with the whole surah: the id quran:X:1, the card "سورة X، الآيات ١-N", and the full recording.
- * The ayah the operator chose survives only as the label the studio prints beside the form.
+ * It used to film a whole chapter for every pick, because the resolver collapsed every ayah to `quran:X:1`.
+ * Measured on 2026-12-17: thirty-six completed quran films, thirty of them on ayah 1, and the only ayah
+ * carrying two films was al-Fatiha 1:1. Each was valid on its own, which is why no gate caught them.
  *
- * So the duplicate is not "ayah 1", it is "the surah". Any pick of a surah the worker owns produces the film
- * the worker already made. Measured on 2026-12-17: thirty-six completed quran films, thirty of them on
- * ayah 1, and the only ayah carrying two films was al-Fatiha 1:1. Each was valid on its own, which is why no
- * gate was ever going to catch them.
- *
- * The rule refuses ayah 1 of a bundled surah. Because the resolver collapses every ayah to that same id,
- * that refuses every manual request on the twelve in practice; the words below say so, because an operator
- * who asked for ayah 5 should not be told about ayah 1. The other hundred and two surahs are open to this
- * rule. Today the resolver cannot serve them either, since a surah with no bundled recording has no audio to
- * film, and that gap belongs to the plan rather than to this guard.
+ * Now that fourteen chapters carry measured ayah boundaries, a verse inside one of them is a real film: the
+ * resolver reports `quran:X:N`, the card names that verse, and the render cuts the recording to the measured
+ * start and end of it. What this rule refuses is the verse we cannot cut - a chapter with no recitation, and
+ * a chapter whose boundaries were never measured. Those are different sentences because the fix differs: one
+ * needs a recording, the other needs a measurement.
  *
  * No bypass. A bypass is the path of least resistance the first time somebody is in a hurry, and a guard
  * with a bypass is decoration.
  */
 
-function bundledSurah(surahId: number): boolean {
-  return Number.isInteger(surahId) && BUNDLED_QURAN_SURAH_IDS.includes(surahId);
-}
-
-/** Why this manual quran film is refused, or null when it may be made. */
-export function manualQuranFilmRefusal(input: { surahId: number; ayahNumber: number }): string | null {
-  if (!bundledSurah(input.surahId)) return null;
-  if (Number(input.ayahNumber) !== 1) return null;
-  return (
-    "هذا المسار يصوّر سورة كاملة لا آية: التلاوة المحفوظة سورة كاملة بلا توقيتات آيات، " +
-    "فأي آية تختارها من هذه السورة تُنتج فيلم السورة كاملة، وهو الفيلم نفسه الذي يصوّره العامل. " +
-    "اختر سورة أخرى، أو اترك هذه السورة للعامل."
-  );
-}
-
 /**
- * Why the studio no longer offers the quran category in the manual path.
+ * The sentence for a pick whose chapter has a recording but no measured boundaries.
  *
- * The category card, the step that opens from a saved draft and the client-side refusal all read this one
- * sentence, so the three cannot drift. It gives the reason rather than saying the option is gone: a missing
- * button teaches nobody, and the next person rebuilds it.
+ * The API returns this same text as its refusal, so the operator cannot read one thing in the studio and
+ * another from the server.
  */
 export const MANUAL_QURAN_PATH_UNAVAILABLE_AR =
-  "المسار اليدوي لا يصوّر آية: التلاوة المرخّصة عندنا سور كاملة بلا توقيتات آيات، " +
-  "فأي اختيار آية يُنتج فيلم السورة كاملة، وهو الفيلم نفسه الذي يصوّره العامل. " +
-  "يعود الخيار عندما تتوفر تلاوة آية بآية برخصة موثّقة.";
+  "هذه الآية لا يمكن تصويرها الآن: تلاوة سورتها محفوظة، لكن حدود آياتها غير مقيسة، " +
+  "والمسار لا يقطع آية بحدس. اختر آية من سورة قِيست حدود آياتها.";
 
 /**
- * What the studio says beside a quran draft saved before the path closed, or null when there is nothing to
- * say.
+ * Why this manual quran film cannot be made, or null when it can.
  *
- * One sentence for every ayah of a bundled surah, because the situation is the same for all of them: the
- * film that would come out is the whole surah, and the worker already made it.
+ * The manual path used to refuse every pick of a bundled surah, because the only thing it could produce was
+ * the whole chapter under a narrower card. That was true while the resolver collapsed every ayah to
+ * `quran:X:1`. It is no longer the whole truth: fourteen chapters now carry measured ayah boundaries, and a
+ * verse inside one of them can be cut out of the recording at the boundary the measurement put there.
+ *
+ * So the rule is now about the recording rather than about the category. A verse is refused when the chapter
+ * has no bundled recitation at all, and when it has one whose ayah boundaries were never measured - because
+ * the only way to film it then would be to estimate a boundary, and an estimated boundary on a Quran verse is
+ * the one error worth refusing outright. What is left open is a verse we can cut at a measured edge.
+ */
+export function manualQuranFilmRefusal(input: { surahId: number; ayahNumber: number }): string | null {
+  if (!Number.isInteger(input.surahId) || input.surahId < 1 || input.surahId > 114) return null;
+  // A number that is not an ayah is the validation's business, not this rule's.
+  if (!Number.isInteger(input.ayahNumber) || input.ayahNumber < 1) return null;
+  // The recording is checked first, because a measured window without a file is not filmable and the sentence
+  // for it is about the recording, not about the measurement.
+  if (!bundledQuranAudioUrl(input.surahId)) {
+    return (
+      "هذه السورة بلا تلاوة محفوظة بعد، فلا يمكن تصوير آية منها الآن. " +
+      "التلاوة المرخّصة تغطي السور القصيرة فقط حتى تُضاف غيرها."
+    );
+  }
+  const timings = QURAN_AYAH_TIMINGS.get(input.surahId);
+  if (timings?.some((entry) => entry.ayahNumber === input.ayahNumber)) return null;
+  return MANUAL_QURAN_PATH_UNAVAILABLE_AR;
+}
+
+/**
+ * What the studio says beside a quran pick that cannot become a film, or null when it can.
+ *
+ * One sentence, the same one the API returns, so the operator reads the refusal while choosing rather than
+ * after writing a title.
  */
 export function manualQuranFilmNotice(input: { surahId: number; ayahNumber: number }): string | null {
-  if (!bundledSurah(input.surahId)) return null;
-  return (
-    "اختيار أي آية من هذه السورة يُنتج فيلم السورة كاملة، لأن التلاوة المحفوظة سورة كاملة بلا توقيتات آيات. " +
-    "والعامل يصوّر هذه السورة بنفسه، فالطلب سيُرفض. اختر سورة لا يصوّرها العامل."
-  );
+  return manualQuranFilmRefusal(input);
 }

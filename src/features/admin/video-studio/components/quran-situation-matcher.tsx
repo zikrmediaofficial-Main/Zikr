@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import {
-  QURAN_COLLECTIONS,
+  filmableQuranCollections,
   QURAN_COLLECTION_GROUPS,
   quranAyahLabel,
   recommendedPick,
@@ -85,7 +85,7 @@ export default function QuranSituationMatcher({
                   {group.title} — {group.question}
                 </p>
                 <div className="mt-1 flex flex-wrap gap-1">
-                  {QURAN_COLLECTIONS.filter((collection) => collection.group === group.id)
+                  {filmableQuranCollections().filter((collection) => collection.group === group.id && collection.picks.length > 0)
                     .slice(0, 2)
                     .map((collection) => (
                       <button
