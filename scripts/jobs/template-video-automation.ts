@@ -59,7 +59,7 @@ import { textScreenForRender } from "../../src/features/videos/services/clip-lib
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
-import { cairoDayKey, conflictingQuranWindowRow, describeQuranDayClash, nextCairoDayStart, type QuranQueueRow } from "../../src/features/social/services/quran-day-uniqueness";
+import { cairoDayKey, conflictingQuranWindowRow, describeQuranDayClash, nextCairoDayStart, sameSurahDifferentWindowRow, type QuranQueueRow } from "../../src/features/social/services/quran-day-uniqueness";
 import {
   quranNextUnfilmedWindow,
   quranWindowFromContent,
@@ -5653,17 +5653,26 @@ export async function queueSocialItems(
     if (surahId !== null) {
       const dayKey = cairoDayKey(scheduledAt);
       const window = quranWindowFromContent(request.content, bundledQuranAyahCount);
-      const clash = dayKey
-        ? conflictingQuranWindowRow(await quranQueueRowsForDay(dayKey, signal), { surahId, window }, dayKey)
-        : null;
+      const dayRows = dayKey ? await quranQueueRowsForDay(dayKey, signal) : [];
+      const clash = dayKey ? conflictingQuranWindowRow(dayRows, { surahId, window }, dayKey) : null;
       if (clash && dayKey) {
         const nextDay = nextCairoDayStart(dayKey);
         if (nextDay) {
           const moved = await reserveScheduledAt(targets, undefined, nextDay);
           console.info(
-            `[template-video] ${describeQuranDayClash(clash)} (queue row ${clash.rowId}); ${window ? quranWindowId(window) : `surah ${surahId}`} (${request.id}) moves to ${moved} rather than publishing twice in one Cairo day.`,
+            `[template-video] ${describeQuranDayClash(clash)} (queue row ${clash.rowId}); ${window ? quranWindowId(window) : `surah ${surahId}`} (${request.id}) moves to ${moved} rather than publishing the same passage twice in one Cairo day.`,
           );
           scheduledAt = moved;
+        }
+      } else if (dayKey && window) {
+        // Another window of the same surah on the same day is allowed: it is the next passage, not a
+        // duplicate. Nothing moves, and the line is here so the day rule's decision is visible - with the
+        // seed loop emitting windows, this is the only place anyone can see that it allowed it on purpose.
+        const neighbour = sameSurahDifferentWindowRow(dayRows, { surahId, window }, dayKey);
+        if (neighbour) {
+          console.info(
+            `[template-video] ${quranWindowId(window)} publishes on ${dayKey} alongside ${neighbour.window ? quranWindowId(neighbour.window) : `surah ${surahId}`} (queue row ${neighbour.id}); two windows of surah ${surahId} are two passages, which the day rule allows.`,
+          );
         }
       }
     }

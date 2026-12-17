@@ -126,8 +126,14 @@ export function quranNextUnfilmedWindow(input: {
   ayahCountOf: (surahId: number) => number | null;
   filmed: readonly QuranWindow[];
   maxAyahsPerWindow: number;
+  /**
+   * Windows already claimed by something that is not a film yet - the rows queued for the day being filled.
+   * They are treated as taken, so a second window asked for on the same day is the next one after them: no
+   * ayah published twice, and no ayah jumped over and never filmed.
+   */
+  reserved?: readonly QuranWindow[];
 }): QuranWindow | null {
-  const coverage = quranWindowCoverage(input.filmed);
+  const coverage = quranWindowCoverage([...input.filmed, ...(input.reserved ?? [])]);
   const maxAyahs = Math.max(1, Math.floor(input.maxAyahsPerWindow));
   for (const surahId of input.surahIds) {
     const ayahCount = input.ayahCountOf(surahId);

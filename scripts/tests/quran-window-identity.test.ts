@@ -20,6 +20,7 @@ import {
   conflictingQuranRow,
   conflictingQuranWindowRow,
   describeQuranDayClash,
+  sameSurahDifferentWindowRow,
   type QuranQueueRow,
 } from "../../src/features/social/services/quran-day-uniqueness";
 
@@ -115,6 +116,19 @@ function main() {
     null,
     "a filmed chapter is not offered again",
   );
+  // A window already queued for the day is taken, so the next one asked for is the window after it: the
+  // second film of a day continues the chapter rather than repeating or skipping an ayah.
+  assert.deepEqual(
+    quranNextUnfilmedWindow({
+      surahIds: [105],
+      ayahCountOf,
+      filmed: [],
+      reserved: [{ surahId: 105, fromAyah: 1, toAyah: 2 }],
+      maxAyahsPerWindow: 2,
+    }),
+    { surahId: 105, fromAyah: 3, toAyah: 4 },
+  );
+
   // A chapter with no audio is skipped rather than guessed at.
   assert.deepEqual(
     quranNextUnfilmedWindow({ surahIds: [97, 105], ayahCountOf, filmed: [], maxAyahsPerWindow: 2 }),
@@ -130,8 +144,12 @@ function main() {
   assert.equal(sameWindow?.rowId, "a");
   assert.equal(sameWindow?.reason, "same-window");
   assert.match(describeQuranDayClash(sameWindow!), /quran:105:1-4 already publishes that day/);
-  const sameSurah = conflictingQuranWindowRow(rows, { surahId: 105, window: { surahId: 105, fromAyah: 5, toAyah: 5 } }, "2026-12-18");
-  assert.equal(sameSurah?.reason, "same-surah", "another part of the same chapter is still refused, on its own rule");
+  // Another window of the same chapter on the same day is the next passage, not a duplicate, so it is
+  // allowed - and named, so the log shows the rule allowed it rather than missed it.
+  const nextWindow = { surahId: 105, fromAyah: 5, toAyah: 5 };
+  assert.equal(conflictingQuranWindowRow(rows, { surahId: 105, window: nextWindow }, "2026-12-18"), null);
+  assert.equal(sameSurahDifferentWindowRow(rows, { surahId: 105, window: nextWindow }, "2026-12-18")?.id, "a");
+  assert.equal(sameSurahDifferentWindowRow(rows, { surahId: 108, window: { surahId: 108, fromAyah: 1, toAyah: 1 } }, "2026-12-18"), null);
   assert.equal(conflictingQuranWindowRow(rows, { surahId: 108, window: { surahId: 108, fromAyah: 1, toAyah: 1 } }, "2026-12-18"), null);
   // A row that names its window but not its surah is still caught.
   const windowOnly: QuranQueueRow[] = [
