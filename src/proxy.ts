@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createMiddlewareClient } from "@/lib/supabase/middleware";
 import { copyResponseCookies } from "@/lib/supabase/copy-response-cookies";
+import { withRefreshedCookies } from "@/lib/supabase/forward-refreshed-cookies";
 import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
@@ -119,6 +120,24 @@ export async function proxy(request: NextRequest) {
         new URL("/profile", getCanonicalAuthBaseUrl(request.nextUrl.origin)),
       ),
     );
+  }
+
+  // A refreshed session must reach the handler on THIS request. The headers above were
+  // snapshotted before the refresh ran, so the handler's own client read the expired token,
+  // resolved anonymous, and answered 401 to a signed-in admin. Rebuild the forwarded headers
+  // from the cookie store the refresh wrote to, and keep the Set-Cookie headers on the
+  // replacement response. One handler run, with the right cookie - not a retry.
+  if (user) {
+    const forwardedHeaders = withRefreshedCookies(request.headers, request.cookies.getAll());
+    forwardedHeaders.set("x-zikr-pathname", pathname);
+    const forwardedCsp = withCsp(forwardedHeaders);
+    const forwarded = NextResponse.next({ request: { headers: forwardedHeaders } });
+    forwarded.headers.set("Content-Security-Policy", forwardedCsp);
+    forwarded.headers.set(
+      "x-zikr-request-class",
+      classifyRequest({ pathname, search: request.nextUrl.search, headers: request.headers }),
+    );
+    return copyResponseCookies(response, forwarded);
   }
 
   // Return the same `response` so Set-Cookie headers are forwarded
