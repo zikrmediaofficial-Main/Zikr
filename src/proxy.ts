@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createMiddlewareClient } from "@/lib/supabase/middleware";
 import { copyResponseCookies } from "@/lib/supabase/copy-response-cookies";
+import { carriesSupabaseSession, withRefreshedCookies } from "@/lib/supabase/forward-refreshed-cookies";
 import { getCanonicalAuthBaseUrl } from "@/lib/auth-enhanced";
 import { PRODUCTION_URL } from "@/lib/site";
 import { buildContentSecurityPolicy } from "@/lib/csp";
 import { classifyRequest } from "@/lib/request-class";
+import { getPublicEnv } from "@/lib/env";
 import { deploymentEnvironment } from "@/lib/deployment-environment";
 
 const PROTECTED_PREFIXES = ["/profile", "/favorites", "/admin", "/wird", "/wird/memorization"];
@@ -90,6 +92,16 @@ export async function proxy(request: NextRequest) {
   // asset. Free-plan analytics cannot separate them, so the class travels with the response and
   // whoever counts requests reads it from here rather than guessing.
   response.headers.set("x-zikr-request-class", classifyRequest({ pathname: request.nextUrl.pathname, search: request.nextUrl.search, headers: request.headers }));
+  // A request with no Supabase session cookie cannot belong to a signed-in user, so the
+  // session read - and the client built before it - is pure cost there. On /auth/login,
+  // which is no-store, that cost lands on the request that has to start a cold isolate.
+  // A stale, expired or malformed token still counts as a session and is still read.
+  const publicEnv = getPublicEnv();
+  const carriesSession = carriesSupabaseSession(request.cookies.getAll(), publicEnv.NEXT_PUBLIC_SUPABASE_URL ?? "");
+  if (!carriesSession) {
+    return isProtected ? redirectToLogin(request, response) : response;
+  }
+
   const { supabase, configured } = createMiddlewareClient(request, response);
 
   if (!configured || !supabase) {
@@ -119,6 +131,24 @@ export async function proxy(request: NextRequest) {
         new URL("/profile", getCanonicalAuthBaseUrl(request.nextUrl.origin)),
       ),
     );
+  }
+
+  // A refreshed session must reach the handler on THIS request. The headers above were
+  // snapshotted before the refresh ran, so the handler's own client read the expired token,
+  // resolved anonymous, and answered 401 to a signed-in admin. Rebuild the forwarded headers
+  // from the cookie store the refresh wrote to, and keep the Set-Cookie headers on the
+  // replacement response. One handler run, with the right cookie - not a retry.
+  if (user) {
+    const forwardedHeaders = withRefreshedCookies(request.headers, request.cookies.getAll());
+    forwardedHeaders.set("x-zikr-pathname", pathname);
+    const forwardedCsp = withCsp(forwardedHeaders);
+    const forwarded = NextResponse.next({ request: { headers: forwardedHeaders } });
+    forwarded.headers.set("Content-Security-Policy", forwardedCsp);
+    forwarded.headers.set(
+      "x-zikr-request-class",
+      classifyRequest({ pathname, search: request.nextUrl.search, headers: request.headers }),
+    );
+    return copyResponseCookies(response, forwarded);
   }
 
   // Return the same `response` so Set-Cookie headers are forwarded
