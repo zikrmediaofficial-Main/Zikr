@@ -1,10 +1,9 @@
-// One unread page on a small sweep is a flake, and the sweep must say so once.
+// A page that cannot be measured fails the sweep, and the sweep says so once.
 //
-// The tolerance was a bare fraction: floor(asked.length * 0.1). The admin surface asks for 8
-// pages, so the limit was 0, and a single page the host refused failed the run while the console
-// line beside it printed "unmeasured, recorded and not fatal on its own". Those two statements
-// cannot both be true about the same page. The limit now has a floor of one page, and the console
-// line reads the verdict instead of describing it.
+// The tolerance is a bare fraction: floor(asked.length * 0.1). The admin surface asks for 8 pages,
+// so the limit is 0 and a single page the host refused fails the run - the right direction, and the
+// reason a floor of one was removed again on 2026-12-17: a floor let a page through unlooked at
+// while the run reported a pass.
 
 import assert from "node:assert/strict";
 
@@ -12,16 +11,17 @@ import { sweepVerdict } from "../contrast-pixels.mjs";
 
 const asked = ["/a", "/b", "/c", "/d", "/e", "/f", "/g", "/h"];
 
-// The case that shipped: 8 pages asked for, 1 unread. This used to fail.
+// The case that matters: 8 pages asked for, 1 unread. A page nobody looked at is not a pass.
 const one = sweepVerdict({ askedPages: asked, unmeasured: [{ path: "/a" }], baselinePages: {} });
-assert.equal(one.limit, 1, "an 8-page sweep tolerates one page");
-assert.equal(one.fail, false, "one unread page of eight does not fail the run");
-assert.deepEqual(one.reasons, [], "and it gives no reason to fail");
+assert.equal(one.limit, 0, "an 8-page sweep tolerates no unread page");
+assert.equal(one.fail, true, "one unread page of eight fails the run");
+assert.match(one.reasons[0], /above the 0-page tolerance/, "and the reason names the limit that was exceeded");
 
-// The floor does not make silence free: two unread pages of eight still fail.
-const two = sweepVerdict({ askedPages: asked, unmeasured: [{ path: "/a" }, { path: "/b" }], baselinePages: {} });
-assert.equal(two.fail, true, "two unread pages of eight fail the run");
-assert.match(two.reasons[0], /above the 1-page tolerance/, "and the reason names the limit that was exceeded");
+// The fraction still binds on a sweep big enough to earn it: 20 pages tolerate one.
+const twenty = Array.from({ length: 20 }, (_, i) => "/p" + i);
+const big = sweepVerdict({ askedPages: twenty, unmeasured: [{ path: "/p0" }], baselinePages: {} });
+assert.equal(big.limit, 2, "a 20-page sweep tolerates two");
+assert.equal(big.fail, false, "one unread page of twenty is inside the tolerance");
 
 // A page that measured clean in the baseline and cannot be read now is still its own reason,
 // whatever the count.
