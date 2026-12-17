@@ -14,6 +14,7 @@ const templatesRoute = read("src/app/api/admin/video/templates/route.ts");
 const narrationUploadRoute = read("src/app/api/admin/video-generation/narration-upload/route.ts");
 const videoUploadRoute = read("src/app/api/admin/videos/upload/route.ts");
 const contentPublisher = read("scripts/jobs/content-publishing.ts");
+const videoMediaContract = read("src/features/videos/services/video-media-contract.ts");
 const studioClient = read("src/features/admin/video-studio/components/admin-video-studio-client.tsx");
 const templateClient = read("src/features/admin/video-templates/components/template-studio-client.tsx");
 const uploadField = read("src/features/admin/components/video-upload-field.tsx");
@@ -93,10 +94,14 @@ assert.match(videoUploadRoute, /requireAdminStepUpApi\(['"]video\.manage['"]/);
 const videoUploadPost = videoUploadRoute.slice(videoUploadRoute.indexOf("export async function POST"));
 assert.ok(videoUploadPost.indexOf("requireAdminStepUpApi") < videoUploadPost.indexOf("createPresignedUploadUrl"));
 
-assert.match(contentPublisher, /metadata\.mediaState !== ["']purged["']/,
+// The media-state checks now live in the canonical predicate that owns them; the property is
+// pinned where it lives, and the publisher must still call that predicate.
+assert.match(videoMediaContract, /metadata\.mediaState !== ["']purged["']/,
   "scheduled video publication must reject media already marked purged");
-assert.match(contentPublisher, /metadata\.mediaState !== ["']unlinked["']/,
+assert.match(videoMediaContract, /metadata\.mediaState !== ["']unlinked["']/,
   "scheduled video publication must reject media whose storage link is unlinked");
+assert.match(contentPublisher, /isApprovedZikrOwnedCloudinaryMedia\(metadata\)/,
+  "scheduled video publication must use the canonical ZIKR-owned media predicate");
 assert.match(contentPublisher, /!approval\.approved/,
   "scheduled video publication must revalidate the source-bound approval snapshot");
 

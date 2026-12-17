@@ -521,14 +521,17 @@ for (const token of [
 if (approvalRoute.includes("publishedInternally: true") || approvalRoute.includes("catalogPublished: true")) {
   failures.push("Admin approval must not claim that the internal content-publishing queue has already published the video");
 }
-const internalVideoMediaValidation = contentPublisher.match(
-  /const parsed = new URL\(mediaUrl\);([\s\S]*?)\n\s*\} catch \{/,
-)?.[1] ?? "";
+// The Cloudinary ownership and media-state checks moved into the canonical predicate in
+// video-media-contract; the publisher must still call it and the predicate must still refuse
+// retired media, so both halves are asserted where they now live.
+const videoMediaContract = read("src/features/videos/services/video-media-contract.ts");
 if (!contentPublisher.includes("content_publish_queue") ||
     !contentPublisher.includes("inspectVideoQueueItemApproval") ||
     !contentPublisher.includes("!approval.approved") ||
-    !internalVideoMediaValidation.includes('metadata.mediaState !== "purged"') ||
-    !internalVideoMediaValidation.includes('metadata.mediaState !== "unlinked"') ||
+    !contentPublisher.includes("isApprovedZikrOwnedCloudinaryMedia(metadata)") ||
+    !videoMediaContract.includes('metadata.mediaState !== "purged"') ||
+    !videoMediaContract.includes('metadata.mediaState !== "unlinked"') ||
+    !videoMediaContract.includes('parsed.pathname.includes("/video/upload/")') ||
     !contentPublisher.includes("row.published !== false")) {
   failures.push("Internal video publication must remain behind the scheduled content queue's QA and media-state checks");
 }

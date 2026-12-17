@@ -29,8 +29,11 @@ assert.match(job, /inspectVideoQueueItemApproval/,
   "internal video site publication must revalidate the canonical generation request approval snapshot");
 assert.match(job, /metadata\.kidsVideoQaStatus === "passed" && automatedQa\.status === "passed"/,
   "Kids video site publication must require both the dedicated Kids QA gate and the automated QA pass");
-assert.match(job, /parsed\.pathname\.includes\("\/video\/upload\/"\)/,
+const mediaContract = readFileSync("src/features/videos/services/video-media-contract.ts", "utf8");
+assert.match(mediaContract, /parsed\.pathname\.includes\("\/video\/upload\/"\)/,
   "internal video publication must reject non-video Cloudinary URLs");
+assert.match(job, /isApprovedZikrOwnedCloudinaryMedia\(metadata\)/,
+  "internal video publication must use the canonical ZIKR-owned Cloudinary media predicate");
 assert.match(job, /resolveVideoMediaUrl\(/,
   "scheduled video publication must use the same canonical playable-media resolver as public video routes");
 assert.match(job, /select=id,updated_at,published,youtube_id,metadata/,
