@@ -187,7 +187,9 @@ export function RamlShiftHud({
             {/* The speed, because the rule is "inside the ring while slow" and
                 there is nothing else on screen that says how slow slow is. */}
             <div style={{ fontSize: 12, fontWeight: 800, color: view.speed > 6 ? "#ffb3a7" : "#9ff0c0" }}>
-              {num(Math.abs(view.speed) * 3.6)} كم/س
+              {/* Backwards is a fact a driver should see: the number alone is the
+                  same number in either gear. */}
+              {view.speed < -0.2 ? `رجوع ${num(Math.abs(view.speed) * 3.6)}` : num(Math.abs(view.speed) * 3.6)} كم/س
             </div>
             {onboard ? (
               <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(253,243,215,0.72)" }}>
@@ -329,6 +331,72 @@ function ShiftCard({ report }: { report: ShiftReport }) {
             </div>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The pause menu: two doors, both one tap, both Arabic.
+ *
+ * A paused shift used to offer one thing - carry on - so a child whose shift
+ * could no longer be won had no way out but closing the page, and in the app
+ * that means losing their place. The restart is the shell's own restart: it
+ * rebuilds the scene and draws a fresh shift, so the car, the clock, the fares,
+ * the cash, the passenger and the shift counter all go back to the start.
+ *
+ * The hint is here rather than on the pad because this is where a stuck player
+ * looks, and because the pad has no room on a 320 px phone for a fifth button.
+ */
+export function RamlPauseMenu({ onResume, onRestart }: { onResume: () => void; onRestart: () => void }) {
+  const button = (extra: CSSProperties): CSSProperties => ({
+    width: "100%",
+    minHeight: 52,
+    borderRadius: 14,
+    fontFamily: FONT,
+    fontSize: 17,
+    fontWeight: 800,
+    cursor: "pointer",
+    ...extra,
+  });
+  return (
+    <div
+      dir="rtl"
+      lang="ar"
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: 20,
+        display: "grid",
+        placeItems: "center",
+        padding: 16,
+        background: "rgba(4, 14, 19, 0.82)",
+        fontFamily: FONT,
+        color: INK,
+        textAlign: "center",
+      }}
+    >
+      <div style={{ width: "100%", maxWidth: 300, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ fontSize: 15, fontWeight: 900, color: GOLD }}>اللعبة واقفة</div>
+        <p style={{ margin: 0, fontSize: 12, lineHeight: 1.8, color: "rgba(253,243,215,0.78)" }}>
+          علقت في حيطة؟ اضغط مطوّل على «فرملة» وارجع لورا.
+        </p>
+        <button
+          type="button"
+          onClick={onResume}
+          aria-label="متابعة"
+          style={button({ border: "1px solid #fdf3d7", background: GOLD, color: "#1b1c1e" })}
+        >
+          متابعة
+        </button>
+        <button
+          type="button"
+          onClick={onRestart}
+          aria-label="إعادة الشيفت"
+          style={button({ border: "1px solid rgba(255,179,167,0.55)", background: "#3a1a1a", color: "#ffd9d2" })}
+        >
+          إعادة الشيفت
+        </button>
       </div>
     </div>
   );

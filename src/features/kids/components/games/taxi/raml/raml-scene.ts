@@ -38,12 +38,12 @@ import {
 import {
   DRIVE,
   destinations,
+  driveInto,
   footprints,
   hitsBuilding,
   metresBetween,
   nearestRoad,
   startOf,
-  stepDrive,
   type ChunkRoad,
   type Destination,
   type DriveInput,
@@ -450,7 +450,6 @@ export function facadeAtlas() {
   return texture;
 }
 
-
 function buildBuildings(chunk: RamlChunk, streetRecords: Map<number, { facade: string }>) {
   const positions: number[] = [];
   const colours: number[] = [];
@@ -674,7 +673,6 @@ function buildRails(chunk: RamlChunk) {
   return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: PALETTE.rail, side: THREE.DoubleSide }));
 }
 
-
 /**
  * The kerb, painted in stones rather than poured in one colour.
  *
@@ -891,7 +889,6 @@ function buildLamps(roads: ChunkRoad[]) {
   return meshOf(positions, colours);
 }
 
-
 /**
  * Shopfront signs.
  *
@@ -1093,7 +1090,7 @@ export class RamlScene {
   private readonly destinations: Destination[];
   private state: DriveState;
   private shapes: ReturnType<typeof footprints>;
-  private input: DriveInput = { throttle: 0, brake: 0, steer: 0 };
+  private input: DriveInput = { throttle: 0, brake: 0, steer: 0, reverse: 0 };
   private destination: Destination | null = null;
   private seconds = 0;
   private damage = 0;
@@ -1495,7 +1492,6 @@ export class RamlScene {
     this.hits = 0;
     this.blocked = false;
   }
-
 
   /** Metres along a road to the point on it nearest (x, z). */
   private distanceAlong(road: ChunkRoad, x: number, z: number) {
@@ -2059,7 +2055,7 @@ export class RamlScene {
   }
 
   setInput(input: Partial<DriveInput>) {
-    if (input.throttle || input.brake) this.cruise = null;
+    if (input.throttle || input.brake || input.reverse) this.cruise = null;
     this.input = { ...this.input, ...input };
   }
 
@@ -2135,32 +2131,32 @@ export class RamlScene {
     // Cruise control nudges the pedals rather than replacing them: it is a
     // hand off the throttle, not a different car.
     let input = this.input;
-    if (this.cruise !== null && !this.input.brake) {
+    if (this.cruise !== null && !this.input.brake && !this.input.reverse) {
       const error = this.cruise - this.state.speed;
       input = {
         throttle: Math.max(0, Math.min(1, error * 0.35)),
         brake: Math.max(0, Math.min(1, -error * 0.25)),
         steer: this.input.steer,
+        reverse: 0,
       };
     }
-    const next = stepDrive(this.state, input, dt, offRoad);
     // A wall stops the car. It costs damage and it costs the speed, which is
     // the whole reason the kerb and the building line matter on a real street.
-    if (hitsBuilding(next.x, next.z, this.shapes, 1.5)) {
+    const step = driveInto(this.state, input, dt, offRoad, { shapes: this.shapes, radius: 1.5 });
+    if (step.blocked) {
       // One impact, not one per frame: a car held against a wall must not bill
       // the player sixty times a second for standing still.
       if (!this.blocked) {
         this.hits += 1;
-        const hit = Math.min(12, Math.abs(this.state.speed) * 0.5);
+        const hit = Math.min(12, step.impact * 0.5);
         this.damage += hit;
         this.pendingDamage += hit;
-        this.blocked = true;
       }
-      this.state = { ...this.state, speed: -this.state.speed * 0.12 };
+      this.blocked = true;
     } else {
       this.blocked = false;
-      this.state = next;
     }
+    this.state = step.state;
     this.seconds += dt;
 
     this.legMetres += Math.hypot(this.state.x - this.lastX, this.state.z - this.lastZ);
