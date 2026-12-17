@@ -1612,18 +1612,30 @@ async function getSurahName(surahId: number) {
  * twelve films and it is deliberate. Returning null is the honest end of the category
  * rather than a repeat of it, and the caller skips the quran slot without failing the run.
  */
+/**
+ * The next bundled surah with no film yet, or null when every bundled surah is filmed.
+ *
+ * A row is not a film. This counted every request whose sourceId named a surah, whatever its status, so a
+ * render that failed burned that surah permanently: the surah was never offered again, nothing was made for
+ * it, and the only trace was a failed row nobody was looking at. The identity used here is now the one the
+ * publishing gates already use - a completed render that produced a file - so a failed render is a surah
+ * that still needs a film rather than one that is finished.
+ */
 async function nextBundledQuranSurah(): Promise<number | null> {
   const FILM_PAGE = 2000;
   try {
-    const rows = await supabaseServerAdminRequest<Array<{ content?: { sourceId?: unknown } | null }>>(
-      `/rest/v1/video_generation_requests?category=eq.quran&select=content&limit=${FILM_PAGE}`,
-    );
+    const rows = await supabaseServerAdminRequest<
+      Array<{ status?: string | null; video_url?: string | null; content?: { sourceId?: unknown } | null }>
+    >(`/rest/v1/video_generation_requests?category=eq.quran&select=content,status,video_url&limit=${FILM_PAGE}`);
     if ((rows ?? []).length >= FILM_PAGE) {
       console.warn("[video-worker] quran film inventory hit its page limit; not guessing which bundled surahs are unfilmed.");
       return null;
     }
     const filmed = new Set<string>();
     for (const row of rows ?? []) {
+      const completed = String(row.status ?? "") === "completed";
+      const hasFile = typeof row.video_url === "string" && row.video_url.trim().length > 0;
+      if (!completed || !hasFile) continue;
       const sourceId = row.content?.sourceId;
       if (typeof sourceId === "string" && sourceId.startsWith("quran:")) filmed.add(sourceId);
     }
@@ -2157,6 +2169,22 @@ function cairoDateKeyFor(value: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(value);
+}
+
+/**
+ * The Cairo wall-clock minute of an instant.
+ *
+ * Used to ask whether a time a row names is a time the schedule actually holds. The timezone database
+ * answers, not an offset constant: Egypt observes daylight saving again, so a flat +2h reads every summer
+ * hour wrong and would make a correct schedule look like one that does not contain its own slots.
+ */
+function cairoMinuteOfDayFor(value: Date): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(value);
+  const pick = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+  // Some engines answer "24" at midnight when hourCycle is h23.
+  return (pick("hour") % 24) * 60 + pick("minute");
 }
 
 function isCairoFriday(value: Date): boolean {
@@ -5242,18 +5270,34 @@ export async function queueSocialItems(
     const programSlot = content.type === "quran" || content.type === "adhkar" || content.fridayProgram === true
       ? new Date(String(content.programScheduledAt ?? ""))
       : null;
-    if (
-      (promoSlot || programSlot) &&
-      Number.isFinite((promoSlot || programSlot)!.getTime()) &&
-      canReserveVideoPublishAt({
-        scheduledAt: (promoSlot || programSlot)!,
-        now: new Date(),
-        rows: rows ?? [],
-        targetPlatforms: queueTargets,
-        slots: publishSlots,
-        minimumLeadMinutes: 15,
-      })
-    ) return (promoSlot || programSlot)!.toISOString();
+    // A time the schedule does not hold is not a time the owner can see, so it is not a time this
+    // publisher will use. On 2026-12-18 a Friday programme row was due at 16:00 Cairo - one of the
+    // programme's four hours and none of the schedule's (06:30, 08:00, 18:00, 20:00) - so the control
+    // centre could never have shown that publish. canReserveVideoPublishAt accepted it because it only
+    // asks whether the slot is free, not whether the schedule contains it. The table is what the owner
+    // edits, so the table wins and the row falls through to the next safe slot below.
+    const namedSlot = promoSlot ?? programSlot;
+    if (namedSlot && Number.isFinite(namedSlot.getTime())) {
+      const namedMinute = cairoMinuteOfDayFor(namedSlot);
+      const scheduleHoldsIt = publishSlots.some((slot) => slot.hour * 60 + slot.minute === namedMinute);
+      if (!scheduleHoldsIt) {
+        const clock = `${String(Math.floor(namedMinute / 60)).padStart(2, "0")}:${String(namedMinute % 60).padStart(2, "0")}`;
+        console.info(
+          `[template-video] ${request.id} names ${clock} Cairo, which video_publish_slots does not hold; the row takes the next safe slot rather than publishing at an hour the control centre cannot show.`,
+        );
+      } else if (
+        canReserveVideoPublishAt({
+          scheduledAt: namedSlot,
+          now: new Date(),
+          rows: rows ?? [],
+          targetPlatforms: queueTargets,
+          slots: publishSlots,
+          minimumLeadMinutes: 15,
+        })
+      ) {
+        return namedSlot.toISOString();
+      }
+    }
 
     const scheduledAt = resolveNextVideoPublishAt({
       now: new Date(),
