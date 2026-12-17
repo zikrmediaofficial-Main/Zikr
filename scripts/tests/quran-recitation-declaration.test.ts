@@ -36,7 +36,7 @@ assert.ok(APPROVED_RECITATION_REGISTER_VERSION >= 1, "the register carries a ver
 
 const registerFile = JSON.parse(
   readFileSync("scripts/clay-series/recitation/approved-sources.json", "utf8"),
-) as { sources?: Array<{ id?: string; bundled_copy?: { paths?: unknown } }> };
+) as { sources?: Array<{ id?: string; bundled_copy?: { paths?: unknown }; audio_hosts?: { note?: string; hosts?: string[] } }> };
 const bundledEntry = (registerFile.sources ?? []).find((entry) => entry.bundled_copy != null);
 assert.equal(
   bundledEntry?.id,
@@ -150,5 +150,119 @@ assert.deepEqual(
 );
 
 assert.equal(isFilmContentType("quran_video"), true);
+
+// --- a bundled row has a known source without a declaration ---
+//
+// `bundled-quran://surah/105` can only be our own bundled copy, and the register records whose set
+// that copy is. Holding such a row would refuse a fact we can prove, so the gate resolves it from the
+// register rather than from the declaration. Anything else stays held.
+
+assert.deepEqual(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: {},
+    metadata: { audioUrl: "bundled-quran://surah/105" },
+  }),
+  { ok: true },
+  "a row that plays the bundled copy has a source the register already records",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: {},
+    metadata: { audioUrl: "bundled-quran://surah/21" },
+  }).ok,
+  false,
+  "and the chapter it plays is still checked against the band, so an excluded surah is refused",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: {},
+    metadata: { audioUrl: "bundled-quran://surah/not-a-number" },
+  }).ok,
+  false,
+  "a bundled URL that names no chapter cannot have its band checked, so it waits",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: {},
+    metadata: { audioUrl: "https://cdn.example.com/recitation/105.mp3" },
+  }).ok,
+  false,
+  "a CDN URL with no declaration stays held: that is the case the declaration exists for",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: {},
+    metadata: { audioUrl: "rtmp://example.com/105" },
+  }).ok,
+  false,
+  "an unknown scheme is not the bundled copy and is held",
+);
+
+// --- the gate checks what plays, not only what is declared ---
+//
+// A declaration says which source the film claims. The audio says what it plays. Checking only the
+// claim is how a film on one reciter's set was credited to another in the first place.
+
+assert.deepEqual(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: { recitationSourceId: APPROVED_BUNDLED_RECITATION_SOURCE_ID, recitationChapters: [105] },
+    metadata: { audioUrl: "bundled-quran://surah/105" },
+  }),
+  { ok: true },
+  "the bundled copy under its own source passes",
+);
+assert.deepEqual(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: { recitationSourceId: APPROVED_BUNDLED_RECITATION_SOURCE_ID, recitationChapters: [105] },
+    metadata: { audioUrl: "https://upload.wikimedia.org/wikipedia/commons/1/1f/105.ogg" },
+  }),
+  { ok: true },
+  "and so does the Commons upload host the register records for that source",
+);
+const borrowedRecording = inspectRecitationSource({
+  contentType: "quran_video",
+  content: { recitationSourceId: APPROVED_BUNDLED_RECITATION_SOURCE_ID, recitationChapters: [1] },
+  metadata: { audioUrl: "https://verses.quran.com/Alafasy/mp3/001001.mp3" },
+});
+assert.equal(
+  borrowedRecording.ok,
+  false,
+  "naming the CC0 source while playing the per-ayah set is the false attribution this check exists for",
+);
+if (!borrowedRecording.ok) assert.match(borrowedRecording.reason, /does not record for source/);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: { recitationSourceId: APPROVED_BUNDLED_RECITATION_SOURCE_ID, recitationChapters: [105] },
+    metadata: { audioUrl: "https://notwikimedia.org/x.mp3" },
+  }).ok,
+  false,
+  "a host that merely ends in the same letters is not the recorded host",
+);
+assert.equal(
+  inspectRecitationSource({
+    contentType: "quran_video",
+    content: { recitationSourceId: APPROVED_BUNDLED_RECITATION_SOURCE_ID, recitationChapters: [105] },
+    metadata: { audioUrl: "bundled-quran://surah/105" },
+  }).ok,
+  true,
+  "a bundled row declaring another source is refused, and this one declares the bundled source",
+);
+
+// The hosts are data in the register, not a list in the code, so a source added tomorrow brings its
+// own hosts and nothing here can widen what counts as its recording.
+assert.deepEqual(
+  (registerFile.sources ?? []).find((entry) => entry.id === APPROVED_BUNDLED_RECITATION_SOURCE_ID)
+    ?.audio_hosts,
+  { note: (bundledEntry as { audio_hosts?: { note?: string } }).audio_hosts?.note, hosts: ["commons.wikimedia.org", "upload.wikimedia.org"] },
+  "the bundled source records the hosts its recordings are served from",
+);
 
 console.log("quran recitation declaration: the render declares it and the publish gate judges it.");

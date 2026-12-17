@@ -8,6 +8,10 @@
       "licence": "CC0 1.0 Universal (public domain dedication)",
       "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
       "source_url": "https://commons.wikimedia.org/wiki/Category:Recitations_of_the_Qur%27an_by_Aaqib_Azeez",
+      "audio_hosts": {
+        "note": "Where this source's recordings are served from, and the only hosts a film may point at while naming this source. The gate checks the row's audioUrl against these, so a row that names this source and plays another party's recording is refused rather than credited. Our own bundled copy is not a host: it is identified by its bundled-quran: scheme and listed in bundled_copy.",
+        "hosts": ["commons.wikimedia.org", "upload.wikimedia.org"]
+      },
       "dir": "/downloads/recitation/aqib-azeez",
       "coverage": "chapters",
       "work_title": "Qur'an recitation, murattal Hafs an Asim, by Aaqib Azeez",
