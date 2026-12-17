@@ -18,11 +18,29 @@ where it actually runs: a fixed defect with no guard is the next occurrence wait
 | 11 | A check runs against the wrong base (sweep base worktree) | yes | yes | the sweep reports which base it served — Preview Contrast, every PR |
 | 12 | A list that rots in one direction (a restored video stays marked dead) | no guard until #593 merges | same workflow as 7 | as 7 |
 | 13 | An applied effect with no record in the repository (production ahead of migrations) | no | no | proposed: db-query refuses DDL unless main carries a matching migration |
+| 14 | An instrument reports a clean state because it looked too early, too little, or at the wrong thing (a 200 that renders an error boundary; a gate that reads green off a skipped job; a sweep that judges a skeleton page because a table had no pending image) | no | yes for the sweep side | `scripts/tests/contrast-gate-shrunk-page.test.mjs` and `contrast-content-readiness.test.mjs` — Quality Gate; the sweep records an unfinished page as unmeasured, never clean |
 
 ## Counts
 
-13 classes. 5 have a guard that runs automatically. 4 fixed classes have none: 6, 8, and the
+14 classes. 6 have a guard that runs automatically. 4 fixed classes have none: 6, 8, and the
 sweep side of 2 and 13.
+
+## Class 14, recorded 17 December
+
+Three instances in one day, and they share a mechanism rather than a symptom: each passed while
+measuring something other than what the person reading the report believed.
+
+1. The Arabic kids page answered 200 while rendering an error boundary. A status code is not a page.
+2. A push lane reported green for a gate it had skipped. A skip is not a pass.
+3. The admin contrast sweep judged two pages clean at 34 and 50 elements that render 196 and 1156.
+   Its settle check waits for fonts and viewport images; a table that fills from a data read has
+   neither pending, so the skeleton looked settled.
+
+The generalising guard is the shrink rule in `contrast-gate.mjs`: a page that measures less than
+half of what the reference measured for it fails, and less than eighty percent is reported. It needs
+no cooperation from the page, which is why it catches all three shapes - a skeleton, a failed read
+and a half-render. The readiness marker is the narrower one: a page that declares
+`[data-contrast-pending]` and never clears it is unmeasured, and an unmeasured page is never a pass.
 
 ## Correction, recorded rather than overwritten
 

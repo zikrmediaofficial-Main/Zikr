@@ -67,6 +67,18 @@ if (prodPath) {
   process.exit(2);
 }
 
+// A page that renders a fraction of what it rendered against the reference is a finding, whatever
+// the cause: a skeleton measured before its data arrived, a read that failed, a table that threw.
+// On 2026-12-17 the admin dashboard and the video request queue measured 34 and 50 elements against
+// 196 and 1156 on the previous build - four and seventeen percent - and the gate called both clean,
+// because a page with nothing on it has nothing below the floor. The two artifacts behind that
+// number are why the fail line is at half: a legitimate content change (a queue that emptied, a
+// dashboard whose counters moved) rarely halves a page, and a skeleton loses ninety percent. A drop
+// to half is reported as a notice so a person can look without a deploy stopping.
+const SHRINK_FAIL_RATIO = 0.5;
+const SHRINK_NOTICE_RATIO = 0.8;
+const shrinkNotices = [];
+
 const prodByPage = new Map(prod.pages.map((page) => [page.path, page]));
 const axeByPath = prod.axe ?? {};
 // The per-element ratios, read from whichever shape the reference arrives in. A stored baseline
@@ -98,6 +110,23 @@ for (const page of preview.pages) {
   const beforeBelow = before ? before.below : 0;
   const beforeElements = before ? before.elements : 0;
   const beforeAxe = axeByPath[page.path];
+  // Measured less of this page than the reference did. Checked before the below-floor rules
+  // because it answers a different question: not "is this text legible" but "is this the page".
+  if (beforeElements >= 5 && typeof page.elements === "number") {
+    const ratio = page.elements / beforeElements;
+    if (ratio < SHRINK_FAIL_RATIO) {
+      regressions.push({
+        ...page,
+        beforeBelow,
+        reason: `measured ${page.elements} element(s) against ${beforeElements} in the reference - ${Math.round(ratio * 100)}% of the page, so this is not the page that was measured before`,
+      });
+      rows.push({ path: page.path, beforeBelow, afterBelow: page.below, beforeElements, afterElements: page.elements });
+      continue;
+    }
+    if (ratio < SHRINK_NOTICE_RATIO) {
+      shrinkNotices.push({ path: page.path, beforeElements, afterElements: page.elements, ratio });
+    }
+  }
   // A baseline entry that measured nothing is not a baseline of zero: it is a page the
   // nightly could not see. Comparing against it turned every such page into a regression.
   if (beforeElements < 5) {
@@ -333,6 +362,13 @@ if (process.env.SWEEP_REPORT_UNMEASURED && unmeasured.length) {
   }
 }
 
+if (shrinkNotices.length) {
+  for (const item of shrinkNotices) {
+    console.log(
+      `  measured-less ${item.path}: ${item.afterElements} element(s) against ${item.beforeElements} (${Math.round(item.ratio * 100)}%). Under ${Math.round(SHRINK_NOTICE_RATIO * 100)}% is a notice, under ${Math.round(SHRINK_FAIL_RATIO * 100)}% is a failure.`,
+    );
+  }
+}
 if (regressions.length) {
   // The same distinction as the row table: a page the reference never measured is a first
   // sighting, and calling it "worse than production" claims a comparison that never happened.
