@@ -50,6 +50,7 @@ import { textScreenForRender } from "../../src/features/videos/services/clip-lib
 import { buildQuranVideoTitle, buildDuaVideoTitle } from "../../src/features/videos/services/video-seo";
 import { VIDEO_PUBLISH_SLOTS, cairoWallClockToUtc, canReserveVideoPublishAt, resolveNextVideoPublishAt, type VideoPublishScheduleRow } from "../../src/features/social/services/video-publishing-schedule";
 import { loadVideoPublishSlots } from "../../src/features/social/services/video-publish-slots";
+import { cairoDayKey, conflictingQuranRow, nextCairoDayStart, type QuranQueueRow } from "../../src/features/social/services/quran-day-uniqueness";
 import {
   DEFAULT_PROMO_VIDEO_TIME_ZONE,
   resolvePromotionalVideoScheduledAt,
@@ -5083,6 +5084,46 @@ async function findSocialQueueByAutomationKey(key: string, signal?: AbortSignal)
   return rows?.[0] ?? null;
 }
 
+/** The surah a request films, when it films one. */
+function quranSurahIdOf(request: GeneratedRequest): number | null {
+  const raw = (request.content as Record<string, unknown> | null | undefined)?.surahId;
+  const value = typeof raw === "number" ? raw : Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+/**
+ * The quran queue rows that publish on one Cairo day, with the surah each one films.
+ *
+ * The queue row stores the request id rather than the surah, so the surah comes from the generation request.
+ * Both reads are bounded: a Cairo day holds a handful of films, so 200 is the shape of a day, not of the
+ * table. A row whose request cannot be read keeps a null surah and is ignored by the conflict rule rather
+ * than being guessed at.
+ */
+async function quranQueueRowsForDay(dayKey: string, signal?: AbortSignal): Promise<QuranQueueRow[]> {
+  throwIfVideoLeaseAborted(signal);
+  const rows = await supabaseServerAdminRequest<Array<{ id: string; content_id: string | null; scheduled_at: string | null }>>(
+    "/rest/v1/social_publish_queue?content_type=eq.quran_video&status=in.(queued,partial,processing,published)&scheduled_at=not.is.null&select=id,content_id,scheduled_at&limit=200",
+    signal ? { signal } : undefined,
+  );
+  const sameDay = (rows ?? []).filter((row) => cairoDayKey(row.scheduled_at) === dayKey);
+  const ids = [...new Set(sameDay.map((row) => row.content_id).filter((id): id is string => Boolean(id)))];
+  if (!ids.length) return [];
+  const requests = await supabaseServerAdminRequest<Array<{ id: string; content: Record<string, unknown> | null }>>(
+    `/rest/v1/video_generation_requests?id=in.(${ids.map((id) => encodeURIComponent(id)).join(",")})&select=id,content&limit=200`,
+    signal ? { signal } : undefined,
+  );
+  const surahById = new Map<string, number>();
+  for (const row of requests ?? []) {
+    const surah = Number(row.content?.surahId);
+    if (Number.isInteger(surah) && surah > 0) surahById.set(row.id, surah);
+  }
+  return sameDay.map((row) => ({
+    id: row.id,
+    scheduled_at: row.scheduled_at,
+    surahId: row.content_id ? surahById.get(row.content_id) ?? null : null,
+  }));
+}
+
 /**
  * A caption that renders as empty boxes must not reach a publish queue.
  *
@@ -5252,10 +5293,13 @@ export async function queueSocialItems(
   if (!targets.length) return "not_required";
 
   const socialKey = `${key}:social-video`;
-  const reserveScheduledAt = async (queueTargets: string[], excludeQueueId?: string) => {
+  const reserveScheduledAt = async (queueTargets: string[], excludeQueueId?: string, notBefore?: string) => {
     // The schedule is the table the control centre edits, not a constant. A run that cannot read it
     // throws here, before anything is queued, rather than publishing on times nobody can see.
     const publishSlots = await loadVideoPublishSlots();
+    // `notBefore` is how a film that may not publish today asks for tomorrow: the reservation is made as if
+    // the clock had reached the start of that day, so the answer is the first slot of the day it may use.
+    const now = notBefore ? new Date(notBefore) : new Date();
     const cutoff = encodeURIComponent(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString());
     const excluded = excludeQueueId ? "&id=neq." + encodeURIComponent(excludeQueueId) : "";
     const rows = await adminRequest<VideoPublishScheduleRow[]>(
@@ -5277,7 +5321,7 @@ export async function queueSocialItems(
     // asks whether the slot is free, not whether the schedule contains it. The table is what the owner
     // edits, so the table wins and the row falls through to the next safe slot below.
     const namedSlot = promoSlot ?? programSlot;
-    if (namedSlot && Number.isFinite(namedSlot.getTime())) {
+    if (!notBefore && namedSlot && Number.isFinite(namedSlot.getTime())) {
       const namedMinute = cairoMinuteOfDayFor(namedSlot);
       const scheduleHoldsIt = publishSlots.some((slot) => slot.hour * 60 + slot.minute === namedMinute);
       if (!scheduleHoldsIt) {
@@ -5288,7 +5332,7 @@ export async function queueSocialItems(
       } else if (
         canReserveVideoPublishAt({
           scheduledAt: namedSlot,
-          now: new Date(),
+          now,
           rows: rows ?? [],
           targetPlatforms: queueTargets,
           slots: publishSlots,
@@ -5300,7 +5344,7 @@ export async function queueSocialItems(
     }
 
     const scheduledAt = resolveNextVideoPublishAt({
-      now: new Date(),
+      now,
       rows: rows ?? [],
       targetPlatforms: queueTargets,
       slots: publishSlots,
@@ -5357,7 +5401,26 @@ export async function queueSocialItems(
   const existing = await findSocialQueueByAutomationKey(socialKey, signal);
 
   if (!existing) {
-    const scheduledAt = options?.scheduledAt ?? (await reserveScheduledAt(targets));
+    let scheduledAt = options?.scheduledAt ?? (await reserveScheduledAt(targets));
+    // One Cairo day publishes one film of a surah. Two paths film the same surah - the worker's bundled
+    // recitation and a manual per-ayah film - and both films may exist, but the day's other slot is for a
+    // different surah, not a second cut of this one. The film is not thrown away: it moves to the first slot
+    // of the next day, because a film with no queue row is the stock that could never be published at all.
+    const surahId = request.category === "quran" ? quranSurahIdOf(request) : null;
+    if (surahId !== null) {
+      const dayKey = cairoDayKey(scheduledAt);
+      const clash = dayKey ? conflictingQuranRow(await quranQueueRowsForDay(dayKey, signal), surahId, dayKey) : null;
+      if (clash && dayKey) {
+        const nextDay = nextCairoDayStart(dayKey);
+        if (nextDay) {
+          const moved = await reserveScheduledAt(targets, undefined, nextDay);
+          console.info(
+            `[template-video] surah ${surahId} already publishes on ${dayKey} (queue row ${clash}); ${request.id} moves to ${moved} rather than publishing twice in one Cairo day.`,
+          );
+          scheduledAt = moved;
+        }
+      }
+    }
     await adminRequest("/rest/v1/social_publish_queue", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
