@@ -8,7 +8,7 @@ import { KidsGameHeader, KidsGameStage } from "@/features/kids/components/games/
 import type { RamlScene } from "@/features/kids/components/games/taxi/raml/raml-scene";
 import type { RamlChunk } from "@/features/kids/components/games/taxi/raml/raml-drive";
 import { RamlShiftRunner } from "@/features/kids/components/games/taxi/raml/raml-shift-runner";
-import { RamlShiftHud } from "@/features/kids/components/games/taxi/raml/raml-shift-hud";
+import { RamlPauseMenu, RamlShiftHud } from "@/features/kids/components/games/taxi/raml/raml-shift-hud";
 import type { ShiftReport, ShiftView } from "@/features/kids/components/games/taxi/raml/passengers";
 
 export type RamlTaxiProps = {
@@ -18,7 +18,14 @@ export type RamlTaxiProps = {
   onHud: (hud: WorldHud) => void;
   onResult: (result: WorldHud) => void;
   onSound: (event: GameSoundEvent) => void;
+  /** Back into the shift from the pause menu. */
+  onResume: () => void;
+  /** A fresh shift from the pause menu: the shell rebuilds the scene and the shift. */
+  onRestart: () => void;
 };
+
+/** How long the brake has to be held, at a standstill, before it becomes reverse. */
+const REVERSE_HOLD_MS = 320;
 
 /**
  * Alexandria Taxi: محطة الرمل, one shift.
@@ -32,7 +39,7 @@ export type RamlTaxiProps = {
  * The game is Arabic on an English page too. There is no language switch here:
  * the owner asked for Arabic UI, Latin digits, and no English a player can see.
  */
-export function AlexandriaTaxiRaml({ difficulty, restartToken, paused, onHud, onResult }: RamlTaxiProps) {
+export function AlexandriaTaxiRaml({ difficulty, restartToken, paused, onHud, onResult, onResume, onRestart }: RamlTaxiProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const sceneRef = useRef<RamlScene | null>(null);
   const runnerRef = useRef<RamlShiftRunner | null>(null);
@@ -199,6 +206,7 @@ export function AlexandriaTaxiRaml({ difficulty, restartToken, paused, onHud, on
       if (!scene || pausedRef.current) return;
       if (event.key === "ArrowUp" || event.key === "w" || event.key === "W") scene.setInput({ throttle: 1 });
       else if (event.key === "ArrowDown" || event.key === "s" || event.key === "S") scene.setInput({ brake: 1 });
+      else if (event.key === "r" || event.key === "R") scene.setInput({ reverse: 1 });
       else if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") scene.setInput({ steer: -1 });
       else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") scene.setInput({ steer: 1 });
       else return;
@@ -209,6 +217,7 @@ export function AlexandriaTaxiRaml({ difficulty, restartToken, paused, onHud, on
       if (!scene) return;
       if (event.key === "ArrowUp" || event.key === "w" || event.key === "W") scene.setInput({ throttle: 0 });
       else if (event.key === "ArrowDown" || event.key === "s" || event.key === "S") scene.setInput({ brake: 0 });
+      else if (event.key === "r" || event.key === "R") scene.setInput({ reverse: 0 });
       else if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") scene.setInput({ steer: 0 });
       else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") scene.setInput({ steer: 0 });
     };
@@ -222,9 +231,57 @@ export function AlexandriaTaxiRaml({ difficulty, restartToken, paused, onHud, on
 
   // The ref is read when the finger lands, inside a stable callback: reading it
   // while the component renders is what the React rule refuses.
-  const setInput = useCallback((input: { throttle?: number; brake?: number; steer?: number }) => {
-    sceneRef.current?.setInput(input);
-  }, []);
+  const setInput = useCallback(
+    (input: { throttle?: number; brake?: number; steer?: number; reverse?: number }) => {
+      sceneRef.current?.setInput(input);
+    },
+    [],
+  );
+
+  // The brake doubles as reverse when it is held at a standstill. The pad has no
+  // room for a fifth button on a 320 px phone, and a child's thumb is already on
+  // this one when the car is stuck against a wall. The label flips to رجوع the
+  // moment the gear bites, so the state is never invisible, and the menu that
+  // says so is one tap away.
+  const [reversing, setReversing] = useState(false);
+  const brakeHeld = useRef(false);
+  const brakeHold = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const brakeUp = useCallback(() => {
+    brakeHeld.current = false;
+    if (brakeHold.current) {
+      clearTimeout(brakeHold.current);
+      brakeHold.current = null;
+    }
+    setReversing(false);
+    setInput({ brake: 0, reverse: 0 });
+  }, [setInput]);
+
+  const brakeDown = useCallback(() => {
+    brakeHeld.current = true;
+    setInput({ brake: 1 });
+    // Reverse waits for the car to actually be slow: a child holding the brake
+    // at 30 km/h stops, and only then does the gear bite.
+    const watch = () => {
+      if (!brakeHeld.current) return;
+      const speed = Math.abs(sceneRef.current?.snapshot().speed ?? 0);
+      if (speed <= 0.5) {
+        setReversing(true);
+        setInput({ brake: 0, reverse: 1 });
+        brakeHold.current = null;
+        return;
+      }
+      brakeHold.current = setTimeout(watch, 80);
+    };
+    brakeHold.current = setTimeout(watch, REVERSE_HOLD_MS);
+  }, [setInput]);
+
+  useEffect(() => () => brakeUp(), [brakeUp]);
+
+  // A pause is not a place to keep a pedal down.
+  useEffect(() => {
+    if (paused) brakeUp();
+  }, [paused, brakeUp]);
 
   useEffect(() => {
     const onResize = () => sceneRef.current?.resize();
@@ -254,7 +311,13 @@ export function AlexandriaTaxiRaml({ difficulty, restartToken, paused, onHud, on
 
         {status === "ready" && view ? <RamlShiftHud view={view} message={message} report={report} /> : null}
 
-        {status === "ready" && (
+        {/* The pause menu. It sits under the shell's help panel, and it covers the
+            pad, so nothing a thumb finds while paused moves the car. */}
+        {status === "ready" && paused && !report ? (
+          <RamlPauseMenu onResume={onResume} onRestart={onRestart} />
+        ) : null}
+
+        {status === "ready" && !paused && (
           <>
             {/* Solid controls on the bottom edge. A translucent disc in the middle
                 of the road reads as a stain on the tarmac, not as a pedal. */}
@@ -301,14 +364,19 @@ export function AlexandriaTaxiRaml({ difficulty, restartToken, paused, onHud, on
                     not an accessory here, it is half the loop. */}
                 <button
                   type="button"
-                  aria-label="فرملة"
+                  aria-label={reversing ? "رجوع" : "فرملة"}
                   className="grid h-16 w-16 place-items-center rounded-2xl border text-[12px] font-bold"
-                  style={{ backgroundColor: "#3a1a1a", borderColor: "rgba(255,179,167,0.55)", color: "#ffd9d2" }}
-                  onPointerDown={() => setInput({ brake: 1 })}
-                  onPointerUp={() => setInput({ brake: 0 })}
-                  onPointerLeave={() => setInput({ brake: 0 })}
+                  style={
+                    reversing
+                      ? { backgroundColor: "#f2c14e", borderColor: "#fdf3d7", color: "#1b1c1e" }
+                      : { backgroundColor: "#3a1a1a", borderColor: "rgba(255,179,167,0.55)", color: "#ffd9d2" }
+                  }
+                  onPointerDown={brakeDown}
+                  onPointerUp={brakeUp}
+                  onPointerLeave={brakeUp}
+                  onPointerCancel={brakeUp}
                 >
-                  فرملة
+                  {reversing ? "رجوع" : "فرملة"}
                 </button>
                 <button
                   type="button"

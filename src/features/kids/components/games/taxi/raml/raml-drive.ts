@@ -58,6 +58,8 @@ export type DriveInput = {
   brake: number;
   /** -1..1, negative is left */
   steer: number;
+  /** 0..1. The reverse gear, held: it bites from a crawl, never from speed. */
+  reverse?: number;
 };
 
 /**
@@ -70,6 +72,10 @@ export const DRIVE = {
   maxSpeed: 26,
   reverseSpeed: 6,
   accel: 7.2,
+  /** Reverse pulls away about half as hard as first gear: a gear, not a shove. */
+  reverseAccel: 3.4,
+  /** Metres per second below which the reverse gear will bite at all. */
+  reverseEngage: 0.4,
   brake: 15,
   /** Linear rolling drag, per second. Equilibrium speed is accel / drag. */
   drag: 0.3,
@@ -89,10 +95,21 @@ export function stepDrive(state: DriveState, input: DriveInput, dt: number, offR
   const throttle = clamp(input.throttle, 0, 1);
   const brake = clamp(input.brake, 0, 1);
   const steer = clamp(input.steer, -1, 1);
+  const reverse = clamp(input.reverse ?? 0, 0, 1);
 
   let speed = state.speed;
+  // The brake takes the speed toward zero and holds it there. It used to push
+  // straight through zero, which made the brake pedal the reverse pedal: a
+  // child holding it at a kerb rolled backwards into the road at 21 km/h.
+  if (brake > 0) {
+    const stopping = brake * DRIVE.brake * dt;
+    speed = speed > 0 ? Math.max(0, speed - stopping) : Math.min(0, speed + stopping);
+  }
   const accel = throttle * DRIVE.accel * (offRoad ? DRIVE.offRoadAccel : 1);
-  speed += (accel - brake * DRIVE.brake) * dt;
+  speed += accel * dt;
+  // Reverse bites from a crawl only, so the gear can never be slammed into at
+  // speed, and it pulls away gently.
+  if (reverse > 0 && speed <= DRIVE.reverseEngage) speed -= reverse * DRIVE.reverseAccel * dt;
   speed -= speed * DRIVE.drag * dt;
   // Sand caps the speed rather than dragging the car to a crawl: a kerb you can
   // cross at walking pace is a wall with extra steps.
@@ -251,6 +268,42 @@ export function hitsBuilding(x: number, z: number, shapes: Footprint[], radius: 
     }
   }
   return false;
+}
+
+/** A wall, as the drive sees it: the footprints and the car's own radius. */
+export type Wall = {
+  shapes: Footprint[];
+  /** Metres from the car's centre to the paint. */
+  radius: number;
+};
+
+export type DriveStep = {
+  state: DriveState;
+  /** True when the step was refused because it would have put the car in a wall. */
+  blocked: boolean;
+  /** Metres per second spent on the wall: 0 unless the step was blocked. */
+  impact: number;
+};
+
+/**
+ * One physics step with the buildings in the way.
+ *
+ * A wall refuses the move rather than taking the car: the car keeps its last
+ * clear position, so it can never be pushed inside a building, and the speed it
+ * arrived with is spent on the impact. That is a stop, not a hold - the next
+ * step that does not lead into the wall is taken, which is what lets a driver
+ * back off with the reverse gear.
+ */
+export function driveInto(state: DriveState, input: DriveInput, dt: number, offRoad: boolean, wall: Wall): DriveStep {
+  const next = stepDrive(state, input, dt, offRoad);
+  if (!hitsBuilding(next.x, next.z, wall.shapes, wall.radius)) {
+    return { state: next, blocked: false, impact: 0 };
+  }
+  return {
+    state: { ...state, speed: -state.speed * 0.12 },
+    blocked: true,
+    impact: Math.abs(state.speed),
+  };
 }
 
 /** The fare: distance priced by the metre, plus a tip that shrinks with time. */
