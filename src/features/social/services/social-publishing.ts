@@ -28,6 +28,7 @@ import { resolveSocialPublishCutoff } from "@/features/social/services/facebook-
 import { extractFacebookReelsNextAllowedAt, isFacebookReelsCooldownDeferredError } from "@/features/social/services/facebook-reels-rate-limit";
 import { assertPublishRowsAgree, buildVideoApprovalHoldMetadata, buildVideoApprovalSnapshotHashForRequest, isVideoContentType, isVideoQueueItemApprovedForPublishing, type VideoPublishRequestSnapshot } from "@/features/videos/services/video-publish-approval";
 import { queueRetirementReason, retiredRowMetadata } from "@/features/social/services/queue-retirement";
+import { deliveredQueueFinalization } from "@/features/social/services/social-queue-finalization";
 import { checkFilmRecitation, isFilmContentType } from "@/features/videos/services/recitation-approval";
 import { expandTargetPlatformsForClaim, TARGET_PLATFORMS_DEFAULTED_KEY } from "@/features/social/services/social-target-platform-defaults";
 import { readManualEpisodeApproval, verifyManualEpisodeApproval } from "@/features/social/services/social-manual-episode-approval";
@@ -568,6 +569,56 @@ export async function getPendingSocialPublishItems(
 }
 
 /**
+ * Close the rows that have already published on every target but are still queued.
+ *
+ * The candidate filter drops a row whose platforms have all succeeded, because there is nothing left to
+ * attempt; that also made the recovery branch that marks such a row published unreachable. Row 76fb0d14 sat
+ * queued for weeks after it uploaded, holding quota for work already done, and the link repair paid for it.
+ *
+ * The sweep runs in the same claim as the retirement sweep and before the candidate query. It reads only
+ * queued rows and writes with a compare-and-set on updated_at, so a row another run is holding is left alone.
+ */
+async function finalizeDeliveredQueueRows(): Promise<number> {
+  const createdSince = encodeURIComponent(resolveSocialPublishCutoff(process.env.SOCIAL_PUBLISH_AFTER));
+  let finalized = 0;
+  try {
+    const rows = await supabaseServerAdminRequest<
+      Array<{ id: string; status: string; published_at: string | null; target_platforms: string[] | null; metadata: Record<string, unknown> | null; updated_at: string }>
+    >(
+      `/rest/v1/social_publish_queue?status=eq.queued&created_at=gte.${createdSince}&select=id,status,published_at,target_platforms,metadata,updated_at&order=scheduled_at.asc&limit=${RETIREMENT_SWEEP_LIMIT}`,
+    );
+    for (const row of rows ?? []) {
+      const finalization = deliveredQueueFinalization(row);
+      if (!finalization) continue;
+      await supabaseServerAdminRequest(
+        `/rest/v1/social_publish_queue?id=eq.${encodeURIComponent(row.id)}&status=eq.queued&updated_at=eq.${encodeURIComponent(row.updated_at)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({
+            status: "published",
+            published_at: finalization.publishedAt,
+            scheduled_at: null,
+            error_message: null,
+            metadata: {
+              ...(row.metadata ?? {}),
+              finalizedAfterDelivery: { at: new Date().toISOString(), platforms: finalization.platforms },
+            },
+          }),
+        },
+      );
+      finalized += 1;
+      console.info(
+        `[social-publishing] ${row.id} was delivered on ${finalization.platforms.join(", ")} but still queued; recorded as published.`,
+      );
+    }
+  } catch (error) {
+    console.error("[social-publishing] Finalization sweep failed; delivered rows stay queued:", error);
+  }
+  return finalized;
+}
+
+/**
  * Retire the due rows that can never publish, so they stop being counted as work.
  *
  * On 2026-12-17 three rows whose media was gone sat at `status: queued` with a null video_url for nine hours.
@@ -734,6 +785,7 @@ export async function claimPendingSocialPublishItems(
   limit = 10,
   enabledPlatforms: readonly SocialPlatform[] = getEnabledSocialPlatforms(process.env),
 ): Promise<SocialPublishQueueItem[]> {
+  await finalizeDeliveredQueueRows();
   await retireUndeliverableQueueRows();
   await recoverStaleSocialPublishItems();
   const normalItems = await getPendingSocialPublishItems(limit, enabledPlatforms);
