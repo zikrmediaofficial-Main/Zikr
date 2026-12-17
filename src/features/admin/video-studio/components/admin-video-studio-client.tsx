@@ -1251,6 +1251,27 @@ export default function AdminVideoStudioClient({
           className="scroll-mt-24 rounded-2xl border p-4 sm:p-6"
           style={{ ...panelStyle, background: "var(--s-panel)" }}
         >
+          {/* The refusal a source answers with belongs on the step where the pick is made. These sat inside
+              the review step, so a verse that cannot be cut was refused by the route and the screen the
+              operator was looking at said nothing at all. */}
+          {error && (
+            <div
+              role="alert"
+              className="mb-4 rounded-lg border px-3 py-2.5 text-sm"
+              style={{ borderColor: "var(--s-bad)", background: "var(--s-bad-bg)", color: "var(--s-bad)" }}
+            >
+              {error}
+            </div>
+          )}
+          {message && (
+            <div
+              role="status"
+              className="mb-4 rounded-lg border px-3 py-2.5 text-sm"
+              style={{ borderColor: "var(--s-good)", background: "var(--s-good-bg)", color: "var(--s-good)" }}
+            >
+              {message}
+            </div>
+          )}
           {step === "type" && (
             <section aria-label="نوع الفيديو" className="space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -2378,24 +2399,6 @@ export default function AdminVideoStudioClient({
                   style={{ borderColor: "var(--s-warn)", background: "var(--s-warn-bg)", color: "var(--s-warn)" }}
                 >
                   {warning}
-                </div>
-              )}
-              {error && (
-                <div
-                  role="alert"
-                  className="rounded-lg border px-3 py-2.5 text-sm"
-                  style={{ borderColor: "var(--s-bad)", background: "var(--s-bad-bg)", color: "var(--s-bad)" }}
-                >
-                  {error}
-                </div>
-              )}
-              {message && (
-                <div
-                  role="status"
-                  className="rounded-lg border px-3 py-2.5 text-sm"
-                  style={{ borderColor: "var(--s-good)", background: "var(--s-good-bg)", color: "var(--s-good)" }}
-                >
-                  {message}
                 </div>
               )}
 
