@@ -26,10 +26,9 @@ const OWN_ADDRESSES = (process.env.ERROR_OWN_ADDRESSES ?? "48.46.83.241,18.236.2
   .filter(Boolean);
 const FAILURE_STATUSES = [499, 500, 502, 503, 504, 429];
 
-if (!TOKEN || !ZONE) {
-  console.error("[error-rate] CLOUDFLARE_API_TOKEN and CLOUDFLARE_ZONE_ID are required");
-  process.exit(2);
-}
+// The live classification pass lives in its own module: this file queries the analytics at
+// import time, so nothing can load it in a test.
+import { classifyLive } from "./lib/edge-resource-kill.mjs";
 
 const since = new Date(Date.now() - HOURS * 3600_000).toISOString();
 const buildQuery = (ownOnly) => `query($zone: String!, $since: Time!, $own: [String!]!) {
@@ -103,10 +102,28 @@ for (const row of rows.slice(0, 15)) {
   console.log(`  ${(row.rate * 100).toFixed(2)}%  ${row.failed}/${row.total}  ${row.path}  ${statuses}`);
 }
 
+// Name the cause before the verdict: a 1102 is a CPU kill on a page that should render, which
+// is a different job from an origin answering 503, and the percentage cannot tell them apart.
+const suspect = rows
+  .filter((row) => (row.byStatus[502] ?? 0) + (row.byStatus[503] ?? 0) + (row.byStatus[504] ?? 0) > 0)
+  .slice(0, 12)
+  .map((row) => row.path);
+const resourceKills = suspect.length > 0 ? await classifyLive(suspect) : [];
+if (resourceKills.length > 0) {
+  console.error(`[error-rate] 1102: ${resourceKills.length} route(s) answered Cloudflare's "Worker exceeded resource limits" to a live request:`);
+  for (const kill of resourceKills) console.error(`  1102  ${kill.path}  (live status ${kill.status})`);
+}
+
 const breaches = rows.filter((row) => row.rate > MAX_RATE);
 if (MAX_RATE > 0 && breaches.length > 0) {
   console.error(`[error-rate] FAILED: ${breaches.length} route(s) above ${(MAX_RATE * 100).toFixed(2)}% failures`);
   for (const row of breaches.slice(0, 20)) console.error(`  ${(row.rate * 100).toFixed(2)}%  ${row.path}`);
+  process.exit(1);
+}
+// A named 1102 fails the run on its own, even when no route crosses the percentage: one reader
+// on a grey Cloudflare page is a defect whatever the rate says.
+if (resourceKills.length > 0) {
+  console.error(`[error-rate] FAILED: ${resourceKills.length} route(s) served Cloudflare 1102 to a live request`);
   process.exit(1);
 }
 console.log(`[error-rate] ok: no route above ${(MAX_RATE * 100).toFixed(2)}% failures`);

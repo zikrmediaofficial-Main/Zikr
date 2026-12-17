@@ -109,3 +109,31 @@ hang it was supposedly stuck in never existed.
 Both halves of that are the rule. Whoever reports a run's state should read `updated_at` before
 sending. Whoever receives such a report and is about to act on it should ask for the timestamp
 first - one question, and the cancellation never happens.
+
+## Class 15, recorded 17 December: a mechanism that exists and is never called
+
+The Worker's page cache has a purge route at `/api/internal/cache/purge`. It is written, it
+authenticates, it deletes by exact path, and it has a comment explaining why an exact-path purge is
+the right shape. Nothing in the repository calls it. Its only mentions are the file that defines it
+and the config that names its secret, so the 24h TTL was the only invalidation for every cached
+page - hadith, companions, prophets - and an edited page was invisible to readers for up to a day
+with no way for an editor to know.
+
+Nothing reported this. Not a red run, not a dashboard, not a test: an uncalled function is valid
+code and a cache with a TTL is a working cache. The defect is invisible precisely because both
+halves work.
+
+The same shape appeared twice more in one day. The scheduler watchdog existed to cover dropped
+cron fires, but the publisher it watched had its own five-minute cron, so the net looked redundant
+until the day GitHub dropped the cron and the net turned out to be the scheduler. And the Worker's
+cache declared `s-maxage=21600` on every kids page while no edge cached it, so a header that said
+"cache me for six hours" was decoration on a route that rendered every time.
+
+What finds this class is not a test of the mechanism but a question about the wiring: **for every
+mechanism that exists, name its caller**. A purge with no caller, a watchdog with nothing to watch,
+a cache header with nothing honouring it. The check belongs in review, and it is cheap - one grep
+for the name, and one look at what invokes it.
+
+The related failure, from the same day, is the fallback nobody can see: a cache that silently
+serves from a static token when its version read fails is a cache that stopped invalidating and
+says nothing. Any fallback that keeps a page serving must log every time it is taken.
