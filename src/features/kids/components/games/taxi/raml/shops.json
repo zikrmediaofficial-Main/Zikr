@@ -1,0 +1,643 @@
+{
+ "title": "Alexandria shop names for the taxi game",
+ "districts_source": "src/lib/games/taxi-loop.ts DISTRICTS (12 districts)",
+ "compiled": "2026-12-17",
+ "rule": "Real name, district, category and a source per entry. Nothing invented; entries whose district could not be evidenced are left out and listed under gaps.",
+ "shops": [
+  {
+   "district": "raml",
+   "district_ar": "محطة الرمل",
+   "name_ar": "جاد فرع محطة الرمل",
+   "category_ar": "سندوتشات وفول وطعمية ومشويات",
+   "category_en": "sandwiches, foul, falafel, grills",
+   "address": "36 طريق الحرية، بجوار سينما أمير، محطة الرمل",
+   "sources": [
+    "https://www.logodalil.com.eg/Restaurants/Gad/Mahatet_ElRaml.html"
+   ],
+   "evidence": "page-fetched: address, hotline 16475, menu list",
+   "facade": "trade",
+   "frontage_photo": null,
+   "board": "#b81f28",
+   "ink": "#f7e9c4",
+   "awning": "#b81f28",
+   "hotline": "16475",
+   "note": "Address and hotline from the logodalil profile; Talabat branch page 515236 exists. No frontage photograph verified tonight, so the board colours are the brand's own palette, not read off a photo."
+  },
+  {
+   "district": "raml",
+   "district_ar": "محطة الرمل",
+   "name_ar": "ماكدونالدز محطة الرمل",
+   "category_ar": "وجبات سريعة",
+   "category_en": "fast food",
+   "address": "محطة الرمل",
+   "sources": [
+    "https://yellowpages.com.eg/en/profile/mcdonald's/99480"
+   ],
+   "evidence": "search-listing: Egypt Yellow Pages profile for Raml Station branch",
+   "facade": "trade",
+   "frontage_photo": null,
+   "board": "#b01f24",
+   "ink": "#f6c33c",
+   "awning": "#b01f24",
+   "hotline": null,
+   "note": "Yellow Pages profile only. Its board is the brand's standard red and yellow; no branch photo verified, and no logo is drawn in game."
+  },
+  {
+   "district": "raml",
+   "district_ar": "محطة الرمل",
+   "name_ar": "كبدة الفلاح محطة الرمل",
+   "category_ar": "كبدة وسندوتشات",
+   "category_en": "liver sandwiches",
+   "address": "محطة الرمل",
+   "sources": [
+    "https://www.al-makan.com/restaurants/%d9%83%d8%a8%d8%af%d8%a9-%d8%a7%d9%84%d9%81%d9%84%d8%a7%d8%ad-%d9%85%d8%ad%d8%b7%d8%a9-%d8%a7%d9%84%d8%b1%d9%85%d9%84/"
+   ],
+   "evidence": "search-listing: menu+address page for the Raml Station branch",
+   "facade": "trade",
+   "frontage_photo": "https://graph.facebook.com/104584911630617/picture?type=large",
+   "board": "#f2efe6",
+   "ink": "#a51f24",
+   "awning": "#a51f24",
+   "hotline": "17288",
+   "note": "Foodyas listing gives 9 شارع قيصر، بجوار سينما مترو and hotline 17288; the page carries the brand's Facebook profile image, not a photograph of the frontage. Board colours taken from that mark."
+  },
+  {
+   "district": "raml",
+   "district_ar": "محطة الرمل",
+   "name_ar": "كشري الزعيم",
+   "category_ar": "كشري ومكرونة",
+   "category_en": "koshary",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7152/raml-station"
+   ],
+   "evidence": "page-fetched: listed on the Raml Station delivery page (area listing, not a street address)",
+   "facade": "trade",
+   "frontage_photo": null,
+   "board": "#e8a33a",
+   "ink": "#2a2118",
+   "awning": "#e8a33a",
+   "hotline": null,
+   "note": "restaurants10 lists it at ش صفيه زغلول امام ماكدونلز, which is a real anchor: it faces the McDonald's branch across the street. No frontage photo verified; colours are the trade's usual orange."
+  },
+  {
+   "district": "manshiya",
+   "district_ar": "المنشية",
+   "name_ar": "الجمهورية",
+   "category_ar": "مأكولات شرقية",
+   "category_en": "Egyptian/Levantine",
+   "address": "المنشية",
+   "sources": [
+    "https://yellowpages.com.eg/ar/profile/%D8%A7%D9%84%D8%AC%D9%85%D9%87%D9%88%D8%B1%D9%8A%D8%A9/32294",
+    "http://www.alexandria.gov.eg/services/Daleel/Lists/List5/DispForm.aspx?ID=33"
+   ],
+   "evidence": "search-listing: two independent listings, Yellow Pages and the Alexandria governorate directory, both placing it in المنشية"
+  },
+  {
+   "district": "manshiya",
+   "district_ar": "المنشية",
+   "name_ar": "مطعم المدهش",
+   "category_ar": "مشويات ومأكولات شرقية",
+   "category_en": "grills",
+   "address": "المنشية",
+   "sources": [
+    "https://dezone.net/place/%D9%85%D8%B7%D8%B9%D9%85-%D8%A7%D9%84%D9%85%D8%AF%D9%87%D8%B4-%D8%A7%D9%84%D9%85%D9%86%D8%B4%D9%8A%D8%A9/"
+   ],
+   "evidence": "search-listing: district-scoped place page"
+  },
+  {
+   "district": "manshiya",
+   "district_ar": "المنشية",
+   "name_ar": "مصطفى جاد المنشية",
+   "category_ar": "سندوتشات",
+   "category_en": "sandwiches",
+   "address": "المنشية",
+   "sources": [
+    "https://dlwaqty.com/restaurants/mstf-g-d"
+   ],
+   "evidence": "search-listing: menu page for the المنشية branch"
+  },
+  {
+   "district": "anfushi",
+   "district_ar": "الأنفوشي وبحري",
+   "name_ar": "مطعم قدورة",
+   "category_ar": "أسماك ومأكولات بحرية",
+   "category_en": "fish",
+   "address": "33 ش بيرم التونسي، متفرع من ش السيد محمد كريم، بحري",
+   "sources": [
+    "https://yellowpages.com.eg/ar/profile/%D9%85%D8%B7%D8%B9%D9%85-%D9%82%D8%AF%D9%88%D8%B1%D8%A9/28555"
+   ],
+   "evidence": "page-fetched: street address in بحري"
+  },
+  {
+   "district": "anfushi",
+   "district_ar": "الأنفوشي وبحري",
+   "name_ar": "إيلع",
+   "category_ar": "مأكولات بحرية",
+   "category_en": "seafood",
+   "address": "الأنفوشي",
+   "sources": [
+    "https://www.mat3am.net/restaurant/32590/Elaa--Al-Anfoshy"
+   ],
+   "evidence": "search-listing: district-scoped restaurant page"
+  },
+  {
+   "district": "anfushi",
+   "district_ar": "الأنفوشي وبحري",
+   "name_ar": "تبارك فارم",
+   "category_ar": "أسماك",
+   "category_en": "fish",
+   "address": "بحري",
+   "sources": [
+    "https://www.al-makan.com/restaurants/%d8%aa%d8%a8%d8%a7%d8%b1%d9%83-%d9%81%d8%a7%d8%b1%d9%85-%d8%a8%d8%ad%d8%b1%d9%8a/"
+   ],
+   "evidence": "search-listing: menu+address page for the بحري branch"
+  },
+  {
+   "district": "anfushi",
+   "district_ar": "الأنفوشي وبحري",
+   "name_ar": "شعبان بتاع السمك",
+   "category_ar": "أسماك",
+   "category_en": "fish",
+   "address": null,
+   "sources": [
+    "https://roaya-eg.com/makan/shaban-bata-al-samk-qesm"
+   ],
+   "evidence": "search-listing: local directory entry"
+  },
+  {
+   "district": "shatbi",
+   "district_ar": "الشاطبي",
+   "name_ar": "كازينو الشاطبي",
+   "category_ar": "مطعم وكافيه على البحر",
+   "category_en": "restaurant and cafe",
+   "address": "طريق الجيش، الشاطبي",
+   "sources": [
+    "http://www.alexandria.gov.eg/services/Daleel/Lists/List5/DispForm.aspx?ID=156"
+   ],
+   "evidence": "search-listing: Alexandria governorate directory entry"
+  },
+  {
+   "district": "shatbi",
+   "district_ar": "الشاطبي",
+   "name_ar": "صولا كافيه",
+   "category_ar": "كافيه",
+   "category_en": "cafe",
+   "address": "6 ش عبد الحميد أبو هيف، الشاطبي",
+   "sources": [
+    "https://yellowpages.com.eg/ar/map-category/el-shatby-cafes-and-coffee-shops/3169"
+   ],
+   "evidence": "page-fetched: street address in الشاطبي"
+  },
+  {
+   "district": "shatbi",
+   "district_ar": "الشاطبي",
+   "name_ar": "أروما لاونج",
+   "category_ar": "كافيه",
+   "category_en": "cafe",
+   "address": "طريق الجيش، الشاطبي، داخل كازينو الشاطبي - الدور الثالث",
+   "sources": [
+    "https://yellowpages.com.eg/ar/map-category/el-shatby-cafes-and-coffee-shops/3169"
+   ],
+   "evidence": "page-fetched: street address in الشاطبي"
+  },
+  {
+   "district": "shatbi",
+   "district_ar": "الشاطبي",
+   "name_ar": "مطعم وكافيه مورانو",
+   "category_ar": "مطعم وكافيه",
+   "category_en": "restaurant and cafe",
+   "address": "طريق الجيش، الشاطبي",
+   "sources": [
+    "https://yellowpages.com.eg/ar/map-category/el-shatby-cafes-and-coffee-shops/3169"
+   ],
+   "evidence": "page-fetched: street address in الشاطبي"
+  },
+  {
+   "district": "bibliotheca",
+   "district_ar": "مكتبة الإسكندرية",
+   "name_ar": "البن البرازيلي",
+   "category_ar": "قهوة ومخبوزات",
+   "category_en": "coffee",
+   "address": "ش بورسعيد، الشاطبي، داخل مكتبة الإسكندرية",
+   "sources": [
+    "https://yellowpages.com.eg/ar/map-category/el-shatby-cafes-and-coffee-shops/3169"
+   ],
+   "evidence": "page-fetched: address inside the Bibliotheca"
+  },
+  {
+   "district": "bibliotheca",
+   "district_ar": "مكتبة الإسكندرية",
+   "name_ar": "سيلنترو",
+   "category_ar": "كافيه",
+   "category_en": "cafe",
+   "address": "طريق الجيش، الشاطبي، داخل مكتبة الإسكندرية",
+   "sources": [
+    "https://yellowpages.com.eg/ar/map-category/el-shatby-cafes-and-coffee-shops/3169"
+   ],
+   "evidence": "page-fetched: address inside the Bibliotheca"
+  },
+  {
+   "district": "bibliotheca",
+   "district_ar": "مكتبة الإسكندرية",
+   "name_ar": "لابوار كافيه",
+   "category_ar": "كافيه وحلويات",
+   "category_en": "cafe and patisserie",
+   "address": "طريق الجيش، الشاطبي، داخل مكتبة الإسكندرية",
+   "sources": [
+    "https://yellowpages.com.eg/ar/map-category/el-shatby-cafes-and-coffee-shops/3169"
+   ],
+   "evidence": "page-fetched: address inside the Bibliotheca"
+  },
+  {
+   "district": "bibliotheca",
+   "district_ar": "مكتبة الإسكندرية",
+   "name_ar": "لو بساج",
+   "category_ar": "كافيه",
+   "category_en": "cafe",
+   "address": "ش بورسعيد، الشاطبي، داخل مكتبة الإسكندرية",
+   "sources": [
+    "https://yellowpages.com.eg/ar/map-category/el-shatby-cafes-and-coffee-shops/3169"
+   ],
+   "evidence": "page-fetched: address inside the Bibliotheca"
+  },
+  {
+   "district": "campchezar",
+   "district_ar": "كامب شيزار",
+   "name_ar": "شاورما عربي افرنجي",
+   "category_ar": "سندوتشات شاورما",
+   "category_en": "shawarma",
+   "address": "كامب شيزار",
+   "sources": [
+    "https://www.menuegypt.com/ar/%D8%B4%D8%A7%D9%88%D8%B1%D9%85%D8%A7-%D8%B9%D8%B1%D8%A8%D9%8A-%D8%A7%D9%81%D8%B1%D9%86%D8%AC%D9%8A/camp-shizar/%D8%B3%D9%86%D8%AF%D9%88%D8%AA%D8%B4%D8%A7%D8%AA"
+   ],
+   "evidence": "search-listing: district-scoped menu page"
+  },
+  {
+   "district": "campchezar",
+   "district_ar": "كامب شيزار",
+   "name_ar": "بشاميلوو",
+   "category_ar": "مكرونة وبشاميل",
+   "category_en": "bechamel pasta",
+   "address": "كامب شيزار",
+   "sources": [
+    "https://www.al-makan.com/restaurants/%D8%A8%D8%B4%D8%A7%D9%85%D9%8A%D9%84%D9%88%D9%88-%D9%83%D8%A7%D9%85%D8%A8-%D8%B4%D9%8A%D8%B2%D8%A7%D8%B1/"
+   ],
+   "evidence": "search-listing: menu+address page for the كامب شيزار branch"
+  },
+  {
+   "district": "campchezar",
+   "district_ar": "كامب شيزار",
+   "name_ar": "فيش تاون",
+   "category_ar": "أسماك",
+   "category_en": "fish",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/camp-chezar"
+   ],
+   "evidence": "search-listing: camp-chezar branch page on Talabat"
+  },
+  {
+   "district": "ibrahimia",
+   "district_ar": "الإبراهيمية",
+   "name_ar": "ست الشام",
+   "category_ar": "شاورما وشامي",
+   "category_en": "shawarma",
+   "address": "ش جمال عبد الناصر، الإبراهيمية",
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7066/ibrahimia"
+   ],
+   "evidence": "page-fetched: listed with the street on the الإبراهيمية delivery page"
+  },
+  {
+   "district": "ibrahimia",
+   "district_ar": "الإبراهيمية",
+   "name_ar": "قلبة وقومة",
+   "category_ar": "مأكولات مصرية",
+   "category_en": "Egyptian",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7066/ibrahimia"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "ibrahimia",
+   "district_ar": "الإبراهيمية",
+   "name_ar": "الشواية",
+   "category_ar": "مشويات",
+   "category_en": "grills",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7066/ibrahimia"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "ibrahimia",
+   "district_ar": "الإبراهيمية",
+   "name_ar": "تمارا",
+   "category_ar": "مأكولات شرقية",
+   "category_en": "Levantine",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7066/ibrahimia"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "stanley",
+   "district_ar": "كوبري ستانلي",
+   "name_ar": "بيتزا '88",
+   "category_ar": "بيتزا",
+   "category_en": "pizza",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7067/stanly"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "stanley",
+   "district_ar": "كوبري ستانلي",
+   "name_ar": "نودلز ستوب",
+   "category_ar": "نودلز",
+   "category_en": "noodles",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7067/stanly"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "stanley",
+   "district_ar": "كوبري ستانلي",
+   "name_ar": "بيارو",
+   "category_ar": "مطعم",
+   "category_en": "restaurant",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7067/stanly"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "stanley",
+   "district_ar": "كوبري ستانلي",
+   "name_ar": "فيجو سوشي",
+   "category_ar": "سوشي",
+   "category_en": "sushi",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7067/stanly"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "sidigaber",
+   "district_ar": "سيدي جابر",
+   "name_ar": "أوشي سوشي",
+   "category_ar": "سوشي",
+   "category_en": "sushi",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7073/sidi-gaber"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "sidigaber",
+   "district_ar": "سيدي جابر",
+   "name_ar": "مطعم هرم الحمام",
+   "category_ar": "حمام ومشويات",
+   "category_en": "pigeon and grills",
+   "address": "سيدي جابر",
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7073/sidi-gaber",
+    "https://yellowpages.com.eg/en/profile/haram-el-hamam-restaurant/694169"
+   ],
+   "evidence": "two independent listings: Talabat area page and a Yellow Pages profile titled 'Sidi Gaber'"
+  },
+  {
+   "district": "sidigaber",
+   "district_ar": "سيدي جابر",
+   "name_ar": "عم عيسى",
+   "category_ar": "مأكولات مصرية",
+   "category_en": "Egyptian",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7073/sidi-gaber"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "sidigaber",
+   "district_ar": "سيدي جابر",
+   "name_ar": "شريبس",
+   "category_ar": "مأكولات بحرية",
+   "category_en": "seafood",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7073/sidi-gaber"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "misr",
+   "district_ar": "محرم بك ومحطة مصر",
+   "name_ar": "شاورما حلب",
+   "category_ar": "شاورما",
+   "category_en": "shawarma",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7070/moharam-bek"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "misr",
+   "district_ar": "محرم بك ومحطة مصر",
+   "name_ar": "الشاب كاظم",
+   "category_ar": "مأكولات مصرية",
+   "category_en": "Egyptian",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7070/moharam-bek"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "misr",
+   "district_ar": "محرم بك ومحطة مصر",
+   "name_ar": "مؤمن",
+   "category_ar": "مأكولات مصرية",
+   "category_en": "Egyptian",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7070/moharam-bek"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "misr",
+   "district_ar": "محرم بك ومحطة مصر",
+   "name_ar": "نص دستة",
+   "category_ar": "مأكولات بحرية",
+   "category_en": "seafood",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7070/moharam-bek"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "karmouz",
+   "district_ar": "كرموز",
+   "name_ar": "مطعم الصفواني",
+   "category_ar": "مشاوي",
+   "category_en": "grills",
+   "address": "سيدي جابر، كرموز",
+   "sources": [
+    "https://aklmsr.com/restaurants/karmuz"
+   ],
+   "evidence": "page-fetched: district directory, area label on the card"
+  },
+  {
+   "district": "karmouz",
+   "district_ar": "كرموز",
+   "name_ar": "مطعم الحبشي",
+   "category_ar": "مشاوي ووجبات سريعة",
+   "category_en": "grills and fast food",
+   "address": "كرموز",
+   "sources": [
+    "https://aklmsr.com/restaurants/karmuz/place-b4zv5l3ogq"
+   ],
+   "evidence": "search-listing: district-scoped page"
+  },
+  {
+   "district": "karmouz",
+   "district_ar": "كرموز",
+   "name_ar": "مطعم التمساح",
+   "category_ar": "مشاوي ووجبات سريعة",
+   "category_en": "grills and fast food",
+   "address": "كرموز",
+   "sources": [
+    "https://aklmsr.com/restaurants/karmuz/place-zfcwgcpqkw"
+   ],
+   "evidence": "search-listing: district-scoped page"
+  },
+  {
+   "district": "karmouz",
+   "district_ar": "كرموز",
+   "name_ar": "كشري الحرافيش",
+   "category_ar": "كشري",
+   "category_en": "koshary",
+   "address": "كرموز",
+   "sources": [
+    "https://elsharee3.com/%d9%82%d8%a8%d9%84-%d9%81%d9%88%d8%a7%d8%aa-%d8%a7%d9%84%d8%a3%d9%88%d8%a7%d9%86-%d9%84%d9%88-%d8%ac%d8%a7%d9%8a-%d9%85%d9%86-%d9%83%d8%b1%d9%85%d9%88%d8%b2-%d9%85%d8%aa%d9%86%d8%b3%d8%a7%d8%b4/"
+   ],
+   "evidence": "search-listing: newspaper-style local piece naming it as a كرموز place"
+  },
+  {
+   "district": "agami",
+   "district_ar": "العجمي",
+   "name_ar": "كبسة ودقوس",
+   "category_ar": "كبسة ومأكولات خليجية",
+   "category_en": "kabsa",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7175/agamy-bitash"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "agami",
+   "district_ar": "العجمي",
+   "name_ar": "بومبا",
+   "category_ar": "مطعم",
+   "category_en": "restaurant",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7175/agamy-bitash"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "agami",
+   "district_ar": "العجمي",
+   "name_ar": "كشري الحاروني",
+   "category_ar": "كشري",
+   "category_en": "koshary",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7175/agamy-bitash"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "agami",
+   "district_ar": "العجمي",
+   "name_ar": "هريسة الحلبي",
+   "category_ar": "حلويات ومخبوزات",
+   "category_en": "sweets",
+   "address": null,
+   "sources": [
+    "https://www.talabat.com/ar/egypt/restaurants/7175/agamy-bitash"
+   ],
+   "evidence": "page-fetched: area listing"
+  },
+  {
+   "district": "stanley",
+   "district_ar": "كوبري ستانلي",
+   "name_ar": "مطعم الطيباوي",
+   "category_ar": "مأكولات مصرية",
+   "category_en": "Egyptian",
+   "address": "ستانلي",
+   "sources": [
+    "https://yellowpages.com.eg/ar/profile/%D9%85%D8%B7%D8%B9%D9%85-%D8%A7%D9%84%D8%B7%D9%8A%D8%A8%D8%A7%D9%88%D9%89/440928"
+   ],
+   "evidence": "page-fetched: Yellow Pages profile titled 'ستانلى'"
+  },
+  {
+   "district": "agami",
+   "district_ar": "العجمي",
+   "name_ar": "ابو راوية",
+   "category_ar": "مشويات",
+   "category_en": "grills",
+   "address": "العجمي",
+   "sources": [
+    "https://yellowpages.com.eg/ar/profile/%D8%A7%D8%A8%D9%88-%D8%B1%D8%A7%D9%88%D9%8A%D8%A9/53883"
+   ],
+   "evidence": "page-fetched: Yellow Pages profile titled 'العجمى'"
+  },
+  {
+   "district": "misr",
+   "district_ar": "محرم بك ومحطة مصر",
+   "name_ar": "مطعم مشويات المدهش",
+   "category_ar": "مشويات",
+   "category_en": "grills",
+   "address": "101 ش محرم بك، امام الترام",
+   "sources": [
+    "https://yellowpages.com.eg/ar/profile/%D9%85%D8%B7%D8%B9%D9%85-%D9%85%D8%B4%D9%88%D9%8A%D8%A7%D8%AA-%D8%A7%D9%84%D9%85%D8%AF%D9%87%D8%B4/697266"
+   ],
+   "evidence": "page-fetched: street address in محرم بك"
+  },
+  {
+   "district": "ibrahimia",
+   "district_ar": "الإبراهيمية",
+   "name_ar": "مطعم موال البحر",
+   "category_ar": "مأكولات بحرية",
+   "category_en": "seafood",
+   "address": "16 ش شيديا، بجوار مستشفى الأنبا تكلا",
+   "sources": [
+    "https://yellowpages.com.eg/ar/profile/%D9%85%D8%B7%D8%B9%D9%85-%D9%85%D9%88%D8%A7%D9%84-%D8%A7%D9%84%D8%A8%D8%AD%D8%B1/634901"
+   ],
+   "evidence": "page-fetched: street address in الإبراهيمية"
+  }
+ ],
+ "caveats": [
+  "Entries built only from a Talabat area page (الإبراهيمية، ستانلي، سيدي جابر، محرم بك، العجمي) are delivery-area listings: they prove the business is real and operating in that area, not the street address. Each of those districts now also has at least one entry with a street address from Yellow Pages.",
+  "الجنينية (which he named) is an area on the Corniche, and I found no shop carrying that name in any listing I could verify, so nothing was invented for it. The nearest verified sea-front names are in الشاطبي and مكتبة الإسكندرية.",
+  "No entry was copied from a social account; every source is a directory, a menu page or a newspaper-style local piece."
+ ]
+}

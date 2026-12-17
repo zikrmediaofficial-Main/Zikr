@@ -1,9 +1,43 @@
 import * as THREE from "three";
-import { createTaxiModel } from "../taxi-art";
+import {
+  createTaxiModel,
+  trafficCarGeometries,
+  walkerGeometry,
+} from "../taxi-art";
+import {
+  SUN_DIRECTION,
+  asphaltSurface,
+  buildBalconies,
+  buildRooftops,
+  buildShopfronts,
+  buildStreetProps,
+  environmentFromSky,
+  facadeAtlasReal,
+  kerbSurface,
+  pavementSurface,
+  realPavements,
+  realRoads,
+  realTrafficCarGeometries,
+  realWalkerGeometry,
+  seaAndQuay,
+  skyDomeReal,
+  type CoastLine,
+  type Shop,
+} from "./raml-real";
+import shopData from "./shops.json";
+import { buildPlaces, routeBetween, type Place, type Route } from "./raml-places";
+import buildingData from "./buildings.json";
+import {
+  dayTarget,
+  deliver,
+  reportOf,
+  startOfDay,
+  type Economy,
+  type Mission,
+} from "@/lib/games/taxi-loop";
 import {
   DRIVE,
   destinations,
-  fareFor,
   footprints,
   hitsBuilding,
   metresBetween,
@@ -36,9 +70,16 @@ export type RamlHud = {
   seconds: number;
   street: string;
   destination: string;
+  bearing: number;
   distance: number;
   delivered: number;
   district: string;
+  /** What the day asks for, so the count on screen is a fraction of a real target. */
+  target: number;
+  fuel: number;
+  cruise: number | null;
+  /** Metres per second, so the cruise control can be set to what the car is doing. */
+  speed: number;
 };
 
 export type RamlCallbacks = {
@@ -46,12 +87,13 @@ export type RamlCallbacks = {
   onReady: () => void;
   onError: (message: string) => void;
   onArrived: (fare: number) => void;
+  onDayReport: (report: ReturnType<typeof reportOf>) => void;
 };
 
 const PALETTE = {
   ground: 0xcdc4a8,
-  asphalt: 0x2f3238,
-  asphaltMinor: 0x3a3d44,
+  asphalt: 0x6a6f77,
+  asphaltMinor: 0x74797f,
   rail: 0x54575d,
   kerb: 0xbdb49a,
   buildings: {
@@ -73,19 +115,86 @@ function buildGround(chunk: RamlChunk) {
   const [width, depth] = chunk.size;
   const geometry = new THREE.PlaneGeometry(width * 1.6, depth * 1.6);
   geometry.rotateX(-Math.PI / 2);
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: PALETTE.ground }));
+  // Dust and swept sand between the blocks: it is the ground the pavement sits
+  // on, not a beach, so it is darker than the stone and never the brightest
+  // thing in a frame.
+  const surface = pavementSurface();
+  surface.map.repeat.set(90, 90);
+  if (surface.normal) surface.normal.repeat.set(90, 90);
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ map: surface.map, normalMap: surface.normal ?? undefined, color: 0x7d7566, roughness: 1.0 }),
+  );
   mesh.position.y = -0.02;
-  mesh.receiveShadow = false;
+  mesh.receiveShadow = true;
   return mesh;
+}
+
+const HORIZON = 0xccd1c9;
+
+function skyDome() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2;
+  canvas.height = 256;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const gradient = context.createLinearGradient(0, 0, 0, 256);
+    gradient.addColorStop(0, "#5f93b4");   // overhead
+    gradient.addColorStop(0.55, "#9fc0d0");
+    gradient.addColorStop(1, "#dfe6e4");   // at the horizon
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 2, 256);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  const geometry = new THREE.SphereGeometry(380, 16, 12);
+  const material = new THREE.MeshBasicMaterial({ map: texture, side: THREE.BackSide, fog: false, depthWrite: false });
+  const dome = new THREE.Mesh(geometry, material);
+  dome.renderOrder = -1;
+  return dome;
+}
+
+function asphaltTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  if (context) {
+    context.fillStyle = "#d8d8d8";
+    context.fillRect(0, 0, 128, 128);
+    // Grain: without it a road is a grey ribbon with no size.
+    for (let speck = 0; speck < 2600; speck += 1) {
+      const x = (speck * 71) % 128;
+      const y = (speck * 37) % 128;
+      const shade = 180 + ((speck * 13) % 60);
+      context.fillStyle = `rgb(${shade},${shade + 2},${shade + 5})`;
+      context.fillRect(x, y, 2, 2);
+    }
+    // The two wheel tracks, polished lighter by traffic.
+    context.fillStyle = "rgba(255,255,255,0.16)";
+    context.fillRect(26, 0, 22, 128);
+    context.fillRect(80, 0, 22, 128);
+    // A few darker patches where the surface has been dug up and patched.
+    context.fillStyle = "rgba(0,0,0,0.10)";
+    context.fillRect(8, 40, 34, 18);
+    context.fillRect(70, 92, 46, 14);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
 }
 
 function buildRoads(roads: ChunkRoad[]) {
   const positions: number[] = [];
   const colours: number[] = [];
-  const push = (x: number, y: number, z: number, colour: number) => {
+  const uvs: number[] = [];
+  let along = 0;
+  const push = (x: number, y: number, z: number, colour: number, u: number, v: number) => {
     positions.push(x, y, z);
     const c = new THREE.Color(colour);
     colours.push(c.r, c.g, c.b);
+    uvs.push(u, v);
   };
 
   for (const road of roads) {
@@ -102,53 +211,247 @@ function buildRoads(roads: ChunkRoad[]) {
       const nz = (dx / length) * halfWidth;
       // Two triangles per segment, at a hair above the ground so it never z-fights.
       const y = 0.04;
-      push(ax + nx, y, az + nz, colour);
-      push(bx + nx, y, bz + nz, colour);
-      push(bx - nx, y, bz - nz, colour);
-      push(ax + nx, y, az + nz, colour);
-      push(bx - nx, y, bz - nz, colour);
-      push(ax - nx, y, az - nz, colour);
+      const v0 = along / 8;
+      const v1 = (along + length) / 8;
+      push(ax + nx, y, az + nz, colour, 0, v0);
+      push(bx + nx, y, bz + nz, colour, 0, v1);
+      push(bx - nx, y, bz - nz, colour, 1, v1);
+      push(ax + nx, y, az + nz, colour, 0, v0);
+      push(bx - nx, y, bz - nz, colour, 1, v1);
+      push(ax - nx, y, az - nz, colour, 1, v0);
+      along += length;
     }
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, map: asphaltTexture(), side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.renderOrder = 1;
   return mesh;
 }
 
 /**
- * One facade tile, drawn once: a wall with a window in it. The buildings are
- * coloured by vertex, so the texture is mostly white and multiplies the colour
- * under it - which is how 275 buildings get windows without 275 materials.
+ * The facade atlas: sixteen bays, drawn once.
+ *
+ * One window tile was the reason the city read as boxes with a pattern on them.
+ * Alexandrian facades are shutters, balcony rails, air-conditioning units,
+ * laundry, satellite dishes and a shopfront at street level, so the atlas is
+ * those, sixteen variants, and each building picks one by its own index. The
+ * base is near-white because the vertex colour multiplies it - one material,
+ * sixteen looks, one draw call.
  */
-function facadeTexture() {
+const FACADE_VARIANTS = 16;
+/** Two families, sixteen bays each: rows 0-3 and rows 4-7 of the atlas. */
+const FACADE_ROWS = 4;
+
+const FACADE_INK = {
+  cream: "#e6dcc2",
+  creamShade: "#cfc3a4",
+  ochre: "#d3bd90",
+  ochreShade: "#b8a077",
+  gold: "#f2c14e",
+  darkGold: "#a97c22",
+  charcoal: "#26282c",
+  slate: "#3c4148",
+  glassTop: "#7fa2b0",
+  glassBase: "#33454d",
+  reveal: "#5a4a2e",
+  shutter: "#4a5a44",
+};
+
+export function facadeAtlas() {
+  const tile = 256;
   const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
+  canvas.width = tile * 4;
+  canvas.height = tile * FACADE_ROWS;
   const context = canvas.getContext("2d");
-  if (context) {
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, 64, 64);
-    // The window: dark glass with a sill, inset so the wall reads between them.
-    context.fillStyle = "#6f7a80";
-    context.fillRect(12, 14, 40, 30);
-    context.fillStyle = "#4d565c";
-    context.fillRect(12, 14, 40, 8);
-    context.fillStyle = "#e9e2cf";
-    context.fillRect(10, 44, 44, 4);
+  if (!context) return new THREE.CanvasTexture(canvas);
+
+  // Deterministic, so the atlas is the same every load and a frame can be
+  // compared with the last one.
+  const hash = (n: number) => {
+    const x = Math.sin(n * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  };
+
+  const storeys = 4;
+  const storey = tile / storeys;
+
+  const bay = (variant: number, family: 0 | 1) => {
+    const wall = family === 0 ? FACADE_INK.cream : FACADE_INK.ochre;
+    const wallShade = family === 0 ? FACADE_INK.creamShade : FACADE_INK.ochreShade;
+
+    // The wall, lit from above: a gradient rather than a fill, because a flat
+    // fill is exactly what made these read as painted boxes.
+    const gradient = context.createLinearGradient(0, 0, 0, tile);
+    gradient.addColorStop(0, wall);
+    gradient.addColorStop(1, wallShade);
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, tile, tile);
+    for (let speck = 0; speck < 260; speck += 1) {
+      const x = (speck * 97 + variant * 31) % tile;
+      const y = (speck * 61 + variant * 17) % tile;
+      context.fillStyle = speck % 3 === 0 ? "rgba(60,45,20,0.05)" : "rgba(255,255,255,0.05)";
+      context.fillRect(x, y, 2, 2);
+    }
+
+    for (let floor = 0; floor < storeys; floor += 1) {
+      const top = floor * storey;
+      const ground = floor === storeys - 1;
+
+      // Floor slab: a cream band with the shadow it casts on the wall below.
+      context.fillStyle = "rgba(255,255,255,0.5)";
+      context.fillRect(0, top, tile, 5);
+      context.fillStyle = "rgba(70,52,24,0.22)";
+      context.fillRect(0, top + 5, tile, 3);
+
+      if (ground) {
+        // Street level. A shopfront under an awning, or a plain doorway with a
+        // gold number plate - the two things a Raml ground floor actually is.
+        const shop = hash(variant * 7.3) > 0.45;
+        if (shop) {
+          context.fillStyle = FACADE_INK.charcoal;
+          context.fillRect(8, top + 26, tile - 16, storey - 30);
+          // The gold band with the shop's name, which is the brightest thing on
+          // the street and the thing that reads at forty metres.
+          context.fillStyle = FACADE_INK.gold;
+          context.fillRect(10, top + 28, tile - 20, 20);
+          context.fillStyle = FACADE_INK.charcoal;
+          for (let letter = 0; letter < 7; letter += 1) {
+            context.fillRect(26 + letter * 30, top + 33, 18, 10);
+          }
+          // Awning above it, scalloped, with a shadow on the wall.
+          context.fillStyle = "rgba(60,45,20,0.25)";
+          context.fillRect(4, top + 6, tile - 8, 6);
+          context.fillStyle = family === 0 ? FACADE_INK.darkGold : FACADE_INK.gold;
+          context.fillRect(4, top + 10, tile - 8, 14);
+          for (let scallop = 0; scallop < 8; scallop += 1) {
+            context.beginPath();
+            context.arc(20 + scallop * 30, top + 24, 15, 0, Math.PI);
+            context.fill();
+          }
+          context.fillStyle = "rgba(0,0,0,0.35)";
+          context.fillRect(60, top + 52, 136, storey - 58);
+        } else {
+          context.fillStyle = "rgba(70,52,24,0.3)";
+          context.fillRect(88, top + 20, 80, storey - 26);
+          context.fillStyle = FACADE_INK.reveal;
+          context.fillRect(94, top + 26, 68, storey - 32);
+          context.fillStyle = FACADE_INK.darkGold;
+          context.fillRect(94, top + 30, 68, 6);
+        }
+        continue;
+      }
+
+      const wide = 120 + Math.round(hash(variant * 3.1 + floor) * 26);
+      const x = (tile - wide) / 2;
+      const y = top + 14;
+      const h = storey - 26;
+      const arched = family === 1 && hash(variant * 5.7 + floor) > 0.55;
+
+      // Reveal: the hole is dark, the jamb nearest the light is bright, and the
+      // sill throws a shadow. That contrast is what gives the window depth.
+      context.fillStyle = "rgba(60,45,20,0.45)";
+      context.fillRect(x - 6, y - 6, wide + 14, h + 14);
+      context.fillStyle = FACADE_INK.reveal;
+      context.fillRect(x, y, wide, h);
+      context.fillStyle = "rgba(255,255,255,0.35)";
+      context.fillRect(x - 6, y - 6, 6, h + 12);
+      context.fillRect(x - 6, y - 6, wide + 12, 6);
+
+      const glass = context.createLinearGradient(0, y, 0, y + h);
+      glass.addColorStop(0, FACADE_INK.glassTop);
+      glass.addColorStop(0.55, FACADE_INK.glassBase);
+      glass.addColorStop(1, "#243038");
+      context.fillStyle = glass;
+      if (arched) {
+        context.beginPath();
+        context.moveTo(x + 8, y + h);
+        context.lineTo(x + 8, y + h * 0.45);
+        context.quadraticCurveTo(x + wide / 2, y - h * 0.28, x + wide - 8, y + h * 0.45);
+        context.lineTo(x + wide - 8, y + h);
+        context.closePath();
+        context.fill();
+      } else {
+        context.fillRect(x + 8, y + 8, wide - 16, h - 8);
+      }
+      // Mullion and one lit pane, so the glass is not a single flat colour.
+      context.fillStyle = "rgba(255,255,255,0.16)";
+      context.fillRect(x + wide / 2 - 2, y + 10, 4, h - 14);
+      context.fillStyle = "rgba(255,255,255,0.10)";
+      context.fillRect(x + 12, y + 12, wide * 0.3, h * 0.4);
+
+      // Sill, and the shadow it throws down the wall.
+      context.fillStyle = "rgba(70,52,24,0.28)";
+      context.fillRect(x - 12, y + h + 6, wide + 24, 5);
+      context.fillStyle = "#efe7d2";
+      context.fillRect(x - 12, y + h, wide + 24, 7);
+
+      const roll = hash(variant * 11.3 + floor);
+      if (roll > 0.62) {
+        // Shutters, half open: louvres in two panels.
+        for (const panel of [0, 1]) {
+          const px = panel === 0 ? x + 4 : x + wide - 40;
+          context.fillStyle = FACADE_INK.shutter;
+          context.fillRect(px, y + 6, 36, h - 8);
+          for (let slat = 0; slat < Math.floor((h - 12) / 8); slat += 1) {
+            context.fillStyle = slat % 2 ? "#55654f" : "#3a4837";
+            context.fillRect(px + 3, y + 10 + slat * 8, 30, 4);
+          }
+        }
+      } else if (roll > 0.3) {
+        // A balcony: slab, rail, and the shadow the slab throws on the wall.
+        context.fillStyle = "rgba(70,52,24,0.3)";
+        context.fillRect(x - 26, y + h + 8, wide + 52, 6);
+        context.fillStyle = "#ded2b4";
+        context.fillRect(x - 26, y + h + 2, wide + 52, 8);
+        context.fillStyle = FACADE_INK.slate;
+        for (let bar = 0; bar < 18; bar += 1) {
+          context.fillRect(x - 22 + bar * 9, y + h - 24, 3, 26);
+        }
+        context.fillRect(x - 24, y + h - 26, wide + 48, 4);
+      }
+
+      // Air-conditioning box, with its own shadow: the detail that says this is
+      // a lived-in building and not a drawing of one.
+      if (hash(variant * 13.7 + floor) > 0.55) {
+        const ax = x + wide - 34;
+        const ay = y + h - 26;
+        context.fillStyle = "rgba(0,0,0,0.3)";
+        context.fillRect(ax + 3, ay + 3, 30, 20);
+        context.fillStyle = "#b9bdb6";
+        context.fillRect(ax, ay, 30, 20);
+        context.fillStyle = "#8d938c";
+        context.fillRect(ax + 4, ay + 4, 22, 4);
+      }
+    }
+  };
+
+  for (let variant = 0; variant < FACADE_VARIANTS; variant += 1) {
+    const family = variant < FACADE_VARIANTS / 2 ? 0 : 1;
+    const ox = (variant % 4) * tile;
+    const oy = Math.floor(variant / 4) * tile;
+    context.save();
+    context.translate(ox, oy);
+    context.beginPath();
+    context.rect(0, 0, tile, tile);
+    context.clip();
+    bay(variant, family as 0 | 1);
+    context.restore();
   }
+
   const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
   return texture;
 }
 
-function buildBuildings(chunk: RamlChunk) {
+
+function buildBuildings(chunk: RamlChunk, streetRecords: Map<number, { facade: string }>) {
   const positions: number[] = [];
   const colours: number[] = [];
   const uvs: number[] = [];
@@ -160,56 +463,85 @@ function buildBuildings(chunk: RamlChunk) {
     uvs.push(u, v);
   };
 
-  let index = 0;
-  for (const building of chunk.buildings) {
-    index += 1;
-    const base = new THREE.Color(PALETTE.buildings[building.k] ?? PALETTE.buildings.block);
-    // Every building the same colour is what makes a low-poly city read as a
-    // model rather than a place. The jitter is derived from the position, so the
-    // same chunk always draws the same street.
-    const jitter = 0.88 + (((index * 37) % 11) / 11) * 0.22;
-    base.multiplyScalar(jitter);
-    const roof = base.clone().multiplyScalar(1.08);
-    // The ground floor is darker on most Alexandrian blocks: shops, shutters,
-    // and the shadow of the arcade. It is one band of colour, not a texture.
-    const plinth = base.clone().multiplyScalar(0.72);
-    const points = building.p.map(worldOf);
-    const height = building.h;
-    const plinthHeight = Math.min(3.2, height * 0.45);
-
-    // Walls, in two bands: the ground floor and the floors above it. The UVs run
-    // in metres / 3.6 across and metres / 3.2 up, so the window tile is one bay
-    // wide and one storey tall on every building whatever its size.
-    let run = 0;
+  /** One ring of walls, between two heights, on one polygon. */
+  const walls = (
+    points: Array<[number, number]>,
+    y0: number,
+    y1: number,
+    colour: THREE.Color,
+    variant: number,
+    uvBase: number,
+  ) => {
+    const tileU = (variant % 4) / 4 + 0.004;
+    const tileV = 1 - (Math.floor(variant / 4) + 1) / FACADE_ROWS;
+    const spanU = 1 / 4 - 0.008;
+    const spanV = 1 / FACADE_ROWS;
+    // One bay is 3.6 m wide and 12.8 m tall, so a wall has to be cut into
+    // pieces of that size. It used to be one quad per edge with the U advanced
+    // by the edge's length, which wrapped the coordinate instead of repeating
+    // the texture: a thirty-metre wall showed a third of one bay stretched
+    // across the whole face, and read as a flat painted box up close.
+    const BAY_W = 3.6;
+    const BAY_H = 12.8;
+    let run = uvBase;
     for (let edge = 0; edge < points.length; edge += 1) {
       const [ax, az] = points[edge];
       const [bx, bz] = points[(edge + 1) % points.length];
-      const shade = base.clone().multiplyScalar(0.94 + ((edge % 3) * 0.04));
-      const width = Math.hypot(bx - ax, bz - az) / 3.6;
-      const u0 = run;
-      const u1 = run + width;
-      run = u1;
-      const vPlinth = plinthHeight / 3.2;
-      const vTop = height / 3.2;
-
-      vertex(ax, 0, az, plinth, u0, 0);
-      vertex(bx, 0, bz, plinth, u1, 0);
-      vertex(bx, plinthHeight, bz, plinth, u1, vPlinth);
-      vertex(ax, 0, az, plinth, u0, 0);
-      vertex(bx, plinthHeight, bz, plinth, u1, vPlinth);
-      vertex(ax, plinthHeight, az, plinth, u0, vPlinth);
-
-      vertex(ax, plinthHeight, az, shade, u0, vPlinth);
-      vertex(bx, plinthHeight, bz, shade, u1, vPlinth);
-      vertex(bx, height, bz, shade, u1, vTop);
-      vertex(ax, plinthHeight, az, shade, u0, vPlinth);
-      vertex(bx, height, bz, shade, u1, vTop);
-      vertex(ax, height, az, shade, u0, vTop);
-      triangles += 4;
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length < 0.2) continue;
+      const columns = Math.max(1, Math.round(length / BAY_W));
+      for (let column = 0; column < columns; column += 1) {
+        const t0 = column / columns;
+        const t1 = (column + 1) / columns;
+        const x0 = ax + (bx - ax) * t0;
+        const z0 = az + (bz - az) * t0;
+        const x1 = ax + (bx - ax) * t1;
+        const z1 = az + (bz - az) * t1;
+        const u0 = tileU;
+        const u1 = tileU + spanU;
+        // Cut the wall exactly at bay heights, and map each band into the bay:
+        // the first 12.8 m gets the whole bay including the shopfront, every
+        // band above it gets the windows only. Adding a flat 0.25 per row used
+        // to push tall walls past v = 1, where the texture clamps to the blank
+        // wall at the top of the bay - which is why the tallest building in the
+        // last frame was a pale slab with no windows.
+        const cuts: number[] = [];
+        let cut = y0;
+        while (cut < y1) {
+          cuts.push(cut);
+          const nextBay = (Math.floor(cut / BAY_H) + 1) * BAY_H;
+          cut = Math.min(nextBay, y1);
+        }
+        cuts.push(y1);
+        const vAt = (y: number) => {
+          // Clamped just short of the tile's edge: at exactly 1.0 the sampler
+          // reads the neighbouring bay, and the neighbour's bottom row is its
+          // shopfront band - the gold stripe that appeared along the roofline
+          // of the tall building in the last frame.
+          if (y < BAY_H) return Math.min(0.98, y / BAY_H);
+          return Math.min(0.98, 0.25 + (((y - BAY_H) % BAY_H) / BAY_H) * 0.75);
+        };
+        for (let row = 0; row < cuts.length - 1; row += 1) {
+          const ry0 = cuts[row];
+          const ry1 = cuts[row + 1];
+          const v0 = tileV + vAt(ry0) * spanV;
+          const v1 = tileV + vAt(ry1) * spanV;
+          vertex(x0, ry0, z0, colour, u0, v0);
+          vertex(x1, ry0, z1, colour, u1, v0);
+          vertex(x1, ry1, z1, colour, u1, v1);
+          vertex(x0, ry0, z0, colour, u0, v0);
+          vertex(x1, ry1, z1, colour, u1, v1);
+          vertex(x0, ry1, z0, colour, u0, v1);
+          triangles += 2;
+        }
+      }
+      run += length / BAY_W;
     }
+    return run;
+  };
 
-    // Roof, as a fan from the centroid: every footprint in the file is a simple
-    // polygon, so a fan is enough and it keeps the whole chunk one geometry.
+  /** A roof, as a fan from the centroid. */
+  const roofOf = (points: Array<[number, number]>, y: number, colour: THREE.Color) => {
     let cx = 0;
     let cz = 0;
     for (const [x, z] of points) {
@@ -221,10 +553,80 @@ function buildBuildings(chunk: RamlChunk) {
     for (let index = 0; index < points.length; index += 1) {
       const [ax, az] = points[index];
       const [bx, bz] = points[(index + 1) % points.length];
-      vertex(cx, height, cz, roof);
-      vertex(ax, height, az, roof);
-      vertex(bx, height, bz, roof);
+      vertex(cx, y, cz, colour, 0.02, 0.02);
+      vertex(ax, y, az, colour, 0.02, 0.02);
+      vertex(bx, y, bz, colour, 0.02, 0.02);
       triangles += 1;
+    }
+    return { cx, cz };
+  };
+
+  /** The roof clutter that makes this skyline read as this city. */
+  const clutter = (cx: number, cz: number, y: number, size: number, seed: number) => {
+    const tank = new THREE.Color(0x2f3a40);
+    const bulkhead = new THREE.Color(0xb7ac93);
+    const box = (bx: number, by: number, bz: number, sx: number, sy: number, sz: number, colour: THREE.Color) => {
+      const corners: Array<[number, number, number]> = [
+        [-sx / 2, 0, -sz / 2], [sx / 2, 0, -sz / 2], [sx / 2, 0, sz / 2], [-sx / 2, 0, sz / 2],
+        [-sx / 2, sy, -sz / 2], [sx / 2, sy, -sz / 2], [sx / 2, sy, sz / 2], [-sx / 2, sy, sz / 2],
+      ];
+      const faces = [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 4, 5], [0, 5, 1], [1, 5, 6], [1, 6, 2], [2, 6, 7], [2, 7, 3], [3, 7, 4], [3, 4, 0]];
+      for (const face of faces) {
+        for (const corner of face) {
+          const [ox, oy, oz] = corners[corner];
+          vertex(bx + ox, by + oy, bz + oz, colour, 0.5, 0.5);
+        }
+        triangles += 1;
+      }
+    };
+    const spread = Math.max(1.2, size * 0.35);
+    box(cx - spread * 0.4, y, cz - spread * 0.3, 1.5, 2.2, 1.5, bulkhead);
+    box(cx + spread * 0.45, y, cz + spread * 0.35, 1.1, 1.0, 1.1, tank);
+    if (seed % 2 === 0) box(cx + spread * 0.1, y, cz - spread * 0.55, 0.9, 0.8, 0.9, tank);
+  };
+
+  let index = 0;
+  for (const building of chunk.buildings) {
+    index += 1;
+    // The atlas carries the plaster colour; a second colour on the vertices
+    // multiplied the two together and turned every wall olive. The vertex
+    // colour is now a near-white jitter, which is all it was ever for.
+    // Records are keyed by the 0-based chunk index; this loop counts from 1.
+    const record = streetRecords.get(index - 1);
+    const base = new THREE.Color(record?.facade ?? 0xffffff);
+    const jitter = 0.92 + (((index * 37) % 11) / 11) * 0.14;
+    base.multiplyScalar(jitter);
+    const roofColour = base.clone().multiplyScalar(1.08);
+    const plinth = base.clone().multiplyScalar(0.86);
+    const points = building.p.map(worldOf);
+    const height = building.h;
+    const plinthHeight = Math.min(3.2, height * 0.45);
+    const variant = (index * 5) % FACADE_VARIANTS;
+
+    // A setback on every third block: the upper floors step back, which is what
+    // breaks a row of boxes into a skyline.
+    const setback = index % 3 === 0 && height > 11;
+    const splitHeight = setback ? height * 0.62 : height;
+    let cx = 0;
+    let cz = 0;
+    for (const [x, z] of points) {
+      cx += x;
+      cz += z;
+    }
+    cx /= points.length;
+    cz /= points.length;
+
+    walls(points, 0, plinthHeight, plinth, variant, 0);
+    walls(points, plinthHeight, splitHeight, base, variant, 0.37);
+
+    if (setback) {
+      const inner = points.map(([x, z]) => [cx + (x - cx) * 0.86, cz + (z - cz) * 0.86] as [number, number]);
+      walls(inner, splitHeight, height, base, variant, 0.71);
+      roofOf(inner, height, roofColour);
+      clutter(cx, cz, height, Math.max(...inner.map(([x]) => Math.abs(x - cx))) * 2, index);
+    } else {
+      roofOf(points, height, roofColour);
+      if (height > 8) clutter(cx, cz, height, Math.max(2, Math.min(9, height / 2)), index);
     }
   }
 
@@ -233,8 +635,17 @@ function buildBuildings(chunk: RamlChunk) {
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, map: facadeTexture() });
+  const atlas = facadeAtlasReal();
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: atlas.map,
+    bumpMap: atlas.bump ?? undefined,
+    bumpScale: 0.35,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
   const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = "buildings";
   mesh.renderOrder = 2;
   mesh.userData.triangles = triangles;
   return mesh;
@@ -265,6 +676,49 @@ function buildRails(chunk: RamlChunk) {
 
 
 /**
+ * The kerb, painted in stones rather than poured in one colour.
+ *
+ * Alexandria paints its kerbstones - cream and dark gold, the same pair the
+ * buildings use - and at speed that alternation is what tells the eye how fast
+ * the car is moving and where the road ends. One stone is 1.2 m, so the tile
+ * carries two of them and the U coordinate counts metres, not tiles.
+ */
+function kerbTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 64;
+  const context = canvas.getContext("2d");
+  if (!context) return new THREE.CanvasTexture(canvas);
+  const stones = ["#ded5b8", "#a97c22"];
+  for (let stone = 0; stone < 2; stone += 1) {
+    const x = stone * 64;
+    context.fillStyle = stones[stone];
+    context.fillRect(x, 0, 64, 64);
+    // Wear: the paint is never clean, and a flat stone reads as plastic.
+    for (let speck = 0; speck < 60; speck += 1) {
+      const px = x + ((speck * 37) % 64);
+      const py = (speck * 53) % 64;
+      context.fillStyle = speck % 3 === 0 ? "rgba(40,30,12,0.10)" : "rgba(255,255,255,0.07)";
+      context.fillRect(px, py, 2, 2);
+    }
+    // The joint between two stones, and the shadow it holds.
+    context.fillStyle = "rgba(35,26,12,0.45)";
+    context.fillRect(x, 0, 3, 64);
+    context.fillStyle = "rgba(255,255,255,0.22)";
+    context.fillRect(x + 3, 0, 2, 64);
+    // The top edge catches the light.
+    context.fillStyle = "rgba(255,255,255,0.3)";
+    context.fillRect(x, 0, 64, 3);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+/**
  * The kerb, the centre line, and the lamps.
  *
  * A road reads as a road at speed because of its edges, not its surface: a strip
@@ -275,15 +729,19 @@ function buildRails(chunk: RamlChunk) {
 function buildKerbs(roads: ChunkRoad[]) {
   const positions: number[] = [];
   const colours: number[] = [];
-  const colour = new THREE.Color(PALETTE.kerb);
-  const push = (x: number, y: number, z: number) => {
+  const uvs: number[] = [];
+  const colour = new THREE.Color(0xffffff);
+  // U counts metres: two painted stones per 2.4 m tile.
+  const push = (x: number, y: number, z: number, u = 0, v = 0) => {
     positions.push(x, y, z);
     colours.push(colour.r, colour.g, colour.b);
+    uvs.push(u, v);
   };
 
   for (const road of roads) {
     if (road.w < 5) continue;
     const half = road.w / 2;
+    let run = 0;
     for (let index = 1; index < road.p.length; index += 1) {
       const [ax, az] = road.p[index - 1];
       const [bx, bz] = road.p[index];
@@ -295,7 +753,9 @@ function buildKerbs(roads: ChunkRoad[]) {
       const uz = dz / length;
       const nx = -uz;
       const nz = ux;
-      const y = 0.11;
+      const top = 0.16;
+      const u0 = run / 2.4;
+      const u1 = (run + length) / 2.4;
       for (const side of [1, -1]) {
         const inner = half;
         const outer = half + 0.55;
@@ -307,19 +767,47 @@ function buildKerbs(roads: ChunkRoad[]) {
         const bz1 = bz + nz * side * inner;
         const bx2 = bx + nx * side * outer;
         const bz2 = bz + nz * side * outer;
-        push(ax1, y, az1); push(bx1, y, bz1); push(bx2, y, bz2);
-        push(ax1, y, az1); push(bx2, y, bz2); push(ax2, y, az2);
+        // The kerb top, raised above the asphalt.
+        push(ax1, top, az1, u0, 0); push(bx1, top, bz1, u1, 0); push(bx2, top, bz2, u1, 1);
+        push(ax1, top, az1, u0, 0); push(bx2, top, bz2, u1, 1); push(ax2, top, az2, u0, 1);
+        // Its face, down to the road: the edge that reads at a grazing angle.
+        push(ax1, 0.04, az1, u0, 1); push(bx1, 0.04, bz1, u1, 1); push(bx1, top, bz1, u1, 0);
+        push(ax1, 0.04, az1, u0, 1); push(bx1, top, bz1, u1, 0); push(ax1, top, az1, u0, 0);
+        // The gutter shadow just inside it.
+        const gx1 = ax + nx * side * (half - 0.35);
+        const gz1 = az + nz * side * (half - 0.35);
+        const gx2 = bx + nx * side * (half - 0.35);
+        const gz2 = bz + nz * side * (half - 0.35);
+        push(ax1, 0.05, az1, u0, 0); push(bx1, 0.05, bz1, u1, 0); push(gx2, 0.05, gz2, u1, 0.2);
+        push(ax1, 0.05, az1, u0, 0); push(gx2, 0.05, gz2, u1, 0.2); push(gx1, 0.05, gz1, u0, 0.2);
       }
+      run += length;
     }
   }
-  return meshOf(positions, colours);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.computeVertexNormals();
+  const kerbMesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ vertexColors: true, map: kerbSurface(), roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide }),
+  );
+  kerbMesh.name = "kerbs";
+  return kerbMesh;
 }
 
 /** Dashed centre line, on the streets wide enough to have one. */
 function buildMarkings(roads: ChunkRoad[]) {
   const positions: number[] = [];
   const colours: number[] = [];
-  const colour = new THREE.Color(0xe8e2cf);
+  // Worn paint, not fresh paint. At a hundred and thirty metres a bright line
+  // stops being road paint and becomes the brightest thing in the frame: it
+  // sits on the last row of road before the horizon, and every pixel above it
+  // is a building, so the eye reads a white dash drawn across a wall. The paint
+  // is a third of the way to the asphalt, which is what it looks like on a real
+  // street anyway.
+  const colour = new THREE.Color(0xb4ae9a);
   const push = (x: number, y: number, z: number) => {
     positions.push(x, y, z);
     colours.push(colour.r, colour.g, colour.b);
@@ -336,9 +824,9 @@ function buildMarkings(roads: ChunkRoad[]) {
       if (length < 4) continue;
       const ux = dx / length;
       const uz = dz / length;
-      const nx = -uz * 0.09;
-      const nz = ux * 0.09;
-      const y = 0.07;
+      const nx = -uz * 0.08;
+      const nz = ux * 0.08;
+      const y = 0.05;
       for (let along = 2; along < length - 3; along += 9) {
         const sx = ax + ux * along;
         const sz = az + uz * along;
@@ -349,7 +837,9 @@ function buildMarkings(roads: ChunkRoad[]) {
       }
     }
   }
-  return meshOf(positions, colours);
+  const markings = meshOf(positions, colours);
+  markings.name = "markings";
+  return markings;
 }
 
 /** Lamp posts along the main streets: the thing that says "city" at dusk. */
@@ -523,7 +1013,62 @@ function meshOf(positions: number[], colours: number[]) {
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
   geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  return new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9, metalness: 0.0 }),
+  );
+}
+
+/**
+ * Street life: traffic in the lanes and people on the pavement.
+ *
+ * They are not decoration that stands still - a street where nothing moves is a
+ * photograph. Each actor walks a road at a fixed speed and wraps at the end, and
+ * the traffic keeps to its side. This is deliberately not a traffic simulation:
+ * they do not see the player, they do not queue, and a car will pass through a
+ * taxi rather than stop for it. That is the next thing, not this one.
+ */
+type StreetActor = {
+  road: ChunkRoad;
+  distance: number;
+  speed: number;
+  offset: number;
+  length: number;
+  /** Which way along the road the actor travels: 1 with the centre-line, -1 against. */
+  direction: 1 | -1;
+  /** Metres the actor has swerved away from its lane since the last contact. */
+  swerve?: number;
+  /** When this actor last billed the player for a knock, in ms. */
+  lastHitAt?: number;
+};
+
+type WalkerActor = StreetActor & { look: number };
+function roadPointAt(road: ChunkRoad, target: number) {
+  let travelled = 0;
+  for (let index = 1; index < road.p.length; index += 1) {
+    const [ax, az] = road.p[index - 1];
+    const [bx, bz] = road.p[index];
+    const length = Math.hypot(bx - ax, bz - az);
+    if (travelled + length >= target || index === road.p.length - 1) {
+      const t = length === 0 ? 0 : Math.max(0, Math.min(1, (target - travelled) / length));
+      return {
+        x: ax + (bx - ax) * t,
+        z: az + (bz - az) * t,
+        heading: Math.atan2(bz - az, bx - ax),
+      };
+    }
+    travelled += length;
+  }
+  const [x, z] = road.p[0];
+  return { x, z, heading: 0 };
+}
+
+function roadLength(road: ChunkRoad) {
+  let total = 0;
+  for (let index = 1; index < road.p.length; index += 1) {
+    total += Math.hypot(road.p[index][0] - road.p[index - 1][0], road.p[index][1] - road.p[index - 1][1]);
+  }
+  return total;
 }
 
 export class RamlScene {
@@ -531,6 +1076,18 @@ export class RamlScene {
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly taxi: THREE.Group;
+  private readonly sun: THREE.DirectionalLight;
+  private readonly carActors: StreetActor[] = [];
+  private readonly walkerActors: WalkerActor[] = [];
+  private carPaint: THREE.InstancedMesh | null = null;
+  private carDark: THREE.InstancedMesh | null = null;
+  private readonly walkerMeshes: THREE.InstancedMesh[] = [];
+  private readonly spot = new THREE.Object3D();
+  private carHits = 0;
+  private personHits = 0;
+  private actorMs = 0;
+  private honkedAt = 0;
+  private deepest = 0;
   private readonly callbacks: RamlCallbacks;
   private readonly chunk: RamlChunk;
   private readonly destinations: Destination[];
@@ -539,9 +1096,14 @@ export class RamlScene {
   private input: DriveInput = { throttle: 0, brake: 0, steer: 0 };
   private destination: Destination | null = null;
   private seconds = 0;
-  private money = 0;
   private damage = 0;
-  private delivered = 0;
+  private economy: Economy = startOfDay(dayTarget(0, 1));
+  /** Metres driven since the last drop-off: the fuel bill is per kilometre. */
+  private legMetres = 0;
+  private lastX: number;
+  private lastZ: number;
+  /** Damage taken on this leg, charged at the workshop when the fare settles. */
+  private pendingDamage = 0;
   private lastFrame = 0;
   private frame = 0;
   private running = false;
@@ -550,6 +1112,12 @@ export class RamlScene {
   private triangles = 0;
   private hits = 0;
   private blocked = false;
+  private cruise: number | null = null;
+  private placesCache: Place[] | null = null;
+  /** The built-in placeholder fare; off when another lane owns the fares. */
+  private autoFares = true;
+  private passengerMarker: THREE.Object3D | null = null;
+  private destinationMarker: THREE.Object3D | null = null;
 
   constructor(options: {
     canvas: HTMLCanvasElement;
@@ -559,48 +1127,283 @@ export class RamlScene {
     this.chunk = options.chunk;
     this.callbacks = options.callbacks;
     this.destinations = destinations(options.chunk.roads);
+    this.lastX = 0;
+    this.lastZ = 0;
     this.shapes = footprints(options.chunk.buildings);
     this.state = startOf(options.chunk.roads);
+    this.lastX = this.state.x;
+    this.lastZ = this.state.z;
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: options.canvas,
-      antialias: false,
+      antialias: true,
       powerPreference: "high-performance",
     });
+    // Filmic tone mapping and a linear-to-sRGB output: without these the sun
+    // clips to white and every wall in shade goes the same flat grey. This is
+    // the change that makes the street read as photographed rather than as
+    // painted, and it costs nothing per frame.
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Shadows are the thing that puts a building on the ground rather than on
+    // top of it. One directional light, one shadow map, a frustum that follows
+    // the car so the near street is sharp and the far one is haze anyway.
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // A phone at 390 does not need 3x pixels; the plan's budget assumes this cap.
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xdfe6e4);
-    this.scene.fog = new THREE.Fog(0xdfe6e4, 120, 340);
+    // The sky is a gradient and the fog matches its horizon, so distance pulls
+    // the far blocks into the sky instead of stopping at a flat wall of colour.
+    this.scene.background = new THREE.Color(HORIZON);
+    this.scene.fog = new THREE.Fog(HORIZON, 45, 260);
+    this.scene.add(skyDomeReal());
+    // The sky above is also the light in the shade: a pre-filtered environment
+    // map from the same dome. Without it a wall facing away from the sun is lit
+    // by a constant, which is what makes flat-shaded scenes look like toys.
+    this.scene.environment = environmentFromSky(this.renderer);
+    this.scene.environmentIntensity = 1.0;
 
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.5, 420);
     this.camera.position.set(0, 6, 12);
 
-    this.scene.add(new THREE.HemisphereLight(0xf4f0e2, 0x8d8468, 1.15));
-    const sun = new THREE.DirectionalLight(0xfff3d6, 1.5);
-    sun.position.set(-90, 120, 60);
-    this.scene.add(sun);
+    this.scene.add(new THREE.HemisphereLight(0xf4f0e2, 0x8d8468, 0.32));
+    this.sun = new THREE.DirectionalLight(0xffdfb4, 2.6);
+    this.sun.position.copy(SUN_DIRECTION).multiplyScalar(260);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.camera.near = 10;
+    this.sun.shadow.camera.far = 340;
+    this.sun.shadow.camera.left = -62;
+    this.sun.shadow.camera.right = 62;
+    this.sun.shadow.camera.top = 62;
+    this.sun.shadow.camera.bottom = -62;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.05;
+    this.scene.add(this.sun);
+    this.scene.add(this.sun.target);
 
-    this.scene.add(buildGround(options.chunk));
-    this.scene.add(buildRoads(options.chunk.roads));
+    const ground = buildGround(options.chunk);
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+    // The carriageway and the pavement, with their own materials: asphalt with
+    // a normal map, slabs with joints that catch the low sun.
+    const asphalt = asphaltSurface();
+    const roadMaterial = new THREE.MeshStandardMaterial({
+      map: asphalt.map,
+      normalMap: asphalt.normal ?? undefined,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughness: 0.94,
+      metalness: 0.0,
+      // Sunlit asphalt, not shadowed asphalt: at 0x3b albedo the road was so dark
+      // that a car's shadow on it had nothing to darken.
+      color: 0xd6d6d6,
+    });
+    const coast = (options.chunk as { coast?: CoastLine[]; beaches?: CoastLine[] });
+    if (coast.coast?.length) {
+      this.scene.add(seaAndQuay(coast.coast, coast.beaches ?? []));
+    }
+    this.scene.add(realRoads(options.chunk.roads, roadMaterial));
+    const pavement = pavementSurface();
+    const pavementMaterial = new THREE.MeshStandardMaterial({
+      map: pavement.map,
+      normalMap: pavement.normal ?? undefined,
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughness: 0.9,
+      metalness: 0.0,
+    });
+    this.scene.add(realPavements(options.chunk.roads, pavementMaterial));
     this.scene.add(buildKerbs(options.chunk.roads));
     this.scene.add(buildMarkings(options.chunk.roads));
     this.scene.add(buildLamps(options.chunk.roads));
-    // Signs are built but not shown yet: they do not appear in a frame, and an
-    // unverified decoration is not something to put in front of the user.
-    void buildSigns;
-    const buildings = buildBuildings(options.chunk);
+    const buildings = buildBuildings(options.chunk, new Map((buildingData as { buildings: Array<{ index: number; facade: string }> }).buildings.map((record) => [record.index, record])));
+    buildings.castShadow = true;
+    buildings.receiveShadow = true;
     this.scene.add(buildings);
     this.scene.add(buildRails(options.chunk));
+    // The four shops from the verified list, on the fronts nearest the start.
+    const ramlShops = (shopData as { shops: Shop[] }).shops.filter((shop) => shop.district === "raml");
+    this.scene.add(buildShopfronts(options.chunk, ramlShops, [this.state.x, this.state.z]));
+    this.scene.add(buildStreetProps(options.chunk, [this.state.x, this.state.z]));
+    this.scene.add(buildBalconies(options.chunk, [this.state.x, this.state.z], 4));
+    // The street's own building records: rooflines and water tanks, and the
+    // per-building facade colour below.
+    const records = (buildingData as { buildings: Array<{ index: number; height_m: number }> }).buildings;
+    this.scene.add(buildRooftops(options.chunk, records));
 
     this.taxi = createTaxiModel();
-    this.taxi.scale.setScalar(0.9);
+    this.taxi.scale.setScalar(1.02);
+    this.taxi.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+      }
+    });
+    // A rear screen and a roof line, so the back of the car reads as a car in
+    // silhouette at 390 rather than a box with two red rectangles on it.
+    const glass = new THREE.Mesh(
+      new THREE.BoxGeometry(1.42, 0.5, 0.08),
+      new THREE.MeshLambertMaterial({ color: 0x33454e }),
+    );
+    glass.position.set(0, 1.06, 1.52);
+    glass.rotation.x = -0.22;
+    this.taxi.add(glass);
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.12, 1.05),
+      new THREE.MeshLambertMaterial({ color: 0x2a2c30 }),
+    );
+    roof.position.set(0, 1.32, 0.15);
+    this.taxi.add(roof);
     this.scene.add(this.taxi);
 
+    this.populateStreet();
     this.pickDestination();
     this.resize();
     this.applyCamera();
+  }
+
+  /**
+   * Traffic and people are solid.
+   *
+   * A car the taxi can drive through is the thing a player tries first and
+   * believes least, so the actors are treated as bodies on their lanes and the
+   * taxi is pushed out of them. Two circles down the taxi's length rather than
+   * one at its centre, because a taxi is a box: one circle leaves the nose and
+   * the boot able to pass through a bumper.
+   *
+   * The other driver leans on the horn and swerves, which is what this street
+   * would do, and the taxi loses most of its speed but is not stopped dead.
+   * Alexandria, not a driving test.
+   */
+  private resolveActors(dt: number) {
+    const started = performance.now();
+    const forwardX = Math.cos(this.state.heading);
+    const forwardZ = Math.sin(this.state.heading);
+    const taxi = [
+      { x: this.state.x + forwardX * 1.25, z: this.state.z + forwardZ * 1.25, r: 1.0 },
+      { x: this.state.x - forwardX * 1.25, z: this.state.z - forwardZ * 1.25, r: 1.0 },
+    ];
+    const speedAtImpact = Math.abs(this.state.speed);
+
+    const hit = (
+      bodies: Array<{ x: number; z: number; r: number }>,
+      onHit: (nx: number, nz: number, depth: number) => void,
+    ) => {
+      for (const body of bodies) {
+        for (const part of taxi) {
+          const dx = part.x - body.x;
+          const dz = part.z - body.z;
+          const reach = part.r + body.r;
+          const distance = Math.hypot(dx, dz);
+          if (distance >= reach || distance < 1e-4) continue;
+          const nx = dx / distance;
+          const nz = dz / distance;
+          this.deepest = Math.min(this.deepest, distance - reach);
+          onHit(nx, nz, reach - distance);
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const pushOut = (nx: number, nz: number, depth: number) => {
+      this.state = {
+        ...this.state,
+        x: this.state.x + nx * depth,
+        z: this.state.z + nz * depth,
+      };
+      for (const part of taxi) {
+        part.x += nx * depth;
+        part.z += nz * depth;
+      }
+    };
+
+    for (const actor of this.carActors) {
+      const point = roadPointAt(actor.road, actor.distance);
+      const nx = -Math.sin(point.heading);
+      const nz = Math.cos(point.heading);
+      const cx = point.x + nx * (actor.offset + (actor.swerve ?? 0));
+      const cz = point.z + nz * (actor.offset + (actor.swerve ?? 0));
+      if (Math.hypot(cx - this.state.x, cz - this.state.z) > 14) continue;
+      const fx = Math.cos(point.heading) * 1.3;
+      const fz = Math.sin(point.heading) * 1.3;
+      const bodies = [
+        { x: cx + fx, z: cz + fz, r: 1.05 },
+        { x: cx - fx, z: cz - fz, r: 1.05 },
+      ];
+      const touched = hit(bodies, (nxOut, nzOut, depth) => {
+        // The push happens every frame - that is what keeps the bodies apart -
+        // but the knock is billed once per contact, not sixty times a second.
+        pushOut(nxOut, nzOut, depth + 0.02);
+        // Away from the lane it was in: the other driver swerves toward the
+        // kerb on its own side rather than stopping in the road.
+        actor.swerve = (actor.swerve ?? 0) + Math.sign(actor.offset || 1) * 0.55;
+        // The other driver leaning on the horn belongs here; this scene has no
+        // audio attached yet, so the honk waits for that rather than being faked.
+        this.honkedAt = performance.now();
+      });
+      if (touched) {
+        const now = performance.now();
+        if (now - (actor.lastHitAt ?? 0) > 500) {
+          actor.lastHitAt = now;
+          this.carHits += 1;
+          const cost = Math.min(10, speedAtImpact * 0.35);
+          this.damage += cost;
+          this.pendingDamage += cost;
+          this.state = { ...this.state, speed: this.state.speed * 0.3 };
+        }
+      }
+    }
+
+    for (const actor of this.walkerActors) {
+      const point = roadPointAt(actor.road, actor.distance);
+      const nx = -Math.sin(point.heading);
+      const nz = Math.cos(point.heading);
+      const cx = point.x + nx * (actor.offset + (actor.swerve ?? 0));
+      const cz = point.z + nz * (actor.offset + (actor.swerve ?? 0));
+      if (Math.hypot(cx - this.state.x, cz - this.state.z) > 10) continue;
+      const touched = hit([{ x: cx, z: cz, r: 0.42 }], (nxOut, nzOut, depth) => {
+        pushOut(nxOut, nzOut, depth + 0.02);
+        // A person steps back onto the pavement rather than being shoved along
+        // the road: the swerve is outward, away from the centre-line.
+        actor.swerve = (actor.swerve ?? 0) + Math.sign(actor.offset || 1) * 0.9;
+      });
+      if (touched) {
+        const now = performance.now();
+        if (now - (actor.lastHitAt ?? 0) > 500) {
+          actor.lastHitAt = now;
+          this.personHits += 1;
+          this.state = { ...this.state, speed: this.state.speed * 0.55 };
+        }
+      }
+    }
+
+    // The swerve and the step-aside relax back to the lane once the taxi is past.
+    const relax = (actor: StreetActor) => {
+      const swerve = actor.swerve ?? 0;
+      if (swerve === 0) return;
+      const next = Math.abs(swerve) < 0.02 ? 0 : swerve - Math.sign(swerve) * dt * 1.4;
+      actor.swerve = next;
+    };
+    for (const actor of this.carActors) relax(actor);
+    for (const actor of this.walkerActors) relax(actor);
+
+    this.actorMs = Math.round((performance.now() - started) * 100) / 100;
+  }
+
+  /** What the collision pass did, and what it cost, in numbers. */
+  collisionStats() {
+    return {
+      carHits: this.carHits,
+      personHits: this.personHits,
+      msPerFrame: this.actorMs,
+      deepestPenetration: Math.round(this.deepest * 100) / 100,
+      drawCalls: this.drawCalls,
+      damage: Math.round(this.damage * 10) / 10,
+      speed: Math.round(this.state.speed * 10) / 10,
+    };
   }
 
   /**
@@ -619,7 +1422,66 @@ export class RamlScene {
       hits: this.hits,
       clearance: Math.round(contact.clearance * 100) / 100,
       street: contact.name,
+      destination: this.destination ? { x: this.destination.x, z: this.destination.z, name: this.destination.name } : null,
+      delivered: this.economy.delivered,
+      target: this.economy.target,
+      cash: this.economy.cash,
     };
+  }
+
+  /**
+   * What is on the street in front of the car, in metres, so a claim about
+   * street life can be checked as a number instead of read off a frame.
+   */
+  streetReport(range = 60) {
+    const ahead = (actor: StreetActor) => {
+      const point = roadPointAt(actor.road, actor.distance);
+      const nx = -Math.sin(point.heading);
+      const nz = Math.cos(point.heading);
+      const dx = point.x + nx * actor.offset - this.state.x;
+      const dz = point.z + nz * actor.offset - this.state.z;
+      return {
+        x: Math.round((point.x + nx * actor.offset) * 10) / 10,
+        z: Math.round((point.z + nz * actor.offset) * 10) / 10,
+        heading: Math.round(point.heading * 1000) / 1000,
+        ahead: Math.round((dx * Math.cos(this.state.heading) + dz * Math.sin(this.state.heading)) * 10) / 10,
+        lateral: Math.round((-dx * Math.sin(this.state.heading) + dz * Math.cos(this.state.heading)) * 10) / 10,
+        width: actor.road.w,
+      };
+    };
+    const near = (actors: StreetActor[]) =>
+      actors
+        .map(ahead)
+        .filter((a) => a.ahead > 0 && a.ahead < range && Math.abs(a.lateral) < 14)
+        .sort((a, b) => a.ahead - b.ahead);
+    return {
+      cars: this.carActors.length,
+      walkers: this.walkerActors.length,
+      carsAhead: near(this.carActors),
+      walkersAhead: near(this.walkerActors),
+      firstCar: near(this.carActors)[0] ?? null,
+      firstWalker: near(this.walkerActors)[0] ?? null,
+      drawCalls: this.drawCalls,
+    };
+  }
+
+  /** What is drawn at a screen point, nearest first. Used to chase artefacts. */
+  pick(ndcX: number, ndcY: number) {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+    return ray.intersectObjects(this.scene.children, true).slice(0, 5).map((hit) => {
+      const mesh = hit.object as THREE.Mesh;
+      const material = mesh.material as THREE.MeshLambertMaterial | undefined;
+      return {
+        distance: Math.round(hit.distance * 10) / 10,
+        y: Math.round(hit.point.y * 100) / 100,
+        x: Math.round(hit.point.x * 10) / 10,
+        z: Math.round(hit.point.z * 10) / 10,
+        mapped: Boolean(material?.map),
+        name: mesh.name || "(unnamed)",
+        renderOrder: mesh.renderOrder,
+      };
+    });
   }
 
   /** Is this point inside a wall? The tests ask the scene, not a copy of it. */
@@ -634,18 +1496,569 @@ export class RamlScene {
     this.blocked = false;
   }
 
-  /** Put the car somewhere on purpose. Used by the collision tests. */
-  place(next: Partial<DriveState>) {
+
+  /** Metres along a road to the point on it nearest (x, z). */
+  private distanceAlong(road: ChunkRoad, x: number, z: number) {
+    let best = 0;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    let run = 0;
+    for (let index = 1; index < road.p.length; index += 1) {
+      const [ax, az] = road.p[index - 1];
+      const [bx, bz] = road.p[index];
+      const length = Math.hypot(bx - ax, bz - az);
+      if (length < 0.001) continue;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (length * length)));
+      const px = ax + (bx - ax) * t;
+      const pz = az + (bz - az) * t;
+      const distance = Math.hypot(x - px, z - pz);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = run + length * t;
+      }
+      run += length;
+    }
+    return best;
+  }
+
+  /** Traffic and walkers on the ten roads nearest the car. */
+  private populateStreet() {
+    this.clearStreet();
+    const driveable = this.chunk.roads.filter((road) => road.w >= 6 && roadLength(road) > 40);
+    // Near means near the car, not near the chunk's origin: a street full of
+    // traffic two hundred metres behind the player is an empty street.
+    const near = driveable
+      .map((road) => {
+        const length = roadLength(road);
+        let best = Number.POSITIVE_INFINITY;
+        let bestAt = 0;
+        for (let at = 0; at < length; at += 8) {
+          const point = roadPointAt(road, at);
+          const distance = Math.hypot(point.x - this.state.x, point.z - this.state.z);
+          if (distance < best) {
+            best = distance;
+            bestAt = at;
+          }
+        }
+        return { road, length, distance: best, at: bestAt };
+      })
+      .filter((entry) => entry.distance < 140)
+      .sort((a, b) => a.distance - b.distance);
+
+    // The chunk's roads are short OSM runs - sixty to a hundred metres - so the
+    // player is off the road they started on within five seconds. Filling only
+    // that road put six walkers behind the camera by the time the frame was
+    // taken. Fill every road within sight instead, nearest first, until the
+    // plan's street budget is spent: 40 cars, 60 walkers.
+    const CARS = 40;
+    const WALKERS = 60;
+    const carCount = { total: 0 };
+    const walkerCount = { total: 0 };
+
+    near.forEach((entry, roadIndex) => {
+      // A lane centre, not a fraction of the width: on a narrow street w/4 puts
+      // the car over the kerb, which is what the last frame showed.
+      const lane = Math.max(1.1, Math.min(entry.road.w / 4, entry.road.w / 2 - 1.15));
+      const walkers = Math.min(
+        // Nine metres of pavement per person is a quiet street. Six is what a
+        // Raml pavement actually holds, and the near roads get the difference.
+        Math.max(4, Math.round(entry.length / (entry.distance < 30 ? 3 : entry.distance < 60 ? 5 : 8))),
+        WALKERS - walkerCount.total,
+      );
+      const cars = Math.min(
+        Math.max(1, Math.round(entry.length / 32)),
+        CARS - carCount.total,
+      );
+
+      for (let k = 0; k < cars; k += 1) {
+        let distance = (entry.length * (k + 0.5)) / cars;
+        // Nothing spawns on top of the player: a car 40 cm off the taxi's flank
+        // at the first frame reads as a collision, and there is no collision.
+        const point = roadPointAt(entry.road, distance);
+        if (Math.hypot(point.x - this.state.x, point.z - this.state.z) < 16) {
+          distance = (distance + 18) % entry.length;
+        }
+        this.carActors.push({
+          road: entry.road,
+          distance,
+          // One speed per road: cars at different speeds in the same lane
+          // catch each other up and end up drawn through one another.
+          speed: 6 + (roadIndex % 3) * 1.5,
+          offset: (k % 2 === 0 ? 1 : -1) * lane,
+          length: entry.length,
+          // Egypt drives on the right. The offset normal is the left-hand side
+          // of the heading, so the left lane is the oncoming one: without this
+          // every car drove the wrong way down its own lane.
+          direction: k % 2 === 0 ? -1 : 1,
+        });
+      }
+      carCount.total += cars;
+
+      for (let k = 0; k < walkers; k += 1) {
+        this.walkerActors.push({
+          road: entry.road,
+          distance: (entry.length * (k + 0.5)) / walkers,
+          speed: 1.1 + ((roadIndex + k) % 3) * 0.2,
+          offset: (k % 2 === 0 ? 1 : -1) * (entry.road.w / 2 + 1.3),
+          length: entry.length,
+          look: (roadIndex * 7 + k) % 4,
+          direction: k % 2 === 0 ? -1 : 1,
+        });
+      }
+      walkerCount.total += walkers;
+    });
+
+    // People where the camera is looking. The spawner below fills every road
+    // within sight evenly, which is right for a city and wrong for a frame: at
+    // any pose most of the crowd is behind the car. These go on the pavement of
+    // whatever road is in front of the lens - 4 to 50 m ahead, in ones and twos
+    // on both sides - so the street the player is looking down has people on it.
+    const forwardX = Math.cos(this.state.heading);
+    const forwardZ = Math.sin(this.state.heading);
+    let placedAhead = 0;
+    for (const entry of near) {
+      if (placedAhead >= 12) break;
+      for (let index = 1; index < entry.road.p.length; index += 1) {
+        const [ax, az] = entry.road.p[index - 1];
+        const [bx, bz] = entry.road.p[index];
+        const mx = (ax + bx) / 2;
+        const mz = (az + bz) / 2;
+        const dx = mx - this.state.x;
+        const dz = mz - this.state.z;
+        const ahead = dx * forwardX + dz * forwardZ;
+        const sideways = Math.abs(dx * forwardZ - dz * forwardX);
+        if (ahead < 4 || ahead > 50 || sideways > 7) continue;
+        const side = placedAhead % 2 === 0 ? 1 : -1;
+        this.walkerActors.push({
+          road: entry.road,
+          distance: Math.min(entry.length - 0.5, Math.max(0.5, this.distanceAlong(entry.road, mx, mz))),
+          speed: 0.85 + (placedAhead % 3) * 0.2,
+          offset: side * (entry.road.w / 2 + 1.2),
+          length: entry.length,
+          look: placedAhead % 4,
+          direction: side > 0 ? -1 : 1,
+        });
+        placedAhead += 1;
+      }
+    }
+
+    const colours = [0xd9d3c4, 0x8fb7a6, 0xb8875f, 0x6f8fb0, 0xc9a6a6, 0xa8b7c9, 0x5a6470, 0x7d9a6b];
+    const { paint, dark } = realTrafficCarGeometries();
+    this.carPaint = new THREE.InstancedMesh(
+      paint,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35 }),
+      this.carActors.length,
+    );
+    this.carDark = new THREE.InstancedMesh(
+      dark,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35 }),
+      this.carActors.length,
+    );
+    const tint = new THREE.Color();
+    for (const mesh of [this.carPaint, this.carDark]) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      // Instances move every frame; a bounding sphere computed once at the
+      // origin would cull the whole street as soon as the camera left it.
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+    }
+    this.carActors.forEach((_, index) => {
+      this.carPaint?.setColorAt(index, tint.set(colours[index % colours.length]));
+    });
+
+    for (let look = 0; look < 4; look += 1) {
+      const members = this.walkerActors.filter((actor) => actor.look === look);
+      if (!members.length) continue;
+      const mesh = new THREE.InstancedMesh(
+        realWalkerGeometry(look),
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35 }),
+        members.length,
+      );
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      this.walkerMeshes.push(mesh);
+    }
+
+    this.moveStreet(0);
+  }
+
+  private clearStreet() {
+    for (const mesh of [this.carPaint, this.carDark, ...this.walkerMeshes]) {
+      if (!mesh) continue;
+      this.scene.remove(mesh);
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+      mesh.dispose();
+    }
+    this.carPaint = null;
+    this.carDark = null;
+    this.walkerMeshes.length = 0;
+    this.carActors.length = 0;
+    this.walkerActors.length = 0;
+  }
+
+  private moveStreet(dt: number) {
+    const place = (actor: StreetActor, y: number) => {
+      actor.distance += actor.speed * dt * actor.direction;
+      if (actor.distance > actor.length) actor.distance -= actor.length;
+      if (actor.distance < 0) actor.distance += actor.length;
+      const point = roadPointAt(actor.road, actor.distance);
+      const nx = -Math.sin(point.heading);
+      const nz = Math.cos(point.heading);
+      const swerve = actor.swerve ?? 0;
+      this.spot.position.set(point.x + nx * (actor.offset + swerve), y, point.z + nz * (actor.offset + swerve));
+      // The models face -z, so a heading of 0 (east) is a quarter turn back.
+      this.spot.rotation.set(0, -(point.heading + Math.PI / 2) + (actor.direction < 0 ? Math.PI : 0), 0);
+      this.spot.updateMatrix();
+    };
+
+    this.carActors.forEach((actor, index) => {
+      place(actor, 0);
+      this.carPaint?.setMatrixAt(index, this.spot.matrix);
+      this.carDark?.setMatrixAt(index, this.spot.matrix);
+    });
+    if (this.carPaint) this.carPaint.instanceMatrix.needsUpdate = true;
+    if (this.carDark) this.carDark.instanceMatrix.needsUpdate = true;
+
+    // Walkers stand on the kerb, not in the gutter: the pavement top is at 0.16.
+    for (let look = 0; look < this.walkerMeshes.length; look += 1) {
+      const mesh = this.walkerMeshes[look];
+      let slot = 0;
+      for (const actor of this.walkerActors) {
+        if (actor.look !== look) continue;
+        place(actor, 0.16);
+        mesh.setMatrixAt(slot, this.spot.matrix);
+        slot += 1;
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Radians from where the car points to where the drop-off is; positive is right. */
+  private bearingTo(target: { x: number; z: number }) {
+    const wanted = Math.atan2(target.z - this.state.z, target.x - this.state.x);
+    let delta = wanted - this.state.heading;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    return delta;
+  }
+
+  /**
+   * Put the car somewhere on purpose. Used by the collision tests.
+   *
+   * Named placeCar, not place: place(id) below is the gameplay lookup, and two
+   * methods with one name made the whole file fail to type-check.
+   */
+  placeCar(next: Partial<DriveState>) {
     this.state = { ...this.state, speed: 0, ...next };
     this.applyCamera();
   }
 
+  /**
+   * Where the shopfront boards ended up, and where the car starts.
+   *
+   * A shopfront that is real but two hundred metres off camera is the failure
+   * this reports on: the numbers say whether the street in the frame is the
+   * street the shops are on.
+   */
+  shopReport() {
+    const boards: Array<{ name: string; x: number; y: number; z: number; distance: number }> = [];
+    this.scene.traverse((child) => {
+      if (!child.name.startsWith("shop-sign")) return;
+      const point = child.getWorldPosition(new THREE.Vector3());
+      boards.push({
+        name: child.name,
+        x: Math.round(point.x * 10) / 10,
+        y: Math.round(point.y * 10) / 10,
+        z: Math.round(point.z * 10) / 10,
+        distance: Math.round(Math.hypot(point.x - this.state.x, point.z - this.state.z) * 10) / 10,
+      });
+    });
+    return {
+      count: boards.length,
+      named: boards.filter((board) => board.name.includes(":")).length,
+      boards,
+      start: { x: Math.round(this.state.x * 10) / 10, z: Math.round(this.state.z * 10) / 10, heading: Math.round(this.state.heading * 100) / 100 },
+    };
+  }
+
+  /**
+   * The light, for a frame that claims a shadow.
+   *
+   * A claim that the shadow frustum follows the car is worth nothing without the
+   * numbers it follows with, so they are read out of the scene rather than
+   * described.
+   */
+  lightReport() {
+    const shadow = this.sun.shadow.camera;
+    return {
+      sun: {
+        x: Math.round(this.sun.position.x * 10) / 10,
+        y: Math.round(this.sun.position.y * 10) / 10,
+        z: Math.round(this.sun.position.z * 10) / 10,
+      },
+      target: {
+        x: Math.round(this.sun.target.position.x * 10) / 10,
+        y: Math.round(this.sun.target.position.y * 10) / 10,
+        z: Math.round(this.sun.target.position.z * 10) / 10,
+      },
+      elevation_deg: Math.round((Math.asin(SUN_DIRECTION.y) * 180) / Math.PI * 10) / 10,
+      azimuth_deg: Math.round((Math.atan2(SUN_DIRECTION.z, SUN_DIRECTION.x) * 180) / Math.PI * 10) / 10,
+      shadowCamera: { left: shadow.left, right: shadow.right, top: shadow.top, bottom: shadow.bottom, near: shadow.near, far: shadow.far },
+      mapSize: this.sun.shadow.mapSize.x,
+      castShadow: this.sun.castShadow,
+      car: { x: Math.round(this.state.x * 10) / 10, z: Math.round(this.state.z * 10) / 10 },
+    };
+  }
+
+  /**
+   * Where the triangles are, by object name.
+   *
+   * A total is not an answer to "what did the realism cost": this splits it, so
+   * a number can be attributed to a change instead of argued about.
+   */
+  meshReport() {
+    const rows: Array<{ name: string; triangles: number; instances: number }> = [];
+    this.scene.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry) return;
+      const geometry = mesh.geometry as THREE.BufferGeometry;
+      const count = geometry.index ? geometry.index.count : geometry.attributes.position?.count ?? 0;
+      const triangles = Math.round((count / 3) * ((mesh as THREE.InstancedMesh).count ?? 1));
+      if (!triangles) return;
+      rows.push({ name: mesh.name || child.type, triangles, instances: (mesh as THREE.InstancedMesh).count ?? 1 });
+    });
+    rows.sort((a, b) => b.triangles - a.triangles);
+    return { total: rows.reduce((sum, row) => sum + row.triangles, 0), top: rows.slice(0, 12) };
+  }
+
+  /* ------------------------------------------------------- gameplay api -- */
+  /* The surface another lane builds missions against. Nothing here reads the */
+  /* scene's geometry: a place is a name and a position, a route is points on */
+  /* real carriageways, and a marker is drawn when the scene is told to.      */
+  /*                                                                          */
+  /* NAMES: placeCar(next) puts the CAR somewhere (drive state, for scripted   */
+  /* capture); place(id) looks up a PLACE (gameplay). They were one name once  */
+  /* and a script calling place({x,z}) got null back with no error - the car   */
+  /* simply did not move. Anything that drives the scene by script calls       */
+  /* placeCar.                                                                 */
+
+  /** Every place a fare can start or end at. Built once, then cached. */
+  places(): Place[] {
+    if (!this.placesCache) {
+      this.placesCache = buildPlaces(this.chunk, (shopData as { shops: Array<{ name_ar: string; district: string; address: string | null }> }).shops);
+    }
+    return this.placesCache;
+  }
+
+  /**
+   * The place id for an Arabic name, or null.
+   *
+   * For a lane that holds its own names: this is the one mapping it needs, done
+   * here against the same list place() reads, instead of string-matching names
+   * against ids somewhere else and breaking when a name gains a space.
+   */
+  placeIdFor(nameAr: string): string | null {
+    const wanted = nameAr.trim();
+    if (!wanted) return null;
+    const exact = this.places().find((place) => place.nameAr === wanted);
+    if (exact) return exact.id;
+    const loose = this.places().find((place) => place.nameAr.trim() === wanted || place.id.endsWith(`:${wanted}`));
+    return loose?.id ?? null;
+  }
+
+  /** One place by id, or null. */
+  place(id: string): Place | null {
+    return this.places().find((place) => place.id === id) ?? null;
+  }
+
+  /** The road route between two place ids, or null if either is unknown. */
+  route(fromId: string, toId: string): Route | null {
+    const from = this.place(fromId);
+    const to = this.place(toId);
+    if (!from || !to) return null;
+    return routeBetween(this.chunk, from, to);
+  }
+
+  /** Mark where a passenger is waiting. Replaces any previous passenger mark. */
+  setPassenger(placeId: string) {
+    this.passengerMarker = this.marker(placeId, 0xf2c14e, "passenger", this.passengerMarker);
+    return this.passengerMarker !== null;
+  }
+
+  /** Mark a destination. Replaces any previous destination mark. */
+  setDestination(placeId: string) {
+    this.destinationMarker = this.marker(placeId, 0x4fc3d9, "destination", this.destinationMarker);
+    return this.destinationMarker !== null;
+  }
+
+  /** Remove both marks. */
+  clearMarkers() {
+    for (const marker of [this.passengerMarker, this.destinationMarker]) {
+      if (!marker) continue;
+      this.scene.remove(marker);
+      marker.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry.dispose();
+          (mesh.material as THREE.Material).dispose();
+        }
+      });
+    }
+    this.passengerMarker = null;
+    this.destinationMarker = null;
+  }
+
+  /**
+   * A world position for a place id, or null.
+   *
+   * The id space is this file's own: the ids buildPlaces() makes, e.g.
+   * "landmark:شتيجنبرجر سيسيل الإسكندرية", "shop:جاد فرع محطة الرمل",
+   * "corner:شارع سيزوستريس|شارع كنيسه الاقباط". Another lane that keeps its own
+   * list has to map its ids onto these, or read positions with worldPosition()
+   * and drive the markers with the position forms below.
+   */
+  worldPosition(placeId: string): { x: number; z: number } | null {
+    const place = this.place(placeId);
+    return place ? { x: place.x, z: place.z } : null;
+  }
+
+  /** Mark a passenger at a raw position rather than at a place id. */
+  setPassengerAt(point: { x: number; z: number }) {
+    this.passengerMarker = this.markerAt(point, 0xf2c14e, "passenger", this.passengerMarker);
+    return this.passengerMarker !== null;
+  }
+
+  /** Mark a destination at a raw position rather than at a place id. */
+  setDestinationAt(point: { x: number; z: number }) {
+    this.destinationMarker = this.markerAt(point, 0x4fc3d9, "destination", this.destinationMarker);
+    return this.destinationMarker !== null;
+  }
+
+  /**
+   * The road route between two raw positions.
+   *
+   * The metres are measured along the road graph - the same Dijkstra that
+   * route() uses - not the straight line between the points. A fare priced from
+   * a straight line is priced short: 300 m as the crow flies is 450 m of
+   * driving on this grid, and the driver is the one who pays for the difference.
+   */
+  routeBetweenPoints(from: { x: number; z: number }, to: { x: number; z: number }): Route | null {
+    const place = (point: { x: number; z: number }, id: string): Place => ({
+      id,
+      nameAr: "",
+      kind: "corner",
+      x: point.x,
+      z: point.z,
+      heading: 0,
+      street: "",
+    });
+    return routeBetween(this.chunk, place(from, "point:from"), place(to, "point:to"));
+  }
+
+  /**
+   * Put an object in the scene and get back the function that takes it out
+   * again. The remove function disposes the geometries and materials it finds,
+   * so a marker created and dropped every fare does not leak.
+   */
+  mount(object: THREE.Object3D): () => void {
+    this.scene.add(object);
+    let mounted = true;
+    return () => {
+      if (!mounted) return;
+      mounted = false;
+      this.scene.remove(object);
+      object.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        const material = mesh.material;
+        if (Array.isArray(material)) material.forEach((entry) => entry.dispose());
+        else material.dispose();
+      });
+    };
+  }
+
+  /**
+   * Turn the built-in placeholder fare on or off. Off is for a lane that runs
+   * its own fares: the scene's own destination picker then never starts behind
+   * it and never calls onArrived for a fare nobody asked for.
+   */
+  setAutoFares(enabled: boolean) {
+    this.autoFares = enabled;
+    if (!enabled) this.destination = null;
+  }
+
+  private marker(placeId: string, colour: number, kind: string, previous: THREE.Object3D | null) {
+    const place = this.place(placeId);
+    if (!place) return previous;
+    return this.markerAt(place, colour, kind, previous);
+  }
+
+  private markerAt(point: { x: number; z: number }, colour: number, kind: string, previous: THREE.Object3D | null) {
+    if (previous) {
+      this.scene.remove(previous);
+      previous.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (mesh.isMesh) {
+          mesh.geometry.dispose();
+          (mesh.material as THREE.Material).dispose();
+        }
+      });
+    }
+    const group = new THREE.Group();
+    group.name = `marker:${kind}:${Math.round(point.x)},${Math.round(point.z)}`;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.5, 2.1, 24),
+      new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(point.x, 0.3, point.z);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.5, 1.5, 7, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    beam.position.set(point.x, 3.5, point.z);
+    group.add(ring, beam);
+    // A marker is a signpost, not scenery: at close range the open cylinder
+    // fills the view and turns into a wash over the windscreen. It fades out as
+    // the car arrives, and it is gone once the car is on top of it.
+    group.userData.fade = {
+      point,
+      ring: ring.material as THREE.MeshBasicMaterial,
+      beam: beam.material as THREE.MeshBasicMaterial,
+      ringOpacity: 0.85,
+      beamOpacity: 0.16,
+    };
+    this.scene.add(group);
+    return group;
+  }
+
   /** What the frame cost: draw calls and triangles, read off the renderer. */
   cost() {
-    return { calls: this.drawCalls, triangles: this.triangles, buildings: this.chunk.buildings.length, roads: this.chunk.roads.length };
+    return {
+      calls: this.drawCalls,
+      triangles: this.triangles,
+      textures: this.renderer.info.memory.textures,
+      geometries: this.renderer.info.memory.geometries,
+      programs: this.renderer.info.programs?.length ?? 0,
+      buildings: this.chunk.buildings.length,
+      roads: this.chunk.roads.length,
+      shadowMap: this.sun.shadow.mapSize.x,
+    };
+  }
+
+  /**
+   * Cruise control: hold this speed until a pedal or the brake says otherwise.
+   * `null` releases it.
+   */
+  setCruise(target: number | null) {
+    this.cruise = target;
   }
 
   setInput(input: Partial<DriveInput>) {
+    if (input.throttle || input.brake) this.cruise = null;
     this.input = { ...this.input, ...input };
   }
 
@@ -671,14 +2084,60 @@ export class RamlScene {
   }
 
   private pickDestination() {
+    if (!this.autoFares) return;
     const options = this.destinations.filter((candidate) => metresBetween(candidate, this.state) > 60);
     this.destination = options[Math.floor(Math.random() * options.length)] ?? this.destinations[0] ?? null;
   }
 
+  /**
+   * Marker opacity by distance from the car: full past 25 m, nothing by 8 m.
+   *
+   * The ring and the beam both go, and the group is hidden rather than left
+   * transparent so it costs no draw call once the player has arrived.
+   */
+  private fadeMarkers() {
+    const NEAR = 8;
+    const FAR = 25;
+    for (const marker of [this.passengerMarker, this.destinationMarker]) {
+      const fade = marker?.userData?.fade as
+        | { point: { x: number; z: number }; ring: THREE.MeshBasicMaterial; beam: THREE.MeshBasicMaterial; ringOpacity: number; beamOpacity: number }
+        | undefined;
+      if (!marker || !fade) continue;
+      const distance = Math.hypot(this.state.x - fade.point.x, this.state.z - fade.point.z);
+      const t = Math.max(0, Math.min(1, (distance - NEAR) / (FAR - NEAR)));
+      fade.ring.opacity = fade.ringOpacity * t;
+      fade.beam.opacity = fade.beamOpacity * t;
+      marker.visible = t > 0.001;
+    }
+  }
+
   private tick(dt: number) {
+    // The shadow frustum follows the car. A map fixed at the world origin
+    // shadows the first eighty metres of the chunk and nothing else, which is
+    // why the street away from the start had no shadows on it at all.
+    this.sun.target.position.set(this.state.x, 0, this.state.z);
+    this.sun.target.updateMatrixWorld();
+    this.sun.position.set(
+      this.state.x + SUN_DIRECTION.x * 140,
+      SUN_DIRECTION.y * 140,
+      this.state.z + SUN_DIRECTION.z * 140,
+    );
+    this.sun.updateMatrixWorld();
+    this.fadeMarkers();
     const contact = nearestRoad(this.state.x, this.state.z, this.chunk.roads);
     const offRoad = contact.clearance < -0.6;
-    const next = stepDrive(this.state, this.input, dt, offRoad);
+    // Cruise control nudges the pedals rather than replacing them: it is a
+    // hand off the throttle, not a different car.
+    let input = this.input;
+    if (this.cruise !== null && !this.input.brake) {
+      const error = this.cruise - this.state.speed;
+      input = {
+        throttle: Math.max(0, Math.min(1, error * 0.35)),
+        brake: Math.max(0, Math.min(1, -error * 0.25)),
+        steer: this.input.steer,
+      };
+    }
+    const next = stepDrive(this.state, input, dt, offRoad);
     // A wall stops the car. It costs damage and it costs the speed, which is
     // the whole reason the kerb and the building line matter on a real street.
     if (hitsBuilding(next.x, next.z, this.shapes, 1.5)) {
@@ -686,7 +2145,9 @@ export class RamlScene {
       // the player sixty times a second for standing still.
       if (!this.blocked) {
         this.hits += 1;
-        this.damage += Math.min(12, Math.abs(this.state.speed) * 0.5);
+        const hit = Math.min(12, Math.abs(this.state.speed) * 0.5);
+        this.damage += hit;
+        this.pendingDamage += hit;
         this.blocked = true;
       }
       this.state = { ...this.state, speed: -this.state.speed * 0.12 };
@@ -696,18 +2157,40 @@ export class RamlScene {
     }
     this.seconds += dt;
 
+    this.legMetres += Math.hypot(this.state.x - this.lastX, this.state.z - this.lastZ);
+    this.lastX = this.state.x;
+    this.lastZ = this.state.z;
+
     if (this.destination) {
       const distance = metresBetween(this.state, this.destination);
       if (distance < 18) {
-        const fare = fareFor(distance, this.seconds);
-        this.money += fare.total;
-        this.delivered += 1;
-        this.callbacks.onArrived(fare.total);
+        const mission: Mission = {
+          id: `${this.chunk.id}-fare`,
+          district: this.chunk.id,
+          family: "ride",
+          from: this.chunk.nameAr,
+          to: this.destination.name,
+          distance: Math.round(this.legMetres),
+          budget: Math.round(this.legMetres / 7 + 25),
+        };
+        const settled = deliver(this.economy, mission, this.seconds, this.legMetres, this.pendingDamage);
+        this.economy = settled.economy;
+        this.callbacks.onArrived(settled.fare);
         this.seconds = 0;
-        this.pickDestination();
+        this.legMetres = 0;
+        this.pendingDamage = 0;
+        if (this.economy.delivered >= this.economy.target) {
+          this.destination = null;
+          this.callbacks.onDayReport(reportOf(this.economy));
+        } else {
+          this.populateStreet();
+    this.pickDestination();
+        }
       }
     }
 
+    this.moveStreet(dt);
+    this.resolveActors(dt);
     this.applyCamera();
     this.renderer.render(this.scene, this.camera);
     this.drawCalls = this.renderer.info.render.calls;
@@ -717,14 +2200,19 @@ export class RamlScene {
     if (this.hudClock > 0.1) {
       this.hudClock = 0;
       this.callbacks.onHud({
-        money: this.money,
+        money: this.economy.cash,
         damage: Math.round(this.damage),
         seconds: Math.round(this.seconds),
         street: contact.name,
         destination: this.destination?.name ?? "",
+        bearing: this.destination ? this.bearingTo(this.destination) : 0,
         distance: this.destination ? Math.round(metresBetween(this.state, this.destination)) : 0,
-        delivered: this.delivered,
+        delivered: this.economy.delivered,
         district: this.chunk.nameAr,
+        target: this.economy.target,
+        fuel: Math.round(this.economy.fuel),
+      cruise: this.cruise,
+      speed: Math.round(this.state.speed * 10) / 10,
       });
     }
   }
@@ -736,14 +2224,14 @@ export class RamlScene {
     // The model's nose points at -z, so a heading of 0 (east) is a quarter turn back.
     this.taxi.rotation.y = -(this.state.heading + Math.PI / 2);
 
-    const back = 8.4;
-    const height = 3.1;
+    const back = 7.2;
+    const height = 2.55;
     this.camera.position.set(
       this.state.x - forwardX * back,
       height,
       this.state.z - forwardZ * back,
     );
-    this.camera.lookAt(this.state.x + forwardX * 16, 1.9, this.state.z + forwardZ * 16);
+    this.camera.lookAt(this.state.x + forwardX * 15, 1.35, this.state.z + forwardZ * 15);
   }
 
   resize() {

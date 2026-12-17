@@ -319,10 +319,60 @@ export function createCarModel(color: number) {
   return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
 }
 
+/**
+ * One traffic car, split into the part that takes a colour and the part that
+ * does not, so forty of them can be drawn as two instanced meshes.
+ *
+ * The first version of this was two boxes: a body and a cabin, flat, no wheels.
+ * At the distance traffic is seen from that is not a cheap car, it is a
+ * rendering fault - the taxi beside it has wheels, glass and a bumper, so the
+ * eye reads the flat one as broken. The parts here are the ones that make a car
+ * read as a car at forty metres: wheels that stand proud of the body, a window
+ * band inset into the cabin, a dark skirt, and one line down the side.
+ */
+export function trafficCarGeometries() {
+  const paint = 0xffffff;
+  const wheel = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10);
+  const wheels = [
+    at(0.84, 0.34, 1.3, [0, 0, Math.PI / 2]),
+    at(-0.84, 0.34, 1.3, [0, 0, Math.PI / 2]),
+    at(0.84, 0.34, -1.32, [0, 0, Math.PI / 2]),
+    at(-0.84, 0.34, -1.32, [0, 0, Math.PI / 2]),
+  ];
+  return {
+    paint: mergeParts([
+      { geometry: new THREE.BoxGeometry(1.72, 0.5, 4.0), color: paint, matrix: at(0, 0.72, 0) },
+      { geometry: new THREE.BoxGeometry(1.66, 0.26, 3.5), color: paint, matrix: at(0, 1.02, -0.05) },
+      { geometry: new THREE.BoxGeometry(1.54, 0.44, 1.9), color: paint, matrix: at(0, 1.28, 0.14) },
+      { geometry: new THREE.BoxGeometry(1.48, 0.1, 1.78), color: paint, matrix: at(0, 1.53, 0.14) },
+    ]),
+    dark: mergeParts([
+      { geometry: new THREE.BoxGeometry(1.76, 0.2, 4.04), color: 0x23272b, matrix: at(0, 0.47, 0) },
+      // Window band, a centimetre proud of the cabin so it never z-fights it.
+      { geometry: new THREE.BoxGeometry(1.56, 0.3, 1.92), color: 0x2b3c46, matrix: at(0, 1.3, 0.14) },
+      { geometry: new THREE.BoxGeometry(1.5, 0.28, 0.05), color: 0x2b3c46, matrix: at(0, 1.29, 1.11) },
+      { geometry: new THREE.BoxGeometry(1.5, 0.28, 0.05), color: 0x2b3c46, matrix: at(0, 1.29, -0.83) },
+      // A rubbing strip and a door seam, the two lines that stop a box reading
+      // as a box.
+      { geometry: new THREE.BoxGeometry(1.75, 0.05, 3.3), color: 0x1d2126, matrix: at(0, 0.86, 0) },
+      { geometry: new THREE.BoxGeometry(1.75, 0.4, 0.04), color: 0x1d2126, matrix: at(0, 0.78, 0.18) },
+      { geometry: wheel, color: 0x15171a, matrix: wheels[0] },
+      { geometry: wheel, color: 0x15171a, matrix: wheels[1] },
+      { geometry: wheel, color: 0x15171a, matrix: wheels[2] },
+      { geometry: wheel, color: 0x15171a, matrix: wheels[3] },
+    ]),
+  };
+}
+
+/** A person on the pavement: the passenger, without the ring a stop needs. */
+export function walkerGeometry(look: number) {
+  return passengerGeometry(look);
+}
+
 const THOBES = [0x2f8f7a, 0xb8875f, 0x6f8fb0, 0xa45c5c];
 
 /** A waiting passenger: thobe, head, and a gold ring on the kerb to aim at. */
-export function createPassengerModel(look: number) {
+function passengerGeometry(look: number) {
   // A person waiting for a taxi, not a capsule with a flag on it. The capsule
   // was legible as "something here" from twenty metres and as nothing at all
   // when the camera turned to look at it at the kerb: no legs, no arms, no
@@ -331,7 +381,7 @@ export function createPassengerModel(look: number) {
   const thobe = THOBES[look % THOBES.length];
   const skin = 0xf0c9a0;
   const trouser = 0x2f3540;
-  const geometry = mergeParts([
+  return mergeParts([
     // legs
     { geometry: new THREE.BoxGeometry(0.15, 0.78, 0.17), color: trouser, matrix: at(-0.11, 0.39, 0) },
     { geometry: new THREE.BoxGeometry(0.15, 0.78, 0.17), color: trouser, matrix: at(0.11, 0.39, 0) },
@@ -349,6 +399,10 @@ export function createPassengerModel(look: number) {
     // hair
     { geometry: new THREE.BoxGeometry(0.26, 0.09, 0.26), color: 0x1d1a17, matrix: at(0, 1.63, -0.01) },
   ]);
+}
+
+export function createPassengerModel(look: number) {
+  const geometry = passengerGeometry(look);
   const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
   const group = new THREE.Group();
   group.add(mesh);
