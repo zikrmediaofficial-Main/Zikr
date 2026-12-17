@@ -7,7 +7,7 @@ import TemplateStudioClient from "@/features/admin/video-templates/components/te
 export const dynamic = "force-dynamic";
 
 export default async function VideoFactoryTemplatesPage() {
-  await requireAdminPermission("video.manage");
+  await requireAdminPermission("video.read");
   const locale = await getRequestLocale();
   const isEnglish = locale === "en";
   return (

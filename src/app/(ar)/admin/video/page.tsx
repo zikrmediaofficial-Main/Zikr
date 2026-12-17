@@ -24,7 +24,7 @@ const modules = [
 ] as const;
 
 export default async function VideoFactoryDashboardPage() {
-  await requireAdminPermission("video.manage");
+  await requireAdminPermission("video.read");
   const snapshot = await getAdminSnapshot();
 
   const videoPending =

@@ -17,6 +17,7 @@ import {
   ProphetGenerator,
 } from "@/features/admin/video-studio/components/advanced-video-generators";
 import { requireAdminPermission } from "@/features/admin/services/admin";
+import { hasAdminPermission } from "@/features/admin/services/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,11 @@ export default async function AdminVideoStudioPage({
 }: {
   searchParams?: Promise<{ panel?: string; spaceError?: string }>;
 }) {
-  await requireAdminPermission("video.manage");
+  const admin = await requireAdminPermission("video.read");
+  // Viewing the studio is a read. Destroying generated media is not: the purge control is the one
+  // affordance on this page that deletes things, so a reader does not get to see a button whose
+  // only outcome is a refusal.
+  const canManage = hasAdminPermission(admin.role, "video.manage");
   const params = (await searchParams) ?? {};
 
   return (
@@ -55,7 +60,7 @@ export default async function AdminVideoStudioPage({
                   >
                     مكتبة المحتوى الموثق
                   </Link>
-                  <PurgeGeneratedVideosControl />
+                  {canManage ? <PurgeGeneratedVideosControl /> : null}
                 </div>
                 <AdminVideoStudioClient />
               </div>

@@ -7,7 +7,7 @@ import { getVideoEngineConfig } from "@/features/videos/providers/types";
 export const dynamic = "force-dynamic";
 
 export default async function VideoFactoryQaPage() {
-  await requireAdminPermission("video.manage");
+  await requireAdminPermission("video.read");
   const snapshot = await getAdminSnapshot();
   const engine = getVideoEngineConfig();
 
