@@ -591,6 +591,31 @@ export function resolveCaptionBandRatio(
   return { topRatio, bottomRatio };
 }
 
+/**
+ * The widest share of the frame the burned-in text screen may ever be told to ignore.
+ *
+ * The exclusion exists so our own card is not mistaken for someone else's burned-in caption. It must
+ * never become a way to switch the screen off: a composition that asks for a band covering most of
+ * the picture gets half of it, centred where it asked, and the rest of the frame keeps being
+ * screened. Measured 2026-12-17: our own dhikr card sits well inside half the frame, so the clamp
+ * costs the legitimate case nothing.
+ */
+export const MAX_EXCLUDED_BAND_SPAN = 0.5;
+
+/** Keep an excluded band inside the frame and inside MAX_EXCLUDED_BAND_SPAN. */
+export function clampCaptionBand(band: { topRatio: number; bottomRatio: number }): { topRatio: number; bottomRatio: number } {
+  const top = Math.min(1, Math.max(0, Number.isFinite(band.topRatio) ? band.topRatio : 0));
+  const bottom = Math.min(1, Math.max(0, Number.isFinite(band.bottomRatio) ? band.bottomRatio : 0));
+  if (bottom <= top) return { topRatio: top, bottomRatio: top };
+  if (bottom - top <= MAX_EXCLUDED_BAND_SPAN) return { topRatio: top, bottomRatio: bottom };
+  const centre = (top + bottom) / 2;
+  const half = MAX_EXCLUDED_BAND_SPAN / 2;
+  return {
+    topRatio: Math.max(0, Math.min(1 - MAX_EXCLUDED_BAND_SPAN, centre - half)),
+    bottomRatio: Math.min(1, Math.max(MAX_EXCLUDED_BAND_SPAN, centre + half)),
+  };
+}
+
 export function planCaptionTimings(
   pages: string[],
   audioDuration: number,

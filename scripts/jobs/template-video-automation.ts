@@ -142,7 +142,7 @@ import {
 import { formatTechnicalQaRejection } from "../../src/features/videos/services/video-technical-qa-report";
 import { isReadyAdminNarrationAsset, resolveVideoAudioSource } from "../../src/features/media/services/video-audio-source";
 import { GENERAL_VIDEO_SCENES, KIDS_VIDEO_SCENES, isVideoSceneAllowedForAudience, resolveVideoHookLine, resolveDeterministicVideoHook, resolveDeterministicVideoMotion, resolveDeterministicVideoScene, resolveDeterministicVideoVisualTheme, type VideoScene, type VideoHookStyle } from "../../src/features/videos/services/video-creative-variation";
-import { paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
+import { clampCaptionBand, paginateCaptionText, resolveCaptionBandRatio, resolveVideoComposition, type VideoCompositionProfile } from "../../src/features/videos/services/video-composition";
 import { MAX_AUTO_VIDEO_SECONDS, resolveRenderDuration, resolveRenderVideoBitrateCap } from "../../src/features/videos/services/render-duration";
 import { measuredRequestDurationSeconds, resolveVideoCatalogDuration, resolveVideoResolution } from "../../src/features/videos/services/video-render-contract";
 import { hasCompleteKidsVideoSeriesMetadata, AUTOMATED_VIDEO_QA_ENGINE, AUTOMATED_VIDEO_QA_VERSION, REQUIRED_VIDEO_APPROVAL_CHECKS, createAutomatedVideoQaApproval, type VideoApprovalChecklist } from "../../src/features/videos/services/video-publish-approval";
@@ -4211,13 +4211,19 @@ const assPath = temp + "/captions.ass";
     // Generated provider or clip-library footage can genuinely carry burned-in
     // captions; a project template background cannot, so its findings are warnings.
     // Layl draws its own captions into a band this composition computes. That band is our
-    // layer, not footage, so the burned-in text screen ignores exactly it and nothing else.
-    // Every other render keeps the full provider screen with no exclusion.
+    // layer, not footage, so the burned-in text screen ignores exactly it.
     const captionBand = isLaylProgram ? resolveCaptionBandRatio(composition) : null;
     // A clip that has been screened and cleared does not get re-litigated by the negative screen on
     // every render; an unscreened or flagged one still does. See clip-library-text-screen-trust.
     const textScreen = await textScreenForRender(request);
-    const ownCaptionBand = textScreen === "own-caption-positive" ? resolveCaptionBandRatio(composition) : null;
+    // Every render draws its own card, and every card sits in a band this composition computes.
+    // That band is our layer too, not footage, so the negative screen gets it as well - otherwise a
+    // render that took clip footage screens its own card as someone else's burned-in caption and
+    // refuses a correct film. Measured 2026-12-17 on a published dhikr render: 2 of 6 sampled frames
+    // carry the card, and the same render passes when the lettering is down on the sampled frames,
+    // which is why this read as an intermittent failure rather than a wall. Clamped so the
+    // exclusion can never grow into switching the screen off.
+    const ownCaptionBand = clampCaptionBand(resolveCaptionBandRatio(composition));
     const videoTechnicalQa = await createVideoTechnicalQaSnapshot(
       outputPath,
       request.id,
@@ -4225,10 +4231,10 @@ const assPath = temp + "/captions.ass";
       signal,
       {
         visualMode: aiVideoPath ? "provider" : "template",
-        excludedTextBands: captionBand ? [captionBand] : undefined,
+        excludedTextBands: captionBand ? [captionBand, ownCaptionBand] : [ownCaptionBand],
         maxDurationSeconds,
         textScreen,
-        captionBand: ownCaptionBand ?? undefined,
+        captionBand: ownCaptionBand,
       },
     );
     request.content = {
