@@ -1,3 +1,7 @@
+import {
+  APPROVED_RECITATION_SOURCES,
+} from "@/features/videos/data/approved-sources.generated";
+import { BUNDLED_QURAN_URL_SCHEME } from "@/features/videos/services/bundled-quran-audio";
 const ALLOWED_NARRATION_MIME_TYPES = new Set([
   "audio/mpeg",
   "audio/mp3",
@@ -133,4 +137,72 @@ export function isReadyAdminNarrationAsset(
     metadata.audit_recorded === true &&
     metadata.uploaded_by === expected.uploaderId
   );
+}
+
+/**
+ * The rights check the publish path never had.
+ *
+ * The build-side gate refuses an unregistered recitation before a film is made, but publish is where an
+ * existing row becomes a dispatched video, and until now nothing there read the register at all: a film on
+ * a recording we have no right to could be queued, go green and publish. Being wrong here is the one
+ * failure a takedown does not repair, so this refuses rather than warns, and it refuses by name.
+ *
+ * It reads the register through the generated module, which is produced from the same JSON the build reads
+ * and compared field by field in a test, so the two cannot drift without a named failure.
+ */
+export type ApprovedAudioSourceVerdict =
+  | { ok: true; sourceId: string }
+  | { ok: false; reason: string };
+
+export function assertApprovedAudioSource(input: {
+  /** The source id recorded on the film's request, e.g. `aqib-azeez-cc0`. */
+  sourceId: unknown;
+  /** Every audio URL the film plays: the recitation, plus any narration bed. */
+  urls: readonly unknown[];
+}): ApprovedAudioSourceVerdict {
+  const sourceId = typeof input.sourceId === "string" ? input.sourceId.trim() : "";
+  if (!sourceId) {
+    return { ok: false, reason: "the film names no recitation source, so its rights cannot be checked" };
+  }
+  const source = APPROVED_RECITATION_SOURCES.find((candidate) => candidate.id === sourceId);
+  if (!source) {
+    return {
+      ok: false,
+      reason:
+        `the film's recitation source "${sourceId}" is not in the rights register (` +
+        APPROVED_RECITATION_SOURCES.map((candidate) => candidate.id).join(", ") +
+        "), so it has no licence we can point at",
+    };
+  }
+  const urls = input.urls.filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+  if (urls.length === 0) {
+    return { ok: false, reason: `the film names ${sourceId} but plays no audio, so there is nothing to check against the register` };
+  }
+  let allowedHost: string | null = null;
+  try {
+    allowedHost = source.sourceUrl ? new URL(source.sourceUrl).hostname : null;
+  } catch {
+    allowedHost = null;
+  }
+  for (const url of urls) {
+    if (url.startsWith(BUNDLED_QURAN_URL_SCHEME + "://")) continue; // our own bundled copy of an approved source
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return { ok: false, reason: `the film plays "${url}", which is not a URL the register can be checked against` };
+    }
+    if (parsed.protocol !== "https:") {
+      return { ok: false, reason: `the film plays ${parsed.protocol}//${parsed.host}, which is not https` };
+    }
+    if (!allowedHost || parsed.hostname !== allowedHost) {
+      return {
+        ok: false,
+        reason:
+          `the film plays ${parsed.hostname}, which is not the host of the approved source ${sourceId}` +
+          (allowedHost ? ` (${allowedHost})` : " (the source records no URL to compare against)"),
+      };
+    }
+  }
+  return { ok: true, sourceId };
 }

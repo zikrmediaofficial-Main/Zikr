@@ -1,3 +1,4 @@
+import { assertApprovedAudioSource } from "@/features/media/services/video-audio-source";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { retireCacheForPublishOutcome } from "@/features/social/services/publish-cache-retirement";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
@@ -179,6 +180,27 @@ async function hasFilmRecitationApproval(item: SocialPublishQueueItem, request: 
   return verdict.ok;
 }
 
+/**
+ * The rights check at dispatch, which is the call site that matters most.
+ *
+ * The render refuses an unregistered recitation before a film is made, but a row that already exists and is
+ * queued reaches the channel without anyone looking at it again - and that is the case tonight proved we get
+ * wrong. So the same register is read here, on the way out, and a film whose source is not in it is held
+ * with the reason named rather than published and taken down.
+ */
+function hasApprovedAudioSource(item: SocialPublishQueueItem, request: VideoPublishRequestSnapshot | null): boolean {
+  const content = request?.content;
+  if (!content || typeof content !== "object" || Array.isArray(content)) return true;
+  const row = content as Record<string, unknown>;
+  const recitationSourceId = typeof row.recitationSourceId === "string" ? row.recitationSourceId : null;
+  const audioUrl = typeof row.audioUrl === "string" ? row.audioUrl : null;
+  // Only films that play a recitation are in scope: a TTS narration has no register entry to check.
+  if (!recitationSourceId && !(audioUrl && audioUrl.startsWith("bundled-quran://"))) return true;
+  const verdict = assertApprovedAudioSource({ sourceId: recitationSourceId, urls: [audioUrl] });
+  if (!verdict.ok) console.warn(`[social-publishing] holding film ${item.id}: ${verdict.reason}`);
+  return verdict.ok;
+}
+
 async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promise<boolean> {
   if (item.metadata?.sourceMediaMissing === true) return false;
   if (!isVideoContentType(item.content_type)) return true;
@@ -200,7 +222,7 @@ async function hasVideoApprovalForQueueItem(item: SocialPublishQueueItem): Promi
       contentId: item.content_id,
       queuedVideoUrl: item.video_url,
       request: rows?.[0] ?? null,
-    }) && await hasFilmRecitationApproval(item, rows?.[0] ?? null);
+    }) && hasApprovedAudioSource(item, rows?.[0] ?? null) && await hasFilmRecitationApproval(item, rows?.[0] ?? null);
   } catch (error) {
     console.error("[social-publishing] Video approval lookup failed; holding video item:", item.id, error);
     return false;
