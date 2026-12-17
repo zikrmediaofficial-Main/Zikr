@@ -322,12 +322,18 @@ export function HomeInteractive({ locale, showPrayerTimes = true, compact = fals
  * the same saved location and the same service the prayer panel uses; when there is
  * no saved location yet, or the lookup fails, the tile says so and links to the page
  * that fixes it rather than showing a plausible time.
+ *
+ * Nothing here starts in a loading state. This strip is prerendered, so the server
+ * would print "Loading…" as the tile's value: a reader without JavaScript would read
+ * it forever, in the same type as a real time. The tile starts on the empty state it
+ * already had for a reader with no saved city, and the real time replaces it once the
+ * location and the times resolve.
  */
 export function HomeEssentials({ locale }: { locale: Locale }) {
   const isEnglish = locale === 'en';
   const [timings, setTimings] = useState<PrayerTimes | null>(null);
   const [city, setCity] = useState<string | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'nolocation' | 'failed'>('loading');
+  const [state, setState] = useState<'ready' | 'nolocation' | 'failed'>('nolocation');
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -393,11 +399,9 @@ export function HomeEssentials({ locale }: { locale: Locale }) {
       value:
         state === 'ready' && nextLabel && nextTime
           ? `${isEnglish ? nextLabel.en : nextLabel.ar} · ${convertTo12Hour(nextTime, !isEnglish)}`
-          : state === 'loading'
-            ? (isEnglish ? 'Loading…' : 'جاري التحميل…')
-            : state === 'nolocation'
-              ? (isEnglish ? 'Choose your city' : 'اختر مدينتك')
-              : (isEnglish ? 'Times did not load' : 'تعذر تحميل المواقيت'),
+          : state === 'failed'
+            ? (isEnglish ? 'Times did not load' : 'تعذر تحميل المواقيت')
+            : (isEnglish ? 'Choose your city' : 'اختر مدينتك'),
       meta:
         state === 'ready' && countdown
           ? (isEnglish ? `in ${countdown}` : `بعد ${countdown}`)
