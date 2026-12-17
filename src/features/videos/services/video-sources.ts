@@ -1,3 +1,4 @@
+import { hadithTextOpensWithChain, stripIsnadFromHadithText } from "./hadith-matn";
 import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import {
   BUNDLED_QURAN_RECITER,
@@ -266,6 +267,40 @@ export function hadithTextCarriesMatn(textAr: string): boolean {
   return !/(بهذا الإسناد|بهذا الاسناد|بإسناده|باسناده|بمثله|نحوه|وعنه|بنحوه)/u.test(plain);
 }
 
+/**
+
+ * Order hadith candidates so a card draws a matn rather than a chain.
+ *
+ * On 2026-12-17 the picker read the newest 200 published, graded rows: 53 passed its filters and 44
+ * of those began with a chain of narration, while 96.6% of the eligible corpus does not begin with a
+ * chain at all. The window was the problem, not the text, so the window is wider and the ordering
+ * prefers rows that are already a matn.
+ *
+ * A row that opens with a chain is offered only if its chain can be stripped with confidence. One
+ * that cannot is dropped here rather than shipped with a chain on its card - the stripper declines on
+ * about six in ten chain-prefixed rows, and a dropped row costs a candidate, not a bad film.
+ */
+export function preferMatnHadithRows<T extends { text_ar: string }>(
+  rows: readonly T[],
+): { preferred: T[]; strippable: T[]; dropped: number } {
+  const preferred: T[] = [];
+  const strippable: T[] = [];
+  let dropped = 0;
+  for (const row of rows) {
+    if (!hadithTextOpensWithChain(row.text_ar)) {
+      preferred.push(row);
+      continue;
+    }
+    if (stripIsnadFromHadithText(row.text_ar).stripped) {
+      strippable.push(row);
+      continue;
+    }
+    dropped += 1;
+  }
+  return { preferred, strippable, dropped };
+)
+}
+
 export async function listVideoSources(
   category: string
 ): Promise<VideoSource[]> {
@@ -284,7 +319,7 @@ export async function listVideoSources(
         // `published = true`: measured 2026-12-17, the same rows planned as a 9560.55 seq scan plus
         // sort under `= true` and a 0.58 index scan under `is true`. The form of the predicate is
         // the whole difference, so this string must keep the `is` form.
-        "/rest/v1/hadiths?published=is.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=created_at.desc&limit=200"
+        "/rest/v1/hadiths?published=is.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=created_at.desc&limit=800"
       );
     } catch (error) {
       console.warn(
@@ -292,7 +327,7 @@ export async function listVideoSources(
       );
       return [];
     }
-    return (rows ?? [])
+    const eligible = (rows ?? [])
       .filter(
         row =>
           clean(row.text_ar).length > 0 &&
@@ -308,6 +343,16 @@ export async function listVideoSources(
             row.text_ar
           )
       )
+      ;
+    const { preferred, strippable, dropped } = preferMatnHadithRows(eligible);
+    if (dropped > 0) {
+      console.info(
+        "[video-sources] " + category + " picker: " + preferred.length + " matn rows, " +
+          strippable.length + " chain rows the stripper can shorten, " + dropped +
+          " chain rows dropped because their isnad could not be stripped with confidence.",
+      );
+    }
+    return [...preferred, ...strippable]
       .slice(0, 60)
       .map(row => {
         const number = clean(row.hadith_number);
