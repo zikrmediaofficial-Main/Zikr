@@ -184,6 +184,11 @@ export function RamlShiftHud({
           </div>
           <div style={{ flex: "0 0 auto", textAlign: "left" }}>
             <div style={{ fontSize: 20, fontWeight: 900, fontVariantNumeric: "tabular-nums" }}>{metres(view.distance)}</div>
+            {/* The speed, because the rule is "inside the ring while slow" and
+                there is nothing else on screen that says how slow slow is. */}
+            <div style={{ fontSize: 12, fontWeight: 800, color: view.speed > 6 ? "#ffb3a7" : "#9ff0c0" }}>
+              {num(Math.abs(view.speed) * 3.6)} كم/س
+            </div>
             {onboard ? (
               <div style={{ fontSize: 11, fontWeight: 700, color: "rgba(253,243,215,0.72)" }}>
                 العداد {num(view.meter)}
@@ -198,7 +203,7 @@ export function RamlShiftHud({
       {/* The passenger's patience, and the meter's own clock. Both are bars because
           a bar is read at a glance and a number is read at a stop. */}
       {!report && hailing ? (
-        <div style={{ position: "absolute", top: 138, left: 14, right: 14 }}>
+        <div style={{ position: "absolute", top: 152, left: 14, right: 14 }}>
           <div style={{ height: 6, borderRadius: 3, background: "rgba(0,0,0,0.45)", overflow: "hidden" }}>
             <div
               style={{
@@ -214,7 +219,7 @@ export function RamlShiftHud({
       ) : null}
 
       {!report && onboard ? (
-        <div style={{ position: "absolute", top: 138, left: 14, right: 14 }}>
+        <div style={{ position: "absolute", top: 152, left: 14, right: 14 }}>
           <div style={{ height: 6, borderRadius: 3, background: "rgba(0,0,0,0.45)", overflow: "hidden" }}>
             <div
               style={{
