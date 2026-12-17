@@ -48,6 +48,7 @@ import { resolveAutomatedVideoMode } from "../../src/features/videos/services/vi
 import { quranPipelineAudioReciter, quranPipelineReciterNameAr, quranReciterArabicNameForCode, quranReciterAttribution, quranReciterAuditTrail, resolveQuranVideoReciter, writableQuranReciterSource, type QuranVideoReciter } from "../../src/features/videos/services/quran-reciter";
 import { BUNDLED_QURAN_RECITER, BUNDLED_QURAN_SURAH_IDS, bundledQuranAudioUrl, bundledQuranAyahCount, bundledQuranCaptionCredit, bundledQuranCardText, bundledQuranLocalPath, bundledQuranSurahIdFromAudioUrl } from "../../src/features/videos/services/bundled-quran-audio";
 import { planAyahPages, quranFilmBodyText } from "../../src/features/videos/services/quran-ayah-pages";
+import { repairPublishedDescription } from "../../src/features/social/services/published-link-repair";
 import { reciterCodeFromAudioUrl } from "../../src/features/social/services/quran-credit";
 import { parseVideoAudioDefaults, videoAudioDefaultReciterCode, videoAudioDefaultVoice } from "../../src/features/videos/services/video-audio-defaults";
 import { buildGeneratedSceneRecord, isSceneCaptureRecorded, sceneCaptureSkipReason, shouldCaptureGeneratedScene } from "../../src/features/videos/services/scene-library-record";
@@ -5403,16 +5404,35 @@ export async function queueSocialItems(
     if (!scheduledAt) throw new Error("No safe Cairo publishing slot is available for the requested social platforms.");
     return scheduledAt;
   };
+  // Nothing leaves the pipeline pointing at a host that no longer serves the app. The link repair job cleans
+  // about 108 descriptions a day and the generator was putting two back, which is a leak being mopped: the
+  // repair is right, but it must not be the first place a retired host is noticed. This runs on the caption
+  // as it is queued, so a writer that still emits one is corrected before the row exists, and the log names
+  // it rather than leaving the next day's repair to discover it.
+  const enqueueCaption = (caption: string): string => {
+    try {
+      const repair = repairPublishedDescription({ description: caption, canonicalOrigin: canonicalPublicOrigin() });
+      if (repair.changed) {
+        console.warn(
+          `[template-video] ${request.id} caption was repaired before queueing: ${repair.hostReplacements} retired host link(s), ${repair.duplicateLinksRemoved} duplicate link line(s).`,
+        );
+      }
+      return repair.description;
+    } catch (error) {
+      console.warn(`[template-video] ${request.id} caption link check did not run: ${error instanceof Error ? error.message : String(error)}`);
+      return caption;
+    }
+  };
   const buildQueuePayload = (queueTargets: string[], queueAutomationKey: string, scheduledAt: string) => ({
     content_type: `${request.category || "content"}_video`,
     content_id: request.id,
     title: request.title,
-    body: [
+    body: enqueueCaption([
       buildAutomatedSocialCaption(request, `${siteUrl()}${publicPath}`),
       content.audience === "kids" && typeof content.seriesTitle === "string"
         ? `سلسلة أطفال: ${content.seriesTitle} — الموسم ${Number(content.seasonNumber) || 1}، الحلقة ${Number(content.episodeNumber) || 1}. الهدف: ${String(content.learningObjective || "قيمة تربوية")}`
         : "",
-    ].filter(Boolean).join("\n\n"),
+    ].filter(Boolean).join("\n\n")),
     video_url: mediaUrl,
     target_platforms: queueTargets,
     status: "queued",

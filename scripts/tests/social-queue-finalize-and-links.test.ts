@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { deliveredQueueFinalization } from "../../src/features/social/services/social-queue-finalization";
+import { repairPublishedDescription, RETIRED_PUBLIC_HOSTS } from "../../src/features/social/services/published-link-repair";
+import { evaluateStall } from "../jobs/publish-stall-guard";
+
+// Three defects from one day of the link repair, each a class rather than an incident.
+
+// 1. A row that published and stayed queued.
+//
+// Row 76fb0d14 uploaded on 10 December (remoteId rNWieog81o8) and sat queued for weeks. The candidate filter
+// drops a row whose platforms have all succeeded, so the recovery that marks it published was unreachable.
+const delivered = {
+  id: "76fb0d14-0000-4000-8000-000000000000",
+  status: "queued",
+  published_at: null,
+  target_platforms: ["youtube"],
+  metadata: { platformResults: { youtube: { ok: true, remoteId: "rNWieog81o8" } } },
+};
+assert.deepEqual(
+  deliveredQueueFinalization(delivered, new Date("2026-12-17T10:00:00.000Z")),
+  { publishedAt: "2026-12-17T10:00:00.000Z", platforms: ["youtube"] },
+  "a queued row delivered on every target is closed, with the time it was noticed",
+);
+assert.deepEqual(
+  deliveredQueueFinalization({ ...delivered, published_at: "2026-12-10T09:00:00.000Z" }),
+  { publishedAt: "2026-12-10T09:00:00.000Z", platforms: ["youtube"] },
+  "a row that recorded a publish time keeps it",
+);
+// Everything that is still work stays work.
+assert.equal(
+  deliveredQueueFinalization({ ...delivered, metadata: { platformResults: { youtube: { ok: false, error: "quota" } } } }),
+  null,
+  "a failed attempt is not a delivery",
+);
+assert.equal(
+  deliveredQueueFinalization({ ...delivered, metadata: { platformResults: { youtube: { ok: true } } } }),
+  null,
+  "an ok without a remote id is not a delivery",
+);
+assert.equal(
+  deliveredQueueFinalization({ ...delivered, metadata: {} }),
+  null,
+  "no results recorded is not evidence of a delivery",
+);
+assert.equal(
+  deliveredQueueFinalization({ ...delivered, target_platforms: ["youtube", "facebook"] }),
+  null,
+  "one target still outstanding means the row is still work",
+);
+assert.equal(
+  deliveredQueueFinalization({ ...delivered, status: "published" }),
+  null,
+  "a row already published is not touched",
+);
+
+const publisher = readFileSync("src/features/social/services/social-publishing.ts", "utf8");
+assert.match(publisher, /async function finalizeDeliveredQueueRows\(\)/, "the sweep exists");
+assert.match(
+  publisher,
+  /await finalizeDeliveredQueueRows\(\);\s*\n\s*await retireUndeliverableQueueRows\(\);/,
+  "and runs before the retirement sweep, in the same claim",
+);
+assert.match(
+  publisher,
+  /status=eq\.queued&created_at=gte\.\$\{createdSince\}&select=id,status,published_at,target_platforms,metadata,updated_at/,
+  "it reads only queued rows",
+);
+assert.match(
+  publisher,
+  /social_publish_queue\?id=eq\.\$\{encodeURIComponent\(row\.id\)\}&status=eq\.queued&updated_at=eq\.\$\{encodeURIComponent\(row\.updated_at\)\}/,
+  "and closes a row only if it is still queued at the version it read",
+);
+
+// 2. The publish path still wrote retired links, about two a day.
+//
+// The caption is repaired as it is queued, so a writer that emits a retired host is corrected before the row
+// exists instead of being mopped by the repair job the next morning.
+const worker = readFileSync("scripts/jobs/template-video-automation.ts", "utf8");
+assert.match(worker, /const enqueueCaption = \(caption: string\): string =>/, "the enqueue guard exists");
+assert.match(worker, /body: enqueueCaption\(\[/, "and every queued caption goes through it");
+assert.match(
+  worker,
+  /repairPublishedDescription\(\{ description: caption, canonicalOrigin: canonicalPublicOrigin\(\) \}\)/,
+  "using the same repair rule as the backfill, against the canonical origin",
+);
+assert.match(worker, /caption was repaired before queueing/, "a repaired caption is named in the log");
+// And the rule it applies is the one the repair job applies.
+const retiredHost = RETIRED_PUBLIC_HOSTS[0];
+const repaired = repairPublishedDescription({
+  description: `تلاوة كاملة لسورة الفيل\n\nالمصدر: https://quran.com/105\n\nhttps://${retiredHost}/quran/105`,
+  canonicalOrigin: "https://zikrmediaofficial.dpdns.org",
+});
+assert.equal(repaired.hostReplacements, 1, "the retired host is the one the guard looks for");
+assert.doesNotMatch(repaired.description, new RegExp(retiredHost.replace(/\./gu, "\\.")), "and it is gone from the caption");
+assert.match(repaired.description, /https:\/\/zikrmediaofficial\.dpdns\.org\/quran\/105/, "replaced by the canonical origin");
+
+// 3. Something that counts the queue did not understand a due date.
+//
+// The scheduler works ahead - five rows were created for 18-19 December in one run - so a row scheduled for
+// tomorrow is not waiting work, and the silence rule must not read it as a busy queue.
+const now = Date.parse("2026-12-17T10:00:00.000Z");
+const lastPublish = Date.parse("2026-12-16T06:00:00.000Z");
+const futureOnly = evaluateStall({
+  queued: [
+    { id: "a", scheduled_at: "2026-12-18T06:30:00.000Z" },
+    { id: "b", scheduled_at: "2026-12-19T08:00:00.000Z" },
+  ],
+  now,
+  graceMinutes: 90,
+  silenceHours: 14,
+  lastPublishedAt: lastPublish,
+});
+assert.equal(futureOnly.stalled, false, "rows scheduled ahead are not a stall, and do not hide one");
+assert.equal(futureOnly.waitingRows.length, 0, "and none of them is waiting inside the grace window");
+const dueButQuiet = evaluateStall({
+  queued: [{ id: "c", scheduled_at: "2026-12-17T09:00:00.000Z" }],
+  now,
+  graceMinutes: 90,
+  silenceHours: 14,
+  lastPublishedAt: lastPublish,
+});
+assert.equal(dueButQuiet.stalled, true, "a due row with nothing published in 14 hours is a stall");
+assert.equal(dueButQuiet.waitingRows.length, 1, "and it is the waiting row that says so");
+
+console.log("queue finalization, enqueue links and the due-date rule: a delivered row closes, a retired host never leaves, and only due rows count as waiting");
