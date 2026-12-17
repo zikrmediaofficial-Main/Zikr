@@ -113,6 +113,20 @@ function completeFare(shift: RamlShift) {
   assert.ok(after.cash > 0, "the money is in the till");
 }
 
+// --- the intended technique: rolling through the ring, not parking on it -----------------
+
+{
+  const shift = new RamlShift({ places: grid(), start: { x: 350, z: 350, heading: 0 }, difficulty: "normal", seed: 5 });
+  const fare = shift.current!;
+  // A car crossing the kerb at 5 m/s - 18 km/h, a held thumb easing off - is
+  // inside the ring and slow. This is the way a phone player takes a fare, so it
+  // is the case the numbers have to allow.
+  const events = shift.update(rolling(fare.pickup.x - 10, fare.pickup.z, 5), 0.05);
+  assert.ok(events.some((event) => event.kind === "board"), "a car rolling through the ring at 18 km/h takes the passenger");
+  assert.equal(shift.stage, "onboard");
+  assert.ok(shift.view().speed > 0, "the HUD is told the speed, because it is the only speedometer there is");
+}
+
 // --- failure: the passenger gives up waiting ----------------------------------------------
 
 {

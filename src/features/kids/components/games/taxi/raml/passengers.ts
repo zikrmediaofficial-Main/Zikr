@@ -64,11 +64,24 @@ export const SHIFT_RULES: Record<ShiftDifficulty, PlanRules> = {
   hard: { fares: 12, patience: 62, clock: 11 * 60, roughLimit: 18, idleLimit: 15, minLeg: 130, maxLeg: 620, targetFactor: 0.7 },
 };
 
-/** How close the car has to be to the kerb, stopped, to take or leave a passenger. */
-export const PICKUP_RADIUS = 14;
+/**
+ * How close the car has to be to the kerb, slow, to take or leave a passenger.
+ *
+ * The rule is "inside the ring while slow", not "parked on the mark": the ring
+ * is 32 m across, so a car crossing it at walking pace is inside it for eight
+ * seconds. That is the intended technique - lift off, one touch of the brake,
+ * roll through - and the numbers are set so it works with a held thumb on a
+ * phone, not with the precision of a mouse.
+ */
+export const PICKUP_RADIUS = 16;
 export const DROP_RADIUS = 16;
-/** Below this the car counts as stopped: about 11 km/h. */
-export const STOP_SPEED = 3.2;
+/**
+ * Below this the car counts as slow: 21 km/h, about 0.83 s of throttle from
+ * rest. It was 3.2 (11 km/h), which is 0.44 s of throttle - under half a second
+ * of a held button, with no speed on the HUD to aim at. That was the defect:
+ * not the radius, the missing cue. The HUD now shows the speed as well.
+ */
+export const STOP_SPEED = 6;
 /** Close enough that the passenger has seen the taxi. */
 const SAW_RADIUS = 28;
 /** Past this, after being seen, the passenger reads it as being left behind. */
@@ -130,6 +143,8 @@ export type ShiftView = {
   distance: number;
   /** Radians to turn: 0 is straight ahead, positive is right. */
   bearing: number;
+  /** Metres per second. The HUD is the only speedometer the game has. */
+  speed: number;
   /** The meter as it stands: flag fall, distance and the tip the clock has left. */
   meter: number;
   tip: number;
@@ -419,6 +434,7 @@ export class RamlShift {
       placeAr: target?.ar ?? "",
       distance: target ? Math.round(distanceBetween(this.sample, target)) : 0,
       bearing: normalised,
+      speed: this.sample.speed,
       meter: phase === "onboard" ? quote.base + quote.tip : 0,
       tip: phase === "onboard" ? quote.tip : 0,
       patience: this.plan.patience ? this.patienceLeft / this.plan.patience : 0,
