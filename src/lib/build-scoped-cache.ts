@@ -14,8 +14,10 @@
  * So this is deliberately narrow:
  *   - it is inert unless `NEXT_PHASE` says a production build is running, so production code
  *     paths get exactly the behaviour they had before;
- *   - it holds promises, not values, so two renders that ask at the same moment share one fetch;
- *   - a rejected promise is dropped, so one failure cannot poison the rest of the build.
+ *   - it caches resolved values, never promises: a module-scope promise cache is exactly what
+ *     scripts/verify-static-shell.mjs forbids, because a Worker isolate outlives the request that
+ *     created the promise. A value has no such owner;
+ *   - a rejected read is not stored, so one failure cannot poison the rest of the build.
  *
  * It is not a general-purpose cache and must not become one. If something needs a value to
  * survive the build, that is a different change with different questions.
@@ -27,7 +29,7 @@ function isBuilding(): boolean {
   return process.env.NEXT_PHASE === BUILD_PHASE;
 }
 
-const store = new Map<string, Promise<unknown>>();
+const store = new Map<string, unknown>();
 
 /**
  * One entry per request shape, with the slug value masked, so 104 videos report as one line
@@ -88,23 +90,21 @@ export function buildScopedCacheReport(): BuildScopedShapeStat[] {
   return [...shapes.values()].sort((left, right) => right.reads - left.reads);
 }
 
-export function buildScopedFetch<T>(key: string, load: () => Promise<T>): Promise<T> {
+export async function buildScopedFetch<T>(key: string, load: () => Promise<T>): Promise<T> {
   if (!isBuilding()) return load();
 
   installExitReport();
 
-  const cached = store.get(key);
-  if (cached) {
+  if (store.has(key)) {
     noteShape(key, true);
-    return cached as Promise<T>;
+    return store.get(key) as T;
   }
 
   noteShape(key, false);
-  const pending = load();
-  store.set(key, pending);
-  // A failed read is not a fact about the item, so it must not be remembered as one.
-  pending.catch(() => store.delete(key));
-  return pending;
+  const value = await load();
+  // Only a resolved read is remembered: a failure is not a fact about the item.
+  store.set(key, value);
+  return value;
 }
 
 /**

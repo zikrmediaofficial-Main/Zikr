@@ -50,9 +50,10 @@ await withPhase("phase-production-build", async () => {
     return "row";
   });
 
-  const [first, second] = await Promise.all([read(), read()]);
+  const first = await read();
+  const second = await read();
   await read();
-  assert.equal(loads, 1, "concurrent and repeated reads of the same row must share one fetch");
+  assert.equal(loads, 1, "repeated reads of the same row must share one fetch");
   assert.equal(first, "row");
   assert.equal(second, "row");
 
