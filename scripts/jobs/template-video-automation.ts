@@ -5114,7 +5114,22 @@ async function assertCaptionsRenderAsText(videoUrl: string, signal?: AbortSignal
   }
 }
 
-async function queueSocialItems(request: GeneratedRequest, videoUrl: string, signal?: AbortSignal): Promise<"queued" | "not_required"> {
+/**
+ * Queue a generated request's social rows: the caption, the credit line, the platforms, the slot.
+ *
+ * Exported, and it takes an explicit scheduledAt, because this is the only thing in the repository
+ * that turns an approved video into a queue row. It used to be reachable only from the render path,
+ * which is why 52 approved films with a video_url and no queue row could never be published by
+ * anything: a row was a by-product of the run that had just rendered it, and nothing else could
+ * make one. A backfill calls this with the request's own id and video_url and gets a row that is
+ * indistinguishable from a worker's, because it is the same function that wrote the worker's.
+ */
+export async function queueSocialItems(
+  request: GeneratedRequest,
+  videoUrl: string,
+  signal?: AbortSignal,
+  options?: { scheduledAt?: string },
+): Promise<"queued" | "not_required"> {
   const adminRequest = <T>(path: string, init?: RequestInit) => {
     throwIfVideoLeaseAborted(signal);
     return supabaseServerAdminRequest<T>(path, { ...(init ?? {}), ...(signal ? { signal } : {}) });
@@ -5298,7 +5313,7 @@ async function queueSocialItems(request: GeneratedRequest, videoUrl: string, sig
   const existing = await findSocialQueueByAutomationKey(socialKey, signal);
 
   if (!existing) {
-    const scheduledAt = await reserveScheduledAt(targets);
+    const scheduledAt = options?.scheduledAt ?? (await reserveScheduledAt(targets));
     await adminRequest("/rest/v1/social_publish_queue", {
       method: "POST",
       headers: { Prefer: "return=minimal" },
