@@ -44,6 +44,15 @@ assert.equal(missing.state, "unset");
 assert.equal(garbage.state, "unset");
 assert.equal(unreadable.state, "unreadable");
 
+// A missing row stops the worker by policy, so the value slot must say stopped rather than "not set":
+// the fact a person acts on is that nothing is generating, not that a setting is untidy.
+assert.equal(missing.valueAr, "متوقف");
+assert.equal(garbage.valueAr, "متوقف");
+assert.equal(missing.tone, "danger");
+// Off is a decision, not a fault. Red is kept for the states where something is wrong.
+assert.equal(off.tone, "warning");
+assert.equal(unreadable.tone, "neutral");
+
 // A failed read must never resolve to a state. This is the whole defect: "could not check" is not "off".
 assert.notEqual(unreadable.state, "off");
 assert.notEqual(unreadable.state, "on");
@@ -64,7 +73,8 @@ const definition = getEditableAdminSettingDefinition(AUTOMATION_SWITCH_KEY);
 assert.ok(definition, "the switch key must still exist in the settings registry");
 assert.equal(definition.missingValuePolicy, "fail-closed");
 assert.equal(AUTOMATION_SWITCH_LABEL, definition.label, "the tile takes the switch's own label, not a second name");
-assert.ok(missing.noteAr.includes("يتوقف احترازيًا"), "the missing-row note must say the worker stops");
+assert.ok(missing.noteAr.includes("متوقف احترازيًا"), "the missing-row note must say the worker stops");
+assert.notEqual(missing.valueAr, off.valueAr, "a fault and a deliberate switch-off must not print the same word");
 
 // ---- the page reads the switch ----------------------------------------------------------------
 

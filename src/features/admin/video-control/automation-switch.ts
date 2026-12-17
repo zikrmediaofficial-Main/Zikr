@@ -53,13 +53,16 @@ export function readAutomationSwitch(read: AutomationSwitchRead): AutomationSwit
   }
   if (!read.found) {
     // The registry's missingValuePolicy for this key is fail-closed: the worker stops without the row.
-    return { state: "unset", valueAr: "غير مضبوط", noteAr: "لا يوجد إعداد، والعامل يتوقف احترازيًا", tone: "warning" };
+    // The value slot says stopped, not "not configured": the row's absence is a fault, and the fact a
+    // person has to act on is that nothing is generating. «غير مضبوط» alone reads like housekeeping.
+    return { state: "unset", valueAr: "متوقف", noteAr: "الإعداد غير مضبوط، والعامل متوقف احترازيًا", tone: "danger" };
   }
   const parsed = parseAutomationSwitch(read.value);
   if (parsed === null) {
-    return { state: "unset", valueAr: "غير مضبوط", noteAr: "القيمة المخزّنة غير مفهومة، والعامل يتوقف احترازيًا", tone: "warning" };
+    return { state: "unset", valueAr: "متوقف", noteAr: "قيمة التوليد غير مفهومة، والعامل متوقف احترازيًا", tone: "danger" };
   }
   return parsed
     ? { state: "on", valueAr: "مفتوح", noteAr: "التوليد مفتوح من مركز التحكم بالنشر", tone: "success" }
-    : { state: "off", valueAr: "مقفول", noteAr: "التوليد مقفول من مركز التحكم بالنشر", tone: "danger" };
+    // Off is a decision, not a fault: amber, so red stays for the states where something is wrong.
+    : { state: "off", valueAr: "مقفول", noteAr: "التوليد مقفول من مركز التحكم بالنشر", tone: "warning" };
 }
