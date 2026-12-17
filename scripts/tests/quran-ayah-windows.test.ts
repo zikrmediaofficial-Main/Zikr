@@ -173,7 +173,7 @@ if (measured.ok) {
   assert.equal(measured.windows[0].startMs, 0, "the first film carries the basmala the reciter opens with");
   assert.ok(measured.windows[0].durationSeconds <= 30 && measured.windows[1].durationSeconds <= 30);
   for (let i = 1; i < measured.windows.length; i += 1) {
-    const gap = (measured.windows[i].startMs - measured.windows[i - 1].endMs) / 1000;
+    const gap: number = (measured.windows[i].startMs - measured.windows[i - 1].endMs) / 1000;
     assert.ok(gap >= 0.5, `the cut between films falls in a gap of at least half a second, got ${gap.toFixed(2)}s`);
   }
 }
