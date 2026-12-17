@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { unstable_noStore as noStore } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { pageMetadata } from '@/lib/site';
 import { getKidsContentBySlug } from '@/features/kids/services/kids-content';
@@ -32,6 +33,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       path: `/kids/${slug}`,
     });
   }
+  // A content slug is read from the database on every visit, and the build prerenders the
+  // registry games in this same route. Without this the render is treated as static and the
+  // read below throws "Page changed from static to dynamic at runtime", which is what turned
+  // 50-60% of /kids/* requests into a 21-byte 500 from 15 Dec 23:00Z.
+  noStore();
   const item = await getKidsContentBySlug(slug, "ar").catch(() => null);
   if (!item) {
     return {
@@ -63,6 +69,8 @@ export default async function KidsSlugLayout({
 }) {
   const { slug } = await params;
   if (registryGame(slug)) return <>{children}</>;
+  // Same reason as generateMetadata: the content read must not run inside a static render.
+  noStore();
   const item = await getKidsContentBySlug(slug, "ar").catch(() => null);
   if (!item) notFound();
   return <>{children}</>;
