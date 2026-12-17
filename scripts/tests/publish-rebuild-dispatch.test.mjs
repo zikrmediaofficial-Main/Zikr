@@ -17,6 +17,8 @@ const dir = mkdtempSync(join(tmpdir(), "publish-rebuild-"));
 const logPath = join(dir, "publish.log");
 
 process.env.GITHUB_REPOSITORY = "zikrmediaofficial-Main/Zikr";
+// The visibility window is real seconds in production; the tests must not wait them out.
+process.env.DISPATCH_VISIBILITY_DELAY_MS = "0";
 process.env.GH_TOKEN = "test-token";
 process.env.PUBLISH_LOG = logPath;
 delete process.env.DRY_RUN;
@@ -24,7 +26,10 @@ delete process.env.GITHUB_STEP_SUMMARY;
 
 const { main } = await import("../ci/rebuild-after-publish.mjs");
 
-function stubGithub({ deployRuns, startsRun = true }) {
+function stubGithub({ deployRuns, startsRun = true, appearsOnRead = 1 }) {
+  // Counted after the dispatch only: the pre-dispatch read is the "newest before" baseline and
+  // must not count towards the run becoming visible.
+  let deployReadsAfterDispatch = 0;
   const calls = [];
   let dispatched = false;
   globalThis.fetch = async (url, init = {}) => {
@@ -40,7 +45,11 @@ function stubGithub({ deployRuns, startsRun = true }) {
       return new Response(null, { status: 204 });
     }
     if (href.includes("deploy-cloudflare.yml/runs")) {
-      const runs = dispatched && startsRun
+      if (dispatched) deployReadsAfterDispatch += 1;
+      // `appearsOnRead` models GitHub taking a moment to register a dispatched run: the run is
+      // there from the Nth read after the dispatch onwards, and the earlier reads see the old list.
+      const visible = dispatched && startsRun && deployReadsAfterDispatch >= appearsOnRead;
+      const runs = visible
         ? [{ id: 4242, status: "queued", conclusion: null, html_url: "https://example/4242" }, ...deployRuns]
         : deployRuns;
       return json({ workflow_runs: runs });
@@ -131,6 +140,25 @@ calls = stubGithub({ deployRuns: clean, startsRun: false });
     errors.some((line) => line.includes("no new run appeared")),
     "and says that the published content is not live",
   );
+  process.exitCode = before;
+}
+
+// 3c. The dispatch is accepted and the run appears a read later: that is a deploy, and the
+// publisher must not call it a failure. This is the 2026-12-17 race, where the deploy started one
+// second after the single read that used to decide the question.
+writeLog(1);
+calls = stubGithub({ deployRuns: clean, appearsOnRead: 2 });
+{
+  const before = process.exitCode;
+  process.exitCode = undefined;
+  const { errors, logs } = await quietConsole(() => main());
+  assert.equal(dispatches(calls).length, 1, "the dispatch was sent once");
+  assert.notEqual(process.exitCode, 1, "a deploy that appears on the second read is not a failure");
+  assert.ok(
+    logs.some((line) => line.includes("dispatched deploy-cloudflare.yml on main (https://example/4242)")),
+    "and the run it found is named",
+  );
+  assert.ok(!errors.some((line) => line.includes("no new run appeared")), "no false alarm");
   process.exitCode = before;
 }
 
