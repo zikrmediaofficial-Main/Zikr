@@ -1274,8 +1274,14 @@ export default function AdminVideoStudioClient({
                       className="flex flex-col rounded-xl border p-3 text-right transition disabled:cursor-not-allowed"
                       style={{
                         borderColor: active ? "var(--s-accent)" : "var(--s-line)",
+                        // A disabled card reads as disabled by its affordance - a dashed border, the
+                        // not-allowed cursor, and a badge that says so - not by fading its own text.
+                        // Fading the whole subtree put a second reduction on top of the ink's own
+                        // transparency, and the pair that came out (10px badge at 3.14:1, 11px note at
+                        // 4.34:1, measured 2026-12-17) is unreadable at exactly the moment a person
+                        // needs to read why they cannot use the control.
+                        borderStyle: blocked ? "dashed" : "solid",
                         background: active ? "var(--s-accent-soft)" : "transparent",
-                        opacity: blocked ? 0.72 : 1,
                       }}
                     >
                       <span className="flex items-center justify-between gap-2">
@@ -1291,7 +1297,15 @@ export default function AdminVideoStudioClient({
                         </span>
                         <span
                           className="rounded-full border px-2 py-0.5 text-[10px]"
-                          style={{ borderColor: "var(--s-line)", color: "var(--s-ink-faint)" }}
+                          style={{
+                            borderColor: blocked ? "var(--s-line-strong)" : "var(--s-line)",
+                            // The badge is the one line that says why the card cannot be used, and at
+                            // 10px it is the smallest text on the card. It gets the solid ink and a
+                            // sunk chip rather than the faint ink: 58% cream at 10px measured 4.56:1
+                            // before the card's opacity was even counted.
+                            background: blocked ? "var(--s-panel-sunk)" : "transparent",
+                            color: blocked ? "var(--s-ink)" : "var(--s-ink-faint)",
+                          }}
                         >
                           {blocked ? "غير متاح الآن" : item.badge}
                         </span>
