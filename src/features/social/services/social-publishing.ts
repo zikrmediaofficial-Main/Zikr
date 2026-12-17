@@ -2,6 +2,9 @@ import { supabaseServerAdminRequest } from "@/lib/supabase/admin-rest";
 import { assertCloudinaryVideoUrl } from "@/features/videos/services/video-media-url";
 import { evaluateVideoCatalogPublication, type VideoCatalogPublicationDecision } from "@/features/social/services/video-catalog-publication-policy";
 import { isQuranContentType, preflightSlot, repairQuranCredit, type QuranCreditOutcome } from "@/features/social/services/quran-credit";
+import { MAX_DEFERRAL_HISTORY, planSlotDeferral, type DeferralRecord } from "@/features/social/services/slot-deferral";
+import { loadVideoPublishSlots } from "@/features/social/services/video-publish-slots";
+import type { VideoPublishSlot } from "@/features/social/services/video-publishing-schedule";
 import { publishFacebookReelWithIds, publishToFacebook, publishToYoutube } from "@/features/videos/services/video-automation";
 import {
   fetchPostStatus,
@@ -860,6 +863,13 @@ async function publishFacebookPost(item: SocialPublishQueueItem): Promise<string
 /**
  * Record that a slot declined to publish, without failing it and without spinning: the row keeps
  * its place with a later schedule and the reason on it, so the next slot takes the next candidate.
+ *
+ * The later schedule is the next slot the table holds, not six hours from now. Six hours from now
+ * produced 09:01, 09:16, 09:31 and 22:47 Cairo on 2026-12-17, four publishes on no slot at all,
+ * while the slots they had been reserved for went by green. A row the same reason has declined
+ * MAX_SAME_REASON_DEFERRALS times stops sliding and becomes a failed row, because it is waiting
+ * for a person rather than for a better moment. Every path writes deferralCount and lastDeferral
+ * onto the row, so a decline is countable from the database and not only from log retention.
  */
 async function markSlotDeferred(
   item: SocialPublishQueueItem,
@@ -867,21 +877,59 @@ async function markSlotDeferred(
   reason: string,
 ): Promise<void> {
   const existing = (item.metadata ?? {}) as Record<string, unknown>;
-  const deferrals = Array.isArray(existing.deferredSlots) ? existing.deferredSlots : [];
+  const history = Array.isArray(existing.deferredSlots)
+    ? (existing.deferredSlots as DeferralRecord[])
+    : [];
+  // The schedule is the table the control centre edits, read here for the same reason the
+  // reservation path reads it: a deferral that invents a time invents a publish nobody scheduled.
+  let slots: VideoPublishSlot[] = [];
+  try {
+    slots = await loadVideoPublishSlots();
+  } catch (error) {
+    console.error(
+      "[social-publishing] A deferral could not read the publish schedule, so the row keeps the time it already has:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+  const plan = planSlotDeferral({ now: new Date(), slots, kind, deferrals: history });
+  const record: DeferralRecord & { nextSlot?: string; held?: string; escalated?: boolean } = {
+    at: new Date().toISOString(),
+    kind,
+    reason,
+    ...(plan.action === "reschedule" ? { nextSlot: plan.scheduledAt } : {}),
+    ...(plan.action === "hold" ? { held: plan.reason } : {}),
+    ...(plan.action === "escalate" ? { escalated: true } : {}),
+  };
+  const metadata = {
+    ...existing,
+    deferredSlots: [...history, record].slice(-MAX_DEFERRAL_HISTORY),
+    deferralCount: plan.count,
+    lastDeferral: record,
+  };
+  const patch: Record<string, unknown> = { metadata };
+  if (plan.action === "reschedule") {
+    patch.status = "queued";
+    patch.scheduled_at = plan.scheduledAt;
+  } else if (plan.action === "escalate") {
+    patch.status = "failed";
+    patch.error_message = "deferred " + plan.count + " times (" + kind + "): " + reason;
+  }
   await supabaseServerAdminRequest(
     `/rest/v1/social_publish_queue?id=eq.${encodeURIComponent(item.id)}`,
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        status: "queued",
-        scheduled_at: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
-        metadata: {
-          ...existing,
-          deferredSlots: [...deferrals, { at: new Date().toISOString(), kind, reason }],
-        },
-      }),
+      body: JSON.stringify(patch),
     },
+  );
+  console.info(
+    `[social-publishing] deferral row=${item.id} kind=${kind} count=${plan.count} ` +
+      (plan.action === "reschedule"
+        ? `next=${plan.scheduledAt}`
+        : plan.action === "escalate"
+          ? "escalated=failed"
+          : "held=scheduled_at unchanged") +
+      ` reason=${reason}`,
   );
 }
 
