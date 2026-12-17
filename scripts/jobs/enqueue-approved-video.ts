@@ -15,7 +15,7 @@
  * Without --apply it prints what it would do and writes nothing.
  */
 import { supabaseServerAdminRequest } from "../../src/lib/supabase/admin-rest";
-import { backfillRefusalReason } from "../../src/features/social/services/video-queue-backfill-policy";
+import { backfillRefusalReason, slotTypeMismatch } from "../../src/features/social/services/video-queue-backfill-policy";
 import { queueSocialItems, type GeneratedRequest } from "./template-video-automation";
 
 type Row = GeneratedRequest & { id: string; video_url: string | null; status: string; content: Record<string, unknown> };
@@ -52,6 +52,10 @@ async function main() {
     if (!row) { refused.push({ id, reason: "no such request" }); continue; }
     const reason = backfillRefusalReason(row);
     if (reason) { refused.push({ id, reason }); continue; }
+    if (scheduledAt) {
+      const mismatch = slotTypeMismatch(row.category, scheduledAt);
+      if (mismatch) { refused.push({ id, reason: mismatch }); continue; }
+    }
     if (!apply) { console.log(`would queue ${id} (${row.category}) for ${scheduledAt ?? "the next safe slot"}`); continue; }
     const outcome = await queueSocialItems(row, row.video_url as string, undefined, scheduledAt ? { scheduledAt } : undefined);
     if (outcome === "queued") {

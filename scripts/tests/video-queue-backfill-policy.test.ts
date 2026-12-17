@@ -34,3 +34,20 @@ assert.match(
 assert.equal(isBackfillQueueable({ ...approved, content: { approvalStatus: "approved" } }), true);
 
 console.log("video queue backfill policy: refusals name the gate that refused");
+
+// The slot-to-type mapping: an adhkar film does not go in a quran slot.
+import { slotTypeMismatch } from "../../src/features/social/services/video-queue-backfill-policy";
+
+assert.equal(slotTypeMismatch("adhkar", "2026-12-18T04:30:00Z"), null, "06:30 Cairo is an adhkar slot");
+assert.equal(slotTypeMismatch("adhkar", "2026-12-18T16:00:00Z"), null, "18:00 Cairo is an adhkar slot");
+assert.equal(slotTypeMismatch("quran", "2026-12-18T06:00:00Z"), null, "08:00 Cairo is a quran slot");
+assert.equal(slotTypeMismatch("quran", "2026-12-18T18:00:00Z"), null, "20:00 Cairo is a quran slot");
+assert.match(
+  String(slotTypeMismatch("adhkar", "2026-12-18T06:00:00Z")),
+  /a adhkar film belongs in 06:30 or 18:00 Cairo, and 08:00 is not one of them/,
+  "an adhkar film in the 08:00 slot is refused with both the rule and what it found",
+);
+assert.match(String(slotTypeMismatch("quran", "2026-12-18T04:30:00Z")), /belongs in 08:00 or 20:00/, "and the other way round");
+assert.equal(slotTypeMismatch("story", "2026-12-18T06:00:00Z"), null, "a category with no rule is not constrained");
+
+console.log("video queue backfill policy: the slot a film belongs in is enforced, not assumed");
