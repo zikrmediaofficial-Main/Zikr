@@ -177,8 +177,11 @@ export function resolveNextVideoPublishAt(input: {
   const platforms = [...new Set(input.targetPlatforms)];
   if (platforms.some((platform) => !VALID_TARGETS.has(platform))) return null;
 
-  const reservedSlots = new Set<string>();
-  const dailyPlatformCounts = new Map<string, number>();
+  // What a Cairo day has used, per platform: which of its slots are taken, and how many rows will
+  // publish outside the grid at all. Counting distinct slots rather than rows is the difference
+  // between "this day is full" and "this day had three films go out in the 08:00 window".
+  const reservedSlotsByDay = new Map<string, Set<number>>();
+  const offSlotRowsByDay = new Map<string, number>();
   for (const row of input.rows) {
     if (!["queued", "partial", "processing", "published"].includes(row.status)) continue;
     const completedPlatforms = completedPlatformsForRow(row);
@@ -189,15 +192,21 @@ export function resolveNextVideoPublishAt(input: {
       // retry/scheduled slot. This avoids throttling YouTube while Reels waits.
       const at = rowReservationTime(row, completedPlatforms.has(platform));
       if (!at) continue;
-      const dayKey = cairoDateKey(at);
+      const dayPlatformKey = platform + ":" + cairoDateKey(at);
       const slotIndex = nearestSlotIndex(at, input.slots);
-      const dailyKey = platform + ":" + dayKey;
-      dailyPlatformCounts.set(dailyKey, (dailyPlatformCounts.get(dailyKey) ?? 0) + 1);
-      if (slotIndex !== null) reservedSlots.add(platform + ":" + dayKey + ":" + slotIndex);
+      if (slotIndex === null) {
+        offSlotRowsByDay.set(dayPlatformKey, (offSlotRowsByDay.get(dayPlatformKey) ?? 0) + 1);
+        continue;
+      }
+      const taken = reservedSlotsByDay.get(dayPlatformKey) ?? new Set<number>();
+      taken.add(slotIndex);
+      reservedSlotsByDay.set(dayPlatformKey, taken);
     }
   }
+  /** Rows a platform has already spent on this Cairo day: distinct slots taken, plus off-grid rows. */
+  const usedByPlatformOnDay = (platform: string, dayKey: string): number =>
+    (reservedSlotsByDay.get(platform + ":" + dayKey)?.size ?? 0) + (offSlotRowsByDay.get(platform + ":" + dayKey) ?? 0);
 
-  const dailyLimit = resolveDailyPlatformLimit(input.dailyPlatformLimit, input.slots);
   const leadMs = Math.max(0, input.minimumLeadMinutes ?? 15) * 60_000;
   const searchDays = Math.max(1, Math.min(60, Math.floor(input.searchDays ?? 31)));
   const earliest = now.getTime() + leadMs;
@@ -208,16 +217,28 @@ export function resolveNextVideoPublishAt(input: {
       String(localDate.month).padStart(2, "0"),
       String(localDate.day).padStart(2, "0"),
     ].join("-");
+    // Capacity is the number of the schedule's slots that run on this weekday, so a Thursday is not
+    // credited with the three Friday hours and a Friday is not short of them.
+    const slotsToday = input.slots.filter((slot) => slotAppliesOnDay(slot, weekdayOfDate(localDate.year, localDate.month, localDate.day)));
+    const capacity = resolveDailyPlatformLimit(input.dailyPlatformLimit, slotsToday.length ? slotsToday : input.slots);
     for (let slotIndex = 0; slotIndex < input.slots.length; slotIndex += 1) {
       const slot = input.slots[slotIndex];
       if (!slotAppliesOnDay(slot, weekdayOfDate(localDate.year, localDate.month, localDate.day))) continue;
       const instant = cairoWallClockToUtc({ ...localDate, hour: slot.hour, minute: slot.minute });
       if (instant.getTime() < earliest) continue;
-      const slotKey = dayKey + ":" + slotIndex;
-      const underDailyLimit = platforms.every((platform) =>
-        (dailyPlatformCounts.get(platform + ":" + dayKey) ?? 0) < dailyLimit,
-      );
-      if (underDailyLimit && platforms.every((platform) => !reservedSlots.has(platform + ":" + slotKey))) {
+      // A free slot is free. A whole Cairo day used to be vetoed as soon as the per-platform row count
+      // for that day reached the size of the schedule, even when most of its slots were still empty: on
+      // 2026-12-17 four rows all mapped to the 06:30 and 08:00 slots (three of them published at 09:01,
+      // 09:16 and 09:31 after deferral slides, inside the ninety-minute slot tolerance), the count read
+      // four of four, and every film made that morning skipped the still-free 18:00 and 20:00 and was
+      // allocated to 18 December. Those two slots then had no row, and no publisher repair could have
+      // published them.
+      //
+      // Capacity is still the schedule's own size, and a row that publishes off the grid still spends
+      // one of the day's places, so a day of manual off-slot videos is still full. What changed is that
+      // three films in the 08:00 window are one slot, not three.
+      const dayHasRoom = platforms.every((platform) => usedByPlatformOnDay(platform, dayKey) < capacity);
+      if (dayHasRoom && platforms.every((platform) => !reservedSlotsByDay.get(platform + ":" + dayKey)?.has(slotIndex))) {
         return instant.toISOString();
       }
     }
