@@ -1,0 +1,32 @@
+{
+  "note": "Published rows the file catalogue hides. The bake compares the rows with the files on every build: a row that says published while its file keeps it unpublished is a page a publish cannot reach, and the build fails on any slug that is not listed here. The list may only shrink - a listed slug that stops being hidden also fails the build, so nobody can leave a stale excuse behind. Seeded 2026-12-17 from content/article-catalogue.json wouldPublish (27 slugs, generated 2026-12-15T14:35:03Z). Publishing these is an editorial decision, not a build decision.",
+  "hidden": [
+    "dhikr-and-prayer-remembrance",
+    "dhikr-gratitude-practical-life",
+    "dhikr-quiet-heart-not-cure",
+    "dhikr-virtue-quran-meaning",
+    "dhikr-work-and-responsibility",
+    "morning-evening-adhkar-source",
+    "quran-verses-dhikr-reflection",
+    "verify-dhikr-virtues",
+    "zikr-article-deep-01",
+    "zikr-article-deep-02",
+    "zikr-article-deep-03",
+    "zikr-article-deep-04",
+    "zikr-article-deep-05",
+    "zikr-article-deep-06",
+    "zikr-article-deep-07",
+    "zikr-article-deep-08",
+    "zikr-article-deep-09",
+    "zikr-article-deep-11",
+    "zikr-article-deep-12",
+    "zikr-article-expansion-04",
+    "zikr-article-expansion-06",
+    "zikr-article-expansion-07",
+    "zikr-article-expansion-08",
+    "zikr-article-expansion-10",
+    "zikr-article-expansion-11",
+    "zikr-article-expansion-13",
+    "zikr-article-expansion-17"
+  ]
+}
