@@ -37,7 +37,7 @@ import { PNG } from "pngjs";
 import AxeBuilder from "@axe-core/playwright";
 
 import { isHtmlDocument, measureElement, sweepExitCode, sweepOutcome, sweepVerdict } from "./contrast-pixels.mjs";
-import { settleVerdict } from "./contrast-instruments.mjs";
+import { contentVerdict, settleVerdict } from "./contrast-instruments.mjs";
 
 function arg(name, fallback) {
   const index = process.argv.indexOf("--" + name);
@@ -293,6 +293,10 @@ const PAGE_BUDGET_MS = 90_000;
 // abandoned. The video grid's thumbnails settle well inside it, and a page that has not settled
 // by then is not going to.
 const SETTLE_TIMEOUT_MS = 8_000;
+// How long the CONTENT may keep arriving after the shell is up. The two pages that fooled settle()
+// on 2026-12-17 resolved their data within a second or two of the shell; six seconds is generous
+// for that and short enough that a page which never resolves is named instead of measured.
+const CONTENT_TIMEOUT_MS = 6_000;
 const RETRY_BACKOFF_MS = 1_000;
 const JSON_OUT = arg("json-out", process.env.SWEEP_JSON_OUT);
 let failures = 0;
@@ -447,19 +451,41 @@ for (const target of SWEEP_TARGETS) {
       }
     };
     await settle();
-    // Wait for the text to stop arriving, not merely for it to have started: a page that has
-    // painted its shell reports a handful of elements and then grows. Three consecutive quiet
-    // samples, or ten samples, whichever comes first.
+    // Fonts and images are not the content. Two admin pages - the dashboard and the video request
+    // queue - were measured at 34 and 50 elements on one build and 196 and 1156 on the previous
+    // one, on bytes that changed neither page: both fill from a data read that resolves after the
+    // shell paints, and a skeleton table has no pending image for settle() to wait on. So give the
+    // network a bounded moment to go quiet, then require the element count to hold still, and
+    // treat a page that still declares [data-contrast-pending] as unfinished rather than clean.
+    await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => {});
+    const contentStartedAt = Date.now();
     let stamped = await page.evaluate(STAMP);
     let stable = 0;
-    for (let attempt = 0; attempt < 10; attempt++) {
+    for (let attempt = 0; attempt < 12; attempt++) {
       await page.waitForTimeout(500);
       const next = await page.evaluate(STAMP);
-      stable = next.meta.length === stamped.meta.length ? stable + 1 : 0;
+      const pendingMarker = await page
+        .evaluate(() => document.querySelector("[data-contrast-pending]") !== null)
+        .catch(() => false);
+      stable = next.meta.length === stamped.meta.length && !pendingMarker ? stable + 1 : 0;
       stamped = next;
-      if (stable >= 3) break;
+      const verdict = contentVerdict({
+        quietSamples: stable,
+        pendingMarker,
+        waitedMs: Date.now() - contentStartedAt,
+        timeoutMs: CONTENT_TIMEOUT_MS,
+      });
+      if (verdict.settled) return stamped;
+      if (Date.now() - contentStartedAt >= CONTENT_TIMEOUT_MS) {
+        // Not a pass. The page never finished arriving, so nothing measured on it counts.
+        const unfinished = new Error(`the page never finished arriving: ${verdict.reason}`);
+        unfinished.unsettled = true;
+        throw unfinished;
+      }
     }
-    return stamped;
+    const unfinished = new Error("the page never finished arriving: the element count was still moving");
+    unfinished.unsettled = true;
+    throw unfinished;
   };
   const pageStartedAt = Date.now();
   const isSlowFailure = (error) => {
