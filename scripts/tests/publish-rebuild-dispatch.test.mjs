@@ -24,20 +24,54 @@ delete process.env.GITHUB_STEP_SUMMARY;
 
 const { main } = await import("../ci/rebuild-after-publish.mjs");
 
-function stubGithub({ deployRuns }) {
+function stubGithub({ deployRuns, startsRun = true }) {
   const calls = [];
+  let dispatched = false;
   globalThis.fetch = async (url, init = {}) => {
     const href = String(url);
     const method = init.method ?? "GET";
     calls.push({ href, method, body: init.body ?? null });
     const json = (payload) =>
       new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } });
-    if (href.includes("/dispatches")) return new Response(null, { status: 204 });
-    if (href.includes("deploy-cloudflare.yml/runs")) return json({ workflow_runs: deployRuns });
+    if (href.includes("/dispatches")) {
+      // A dispatch that GitHub accepts. `startsRun` decides whether a run actually appears,
+      // which is the difference between "the request was accepted" and "a deploy is happening".
+      dispatched = true;
+      return new Response(null, { status: 204 });
+    }
+    if (href.includes("deploy-cloudflare.yml/runs")) {
+      const runs = dispatched && startsRun
+        ? [{ id: 4242, status: "queued", conclusion: null, html_url: "https://example/4242" }, ...deployRuns]
+        : deployRuns;
+      return json({ workflow_runs: runs });
+    }
     if (href.includes("publish-site-content.yml/runs")) return json({ workflow_runs: [] });
     return json({});
   };
   return calls;
+}
+
+function quietConsole(fn) {
+  const errors = [];
+  const logs = [];
+  const originalError = console.error;
+  const originalLog = console.log;
+  console.error = (...args) => errors.push(args.map(String).join(" "));
+  console.log = (...args) => logs.push(args.map(String).join(" "));
+  const restore = () => {
+    console.error = originalError;
+    console.log = originalLog;
+  };
+  return Promise.resolve(fn()).then(
+    () => {
+      restore();
+      return { errors, logs };
+    },
+    (error) => {
+      restore();
+      throw error;
+    },
+  );
 }
 
 function writeLog(published) {
@@ -63,11 +97,42 @@ assert.equal(sent.length, 1, "published content must dispatch exactly one deploy
 assert.match(sent[0].href, /deploy-cloudflare\.yml\/dispatches$/);
 assert.deepEqual(JSON.parse(sent[0].body), { ref: "main" }, "the deploy is dispatched on main");
 
-// 3. A deploy already running: skip, never stack.
+// 3. A deploy already running when something published: never stacked, and never silent.
+//
+// This case used to assert a clean skip. A skip here is the silent failure: the build may have
+// read the database before the publish, the item is already claimed so the next tick reports
+// published=0, and the page stays stale with a green publisher. It still dispatches nothing.
 writeLog(3);
 calls = stubGithub({ deployRuns: [{ id: 9, status: "in_progress", conclusion: null }, ...clean] });
-await main();
-assert.equal(dispatches(calls).length, 0, "a running deploy is never stacked");
+{
+  const before = process.exitCode;
+  process.exitCode = undefined;
+  const { errors, logs } = await quietConsole(() => main());
+  assert.equal(dispatches(calls).length, 0, "a running deploy is never stacked");
+  assert.equal(process.exitCode, 1, "publishing during a running build is loud");
+  assert.ok(
+    errors.some((line) => line.startsWith("::error::published 3 items while deploy run 9")),
+    "the alarm names the run it could not join",
+  );
+  assert.ok(logs.some((line) => line.includes("action=alarm-inflight")), "the decision is logged");
+  process.exitCode = before;
+}
+
+// 3b. The dispatch is accepted but no run appears: that is not a deploy, and it must be loud.
+writeLog(3);
+calls = stubGithub({ deployRuns: clean, startsRun: false });
+{
+  const before = process.exitCode;
+  process.exitCode = undefined;
+  const { errors } = await quietConsole(() => main());
+  assert.equal(dispatches(calls).length, 1, "the dispatch was still sent");
+  assert.equal(process.exitCode, 1, "an accepted dispatch with no run behind it fails the run");
+  assert.ok(
+    errors.some((line) => line.includes("no new run appeared")),
+    "and says that the published content is not live",
+  );
+  process.exitCode = before;
+}
 
 // 4. The last deploy failed: alarm, never retry from a publisher tick.
 writeLog(2);
