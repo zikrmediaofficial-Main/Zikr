@@ -284,9 +284,12 @@ async function main() {
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const plan = planBatch(manifest, args.sourceDir, args.only);
 
-  if (plan.missing.length) {
+  if (plan.missing.length && !args.rowsOnly) {
     // Refused before the first upload: a batch that starts with files missing ends with a library
-    // that looks finished and is not.
+    // that looks finished and is not. In rows-only mode there are no local files by design - the
+    // films are already on Cloudinary and the manifest holds their delivery URLs - so the check
+    // does not apply. It fired on the first real run: "ملفات ناقصة في public/promos" for all
+    // twenty, on the one mode whose whole point is that they are not there.
     console.error("ملفات ناقصة في " + args.sourceDir + ": " + plan.missing.join(", "));
     console.error("لم يُرفع أي ملف.");
     process.exitCode = 1;
