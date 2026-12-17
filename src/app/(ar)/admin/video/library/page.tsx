@@ -9,6 +9,8 @@ import type { Metadata } from "next";
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import { requireAdminPermission } from "@/features/admin/services/admin";
+import { videoAreaAccess } from "@/features/admin/video-control/video-area-access";
+import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
 import { HADY_EPISODES, HADY_REVIEW } from "@/features/videos/data/hady-episodes";
 import { loadVideoLibrary, type Section } from "@/features/admin/video-library/library";
 import { UseAsClipButton } from "@/features/admin/video-library/use-as-clip-button";
@@ -85,7 +87,8 @@ function CaptureNote({ capture }: { capture: { outcome: string; provider: string
 }
 
 export default async function VideoLibraryPage() {
-  await requireAdminPermission("video.read");
+  const admin = await requireAdminPermission("video.read");
+  const access = videoAreaAccess(admin.role);
   const library = await loadVideoLibrary();
 
   const campaignCount = library.campaigns.state === "ok" ? library.campaigns.value.length : 0;
@@ -117,6 +120,8 @@ export default async function VideoLibraryPage() {
           <span>حلقات البرامج: {programmeTotal}</span>
         </div>
       </header>
+
+      {!access.canManage ? <ReadOnlyNote>للعرض فقط — استخدام مقطع أو توليد حلقة تالية يحتاج صلاحية إدارة الفيديو.</ReadOnlyNote> : null}
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -151,14 +156,14 @@ export default async function VideoLibraryPage() {
                       النسخة الصامتة
                     </a>
                   ) : null}
-                  <UseAsClipButton
+                  {access.canManage && <UseAsClipButton
                     title={film.titleAr}
                     publicId={film.publicId}
                     silentUrl={film.silentUrl}
                     width={film.width}
                     height={film.height}
                     durationSeconds={film.durationSeconds}
-                  />
+                  />}
                 </div>
               </article>
             ))}
@@ -214,7 +219,7 @@ export default async function VideoLibraryPage() {
                   <span className="text-xs text-brand-cream/50">{shelf.total} حلقة</span>
                 </div>
                 <p className="mt-1 text-[11px] leading-6 text-brand-cream/45">{shelf.descriptionAr}</p>
-                {shelf.key === "kids-series" ? (
+                {shelf.key === "kids-series" && access.canManage ? (
                   <NextKidsEpisodeButton
                     latestSequence={shelf.latestFactorySequence}
                     existingRequest={shelf.nextKidsRequest}
@@ -256,10 +261,10 @@ export default async function VideoLibraryPage() {
                 ) : null}
                 {shelf.key === "layl-program" ? (
                   <div className="mt-2">
-                    <NextLaylEpisodeButton
+                    {access.canManage && <NextLaylEpisodeButton
                       latestEpisodeNumber={shelf.latestEpisodeNumber}
                       existingRequest={shelf.nextEpisodeRequest}
-                    />
+                    />}
                   </div>
                 ) : null}
                 {shelf.total === 0 ? (

@@ -1,5 +1,7 @@
 "use client";
 
+import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
+
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { redirectToAdminStepUp } from "@/features/admin/utils/step-up-client";
 
@@ -74,7 +76,7 @@ function errorMessage(value: unknown, fallback: string): string {
   return fallback;
 }
 
-export function AdminVideoClipsClient() {
+export function AdminVideoClipsClient({ canManage }: { canManage: boolean }) {
   const [clips, setClips] = useState<Clip[]>([]);
   const [form, setForm] = useState<ClipForm>(INITIAL_FORM);
   const [loading, setLoading] = useState(true);
@@ -192,7 +194,8 @@ export function AdminVideoClipsClient() {
       {error ? <div role="alert" className="rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-brand-cream/85">{error}</div> : null}
       {notice ? <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-brand-cream/85">{notice}</div> : null}
 
-      <form onSubmit={createClip} className="space-y-4 rounded-2xl border border-brand-cream/10 bg-brand-cream/[0.03] p-4 sm:p-6">
+      {!canManage ? <ReadOnlyNote>للعرض فقط — تسجيل مقطع أو اعتماده يحتاج صلاحية إدارة الفيديو.</ReadOnlyNote> : null}
+      <form onSubmit={createClip} hidden={!canManage} className="space-y-4 rounded-2xl border border-brand-cream/10 bg-brand-cream/[0.03] p-4 sm:p-6">
         <div>
           <h2 className="text-lg font-semibold text-brand-cream">تسجيل مقطع جديد</h2>
           <p className="mt-1 text-xs text-brand-cream/60">المطلوب رابط Cloudinary الأصلي ومعرّف Public ID المطابق له.</p>
@@ -287,12 +290,12 @@ export function AdminVideoClipsClient() {
                     ) : null}
                   </div>
                   <div className="flex gap-2">
-                    {clip.status === "pending" ? (
+                    {canManage && clip.status === "pending" ? (
                       <button type="button" onClick={() => void updateClip(clip.id, "approve")} disabled={activeAction !== null} className="rounded-lg bg-brand-gold px-3 py-2 text-xs font-semibold text-black disabled:opacity-50">
                         {activeAction === clip.id + ":approve" ? "جارٍ الاعتماد..." : "اعتماد"}
                       </button>
                     ) : null}
-                    {clip.status !== "retired" ? (
+                    {canManage && clip.status !== "retired" ? (
                       <button type="button" onClick={() => void updateClip(clip.id, "retire")} disabled={activeAction !== null} className="rounded-lg border border-red-300/30 px-3 py-2 text-xs text-red-200 disabled:opacity-50">
                         {activeAction === clip.id + ":retire" ? "جارٍ التقاعد..." : "إحالة للتقاعد"}
                       </button>

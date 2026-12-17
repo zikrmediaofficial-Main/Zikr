@@ -90,3 +90,79 @@ for (const file of ["src/app/(ar)/admin/system-actions.ts", "src/app/(ar)/admin/
 }
 
 console.log(`admin video read area tests passed (${routes.length} pages)`);
+
+// ---------------------------------------------------------------------------------------------
+// The component pass: a reader must not be handed a control that will refuse.
+// ---------------------------------------------------------------------------------------------
+
+const access = read("src/features/admin/video-control/video-area-access.ts");
+assert.match(access, /hasAdminPermission\(role, "video\.read"\)/, "canView comes from the read permission");
+assert.match(access, /hasAdminPermission\(role, "video\.manage"\)/, "canManage comes from the manage permission");
+assert.match(access, /hasAdminPermission\(role, "video\.delete"\)/, "canDelete comes from the delete permission");
+
+// One resolver, on the server. No client in the area may decide a permission for itself, or the
+// client's idea and the server's can drift and the drift is invisible until someone presses.
+const clientDirs = [
+  "src/features/admin/video-studio",
+  "src/features/admin/video-templates",
+  "src/features/admin/video-requests",
+  "src/features/admin/video-library",
+];
+function walk(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...walk(full));
+    else if (entry.endsWith(".tsx")) out.push(full);
+  }
+  return out;
+}
+for (const dir of clientDirs) {
+  for (const file of walk(dir)) {
+    const source = readFileSync(file, "utf8");
+    if (!source.startsWith('"use client"') && !source.startsWith("'use client'")) continue;
+    assert.ok(!source.includes("hasAdminPermission"), `${file} is a client and must not decide a permission; the server resolves it`);
+  }
+}
+
+// Each page resolves once and passes the answer down; each client gates its own writes on it.
+const requestsPage = read("src/app/(ar)/admin/video/requests/page.tsx");
+assert.match(requestsPage, /const access = videoAreaAccess\(admin\.role\)/, "the requests page resolves access once");
+assert.match(requestsPage, /canManage=\{access\.canManage\}/, "the requests page passes canManage down");
+const requestsClient = read("src/features/admin/video-requests/components/admin-video-requests-client.tsx");
+assert.match(requestsClient, /canManage\?: boolean/, "the requests client takes canManage");
+assert.match(requestsClient, /disabled=\{!canManage\}/, "the bulk approval says why instead of doing nothing for a reader");
+assert.match(requestsClient, /\{canManage && request\.status === "failed"/, "retry is not offered to a reader");
+assert.match(requestsClient, /\{canManage && request\.status === "completed"/, "approval is not offered to a reader");
+
+const clipsPage = read("src/app/(ar)/admin/video/clips/page.tsx");
+assert.match(clipsPage, /canManage=\{videoAreaAccess\(admin\.role\)\.canManage\}/, "the clips page passes canManage down");
+const clipsClient = read("src/features/admin/video-studio/components/admin-video-clips-client.tsx");
+assert.match(clipsClient, /hidden=\{!canManage\}/, "the clip registration form is not shown to a reader");
+assert.match(clipsClient, /\{canManage && clip\.status === "pending"/, "clip approval is not offered to a reader");
+assert.match(clipsClient, /\{canManage && clip\.status !== "retired"/, "clip retirement is not offered to a reader");
+
+const templatesPage = read("src/app/(ar)/admin/video/templates/page.tsx");
+assert.match(templatesPage, /canManage=\{access\.canManage\}/, "the templates page passes canManage down");
+const templatesClient = read("src/features/admin/video-templates/components/template-studio-client.tsx");
+for (const control of ["createVersion", "approve(version)", "activate(version)", "runPreview(version)"]) {
+  assert.ok(
+    templatesClient.includes(`canManage && <button onClick={() => ${control}`) ||
+      templatesClient.includes(`disabled={!canManage || !selectedTemplate`),
+    `the template studio must gate ${control} on canManage`,
+  );
+}
+
+const studioPage = read("src/app/(ar)/admin/video/studio/page.tsx");
+assert.match(studioPage, /const writable = \(node: ReactNode\) => \(canManage \? node : <ReadOnlyNote \/>\)/, "the studio wraps every write panel the same way");
+for (const panel of ["LaylProgramPanel", "HadyGenerator", "ProphetsPanel", "ProphetGenerator", "KidsGenerator", "PromoGenerator", "SourcesPanel", "ScriptsPanel", "VoicesPanel", "AssetsPanel"]) {
+  assert.ok(studioPage.includes(`writable(<${panel}`) || studioPage.includes(`writable(\n      <${panel}`), `${panel} writes, so a reader must not be shown it`);
+}
+assert.match(studioPage, /\{canManage \? <AdminVideoStudioClient \/> : <ReadOnlyNote \/>\}/, "the generator itself is not shown to a reader");
+assert.match(studioPage, /\{canManage \? <PurgeGeneratedVideosControl \/> : null\}/, "the purge control is not shown to a reader");
+
+const libraryPage = read("src/app/(ar)/admin/video/library/page.tsx");
+for (const control of ["UseAsClipButton", "NextKidsEpisodeButton", "NextLaylEpisodeButton"]) {
+  assert.ok(libraryPage.includes(`access.canManage && <${control}`) || libraryPage.includes(`access.canManage ? (\n                  <${control}`), `${control} writes, so a reader must not be offered it`);
+}
+assert.match(libraryPage, /<ReadOnlyNote>/, "the library tells a reader why the actions are missing");

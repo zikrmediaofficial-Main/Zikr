@@ -26,6 +26,7 @@ import {
 } from "@/features/admin/video-studio/config/studio-groups";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 import { hasAdminPermission } from "@/features/admin/services/permissions";
+import { ReadOnlyNote } from "@/features/admin/video-control/read-only-note";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,11 @@ export default async function AdminVideoStudioPage({
     </div>
   );
 
+  // Every generator and every editor in this studio is a write surface. A reader gets the reason in
+  // place of the panel, because a form whose submit refuses is worse than no form: it reads as a
+  // broken panel rather than as a permission the person does not have.
+  const writable = (node: ReactNode) => (canManage ? node : <ReadOnlyNote />);
+
   const panels: Record<string, ReactNode> = {
     create: (
       <div className="space-y-5">
@@ -81,25 +87,27 @@ export default async function AdminVideoStudioPage({
           </Link>
           {canManage ? <PurgeGeneratedVideosControl /> : null}
         </div>
-        <AdminVideoStudioClient />
+        {/* The generator is a write surface from top to bottom: there is no read-only version of it
+            worth showing, so a reader gets the reason instead of a form whose submit would refuse. */}
+        {canManage ? <AdminVideoStudioClient /> : <ReadOnlyNote />}
       </div>
     ),
-    layl: <LaylProgramPanel />,
-    hady: <HadyGenerator />,
-    prophets: <ProphetsPanel />,
-    "prophets-clay": <ProphetGenerator />,
-    kids: <KidsGenerator />,
-    promos: <PromoGenerator />,
+    layl: writable(<LaylProgramPanel />),
+    hady: writable(<HadyGenerator />),
+    prophets: writable(<ProphetsPanel />),
+    "prophets-clay": writable(<ProphetGenerator />),
+    kids: writable(<KidsGenerator />),
+    promos: writable(<PromoGenerator />),
     libraries,
-    sources: <SourcesPanel />,
-    scripts: <ScriptsPanel />,
-    voices: <VoicesPanel />,
-    visuals: (
+    sources: writable(<SourcesPanel />),
+    scripts: writable(<ScriptsPanel />),
+    voices: writable(<VoicesPanel />),
+    visuals: writable(
       <VisualsPanel
         spaceError={typeof params.spaceError === "string" ? params.spaceError : undefined}
-      />
+      />,
     ),
-    assets: <AssetsPanel />,
+    assets: writable(<AssetsPanel />),
   };
 
   const groups: StudioPanelGroup[] = STUDIO_GROUPS.map((group) => ({
