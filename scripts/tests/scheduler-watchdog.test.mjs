@@ -16,6 +16,7 @@ const cronWorkflows = [
   "storage-retention.yml",
   "sync-social-insights.yml",
   "supabase-production-health.yml",
+  "migration-coverage-full-sweep.yml",
   "audit-video-media.yml",
 ];
 const watched = new Set(WATCHDOG_TARGETS.map((target) => target.workflow));

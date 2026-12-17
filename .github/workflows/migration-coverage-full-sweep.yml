@@ -6,8 +6,12 @@ name: Migration coverage full sweep
 # repository, which is what this workflow is. It never applies anything: it reads
 # production's migration history and reports what is missing.
 on:
+  # Daily, not weekly. A weekly sweep answered a question nobody was asking any more: the
+  # 2026-12-14 run failed on 20261216120000, the integration applied it the next day, and the
+  # red sat there for a week saying production was missing a migration it had. A sweep is only
+  # useful if a gap that closed is observed closed.
   schedule:
-    - cron: '0 3 * * 1'
+    - cron: '0 3 * * *'
   workflow_dispatch: {}
 
 permissions:
