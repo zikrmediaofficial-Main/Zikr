@@ -66,12 +66,12 @@ jobs:
           set -euo pipefail
           missing=0
           for f in \
-            /usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf \
-            /usr/share/fonts/truetype/noto/NotoSansArabic-Medium.ttf \
-            /usr/share/fonts/truetype/noto/NotoSansArabic-SemiBold.ttf \
-            /usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf \
-            /usr/share/fonts/truetype/noto/NotoKufiArabic-Medium.ttf \
-            /usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf \
+            public/fonts/NotoSansArabic-Regular.ttf \
+            public/fonts/NotoSansArabic-Medium.ttf \
+            public/fonts/NotoSansArabic-SemiBold.ttf \
+            public/fonts/NotoSansArabic-Bold.ttf \
+            public/fonts/NotoKufiArabic-Medium.ttf \
+            public/fonts/NotoKufiArabic-Bold.ttf \
             /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf \
             /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf \
             public/fonts/AmiriQuran-Regular.ttf \

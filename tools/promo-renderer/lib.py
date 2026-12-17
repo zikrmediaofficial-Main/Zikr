@@ -13,9 +13,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 A = os.path.join(HERE, 'assets') + os.sep
 FONTS = os.path.join(REPO, 'public', 'fonts') + os.sep
-# Fonts that ship with the image rather than the repo. Override in a job that
-# installs them elsewhere.
-NF = os.environ.get('PROMO_NOTO_DIR', '/usr/share/fonts/truetype/noto/') + os.sep
+# The Noto Arabic weights are vendored beside the Amiri files, not taken from the
+# image: fonts-noto-core on the GitHub runner carries Regular and Bold but not
+# Medium or SemiBold, and no Kufi at all, which failed the render's own font
+# preflight on 2026-12-17. Vendoring makes a render reproducible off GitHub too.
+# Override with PROMO_NOTO_DIR when a machine has them somewhere else.
+NF = os.environ.get('PROMO_NOTO_DIR', FONTS) + os.sep
 DEJAVU = os.environ.get('PROMO_DEJAVU_DIR', '/usr/share/fonts/truetype/dejavu/') + os.sep
 
 def font(kind, size):
