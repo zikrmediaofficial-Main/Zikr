@@ -1,7 +1,11 @@
+import type { ReactNode } from "react";
+
 import { LocaleLink as Link } from "@/components/layout/locale-link";
 import { Container } from "@/components/ui/container";
 import AdminVideoStudioClient from "@/features/admin/video-studio/components/admin-video-studio-client";
-import StudioPanelTabs from "@/features/admin/video-studio/components/studio-panel-tabs";
+import StudioPanelTabs, {
+  type StudioPanelGroup,
+} from "@/features/admin/video-studio/components/studio-panel-tabs";
 import AssetsPanel from "@/features/admin/video-studio/panels/assets-panel";
 import ScriptsPanel from "@/features/admin/video-studio/panels/scripts-panel";
 import SourcesPanel from "@/features/admin/video-studio/panels/sources-panel";
@@ -16,19 +20,26 @@ import {
   PromoGenerator,
   ProphetGenerator,
 } from "@/features/admin/video-studio/components/advanced-video-generators";
+import {
+  STUDIO_GROUPS,
+  STUDIO_LIBRARY_DOORS,
+} from "@/features/admin/video-studio/config/studio-groups";
 import { requireAdminPermission } from "@/features/admin/services/admin";
 
 export const dynamic = "force-dynamic";
 
 /**
- * The video studio is one page with panels.
+ * The studio is one page in three groups.
  *
- * Sources, narration, voices, visuals and asset rights used to be five separate
- * admin pages. An operator checking which source a verse came from had to leave
- * the studio and come back to a form he had already half filled. They are panels
- * here now: the creation panel keeps its state while another panel is open.
- * `?panel=` opens a panel directly, so the old door URLs and the links from the
- * audio and automation screens still land on the right thing.
+ * Sources, narration, voices, visuals and asset rights used to be five separate admin pages; they
+ * became panels here so a half-filled form survives a lookup. Twelve panels then sat in one
+ * scrolling row that needed 1,161px inside a 934px column: the last panels were reachable only by
+ * dragging the row sideways, which on a phone is indistinguishable from scrolling the page.
+ *
+ * Three groups, because there are three intents: making something new, reusing what exists, and
+ * changing how the factory behaves. The shape lives in config/studio-groups.ts so the dashboard
+ * counts the same panels this page renders. `?panel=` still opens any panel directly, and the
+ * group holding it opens with it.
  */
 export default async function AdminVideoStudioPage({
   searchParams,
@@ -38,53 +49,73 @@ export default async function AdminVideoStudioPage({
   await requireAdminPermission("video.manage");
   const params = (await searchParams) ?? {};
 
+  const libraries = (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {STUDIO_LIBRARY_DOORS.map((door) => (
+        <Link
+          key={door.href}
+          href={door.href}
+          className="rounded-2xl border border-brand-gold/15 bg-black/15 p-4 transition hover:border-brand-gold/30 hover:bg-brand-gold/5"
+        >
+          <span className="block text-base font-bold text-brand-cream">{door.title}</span>
+          <span className="mt-2 block text-sm leading-6 text-brand-cream/55">{door.body}</span>
+        </Link>
+      ))}
+    </div>
+  );
+
+  const panels: Record<string, ReactNode> = {
+    create: (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Link
+            href="/admin/video/studio/curated"
+            className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10"
+          >
+            مكتبة المحتوى الموثق
+          </Link>
+          <PurgeGeneratedVideosControl />
+        </div>
+        <AdminVideoStudioClient />
+      </div>
+    ),
+    layl: <LaylProgramPanel />,
+    hady: <HadyGenerator />,
+    prophets: <ProphetsPanel />,
+    "prophets-clay": <ProphetGenerator />,
+    kids: <KidsGenerator />,
+    promos: <PromoGenerator />,
+    libraries,
+    sources: <SourcesPanel />,
+    scripts: <ScriptsPanel />,
+    voices: <VoicesPanel />,
+    visuals: (
+      <VisualsPanel
+        spaceError={typeof params.spaceError === "string" ? params.spaceError : undefined}
+      />
+    ),
+    assets: <AssetsPanel />,
+  };
+
+  const groups: StudioPanelGroup[] = STUDIO_GROUPS.map((group) => ({
+    id: group.id,
+    label: group.label,
+    hint: group.hint,
+    tabs: group.tabs.map((tab) => ({ id: tab.id, label: tab.label, content: panels[tab.id] })),
+  }));
+
   return (
-    <Container className="py-8">
+    <Container className="space-y-6 py-8 text-right" dir="rtl">
+      <header className="space-y-2">
+        <p className="text-xs tracking-[0.22em] text-ink-faint">ZIKR VIDEO STUDIO</p>
+        <h1 className="text-3xl font-bold text-brand-gold">استوديو الفيديو</h1>
+        <p className="max-w-4xl text-sm leading-7 text-brand-cream/55">
+          ثلاث مجموعات: التوليد، المكتبة، الضبط. اختر المجموعة أولاً، ثم اللوحة التي تريدها.
+        </p>
+      </header>
       <StudioPanelTabs
         initial={typeof params.panel === "string" ? params.panel : undefined}
-        tabs={[
-          {
-            id: "create",
-            label: "إنشاء فيديو",
-            content: (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <Link
-                    href="/admin/video/studio/curated"
-                    className="rounded-xl border border-brand-gold/20 px-4 py-2 text-sm text-brand-gold hover:bg-brand-gold/10"
-                  >
-                    مكتبة المحتوى الموثق
-                  </Link>
-                  <PurgeGeneratedVideosControl />
-                </div>
-                <AdminVideoStudioClient />
-              </div>
-            ),
-          },
-          { id: "sources", label: "المصادر", content: <SourcesPanel /> },
-          { id: "scripts", label: "النصوص", content: <ScriptsPanel /> },
-          { id: "voices", label: "الأصوات", content: <VoicesPanel /> },
-          {
-            id: "visuals",
-            label: "المرئيات",
-            content: (
-              <VisualsPanel
-                spaceError={typeof params.spaceError === "string" ? params.spaceError : undefined}
-              />
-            ),
-          },
-          { id: "assets", label: "الأصول والحقوق", content: <AssetsPanel /> },
-          // The five families used to sit in a collapsed disclosure at the bottom
-          // of the create panel, labelled as not part of the six steps. They are
-          // peers now: each one is a generator that makes a real film, so it gets
-          // a place beside the panels rather than a footnote under the form.
-          { id: "layl", label: "ليل", content: <LaylProgramPanel /> },
-          { id: "hady", label: "هادي", content: <HadyGenerator /> },
-          { id: "prophets", label: "قصص الأنبياء", content: <ProphetsPanel /> },
-          { id: "prophets-clay", label: "قصص الأنبياء بالصلصال", content: <ProphetGenerator /> },
-          { id: "kids", label: "قصص الأطفال", content: <KidsGenerator /> },
-          { id: "promos", label: "الحملات", content: <PromoGenerator /> },
-        ]}
+        groups={groups}
       />
     </Container>
   );

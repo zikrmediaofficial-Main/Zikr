@@ -252,6 +252,14 @@ if (!permissions.includes("'video.delete'")) failures.push("video.delete permiss
 if (!permissions.includes("'video.manage', 'video.delete'")) failures.push("video_manager role must own video permissions");
 
 const hub = read("src/app/(ar)/admin/video/page.tsx");
+// The hub is now a dashboard of eight cards and the studio owns its own doors, so a
+// destination is reachable if any of the hub's surfaces names it. The single config is where
+// the studio's doors and panels are declared; reading it here keeps this check about
+// reachability instead of about which file the link was typed into.
+const studioGroupsSource = read("src/features/admin/video-studio/config/studio-groups.ts");
+const studioPageSource = read("src/app/(ar)/admin/video/studio/page.tsx");
+const adminNavigation = read("src/features/admin/config/navigation.ts");
+const hubSurfaces = [hub, studioPageSource, studioGroupsSource, adminNavigation].join("\n");
 for (const [href, route] of [
   ["/admin/video/requests", "src/app/(ar)/admin/video/requests/page.tsx"],
   ["/admin/video/studio", "src/app/(ar)/admin/video/studio/page.tsx"],
@@ -261,7 +269,7 @@ for (const [href, route] of [
   ["/admin/video/qa", "src/app/(ar)/admin/video/qa/page.tsx"],
   ["/admin/video/performance", "src/app/(ar)/admin/video/performance/page.tsx"],
 ]) {
-  if (!hub.includes(href)) failures.push(`Canonical Video Hub destination is missing: ${href}`);
+  if (!hubSurfaces.includes(href)) failures.push(`Canonical Video Hub destination is missing: ${href}`);
   read(route);
 }
 
@@ -330,11 +338,12 @@ for (const [panelId, modulePath] of [
   if (!studioClientRoute.includes(modulePath)) {
     failures.push(`Video Studio must mount the ${panelId} panel from feature ownership: ${modulePath}`);
   }
-  if (!studioClientRoute.includes(`id: "${panelId}"`)) {
+  if (!studioGroupsSource.includes(`id: "${panelId}"`)) {
     failures.push(`Video Studio panel tab is missing its id: ${panelId}`);
   }
 }
-if (!studioClientRoute.includes('id: "create"')) failures.push("Video Studio must keep the creation panel as the first tab");
+const firstTab = (studioGroupsSource.match(/tabs:\s*\[\s*\{\s*id:\s*"([a-z-]+)"/) ?? [])[1];
+if (firstTab !== "create") failures.push("Video Studio must keep the creation panel as the first tab");
 if (!studioClientRoute.includes('@/features/admin/video-studio/components/admin-video-studio-client')) failures.push("Video Studio must import its client from feature ownership");
 if (!canonicalQueue.includes('@/features/admin/video-requests/components/admin-video-requests-client')) failures.push("Video Requests page must import its client from feature ownership");
 if (existsSync("src/app/(ar)/admin/ai-video/ai-video-client.tsx")) failures.push("Legacy AI video client must be moved out of app route folders");

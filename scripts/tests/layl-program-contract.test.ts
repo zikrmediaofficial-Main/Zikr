@@ -154,7 +154,14 @@ const laylSchedule = readFileSync("src/features/videos/services/layl-program-sch
 assert.ok(laylSchedule.includes("visualBackground: episode.visualBackground"), "the shared Layl request builder must send the selected episode's visual background");
 assert.ok(panel.includes("buildLaylEpisodeRequestBody(activeEpisode, narration)"), "the admin panel must build its request through the shared builder, not its own object");
 assert.ok(studio.includes("<LaylProgramPanel />"), "the Layl program panel must be mounted in the site/mobile admin studio");
-assert.ok(studio.includes('label: "ليل"'), "Layl must be a tab in the studio panel row, not a collapsed section");
+// The tab row's declarations moved into studio-groups.ts when the studio was grouped, so the
+// contract follows the declaration rather than the file it used to sit in: Layl must be a
+// declared panel with its own id and label, and the page must mount it.
+const studioGroups = readFileSync("src/features/admin/video-studio/config/studio-groups.ts", "utf8");
+assert.ok(
+  /\{\s*id:\s*"layl",\s*label:\s*"ليل"/u.test(studioGroups),
+  "Layl must be a tab in the studio panel row, not a collapsed section",
+);
 for (const [label, component] of [
   ["هادي", "<HadyGenerator />"],
   ["قصص الأنبياء", "<ProphetsPanel />"],
@@ -162,7 +169,7 @@ for (const [label, component] of [
   ["قصص الأطفال", "<KidsGenerator />"],
   ["الحملات", "<PromoGenerator />"],
 ] as const) {
-  assert.ok(studio.includes(`label: "${label}"`), `the ${label} family must be a tab in the studio panel row`);
+  assert.ok(studioGroups.includes(`label: "${label}"`), `the ${label} family must be a tab in the studio panel row`);
   assert.ok(studio.includes(component), `the ${label} tab must render its generator`);
 }
 // And the create panel must no longer disown them in a collapsed disclosure.
