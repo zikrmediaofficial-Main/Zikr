@@ -44,6 +44,17 @@ export function routesFromConfig(config) {
   // component, so there is no server-rendered text to compare. The routes still have to be
   // warmed, so they are mapped here.
   byTable.set("kids_content", { column: "slug", routes: ["/kids/{slug}", "/en/kids/{slug}"] });
+  // A published video has the same shape of problem and worse consequences: on 2026-12-17 a film
+  // published with published = true and its youtube_id on the catalog row, the listing query
+  // returned it at rank 1, and /videos kept serving the render from before it existed. The refresh
+  // ran, the cache version was bumped, and it warmed 0 of 0 pages - because this map had no entry
+  // for `videos`, so the one page that needed warming resolved to nothing. Silence, not an error:
+  // every step reported success and the page was stale. The listing routes carry no placeholder and
+  // are returned as they are; the item's own two pages interpolate the slug.
+  byTable.set("videos", {
+    column: "slug",
+    routes: ["/videos", "/en/videos", "/videos/{slug}", "/en/videos/{slug}"],
+  });
   return byTable;
 }
 
