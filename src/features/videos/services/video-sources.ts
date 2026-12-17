@@ -298,64 +298,135 @@ export function preferMatnHadithRows<T extends { text_ar: string }>(
     dropped += 1;
   }
   return { preferred, strippable, dropped };
-)
 }
 
+const FRESHNESS_READ_LIMIT = 200;
+const MATN_READ_LIMIT = 400;
+/** The corpus is ~12,000 eligible rows; the offset walks that span in steps of MATN_READ_LIMIT. */
+const MATN_CYCLE_ROWS = 12000;
+const MATN_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+type HadithRowPage = { rows: HadithRow[]; source: "freshness" | "matn"; offset: number };
+
+const matnRowCache = new Map<string, { at: number; rows: HadithRow[] }>();
+
+function matnOffsetFor(now: Date): number {
+  const days = Math.floor(now.getTime() / 86_400_000);
+  return (days * MATN_READ_LIMIT) % MATN_CYCLE_ROWS;
+}
+
+async function readHadithRows(query: string): Promise<HadithRow[]> {
+  try {
+    return (await supabaseServerAdminRequest<HadithRow[]>(query)) ?? [];
+  } catch (error) {
+    // A slow table must cost a source, not the run: on 2026-12-11 this read timed out and the
+    // exception travelled up through seeding and killed the video worker for fourteen hours.
+    console.warn(`[video-sources] hadith read failed: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
+  }
+}
+
+async function readMatnSlice(now: Date): Promise<{ rows: HadithRow[]; offset: number; cached: boolean }> {
+  const offset = matnOffsetFor(now);
+  const key = `matn:${offset}`;
+  const hit = matnRowCache.get(key);
+  if (hit && now.getTime() - hit.at < MATN_CACHE_TTL_MS) return { rows: hit.rows, offset, cached: true };
+  const rows = await readHadithRows(
+    "/rest/v1/hadiths?published=is.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=id.asc&limit=" +
+      MATN_READ_LIMIT + "&offset=" + offset,
+  );
+  if (rows.length > 0) matnRowCache.set(key, { at: now.getTime(), rows });
+  return { rows, offset, cached: false };
+}
+
+/**
+ * The hadith picker's candidates, in the order a card should draw them.
+ *
+ * Two reads, because one window cannot serve both needs. Ordering by `created_at` lands on a
+ * chain-heavy import batch - measured 2026-12-17: newest 800 gave 7 chain-free rows out of 237 that
+ * passed the filters, oldest 800 gave 3 of 188 - while a random slice of the same eligible corpus is
+ * 96.6% chain-free. So freshness is read newest-first, and the matn mass is reached by rotating
+ * through the corpus in id order, which is effectively random against the import batches.
+ *
+ * Both reads are bounded: 200 rows for freshness, 400 for the matn slice. The matn slice is cached
+ * in-process for six hours, keyed by offset, so a pick inside the window costs nothing and a miss
+ * costs one index read of 400 rows.
+ */
 export async function listVideoSources(
   category: string
 ): Promise<VideoSource[]> {
   if (category === "quran") return [];
   if (category === "hadith" || category === "adhkar") {
-    // One source read is one input among several, and the caller already knows how to fall back
-    // to the curated list. On 2026-12-11 this read hit a Postgres statement timeout and the
-    // exception travelled up through seeding and killed the whole video worker before it
-    // processed a single request, for fourteen hours. A slow table must cost a source, not the
-    // run, so the failure is named here and the caller carries on.
-    let rows: HadithRow[] = [];
-    try {
-      rows = await supabaseServerAdminRequest<HadithRow[]>(
-        // `is.true`, not `eq.true`. The partial index hadiths_source_picker_idx is declared
-        // `where published is true and grade_ar is not null`, and the planner will not use it for
-        // `published = true`: measured 2026-12-17, the same rows planned as a 9560.55 seq scan plus
-        // sort under `= true` and a 0.58 index scan under `is true`. The form of the predicate is
-        // the whole difference, so this string must keep the `is` form.
-        "/rest/v1/hadiths?published=is.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=created_at.desc&limit=800"
-      );
-    } catch (error) {
-      console.warn(
-        `[video-sources] ${category} source read failed, falling back to the curated list: ${error instanceof Error ? error.message : String(error)}`
-      );
-      return [];
+    const now = new Date();
+    // `is.true`, not `eq.true`. The partial index hadiths_source_picker_idx is declared
+    // `where published is true and grade_ar is not null`, and the planner will not use it for
+    // `published = true`: measured 2026-12-17, the same rows planned as a 9560.55 seq scan plus
+    // sort under `= true` and a 0.58 index scan under `is true`. The form of the predicate is
+    // the whole difference, so this string must keep the `is` form.
+    const [freshRows, matn] = await Promise.all([
+      readHadithRows(
+        "/rest/v1/hadiths?published=is.true&grade_ar=not.is.null&select=id,hadith_number,text_ar,grade_ar,ref,published&order=created_at.desc&limit=" +
+          FRESHNESS_READ_LIMIT,
+      ),
+      readMatnSlice(now),
+    ]);
+
+    const eligibleOf = (rows: HadithRow[]) =>
+      rows
+        .filter(
+          row =>
+            clean(row.text_ar).length > 0 &&
+            row.text_ar.length <= 360 &&
+            clean(row.grade_ar).length > 0 &&
+            // A cross-reference to the previous hadith has no matn to draw on a card.
+            hadithTextCarriesMatn(row.text_ar)
+        )
+        .filter(
+          row =>
+            category !== "adhkar" ||
+            /(ذِكْر|ذِكْرُ|ذِكْرَ|اذْكُر|سُبْحَانَ|الْحَمْدُ لِلَّه|لَا إِلَهُ إِلَّا اللَّه|أَذْكَار|الاستغفار)/u.test(
+              row.text_ar
+            )
+        );
+
+    const pages: HadithRowPage[] = [
+      { rows: eligibleOf(freshRows), source: "freshness", offset: 0 },
+      { rows: eligibleOf(matn.rows), source: "matn", offset: matn.offset },
+    ];
+
+    const ordered: HadithRow[] = [];
+    const provenance = new Map<string, { source: HadithRowPage["source"]; stripper: boolean }>();
+    let dropped = 0;
+    for (const page of pages) {
+      const { preferred, strippable, dropped: pageDropped } = preferMatnHadithRows(page.rows);
+      dropped += pageDropped;
+      for (const row of preferred) {
+        ordered.push(row);
+        provenance.set(row.id, { source: page.source, stripper: false });
+      }
+      for (const row of strippable) {
+        ordered.push(row);
+        provenance.set(row.id, { source: page.source, stripper: true });
+      }
     }
-    const eligible = (rows ?? [])
-      .filter(
-        row =>
-          clean(row.text_ar).length > 0 &&
-          row.text_ar.length <= 360 &&
-          clean(row.grade_ar).length > 0 &&
-          // A cross-reference to the previous hadith has no matn to draw on a card.
-          hadithTextCarriesMatn(row.text_ar)
-      )
-      .filter(
-        row =>
-          category !== "adhkar" ||
-          /(ذِكْر|ذِكْرُ|ذِكْرَ|اذْكُر|سُبْحَانَ|الْحَمْدُ لِلَّه|لَا إِلَهُ إِلَّا اللَّه|أَذْكَار|الاستغفار)/u.test(
-            row.text_ar
-          )
-      )
-      ;
-    const { preferred, strippable, dropped } = preferMatnHadithRows(eligible);
-    if (dropped > 0) {
-      console.info(
-        "[video-sources] " + category + " picker: " + preferred.length + " matn rows, " +
-          strippable.length + " chain rows the stripper can shorten, " + dropped +
-          " chain rows dropped because their isnad could not be stripped with confidence.",
-      );
-    }
-    return [...preferred, ...strippable]
+    console.info(
+      "[video-sources] " + category + " picker: freshness read " + pages[0].rows.length +
+        " eligible, matn read " + pages[1].rows.length + " eligible at offset " + matn.offset +
+        (matn.cached ? " (cached)" : " (read)") + ", " + ordered.length + " clean candidates, " +
+        dropped + " chain rows dropped because their isnad could not be stripped.",
+    );
+
+    return ordered
       .slice(0, 60)
       .map(row => {
-        const number = clean(row.hadith_number);
+        // Which read supplied the row and whether the card will be shortened: a film that opens on a
+        // chain again should say why in the log, not need an afternoon of reading.
+        const from = provenance.get(row.id);
+        console.info(
+          "[video-sources] " + category + " candidate " + row.id + " from " + (from?.source ?? "unknown") +
+            " read, stripper " + (from?.stripper ? "will run" : "not needed"),
+        );
+   const number = clean(row.hadith_number);
         const reference =
           clean(row.ref) ||
           (number ? `رقم ${number}` : "مرجع الحديث في مكتبة ذِكر");
@@ -371,7 +442,7 @@ export async function listVideoSources(
           sourceUrl: HADITH_BASE,
           grade: row.grade_ar,
         };
-      });
+        });
   }
   if (category === "dua") {
     const rows = await supabaseServerAdminRequest<DuaRow[]>(
