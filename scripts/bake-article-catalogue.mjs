@@ -21,6 +21,7 @@
  * so the diff a build would make can be read before it is made.
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { HIDDEN_BASELINE, hiddenRowsVerdict, readHiddenBaseline } from "./lib/article-catalogue-hidden.mjs";
 import path from "node:path";
 import { compareCatalogueToDatabase } from "./lib/article-catalogue-compare.mjs";
 
@@ -178,6 +179,15 @@ async function databaseCount(filter) {
 
 if (!URL_BASE || !KEY) {
   keepCommittedCatalogue();
+  // The committed catalogue records the same disagreement, so a build that serves it checks it
+  // too: regenerating the catalogue without updating the baseline fails here, not in a deploy.
+  let committedHidden = [];
+  try {
+    committedHidden = JSON.parse(readFileSync(OUT, "utf8")).wouldPublish ?? [];
+  } catch {
+    committedHidden = [];
+  }
+  enforceHiddenBaseline(committedHidden);
   process.exit(0);
 }
 
@@ -394,3 +404,39 @@ console.log(
     `${heldByRowMetadata.length > 0 ? `; ${heldByRowMetadata.length} held by their own metadata and not exported: ${heldByRowMetadata.map((h) => h.slug).join(", ")}` : ""}`,
 );
 console.log(`[article-catalogue] wrote ${target}${report ? " (report mode: the committed catalogue and the rows bundle are unchanged)" : ""}`);
+
+
+// The hidden-row check, run last so the catalogue and the rows bundle are written first: the
+// artifacts are the evidence for the failure.
+if (!report) {
+  enforceHiddenBaseline(artefact.wouldPublish ?? []);
+}
+
+function enforceHiddenBaseline(hidden) {
+  const baseline = readHiddenBaseline();
+  if (baseline === null) {
+    console.error(
+      `[article-catalogue] ${HIDDEN_BASELINE} is missing or unreadable; a hidden-row check with no baseline cannot tell a new disagreement from a known one.`,
+    );
+    process.exit(1);
+  }
+  const verdict = hiddenRowsVerdict({ hidden, baseline });
+  if (hidden.length > 0) {
+    console.log(
+      `[article-catalogue] ${hidden.length} published row${hidden.length === 1 ? "" : "s"} the file catalogue hides: ${hidden.join(", ")}`,
+    );
+  }
+  if (verdict.newOnes.length > 0) {
+    console.error(
+      `::error::${verdict.newOnes.length} published row${verdict.newOnes.length === 1 ? "" : "s"} the file catalogue hides and ${HIDDEN_BASELINE} does not know about: ${verdict.newOnes.join(", ")}. The publisher will write ${verdict.newOnes.length === 1 ? "this row" : "these rows"} and no listing will show ${verdict.newOnes.length === 1 ? "it" : "them"}. Publish the file, unpublish the row, or add it to the baseline with a reason.`,
+    );
+  }
+  if (verdict.healed.length > 0) {
+    console.error(
+      `::error::${verdict.healed.length} slug${verdict.healed.length === 1 ? "" : "s"} in ${HIDDEN_BASELINE} no longer hidden: ${verdict.healed.join(", ")}. The baseline may only shrink, so remove ${verdict.healed.length === 1 ? "it" : "them"} in the change that fixed ${verdict.healed.length === 1 ? "it" : "them"}.`,
+    );
+  }
+  if (!verdict.ok) {
+    process.exit(1);
+  }
+}
