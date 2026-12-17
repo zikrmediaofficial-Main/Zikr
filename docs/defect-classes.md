@@ -73,10 +73,21 @@ on them:
 - A deploy run read `in_progress` at 08:24 while its deploy job had finished success at 06:26:12
   and the whole run at 06:27:03. The snapshot it was read from carried `updated_at` 06:00:10.
 - A standalone load check was reported as hung for two hours with its 30-minute job timeout
-  unenforced. It had been cancelled at 06:28:51, 104 seconds after it started.
+  unenforced. It was cancelled at 06:28:51, 104 seconds after it started, because of that report.
 
 Two habits come out of it. A run in progress with a completed job underneath is usually a second
 job, not a hang - the deploy workflow's own baseline job finishes minutes after its deploy job.
 And a check that was cancelled leaves no verdict, which looks the same as a check that never ran:
 when a run's conclusion is `cancelled`, say so, because "no verdict" is a fact worth reporting on
 its own.
+
+A stale snapshot is not only a reporting error. It is an input to a decision, and the cost of
+getting it wrong is that somebody acts on it. The load check above was reported as hung at 08:25
+EET from a snapshot two hours old; the report went to the lane that owns the workflow, and run
+49992055519 was cancelled at 08:28:51 EET - 104 seconds into a burst step that normally takes
+about seven minutes. A healthy check was killed on the strength of a two-hour-old answer, and the
+hang it was supposedly stuck in never existed.
+
+Both halves of that are the rule. Whoever reports a run's state should read `updated_at` before
+sending. Whoever receives such a report and is about to act on it should ask for the timestamp
+first - one question, and the cancellation never happens.
