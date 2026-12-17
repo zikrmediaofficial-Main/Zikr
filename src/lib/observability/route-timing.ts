@@ -68,13 +68,13 @@ export function withServerTiming<T extends { headers: Headers }>(response: T, ti
  * takes anything with mutable headers so both a NextResponse and a bare Response can carry it.
  * Header writes cannot fail a request: a response that refuses them is left as it was.
  */
-export function stampTiming(
-  response: { headers: Headers },
+export function stampTiming<T extends { headers: Headers }>(
+  response: T,
   startedAt: number,
   marks: ReadonlyArray<readonly [string, number]>,
   carriesSession: boolean,
   totalName = "mw",
-): { headers: Headers } {
+): T {
   try {
     const ms = (value: number) => Math.max(0, value).toFixed(1);
     const parts = marks.map(([name, duration]) => `${name};dur=${ms(duration)}`);
