@@ -63,7 +63,9 @@ function findPageEntries(dir) {
     const at = normalised.lastIndexOf(marker);
     if (at === -1) continue;
     const routePath = normalised.slice(at + marker.length, -".cache".length);
-    found.push({ file: full, routePath });
+    // The root page is stored as "$/index.cache", so its path arrives as "index". Written as-is it
+    // became /index.html and the homepage had no file at all - the one page every visitor asks for.
+    found.push({ file: full, routePath: routePath === "index" ? "" : routePath });
   }
   return found;
 }

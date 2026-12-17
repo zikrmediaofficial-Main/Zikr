@@ -34,6 +34,7 @@ writeFileSync(
   JSON.stringify({
     version: 4,
     routes: {
+      "/": { initialRevalidateSeconds: 300 },
       "/videos": { initialRevalidateSeconds: 300 },
       "/admin": { initialRevalidateSeconds: 300 },
       "/private-page": { initialRevalidateSeconds: 300 },
@@ -55,6 +56,8 @@ entry("videos", { html: html("فيديوهات"), meta: { headers: { "cache-cont
 entry("admin", { html: html("إدارة"), meta: { headers: {} } });
 entry("private-page", { html: html("خاصة"), meta: { headers: { "Set-Cookie": "sb-session=abc; Path=/" } } });
 entry("videos/a-film", { html: html("فيلم"), meta: { headers: {} } });
+// The homepage is stored as index.cache, not as an empty route path.
+entry("index", { html: html("الرئيسية"), meta: { headers: {} } });
 
 const result = spawnSync(process.execPath, [EXTRACTOR, "--root", root, "--guard", "report"], {
   encoding: "utf8",
@@ -95,6 +98,14 @@ assert.equal(
   report.written.some((path) => path.startsWith("videos/a-film")),
   true,
   `a page of a dynamic route was not frozen: ${JSON.stringify(report.written)}`,
+);
+
+// 6. The root page. It arrives from the cache as "index", and a file at index.html is the only thing
+//    that answers a request for / - the first preview run had none, so the homepage 404'd.
+assert.equal(
+  report.written.includes("index.html"),
+  true,
+  `the homepage was not written as index.html: ${JSON.stringify(report.written)}`,
 );
 
 console.log(
