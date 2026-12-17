@@ -1274,8 +1274,15 @@ export default function AdminVideoStudioClient({
                       className="flex flex-col rounded-xl border p-3 text-right transition disabled:cursor-not-allowed"
                       style={{
                         borderColor: active ? "var(--s-accent)" : "var(--s-line)",
-                        background: active ? "var(--s-accent-soft)" : "transparent",
-                        opacity: blocked ? 0.72 : 1,
+                        // A disabled card reads as disabled by receding, not by fading its text. The
+                        // two candidates were rendered side by side on the live card on 2026-12-17: a
+                        // dashed border read as an empty slot ("nothing here yet"), and a solid border
+                        // in a stronger weight read as emphasis on the option that cannot be used -
+                        // worse than either. A sunk body recedes in the language the rest of the
+                        // studio already uses, and it leaves the ink at full strength, which is what
+                        // the badge and the note need: they measured 3.14:1 and 4.34:1 under the old
+                        // subtree fade, at exactly the moment a person needs to read why.
+                        background: blocked ? "var(--s-panel-sunk)" : active ? "var(--s-accent-soft)" : "transparent",
                       }}
                     >
                       <span className="flex items-center justify-between gap-2">
@@ -1291,7 +1298,15 @@ export default function AdminVideoStudioClient({
                         </span>
                         <span
                           className="rounded-full border px-2 py-0.5 text-[10px]"
-                          style={{ borderColor: "var(--s-line)", color: "var(--s-ink-faint)" }}
+                          style={{
+                            borderColor: blocked ? "var(--s-line-strong)" : "var(--s-line)",
+                            // The badge is the one line that says why the card cannot be used, and at
+                            // 10px it is the smallest text on the card. It gets the solid ink and a
+                            // sunk chip rather than the faint ink: 58% cream at 10px measured 4.56:1
+                            // before the card's opacity was even counted.
+                            background: blocked ? "var(--s-panel-sunk)" : "transparent",
+                            color: blocked ? "var(--s-ink)" : "var(--s-ink-faint)",
+                          }}
                         >
                           {blocked ? "غير متاح الآن" : item.badge}
                         </span>
