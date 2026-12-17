@@ -134,7 +134,7 @@ export async function retireCacheForPublishOutcome(
   deps: CacheRetirementDeps = defaultCacheRetirementDeps(),
 ): Promise<CacheRetirementResult | null> {
   if (outcome !== "published") return null;
-  if (!isVideoContentType(input.contentType) || !input.contentId) return null;
+  if (typeof input.contentType !== "string" || !isVideoContentType(input.contentType) || !input.contentId) return null;
   try {
     const result = await retirePublicCacheForVideo({ contentId: input.contentId }, deps);
     if (result.ok && result.failed.length) {
